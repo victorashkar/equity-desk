@@ -17,14 +17,12 @@
     "knowledge graph and similarity retrieval"
   ],
   "bullets": [
-    "Built a Python and DuckDB SQL equity research pipeline over SEC EDGAR XBRL filings; all 1,248 computed financial ratios reconcile with an independent recomputation",
-    "Normalised 6,426 annual XBRL facts into 25 financial statement concepts (92% coverage) with restatement handling; missing figures are flagged, never estimated",
-    "Built a Plotly Dash research view with sourced statements, ratios, P/E and EV/EBIT multiples and stock, ETF and crypto charts; view queries run in 6.1 ms median"
+    "Built a Python/DuckDB pipeline over SEC XBRL filings of 100 US companies; all 12,987 computed ratios reconcile"
   ],
   "summary": {
-    "what": "A local equity research terminal over SEC EDGAR XBRL facts, Treasury yields and public stock, ETF and crypto prices, where every figure keeps its tag, accession number and retrieval date. The foundation covers five large US filers end to end; screener, DCF, cited assistant and knowledge graph follow in planned pull requests.",
-    "how": "A rate-limited fetch client caches each response with its URL and date; a 25-concept dictionary maps us-gaap tags to statement lines, keeps full-year 10-K facts and lets the latest filing win; DuckDB SQL marts compute ratios and multiples with formula text; a Dash app shows them; tests check FY2024 ratios by hand and a benchmark recomputes all 1,248 ratios in separate Python.",
+    "what": "A local equity research terminal over SEC EDGAR XBRL facts, Treasury yields and public stock, ETF and crypto prices, where every figure keeps its tag, accession number and retrieval date. Fundamentals cover 100 large US filers chosen from the SEC ticker map by a stated rule, prices the five hand-checked ones; screener, DCF, cited assistant and knowledge graph follow in planned pull requests.",
+    "how": "A rate-limited fetch client caches each response with its URL and date; a 25-concept dictionary maps us-gaap tags to statement lines, keeps full-year 10-K facts, lets the latest filing win and derives total liabilities, SG&A and short-term debt by stated rules when untagged; DuckDB SQL marts compute ratios and multiples with formula text; a Dash app shows them; tests check FY2024 ratios by hand and a benchmark recomputes all 12,987 ratios in separate Python and reports concept coverage (83.2%) per company and SIC division.",
     "hardest": "XBRL data is messy: the same revenue appears in three 10-Ks, companies switch tags over time, quarterly figures sit inside annual filings, and some lines (J&J operating income, Walmart gross profit) are never tagged. Choosing rules that are simple to explain yet correct, and keeping missing values missing instead of zero, took most of the work.",
-    "say": "I built a research tool that reads company financials straight from SEC XBRL filings and shows where every number came from, down to the filing's accession number. I checked the ratios by hand against the 10-Ks for five companies, and a second, independent calculation agrees on all 1,248 ratio values. When a company does not report a line, the app says it is not available rather than guessing."
+    "say": "I built a research tool that reads company financials straight from SEC XBRL filings and shows where every number came from, down to the filing's accession number. I checked the ratios by hand against the 10-Ks for five companies, and across 100 companies a second, independent calculation agrees on all 12,987 ratio values. When a company does not report a line, the app says it is not available rather than guessing."
   }
 }
