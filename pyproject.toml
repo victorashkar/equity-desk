@@ -18,6 +18,8 @@ dependencies = [
     "dash-bootstrap-components>=1.6",
     # TF-IDF passage search over the filing library (search.py)
     "scikit-learn>=1.4",
+    # company, industry and peer knowledge graph (peers.py)
+    "networkx>=3.4",
 ]
 
 [project.optional-dependencies]
