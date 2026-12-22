@@ -1,0 +1,32 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "equity-desk"
+version = "0.1.0"
+description = "Local equity research terminal over SEC EDGAR XBRL facts, public prices and Treasury yields, with every number traced to its source."
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+dependencies = [
+    "requests>=2.31",
+    "duckdb>=1.0",
+    "pandas>=2.1",
+    "plotly>=5.20",
+    "dash>=2.17",
+    "dash-bootstrap-components>=1.6",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+equity_desk = ["sql/*.sql"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
