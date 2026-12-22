@@ -16,6 +16,8 @@ dependencies = [
     "plotly>=5.20",
     "dash>=2.17",
     "dash-bootstrap-components>=1.6",
+    # TF-IDF passage search over the filing library (search.py)
+    "scikit-learn>=1.4",
 ]
 
 [project.optional-dependencies]

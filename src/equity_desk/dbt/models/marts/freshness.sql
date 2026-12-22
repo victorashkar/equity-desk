@@ -7,6 +7,7 @@ with source_tables as (
     union all select 'raw.companies', count(*), max(retrieved_at) from {{ source('raw', 'companies') }}
     union all select 'raw.prices', count(*), max(retrieved_at) from {{ source('raw', 'prices') }}
     union all select 'raw.treasury_yields', count(*), max(retrieved_at) from {{ source('raw', 'treasury_yields') }}
+    union all select 'raw.filing_passages', count(*), max(retrieved_at) from {{ source('raw', 'filing_passages') }}
 )
 select
     table_name,

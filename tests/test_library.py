@@ -193,6 +193,33 @@ def test_committed_extract_holds_latest_10k_and_10q_of_the_five_companies():
         assert wanted <= set(doc["sections"]), (doc["ticker"], doc["form"])
 
 
+def test_apple_10k_income_statement_text_matches_the_xbrl_fact(wh):
+    """Hand check: Apple's FY2026 10-K (accession 0000320193-26-000026) prints
+    net income of $132,175 million in its income statement under Item 8; the
+    XBRL fact the warehouse chose for FY2026 net income is the same figure from
+    the same filing."""
+    row = wh.execute("""SELECT text FROM raw.filing_passages
+        WHERE accession = '0000320193-26-000026' AND section = '8'
+          AND text LIKE '%Net income | $132,175 | $112,010 | $93,736%'""").fetchall()
+    assert len(row) >= 1
+    value, accession = wh.execute("""SELECT value, accession FROM staging.fundamentals
+        WHERE ticker = 'AAPL' AND concept = 'net_income' AND fiscal_year = 2026""").fetchone()
+    assert (value, accession) == (132_175_000_000, "0000320193-26-000026")
+
+
+def test_warehouse_tables_keep_accession_section_and_link(wh):
+    docs = wh.execute("SELECT count(*), sum(passages) FROM raw.filing_documents").fetchone()
+    n = wh.execute("SELECT count(*) FROM raw.filing_passages").fetchone()[0]
+    assert docs[0] == 10 and docs[1] == n
+    # every stored document is in the company's submissions list
+    orphans = wh.execute("""SELECT count(*) FROM raw.filing_documents d
+        LEFT JOIN raw.filings f USING (accession) WHERE f.accession IS NULL""").fetchone()[0]
+    assert orphans == 0
+    nulls = wh.execute("""SELECT count(*) FROM raw.filing_passages WHERE accession IS NULL
+        OR section IS NULL OR url IS NULL OR text = ''""").fetchone()[0]
+    assert nulls == 0
+
+
 def test_universe_summary_covers_every_company():
     summary = json.loads((FILINGS_DIR / lib.SUMMARY_FILE).read_text())
     docs = summary["documents"]

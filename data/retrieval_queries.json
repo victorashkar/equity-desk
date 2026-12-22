@@ -1,0 +1,27 @@
+{
+  "about": "Hand-labelled retrieval queries over the committed filing extract (data/extract/filings). Each label names the filing (ticker and form), the sections that answer the query and a phrase the answering passage contains; a passage is relevant when it matches all three. Labels were written by reading the passages, before the search was scored.",
+  "queries": [
+    {"id": "aapl-suppliers", "query": "Apple reliance on single-source suppliers and outsourcing partners in Asia", "ticker": "AAPL", "form": "10-K", "sections": ["1A"], "contains": "single-source partners"},
+    {"id": "aapl-china-sales", "query": "why did Apple Greater China net sales increase", "ticker": "AAPL", "form": "10-K", "sections": ["7"], "contains": "Greater China net sales increased"},
+    {"id": "aapl-segments", "query": "Apple reportable segments managed on a geographic basis", "ticker": "AAPL", "form": "10-K", "sections": ["1"], "contains": "reportable segments consist of"},
+    {"id": "aapl-buyback", "query": "Apple share repurchase activity in the last three months of the year", "ticker": "AAPL", "form": "10-K", "sections": ["5"], "contains": "Share repurchase activity"},
+    {"id": "aapl-memory", "query": "rising cost of memory and storage components", "ticker": "AAPL", "form": "10-K", "sections": ["7"], "contains": "memory and storage"},
+    {"id": "aapl-epic", "query": "Epic Games antitrust lawsuit over the App Store", "ticker": "AAPL", "form": "10-K", "sections": ["3"], "contains": "Epic Games"},
+    {"id": "aapl-controls", "query": "Apple evaluation of disclosure controls and procedures", "ticker": "AAPL", "form": "10-K", "sections": ["9A"], "contains": "Disclosure Controls"},
+    {"id": "aapl-q-iphone", "query": "iPhone net sales in the third quarter compared with last year", "ticker": "AAPL", "form": "10-Q", "sections": ["I-2"], "contains": "iPhone net sales increased"},
+    {"id": "msft-azure", "query": "what is Azure", "ticker": "MSFT", "form": "10-K", "sections": ["1"], "contains": "Azure is a comprehensive set of cloud services"},
+    {"id": "msft-openai", "query": "Microsoft strategic partnership with OpenAI", "ticker": "MSFT", "form": "10-K", "sections": ["7", "1A"], "contains": "partnership with OpenAI"},
+    {"id": "msft-ciso", "query": "who leads Microsoft cybersecurity, the chief information security officer", "ticker": "MSFT", "form": "10-K", "sections": ["1C"], "contains": "CISO"},
+    {"id": "msft-q-cloud", "query": "Microsoft Cloud revenue growth this quarter", "ticker": "MSFT", "form": "10-Q", "sections": ["I-2", "I-1"], "contains": "Microsoft Cloud revenue"},
+    {"id": "jnj-talc", "query": "lawsuits over talc body powder", "ticker": "JNJ", "form": "10-K", "sections": ["1A", "3", "8"], "contains": "talc"},
+    {"id": "jnj-employees", "query": "how many employees does Johnson & Johnson have", "ticker": "JNJ", "form": "10-K", "sections": ["1"], "contains": "138,200 employees"},
+    {"id": "jnj-q-segments", "query": "Johnson & Johnson business segments Innovative Medicine and MedTech", "ticker": "JNJ", "form": "10-Q", "sections": ["I-1", "I-2"], "contains": "Innovative Medicine and MedTech"},
+    {"id": "ko-bottlers", "query": "how Coca-Cola bottlers turn concentrate into finished beverages", "ticker": "KO", "form": "10-K", "sections": ["1"], "contains": "bottling partners combine concentrates"},
+    {"id": "ko-irs", "query": "Coca-Cola tax dispute with the Internal Revenue Service", "ticker": "KO", "form": "10-K", "sections": ["1A", "7", "8"], "contains": "Internal Revenue Service"},
+    {"id": "ko-q-unit-case", "query": "why unit case volume is a key metric", "ticker": "KO", "form": "10-Q", "sections": ["I-2"], "contains": "Unit case volume growth is a key metric"},
+    {"id": "wmt-walmartplus", "query": "Walmart+ membership benefits such as free shipping", "ticker": "WMT", "form": "10-K", "sections": ["1"], "contains": "Walmart+ membership"},
+    {"id": "wmt-flipkart", "query": "Walmart stakes in Flipkart and PhonePe in India", "ticker": "WMT", "form": "10-K", "sections": ["1"], "contains": "Flipkart and PhonePe"},
+    {"id": "wmt-opioid", "query": "opioid litigation against Walmart", "ticker": "WMT", "form": "10-K", "sections": ["3", "8"], "contains": "opioid"},
+    {"id": "wmt-q-comps", "query": "Walmart U.S. comparable sales growth this quarter", "ticker": "WMT", "form": "10-Q", "sections": ["I-2"], "contains": "comparable sales increased"}
+  ]
+}
