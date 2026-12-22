@@ -25,7 +25,7 @@ dev = ["pytest>=8.0"]
 where = ["src"]
 
 [tool.setuptools.package-data]
-equity_desk = ["sql/*.sql"]
+equity_desk = ["sql/*.sql", "assets/*.css"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

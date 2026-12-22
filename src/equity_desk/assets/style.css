@@ -1,0 +1,18 @@
+/* Dark research-terminal look on top of Bootstrap 5.3 colour modes. */
+[data-bs-theme="dark"] { background: #0f1419; color: #d6dde6; }
+[data-bs-theme="dark"] .navbar { background: #131a21; }
+[data-bs-theme="dark"] .card { background: #151d25; border-color: #243140; }
+.fin-table td, .fin-table th { font-variant-numeric: tabular-nums; padding: 0.2rem 0.4rem; }
+[data-bs-theme="dark"] .fin-table { --bs-table-bg: transparent; }
+.explain { border-bottom: 1px dotted #6c7a89; cursor: help; }
+.snapshot dt { font-weight: 500; font-size: 0.8rem; color: #8b9bab; }
+.snapshot dd { font-variant-numeric: tabular-nums; margin-bottom: 0.4rem; }
+[data-bs-theme="dark"] .Select-control, [data-bs-theme="dark"] .Select-menu-outer {
+  background: #151d25 !important; color: #d6dde6; border-color: #243140; }
+[data-bs-theme="dark"] .Select-value-label { color: #d6dde6 !important; }
+.fin-table { font-size: 0.85rem; }
+.fin-table td { white-space: nowrap; }
+/* Dash 4 dropdowns: keep the selected value readable on the dark background. */
+[data-bs-theme="dark"] .dash-dropdown, [data-bs-theme="dark"] .dash-dropdown * {
+  --Dash-Fill-Inverse-Strong: #151d25; color: #d6dde6; }
+[data-bs-theme="dark"] .dash-dropdown { background: #151d25; border: 1px solid #243140; border-radius: 4px; }
