@@ -260,7 +260,7 @@ number can look absurd while the arithmetic is right:
   want profitable companies only.
 
 **Speed.** One screener refresh (read the 100 companies, apply the filters,
-sort, format the table) takes a median 3.4 ms on the laptop used for the
+sort, format the table) takes a median 3.5 ms on the laptop used for the
 benchmark, measured over 200 refreshes of five different screens.
 
 ## 8. The DCF valuation
@@ -432,7 +432,96 @@ with a full default DCF (50 of 50), and Apple's defaults are checked against
 the figures above. One slider move (DCF, grid and peer check) takes a median
 1.5 ms.
 
-## 9. How we know the numbers are right
+## 9. Testing the DCF against what happened later
+
+A DCF can be made to say anything, so the project measures how its default
+DCF would have done in the past. The question: if you had opened the Company
+view on the day a company filed its 10-K, left every slider at its default,
+and compared the result with the share price two years later, how far off
+would you have been?
+
+**Only what was known on the day.** Companies later restate figures, and
+newer filings obviously did not exist yet. So for each past 10-K the backtest
+throws away every XBRL fact filed after that 10-K's filing date and rebuilds
+the company's history from what is left. Each figure then has the value first
+reported. The 10-year Treasury yield is the one published on the filing date
+(the stored Treasury files go back to 2019 for this), and the share count is
+the one on the 10-K's own cover page. Then the same DCF code as the card runs
+with every default.
+
+**Which cases.** Stored daily prices start on 22 December 2021 and end on 21
+December 2026, and only the five fixture companies have them. A 10-K counts
+when there is a closing price within a week before the date two years after
+filing, so filings from early 2020 to late 2024 qualify: 25 company-years.
+J&J's five are skipped because J&J has no operating income line (the DCF
+waits for a margin the user must type in). That leaves 20 cases for Apple,
+Coca-Cola, Microsoft and Walmart. Walmart split its shares 3-for-1 in
+February 2024, and the stored prices are adjusted for it, so Walmart share
+counts from before the split are multiplied by 3.
+
+**Two measures.**
+
+1. *Gap*: DCF value per share / price two years later - 1. Minus 36% means
+   the DCF was 36% below the later price.
+2. *Market-implied terminal growth*: keep everything else as it was and ask
+   which terminal growth rate would have made the DCF equal the later price.
+   If that rate lies between the lowest and highest terminal growth in the
+   sensitivity grid (the default 2.5% minus or plus 1 point, so 1.5% to
+   3.5%), the grid "contained" the later price on the growth axis.
+
+**Worked example: Apple's FY2022 10-K, filed 28 October 2022.** The 10-year
+yield that day was 4.02%, so the discount rate was 9.02%. The defaults from
+the filings then: revenue growth 14.87% a year ((394,328 / 260,174)^(1/3) - 1,
+FY2019 to FY2022, in $m), operating margin 28.48%, tax rate 16.20%,
+reinvestment 0% (Apple's capex was below depreciation). With 15,908,118,000
+shares on the cover page, debt $120,069m and cash $23,646m, the DCF gave
+$149.40 per share. Apple closed at $233.40 on 28 October 2024: a gap of -36.0%.
+
+For the implied growth: at $233.40 the shares are worth $3,712,955m. Add debt,
+subtract cash and subtract the $551,890m that years 1 to 5 are worth today,
+then undo five years of discounting (divide by 0.6493): the price needs a
+terminal value of $5,016,648m at the end of year 5. The terminal value is
+year-5 cash flow ($188,197m) x (1 + g) / (9.02% - g). Solving for g:
+
+    g = (5,016,648 x 0.0902 - 188,197) / (5,016,648 + 188,197) = 5.08%
+
+5.08% is above the grid's 3.5%, so this case is outside the grid. Even the
+grid's most generous cell (8.02% and 3.5%) gives only $213.83.
+
+**What came out** (from `python -m equity_desk.bench`; all 20 cases are listed in
+the README):
+
+| Filed in | Cases | 10-year yield | Median gap, either way | Implied growth inside the grid |
+|---|---|---|---|---|
+| 2020 | 4 | 0.55% to 1.38% | 15.7% | 3 |
+| 2021 | 4 | 1.28% to 1.74% | 9.0% | 3 |
+| 2022 | 4 | 1.94% to 4.02% | 31.8% | 0 |
+| 2023 | 4 | 3.39% to 4.57% | 57.3% | 0 |
+| 2024 | 4 | 4.15% to 4.37% | 62.7% | 0 |
+| All | 20 | | 42.2% | 6 (30%) |
+
+The default DCF was below the later price in 17 of 20 cases. For the 10-Ks
+filed in 2020 and 2021, when the 10-year yield was below 1.8%, the default
+discount rate was 5.6% to 6.7% and the DCF of Apple, Microsoft and Walmart
+landed between 3.2% and 22.9% away from the later price. For those filed in
+2023 and 2024 the yield was 3.4% to 4.6%, the same rule gave a discount rate
+of 8.4% to 9.6%, the DCF fell, and the later prices were higher still: the
+market was discounting these companies at a lower rate, or expecting more
+growth than the last three years showed, than the defaults assume.
+Coca-Cola's DCF was far below its later price in every year (implied
+terminal growth 4.1% to 6.2%), which suggests the market used a lower
+discount rate for a company that steady than a 5% premium gives.
+
+**How to read it.** Twenty cases from four large, successful companies, with
+two-year windows that overlap, is a small sample: it describes how these
+defaults behaved, not how a DCF does in general. The later price leaves out
+the dividends paid in the two years, which matter most for Coca-Cola. A gap is not a forecast error in the strict sense
+either, because a DCF value is what the company is worth on the filing date,
+not a price forecast for two years later. The point is that the defaults are
+a starting point that needs the sliders, and the backtest shows by how much
+and in which direction.
+
+## 10. How we know the numbers are right
 
 - **Hand-checked tests.** For all five fixture companies, FY2024 gross margin,
   ROE and free cash flow were worked out by hand from the 10-K and written into
@@ -489,7 +578,7 @@ the figures above. One slider move (DCF, grid and peer check) takes a median
   commissions and fees only, not the interest it earns, so its profit looks larger than its
   "revenue". Neither is an error in the arithmetic, but a reader should know.
 
-## 10. What this is not
+## 11. What this is not
 
 It does not give buy or sell recommendations, does not trade, and does not
 connect to any broker. The DCF value is the arithmetic consequence of the
