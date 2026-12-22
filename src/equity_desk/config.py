@@ -16,6 +16,9 @@ DB_PATH = DATA_DIR / "equity_desk.duckdb"
 # Watchlists are user data, so they live in their own SQLite file: the warehouse
 # above is rebuilt from the extract and opened read-only by the app.
 WATCHLIST_DB = Path(os.environ.get("EQUITY_DESK_WATCHLISTS", DATA_DIR / "watchlists.sqlite"))
+# The research memory's notes, saved answers and saved analyses (memory.py), for
+# the same reason.
+MEMORY_DB = Path(os.environ.get("EQUITY_DESK_MEMORY", DATA_DIR / "memory.sqlite"))
 
 # The research universe: about 100 large US filers chosen from the SEC ticker
 # map by the rule in universe.py and stored in data/universe.csv.

@@ -11,6 +11,8 @@ data/*.duckdb
 data/*.duckdb.wal
 # Watchlists are local user data
 data/watchlists.sqlite
+# Research memory notes, answers and analyses are local user data
+data/memory.sqlite
 .jobmax_pr.json
 .jobmax_issues.json
 .DS_Store
