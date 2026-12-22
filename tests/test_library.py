@@ -1,0 +1,204 @@
+"""Filing library: HTML stripping, section split, passages, storage and the
+committed extract of passages."""
+
+import gzip
+import json
+from pathlib import Path
+
+import pytest
+
+from equity_desk import config
+from equity_desk import library as lib
+
+
+# ---------------------------------------------------------------- strip HTML
+
+def test_html_to_lines_drops_hidden_xbrl_scripts_and_page_numbers():
+    html = """<html><head><title>x</title><style>p {color: red}</style></head><body>
+      <div style="display:none"><ix:header><ix:hidden>dei:Secret 123</ix:hidden></ix:header></div>
+      <script>var a = 1;</script>
+      <p>Item&#160;1A.&nbsp;Risk Factors</p>
+      <div><span>The Company </span><span>depends on</span> partners.</div>
+      <p>17</p><p>Table of Contents</p>
+      <table><tr><td>Net income</td><td>$</td><td>132,175</td><td>(321</td><td>)</td>
+                 <td>45.2</td><td>%</td></tr></table>
+    </body></html>"""
+    assert lib.html_to_lines(html) == [
+        "Item 1A. Risk Factors",
+        "The Company depends on partners.",
+        # one line per table row; "$", "%" and ")" cells joined to their number
+        "Net income | $132,175 | (321) | 45.2%",
+    ]
+
+
+# ---------------------------------------------------------------- sections
+
+def _toy_10k() -> list[str]:
+    return [
+        "FORM 10-K", "Apple Inc.",
+        # table of contents
+        "Item 1. | Business | 1", "Item 1A. | Risk Factors | 5", "Item 7. | MD&A | 20",
+        "Item 8. | Financial Statements | 30",
+        # body, with a running page header "Item 1A" repeated on the next page
+        "Item 1. Business", "We make phones.",
+        "Item 1A. Risk Factors", "Supply may fail.", "Item 1A", "Rates may rise.",
+        "The Company discusses risks in Item 7 of this report, which is a long sentence "
+        "that is a cross-reference and must not start a section because it is inside a "
+        "paragraph of text of more than two hundred characters in length, as here.",
+        "Item 7. Management's Discussion and Analysis", "Sales rose.",
+        "Item 8. Financial Statements and Supplementary Data", "Net income | $10",
+    ]
+
+
+def test_split_skips_the_contents_page_and_running_headers():
+    sections = lib.split_sections(_toy_10k(), "10-K")
+    assert [s.key for s in sections] == ["cover", "1", "1A", "7", "8"]
+    by_key = {s.key: s for s in sections}
+    # The contents page stays in the cover section, not in Item 1.
+    assert by_key["cover"].lines[-1] == "Item 8. | Financial Statements | 30"
+    # The repeated "Item 1A" page header does not cut Item 1A in two.
+    assert by_key["1A"].lines == ["Item 1A. Risk Factors", "Supply may fail.", "Item 1A",
+                                  "Rates may rise.", _toy_10k()[12]]
+    assert by_key["7"].label == ("Item 7. Management's Discussion and Analysis of Financial "
+                                 "Condition and Results of Operations")
+
+
+def test_page_header_before_the_real_heading_starts_the_section():
+    # Microsoft prints "Item 8" at the top of every page; the first one opens Item 8.
+    lines = ["Item 7. MD&A", "Sales rose.", "Item 8", "Item 8. Financial Statements",
+             "Income statement", "Item 8", "Notes"]
+    run = lib.best_run(lib.find_headings(lines, "10-K"), "10-K")
+    assert [(h.line, h.key) for h in run] == [(0, "7"), (2, "8")]
+
+
+def test_10q_items_carry_their_part():
+    lines = ["PART I. FINANCIAL INFORMATION", "Item 1. Financial Statements", "x",
+             "Item 2. Management's Discussion and Analysis", "x",
+             "PART II — OTHER INFORMATION", "Item 1. Legal Proceedings", "x",
+             "Item 1A. Risk Factors", "x", "PART II - ITEM 6. EXHIBITS", "x"]
+    secs = lib.split_sections(lines, "10-Q")
+    assert [s.key for s in secs] == ["cover", "I-1", "I-2", "II-1", "II-1A", "II-6"]
+    assert {s.key: s.label for s in secs}["II-1A"] == "Part II, Item 1A. Risk Factors"
+
+
+def test_item_with_letter_in_brackets():
+    # Intercontinental Exchange writes "ITEM 1(A). RISK FACTORS".
+    keys = [h.key for h in lib.find_headings(["ITEM 1(A). RISK FACTORS", "Item 1B, 1C"], "10-K")]
+    assert keys == ["1A"]   # "Item 1B, 1C" is a combined page header, not one item
+
+
+def test_filing_without_item_headings_is_kept_whole():
+    secs = lib.split_sections(["Citigroup annual report", "Net interest income rose."], "10-K")
+    assert [(s.key, s.label) for s in secs] == [("full", "Full text (no item headings found)")]
+
+
+# ---------------------------------------------------------------- passages
+
+def test_chunk_groups_whole_lines_and_never_drops_words():
+    lines = [" ".join(["w"] * 60)] * 5          # five 60-word lines
+    out = lib.chunk(lines, max_words=150)
+    # 60 + 60 = 120 fits, a third line would make 180 > 150
+    assert [len(p.split()) for p in out] == [120, 120, 60]
+
+
+def test_short_heading_joins_the_next_passage():
+    long = ("Sentence one is here. " * 40).strip()        # 160 words, longer than 150
+    out = lib.chunk(["MedTech", long], max_words=150)
+    assert out[0].startswith("MedTech\nSentence one")
+    assert sum(len(p.split()) for p in out) == 1 + 160
+    assert all(len(p.split()) >= lib.MIN_PASSAGE_WORDS for p in out)
+
+
+def test_latest_original_10k_and_10q_are_chosen():
+    sub = {"filings": [
+        {"accessionNumber": "a1", "form": "10-K", "filingDate": "2025-11-01", "reportDate": "2025-09-27", "primaryDocument": "k25.htm"},
+        {"accessionNumber": "a2", "form": "10-K/A", "filingDate": "2026-12-01", "reportDate": "2026-09-26", "primaryDocument": "ka.htm"},
+        {"accessionNumber": "a3", "form": "10-K", "filingDate": "2026-11-03", "reportDate": "2026-09-26", "primaryDocument": "k26.htm"},
+        {"accessionNumber": "a4", "form": "10-Q", "filingDate": "2026-07-31", "reportDate": "2026-06-27", "primaryDocument": "q.htm"},
+    ]}
+    got = lib.latest_filings(sub, "AAPL", 320193)
+    assert [(f.form, f.accession) for f in got] == [("10-K", "a3"), ("10-Q", "a4")]
+    assert got[0].url == "https://www.sec.gov/Archives/edgar/data/320193/a3/k26.htm"
+
+
+class _FakeSession:
+    def __init__(self, pages):
+        self.pages, self.urls = pages, []
+
+    def get(self, url, headers, timeout):
+        self.urls.append(url)
+        class R:
+            status_code = 200
+            content = self.pages[url].encode()
+        return R()
+
+
+def test_build_library_offline_writes_library_extract_and_summary(tmp_path):
+    from equity_desk.ingest import PoliteClient
+    extract = tmp_path / "extract"
+    (extract / "sec").mkdir(parents=True)
+    sub = {"filings": [
+        {"accessionNumber": "0000320193-26-000026", "form": "10-K", "filingDate": "2026-11-03",
+         "reportDate": "2026-09-26", "primaryDocument": "k.htm"}]}
+    (extract / "sec" / "submissions_AAPL.json").write_text(json.dumps(sub))
+    (extract / "sec" / "submissions_GOOGL.json").write_text(json.dumps({"filings": []}))
+    url = "https://www.sec.gov/Archives/edgar/data/320193/000032019326000026/k.htm"
+    html = ("<p>Item 1. Business</p><p>" + "Apple designs phones. " * 30 + "</p>"
+            "<p>Item 1A. Risk Factors</p><p>" + "Suppliers may fail. " * 30 + "</p>")
+    session = _FakeSession({url: html})
+    client = PoliteClient(tmp_path / "raw", "test", session=session, sleep=lambda s: None)
+    out = lib.build_library({"AAPL": 320193, "GOOGL": 1652044}, extract_dir=extract,
+                            library_dir=tmp_path / "library", committed={"AAPL"}, client=client)
+    assert session.urls == [url]
+    assert out["stats"]["documents"] == 1 and out["stats"]["failures"] == []
+    name = "AAPL_10-K_0000320193-26-000026.jsonl.gz"
+    doc, rows = lib.read_passage_file(extract / "filings" / name)
+    assert (tmp_path / "library" / name).read_bytes() == (extract / "filings" / name).read_bytes()
+    assert doc["sections"] == ["1", "1A"] and doc["url"] == url
+    assert {r["accession"] for r in rows} == {"0000320193-26-000026"}
+    assert [r["passage_id"] for r in rows] == [f"0000320193-26-000026:{i}" for i in range(len(rows))]
+    summary = json.loads((extract / "filings" / lib.SUMMARY_FILE).read_text())
+    assert [d["ticker"] for d in summary["documents"]] == ["AAPL"]
+
+
+def test_passage_file_bytes_do_not_depend_on_the_time_written(tmp_path):
+    doc = {"ticker": "AAPL"}
+    p = lib.Passage("acc:0", "AAPL", "10-K", "acc", "2026-11-03", "2026-09-26", "1",
+                    "Item 1. Business", 0, "text", "https://www.sec.gov/x")
+    lib.write_passages(tmp_path / "a.jsonl.gz", doc, [p])
+    lib.write_passages(tmp_path / "b.jsonl.gz", doc, [p])
+    assert (tmp_path / "a.jsonl.gz").read_bytes() == (tmp_path / "b.jsonl.gz").read_bytes()
+    assert lib.read_passage_file(tmp_path / "a.jsonl.gz") == (doc, [json.loads(
+        gzip.decompress((tmp_path / "a.jsonl.gz").read_bytes()).decode().splitlines()[1])])
+
+
+# ---------------------------------------------------------------- committed extract
+
+FILINGS_DIR = config.EXTRACT_DIR / "filings"
+
+
+def test_committed_extract_holds_latest_10k_and_10q_of_the_five_companies():
+    files = sorted(p.name for p in FILINGS_DIR.glob("*.jsonl.gz"))
+    assert len(files) == 10
+    assert {f.split("_")[0] for f in files} == set(config.FIXTURE_COMPANIES)
+    for p in FILINGS_DIR.glob("*.jsonl.gz"):
+        doc, rows = lib.read_passage_file(p)
+        sub = json.loads((config.EXTRACT_DIR / "sec" / f"submissions_{doc['ticker']}.json").read_text())
+        latest = {f.form: f.accession for f in lib.latest_filings(sub, doc["ticker"], doc["cik"])}
+        assert doc["accession"] == latest[doc["form"]]
+        assert len(rows) == doc["passages"]
+        assert all(r["accession"] == doc["accession"] and r["url"] == doc["url"] for r in rows)
+        assert doc["url"].startswith("https://www.sec.gov/Archives/edgar/data/")
+        wanted = {"10-K": {"1", "1A", "7", "7A", "8"}, "10-Q": {"I-1", "I-2"}}[doc["form"]]
+        assert wanted <= set(doc["sections"]), (doc["ticker"], doc["form"])
+
+
+def test_universe_summary_covers_every_company():
+    summary = json.loads((FILINGS_DIR / lib.SUMMARY_FILE).read_text())
+    docs = summary["documents"]
+    assert len({d["ticker"] for d in docs}) == len(config.COMPANIES)
+    cov = lib.section_coverage(docs)
+    # Citigroup and Morgan Stanley file without item headings (topic order and
+    # a cross-reference index), so their text is one unsplit section.
+    assert cov["10-K"]["no_item_headings"] == ["C", "MS"]
+    assert cov["10-K"]["found"]["1A"] == 98 and cov["10-K"]["found"]["7"] == 98
