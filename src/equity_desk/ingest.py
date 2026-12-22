@@ -86,6 +86,7 @@ class PoliteClient:
         self._sleep = sleep
         self._last_request: float | None = None
         self.network_calls = 0
+        self.request_times: list[float] = []   # clock time of every network request sent
 
     # -- cache -----------------------------------------------------------
     def _cache_paths(self, url: str) -> tuple[Path, Path]:
@@ -118,6 +119,19 @@ class PoliteClient:
                 self._sleep(wait)
                 now = now + wait
         self._last_request = now
+        self.request_times.append(now)
+
+    def max_requests_in_any_second(self) -> int:
+        """Largest number of requests sent inside any one-second window.
+
+        This is the figure the SEC fair-access limit (10 per second) is about."""
+        times = sorted(self.request_times)
+        best = start = 0
+        for end, t in enumerate(times):
+            while t - times[start] >= 1.0:
+                start += 1
+            best = max(best, end - start + 1)
+        return best
 
     def get(self, url: str, use_cache: bool = True) -> Fetched:
         if use_cache:

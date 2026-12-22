@@ -12,8 +12,12 @@ Steps, in order:
    column, or restated). The figure from the latest filing wins. Every earlier
    figure is kept in the history list with its accession number.
 5. For each concept and year, the first tag in the dictionary's priority order
-   that has a value is used. If none has a value the concept is missing for that
-   year; nothing is estimated.
+   that has a value is used.
+6. If no tag has a value and the concept has a derivation (see concepts.py),
+   the derivation is tried on the same year's reported inputs. The result is
+   marked derived=True and its tag field holds "derived: <formula>". If the
+   inputs are missing too, the concept is missing for that year; nothing is
+   estimated.
 
 The fiscal year label is the calendar year in which the fiscal year ends
 (Apple's year to 28 Sep 2024 is FY2024, Walmart's year to 31 Jan 2025 is
@@ -48,6 +52,7 @@ class Fact:
     form: str
     filed: str
     source_url: str
+    derived: bool = False   # computed from other reported tags by a stated rule
 
     def as_dict(self) -> dict:
         return asdict(self)
@@ -104,6 +109,54 @@ def _year_ends(facts: dict) -> set[str]:
     return ends
 
 
+def _latest_by_tag(facts: dict, concept: Concept, tags, year_ends: set[str], ticker: str,
+                   url: str, history: list[Fact] | None) -> dict[tuple[str, int], Fact]:
+    """Latest-filed fact for each (tag, fiscal year), applying the full-year and
+    year-end filters. Every accepted fact is appended to `history` if given."""
+    latest: dict[tuple[str, int], Fact] = {}
+    for tag in tags:
+        for r in _annual_rows(facts, concept, tag):
+            if concept.kind == "duration":
+                if not r.get("start"):
+                    continue
+                if not MIN_YEAR_DAYS <= _days(r["start"], r["end"]) <= MAX_YEAR_DAYS:
+                    continue
+            elif r["end"] not in year_ends:
+                continue
+            fact = Fact(
+                ticker=ticker, concept=concept.key, tag=tag,
+                fiscal_year=fiscal_year_label(r["end"]),
+                period_start=r.get("start"), period_end=r["end"],
+                value=float(r["val"]), unit=concept.unit,
+                accession=r["accn"], form=r["form"], filed=r["filed"],
+                source_url=url,
+            )
+            if history is not None:
+                history.append(fact)
+            key = (tag, fact.fiscal_year)
+            prev = latest.get(key)
+            if prev is None or (fact.filed, fact.accession) > (prev.filed, prev.accession):
+                latest[key] = fact
+    return latest
+
+
+def _derive(concept: Concept, inputs: dict[tuple[str, int], Fact], year: int) -> Fact | None:
+    def lookup(tag: str) -> float | None:
+        f = inputs.get((tag, year))
+        return f.value if f else None
+
+    got = concept.derivation.compute(lookup)
+    if got is None:
+        return None
+    value, used, formula = got
+    base = max((inputs[(t, year)] for t in used), key=lambda f: (f.filed, f.accession))
+    if len(used) == 1:
+        # A one-input result is simply the reported tag, not a derivation.
+        return Fact(**{**base.as_dict(), "concept": concept.key})
+    return Fact(**{**base.as_dict(), "concept": concept.key, "tag": f"derived: {formula}",
+                   "value": value, "derived": True})
+
+
 def normalise(company_facts: dict, ticker: str) -> Normalised:
     cik = int(company_facts["cik"])
     facts = company_facts.get("facts", {})
@@ -111,40 +164,23 @@ def normalise(company_facts: dict, ticker: str) -> Normalised:
     year_ends = _year_ends(facts)
 
     history: list[Fact] = []
-    # latest[(concept, tag, fiscal_year)] -> Fact from the latest filing
-    latest: dict[tuple[str, str, int], Fact] = {}
+    latest: dict[str, dict[tuple[str, int], Fact]] = {
+        c.key: _latest_by_tag(facts, c, c.tags, year_ends, ticker, url, history) for c in CONCEPTS
+    }
+    derivation_inputs = {
+        c.key: _latest_by_tag(facts, c, c.derivation.inputs, year_ends, ticker, url, None)
+        for c in CONCEPTS if c.derivation
+    }
 
-    for concept in CONCEPTS:
-        for tag in concept.tags:
-            for r in _annual_rows(facts, concept, tag):
-                if concept.kind == "duration":
-                    if not r.get("start"):
-                        continue
-                    if not MIN_YEAR_DAYS <= _days(r["start"], r["end"]) <= MAX_YEAR_DAYS:
-                        continue
-                elif r["end"] not in year_ends:
-                    continue
-                fact = Fact(
-                    ticker=ticker, concept=concept.key, tag=tag,
-                    fiscal_year=fiscal_year_label(r["end"]),
-                    period_start=r.get("start"), period_end=r["end"],
-                    value=float(r["val"]), unit=concept.unit,
-                    accession=r["accn"], form=r["form"], filed=r["filed"],
-                    source_url=url,
-                )
-                history.append(fact)
-                key = (concept.key, tag, fact.fiscal_year)
-                prev = latest.get(key)
-                if prev is None or (fact.filed, fact.accession) > (prev.filed, prev.accession):
-                    latest[key] = fact
-
-    years = sorted({k[2] for k in latest})
+    years = sorted({y for by_tag in latest.values() for (_, y) in by_tag})
     chosen: list[Fact] = []
     missing: list[tuple[str, int]] = []
     for concept in CONCEPTS:
         for year in years:
-            pick = next((latest[(concept.key, tag, year)] for tag in concept.tags
-                         if (concept.key, tag, year) in latest), None)
+            pick = next((latest[concept.key][(tag, year)] for tag in concept.tags
+                         if (tag, year) in latest[concept.key]), None)
+            if pick is None and concept.derivation:
+                pick = _derive(concept, derivation_inputs[concept.key], year)
             if pick is None:
                 missing.append((concept.key, year))
             else:
@@ -153,3 +189,31 @@ def normalise(company_facts: dict, ticker: str) -> Normalised:
     history.sort(key=lambda f: (f.concept, f.fiscal_year, f.filed, f.accession))
     return Normalised(ticker=ticker, cik=cik, name=company_facts.get("entityName", ticker),
                       chosen=chosen, history=history, missing=missing)
+
+
+def derivation_check(company_facts: dict, ticker: str) -> list[dict]:
+    """Test each derivation where the company also reports the concept directly.
+
+    For every concept with a derivation and every fiscal year in which both the
+    reported tag and all inputs of the derivation exist, return the reported
+    value and the derived value. This measures how far a derived figure can be
+    trusted on companies where the answer is known."""
+    cik = int(company_facts["cik"])
+    facts = company_facts.get("facts", {})
+    url = SEC_FACTS.format(cik=cik)
+    year_ends = _year_ends(facts)
+    out = []
+    for concept in CONCEPTS:
+        if not concept.derivation:
+            continue
+        reported = _latest_by_tag(facts, concept, concept.tags, year_ends, ticker, url, None)
+        inputs = _latest_by_tag(facts, concept, concept.derivation.inputs, year_ends, ticker, url, None)
+        for year in sorted({y for _, y in reported}):
+            rep = next((reported[(t, year)] for t in concept.tags if (t, year) in reported), None)
+            got = _derive(concept, inputs, year)
+            if rep is None or got is None or not got.derived:
+                continue
+            out.append({"ticker": ticker, "concept": concept.key, "fiscal_year": year,
+                        "reported": rep.value, "reported_tag": rep.tag,
+                        "derived": got.value, "formula": got.tag})
+    return out

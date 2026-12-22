@@ -6,13 +6,94 @@ concept lists its candidate tags in priority order. For every fiscal year the
 first tag that has a value for that year wins, and the chosen tag is kept so the
 app can show it as the source.
 
-If no tag matches, the concept is reported as missing. It is never estimated
-or filled with zero.
+A few concepts also have a derivation: an accounting identity or a sum of
+reported lines that is used only when the company does not tag the concept
+itself (for example total liabilities = total liabilities and equity - total
+equity). A derived figure is marked as derived and its source shows the formula
+and tags used. If the inputs are not all reported, the concept stays missing.
+It is never estimated or filled with zero.
 """
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from typing import Callable
+
+# value(tag) -> that tag's chosen value for the year, or None if not tagged
+Lookup = Callable[[str], "float | None"]
+
+
+@dataclass(frozen=True)
+class Derivation:
+    """A rule that computes a concept from other reported tags.
+
+    `compute` returns (value, tags used, formula text) or None when an input
+    that the rule needs is not reported."""
+    inputs: tuple[str, ...]     # every tag the rule may read (the fetch keeps these)
+    rule: str                   # plain-English statement of the rule
+    compute: Callable[[Lookup], "tuple[float, tuple[str, ...], str] | None"]
+
+
+def _first(v: Lookup, tags: tuple[str, ...]) -> tuple[str, float] | tuple[None, None]:
+    for tag in tags:
+        if v(tag) is not None:
+            return tag, v(tag)
+    return None, None
+
+
+TOTAL_EQUITY_WITH_NCI = "StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest"
+# Redeemable ("temporary" or "mezzanine") equity sits between liabilities and
+# equity on the balance sheet. It is neither, so it is taken out as well.
+TEMPORARY_EQUITY = ("TemporaryEquityCarryingAmountIncludingPortionAttributableToNoncontrollingInterests",
+                    "RedeemableNoncontrollingInterestEquityCarryingAmount",
+                    "TemporaryEquityCarryingAmountAttributableToParent")
+
+
+def _total_liabilities(v: Lookup):
+    """Balance sheet identity: liabilities = (liabilities + equity) - equity - temporary equity."""
+    total = v("LiabilitiesAndStockholdersEquity")
+    if total is None:
+        return None
+    if v(TOTAL_EQUITY_WITH_NCI) is not None:
+        equity_tags = (TOTAL_EQUITY_WITH_NCI,)
+    elif v("StockholdersEquity") is not None:
+        # No total-equity tag: parent equity plus noncontrolling interests if any are reported.
+        equity_tags = ("StockholdersEquity",) + (("MinorityInterest",) if v("MinorityInterest") is not None else ())
+    else:
+        return None
+    temp_tag, _ = _first(v, TEMPORARY_EQUITY)
+    minus = equity_tags + ((temp_tag,) if temp_tag else ())
+    value = total - sum(v(t) for t in minus)
+    return value, ("LiabilitiesAndStockholdersEquity",) + minus, \
+        "LiabilitiesAndStockholdersEquity - " + " - ".join(minus)
+
+
+def _sga(v: Lookup):
+    """Companies that report selling and marketing and G&A as two lines."""
+    sm, ga = v("SellingAndMarketingExpense"), v("GeneralAndAdministrativeExpense")
+    if sm is None or ga is None:
+        return None
+    return sm + ga, ("SellingAndMarketingExpense", "GeneralAndAdministrativeExpense"), \
+        "SellingAndMarketingExpense + GeneralAndAdministrativeExpense"
+
+
+CURRENT_LTD = ("LongTermDebtCurrent", "LongTermDebtAndCapitalLeaseObligationsCurrent")
+# ShortTermBorrowings normally includes commercial paper. Only when it is not
+# tagged are its parts used: commercial paper plus other short-term borrowings
+# (Coca-Cola's "Loans and notes payable" line is exactly these two).
+SHORT_BORROWINGS_PARTS = ("CommercialPaper", "OtherShortTermBorrowings")
+
+
+def _short_term_debt(v: Lookup):
+    """Current debt = current part of long-term debt + short-term borrowings."""
+    parts = [t for t in (_first(v, CURRENT_LTD)[0],) if t]
+    if v("ShortTermBorrowings") is not None:
+        parts.append("ShortTermBorrowings")
+    else:
+        parts += [t for t in SHORT_BORROWINGS_PARTS if v(t) is not None]
+    if not parts:
+        return None
+    return sum(v(t) for t in parts), tuple(parts), " + ".join(parts)
 
 
 @dataclass(frozen=True)
@@ -24,6 +105,7 @@ class Concept:
     unit: str           # XBRL unit: USD, shares, USD/shares
     tags: tuple[str, ...]
     explain: str        # one plain-English line shown next to the figure
+    derivation: Derivation | None = field(default=None, compare=False)
 
 
 CONCEPTS: tuple[Concept, ...] = (
@@ -46,12 +128,16 @@ CONCEPTS: tuple[Concept, ...] = (
             "Spending on new products and technology, expensed as incurred."),
     Concept("sga", "Selling, general and administrative", "income", "duration", "USD",
             ("SellingGeneralAndAdministrativeExpense",),
-            "Overheads: sales, marketing, head office and administration."),
+            "Overheads: sales, marketing, head office and administration.",
+            Derivation(("SellingAndMarketingExpense", "GeneralAndAdministrativeExpense"),
+                       "selling and marketing plus general and administrative, when both are "
+                       "reported and SG&A is not", _sga)),
     Concept("operating_income", "Operating income", "income", "duration", "USD",
             ("OperatingIncomeLoss",),
             "Profit from the core business before interest and taxes."),
     Concept("interest_expense", "Interest expense", "income", "duration", "USD",
-            ("InterestExpense", "InterestExpenseNonoperating", "InterestExpenseDebt"),
+            ("InterestExpense", "InterestExpenseNonoperating", "InterestExpenseDebt",
+             "InterestAndDebtExpense"),
             "Cost of the company's borrowings in the year."),
     Concept("pretax_income", "Income before tax", "income", "duration", "USD",
             ("IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest",
@@ -84,7 +170,7 @@ CONCEPTS: tuple[Concept, ...] = (
             ("PaymentsToAcquirePropertyPlantAndEquipment", "PaymentsToAcquireProductiveAssets"),
             "Cash spent on buildings, equipment and other long-lived assets."),
     Concept("dividends_paid", "Dividends paid", "cashflow", "duration", "USD",
-            ("PaymentsOfDividends", "PaymentsOfDividendsCommonStock"),
+            ("PaymentsOfDividends", "PaymentsOfDividendsCommonStock", "PaymentsOfOrdinaryDividends"),
             "Cash returned to shareholders as dividends."),
     Concept("buybacks", "Share repurchases", "cashflow", "duration", "USD",
             ("PaymentsForRepurchaseOfCommonStock",),
@@ -105,15 +191,23 @@ CONCEPTS: tuple[Concept, ...] = (
             "Obligations due within a year."),
     Concept("total_liabilities", "Total liabilities", "balance", "instant", "USD",
             ("Liabilities",),
-            "Everything the company owes."),
+            "Everything the company owes.",
+            Derivation(("LiabilitiesAndStockholdersEquity", TOTAL_EQUITY_WITH_NCI, "StockholdersEquity",
+                        "MinorityInterest") + TEMPORARY_EQUITY,
+                       "total liabilities and equity minus total equity (including "
+                       "noncontrolling interests) minus redeemable equity, when total "
+                       "liabilities is not tagged", _total_liabilities)),
     Concept("long_term_debt", "Long-term debt", "balance", "instant", "USD",
             ("LongTermDebtNoncurrent", "LongTermDebtAndCapitalLeaseObligations",
              "LongTermDebt"),
             "Borrowings due after more than a year."),
     Concept("short_term_debt", "Short-term debt", "balance", "instant", "USD",
-            ("DebtCurrent", "LongTermDebtCurrent", "LongTermDebtAndCapitalLeaseObligationsCurrent",
-             "ShortTermBorrowings"),
-            "Borrowings due within a year, including the current part of long-term debt."),
+            ("DebtCurrent",),
+            "Borrowings due within a year, including the current part of long-term debt.",
+            Derivation(CURRENT_LTD + ("ShortTermBorrowings",) + SHORT_BORROWINGS_PARTS,
+                       "current part of long-term debt plus short-term borrowings (or, if those "
+                       "are not tagged, commercial paper plus other short-term borrowings), when "
+                       "total current debt is not tagged", _short_term_debt)),
     Concept("equity", "Shareholders' equity", "balance", "instant", "USD",
             ("StockholdersEquity",
              "StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest"),
@@ -121,4 +215,7 @@ CONCEPTS: tuple[Concept, ...] = (
 )
 
 CONCEPTS_BY_KEY = {c.key: c for c in CONCEPTS}
-ALL_TAGS = frozenset(tag for c in CONCEPTS for tag in c.tags)
+ALL_TAGS = frozenset(
+    [tag for c in CONCEPTS for tag in c.tags]
+    + [tag for c in CONCEPTS if c.derivation for tag in c.derivation.inputs]
+)

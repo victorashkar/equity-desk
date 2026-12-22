@@ -6,9 +6,17 @@
    0.01 percentage points / 0.0001; dollar amounts within one dollar. A ratio
    that is NULL in SQL must also be uncomputable in Python (missing stays missing).
 2. XBRL concept coverage: share of the 25 dictionary concepts found for each
-   company's latest fiscal year, with the missing ones listed.
-3. Speed: warehouse build time and the latency of the queries behind the
+   company's latest fiscal year, with the missing ones listed, also summed per
+   concept and per SIC division. Figures derived by a stated rule (see
+   concepts.py) count as found and are also counted separately.
+3. Derivation check: wherever a company reports a concept directly and the
+   inputs of its derivation as well, the derived value is compared with the
+   reported one. This shows how far each derivation can be trusted.
+4. Speed: warehouse build time and the latency of the queries behind the
    Company view.
+
+The SEC download figures (requests, time, peak requests per second) are read
+from data/extract/fetch_stats.json, written by the fetch that made the extract.
 
 Run:  python -m equity_desk.bench  [--out results/benchmark.json]
 """
@@ -24,11 +32,13 @@ from pathlib import Path
 
 from . import config, queries
 from .concepts import CONCEPTS
+from .universe import DIVISION_NAMES, read_universe
 from .warehouse import build
-from .xbrl_normalise import normalise
+from .xbrl_normalise import derivation_check, normalise
 
 PCT_TOL = 1e-4
 USD_TOL = 1.0
+DERIVATION_TOL = 0.01   # derived within 1% of the reported figure
 
 
 def _div(a, b):
@@ -111,17 +121,67 @@ def reconcile(con, extract_dir: Path) -> dict:
 
 
 def coverage(con) -> dict:
+    """Concept coverage for each company's latest fiscal year."""
+    sic = dict(con.execute("SELECT ticker, sic FROM raw.companies").fetchall())
+    from .universe import sic_division
     per_company = {}
     for ticker, year in con.execute("SELECT ticker, max(fiscal_year) FROM staging.fundamentals "
                                     "GROUP BY ticker ORDER BY ticker").fetchall():
-        found = {r[0] for r in con.execute("SELECT concept FROM staging.fundamentals "
-                                           "WHERE ticker=? AND fiscal_year=?", [ticker, year]).fetchall()}
+        rows = con.execute("SELECT concept, derived FROM staging.fundamentals "
+                           "WHERE ticker=? AND fiscal_year=?", [ticker, year]).fetchall()
+        found = {c for c, _ in rows}
+        derived = sorted(c for c, d in rows if d)
         missing = [c.key for c in CONCEPTS if c.key not in found]
-        per_company[ticker] = {"fiscal_year": year, "found": len(found), "of": len(CONCEPTS),
+        per_company[ticker] = {"fiscal_year": year, "division": sic_division(sic.get(ticker)),
+                               "found": len(found), "derived": derived, "of": len(CONCEPTS),
                                "missing": missing}
     total_found = sum(v["found"] for v in per_company.values())
+    total_derived = sum(len(v["derived"]) for v in per_company.values())
     total = sum(v["of"] for v in per_company.values())
-    return {"overall": total_found / total, "per_company": per_company}
+
+    per_concept = {}
+    for c in CONCEPTS:
+        lacking = [t for t, v in per_company.items() if c.key in v["missing"]]
+        per_concept[c.key] = {"found": len(per_company) - len(lacking),
+                              "derived": sum(c.key in v["derived"] for v in per_company.values()),
+                              "missing_in": lacking}
+    per_division = {}
+    for v in per_company.values():
+        d = per_division.setdefault(v["division"], {"name": DIVISION_NAMES.get(v["division"], "?"),
+                                                    "companies": 0, "found": 0, "of": 0})
+        d["companies"] += 1
+        d["found"] += v["found"]
+        d["of"] += v["of"]
+    for d in per_division.values():
+        d["coverage"] = d["found"] / d["of"]
+    return {"companies": len(per_company), "overall": total_found / total,
+            "overall_reported_only": (total_found - total_derived) / total,
+            "derived_values": total_derived, "complete_companies":
+                sum(not v["missing"] for v in per_company.values()),
+            "per_division": dict(sorted(per_division.items())),
+            "per_concept": per_concept, "per_company": per_company}
+
+
+def derivation_checks(extract_dir: Path) -> dict:
+    rows = []
+    for ticker in config.COMPANIES:
+        facts = json.loads((extract_dir / "sec" / f"companyfacts_{ticker}.json").read_text())
+        rows += derivation_check(facts, ticker)
+    out = {}
+    for c in CONCEPTS:
+        rs = [r for r in rows if r["concept"] == c.key]
+        if not rs:
+            continue
+        close = [r for r in rs if abs(r["derived"] - r["reported"]) <= DERIVATION_TOL * abs(r["reported"])]
+        exact = [r for r in rs if abs(r["derived"] - r["reported"]) < 0.5e6]
+        out[c.key] = {"company_years": len(rs), "companies": len({r["ticker"] for r in rs}),
+                      "within_1pct": len(close), "within_half_million": len(exact),
+                      "share_within_1pct": len(close) / len(rs),
+                      "largest_gaps": sorted(
+                          ({k: r[k] for k in ("ticker", "fiscal_year", "reported", "derived")}
+                           for r in rs if r not in close),
+                          key=lambda r: -abs(r["derived"] - r["reported"]) / abs(r["reported"] or 1))[:5]}
+    return out
 
 
 def _ms_stats(samples: list[float]) -> dict:
@@ -131,7 +191,7 @@ def _ms_stats(samples: list[float]) -> dict:
             "n": len(s)}
 
 
-def speed(extract_dir: Path, builds: int = 5, query_rounds: int = 40) -> dict:
+def speed(extract_dir: Path, builds: int = 5, query_rounds: int = 100) -> dict:
     build_times = []
     con = None
     for _ in range(builds):
@@ -167,7 +227,11 @@ def run(extract_dir: Path = config.EXTRACT_DIR) -> dict:
         "rows": counts,
         "ratio_reconciliation": reconcile(con, extract_dir),
         "concept_coverage": coverage(con),
+        "derivation_check": derivation_checks(extract_dir),
     }
+    stats = extract_dir / "fetch_stats.json"
+    if stats.exists():
+        result["sec_fetch"] = json.loads(stats.read_text())["sec"]
     con.close()
     result["speed"] = speed(extract_dir)
     return result
@@ -178,15 +242,30 @@ def report(r: dict) -> str:
     lines = [
         f"Extract retrieved {r['extract_retrieved']}, {r['companies']} companies, "
         f"{r['rows']['xbrl_facts']:,} annual XBRL facts, {r['rows']['price_rows']:,} price rows",
+    ]
+    if "sec_fetch" in r:
+        f = r["sec_fetch"]
+        lines.append(f"SEC fetch: {f['documents']} documents, {f['network_requests']} network requests "
+                     f"in {f['seconds']} s, at most {f['max_requests_in_any_second']} in any one second")
+    lines += [
         "",
         f"Ratio reconciliation: {rec['matched']:,} of {rec['checked']:,} ratio values match an "
         f"independent Python recomputation ({rec['match_rate']:.2%}); "
         f"{rec['both_missing']:,} are missing in both",
-        f"Concept coverage (latest fiscal year): {cov['overall']:.1%} of 25 concepts",
+        f"Concept coverage (latest fiscal year, {cov['companies']} companies): {cov['overall']:.1%} of "
+        f"25 concepts ({cov['overall_reported_only']:.1%} without the {cov['derived_values']} derived "
+        f"values); {cov['complete_companies']} companies have all 25",
+        "By SIC division:",
     ]
-    for t, v in cov["per_company"].items():
-        lines.append(f"  {t} FY{v['fiscal_year']}: {v['found']}/{v['of']}, missing: "
-                     f"{', '.join(v['missing']) or 'none'}")
+    for d, v in cov["per_division"].items():
+        lines.append(f"  {d} {v['name']}: {v['companies']} companies, {v['coverage']:.1%}")
+    lines.append("Concepts most often missing:")
+    for k, v in sorted(cov["per_concept"].items(), key=lambda kv: kv[1]["found"])[:8]:
+        lines.append(f"  {k}: missing for {len(v['missing_in'])} companies")
+    lines.append("Derivations against the reported figure where both exist (within 1%):")
+    for k, v in r["derivation_check"].items():
+        lines.append(f"  {k}: {v['within_1pct']} of {v['company_years']} company-years "
+                     f"({v['companies']} companies)")
     lines += [
         f"Warehouse build from extract: median {sp['warehouse_build']['p50_ms']} ms "
         f"(n={sp['warehouse_build']['n']})",
@@ -196,13 +275,39 @@ def report(r: dict) -> str:
     return "\n".join(lines)
 
 
+def coverage_markdown(r: dict) -> str:
+    """Per-company table of the concepts not found, for results/coverage.md."""
+    cov = r["concept_coverage"]
+    names = {m.ticker: m.name for m in read_universe(config.UNIVERSE_FILE)}
+    out = [
+        "# Concept coverage per company",
+        "",
+        f"Generated by `python -m equity_desk.bench` on the extract retrieved {r['extract_retrieved']}. "
+        "Latest fiscal year of each company, 25 concepts. \"Derived\" lists concepts computed by a "
+        "stated rule (src/equity_desk/concepts.py) because the company does not tag them. A missing "
+        "concept is shown as not available in the app; it is never estimated.",
+        "",
+        f"Overall: {cov['overall']:.1%} ({cov['overall_reported_only']:.1%} without derived values).",
+        "",
+        "| Ticker | Company | SIC division | FY | Found | Derived | Missing |",
+        "|---|---|---|---|---|---|---|",
+    ]
+    for t, v in cov["per_company"].items():
+        out.append(f"| {t} | {names.get(t, '')} | {v['division']} | {v['fiscal_year']} | "
+                   f"{v['found']}/{v['of']} | {', '.join(v['derived']) or '-'} | "
+                   f"{', '.join(v['missing']) or '-'} |")
+    return "\n".join(out) + "\n"
+
+
 def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(description="Benchmark equity-desk on the committed extract")
     ap.add_argument("--out", type=Path, default=config.ROOT / "results" / "benchmark.json")
+    ap.add_argument("--coverage-out", type=Path, default=config.ROOT / "results" / "coverage.md")
     args = ap.parse_args(argv)
     r = run()
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(r, indent=2, default=str) + "\n")
+    args.coverage_out.write_text(coverage_markdown(r))
     print(report(r))
     if r["ratio_reconciliation"]["mismatches"]:
         raise SystemExit("ratio reconciliation found mismatches")

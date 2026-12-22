@@ -13,9 +13,15 @@ step adds trading, broker connections or investment advice.
 - Dash Company view: statements with explanations and sources, ratios with formulas, valuation snapshot, candlestick chart, recent filings, data age footer
 - Offline refresh dry run, benchmark (ratio reconciliation, concept coverage, latency), CI on push and pull request
 
+## Done after the foundation
+
+- Step 1 below: 100-company universe chosen by a stated rule, fetched within the
+  SEC rate limit, three derived concepts with a check against reported figures,
+  and coverage per company, concept and SIC division in the benchmark.
+
 ## Planned, in order
 
-1. **Expand the universe to about 100 large US filers and measure concept coverage**  
+1. (done) **Expand the universe to about 100 large US filers and measure concept coverage**  
    What: add a universe file (about 100 large US filers across SIC divisions, chosen by a stated rule from the SEC ticker map), fetch their company facts and submissions, and commit a trimmed extract. Extend the concept dictionary where common tags are missing (for example commercial paper and total liabilities derived from the balance sheet identity, clearly labelled). Why: the screener, peer graph and benchmarks need a real cross-section, not five companies. Done when: the fetch script handles the larger universe within the SEC rate limit, the benchmark reports concept coverage per company and overall on the real data with missing concepts listed, README results are updated from the run, and tests still pass offline.
 
 2. **Port the ratio and valuation SQL to dbt-duckdb marts with schema tests**  

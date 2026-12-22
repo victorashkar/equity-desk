@@ -32,12 +32,23 @@ and Binance's public market data for Bitcoin and Ether. Treasury yields come
 from the US Treasury's daily yield curve file. Each download is stored with the
 date it was made, and the footer of the app shows how old each table is.
 
+**Which companies.** The SEC publishes a list of every listed company with its
+ticker. The list starts with the largest companies (Apple, Alphabet, Microsoft,
+Nvidia ...). equity-desk goes down that list and keeps a company if it is
+headquartered in the US, files the US annual report (Form 10-K) and filed one
+in the last 400 days. Foreign companies such as Toyota or Shell file a
+different form and are skipped. To get a real cross-section and not 50 chip
+and drug makers, no more than 25 companies may come from one industry group
+(the SEC's "SIC division", such as Manufacturing or Finance). It stops at 100
+companies. The list, and the reason each skipped company was skipped, are
+saved as spreadsheets in the `data/` folder.
+
 ## 2. Turning thousands of facts into one clean table
 
 A company's facts file holds many versions of the same number. Apple's FY2023
 revenue appears in the FY2023 10-K, again as last year's column in the FY2024
 10-K, and again in FY2025. Quarterly figures sit next to annual ones. equity-desk
-applies four plain rules:
+applies five plain rules:
 
 1. **Annual reports only.** Facts from 10-Q quarterly reports are ignored for now.
 2. **Full years only.** A revenue or cash-flow figure must cover 350 to 380 days.
@@ -51,7 +62,31 @@ applies four plain rules:
    order of preference. Apple, for example, reported revenue as `SalesRevenueNet`
    until 2018 and as `RevenueFromContractWithCustomerExcludingAssessedTax` after.
 
-If no acceptable tag exists, the concept is **missing** for that year. It shows
+5. **A few figures may be derived, and say so.** Some companies leave out a
+   total that can be worked out exactly from other lines they do report:
+
+   | Concept | Worked out as | Example |
+   |---|---|---|
+   | Total liabilities | Total liabilities and equity - total equity - redeemable equity | Coca-Cola FY2024 shows no total liabilities line: 100,549 - 26,372 = $74,177m |
+   | SG&A | Selling and marketing + general and administrative | Microsoft FY2024: 24,456 + 7,609 = $32,065m |
+   | Short-term debt | Current part of long-term debt + short-term borrowings (or commercial paper + other short-term borrowings) | Coca-Cola FY2025: 1,822 + 1,495 + 56 = $3,373m |
+
+   The first row is the balance sheet identity: assets = liabilities + equity,
+   so liabilities = (liabilities + equity) - equity. "Redeemable equity" is
+   capital the company may have to buy back; accountants place it between
+   liabilities and equity, so it is neither and is taken out. Commercial paper is
+   short-term IOUs a large company sells to investors for a few weeks or months;
+   it is debt, so leaving it out would make the company look less indebted.
+
+   A derived figure is used only when the company does not report the concept
+   itself, it is marked as derived, and its source shows the formula. Where a
+   company reports both, the two can be compared: derived total liabilities
+   match the reported figure within 1% in 693 of 704 company-years. Short-term
+   debt is less reliable (53 of 85), because companies group their borrowings
+   in different ways.
+
+If no acceptable tag exists and no derivation applies, the concept is
+**missing** for that year. It shows
 as "not available". It is never guessed, averaged or set to zero. Example:
 Johnson & Johnson's income statement has no "operating income" line, so J&J's
 operating margin and EV/EBIT read "not available".
@@ -105,9 +140,10 @@ These use today's price as well as the filings:
 - **FCF yield** = free cash flow / market cap.
 
 Worked example, Apple at the close of 21 December 2026 ($342.01) with
-14,532,182,000 shares: market cap $4,970,152m; plus debt $68,208m + $9,906m, less
-cash $36,305m, gives EV $5,011,961m; divided by FY2026 operating income
-$158,063m, EV/EBIT = **31.7x**.
+14,532,182,000 shares: market cap $4,970,152m; plus debt $68,208m long-term +
+$9,906m term debt due within a year + $1,997m commercial paper, less cash
+$36,305m, gives EV $5,013,958m; divided by FY2026 operating income $158,063m,
+EV/EBIT = **31.7x**.
 
 ## 5. Price data checks
 
@@ -121,12 +157,19 @@ The app does not change prices, but it checks them and records what it finds:
 
 ## 6. How we know the numbers are right
 
-- **Hand-checked tests.** For all five companies, FY2024 gross margin, ROE and
-  free cash flow were worked out by hand from the 10-K and written into the test
-  file with the arithmetic. The tests fail if the database disagrees.
+- **Hand-checked tests.** For all five fixture companies, FY2024 gross margin,
+  ROE and free cash flow were worked out by hand from the 10-K and written into
+  the test file with the arithmetic, and so were the derived figures in the
+  table above. The tests fail if the database disagrees.
 - **Full reconciliation.** The benchmark recomputes every ratio for every year
-  (1,248 values) a second time with separate code and compares the two. All
-  1,248 agree, including the 104 that are "not available" in both.
+  of all 100 companies (12,987 values) a second time with separate code and
+  compares the two. All 12,987 agree, including the 2,979 that are "not
+  available" in both.
+- **Coverage report.** For each company's latest year the benchmark counts how
+  many of the 25 concepts were found: 83.2% overall, 92.3% for manufacturers
+  and 67.7% for banks, insurers and property companies, whose statements simply
+  have no gross profit, R&D or current assets lines. The list of missing
+  concepts per company is in `results/coverage.md`.
 - **Missing-data tests.** A test deletes a tag from a copy of the data and checks
   that the affected ratios become "not available" while the rest stay correct.
 

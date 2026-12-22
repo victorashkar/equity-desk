@@ -94,3 +94,23 @@ def test_gives_up_after_retries(tmp_path):
     with pytest.raises(FetchError, match="HTTP 500"):
         client.get("https://example.org/down")
     assert len(session.calls) == 3
+
+
+def test_full_universe_fetch_stays_under_the_sec_limit(tmp_path):
+    # The universe fetch is 1 ticker map + 100 x (company facts + submissions) = 201
+    # documents. At the configured 8 per second no one-second window may hold more
+    # than 8 requests (SEC allows 10), so 201 requests take at least 200 / 8 = 25 s.
+    client, session, clk = make_client(tmp_path, [FakeResponse(200)] * 201, max_per_second=8)
+    start = clk.now
+    for i in range(201):
+        client.get(f"https://example.org/{i}.json")
+    assert len(session.calls) == 201
+    assert client.max_requests_in_any_second() == 8
+    assert clk.now - start == pytest.approx(200 / 8)
+
+
+def test_max_requests_in_any_second_counts_a_sliding_window(tmp_path):
+    client, _, _ = make_client(tmp_path, [])
+    client.request_times = [0.0, 0.1, 0.2, 0.95, 1.0, 1.05, 3.0]
+    # [0.1, 1.05] holds 0.1, 0.2, 0.95, 1.0, 1.05 -> 5 requests within one second
+    assert client.max_requests_in_any_second() == 5

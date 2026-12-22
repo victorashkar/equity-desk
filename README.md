@@ -22,23 +22,34 @@ tag, ratio formula, and the screen that shows it.
 
 ## Approach
 
-1. **Fetch** (`python -m equity_desk.fetch`): a rate-limited client with the
-   User-Agent SEC asks for downloads company facts, submissions, Treasury
-   yields, Yahoo daily prices and Binance daily candles. Every response is
-   cached with its URL and retrieval time. A trimmed extract is committed under
-   `data/extract/` (see [docs/DATA.md](docs/DATA.md)).
-2. **Normalise** (`xbrl_normalise.py`): a dictionary of 25 concepts maps each to
+1. **Choose the universe** (`python -m equity_desk.universe`): walk the SEC
+   ticker map from the top (largest companies first), keep companies with a US
+   business address, an SIC code and a 10-K filed in the last 400 days, at most
+   25 per SIC division, until there are 100. The list is in
+   [data/universe.csv](data/universe.csv) and every skipped company, with the
+   reason, in [data/universe_skipped.csv](data/universe_skipped.csv).
+2. **Fetch** (`python -m equity_desk.fetch`): a rate-limited client with the
+   User-Agent SEC asks for downloads company facts and submissions for the 100
+   companies, Treasury yields, Yahoo daily prices and Binance daily candles.
+   Every response is cached with its URL and retrieval time. A trimmed extract
+   is committed under `data/extract/` (see [docs/DATA.md](docs/DATA.md)).
+3. **Normalise** (`xbrl_normalise.py`): a dictionary of 25 concepts maps each to
    candidate us-gaap tags in priority order. Only full-year facts from annual
    reports are kept, the latest filing wins when a year is restated, and the
-   superseded values stay in a history table.
-3. **Load and compute** (`warehouse.py`, `sql/*.sql`): DuckDB with `raw`,
+   superseded values stay in a history table. Three concepts have a stated
+   derivation that is used only when the company does not tag the concept:
+   total liabilities from the balance sheet identity, SG&A as selling and
+   marketing plus G&A, and short-term debt as current long-term debt plus
+   short-term borrowings or commercial paper. Derived values are marked and show
+   their formula as the source.
+4. **Load and compute** (`warehouse.py`, `sql/*.sql`): DuckDB with `raw`,
    `staging` and `mart` schemas. Ratios (margins, ROE, ROIC, growth and CAGR,
    free cash flow, leverage, liquidity) and the valuation snapshot (market cap,
    EV, P/E, EV/EBIT, FCF yield) are plain SQL, each with its formula as text.
    A NULL input gives a NULL ratio.
-4. **Check**: tests recompute ratios by hand from the 10-K figures for five
+5. **Check**: tests recompute ratios by hand from the 10-K figures for five
    companies, and the benchmark recomputes every ratio in independent Python.
-5. **Show** (`app.py`): a Dash page with the three statements (hover a line for
+6. **Show** (`app.py`): a Dash page with the three statements (hover a line for
    its meaning, a value for its tag and accession), ratios with formulas, a
    candlestick chart for any stored stock, ETF or crypto pair, the latest
    filings with links to EDGAR, and a footer with data age.
@@ -53,6 +64,7 @@ flowchart LR
         YF[Yahoo chart endpoint<br/>stocks and ETFs]
         BN[Binance public API<br/>crypto candles]
     end
+    UNI[universe<br/>100 companies by rule] --> ING
     SEC & TSY & YF & BN --> ING[ingest.PoliteClient<br/>rate limit, retries, cache,<br/>URL + retrieval date]
     ING --> RAWC[(data/raw<br/>full responses)]
     ING --> EXT[(data/extract<br/>trimmed, committed,<br/>manifest.json)]
@@ -68,9 +80,10 @@ flowchart LR
 
 | Module | Responsibility |
 |---|---|
-| `ingest.py` | Polite HTTP client: rate limit, retries with backoff, on-disk cache with provenance |
+| `universe.py` | Choose the 100 companies from the SEC ticker map by the stated rule |
+| `ingest.py` | Polite HTTP client: rate limit, retries with backoff, on-disk cache with provenance, peak requests per second |
 | `fetch.py` | Download every source and write the trimmed extract and its manifest |
-| `concepts.py` | The 25-concept dictionary: tags, statement, unit, plain-English explanation |
+| `concepts.py` | The 25-concept dictionary: tags, statement, unit, plain-English explanation, derivations |
 | `xbrl_normalise.py` | One value per concept and fiscal year, history of restated values, missing list |
 | `prices.py` | Load stock, ETF and crypto series; report gaps, unexplained jumps and splits |
 | `warehouse.py` + `sql/` | Build DuckDB schemas and the ratio, valuation and freshness marts |
@@ -82,30 +95,58 @@ flowchart LR
 ## Results
 
 Produced by `python -m equity_desk.bench` on the committed extract (retrieved
-2026-12-22; five companies, 6,426 annual XBRL facts, 10,776 daily price rows).
-Full output: [results/benchmark.json](results/benchmark.json).
+2026-12-22; 100 companies, 58,094 annual XBRL facts, 10,776 daily price rows).
+Full output: [results/benchmark.json](results/benchmark.json); the missing
+concepts of every company: [results/coverage.md](results/coverage.md).
 
 | Measure | Result |
 |---|---|
-| Ratio reconciliation: SQL ratios equal to an independent Python recomputation from the XBRL facts (tolerance 0.0001, or $1 for amounts) | 1,248 of 1,248 (100%); 104 of them are missing in both |
-| XBRL concept coverage, latest fiscal year, 25 concepts | 92.0% overall |
-| Warehouse build from the extract | median 242 ms (5 runs) |
-| All queries behind one Company view | median 6.1 ms, p95 7.0 ms (40 runs) |
+| SEC download for the universe (`python -m equity_desk.fetch`, 201 documents, five companies already cached) | 190 requests in 26.2 s, at most 8 in any one second (SEC limit: 10) |
+| Ratio reconciliation: SQL ratios equal to an independent Python recomputation from the XBRL facts (tolerance 0.0001, or $1 for amounts) | 12,987 of 12,987 (100%); 2,979 of them are missing in both |
+| XBRL concept coverage, latest fiscal year, 25 concepts, 100 companies | 83.2% (80.3% counting reported tags only; 71 values are derived); 4 companies have all 25 |
+| Derived total liabilities against the reported figure, where a company reports both | within 1% in 693 of 704 company-years (74 companies) |
+| Derived short-term debt against reported total current debt, where both exist | within 1% in 53 of 85 company-years (14 companies) |
+| Warehouse build from the extract | median 1,021 ms (5 runs) |
+| All queries behind one Company view | median 6.4 ms, p95 7.3 ms (100 runs, one per company) |
 
-Concepts not found for the latest fiscal year:
+Coverage by SIC division:
 
-| Company | Fiscal year | Found | Missing |
-|---|---|---|---|
-| AAPL | 2026 | 24/25 | interest expense (Apple stopped tagging it separately) |
-| JNJ | 2025 | 23/25 | operating income (J&J reports no such line), dividends paid |
-| KO | 2025 | 23/25 | R&D, total liabilities |
-| MSFT | 2026 | 23/25 | SG&A, depreciation |
-| WMT | 2026 | 22/25 | gross profit, R&D, total liabilities |
+| Division | Companies | Coverage |
+|---|---|---|
+| B Mining | 2 | 82.0% |
+| C Construction | 1 | 92.0% |
+| D Manufacturing | 25 | 92.3% |
+| E Transportation, communications and utilities | 15 | 82.7% |
+| F Wholesale trade | 1 | 96.0% |
+| G Retail trade | 10 | 88.0% |
+| H Finance, insurance and real estate | 24 | 67.7% |
+| I Services | 22 | 86.9% |
+
+Concepts most often missing (latest fiscal year, out of 100 companies):
+
+| Concept | Missing for | Why, from the filings |
+|---|---|---|
+| Gross profit | 73 | Not a required line; many companies show revenue and cost of sales only. Gross margin then uses revenue minus cost of revenue where both exist. |
+| R&D | 60 | Banks, retailers, utilities and others have no R&D line. |
+| Cost of revenue | 46 | Banks, insurers, exchanges and many service companies report total expenses instead. |
+| SG&A | 37 | Banks and utilities do not show it; 19 other companies get it derived from selling and marketing plus G&A. |
+| Operating income | 25 | Banks and insurers, and some industrials (J&J, Merck, Eli Lilly, IBM, GE) do not show an operating income line. |
+| Interest expense | 24 | For banks interest is an operating cost under other tags; Apple and others stopped tagging it separately. |
+| Buybacks, dividends | 23, 19 | Companies that did not buy back shares or pay dividends that year (Tesla, Amazon, most young tech companies). |
+| Current assets and liabilities | 18 each | Banks, insurers, asset managers and REITs present an unclassified balance sheet. |
+
+The fixture companies: Apple misses interest expense (no longer tagged
+separately); J&J misses operating income (no such line); Coca-Cola misses R&D;
+Microsoft misses depreciation in FY2026; Walmart misses gross profit and R&D.
+Coca-Cola's and Walmart's total liabilities, Microsoft's SG&A and the
+short-term debt of Apple, Coca-Cola and Walmart are derived.
 
 Timings are from one Apple Silicon laptop and will differ on other machines.
-The hand-checked tests (`tests/test_ratios_handchecked.py`) compare gross
-margin, ROE and free cash flow for FY2024 of all five companies, and EV/EBIT for
-Apple and Coca-Cola, with the arithmetic written in the test comments.
+The hand-checked tests (`tests/test_ratios_handchecked.py`,
+`tests/test_derivations.py`) compare gross margin, ROE and free cash flow for
+FY2024 of all five companies, EV/EBIT for Apple and Coca-Cola, and the derived
+total liabilities, SG&A and short-term debt, with the arithmetic in the test
+comments.
 
 ## How to run
 
@@ -115,13 +156,14 @@ Requires Python 3.11 or newer.
 python -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"
 
-pytest                                   # 43 tests, offline, on the committed extract
+pytest                                   # 60 tests, offline, on the committed extract
 python -m equity_desk.refresh --offline  # build data/equity_desk.duckdb from the extract
 python -m equity_desk.app                # open http://127.0.0.1:8050
 python -m equity_desk.bench              # writes results/benchmark.json
 
 # Download fresh data (SEC asks for a contact in the User-Agent):
 export SEC_USER_AGENT="Your Name your.email@example.com"
+python -m equity_desk.universe           # optional: re-apply the universe rule
 python -m equity_desk.refresh
 ```
 
@@ -131,13 +173,29 @@ How each number is built is explained without code in
 
 ## Limitations
 
-- Five companies so far. The screener, DCF, indicators, peer graph and the cited
-  assistant described in the design are not built yet (see the roadmap).
+- 100 companies with fundamentals, but daily prices only for the five
+  hand-checked companies, so the valuation snapshot exists for those five. The
+  screener, DCF, indicators, peer graph and the cited assistant described in the
+  design are not built yet (see the roadmap).
+- The universe rule relies on the order of SEC's ticker file, which SEC does not
+  document; in practice it lists the largest companies first. Foreign companies
+  that file 10-Ks but have a business address abroad (Linde, Accenture, Chubb)
+  are left out by the rule, and Exxon Mobil is left out because its new holding
+  company had not yet filed a 10-K.
+- Bank revenue: Goldman Sachs, Morgan Stanley and Wells Fargo tag net revenue as
+  `RevenuesNetOfInterestExpense`, which is not in the dictionary yet, so their
+  revenue and margins read "not available".
 - Annual (10-K) figures only; quarterly data is not loaded.
-- One tag is chosen per concept. Companies split debt differently, so
-  "short-term debt" is the current portion of long-term debt where that is what
-  is tagged, and commercial paper is not added. Debt-based ratios are therefore
-  not strictly comparable across companies.
+- Companies split debt differently. Short-term debt is total current debt when
+  tagged; otherwise current long-term debt plus short-term borrowings, or
+  commercial paper plus other short-term borrowings. Where both can be compared
+  the derived figure matches within 1% in only 53 of 85 company-years (some
+  companies reclassify borrowings or tag parts of a note), so debt-based ratios
+  are not strictly comparable across companies.
+- Derived total liabilities include any liability-like item the company puts
+  between liabilities and equity but does not tag as redeemable equity; in 11
+  of 704 checkable company-years it differs from the reported figure by more
+  than 1%.
 - Walmart does not tag gross profit; its gross margin is derived as revenue minus
   cost of sales, and the formula text says so.
 - Market multiples use the latest stored close and the latest cover-page share

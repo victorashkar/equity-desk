@@ -9,17 +9,36 @@ The committed extract was retrieved on **2026-12-22**.
 
 | Source | URL pattern | Licence / terms | What is kept in the extract |
 |---|---|---|---|
-| SEC EDGAR XBRL company facts | `https://data.sec.gov/api/xbrl/companyfacts/CIK##########.json` | US government public data, free reuse. SEC fair-access policy: at most 10 requests per second and a descriptive User-Agent. | Facts from annual reports (10-K, 10-K/A, 10-KT) for the us-gaap tags in `src/equity_desk/concepts.py`, plus the cover-page share count. Each fact keeps its accession number, form, filing date and period. |
+| SEC EDGAR XBRL company facts | `https://data.sec.gov/api/xbrl/companyfacts/CIK##########.json` | US government public data, free reuse. SEC fair-access policy: at most 10 requests per second and a descriptive User-Agent. | Facts from annual reports (10-K, 10-K/A, 10-KT) for the us-gaap tags in `src/equity_desk/concepts.py` (including the tags its derivations read), plus the cover-page share count, for periods ending on or after 2016-01-01. Each fact keeps its period, value, accession number, form and filing date; SEC's `fy`, `fp` and `frame` fields are dropped. |
 | SEC EDGAR submissions | `https://data.sec.gov/submissions/CIK##########.json` | US government public data, free reuse | Company name, SIC code and description, fiscal year end, and the 40 most recent 10-K and 10-Q filings (accession number, dates, primary document). |
-| SEC ticker map | `https://www.sec.gov/files/company_tickers.json` | US government public data, free reuse | Rows for the universe tickers. |
+| SEC ticker map | `https://www.sec.gov/files/company_tickers.json` | US government public data, free reuse | Rows for the universe tickers. The full map is used to choose the universe. |
 | US Treasury daily par yield curve | `https://home.treasury.gov/resource-center/data-chart-center/interest-rates/daily-treasury-rates.csv/{year}/all?type=daily_treasury_yield_curve&field_tdr_date_value={year}&page&_format=csv` | US government public data, free reuse | The full CSV for 2025 and 2026, every maturity as published. |
-| Yahoo Finance chart endpoint | `https://query1.finance.yahoo.com/v8/finance/chart/{symbol}?range=5y&interval=1d&events=split` | Unofficial endpoint for personal, non-commercial use. Not a licensed feed. | Five years of daily open, high, low, close, split-adjusted close and volume for AAPL, MSFT, KO, JNJ, WMT, SPY and QQQ, and split events (WMT 3-for-1 on 2024-02-26). |
+| Yahoo Finance chart endpoint | `https://query1.finance.yahoo.com/v8/finance/chart/{symbol}?range=5y&interval=1d&events=split` | Unofficial endpoint for personal, non-commercial use. Not a licensed feed. | Five years of daily open, high, low, close, split-adjusted close and volume for the five hand-checked companies (AAPL, MSFT, KO, JNJ, WMT), SPY and QQQ, and split events (WMT 3-for-1 on 2024-02-26). Prices for the rest of the universe are not fetched yet. |
 | Binance public market data | `https://data-api.binance.vision/api/v3/klines?symbol={pair}&interval=1d&limit=1000` | Binance terms of use, personal non-commercial use | 1000 closed daily candles for BTCUSDT and ETHUSDT. The still-open candle of the current day is dropped. |
 
 ## Universe
 
-The first version covers five large US filers from different industries, the
-hand-checked fixture set from `docs/DESIGN.md`:
+`python -m equity_desk.universe` chooses about 100 large US filers from the SEC
+ticker map by this rule (code: `src/equity_desk/universe.py`):
+
+1. Walk `company_tickers.json` in its published order. SEC does not document
+   the order, but it lists the largest companies by market value first.
+2. Take each company (CIK) once; further share classes are skipped.
+3. Keep a company if its submissions show a US business address (a state or
+   DC), a Form 10-K filed in the 400 days before the ticker map was retrieved,
+   and an SIC code. Foreign private issuers file 20-F or 40-F and drop out.
+4. At most 25 companies per SIC division, so manufacturing (which would
+   otherwise take 51 of the first 100) cannot fill the list.
+5. Stop at 100.
+
+On the 2026-12-22 ticker map the walk reached rank 202 and chose 100 companies:
+Mining 2, Construction 1, Manufacturing 25, Transportation, communications and
+utilities 15, Wholesale 1, Retail 10, Finance, insurance and real estate 24,
+Services 22. The list is in `data/universe.csv` and the 103 skipped companies,
+each with its reason, in `data/universe_skipped.csv` (58 for a business
+address outside the US, 41 for the manufacturing cap, 4 with no recent 10-K).
+The five hand-checked fixture companies from `docs/DESIGN.md` are inside the
+universe by the rule itself:
 
 | Ticker | CIK | Company | Fiscal year ends |
 |---|---|---|---|
@@ -29,12 +48,20 @@ hand-checked fixture set from `docs/DESIGN.md`:
 | JNJ | 200406 | Johnson & Johnson | Sunday nearest 31 December |
 | WMT | 104169 | Walmart Inc. | 31 January |
 
-The universe will grow to about 100 filers for the screener (see `docs/ROADMAP.md`).
+## Download size and rate
+
+`data/extract/fetch_stats.json` records the SEC part of the fetch that made the
+extract: 201 documents (ticker map plus company facts and submissions for 100
+companies), 190 network requests (the five fixture companies came from the
+cache) in 26.2 seconds, and at most 8 requests in any one second. The client
+spaces requests at 8 per second, below SEC's limit of 10. The trimmed SEC part
+of the extract is about 10 MB.
 
 ## Refreshing
 
 ```bash
 export SEC_USER_AGENT="Your Name your.email@example.com"   # SEC asks for a contact
+python -m equity_desk.universe         # re-apply the universe rule (optional)
 python -m equity_desk.fetch            # uses data/raw cache where present
 python -m equity_desk.fetch --refresh  # download everything again
 ```

@@ -11,7 +11,7 @@ from pathlib import Path
 import dash_bootstrap_components as dbc
 import duckdb
 import plotly.graph_objects as go
-from dash import Dash, Input, Output, dcc, html
+from dash import Dash, Input, Output, dcc, html, no_update
 
 from . import config, queries
 from .queries import fmt
@@ -119,7 +119,8 @@ def create_app(db: duckdb.DuckDBPyConnection) -> Dash:
                     html.Div(id="ratios"),
                 ], lg=5),
                 dbc.Col([
-                    dcc.Dropdown(id="symbol", options=symbol_options, clearable=False),
+                    dcc.Dropdown(id="symbol", options=symbol_options, clearable=False,
+                                 value=symbol_options[0]["value"]),
                     dcc.Graph(id="chart", config={"displaylogo": False}),
                     dbc.Row([
                         dbc.Col(html.Div(id="snapshot"), md=6),
@@ -132,9 +133,13 @@ def create_app(db: duckdb.DuckDBPyConnection) -> Dash:
         ], fluid=True),
     ], **{"data-bs-theme": "dark"}, className="min-vh-100")
 
+    priced = {o["value"] for o in symbol_options}
+
     @app.callback(Output("symbol", "value"), Input("ticker", "value"))
     def _follow_ticker(ticker):
-        return ticker
+        # Prices are stored for the five fixture companies only; for the others
+        # the chart keeps the symbol it shows and the snapshot says no price.
+        return ticker if ticker in priced else no_update
 
     @app.callback(Output("company-meta", "children"), Output("snapshot", "children"),
                   Output("ratios", "children"), Output("filings", "children"),

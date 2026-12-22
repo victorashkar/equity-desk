@@ -11,15 +11,28 @@ RAW_DIR = DATA_DIR / "raw"          # full API responses, not committed
 EXTRACT_DIR = DATA_DIR / "extract"  # trimmed, committed extract used by tests and CI
 DB_PATH = DATA_DIR / "equity_desk.duckdb"
 
-# Five large US filers from different industries. These are the hand-checked
-# fixture companies named in docs/DESIGN.md. The universe grows in later steps.
-COMPANIES = {
+# The research universe: about 100 large US filers chosen from the SEC ticker
+# map by the rule in universe.py and stored in data/universe.csv.
+UNIVERSE_FILE = DATA_DIR / "universe.csv"
+
+
+def _load_universe() -> dict[str, int]:
+    from .universe import read_universe
+    return {m.ticker: m.cik for m in read_universe(UNIVERSE_FILE)}
+
+
+COMPANIES: dict[str, int] = _load_universe()
+
+# Five large US filers from different industries, hand-checked against their
+# 10-Ks in the tests (docs/DESIGN.md). Daily prices are fetched for these.
+FIXTURE_COMPANIES = {
     "AAPL": 320193,   # Apple Inc., computers and phones
     "MSFT": 789019,   # Microsoft Corp., software
     "KO": 21344,      # Coca-Cola Co., beverages
     "JNJ": 200406,    # Johnson & Johnson, pharmaceuticals and medical devices
     "WMT": 104169,    # Walmart Inc., retail
 }
+PRICE_STOCKS = list(FIXTURE_COMPANIES)
 
 # Exchange-traded funds and crypto pairs shown next to the stocks.
 ETFS = ["SPY", "QQQ"]

@@ -22,8 +22,10 @@ jobs:
       - name: Offline refresh dry run
         run: python -m equity_desk.refresh --offline
       - name: Benchmark
-        run: python -m equity_desk.bench --out bench-ci.json
+        run: python -m equity_desk.bench --out bench-ci.json --coverage-out coverage-ci.md
       - uses: actions/upload-artifact@v4
         with:
           name: benchmark
-          path: bench-ci.json
+          path: |
+            bench-ci.json
+            coverage-ci.md

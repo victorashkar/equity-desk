@@ -1,5 +1,5 @@
 from equity_desk import queries
-from equity_desk.app import create_app, price_figure, statement_table
+from equity_desk.app import create_app, price_figure, snapshot_card, statement_table
 
 
 def test_fmt_says_missing_instead_of_zero():
@@ -40,3 +40,13 @@ def test_layout_and_callbacks_build(wh):
     assert table is not None
     fig = price_figure(queries.price_history(wh, "BTCUSDT"), "BTCUSDT")
     assert fig.data[0].type == "candlestick" and len(fig.data[0].x) == 999
+
+
+def test_company_without_prices_still_shows_statements(wh):
+    # Alphabet is in the universe but prices are stored only for the five fixture companies.
+    assert queries.valuation_snapshot(wh, "GOOGL") is None
+    assert "No price" in str(snapshot_card(None).children)
+    years = queries.fiscal_years(wh, "GOOGL")
+    lines = {l.concept: l for l in queries.statement(wh, "GOOGL", "income", years)}
+    assert lines["sga"].sources[years[-1]].startswith(
+        "derived: SellingAndMarketingExpense + GeneralAndAdministrativeExpense")
