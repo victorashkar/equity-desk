@@ -27,6 +27,24 @@ def test_trim_keeps_annual_dictionary_facts_only():
     assert out["facts"]["dei"]["EntityCommonStockSharesOutstanding"]["units"]["shares"][0]["val"] == 99
 
 
+def test_trim_drops_unused_fields_and_old_periods_and_keeps_derivation_inputs():
+    raw = {"cik": 1, "entityName": "Toy Co", "facts": {"us-gaap": {
+        # Not a concept itself, but the total liabilities derivation reads it.
+        "LiabilitiesAndStockholdersEquity": {"label": "L&E", "units": {"USD": [
+            {"end": "2024-12-31", "val": 500, "accn": "a", "fy": 2024, "fp": "FY",
+             "form": "10-K", "filed": "2025-02-01", "frame": "CY2024Q4I"},
+            {"end": "2015-12-31", "val": 400, "accn": "b", "fy": 2015, "fp": "FY",
+             "form": "10-K", "filed": "2016-02-01"},     # before 2016: dropped
+        ]}},
+        "CommercialPaper": {"units": {"USD": [
+            {"end": "2024-12-31", "val": 20, "accn": "a", "form": "10-K", "filed": "2025-02-01"}]}},
+    }}}
+    gaap = trim_company_facts(raw)["facts"]["us-gaap"]
+    assert gaap["LiabilitiesAndStockholdersEquity"]["units"]["USD"] == [
+        {"end": "2024-12-31", "val": 500, "accn": "a", "form": "10-K", "filed": "2025-02-01"}]
+    assert "CommercialPaper" in gaap
+
+
 def test_trim_submissions_keeps_periodic_reports():
     raw = {"cik": "1", "name": "Toy Co", "sic": "2080", "sicDescription": "Beverages",
            "fiscalYearEnd": "1231", "tickers": ["TOY"],

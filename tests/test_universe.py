@@ -61,7 +61,7 @@ def test_select_walks_in_order_skips_share_classes_and_caps_divisions():
 
 
 def test_committed_universe_follows_the_rule():
-    members = read_universe(config.DATA_DIR / "universe.csv")
+    members = read_universe(config.UNIVERSE_FILE)
     assert len(members) == 100
     assert len({m.cik for m in members}) == 100
     assert [m.rank for m in members] == sorted(m.rank for m in members)
@@ -69,4 +69,5 @@ def test_committed_universe_follows_the_rule():
     assert all(m.business_state not in ("", None) and len(m.business_state) == 2 for m in members)
     assert all(m.last_10k >= "2025-11-17" for m in members)
     # The five hand-checked companies are inside the universe by the rule itself.
-    assert {"AAPL", "MSFT", "KO", "JNJ", "WMT"} <= {m.ticker for m in members}
+    assert set(config.FIXTURE_COMPANIES) <= {m.ticker for m in members}
+    assert config.COMPANIES == {m.ticker: m.cik for m in members}

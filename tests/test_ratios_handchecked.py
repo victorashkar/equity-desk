@@ -53,12 +53,15 @@ def test_walmart_gross_margin_formula_says_it_is_derived(wh):
 
 
 # EV/EBIT on the close of 2026-12-21 and the latest fiscal year in the extract.
+# Debt = long-term debt + short-term debt, where short-term debt includes
+# commercial paper when the company reports it (see concepts.py).
 # Apple FY2026 (10-K filed 2026-11-03): cover shares 14,532,182,000 at 342.01
-#   market cap = 4,970,151.6m; EV = 4,970,151.6 + debt (68,208 + 9,906) - cash 36,305 = 5,011,960.6m
-#   EBIT 158,063m -> EV/EBIT = 31.709
+#   market cap = 4,970,151.7m; debt = 68,208 + (term debt 9,906 + commercial paper 1,997)
+#   EV = 4,970,151.7 + 80,111 - cash 36,305 = 5,013,957.7m; EBIT 158,063m -> EV/EBIT = 31.721
 # Coca-Cola FY2025: 4,301,902,335 shares at 92.78 -> market cap 399,130.5m
-#   EV = 399,130.5 + (42,119 + 1,822) - 10,270 = 432,801.5m; EBIT 13,762m -> 31.449
-@pytest.mark.parametrize("ticker,year,ev_ebit", [("AAPL", 2026, 31.709), ("KO", 2025, 31.449)])
+#   debt = 42,119 + (1,822 + commercial paper 1,495 + other short-term borrowings 56) = 45,492
+#   EV = 399,130.5 + 45,492 - 10,270 = 434,352.5m; EBIT 13,762m -> 31.562
+@pytest.mark.parametrize("ticker,year,ev_ebit", [("AAPL", 2026, 31.721), ("KO", 2025, 31.562)])
 def test_ev_ebit(wh, ticker, year, ev_ebit):
     fy, value = wh.execute("SELECT fiscal_year, ev_ebit FROM mart.valuation_snapshot WHERE ticker=?",
                            [ticker]).fetchone()

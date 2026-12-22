@@ -97,7 +97,7 @@ def _load_fundamentals(con, extract_dir: Path, manifest: dict) -> None:
 
 def _load_prices(con, extract_dir: Path, manifest: dict) -> None:
     frames, issues = [], []
-    for symbol in list(config.COMPANIES) + config.ETFS + config.CRYPTO:
+    for symbol in config.PRICE_STOCKS + config.ETFS + config.CRYPTO:
         df = load_prices(symbol, extract_dir)
         info = manifest[f"prices/{symbol}.csv"]
         df["source_url"] = info["url"]

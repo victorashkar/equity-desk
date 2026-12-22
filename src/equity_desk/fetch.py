@@ -20,6 +20,7 @@ import argparse
 import csv
 import io
 import json
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -40,6 +41,12 @@ BINANCE = "https://data-api.binance.vision/api/v3/klines?symbol={symbol}&interva
 
 ANNUAL_FORMS = {"10-K", "10-K/A", "10-KT"}
 DEI_TAGS = {"EntityCommonStockSharesOutstanding"}
+# Fields of each fact the pipeline reads. SEC also sends fy, fp and frame, which
+# describe the filing rather than the fact's own period; they are dropped.
+FACT_FIELDS = ("start", "end", "val", "accn", "form", "filed")
+# Ten fiscal years are kept: enough for three-year growth and the planned
+# valuation backtest, and it keeps the committed extract near 10 MB for 100 companies.
+EARLIEST_PERIOD_END = "2016-01-01"
 
 LICENCES = {
     "sec": "US government public data, free reuse (SEC fair-access policy: at most 10 requests per second)",
@@ -51,7 +58,8 @@ LICENCES = {
 
 # -- trimming ------------------------------------------------------------
 def trim_company_facts(raw: dict) -> dict:
-    """Keep annual-report facts for dictionary tags, in the original JSON shape."""
+    """Keep annual-report facts for dictionary tags (and the tags derivations
+    read), in the original JSON shape with only the fields the pipeline uses."""
     out = {"cik": raw["cik"], "entityName": raw["entityName"], "facts": {}}
     for taxonomy, wanted in (("us-gaap", ALL_TAGS), ("dei", DEI_TAGS)):
         kept = {}
@@ -60,8 +68,9 @@ def trim_company_facts(raw: dict) -> dict:
                 continue
             units = {}
             for unit, facts in body.get("units", {}).items():
-                rows = [f for f in facts
-                        if f.get("form") in ANNUAL_FORMS or taxonomy == "dei"]
+                rows = [{k: f[k] for k in FACT_FIELDS if k in f} for f in facts
+                        if (f.get("form") in ANNUAL_FORMS or taxonomy == "dei")
+                        and f.get("end", "") >= EARLIEST_PERIOD_END]
                 if rows:
                     units[unit] = rows
             if units:
@@ -163,6 +172,7 @@ def fetch_all(extract_dir: Path = config.EXTRACT_DIR, raw_dir: Path = config.RAW
         manifest.append({"file": str(path.relative_to(extract_dir)), "url": url,
                          "retrieved_at": retrieved_at, "licence": LICENCES[source]})
 
+    sec_started = time.perf_counter()
     tickers = sec.get(SEC_TICKERS, use_cache)
     wanted = set(config.COMPANIES)
     subset = {k: v for k, v in tickers.json().items() if v["ticker"] in wanted}
@@ -182,6 +192,13 @@ def fetch_all(extract_dir: Path = config.EXTRACT_DIR, raw_dir: Path = config.RAW
         p = extract_dir / "sec" / f"submissions_{ticker}.json"
         _write_json(p, trim_submissions(got.json()))
         record(p, url, got.retrieved_at, "sec")
+    sec_stats = {
+        "companies": len(config.COMPANIES),
+        "documents": 1 + 2 * len(config.COMPANIES),
+        "network_requests": sec.network_calls,
+        "seconds": round(time.perf_counter() - sec_started, 1),
+        "max_requests_in_any_second": sec.max_requests_in_any_second(),
+    }
 
     for year in treasury_years:
         url = TREASURY.format(year=year)
@@ -194,7 +211,7 @@ def fetch_all(extract_dir: Path = config.EXTRACT_DIR, raw_dir: Path = config.RAW
             csv.writer(fh).writerows(rows)
         record(p, url, got.retrieved_at, "treasury")
 
-    for symbol in list(config.COMPANIES) + config.ETFS:
+    for symbol in config.PRICE_STOCKS + config.ETFS:
         url = YAHOO.format(symbol=symbol)
         got = other.get(url, use_cache)
         rows, splits = yahoo_rows(got.json())
@@ -215,6 +232,7 @@ def fetch_all(extract_dir: Path = config.EXTRACT_DIR, raw_dir: Path = config.RAW
 
     out = {"generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
            "files": sorted(manifest, key=lambda m: m["file"])}
+    _write_json(extract_dir / "fetch_stats.json", {"sec": sec_stats})
     _write_json(extract_dir / "manifest.json", out)
     return out
 
@@ -226,6 +244,10 @@ def main(argv: list[str] | None = None) -> None:
     args = ap.parse_args(argv)
     m = fetch_all(refresh=args.refresh)
     print(f"wrote {len(m['files'])} extract files to {config.EXTRACT_DIR}")
+    stats = json.loads((config.EXTRACT_DIR / "fetch_stats.json").read_text())["sec"]
+    print(f"SEC: {stats['documents']} documents for {stats['companies']} companies, "
+          f"{stats['network_requests']} network requests in {stats['seconds']} s, "
+          f"at most {stats['max_requests_in_any_second']} in any one second (SEC limit: 10)")
 
 
 if __name__ == "__main__":
