@@ -42,13 +42,19 @@ tag, ratio formula, and the screen that shows it.
    marketing plus G&A, and short-term debt as current long-term debt plus
    short-term borrowings or commercial paper. Derived values are marked and show
    their formula as the source.
-4. **Load and compute** (`warehouse.py`, `sql/*.sql`): DuckDB with `raw`,
-   `staging` and `mart` schemas. Ratios (margins, ROE, ROIC, growth and CAGR,
-   free cash flow, leverage, liquidity) and the valuation snapshot (market cap,
-   EV, P/E, EV/EBIT, FCF yield) are plain SQL, each with its formula as text.
-   A NULL input gives a NULL ratio.
-5. **Check**: tests recompute ratios by hand from the 10-K figures for five
-   companies, and the benchmark recomputes every ratio in independent Python.
+4. **Load and compute** (`warehouse.py`, dbt project in `src/equity_desk/dbt`):
+   DuckDB with `raw`, `staging` and `mart` schemas. Python loads the raw and
+   normalised tables; dbt models then build typed staging views and the marts.
+   Ratios (margins, ROE, ROIC, growth and CAGR, free cash flow, leverage,
+   liquidity) and the valuation snapshot (market cap, EV, P/E, EV/EBIT, FCF
+   yield) are plain SQL, each with its formula as text. A NULL input gives a
+   NULL ratio. The app does not need dbt: `transform.py` runs the same model
+   files directly, resolving only `ref`, `source` and `var`.
+5. **Check**: `dbt build` runs 57 schema tests (unique keys, not null,
+   relationships to the company list and concept dictionary, price bars, and
+   accepted ranges on margins); tests recompute ratios by hand from the 10-K
+   figures for five companies, and the benchmark recomputes every ratio in
+   independent Python.
 6. **Show** (`app.py`): a Dash page with the three statements (hover a line for
    its meaning, a value for its tag and accession), ratios with formulas, a
    candlestick chart for any stored stock, ETF or crypto pair, the latest
@@ -72,7 +78,7 @@ flowchart LR
     EXT --> PR[prices<br/>gap, jump, split checks]
     NORM --> DB[(DuckDB<br/>raw / staging / mart)]
     PR --> DB
-    DB --> SQL[sql/ratios, valuation_snapshot,<br/>freshness]
+    DB --> SQL[dbt models: stg_* views,<br/>fundamentals_wide, ratios,<br/>valuation_snapshot, freshness<br/>+ schema tests]
     SQL --> DB
     DB --> APP[Dash app<br/>Company view]
     DB --> BENCH[bench<br/>reconciliation, coverage, latency]
@@ -86,7 +92,9 @@ flowchart LR
 | `concepts.py` | The 25-concept dictionary: tags, statement, unit, plain-English explanation, derivations |
 | `xbrl_normalise.py` | One value per concept and fiscal year, history of restated values, missing list |
 | `prices.py` | Load stock, ETF and crypto series; report gaps, unexplained jumps and splits |
-| `warehouse.py` + `sql/` | Build DuckDB schemas and the ratio, valuation and freshness marts |
+| `warehouse.py` | Build DuckDB schemas, load raw and normalised tables, then run the models |
+| `dbt/` | dbt-duckdb project: staging and mart models, schema tests, accepted ranges on margins |
+| `transform.py` | Run the dbt model files without dbt, or call `dbt build` on a warehouse file |
 | `queries.py` | Read-only queries and number formatting for the app |
 | `app.py` | Dash Company view |
 | `refresh.py` | Fetch then build in one command, with an offline dry run |
@@ -106,8 +114,9 @@ concepts of every company: [results/coverage.md](results/coverage.md).
 | XBRL concept coverage, latest fiscal year, 25 concepts, 100 companies | 83.2% (80.3% counting reported tags only; 71 values are derived); 4 companies have all 25 |
 | Derived total liabilities against the reported figure, where a company reports both | within 1% in 693 of 704 company-years (74 companies) |
 | Derived short-term debt against reported total current debt, where both exist | within 1% in 53 of 85 company-years (14 companies) |
-| Warehouse build from the extract | median 1,021 ms (5 runs) |
-| All queries behind one Company view | median 6.4 ms, p95 7.3 ms (100 runs, one per company) |
+| dbt schema tests on the committed extract (`dbt build`) | 64 of 65 nodes pass, 0 errors; 1 warn-only review list of 6 net margins above 1 (below) |
+| Warehouse build from the extract | median 1,005 ms (5 runs) |
+| All queries behind one Company view | median 6.4 ms, p95 7.2 ms (100 runs, one per company) |
 
 Coverage by SIC division:
 
@@ -141,6 +150,15 @@ Microsoft misses depreciation in FY2026; Walmart misses gross profit and R&D.
 Coca-Cola's and Walmart's total liabilities, Microsoft's SG&A and the
 short-term debt of Apple, Coca-Cola and Walmart are derived.
 
+The dbt run takes about 2.7 s wall time (0.9 s inside dbt) on the same
+laptop. Its warn-only test lists net margins above 100%, which are legal but
+worth a look: CME 2017 (net income $4,063m above pre-tax income $2,526m, so a
+tax benefit, against revenue of $3,645m) and Interactive Brokers 2021 to 2025,
+whose revenue tag (`RevenueFromContractWithCustomerExcludingAssessedTax`,
+$1,557m in 2023) leaves out interest income while net income ($2,812m) does
+not. The failing bounds are set from what the accounting allows and are
+explained in `src/equity_desk/dbt/models/marts/marts.yml`.
+
 Timings are from one Apple Silicon laptop and will differ on other machines.
 The hand-checked tests (`tests/test_ratios_handchecked.py`,
 `tests/test_derivations.py`) compare gross margin, ROE and free cash flow for
@@ -156,10 +174,16 @@ Requires Python 3.11 or newer.
 python -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"
 
-pytest                                   # 60 tests, offline, on the committed extract
+pytest                                   # 66 tests, offline (2 run dbt and need the dbt extra)
 python -m equity_desk.refresh --offline  # build data/equity_desk.duckdb from the extract
 python -m equity_desk.app                # open http://127.0.0.1:8050
 python -m equity_desk.bench              # writes results/benchmark.json
+
+# dbt: models plus schema tests on the warehouse file (exits non-zero on a failed test)
+pip install -e ".[dbt]"
+EQUITY_DESK_DB=data/equity_desk.duckdb dbt build \
+    --project-dir src/equity_desk/dbt --profiles-dir src/equity_desk/dbt
+# or, building the warehouse first: python -m equity_desk.transform
 
 # Download fresh data (SEC asks for a contact in the User-Agent):
 export SEC_USER_AGENT="Your Name your.email@example.com"

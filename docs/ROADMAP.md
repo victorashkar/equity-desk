@@ -18,13 +18,16 @@ step adds trading, broker connections or investment advice.
 - Step 1 below: 100-company universe chosen by a stated rule, fetched within the
   SEC rate limit, three derived concepts with a check against reported figures,
   and coverage per company, concept and SIC division in the benchmark.
+- Step 2 below: the staging and mart SQL is a dbt-duckdb project with 57
+  schema tests (keys, relationships, accepted ranges on margins) run by
+  `dbt build` in CI; the Python build runs the same model files.
 
 ## Planned, in order
 
 1. (done) **Expand the universe to about 100 large US filers and measure concept coverage**  
    What: add a universe file (about 100 large US filers across SIC divisions, chosen by a stated rule from the SEC ticker map), fetch their company facts and submissions, and commit a trimmed extract. Extend the concept dictionary where common tags are missing (for example commercial paper and total liabilities derived from the balance sheet identity, clearly labelled). Why: the screener, peer graph and benchmarks need a real cross-section, not five companies. Done when: the fetch script handles the larger universe within the SEC rate limit, the benchmark reports concept coverage per company and overall on the real data with missing concepts listed, README results are updated from the run, and tests still pass offline.
 
-2. **Port the ratio and valuation SQL to dbt-duckdb marts with schema tests**  
+2. (done) **Port the ratio and valuation SQL to dbt-duckdb marts with schema tests**  
    What: a dbt project (dbt-duckdb) with staging and mart models for fundamentals_wide, ratios, valuation_snapshot and freshness, plus unique, not_null and relationship tests and accepted-range tests on margins. Why: the design names dbt marts with schema tests; dbt also documents lineage. Done when: `dbt build` runs in CI on the committed extract, the Python warehouse calls dbt (or the same SQL files), the benchmark reconciliation still matches 100 percent, and dbt test failures fail CI.
 
 3. **Add technical indicators (SMA, EMA, RSI, MACD, Bollinger bands) to the price chart**  
