@@ -1,0 +1,161 @@
+"""Build the DuckDB warehouse from the committed extract.
+
+Schemas:
+  raw      what the sources published, one row per fact, price or yield
+  staging  the chosen value per concept and fiscal year, typed and keyed
+  mart     ratios with formula text, the valuation snapshot and data freshness
+
+Python does the parts that need JSON handling (normalising XBRL); every ratio
+and multiple is computed in SQL (src/equity_desk/sql/*.sql) so it can be read
+in one place.
+
+Run:  python -m equity_desk.warehouse   (writes data/equity_desk.duckdb)
+"""
+
+from __future__ import annotations
+
+import csv
+import json
+from datetime import date, datetime
+from importlib import resources
+from pathlib import Path
+
+import duckdb
+import pandas as pd
+
+from . import config
+from .concepts import CONCEPTS
+from .fetch import SEC_SUBMISSIONS
+from .prices import check_series, load_prices, load_splits
+from .xbrl_normalise import normalise
+
+FILING_INDEX = "https://www.sec.gov/Archives/edgar/data/{cik}/{acc_nodash}/{doc}"
+
+
+def _manifest(extract_dir: Path) -> dict[str, dict]:
+    m = json.loads((extract_dir / "manifest.json").read_text())
+    return {f["file"]: f for f in m["files"]}
+
+
+def _sql(name: str) -> str:
+    return resources.files("equity_desk").joinpath("sql", name).read_text()
+
+
+def _load_fundamentals(con, extract_dir: Path, manifest: dict) -> None:
+    history, chosen, companies, filings, shares = [], [], [], [], []
+    for ticker, cik in config.COMPANIES.items():
+        facts_file = f"sec/companyfacts_{ticker}.json"
+        retrieved = manifest[facts_file]["retrieved_at"]
+        n = normalise(json.loads((extract_dir / facts_file).read_text()), ticker)
+        for f in n.history:
+            history.append({**f.as_dict(), "retrieved_at": retrieved})
+        for f in n.chosen:
+            chosen.append({**f.as_dict(), "retrieved_at": retrieved})
+
+        sub_file = f"sec/submissions_{ticker}.json"
+        sub = json.loads((extract_dir / sub_file).read_text())
+        companies.append({
+            "ticker": ticker, "cik": cik, "name": sub["name"], "sic": sub["sic"],
+            "sic_description": sub["sicDescription"], "fiscal_year_end": sub["fiscalYearEnd"],
+            "source_url": SEC_SUBMISSIONS.format(cik=cik),
+            "retrieved_at": manifest[sub_file]["retrieved_at"],
+        })
+        for fl in sub["filings"]:
+            filings.append({
+                "ticker": ticker, "accession": fl["accessionNumber"], "form": fl["form"],
+                "filing_date": fl["filingDate"], "report_date": fl["reportDate"] or None,
+                "url": FILING_INDEX.format(cik=cik, acc_nodash=fl["accessionNumber"].replace("-", ""),
+                                           doc=fl["primaryDocument"]),
+            })
+
+        raw = json.loads((extract_dir / facts_file).read_text())
+        dei = raw["facts"].get("dei", {}).get("EntityCommonStockSharesOutstanding", {})
+        rows = dei.get("units", {}).get("shares", [])
+        if rows:
+            latest = max(rows, key=lambda r: (r["end"], r["filed"]))
+            shares.append({"ticker": ticker, "as_of": latest["end"], "shares": float(latest["val"]),
+                           "accession": latest["accn"], "form": latest["form"],
+                           "source_url": n.chosen[0].source_url if n.chosen else None})
+
+    con.register("history_df", pd.DataFrame(history))
+    con.execute("CREATE OR REPLACE TABLE raw.xbrl_facts AS SELECT * FROM history_df")
+    con.register("chosen_df", pd.DataFrame(chosen))
+    con.execute("CREATE OR REPLACE TABLE staging.fundamentals AS SELECT * FROM chosen_df")
+    con.register("companies_df", pd.DataFrame(companies))
+    con.execute("CREATE OR REPLACE TABLE raw.companies AS SELECT * FROM companies_df")
+    con.register("filings_df", pd.DataFrame(filings))
+    con.execute("CREATE OR REPLACE TABLE raw.filings AS SELECT * FROM filings_df")
+    con.register("shares_df", pd.DataFrame(shares))
+    con.execute("CREATE OR REPLACE TABLE raw.shares_outstanding AS SELECT * FROM shares_df")
+
+    concept_rows = [{"concept": c.key, "label": c.label, "statement": c.statement,
+                     "kind": c.kind, "unit": c.unit, "tags": ", ".join(c.tags),
+                     "explain": c.explain, "position": i} for i, c in enumerate(CONCEPTS)]
+    con.register("concepts_df", pd.DataFrame(concept_rows))
+    con.execute("CREATE OR REPLACE TABLE staging.concepts AS SELECT * FROM concepts_df")
+
+
+def _load_prices(con, extract_dir: Path, manifest: dict) -> None:
+    frames, issues = [], []
+    for symbol in list(config.COMPANIES) + config.ETFS + config.CRYPTO:
+        df = load_prices(symbol, extract_dir)
+        info = manifest[f"prices/{symbol}.csv"]
+        df["source_url"] = info["url"]
+        df["retrieved_at"] = info["retrieved_at"]
+        frames.append(df)
+        issues += [i.__dict__ for i in check_series(df, load_splits(symbol, extract_dir))]
+    con.register("prices_df", pd.concat(frames, ignore_index=True))
+    con.execute("CREATE OR REPLACE TABLE raw.prices AS "
+                "SELECT symbol, asset_class, CAST(date AS DATE) AS date, open, high, low, close, "
+                "adj_close, volume, source_url, retrieved_at FROM prices_df")
+    issues_df = pd.DataFrame(issues, columns=["symbol", "date", "kind", "detail"])
+    con.register("issues_df", issues_df)
+    con.execute("CREATE OR REPLACE TABLE raw.price_issues AS SELECT * FROM issues_df")
+
+
+def _load_treasury(con, extract_dir: Path, manifest: dict) -> None:
+    rows = []
+    for name, info in manifest.items():
+        if not name.startswith("treasury/"):
+            continue
+        with (extract_dir / name).open() as fh:
+            for rec in csv.DictReader(fh):
+                d = datetime.strptime(rec.pop("Date"), "%m/%d/%Y").date()
+                for tenor, val in rec.items():
+                    if val:
+                        rows.append({"date": d, "tenor": tenor, "yield_pct": float(val),
+                                     "source_url": info["url"], "retrieved_at": info["retrieved_at"]})
+    con.register("treasury_df", pd.DataFrame(rows))
+    con.execute("CREATE OR REPLACE TABLE raw.treasury_yields AS SELECT * FROM treasury_df")
+
+
+def build(db_path: Path | str = config.DB_PATH, extract_dir: Path = config.EXTRACT_DIR,
+          today: date | None = None) -> duckdb.DuckDBPyConnection:
+    """Create (or replace) every table. Pass ':memory:' for an in-memory warehouse."""
+    con = duckdb.connect(str(db_path))
+    for schema in ("raw", "staging", "mart"):
+        con.execute(f"CREATE SCHEMA IF NOT EXISTS {schema}")
+    manifest = _manifest(extract_dir)
+    _load_fundamentals(con, extract_dir, manifest)
+    _load_prices(con, extract_dir, manifest)
+    _load_treasury(con, extract_dir, manifest)
+    con.execute(_sql("fundamentals_wide.sql"))
+    con.execute(_sql("ratios.sql"))
+    con.execute(_sql("valuation_snapshot.sql"))
+    as_of = (today or date.today()).isoformat()
+    con.execute(_sql("freshness.sql").replace("$as_of", f"DATE '{as_of}'"))
+    return con
+
+
+def main() -> None:
+    config.DB_PATH.parent.mkdir(parents=True, exist_ok=True)
+    con = build()
+    for (name, rows) in con.execute(
+        "SELECT schema_name || '.' || table_name, estimated_size FROM duckdb_tables() "
+        "ORDER BY 1").fetchall():
+        print(f"{name:32s} {rows:>8d} rows")
+    con.close()
+
+
+if __name__ == "__main__":
+    main()
