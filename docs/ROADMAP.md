@@ -46,6 +46,14 @@ step adds trading, broker connections or investment advice.
   hand against the stored closes) and a one-year sparkline, and a dark/light
   switch that sets Bootstrap and Plotly together and is remembered by the
   browser; screenshots of both themes are under docs/.
+- Step 8 below: the latest 10-K and 10-Q of all 100 companies fetched from
+  EDGAR Archives, stripped of HTML, split into items (1, 1A, 7, 8 ... found
+  in 98 of 100 10-Ks; Citigroup and Morgan Stanley have no item headings) and
+  about 150-word passages with the accession number kept, and a Library tab
+  that lists filings with dates and links and searches passages by TF-IDF
+  cosine similarity. The passages of the five fixture companies are
+  committed; 22 hand-labelled queries put the right passage in the top 5 for
+  19 (21 with the company filter), at a median 0.92 ms per search.
 
 ## Planned, in order
 
@@ -70,7 +78,7 @@ step adds trading, broker connections or investment advice.
 7. (done) **Add watchlists across stocks, ETFs and crypto, and a dark/light theme switch**  
    What: named watchlists stored locally (DuckDB or SQLite) mixing stocks, ETFs and crypto, with last close, 1-day, 1-month and 1-year change and a sparkline; and a theme toggle that switches both Bootstrap and Plotly templates and is remembered. Why: watchlists and a polished dark/light UI are requested features. Done when: watchlist add/remove/rename is tested, returns are checked against hand calculations from the stored prices, and screenshots exist for both themes.
 
-8. **Build the searchable filing document library with passage retrieval**  
+8. (done) **Build the searchable filing document library with passage retrieval**  
    What: fetch the primary 10-K and 10-Q documents for the universe from EDGAR Archives, strip HTML, split into sections (Item 1, 1A, 7, 8 ...) and passages, and index them with TF-IDF (scikit-learn) with cosine ranking. A Library tab lists filings with dates and links and lets the user search passages. Why: the assistant and the reader both need the filing text, with the accession number kept. Done when: a small committed extract of passages lets tests run offline, retrieval is tested on hand-labelled queries, and search latency is measured.
 
 9. **Add the cited research assistant with Ollama and an extractive fallback**  
