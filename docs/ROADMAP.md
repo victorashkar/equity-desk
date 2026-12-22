@@ -1,0 +1,83 @@
+# Roadmap
+
+This file plans the sessions after the foundation. Each step is one pull request
+with its tests, built only when it truly works. Research and education only: no
+step adds trading, broker connections or investment advice.
+
+## Done in the foundation (v0.1.0)
+
+- Rate-limited, caching fetch client and fetch script for SEC EDGAR, Treasury, Yahoo and Binance data, with a committed extract retrieved 2026-12-22 and a manifest of source URLs and dates
+- XBRL normalisation: 25-concept dictionary, full-year filter, latest filing wins, history kept, missing stays missing
+- Stock, ETF and crypto price loading with gap, jump and split checks
+- DuckDB warehouse (raw, staging, mart) with ratio, valuation snapshot and freshness marts in SQL
+- Dash Company view: statements with explanations and sources, ratios with formulas, valuation snapshot, candlestick chart, recent filings, data age footer
+- Offline refresh dry run, benchmark (ratio reconciliation, concept coverage, latency), CI on push and pull request
+
+## Planned, in order
+
+1. **Expand the universe to about 100 large US filers and measure concept coverage**  
+   What: add a universe file (about 100 large US filers across SIC divisions, chosen by a stated rule from the SEC ticker map), fetch their company facts and submissions, and commit a trimmed extract. Extend the concept dictionary where common tags are missing (for example commercial paper and total liabilities derived from the balance sheet identity, clearly labelled). Why: the screener, peer graph and benchmarks need a real cross-section, not five companies. Done when: the fetch script handles the larger universe within the SEC rate limit, the benchmark reports concept coverage per company and overall on the real data with missing concepts listed, README results are updated from the run, and tests still pass offline.
+
+2. **Port the ratio and valuation SQL to dbt-duckdb marts with schema tests**  
+   What: a dbt project (dbt-duckdb) with staging and mart models for fundamentals_wide, ratios, valuation_snapshot and freshness, plus unique, not_null and relationship tests and accepted-range tests on margins. Why: the design names dbt marts with schema tests; dbt also documents lineage. Done when: `dbt build` runs in CI on the committed extract, the Python warehouse calls dbt (or the same SQL files), the benchmark reconciliation still matches 100 percent, and dbt test failures fail CI.
+
+3. **Add technical indicators (SMA, EMA, RSI, MACD, Bollinger bands) to the price chart**  
+   What: an indicators module written from the textbook definitions (Wilder smoothing for RSI, 12/26/9 MACD, 20-day 2-sigma Bollinger), and chart panels for a 50-day SMA overlay, RSI and MACD on any stock, ETF or crypto pair. Why: interactive charts with indicators are a core feature. Done when: unit tests compare each indicator with small worked examples computed by hand in the test comments, the chart shows the panels with toggles, and the app test covers the figure.
+
+4. **Build the stock screener over growth, profitability, leverage and valuation**  
+   What: a Screener tab with range filters on revenue growth, 3-year CAGR, margins, ROE, ROIC, debt to equity, P/E, EV/EBIT and FCF yield, sortable results, and a link to each Company view. Missing values are shown as 'not available' and excluded from a filter only when the user asks. Why: screening is a core research workflow. Done when: a test removes a tag and the screener shows 'not available' rather than zero, filter logic is tested on hand-made cases, and the screener is measured for query latency on the full universe.
+
+5. **Add the DCF and multiples valuation engine with explained assumptions and a sensitivity grid**  
+   What: a valuation module with a 5-year FCF DCF (growth, operating margin, tax rate, reinvestment, discount rate = 10-year Treasury from the stored curve plus an editable equity risk premium, terminal growth), a peer-multiples cross-check, and a discount-rate by terminal-growth sensitivity table, each assumption with a plain-English explanation and a default derived from the filings. Why: automated valuation with adjustable assumptions is a headline feature. Done when: a toy company with a closed-form value is tested exactly, the grid centre equals the base case, sliders in the Company view recompute live, and HOW_IT_WORKS explains every step.
+
+6. **Backtest the valuation engine on historical filings and later prices**  
+   What: for each company and past fiscal year with a price two years later, run the DCF with only data available at the filing date and compare with the later price; compute the market-implied growth and whether it falls inside the sensitivity grid. Why: the design asks for measured valuation quality, not claims. Done when: the benchmark reports the median absolute gap and the share of cases inside the grid on the real data, with sample size, and README results are updated with the command.
+
+7. **Add watchlists across stocks, ETFs and crypto, and a dark/light theme switch**  
+   What: named watchlists stored locally (DuckDB or SQLite) mixing stocks, ETFs and crypto, with last close, 1-day, 1-month and 1-year change and a sparkline; and a theme toggle that switches both Bootstrap and Plotly templates and is remembered. Why: watchlists and a polished dark/light UI are requested features. Done when: watchlist add/remove/rename is tested, returns are checked against hand calculations from the stored prices, and screenshots exist for both themes.
+
+8. **Build the searchable filing document library with passage retrieval**  
+   What: fetch the primary 10-K and 10-Q documents for the universe from EDGAR Archives, strip HTML, split into sections (Item 1, 1A, 7, 8 ...) and passages, and index them with TF-IDF (scikit-learn) with cosine ranking. A Library tab lists filings with dates and links and lets the user search passages. Why: the assistant and the reader both need the filing text, with the accession number kept. Done when: a small committed extract of passages lets tests run offline, retrieval is tested on hand-labelled queries, and search latency is measured.
+
+9. **Add the cited research assistant with Ollama and an extractive fallback**  
+   What: an Ask panel that retrieves facts and passages, then either prompts a local Ollama model (if installed) restricted to those items or answers extractively without a model. Every sentence must carry a citation id (fact: tag + accession; passage: accession + section), a post-check rejects any number not present in the retrieved sources, and out-of-scope questions (guidance, predictions, advice) return a fixed refusal. Why: an AI assistant that answers only from verifiable sources is a core feature. Done when: citation and refusal tests pass in CI without Ollama, and the README documents how to enable a local model.
+
+10. **Build the evaluation suite: about 500 test questions and about 10,000 automated financial checks**  
+   What: a generated-and-reviewed question set (about 500, each with the expected figure, source and answerable/unanswerable label, built from templates over the real extract plus hand-written ones) and about 10,000 automated checks (every ratio, statement identity such as assets = liabilities + equity where tagged, and valuation input against the raw facts). Scores (faithfulness, refusal accuracy, check pass rate) are frozen in results/ and CI fails if they drop. Why: reliability must be measured. Done when: the suite runs offline in CI in the extractive mode, the frozen scores are produced by this code, and README reports them with the command.
+
+11. **Add peer similarity and the company knowledge graph**  
+   What: standardised ratio vectors per company, cosine-similarity nearest peers, and a NetworkX graph of company, SIC industry and peer edges, each edge with its reason (shared SIC, similarity score, top contributing ratios). Why: peer discovery and the graph view need a sound similarity measure. Done when: the benchmark reports the share of top-5 peers sharing the 2-digit SIC code against a random baseline on the real universe, and tests check edge reasons and determinism.
+
+12. **Build the research memory with fast similar-case retrieval and outcome statistics**  
+   What: every company, filing, metric, note, assistant answer and saved analysis becomes a linked node in the research memory. For the current case (a company-year valuation or a price setup), retrieve the most similar past cases with a vector index, then show what happened next (forward 3, 6 and 12-month returns from stored prices), the average outcome, win rate and sample size, with a plain warning when the sample is small ('read it as a lead, not a result'). Historical analysis only; no trading or broker connection. Why: requested 'AI research memory' feature. Done when: retrieval latency is measured and shown (target well under a second), outcome statistics are checked by hand on a small fixture, and the small-sample warning is tested.
+
+13. **Add the interactive 2D/3D knowledge-graph view with growth playback and a guided tour**  
+   What: a Graph tab using a vendored three.js-based force-graph build (no CDN) with 2D/3D toggle, clusters coloured by theme (industry, valuation band, note topic), click-through to nodes, a 'grow' playback that adds nodes in the order they entered the memory, and a short guided tour of the findings. Why: requested visual research memory. Done when: the graph JSON export is tested, the vendored library licence is recorded, and a GIF of the playback is committed under docs/.
+
+14. **Add interactive 3D financial modeling of the valuation**  
+   What: a 3D surface of DCF value over discount rate and terminal growth (and a second view over revenue growth and margin), linked to the assumption sliders, with the current price drawn as a plane so the reader sees which assumption combinations the market price implies. Why: interactive 3D financial modeling is one of the post's planned features. Done when: the surface values equal the sensitivity grid in tests and the view is documented in HOW_IT_WORKS.
+
+15. **Add AI-assisted educational resources: lessons and explainers**  
+   What: a Learn tab with short lessons (reading the three statements, margins, ROE vs ROIC, DCF, multiples, indicators) built from the concept dictionary and worked examples on the real extract, plus an 'explain this' action on any line or ratio that uses the assistant in cited mode. Why: educational resources are a requested feature and suit the student audience. Done when: every lesson's worked numbers are generated from the warehouse and tested against the data, and explainers cite their sources.
+
+16. **Add local user accounts, community discussions and a private-beta waitlist**  
+   What: local accounts (SQLite, salted password hashes, sessions), discussion threads attached to companies and filings with basic moderation (edit, delete own posts), and a waitlist page that records sign-ups and issues single-use invite codes for a private beta. Nothing is sent to external services and no real users are implied. Why: accounts, community and the invite flow are the post's planned features. Done when: hashing, session, invite redemption and permission rules are tested, and the README states the data stays local.
+
+17. **Schedule the pipeline with an Apache Airflow DAG**  
+   What: a DAG with fetch, validate, load, compute and index tasks (weekly fundamentals, daily prices) calling the same functions as the refresh command, and a data-freshness report task. Why: the design specifies an Airflow-scheduled ELT job. Done when: a DAG import test and a dry run on the cached extract with no network pass in CI (Airflow installed in a separate CI job or with constraints), and docs explain running Airflow standalone locally.
+
+18. **Capture screenshots and a GIF of every view and update the architecture diagram**  
+   What: headless-browser captures of the Company, Screener, Watchlist, Library, Ask, Graph and Learn views in dark and light mode, a GIF of the graph growth playback, and an updated mermaid architecture diagram covering every module. Why: the README must show the real running project. Done when: images are committed under docs/ from real runs and referenced in the README.
+
+19. **Re-run all measurements on the real data and refresh the README results**  
+   What: run the benchmark and evaluation suite on the full extract, record the machine and command, and update the Results section (reconciliation, coverage, valuation backtest, assistant faithfulness and refusals, peer retrieval quality, memory retrieval latency, freshness). Why: every number must come from this code. Done when: results/*.json are regenerated and committed, and each README number points to the command that produced it.
+
+20. **Add the CI badge, CHANGELOG.md, 'What I learned' and 'Next steps'**  
+   What: a GitHub Actions status badge in the README, a CHANGELOG.md in Keep a Changelog style with an Unreleased heading and versioned sections for the work so far, and README sections 'What I learned' (specific lessons: XBRL tag drift, restatements, missing-data handling) and 'Next steps'. Why: readers need the project's status and history at a glance. Done when: the badge points to the ci.yml workflow, the changelog lists each merged feature, and the sections are written in plain English.
+
+21. **Release v1.0.0**  
+   What: bump the version to 1.0.0, move Unreleased entries to a 1.0.0 heading in CHANGELOG.md with the date, check every README number against results/, and tag v1.0.0. Why: mark the first complete version. Done when: CI is green on the tag commit, the changelog has the v1.0.0 entry, and the README limitations reflect the released state.
+
+## Design changes
+
+None yet. If a part of docs/DESIGN.md proves impossible it will be changed there, with the reason, in the pull request that finds it.
