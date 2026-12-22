@@ -57,8 +57,12 @@ tag, ratio formula, and the screen that shows it.
    independent Python.
 6. **Show** (`app.py`): a Dash page with the three statements (hover a line for
    its meaning, a value for its tag and accession), ratios with formulas, a
-   candlestick chart for any stored stock, ETF or crypto pair, the latest
-   filings with links to EDGAR, and a footer with data age.
+   candlestick chart for any stored stock, ETF or crypto pair with switchable
+   indicators (50-day SMA and 20-day 2-sigma Bollinger bands on the price,
+   14-day Wilder RSI and 12/26/9 MACD in panels below), the latest filings with
+   links to EDGAR, and a footer with data age. The indicators (`indicators.py`)
+   are written from their textbook definitions and computed on the stored
+   closes, which are already split-adjusted.
 
 ## Architecture
 
@@ -80,7 +84,7 @@ flowchart LR
     PR --> DB
     DB --> SQL[dbt models: stg_* views,<br/>fundamentals_wide, ratios,<br/>valuation_snapshot, freshness<br/>+ schema tests]
     SQL --> DB
-    DB --> APP[Dash app<br/>Company view]
+    DB --> APP[Dash app<br/>Company view,<br/>chart indicators]
     DB --> BENCH[bench<br/>reconciliation, coverage, latency]
 ```
 
@@ -95,8 +99,9 @@ flowchart LR
 | `warehouse.py` | Build DuckDB schemas, load raw and normalised tables, then run the models |
 | `dbt/` | dbt-duckdb project: staging and mart models, schema tests, accepted ranges on margins |
 | `transform.py` | Run the dbt model files without dbt, or call `dbt build` on a warehouse file |
+| `indicators.py` | SMA, EMA, RSI (Wilder smoothing), MACD and Bollinger bands from their definitions |
 | `queries.py` | Read-only queries and number formatting for the app |
-| `app.py` | Dash Company view |
+| `app.py` | Dash Company view, price chart with indicator panels and toggles |
 | `refresh.py` | Fetch then build in one command, with an offline dry run |
 | `bench.py` | Measurement program |
 
@@ -164,7 +169,10 @@ The hand-checked tests (`tests/test_ratios_handchecked.py`,
 `tests/test_derivations.py`) compare gross margin, ROE and free cash flow for
 FY2024 of all five companies, EV/EBIT for Apple and Coca-Cola, and the derived
 total liabilities, SG&A and short-term debt, with the arithmetic in the test
-comments.
+comments. `tests/test_indicators.py` does the same for each indicator on short
+worked examples (SMA, EMA, RSI and Bollinger with a 3-day period, MACD with
+2/3/2), and checks the 50-day SMA on Apple, SPY and Bitcoin against DuckDB's own
+window average.
 
 ## How to run
 
@@ -174,7 +182,7 @@ Requires Python 3.11 or newer.
 python -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"
 
-pytest                                   # 66 tests, offline (2 run dbt and need the dbt extra)
+pytest                                   # 79 tests, offline (2 run dbt and need the dbt extra)
 python -m equity_desk.refresh --offline  # build data/equity_desk.duckdb from the extract
 python -m equity_desk.app                # open http://127.0.0.1:8050
 python -m equity_desk.bench              # writes results/benchmark.json
@@ -199,8 +207,8 @@ How each number is built is explained without code in
 
 - 100 companies with fundamentals, but daily prices only for the five
   hand-checked companies, so the valuation snapshot exists for those five. The
-  screener, DCF, indicators, peer graph and the cited assistant described in the
-  design are not built yet (see the roadmap).
+  screener, DCF, peer graph and the cited assistant described in the design
+  are not built yet (see the roadmap).
 - The universe rule relies on the order of SEC's ticker file, which SEC does not
   document; in practice it lists the largest companies first. Foreign companies
   that file 10-Ks but have a business address abroad (Linde, Accenture, Chubb)
@@ -226,5 +234,9 @@ How each number is built is explained without code in
   count, which can be a few weeks apart.
 - Yahoo's chart endpoint is unofficial and for personal use; Binance data is
   under Binance's terms. Neither is a licensed market data feed.
+- Indicators use closing prices adjusted for splits but not for dividends, so
+  a large dividend shows as a small price drop. The screenshot above predates
+  the indicator panels. Indicators describe past prices; they are not signals
+  and the app does not treat them as such.
 - Fiscal year labels follow the calendar year in which the year ends (Walmart's
   year to 31 January 2025 is FY2025, as Walmart names it).
