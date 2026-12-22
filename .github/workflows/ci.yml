@@ -30,12 +30,15 @@ jobs:
           dbt docs generate --project-dir src/equity_desk/dbt --profiles-dir src/equity_desk/dbt
       - name: Benchmark
         run: python -m equity_desk.bench --out bench-ci.json --coverage-out coverage-ci.md
+      - name: Evaluation suite (extractive mode; fails if a score drops below results/eval_scores.json)
+        run: python -m equity_desk.evaluation --check --out eval-ci.json
       - uses: actions/upload-artifact@v4
         with:
           name: benchmark
           path: |
             bench-ci.json
             coverage-ci.md
+            eval-ci.json
       - uses: actions/upload-artifact@v4
         with:
           name: dbt-docs-and-lineage
