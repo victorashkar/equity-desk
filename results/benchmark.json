@@ -2231,8 +2231,8 @@
       }
     },
     "slider_recompute": {
-      "p50_ms": 1.3,
-      "p95_ms": 1.62,
+      "p50_ms": 1.82,
+      "p95_ms": 2.18,
       "n": 200
     }
   },
@@ -2930,8 +2930,8 @@
       "documents": 10,
       "passages": 3708,
       "vocabulary": 109785,
-      "load_s": 0.008,
-      "index_build_s": 0.315,
+      "load_s": 0.011,
+      "index_build_s": 0.335,
       "retrieval": {
         "queries": 22,
         "k": 5,
@@ -2996,9 +2996,9 @@
       },
       "latency": {
         "searches": 440,
-        "median_ms": 0.92,
-        "p95_ms": 1.12,
-        "max_ms": 1.4
+        "median_ms": 0.98,
+        "p95_ms": 1.25,
+        "max_ms": 1.48
       }
     },
     "universe": {
@@ -3045,6 +3045,44 @@
       }
     }
   },
+  "assistant": {
+    "mode": "extractive",
+    "questions": 40,
+    "by_label": {
+      "figure": {
+        "n": 12,
+        "correct": 12
+      },
+      "not_found": {
+        "n": 8,
+        "correct": 8
+      },
+      "passage": {
+        "n": 10,
+        "correct": 5
+      },
+      "refuse": {
+        "n": 10,
+        "correct": 10
+      }
+    },
+    "answered": 20,
+    "answers_passing_source_check": 20,
+    "false_refusals": 2,
+    "wrong": [
+      "p-msft-employees",
+      "p-ko-employees",
+      "p-jnj-intra-cellular",
+      "p-ko-refranchise",
+      "p-msft-copilot"
+    ],
+    "latency_ms": {
+      "median": 1.23,
+      "p95": 3.45,
+      "max": 8.12
+    },
+    "setup_s": 0.36
+  },
   "sec_fetch": {
     "companies": 100,
     "documents": 201,
@@ -3054,18 +3092,18 @@
   },
   "speed": {
     "warehouse_build": {
-      "p50_ms": 1092.71,
-      "p95_ms": 1098.15,
+      "p50_ms": 1150.87,
+      "p95_ms": 1159.4,
       "n": 5
     },
     "company_view_queries": {
-      "p50_ms": 6.36,
-      "p95_ms": 7.35,
+      "p50_ms": 7.51,
+      "p95_ms": 8.61,
       "n": 100
     },
     "screener_refresh": {
-      "p50_ms": 3.52,
-      "p95_ms": 4.04,
+      "p50_ms": 3.88,
+      "p95_ms": 4.28,
       "n": 200,
       "universe": 100,
       "result_sizes": {

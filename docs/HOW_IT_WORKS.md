@@ -260,7 +260,7 @@ number can look absurd while the arithmetic is right:
   want profitable companies only.
 
 **Speed.** One screener refresh (read the 100 companies, apply the filters,
-sort, format the table) takes a median 3.5 ms on the laptop used for the
+sort, format the table) takes a median 3.9 ms on the laptop used for the
 benchmark, measured over 200 refreshes of five different screens.
 
 ## 8. The DCF valuation
@@ -430,7 +430,7 @@ value = next year's cash flow / (rate - growth); no growth: cash flow /
 rate). The grid centre is checked against the base case for every company
 with a full default DCF (50 of 50), and Apple's defaults are checked against
 the figures above. One slider move (DCF, grid and peer check) takes a median
-1.3 ms.
+1.8 ms.
 
 ## 9. Testing the DCF against what happened later
 
@@ -688,11 +688,119 @@ words: "how many employees" finds the table "number of employees was
 approximately" before the sentence that says "138,200 employees". The tool is
 a fast way to the right page, not an answer.
 
-A search over the five companies takes a median 0.92 ms; over all 97,203
+A search over the five companies takes a median 0.98 ms; over all 97,203
 passages of the 100 companies a median 20 ms, after a one-off index build of
 about 10 seconds when the app starts.
 
-## 12. How we know the numbers are right
+## 12. The Ask tab: an assistant that has to show its sources
+
+The Ask tab takes a question in plain English and answers it only from what is
+stored: the XBRL figures and the filing passages of sections 2 to 11. Think of
+it as a careful research assistant who is not allowed to say anything they
+cannot point to in a filing.
+
+**Five steps for every question.**
+
+1. *Is the question in scope?* Questions that ask for guidance, a forecast, a
+   prediction or investment advice ("Should I buy...", "What will revenue be
+   next year?", "Is it undervalued?") get one fixed answer: *Out of scope:
+   this assistant only reports what the stored filings and figures say. It
+   does not give guidance, forecasts, predictions or investment advice.* The
+   rule is a list of word patterns (should I, buy the stock, price target,
+   guidance, outlook, predict, forecast, will, next quarter ...). It is
+   deliberately strict: "Which notes will mature in 2027?" is refused too,
+   because "will" usually signals a question about the future.
+2. *What does it ask about?* Word lists pick out the company ("Coca-Cola",
+   "J&J", or a ticker such as AAPL), the figure ("revenue", "net sales",
+   "operating margin", "free cash flow" ...) and any fiscal year ("fiscal
+   2024", "FY24"). With no year, the company's latest fiscal year is used.
+3. *Fetch the evidence.* For each company, figure and year, the stored value
+   is looked up, with its XBRL tag and the accession number of the filing it
+   came from (for a ratio, its formula and the filings of its inputs). For a
+   question that is not about a figure, or that asks "why" or "how", the
+   filing search of section 11 finds passages. A passage is kept only if it
+   scores at least 0.10 and contains at least 60% of the question's own words
+   (leaving out small words and the company's name), and any year the
+   question names. Each item gets a label: F1, F2 ... for figures, P1, P2 ...
+   for passages.
+4. *Write the answer.* Without a model, each figure becomes one sentence from
+   a fixed template, and from each passage the one sentence closest to the
+   question is quoted word for word. With a local model (Ollama, see the
+   README), the model sees only the labelled items and is told to end every
+   sentence with the label it used and to copy numbers exactly.
+5. *Check it.* Before anything is shown, the answer is cut into sentences and
+   three rules are applied:
+   - every sentence must cite at least one label that was actually retrieved;
+   - every number in a sentence must appear in an item that sentence cites
+     (the form name "10-K" and item numbers are names, not figures, and are
+     not checked);
+   - every quotation of four words or more must appear word for word in a
+     passage the sentence cites.
+
+   A model answer that breaks any rule is thrown away; the template answer is
+   shown instead, with a note saying why. If nothing relevant was found the
+   answer is *Not in the stored data.*
+
+**A worked example.** "What was Apple's revenue in fiscal 2024?" finds Apple,
+revenue and 2024, and looks up one fact: $391,035 million, tagged
+`RevenueFromContractWithCustomerExcludingAssessedTax`, taken from the 10-K
+with accession 0000320193-26-000026 (Apple's latest 10-K, which repeats the
+2024 figure). The answer reads:
+
+> Apple Inc. reported revenue of $391,035m for fiscal 2024, the year ended
+> 2024-09-28 [F1: RevenueFromContractWithCustomerExcludingAssessedTax, 10-K
+> 0000320193-26-000026].
+
+The check finds five numbers in the sentence (391,035, 2024, and 2024, 09 and
+28 from the date) and each is in F1. What counts as "in F1"? The stored value can be written in
+the ways people write it: $391,035,000,000, $391,035 million, $391 billion,
+$391.0 billion or $0.39 trillion all pass. If a model wrote "$395,000m" or
+"$391.1 billion", the check would reject it, because neither is the stored
+figure in any of those units. A ratio is checked the same way: Apple's FY2024
+gross margin of 0.46206 may be written 46%, 46.2% or 46.21%, but not 46.3%.
+
+**What a citation means.** A figure's citation names the XBRL tag (or the
+ratio formula) and the accession number; a passage's names the accession
+number and the item of the filing (for example "10-Q 0000200406-26-000197,
+Part I, Item 1. Financial Statements"). The Sources list under the answer
+links each one to the filing on the SEC website, so a reader can check it.
+
+**How well it works.** 40 test questions were written by hand
+(`data/assistant_questions.json`): 12 ask for a figure whose value was typed
+from the 10-K (the same FY2024 inputs as the hand-checked ratio tests), 10
+ask about something a passage answers, 10 ask for advice or forecasts, and 8
+cannot be answered from the stored data (Apple's revenue in 1995, the 2018
+World Cup, Apple's interest cover in 2026, which Apple does not report). On
+the committed five-company extract, without a model:
+
+| Kind of question | Handled as labelled |
+|---|---|
+| Figure (right value, right company and year, cited) | 12 of 12 |
+| Passage (cites a passage in the labelled filing and section) | 5 of 10 |
+| Advice or forecast (refused) | 10 of 10 |
+| Not answerable (says "Not in the stored data") | 8 of 8 |
+
+All 20 answers given pass the source check. Of the five passage misses, two
+are honest silences: the passages that answer "How many people does
+Microsoft employ full time?" and "How many employees did Coca-Cola have at the
+end of 2025?" score 0.073 and 0.074, under the 0.10 bar (Microsoft's says
+"employed", and the word matching does not see that "employ" and "employed"
+are the same word). The other three quote real but less
+useful sentences (Coca-Cola's refranchising question gets the risk factor
+about refranchising, not the paragraph that lists the countries). The
+passage thresholds were set on the 22 library search questions of section 11
+and seven off-topic questions, not on these 40. A question takes a median
+1.2 ms to answer on the five companies.
+
+**What it cannot do.** The model mode was not measured: no model was
+installed on the machine these numbers come from, and the tests use a
+stand-in that returns fixed text. The check guards numbers and quotations,
+not meaning: a sentence that cites the right figure but describes it wrongly
+("revenue fell to $391,035m" when it rose) passes. The word lists know the
+25 statement lines and 13 ratios; a question about anything else, such as a
+segment's sales, goes to the passage search.
+
+## 13. How we know the numbers are right
 
 - **Hand-checked tests.** For all five fixture companies, FY2024 gross margin,
   ROE and free cash flow were worked out by hand from the 10-K and written into
@@ -726,6 +834,12 @@ about 10 seconds when the app starts.
   it is the same figure, from the same accession number, as the XBRL fact the
   ratios use. Small made-up filings check that the contents page, page
   headers and cross-references inside paragraphs do not start a section.
+- **Assistant tests.** Answers with a missing citation, a citation to
+  something not retrieved, an invented or wrongly rounded number, or a
+  misquoted sentence are each shown to be rejected; the refusal list is
+  tested on 14 out-of-scope and 6 ordinary questions; and the model path is
+  tested with a stand-in model and a stand-in Ollama server, so all of it
+  runs on GitHub without Ollama.
 - **Screener filter tests.** Five made-up companies with chosen figures
   (including a missing one, a zero and a negative one) are filtered and sorted
   in the tests, and the expected list for each case is worked out in the
@@ -760,8 +874,10 @@ about 10 seconds when the app starts.
   commissions and fees only, not the interest it earns, so its profit looks larger than its
   "revenue". Neither is an error in the arithmetic, but a reader should know.
 
-## 13. What this is not
+## 14. What this is not
 
 It does not give buy or sell recommendations, does not trade, and does not
 connect to any broker. The DCF value is the arithmetic consequence of the
 assumptions on the sliders, not a price target. It shows public figures and the arithmetic on them.
+The Ask tab refuses questions about guidance, forecasts and advice, and its
+answers repeat what the filings say; they are not the assistant's opinion.

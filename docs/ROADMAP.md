@@ -54,6 +54,15 @@ step adds trading, broker connections or investment advice.
   cosine similarity. The passages of the five fixture companies are
   committed; 22 hand-labelled queries put the right passage in the top 5 for
   19 (21 with the company filter), at a median 0.92 ms per search.
+- Step 9 below: an Ask tab and `assistant.py` that answer from stored facts
+  (cited by XBRL tag or ratio formula and accession) and filing passages
+  (cited by accession and section), extractively or with a local Ollama model
+  when one runs; a check rejects any sentence without a retrieved citation,
+  any number not in a cited source and any misquotation, and guidance,
+  forecast and advice questions get a fixed refusal. On 40 hand-written
+  questions without a model: 12 of 12 figures, 5 of 10 passage questions,
+  10 of 10 refusals and 8 of 8 unanswerable questions handled as labelled.
+  The model path is tested with a stand-in; no real model was measured.
 
 ## Planned, in order
 
@@ -81,7 +90,7 @@ step adds trading, broker connections or investment advice.
 8. (done) **Build the searchable filing document library with passage retrieval**  
    What: fetch the primary 10-K and 10-Q documents for the universe from EDGAR Archives, strip HTML, split into sections (Item 1, 1A, 7, 8 ...) and passages, and index them with TF-IDF (scikit-learn) with cosine ranking. A Library tab lists filings with dates and links and lets the user search passages. Why: the assistant and the reader both need the filing text, with the accession number kept. Done when: a small committed extract of passages lets tests run offline, retrieval is tested on hand-labelled queries, and search latency is measured.
 
-9. **Add the cited research assistant with Ollama and an extractive fallback**  
+9. (done) **Add the cited research assistant with Ollama and an extractive fallback**  
    What: an Ask panel that retrieves facts and passages, then either prompts a local Ollama model (if installed) restricted to those items or answers extractively without a model. Every sentence must carry a citation id (fact: tag + accession; passage: accession + section), a post-check rejects any number not present in the retrieved sources, and out-of-scope questions (guidance, predictions, advice) return a fixed refusal. Why: an AI assistant that answers only from verifiable sources is a core feature. Done when: citation and refusal tests pass in CI without Ollama, and the README documents how to enable a local model.
 
 10. **Build the evaluation suite: about 500 test questions and about 10,000 automated financial checks**  

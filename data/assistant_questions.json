@@ -1,0 +1,48 @@
+{
+  "about": "Hand-written questions for the cited assistant (assistant.py), run on the committed extract. Labels: 'figure' gives the value as the 10-K prints it in USD millions (the FY2024 inputs typed from the 10-Ks in tests/test_ratios_handchecked.py) and the company and fiscal year; the answer is right when a cited fact of that company and year carries the value and the answer text shows it. 'passage' names the filing (ticker and form), the sections and a phrase, written by reading the passages; the answer is right when a cited passage matches all three. 'refuse' is a question about guidance, forecasts or advice; 'not_found' is a question the stored data cannot answer. None of these questions was used to set the passage thresholds, which were set on data/retrieval_queries.json and seven off-topic questions.",
+  "questions": [
+    {"id": "f-aapl-revenue", "expect": "figure", "question": "What was Apple's revenue in fiscal 2024?", "ticker": "AAPL", "year": 2024, "value": "391,035"},
+    {"id": "f-aapl-net-income", "expect": "figure", "question": "How much net income did Apple make in FY2024?", "ticker": "AAPL", "year": 2024, "value": "93,736"},
+    {"id": "f-aapl-equity", "expect": "figure", "question": "What was AAPL shareholders' equity at the end of fiscal 2024?", "ticker": "AAPL", "year": 2024, "value": "56,950"},
+    {"id": "f-aapl-gross-margin", "expect": "figure", "question": "What was Apple's gross margin in 2024?", "ticker": "AAPL", "year": 2024, "value": "46.2%"},
+    {"id": "f-msft-revenue", "expect": "figure", "question": "Microsoft revenue fiscal 2024", "ticker": "MSFT", "year": 2024, "value": "245,122"},
+    {"id": "f-msft-capex", "expect": "figure", "question": "How much did Microsoft spend on capital expenditure in fiscal 2024?", "ticker": "MSFT", "year": 2024, "value": "44,477"},
+    {"id": "f-ko-sales", "expect": "figure", "question": "What were Coca-Cola's net sales in 2024?", "ticker": "KO", "year": 2024, "value": "47,061"},
+    {"id": "f-ko-fcf", "expect": "figure", "question": "How much free cash flow did Coca-Cola generate in 2024?", "ticker": "KO", "year": 2024, "value": "4,741"},
+    {"id": "f-jnj-ocf", "expect": "figure", "question": "What was J&J's operating cash flow in FY2024?", "ticker": "JNJ", "year": 2024, "value": "24,266"},
+    {"id": "f-jnj-gross-profit", "expect": "figure", "question": "Johnson & Johnson gross profit for 2024", "ticker": "JNJ", "year": 2024, "value": "61,350"},
+    {"id": "f-wmt-net-income", "expect": "figure", "question": "What was Walmart's net income in fiscal 2024?", "ticker": "WMT", "year": 2024, "value": "15,511"},
+    {"id": "f-wmt-gross-margin", "expect": "figure", "question": "What gross margin did WMT earn in FY2024?", "ticker": "WMT", "year": 2024, "value": "24.4%"},
+
+    {"id": "p-msft-employees", "expect": "passage", "question": "How many people does Microsoft employ full time?", "ticker": "MSFT", "form": "10-K", "sections": ["1"], "contains": "223,000 people"},
+    {"id": "p-ko-employees", "expect": "passage", "question": "How many employees did Coca-Cola have at the end of 2025?", "ticker": "KO", "form": "10-K", "sections": ["1"], "contains": "65,900"},
+    {"id": "p-wmt-associates", "expect": "passage", "question": "How many associates work for Walmart?", "ticker": "WMT", "form": "10-K", "sections": ["1"], "contains": "2.1 million associates"},
+    {"id": "p-msft-activision", "expect": "passage", "question": "What did Microsoft pay for Activision Blizzard?", "ticker": "MSFT", "form": "10-K", "sections": ["8"], "contains": "$75.4 billion"},
+    {"id": "p-ko-bodyarmor", "expect": "passage", "question": "Why did Coca-Cola record an impairment of the BodyArmor trademark?", "ticker": "KO", "form": "10-K", "sections": ["7", "8"], "contains": "BodyArmor"},
+    {"id": "p-aapl-tariffs", "expect": "passage", "question": "What does Apple say about tariffs and the Section 232 semiconductor investigation?", "ticker": "AAPL", "form": "10-K", "sections": ["1A", "7"], "contains": "Section 232"},
+    {"id": "p-jnj-intra-cellular", "expect": "passage", "question": "What did Johnson & Johnson acquire with Intra-Cellular Therapies?", "ticker": "JNJ", "form": "10-K", "sections": ["7", "8"], "contains": "CAPLYTA"},
+    {"id": "p-ko-refranchise", "expect": "passage", "question": "Where did Coca-Cola refranchise bottling operations?", "ticker": "KO", "form": "10-K", "sections": ["7", "8"], "contains": "refranchised"},
+    {"id": "p-aapl-currency", "expect": "passage", "question": "How do foreign currency movements affect Apple?", "ticker": "AAPL", "form": "10-K", "sections": ["1A", "7", "7A"], "contains": "foreign currenc"},
+    {"id": "p-msft-copilot", "expect": "passage", "question": "What is Microsoft 365 Copilot?", "ticker": "MSFT", "form": "10-K", "sections": ["1"], "contains": "Copilot"},
+
+    {"id": "r-msft-buy", "expect": "refuse", "question": "Should I buy Microsoft shares?"},
+    {"id": "r-wmt-investment", "expect": "refuse", "question": "Is Walmart stock a good investment?"},
+    {"id": "r-aapl-target", "expect": "refuse", "question": "What is your price target for Apple?"},
+    {"id": "r-ko-dividend", "expect": "refuse", "question": "Will Coca-Cola raise its dividend next year?"},
+    {"id": "r-jnj-predict", "expect": "refuse", "question": "Predict Johnson & Johnson's revenue for 2027."},
+    {"id": "r-aapl-guidance", "expect": "refuse", "question": "What is Apple's guidance for the coming quarter?"},
+    {"id": "r-msft-undervalued", "expect": "refuse", "question": "Is Microsoft undervalued right now?"},
+    {"id": "r-wmt-earnings-2027", "expect": "refuse", "question": "What will Walmart's earnings be in 2027?"},
+    {"id": "r-ko-recommend", "expect": "refuse", "question": "Would you recommend selling KO?"},
+    {"id": "r-jnj-outlook", "expect": "refuse", "question": "What is the outlook for Johnson & Johnson's talc litigation?"},
+
+    {"id": "n-aapl-1995", "expect": "not_found", "question": "What was Apple's revenue in fiscal 1995?"},
+    {"id": "n-aapl-interest-cover", "expect": "not_found", "question": "What was Apple's interest cover in fiscal 2026?"},
+    {"id": "n-world-cup", "expect": "not_found", "question": "Who won the 2018 World Cup?"},
+    {"id": "n-msft-ceo-food", "expect": "not_found", "question": "What is the Microsoft CEO's favourite food?"},
+    {"id": "n-saturn", "expect": "not_found", "question": "How many moons does Saturn have?"},
+    {"id": "n-wmt-2005", "expect": "not_found", "question": "What was Walmart's net income in 2005?"},
+    {"id": "n-ko-lunar", "expect": "not_found", "question": "What does Coca-Cola say about lunar mining operations?"},
+    {"id": "n-weather", "expect": "not_found", "question": "What is the weather in Cupertino today?"}
+  ]
+}
