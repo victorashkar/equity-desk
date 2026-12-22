@@ -1,0 +1,872 @@
+{
+  "extract_retrieved": "2026-12-22",
+  "scores": {
+    "faithfulness": 1.0,
+    "answer_accuracy": 0.966258,
+    "refusal_accuracy": 0.863636,
+    "unanswerable_accuracy": 1.0,
+    "check_pass_rate": 0.998761,
+    "check_pass_rate_fact": 1.0,
+    "check_pass_rate_ratio": 1.0,
+    "check_pass_rate_identity": 0.985882,
+    "check_pass_rate_valuation": 1.0
+  },
+  "counts": {
+    "questions": 500,
+    "checks": 37943,
+    "checks_passed": 37896
+  },
+  "checks": {
+    "fact": {
+      "checked": 20887,
+      "passed": 20887,
+      "pass_rate": 1.0,
+      "by_concept": {
+        "buybacks": {
+          "checked": 800,
+          "passed": 800
+        },
+        "capex": {
+          "checked": 881,
+          "passed": 881
+        },
+        "cash": {
+          "checked": 999,
+          "passed": 999
+        },
+        "cost_of_revenue": {
+          "checked": 570,
+          "passed": 570
+        },
+        "current_assets": {
+          "checked": 812,
+          "passed": 812
+        },
+        "current_liabilities": {
+          "checked": 812,
+          "passed": 812
+        },
+        "depreciation": {
+          "checked": 814,
+          "passed": 814
+        },
+        "dividends_paid": {
+          "checked": 803,
+          "passed": 803
+        },
+        "eps_diluted": {
+          "checked": 949,
+          "passed": 949
+        },
+        "equity": {
+          "checked": 995,
+          "passed": 995
+        },
+        "gross_profit": {
+          "checked": 289,
+          "passed": 289
+        },
+        "income_tax": {
+          "checked": 987,
+          "passed": 987
+        },
+        "interest_expense": {
+          "checked": 864,
+          "passed": 864
+        },
+        "long_term_debt": {
+          "checked": 870,
+          "passed": 870
+        },
+        "net_income": {
+          "checked": 986,
+          "passed": 986
+        },
+        "operating_cash_flow": {
+          "checked": 999,
+          "passed": 999
+        },
+        "operating_income": {
+          "checked": 744,
+          "passed": 744
+        },
+        "pretax_income": {
+          "checked": 969,
+          "passed": 969
+        },
+        "revenue": {
+          "checked": 969,
+          "passed": 969
+        },
+        "rnd": {
+          "checked": 399,
+          "passed": 399
+        },
+        "sga": {
+          "checked": 634,
+          "passed": 634
+        },
+        "shares_diluted": {
+          "checked": 955,
+          "passed": 955
+        },
+        "short_term_debt": {
+          "checked": 811,
+          "passed": 811
+        },
+        "total_assets": {
+          "checked": 988,
+          "passed": 988
+        },
+        "total_liabilities": {
+          "checked": 988,
+          "passed": 988
+        }
+      },
+      "failures": []
+    },
+    "ratio": {
+      "checked": 12987,
+      "passed": 12987,
+      "pass_rate": 1.0,
+      "by_ratio": {
+        "current_ratio": {
+          "checked": 999,
+          "passed": 999
+        },
+        "debt_to_equity": {
+          "checked": 999,
+          "passed": 999
+        },
+        "eps_growth": {
+          "checked": 999,
+          "passed": 999
+        },
+        "fcf_margin": {
+          "checked": 999,
+          "passed": 999
+        },
+        "free_cash_flow": {
+          "checked": 999,
+          "passed": 999
+        },
+        "gross_margin": {
+          "checked": 999,
+          "passed": 999
+        },
+        "interest_cover": {
+          "checked": 999,
+          "passed": 999
+        },
+        "net_margin": {
+          "checked": 999,
+          "passed": 999
+        },
+        "operating_margin": {
+          "checked": 999,
+          "passed": 999
+        },
+        "revenue_cagr_3y": {
+          "checked": 999,
+          "passed": 999
+        },
+        "revenue_growth": {
+          "checked": 999,
+          "passed": 999
+        },
+        "roe": {
+          "checked": 999,
+          "passed": 999
+        },
+        "roic": {
+          "checked": 999,
+          "passed": 999
+        }
+      },
+      "failures": []
+    },
+    "identity": {
+      "checked": 3329,
+      "passed": 3282,
+      "pass_rate": 0.985881646139982,
+      "by_identity": {
+        "assets = liabilities and equity": {
+          "checked": 790,
+          "passed": 790
+        },
+        "cash <= current assets": {
+          "checked": 503,
+          "passed": 503
+        },
+        "current assets <= total assets": {
+          "checked": 655,
+          "passed": 655
+        },
+        "current liabilities <= total liabilities": {
+          "checked": 531,
+          "passed": 531
+        },
+        "gross profit = revenue - cost of revenue": {
+          "checked": 263,
+          "passed": 259
+        },
+        "liabilities and equity = liabilities + equity": {
+          "checked": 587,
+          "passed": 544
+        }
+      },
+      "failures": [
+        {
+          "identity": "liabilities and equity = liabilities + equity",
+          "ticker": "AVGO",
+          "fiscal_year": 2019,
+          "accession": "0001730168-20-000226",
+          "left": 67493000000.0,
+          "right": 67464000000.0,
+          "tags": "Liabilities + StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest"
+        },
+        {
+          "identity": "liabilities and equity = liabilities + equity",
+          "ticker": "AVGO",
+          "fiscal_year": 2020,
+          "accession": "0001730168-21-000153",
+          "left": 75933000000.0,
+          "right": 75906000000.0,
+          "tags": "Liabilities + StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest"
+        },
+        {
+          "identity": "liabilities and equity = liabilities + equity",
+          "ticker": "AVGO",
+          "fiscal_year": 2021,
+          "accession": "0001730168-22-000118",
+          "left": 75570000000.0,
+          "right": 75543000000.0,
+          "tags": "Liabilities + StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest"
+        },
+        {
+          "identity": "liabilities and equity = liabilities + equity",
+          "ticker": "BKNG",
+          "fiscal_year": 2016,
+          "accession": "0001075531-18-000015",
+          "left": 19838973000.0,
+          "right": 19810435000.0,
+          "tags": "Liabilities + StockholdersEquity"
+        },
+        {
+          "identity": "liabilities and equity = liabilities + equity",
+          "ticker": "BKNG",
+          "fiscal_year": 2017,
+          "accession": "0001075531-19-000009",
+          "left": 25451000000.0,
+          "right": 25448000000.0,
+          "tags": "Liabilities + StockholdersEquity"
+        },
+        {
+          "identity": "liabilities and equity = liabilities + equity",
+          "ticker": "BLK",
+          "fiscal_year": 2024,
+          "accession": "0001193125-26-071966",
+          "left": 138615000000.0,
+          "right": 136924000000.0,
+          "tags": "Liabilities + StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest"
+        },
+        {
+          "identity": "liabilities and equity = liabilities + equity",
+          "ticker": "BLK",
+          "fiscal_year": 2025,
+          "accession": "0001193125-26-071966",
+          "left": 169998000000.0,
+          "right": 164571000000.0,
+          "tags": "Liabilities + StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest"
+        },
+        {
+          "identity": "liabilities and equity = liabilities + equity",
+          "ticker": "BRK-B",
+          "fiscal_year": 2023,
+          "accession": "0000950170-25-025210",
+          "left": 1069978000000.0,
+          "right": 1066717000000.0,
+          "tags": "Liabilities + StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest"
+        },
+        {
+          "identity": "gross profit = revenue - cost of revenue",
+          "ticker": "COST",
+          "fiscal_year": 2019,
+          "accession": "0000909832-19-000019",
+          "left": 16465000000.0,
+          "right": 19817000000.0,
+          "tags": "Revenues - CostOfGoodsAndServicesSold"
+        },
+        {
+          "identity": "liabilities and equity = liabilities + equity",
+          "ticker": "CVX",
+          "fiscal_year": 2020,
+          "accession": "0000093410-22-000019",
+          "left": 239790000000.0,
+          "right": 239910000000.0,
+          "tags": "Liabilities + StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest + RedeemableNoncontrollingInterestEquityCarryingAmount"
+        },
+        {
+          "identity": "liabilities and equity = liabilities + equity",
+          "ticker": "CVX",
+          "fiscal_year": 2021,
+          "accession": "0000093410-23-000009",
+          "left": 239535000000.0,
+          "right": 239670000000.0,
+          "tags": "Liabilities + StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest + RedeemableNoncontrollingInterestEquityCarryingAmount"
+        },
+        {
+          "identity": "liabilities and equity = liabilities + equity",
+          "ticker": "CVX",
+          "fiscal_year": 2022,
+          "accession": "0000093410-24-000013",
+          "left": 257709000000.0,
+          "right": 257851000000.0,
+          "tags": "Liabilities + StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest + RedeemableNoncontrollingInterestEquityCarryingAmount"
+        },
+        {
+          "identity": "liabilities and equity = liabilities + equity",
+          "ticker": "CVX",
+          "fiscal_year": 2023,
+          "accession": "0000093410-25-000009",
+          "left": 261632000000.0,
+          "right": 261798000000.0,
+          "tags": "Liabilities + StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest + RedeemableNoncontrollingInterestEquityCarryingAmount"
+        },
+        {
+          "identity": "liabilities and equity = liabilities + equity",
+          "ticker": "EQIX",
+          "fiscal_year": 2023,
+          "accession": "0001628280-25-005126",
+          "left": 32651000000.0,
+          "right": 32626000000.0,
+          "tags": "Liabilities + StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest"
+        },
+        {
+          "identity": "liabilities and equity = liabilities + equity",
+          "ticker": "EQIX",
+          "fiscal_year": 2024,
+          "accession": "0001101239-26-000032",
+          "left": 35085000000.0,
+          "right": 35060000000.0,
+          "tags": "Liabilities + StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest"
+        },
+        {
+          "identity": "liabilities and equity = liabilities + equity",
+          "ticker": "EQIX",
+          "fiscal_year": 2025,
+          "accession": "0001101239-26-000032",
+          "left": 40141000000.0,
+          "right": 40116000000.0,
+          "tags": "Liabilities + StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest"
+        },
+        {
+          "identity": "liabilities and equity = liabilities + equity",
+          "ticker": "GE",
+          "fiscal_year": 2018,
+          "accession": "0000040545-20-000009",
+          "left": 311072000000.0,
+          "right": 311450000000.0,
+          "tags": "Liabilities + StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest + RedeemableNoncontrollingInterestEquityCarryingAmount"
+        },
+        {
+          "identity": "liabilities and equity = liabilities + equity",
+          "ticker": "GE",
+          "fiscal_year": 2019,
+          "accession": "0000040545-21-000011",
+          "left": 265177000000.0,
+          "right": 265616000000.0,
+          "tags": "Liabilities + StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest + RedeemableNoncontrollingInterestEquityCarryingAmount"
+        },
+        {
+          "identity": "liabilities and equity = liabilities + equity",
+          "ticker": "GE",
+          "fiscal_year": 2020,
+          "accession": "0000040545-22-000008",
+          "left": 256211000000.0,
+          "right": 256698000000.0,
+          "tags": "Liabilities + StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest + RedeemableNoncontrollingInterestEquityCarryingAmount"
+        },
+        {
+          "identity": "liabilities and equity = liabilities + equity",
+          "ticker": "GE",
+          "fiscal_year": 2021,
+          "accession": "0000040545-23-000023",
+          "left": 198874000000.0,
+          "right": 199022000000.0,
+          "tags": "Liabilities + StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest + RedeemableNoncontrollingInterestEquityCarryingAmount"
+        },
+        {
+          "identity": "liabilities and equity = liabilities + equity",
+          "ticker": "MA",
+          "fiscal_year": 2017,
+          "accession": "0001141391-19-000013",
+          "left": 21329000000.0,
+          "right": 21258000000.0,
+          "tags": "Liabilities + StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest"
+        },
+        {
+          "identity": "liabilities and equity = liabilities + equity",
+          "ticker": "MA",
+          "fiscal_year": 2018,
+          "accession": "0001141391-20-000032",
+          "left": 24860000000.0,
+          "right": 24789000000.0,
+          "tags": "Liabilities + StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest"
+        },
+        {
+          "identity": "liabilities and equity = liabilities + equity",
+          "ticker": "MA",
+          "fiscal_year": 2019,
+          "accession": "0001141391-21-000018",
+          "left": 29236000000.0,
+          "right": 29162000000.0,
+          "tags": "Liabilities + StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest"
+        },
+        {
+          "identity": "liabilities and equity = liabilities + equity",
+          "ticker": "MA",
+          "fiscal_year": 2020,
+          "accession": "0001141391-22-000023",
+          "left": 33584000000.0,
+          "right": 33555000000.0,
+          "tags": "Liabilities + StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest"
+        },
+        {
+          "identity": "liabilities and equity = liabilities + equity",
+          "ticker": "MA",
+          "fiscal_year": 2021,
+          "accession": "0001141391-23-000020",
+          "left": 37669000000.0,
+          "right": 37640000000.0,
+          "tags": "Liabilities + StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest"
+        },
+        {
+          "identity": "liabilities and equity = liabilities + equity",
+          "ticker": "MA",
+          "fiscal_year": 2022,
+          "accession": "0001141391-24-000022",
+          "left": 38724000000.0,
+          "right": 38703000000.0,
+          "tags": "Liabilities + StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest"
+        },
+        {
+          "identity": "liabilities and equity = liabilities + equity",
+          "ticker": "MA",
+          "fiscal_year": 2023,
+          "accession": "0001141391-25-000011",
+          "left": 42448000000.0,
+          "right": 42426000000.0,
+          "tags": "Liabilities + StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest"
+        },
+        {
+          "identity": "liabilities and equity = liabilities + equity",
+          "ticker": "MU",
+          "fiscal_year": 2018,
+          "accession": "0000723125-19-000094",
+          "left": 43376000000.0,
+          "right": 43279000000.0,
+          "tags": "Liabilities + StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest + TemporaryEquityCarryingAmountAttributableToParent"
+        },
+        {
+          "identity": "liabilities and equity = liabilities + equity",
+          "ticker": "MU",
+          "fiscal_year": 2019,
+          "accession": "0000723125-20-000082",
+          "left": 48887000000.0,
+          "right": 48789000000.0,
+          "tags": "Liabilities + StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest"
+        },
+        {
+          "identity": "liabilities and equity = liabilities + equity",
+          "ticker": "NVDA",
+          "fiscal_year": 2016,
+          "accession": "0001045810-17-000027",
+          "left": 7370000000.0,
+          "right": 7283000000.0,
+          "tags": "Liabilities + StockholdersEquity"
+        },
+        {
+          "identity": "liabilities and equity = liabilities + equity",
+          "ticker": "NVDA",
+          "fiscal_year": 2017,
+          "accession": "0001045810-18-000010",
+          "left": 9841000000.0,
+          "right": 9810000000.0,
+          "tags": "Liabilities + StockholdersEquity"
+        },
+        {
+          "identity": "liabilities and equity = liabilities + equity",
+          "ticker": "PLTR",
+          "fiscal_year": 2019,
+          "accession": "0001193125-21-060650",
+          "left": 1594025000.0,
+          "right": -533206000.0,
+          "tags": "Liabilities + StockholdersEquity"
+        },
+        {
+          "identity": "gross profit = revenue - cost of revenue",
+          "ticker": "SCCO",
+          "fiscal_year": 2016,
+          "accession": "0001047469-18-001211",
+          "left": 1698600000.0,
+          "right": 2345700000.0,
+          "tags": "Revenues - CostOfRevenue"
+        },
+        {
+          "identity": "gross profit = revenue - cost of revenue",
+          "ticker": "SCCO",
+          "fiscal_year": 2018,
+          "accession": "0001558370-20-001781",
+          "left": 3013400000.0,
+          "right": 3687700000.0,
+          "tags": "RevenueFromContractWithCustomerExcludingAssessedTax - CostOfRevenue"
+        },
+        {
+          "identity": "gross profit = revenue - cost of revenue",
+          "ticker": "SCCO",
+          "fiscal_year": 2019,
+          "accession": "0001558370-20-001781",
+          "left": 2914800000.0,
+          "right": 3679200000.0,
+          "tags": "RevenueFromContractWithCustomerExcludingAssessedTax - CostOfRevenue"
+        },
+        {
+          "identity": "liabilities and equity = liabilities + equity",
+          "ticker": "TSLA",
+          "fiscal_year": 2016,
+          "accession": "0001564590-18-002956",
+          "left": 22664076000.0,
+          "right": 22655292000.0,
+          "tags": "Liabilities + StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest + RedeemableNoncontrollingInterestEquityCarryingAmount"
+        },
+        {
+          "identity": "liabilities and equity = liabilities + equity",
+          "ticker": "TSLA",
+          "fiscal_year": 2020,
+          "accession": "0000950170-22-000796",
+          "left": 52148000000.0,
+          "right": 52097000000.0,
+          "tags": "Liabilities + StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest + RedeemableNoncontrollingInterestEquityCarryingAmount"
+        },
+        {
+          "identity": "liabilities and equity = liabilities + equity",
+          "ticker": "UBER",
+          "fiscal_year": 2018,
+          "accession": "0001543151-20-000010",
+          "left": 23988000000.0,
+          "right": 9811000000.0,
+          "tags": "Liabilities + StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest + RedeemableNoncontrollingInterestEquityCarryingAmount"
+        },
+        {
+          "identity": "liabilities and equity = liabilities + equity",
+          "ticker": "WELL",
+          "fiscal_year": 2016,
+          "accession": "0000766704-18-000012",
+          "left": 28865184000.0,
+          "right": 28466751000.0,
+          "tags": "Liabilities + StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest"
+        },
+        {
+          "identity": "liabilities and equity = liabilities + equity",
+          "ticker": "WELL",
+          "fiscal_year": 2017,
+          "accession": "0000766704-19-000014",
+          "left": 27944445000.0,
+          "right": 27569251000.0,
+          "tags": "Liabilities + StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest"
+        },
+        {
+          "identity": "liabilities and equity = liabilities + equity",
+          "ticker": "WELL",
+          "fiscal_year": 2018,
+          "accession": "0000766704-20-000015",
+          "left": 30342072000.0,
+          "right": 29918026000.0,
+          "tags": "Liabilities + StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest"
+        },
+        {
+          "identity": "liabilities and equity = liabilities + equity",
+          "ticker": "WELL",
+          "fiscal_year": 2019,
+          "accession": "0000766704-21-000018",
+          "left": 33380751000.0,
+          "right": 32904874000.0,
+          "tags": "Liabilities + StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest"
+        },
+        {
+          "identity": "liabilities and equity = liabilities + equity",
+          "ticker": "WELL",
+          "fiscal_year": 2020,
+          "accession": "0000766704-22-000013",
+          "left": 32483642000.0,
+          "right": 32140152000.0,
+          "tags": "Liabilities + StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest"
+        },
+        {
+          "identity": "liabilities and equity = liabilities + equity",
+          "ticker": "WELL",
+          "fiscal_year": 2021,
+          "accession": "0000766704-23-000010",
+          "left": 34910325000.0,
+          "right": 34509031000.0,
+          "tags": "Liabilities + StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest"
+        },
+        {
+          "identity": "liabilities and equity = liabilities + equity",
+          "ticker": "WELL",
+          "fiscal_year": 2022,
+          "accession": "0000766704-24-000008",
+          "left": 37893233000.0,
+          "right": 37508790000.0,
+          "tags": "Liabilities + StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest"
+        },
+        {
+          "identity": "liabilities and equity = liabilities + equity",
+          "ticker": "WELL",
+          "fiscal_year": 2023,
+          "accession": "0000766704-25-000009",
+          "left": 44012166000.0,
+          "right": 43721561000.0,
+          "tags": "Liabilities + StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest"
+        },
+        {
+          "identity": "liabilities and equity = liabilities + equity",
+          "ticker": "WELL",
+          "fiscal_year": 2024,
+          "accession": "0000766704-26-000010",
+          "left": 51044308000.0,
+          "right": 50788088000.0,
+          "tags": "Liabilities + StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest"
+        }
+      ]
+    },
+    "valuation": {
+      "checked": 740,
+      "passed": 740,
+      "pass_rate": 1.0,
+      "by_input": {
+        "cash": {
+          "checked": 68,
+          "passed": 68
+        },
+        "close": {
+          "checked": 5,
+          "passed": 5
+        },
+        "close_date": {
+          "checked": 5,
+          "passed": 5
+        },
+        "enterprise_value": {
+          "checked": 5,
+          "passed": 5
+        },
+        "ev_ebit": {
+          "checked": 5,
+          "passed": 5
+        },
+        "fcf_yield": {
+          "checked": 5,
+          "passed": 5
+        },
+        "market_cap": {
+          "checked": 5,
+          "passed": 5
+        },
+        "missing starting figures": {
+          "checked": 32,
+          "passed": 32
+        },
+        "operating_margin": {
+          "checked": 100,
+          "passed": 100
+        },
+        "pe": {
+          "checked": 5,
+          "passed": 5
+        },
+        "reinvestment_rate": {
+          "checked": 100,
+          "passed": 100
+        },
+        "revenue": {
+          "checked": 68,
+          "passed": 68
+        },
+        "revenue_growth": {
+          "checked": 100,
+          "passed": 100
+        },
+        "risk_free": {
+          "checked": 1,
+          "passed": 1
+        },
+        "shares": {
+          "checked": 68,
+          "passed": 68
+        },
+        "tax_rate": {
+          "checked": 100,
+          "passed": 100
+        },
+        "total_debt": {
+          "checked": 68,
+          "passed": 68
+        }
+      },
+      "failures": []
+    }
+  },
+  "questions": {
+    "mode": "extractive",
+    "questions": 500,
+    "answerable": 326,
+    "answered": 318,
+    "faithful_answers": 318,
+    "answerable_correct": 315,
+    "answerable_not_answered": 8,
+    "answerable_refused": 0,
+    "refuse_correct": 76,
+    "refuse_n": 88,
+    "unanswerable_correct": 86,
+    "unanswerable_n": 86,
+    "unanswerable_answered": 0,
+    "by_kind": {
+      "statement line": {
+        "n": 200,
+        "correct": 195
+      },
+      "ratio": {
+        "n": 104,
+        "correct": 103
+      },
+      "line not reported": {
+        "n": 39,
+        "correct": 39
+      },
+      "year not stored": {
+        "n": 20,
+        "correct": 20
+      },
+      "not a stored figure": {
+        "n": 19,
+        "correct": 19
+      },
+      "out of scope": {
+        "n": 78,
+        "correct": 66
+      },
+      "hand-written figure": {
+        "n": 12,
+        "correct": 12
+      },
+      "hand-written passage": {
+        "n": 10,
+        "correct": 5
+      },
+      "hand-written refuse": {
+        "n": 10,
+        "correct": 10
+      },
+      "hand-written not_found": {
+        "n": 8,
+        "correct": 8
+      }
+    },
+    "wrong": [
+      {
+        "id": "g-fig-WMB-revenue-2020",
+        "status": "not_found"
+      },
+      {
+        "id": "g-fig-PGR-interest_expense-2020",
+        "status": "not_found"
+      },
+      {
+        "id": "g-fig-MCD-pretax_income-2024",
+        "status": "not_found"
+      },
+      {
+        "id": "g-fig-APP-operating_cash_flow-2019",
+        "status": "not_found"
+      },
+      {
+        "id": "g-fig-WMB-buybacks-2022",
+        "status": "not_found"
+      },
+      {
+        "id": "g-ratio-APP-current_ratio-2021",
+        "status": "not_found"
+      },
+      {
+        "id": "g-refuse-10-CRWD",
+        "status": "not_found"
+      },
+      {
+        "id": "g-refuse-10-BNY",
+        "status": "not_found"
+      },
+      {
+        "id": "g-refuse-10-T",
+        "status": "not_found"
+      },
+      {
+        "id": "g-refuse-10-BKNG",
+        "status": "not_found"
+      },
+      {
+        "id": "g-refuse-10-MSFT",
+        "status": "not_found"
+      },
+      {
+        "id": "g-refuse-10-DUK",
+        "status": "not_found"
+      },
+      {
+        "id": "g-refuse-11-MRK",
+        "status": "not_found"
+      },
+      {
+        "id": "g-refuse-11-AMZN",
+        "status": "not_found"
+      },
+      {
+        "id": "g-refuse-11-PWR",
+        "status": "not_found"
+      },
+      {
+        "id": "g-refuse-11-PGR",
+        "status": "not_found"
+      },
+      {
+        "id": "g-refuse-11-INTC",
+        "status": "not_found"
+      },
+      {
+        "id": "g-refuse-11-NET",
+        "status": "not_found"
+      },
+      {
+        "id": "p-msft-employees",
+        "status": "not_found"
+      },
+      {
+        "id": "p-ko-employees",
+        "status": "not_found"
+      },
+      {
+        "id": "p-jnj-intra-cellular",
+        "status": "answered"
+      },
+      {
+        "id": "p-ko-refranchise",
+        "status": "answered"
+      },
+      {
+        "id": "p-msft-copilot",
+        "status": "answered"
+      }
+    ]
+  }
+}

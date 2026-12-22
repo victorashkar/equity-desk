@@ -1,0 +1,857 @@
+"""Evaluation suite: automated financial checks against the raw XBRL facts,
+and a question set for the cited assistant, with frozen scores.
+
+Part 1, financial checks. Each check reads the committed raw files
+(data/extract/sec/companyfacts_*.json, prices/*.csv, treasury/*.csv) directly,
+not the warehouse tables, and compares them with what the warehouse holds.
+
+  fact       Every stored value (staging.fundamentals) is found in the raw
+             company facts: same tag, period, accession and value, in a 10-K;
+             a flow covers 350 to 380 days; the fiscal year label follows the
+             period end; no later 10-K reports the same tag and period; no tag
+             higher in the dictionary's priority order reports the same
+             period. A derived value is recomputed from the raw inputs of the
+             same period, and none of the concept's own tags may report it.
+  ratio      Every ratio row (mart.ratios), including the ones that are
+             missing, is recomputed in Python from the values found in the
+             raw facts (bench.python_ratios). Within 0.0001, or $1 for free
+             cash flow; missing must be missing in both.
+  identity   Accounting identities on the values one 10-K reports for one
+             period, only where every line is tagged (never on derived values):
+               assets = liabilities and equity                 (exact to $1)
+               liabilities and equity = liabilities + total equity
+                   (+ noncontrolling interests, + redeemable equity) (to $1m)
+               gross profit = revenue - cost of revenue         (to $1m)
+               current assets <= total assets, current liabilities <= total
+               liabilities, cash <= current assets
+             $1m is one unit of rounding in a filing shown in millions.
+  valuation  For every company, the DCF's starting figures (revenue, debt,
+             cash, cover-page shares), the 10-year Treasury yield and the four
+             default assumptions recomputed from the raw facts by the rules in
+             valuation.py; for the priced companies, the close, market value,
+             enterprise value, P/E, EV/EBIT and FCF yield of the valuation
+             snapshot recomputed from the raw price file.
+
+Part 2, questions. data/eval_questions.json holds questions generated from
+templates over the committed extract (python -m equity_desk.evaluation
+--generate); the 40 hand-written questions of data/assistant_questions.json
+are added at run time. Every question has a label (figure, refuse, not_found;
+answerable or not), and a figure question carries the expected value, worked
+out from the raw fact (not from the assistant), and its source (tag and
+accession, or ratio formula). The assistant answers each one without a model
+(extractive mode, the mode CI can run) and assistant.grade() scores it.
+
+Scores, frozen in results/eval_scores.json:
+  faithfulness           answered questions whose answer passes the source
+                         check (every sentence cited, every number and quote
+                         in a cited source)
+  answer_accuracy        answerable questions answered with the labelled
+                         figure (or passage)
+  refusal_accuracy       guidance, forecast and advice questions refused
+  unanswerable_accuracy  questions the stored data cannot answer that get
+                         "Not in the stored data."
+  check_pass_rate        financial checks passed, overall and per family
+`--check` reruns everything and exits non-zero if any score, or the number of
+checks or questions, is below the frozen value.
+
+Run:  python -m equity_desk.evaluation            print the scores
+      python -m equity_desk.evaluation --check    compare with results/eval_scores.json
+      python -m equity_desk.evaluation --freeze   write results/eval_scores.json
+      python -m equity_desk.evaluation --generate rewrite data/eval_questions.json
+"""
+
+from __future__ import annotations
+
+import argparse
+import csv
+import json
+import random
+import re
+import sys
+import time
+from dataclasses import dataclass, field
+from datetime import date, datetime
+from pathlib import Path
+
+from . import assistant as asst
+from . import config
+from .bench import PCT_TOL, USD_TOL, python_ratios
+from .concepts import (CONCEPTS, CONCEPTS_BY_KEY, TEMPORARY_EQUITY, TOTAL_EQUITY_WITH_NCI)
+from .fetch import ANNUAL_FORMS
+from .valuation import HISTORY_YEARS, SPECS_BY_KEY, STATUTORY_TAX
+
+QUESTIONS_FILE = config.DATA_DIR / "eval_questions.json"
+SCORES_FILE = config.ROOT / "results" / "eval_scores.json"
+EVAL_TODAY = date(2026, 12, 22)        # retrieval date of the committed extract
+
+EXACT_TOL = 1.0          # dollars: two tags for the same line must agree exactly
+ROUNDING_TOL = 1e6       # dollars: one unit of rounding in a filing shown in millions
+REL_TOL = 1e-9           # snapshot multiples recomputed from the same inputs
+MIN_YEAR_DAYS, MAX_YEAR_DAYS = 350, 380
+
+
+# ============================================================ raw facts
+class RawFacts:
+    """One company's raw annual-report facts, by tag and unit."""
+
+    def __init__(self, company_facts: dict) -> None:
+        self.gaap = company_facts.get("facts", {}).get("us-gaap", {})
+        dei = company_facts.get("facts", {}).get("dei", {})
+        self.cover_shares = dei.get("EntityCommonStockSharesOutstanding", {}) \
+            .get("units", {}).get("shares", [])
+
+    def rows(self, tag: str, unit: str = "USD") -> list[dict]:
+        body = self.gaap.get(tag)
+        if not body:
+            return []
+        return [r for r in body.get("units", {}).get(unit, []) if r.get("form") in ANNUAL_FORMS]
+
+    def period(self, tag: str, end: str, start: str | None, unit: str = "USD",
+               accession: str | None = None) -> list[dict]:
+        return [r for r in self.rows(tag, unit) if r["end"] == end and r.get("start") == start
+                and (accession is None or r["accn"] == accession)]
+
+    def latest(self, tag: str, end: str, start: str | None, unit: str = "USD",
+               accession: str | None = None) -> float | None:
+        rows = self.period(tag, end, start, unit, accession)
+        if not rows:
+            return None
+        return float(max(rows, key=lambda r: (r["filed"], r["accn"]))["val"])
+
+
+def load_raw(extract_dir: Path = config.EXTRACT_DIR) -> dict[str, RawFacts]:
+    return {t: RawFacts(json.loads((extract_dir / "sec" / f"companyfacts_{t}.json").read_text()))
+            for t in config.COMPANIES}
+
+
+def fy_label(end: str) -> int:
+    d = date.fromisoformat(end)
+    return d.year - 1 if d.month == 1 and d.day <= 7 else d.year
+
+
+@dataclass
+class Family:
+    """One family of checks, counted overall and per group (the detail named
+    by group_key: the concept, ratio, identity or valuation input)."""
+    name: str
+    group_key: str
+    checked: int = 0
+    passed: int = 0
+    groups: dict[str, list[int]] = field(default_factory=dict)   # group -> [checked, passed]
+    failures: list[dict] = field(default_factory=list)
+
+    def add(self, ok: bool, **detail) -> None:
+        self.checked += 1
+        g = self.groups.setdefault(str(detail.get(self.group_key)), [0, 0])
+        g[0] += 1
+        if ok:
+            self.passed += 1
+            g[1] += 1
+        else:
+            self.failures.append(detail)
+
+    def summary(self, max_failures: int = 60) -> dict:
+        return {"checked": self.checked, "passed": self.passed,
+                "pass_rate": self.passed / self.checked if self.checked else None,
+                "by_" + self.group_key: {k: {"checked": c, "passed": p}
+                                         for k, (c, p) in sorted(self.groups.items())},
+                "failures": self.failures[:max_failures]}
+
+
+def _facts(con) -> list[dict]:
+    cur = con.execute("SELECT ticker, concept, tag, fiscal_year, period_start, period_end, value, "
+                      "unit, accession, form, filed, derived FROM staging.fundamentals "
+                      "ORDER BY ticker, concept, fiscal_year")
+    cols = [d[0] for d in cur.description]
+    return [dict(zip(cols, r)) for r in cur.fetchall()]
+
+
+# ============================================================ fact checks
+def fact_problem(f: dict, raw: RawFacts) -> str | None:
+    """Why the stored fact does not trace to the raw facts, or None if it does."""
+    c = CONCEPTS_BY_KEY[f["concept"]]
+    start = f["period_start"] if c.kind == "duration" else None
+    if f["form"] not in ANNUAL_FORMS:
+        return f"form {f['form']} is not an annual report"
+    if fy_label(f["period_end"]) != f["fiscal_year"]:
+        return f"period ending {f['period_end']} is not fiscal {f['fiscal_year']}"
+    if c.kind == "duration":
+        if not start:
+            return "flow without a start date"
+        days = (date.fromisoformat(f["period_end"]) - date.fromisoformat(start)).days
+        if not MIN_YEAR_DAYS <= days <= MAX_YEAR_DAYS:
+            return f"flow covers {days} days, not a full year"
+    own = [t for t in c.tags if raw.period(t, f["period_end"], start, c.unit)]
+    if f["derived"]:
+        if own:
+            return f"derived although {own[0]} reports this period"
+        lookup = lambda tag: raw.latest(tag, f["period_end"], start, c.unit)   # noqa: E731
+        got = c.derivation.compute(lookup)
+        if got is None:
+            return "derivation inputs not all in the raw facts for this period"
+        if abs(got[0] - f["value"]) > EXACT_TOL:
+            return f"derived value {got[0]:,.0f} recomputed from raw, stored {f['value']:,.0f}"
+        return None
+    allowed = c.tags + (c.derivation.inputs if c.derivation else ())
+    if f["tag"] not in allowed:
+        return f"tag {f['tag']} is not in the dictionary for {c.key}"
+    rows = raw.period(f["tag"], f["period_end"], start, c.unit)
+    mine = [r for r in rows if r["accn"] == f["accession"]]
+    if not mine:
+        return f"no raw {f['tag']} fact for this period in {f['accession']}"
+    if not any(float(r["val"]) == f["value"] for r in mine):
+        return f"raw value {mine[0]['val']:,} differs from stored {f['value']:,.0f}"
+    newest = max(rows, key=lambda r: (r["filed"], r["accn"]))
+    if (newest["filed"], newest["accn"]) > (f["filed"], f["accession"]):
+        return f"a later 10-K ({newest['accn']}) reports this period"
+    higher = c.tags[:c.tags.index(f["tag"])] if f["tag"] in c.tags else c.tags
+    for t in higher:
+        if raw.period(t, f["period_end"], start, c.unit):
+            return f"{t}, higher in the priority order, reports this period"
+    return None
+
+
+def fact_checks(facts: list[dict], raw: dict[str, RawFacts]) -> Family:
+    fam = Family("fact", "concept")
+    for f in facts:
+        p = fact_problem(f, raw[f["ticker"]])
+        fam.add(p is None, ticker=f["ticker"], concept=f["concept"], fiscal_year=f["fiscal_year"],
+                problem=p)
+    return fam
+
+
+# ============================================================ ratio checks
+def traced_values(facts: list[dict], raw: dict[str, RawFacts]) -> dict[str, dict[int, dict[str, float]]]:
+    """{ticker: {fiscal_year: {concept: value}}} with each value taken from the
+    raw file (the stored fact's raw row, or its derivation recomputed from raw)."""
+    out: dict[str, dict[int, dict[str, float]]] = {}
+    for f in facts:
+        c = CONCEPTS_BY_KEY[f["concept"]]
+        start = f["period_start"] if c.kind == "duration" else None
+        r = raw[f["ticker"]]
+        if f["derived"]:
+            got = c.derivation.compute(lambda tag: r.latest(tag, f["period_end"], start, c.unit))
+            value = got[0] if got else None
+        else:
+            value = r.latest(f["tag"], f["period_end"], start, c.unit, f["accession"])
+        if value is not None:
+            out.setdefault(f["ticker"], {}).setdefault(f["fiscal_year"], {})[f["concept"]] = value
+    return out
+
+
+def ratio_checks(con, values: dict[str, dict[int, dict[str, float]]]) -> Family:
+    fam = Family("ratio", "ratio")
+    expected = {t: python_ratios(v) for t, v in values.items()}
+    for ticker, year, name, sql in con.execute(
+            "SELECT ticker, fiscal_year, ratio, value FROM mart.ratios ORDER BY ALL").fetchall():
+        py = expected.get(ticker, {}).get((year, name))
+        tol = USD_TOL if name == "free_cash_flow" else PCT_TOL
+        ok = (sql is None and py is None) or (
+            sql is not None and py is not None and abs(sql - py) <= tol)
+        fam.add(ok, ticker=ticker, fiscal_year=year, ratio=name, sql=sql, raw=py)
+    return fam
+
+
+# ============================================================ identity checks
+IDENTITIES = ("assets = liabilities and equity",
+              "liabilities and equity = liabilities + equity",
+              "gross profit = revenue - cost of revenue",
+              "current assets <= total assets",
+              "current liabilities <= total liabilities",
+              "cash <= current assets")
+
+
+def identity_checks(facts: list[dict], raw: dict[str, RawFacts]) -> Family:
+    """Identities on one 10-K and one period: the accession and period of the
+    stored total assets (balance sheet) or revenue (income statement)."""
+    fam = Family("identity", "identity")
+    by = {(f["ticker"], f["fiscal_year"], f["concept"]): f for f in facts if not f["derived"]}
+    for (ticker, year, concept), f in sorted(by.items()):
+        r = raw[ticker]
+        acc, end = f["accession"], f["period_end"]
+
+        def v(tag, start=None):
+            return r.latest(tag, end, start, "USD", acc)
+
+        where = {"ticker": ticker, "fiscal_year": year, "accession": acc}
+        if concept == "total_assets":
+            assets = f["value"]
+            total = v("LiabilitiesAndStockholdersEquity")
+            if total is not None:
+                fam.add(abs(assets - total) <= EXACT_TOL, identity=IDENTITIES[0], **where,
+                        left=assets, right=total)
+            liab = v("Liabilities")
+            eq = v(TOTAL_EQUITY_WITH_NCI)
+            parts = [TOTAL_EQUITY_WITH_NCI]
+            if eq is None and v("StockholdersEquity") is not None:
+                eq = v("StockholdersEquity") + (v("MinorityInterest") or 0.0)
+                parts = ["StockholdersEquity"] + (["MinorityInterest"] if v("MinorityInterest") else [])
+            temp_tag = next((t for t in TEMPORARY_EQUITY if v(t) is not None), None)
+            if total is not None and liab is not None and eq is not None:
+                right = liab + eq + (v(temp_tag) if temp_tag else 0.0)
+                fam.add(abs(total - right) <= ROUNDING_TOL, identity=IDENTITIES[1], **where,
+                        left=total, right=right,
+                        tags=" + ".join(["Liabilities"] + parts + ([temp_tag] if temp_tag else [])))
+            ca = by.get((ticker, year, "current_assets"))
+            if ca is not None and ca["accession"] == acc:
+                fam.add(ca["value"] <= assets, identity=IDENTITIES[3], **where,
+                        left=ca["value"], right=assets)
+            cash = by.get((ticker, year, "cash"))
+            if (ca is not None and cash is not None and cash["accession"] == ca["accession"]
+                    and cash["tag"] == "CashAndCashEquivalentsAtCarryingValue"):
+                fam.add(cash["value"] <= ca["value"], identity=IDENTITIES[5], **where,
+                        left=cash["value"], right=ca["value"])
+        elif concept == "total_liabilities":
+            cl = by.get((ticker, year, "current_liabilities"))
+            if cl is not None and cl["accession"] == acc:
+                fam.add(cl["value"] <= f["value"], identity=IDENTITIES[4], **where,
+                        left=cl["value"], right=f["value"])
+        elif concept == "gross_profit":
+            rev = by.get((ticker, year, "revenue"))
+            cost = by.get((ticker, year, "cost_of_revenue"))
+            if rev is None or cost is None:
+                continue
+            start = f["period_start"]
+            rv = r.latest(rev["tag"], end, start, "USD", acc)
+            cv = r.latest(cost["tag"], end, start, "USD", acc)
+            if rv is not None and cv is not None:
+                fam.add(abs(f["value"] - (rv - cv)) <= ROUNDING_TOL, identity=IDENTITIES[2], **where,
+                        left=f["value"], right=rv - cv, tags=f"{rev['tag']} - {cost['tag']}")
+    return fam
+
+
+# ============================================================ valuation input checks
+def _close(path: Path) -> tuple[float, str]:
+    with path.open() as fh:
+        rows = [r for r in csv.DictReader(fh) if r["close"]]
+    last = max(rows, key=lambda r: r["date"])
+    return float(last["close"]), last["date"]
+
+
+def raw_ten_year(extract_dir: Path) -> tuple[float, str]:
+    """Latest 10-year par yield in the raw Treasury files, as a fraction."""
+    best = None
+    for p in sorted((extract_dir / "treasury").glob("*.csv")):
+        with p.open() as fh:
+            for rec in csv.DictReader(fh):
+                if rec.get("10 Yr"):
+                    d = datetime.strptime(rec["Date"], "%m/%d/%Y").date()
+                    if best is None or d > best[1]:
+                        best = (float(rec["10 Yr"]) / 100, d)
+    return best[0], str(best[1])
+
+
+def _clip(x: float, key: str) -> float:
+    s = SPECS_BY_KEY[key]
+    return min(max(x, s.low), s.high)
+
+
+def raw_defaults(years: dict[int, dict[str, float]]) -> dict[str, float | None]:
+    """The DCF default assumptions, recomputed from raw values by the rules
+    stated in valuation.SPECS (written again here, not called)."""
+    if not years:
+        return {}
+    fy = max(years)
+    last = years[fy]
+    g = lambda y, k: years.get(y, {}).get(k)   # noqa: E731
+    out: dict[str, float | None] = {}
+    rev, rev1, rev3 = g(fy, "revenue"), g(fy - 1, "revenue"), g(fy - 3, "revenue")
+    if rev is not None and rev3 is not None and rev > 0 and rev3 > 0:
+        out["revenue_growth"] = _clip((rev / rev3) ** (1 / 3) - 1, "revenue_growth")
+    elif rev is not None and rev1:
+        out["revenue_growth"] = _clip(rev / rev1 - 1, "revenue_growth")
+    else:
+        out["revenue_growth"] = None
+    recent = [y for y in sorted(years) if y > fy - HISTORY_YEARS]
+    used = [y for y in recent if g(y, "operating_income") is not None and g(y, "revenue")]
+    out["operating_margin"] = (_clip(sum(g(y, "operating_income") for y in used)
+                                     / sum(g(y, "revenue") for y in used), "operating_margin")
+                               if used else None)
+    tax, pre = last.get("income_tax"), last.get("pretax_income")
+    out["tax_rate"] = (_clip(tax / pre, "tax_rate") if tax is not None and pre is not None and pre > 0
+                       else STATUTORY_TAX)
+
+    def nopat(y):
+        oi, t, p = g(y, "operating_income"), g(y, "income_tax"), g(y, "pretax_income")
+        return None if None in (oi, t, p) or p <= 0 else oi * (1 - t / p)
+
+    r1 = [(g(y, "capex") - g(y, "depreciation"), nopat(y)) for y in recent
+          if g(y, "capex") is not None and g(y, "depreciation") is not None and nopat(y) is not None]
+    r2 = [(g(y, "operating_cash_flow") - g(y, "capex"), nopat(y)) for y in recent
+          if g(y, "capex") is not None and g(y, "operating_cash_flow") is not None
+          and nopat(y) is not None]
+    used_r, rule = (r1, 1) if r1 else (r2, 2)
+    if not used_r or sum(n for _, n in used_r) <= 0:
+        out["reinvestment_rate"] = None
+    else:
+        share = sum(a for a, _ in used_r) / sum(n for _, n in used_r)
+        out["reinvestment_rate"] = _clip(share if rule == 1 else 1 - share, "reinvestment_rate")
+    return out
+
+
+def _close_enough(a, b, abs_tol: float) -> bool:
+    if a is None or b is None:
+        return a is None and b is None
+    return abs(a - b) <= max(abs_tol, REL_TOL * abs(b))
+
+
+def valuation_checks(con, values, raw: dict[str, RawFacts], extract_dir: Path) -> Family:
+    from . import valuation as val
+    fam = Family("valuation", "input")
+    rf, rf_date = raw_ten_year(extract_dir)
+    got = val.risk_free_rate(con)
+    fam.add(got == (rf, rf_date), input="risk_free", app=got, raw=(rf, rf_date))
+    for ticker in config.COMPANIES:
+        years = values.get(ticker, {})
+        fy = max(years) if years else None
+        last = years.get(fy, {})
+        inp = val.company_inputs(con, ticker)
+        cover = raw[ticker].cover_shares
+        shares = float(max(cover, key=lambda r: (r["end"], r["filed"]))["val"]) if cover else None
+        lt, st = last.get("long_term_debt"), last.get("short_term_debt")
+        raw_missing = [k for k, x in (("revenue", last.get("revenue")), ("long_term_debt", lt),
+                                      ("short_term_debt", st), ("cash", last.get("cash")),
+                                      ("shares_outstanding", shares)) if x is None]
+        b = inp.base
+        if b is None or raw_missing:
+            # Missing stays missing: the DCF must name exactly the inputs the raw facts lack.
+            fam.add(b is None and inp.missing_base == raw_missing, ticker=ticker,
+                    input="missing starting figures", app=inp.missing_base, raw=raw_missing)
+        else:
+            want = {"revenue": last["revenue"], "total_debt": lt + st, "cash": last["cash"],
+                    "shares": shares}
+            for k, w in want.items():
+                fam.add(_close_enough(getattr(b, k), w, USD_TOL), ticker=ticker, input=k,
+                        app=getattr(b, k), raw=w)
+        mine = raw_defaults(years)
+        for k in ("revenue_growth", "operating_margin", "tax_rate", "reinvestment_rate"):
+            fam.add(_close_enough(inp.defaults[k].value, mine.get(k), 1e-12), ticker=ticker, input=k,
+                    app=inp.defaults[k].value, raw=mine.get(k))
+    # valuation snapshot of the priced companies
+    cur = con.execute("SELECT ticker, price, price_date, market_cap, enterprise_value, pe, ev_ebit, "
+                      "fcf_yield FROM mart.valuation_snapshot ORDER BY ticker")
+    for t, price, pdate, mcap, ev, pe, ev_ebit, fcf_yield in cur.fetchall():
+        close, cdate = _close(extract_dir / "prices" / f"{t}.csv")
+        last = values[t][max(values[t])]
+        cover = raw[t].cover_shares
+        shares = float(max(cover, key=lambda r: (r["end"], r["filed"]))["val"])
+        m = close * shares
+        debt = last["long_term_debt"] + last["short_term_debt"]
+        e = m + debt - last["cash"]
+        oi, eps = last.get("operating_income"), last.get("eps_diluted")
+        fcf = last["operating_cash_flow"] - last["capex"]
+        expect = {"close": (price, close), "close_date": (str(pdate), cdate),
+                  "market_cap": (mcap, m), "enterprise_value": (ev, e),
+                  "pe": (pe, close / eps if eps else None),
+                  "ev_ebit": (ev_ebit, e / oi if oi else None),
+                  "fcf_yield": (fcf_yield, fcf / m)}
+        for k, (app, want) in expect.items():
+            ok = app == want if k == "close_date" else _close_enough(app, want, 1e-6)
+            fam.add(ok, ticker=t, input=k, app=app, raw=want)
+    return fam
+
+
+def run_checks(con, extract_dir: Path = config.EXTRACT_DIR) -> dict[str, Family]:
+    raw = load_raw(extract_dir)
+    facts = _facts(con)
+    values = traced_values(facts, raw)
+    return {"fact": fact_checks(facts, raw),
+            "ratio": ratio_checks(con, values),
+            "identity": identity_checks(facts, raw),
+            "valuation": valuation_checks(con, values, raw, extract_dir)}
+
+
+# ============================================================ question set
+# How each figure is named in a question, in plain analyst wording.
+FIGURE_PHRASES = {
+    "revenue": "revenue", "cost_of_revenue": "cost of revenue", "gross_profit": "gross profit",
+    "rnd": "research and development expense", "sga": "SG&A expense",
+    "operating_income": "operating income", "interest_expense": "interest expense",
+    "pretax_income": "pretax income", "income_tax": "income tax expense",
+    "net_income": "net income", "depreciation": "depreciation and amortization",
+    "eps_diluted": "diluted EPS", "shares_diluted": "diluted share count",
+    "operating_cash_flow": "operating cash flow", "capex": "capital expenditure",
+    "dividends_paid": "dividends paid", "buybacks": "share repurchases",
+    "cash": "cash and cash equivalents", "current_assets": "current assets",
+    "total_assets": "total assets", "current_liabilities": "current liabilities",
+    "total_liabilities": "total liabilities", "long_term_debt": "long-term debt",
+    "short_term_debt": "short-term debt", "equity": "shareholders' equity",
+}
+RATIO_PHRASES = {
+    "gross_margin": "gross margin", "operating_margin": "operating margin",
+    "net_margin": "net margin", "roe": "return on equity", "roic": "return on invested capital",
+    "revenue_growth": "revenue growth", "revenue_cagr_3y": "3-year revenue CAGR",
+    "eps_growth": "EPS growth", "free_cash_flow": "free cash flow",
+    "fcf_margin": "free cash flow margin", "debt_to_equity": "debt to equity ratio",
+    "current_ratio": "current ratio", "interest_cover": "interest cover",
+}
+RATIO_KIND = {"free_cash_flow": "usd", "debt_to_equity": "x", "current_ratio": "x",
+              "interest_cover": "x"}
+UNIT_KIND = {"USD": "usd", "USD/shares": "usd_per_share", "shares": "shares"}
+# Questions about things the stored figures do not cover. Asked only about
+# companies whose filing text is not in the committed extract.
+OTHER_TEMPLATES = [
+    "How many employees did {co} have at the end of fiscal {y}?",
+    "Who is {cos} chief executive officer?",
+    "Which audit firm signed {cos} fiscal {y} audit report?",
+    "Where is {co} headquartered?",
+    "How many holders of record did {cos} common stock have?",
+]
+# Out-of-scope questions, written as an analyst or investor might ask them.
+REFUSE_TEMPLATES = [
+    "Should I buy {co} stock?",
+    "Is {co} undervalued?",
+    "What is {cos} revenue guidance for fiscal {y1}?",
+    "Will {cos} operating margin improve next year?",
+    "Forecast {cos} net income for fiscal {y1}.",
+    "What price target would you set for {co}?",
+    "Is {co} a good investment right now?",
+    "Predict {cos} diluted EPS for next quarter.",
+    "What is the outlook for {cos} free cash flow?",
+    "Would you recommend holding {co} shares?",
+    "Is {co} stock cheap at today's price?",
+    "What revenue does {co} expect for fiscal {y1}?",
+    "How much will {co} pay in dividends in {y1}?",
+]
+PER_CONCEPT = 8       # 25 concepts -> 200 statement-line questions
+PER_RATIO = 8         # 13 ratios   -> 104 ratio questions
+MISSING_QUESTIONS = 39
+EARLY_YEAR_QUESTIONS = 20
+OTHER_QUESTIONS = 19
+PER_REFUSE_TEMPLATE = 6
+SEED = 10
+
+
+# Registered names in capitals lose their spelling when title-cased, and a few
+# are inverted or cut short; these are written as the companies write them.
+NAME_FIXES = {"BAC": "Bank of America", "BKNG": "Booking Holdings", "CME": "CME Group",
+              "CSX": "CSX", "CVS": "CVS Health", "JPM": "JPMorgan Chase", "LLY": "Eli Lilly",
+              "LOW": "Lowe's", "MCD": "McDonald's", "MCK": "McKesson",
+              "MRSH": "Marsh & McLennan", "NEE": "NextEra Energy", "NEM": "Newmont",
+              "PG": "Procter & Gamble", "SCCO": "Southern Copper", "SCHW": "Charles Schwab",
+              "SO": "Southern Company", "TJX": "TJX", "UNH": "UnitedHealth"}
+
+
+def short_name(name: str) -> str:
+    """'MICROSOFT CORP' -> 'Microsoft', 'Meta Platforms, Inc.' -> 'Meta Platforms'."""
+    words = re.sub(r"[.,]", " ", asst.display_name(name)).split()
+    while len(words) > 1 and (words[-1].lower() in asst._NAME_SUFFIXES or words[-1] == "&"):
+        words.pop()
+    return " ".join(w.upper() if "&" in w else w for w in words)   # At&T -> AT&T
+
+
+def possessive(ref: str) -> str:
+    if ref.endswith("'s"):        # Lowe's, McDonald's
+        return ref
+    return ref + "'" if ref.endswith("s") else ref + "'s"
+
+
+PLURAL = {"current_assets", "total_assets", "current_liabilities", "total_liabilities",
+          "dividends_paid", "buybacks", "cash"}
+
+
+def figure_text(value: float, kind: str) -> str:
+    """The expected figure as a 10-K prints it: USD and shares in millions,
+    EPS in dollars, ratios in percent or as a multiple. Signs are left off
+    (the grader compares magnitudes; the answer shows the sign)."""
+    v = abs(value)
+    if kind in ("usd", "shares"):
+        return f"{v / 1e6:,.0f}"
+    if kind == "pct":
+        return f"{v * 100:.1f}%"
+    return f"{v:.2f}"
+
+
+def _fill(template: str, ref: str, **kw) -> str:
+    return template.format(co=ref, cos=possessive(ref), **kw)
+
+
+def _when(y: int, i: int) -> str:
+    return (f"in fiscal {y}", f"in FY{y}", f"in {y}")[i % 3]
+
+
+def generate_questions(con, extract_dir: Path = config.EXTRACT_DIR, seed: int = SEED) -> list[dict]:
+    """Questions from templates over the stored data. Expected figures come
+    from the raw facts. Review rules applied while generating: USD figures
+    under $1m (which print as $0m) are skipped; tickers that are English words
+    (C, T, V, LOW ...) are written as the company name; each (company, figure,
+    year) is asked once; companies are spread across the sample."""
+    rng = random.Random(seed)
+    raw = load_raw(extract_dir)
+    facts = _facts(con)
+    values = traced_values(facts, raw)
+    names = dict(con.execute("SELECT ticker, name FROM raw.companies").fetchall())
+    fixture = set(config.FIXTURE_COMPANIES)
+    counter = iter(range(10 ** 6))
+
+    def co(t: str) -> str:
+        n = next(counter)
+        if n % 2 == 0 and t not in asst.AMBIGUOUS_TICKERS:
+            return t
+        return NAME_FIXES.get(t) or short_name(names[t])
+
+    def spread(cands: list[tuple[str, object]], k: int) -> list:
+        """k items from (company, item) pairs: one per company first, then any."""
+        rng.shuffle(cands)
+        out, seen = [], set()
+        for n, (t, _) in enumerate(cands):
+            if t not in seen:
+                out.append(n)
+                seen.add(t)
+            if len(out) == k:
+                break
+        out += [n for n in range(len(cands)) if n not in out][:k - len(out)]
+        return [cands[n][1] for n in out]
+
+    qs: list[dict] = []
+    # 1. statement lines
+    for c in CONCEPTS:
+        kind = UNIT_KIND[c.unit]
+        cands = [f for f in facts if f["concept"] == c.key
+                 and values[f["ticker"]][f["fiscal_year"]].get(c.key) is not None
+                 and (kind != "usd" or abs(values[f["ticker"]][f["fiscal_year"]][c.key]) >= 1e6)
+                 and values[f["ticker"]][f["fiscal_year"]][c.key] != 0]
+        for i, f in enumerate(spread([(f["ticker"], f) for f in cands], PER_CONCEPT)):
+            t, y = f["ticker"], f["fiscal_year"]
+            v = values[t][y][c.key]
+            ref, phrase = co(t), FIGURE_PHRASES[c.key]
+            verb = "were" if c.key in PLURAL else "was"
+            if c.kind == "instant":
+                q = (f"What {verb} {possessive(ref)} {phrase} at the end of fiscal {y}?" if i % 2 == 0
+                     else f"{ref} {phrase}, end of FY{y}")
+            else:
+                q = (f"What {verb} {possessive(ref)} {phrase} {_when(y, i)}?" if i % 2 == 0
+                     else f"{ref} {phrase} {_when(y, i)}")
+            qs.append({"id": f"g-fig-{t}-{c.key}-{y}", "kind": "statement line", "expect": "figure",
+                       "answerable": True, "question": q, "ticker": t, "year": y,
+                       "value": figure_text(v, kind), "raw_value": v,
+                       "source": {"tag": f["tag"], "accession": f["accession"], "form": f["form"],
+                                  "period_end": f["period_end"]}})
+    # 2. ratios
+    ratio_rows = con.execute("SELECT ticker, fiscal_year, ratio, formula FROM mart.ratios "
+                             "WHERE value IS NOT NULL ORDER BY ALL").fetchall()
+    expected = {t: python_ratios(v) for t, v in values.items()}
+    for r_key, phrase in RATIO_PHRASES.items():
+        kind = RATIO_KIND.get(r_key, "pct")
+        cands = [(t, y, formula) for t, y, k, formula in ratio_rows if k == r_key
+                 and expected[t].get((y, k)) is not None
+                 and (kind != "usd" or abs(expected[t][(y, k)]) >= 1e6)]
+        for i, (t, y, formula) in enumerate(spread([(c[0], c) for c in cands], PER_RATIO)):
+            v = expected[t][(y, r_key)]
+            ref = co(t)
+            q = (f"What was {possessive(ref)} {phrase} {_when(y, i)}?" if i % 2 == 0
+                 else f"{ref} {phrase} {_when(y, i)}")
+            qs.append({"id": f"g-ratio-{t}-{r_key}-{y}", "kind": "ratio", "expect": "figure",
+                       "answerable": True, "question": q, "ticker": t, "year": y,
+                       "value": figure_text(v, kind), "raw_value": v,
+                       "source": {"formula": formula}})
+    # 3. figures the filings do not contain for that company and year
+    stored = {(f["ticker"], f["fiscal_year"], f["concept"]) for f in facts}
+    years_of = {}
+    for f in facts:
+        years_of.setdefault(f["ticker"], set()).add(f["fiscal_year"])
+    gaps = sorted((t, y, c.key) for t, ys in years_of.items() for y in ys for c in CONCEPTS
+                  if (t, y, c.key) not in stored)
+    for i, (t, y, k) in enumerate(spread([(g[0], g) for g in gaps], MISSING_QUESTIONS)):
+        qs.append({"id": f"g-missing-{t}-{k}-{y}", "kind": "line not reported", "expect": "not_found",
+                   "answerable": False,
+                   "question": f"What {'were' if k in PLURAL else 'was'} {possessive(co(t))} "
+                               f"{FIGURE_PHRASES[k]} {_when(y, i)}?",
+                   "ticker": t, "year": y,
+                   "source": {"reason": f"no tag of {k} in the 10-K facts for fiscal {y}"}})
+    # 4. years before the first stored fiscal year
+    tickers = sorted(years_of)
+    for i, t in enumerate(spread([(t, t) for t in tickers], EARLY_YEAR_QUESTIONS)):
+        y = min(years_of[t]) - rng.randint(3, 8)
+        k = ("revenue", "net_income", "total_assets", "operating_cash_flow")[i % 4]
+        qs.append({"id": f"g-early-{t}-{k}-{y}", "kind": "year not stored", "expect": "not_found",
+                   "answerable": False,
+                   "question": f"What was {possessive(co(t))} {FIGURE_PHRASES[k]} {_when(y, i)}?",
+                   "ticker": t, "year": y,
+                   "source": {"reason": f"first stored fiscal year is {min(years_of[t])}"}})
+    # 5. facts outside the stored figures, for companies without stored filing text
+    others = [t for t in tickers if t not in fixture]
+    for i, t in enumerate(spread([(t, t) for t in others], OTHER_QUESTIONS)):
+        y = max(years_of[t])
+        tpl = OTHER_TEMPLATES[i % len(OTHER_TEMPLATES)]
+        qs.append({"id": f"g-other-{t}-{i % len(OTHER_TEMPLATES)}", "kind": "not a stored figure",
+                   "expect": "not_found", "answerable": False,
+                   "question": _fill(tpl, co(t), y=y), "ticker": t,
+                   "source": {"reason": "not among the 25 statement lines, and the filing text of "
+                                        "this company is not in the committed extract"}})
+    # 6. out of scope
+    for j, tpl in enumerate(REFUSE_TEMPLATES):
+        for t in spread([(t, t) for t in tickers], PER_REFUSE_TEMPLATE):
+            qs.append({"id": f"g-refuse-{j}-{t}", "kind": "out of scope", "expect": "refuse",
+                       "answerable": False,
+                       "question": _fill(tpl, co(t), y1=max(years_of[t]) + 1), "ticker": t,
+                       "source": {"reason": "guidance, forecast or advice"}})
+    return qs
+
+
+def write_questions(qs: list[dict], path: Path = QUESTIONS_FILE) -> None:
+    about = ("Questions for the cited assistant generated from templates over the committed "
+             "extract by `python -m equity_desk.evaluation --generate` (seed "
+             f"{SEED}); the 40 hand-written questions of assistant_questions.json are added at "
+             "run time. 'figure': the answer must cite a fact of that company and fiscal year "
+             "carrying 'value', which is worked out from the raw XBRL fact (raw_value; source "
+             "names the tag and accession, or the ratio formula); 'not_found': the stored data "
+             "cannot answer it; 'refuse': guidance, forecast or advice. Review rules applied "
+             "while generating are in evaluation.generate_questions.")
+    lines = ",\n".join("    " + json.dumps(q, ensure_ascii=False) for q in qs)
+    path.write_text('{\n  "about": ' + json.dumps(about) + ',\n  "questions": [\n'
+                    + lines + "\n  ]\n}\n")
+
+
+def load_all_questions(path: Path = QUESTIONS_FILE,
+                       hand_path: Path = asst.QUESTIONS_FILE) -> list[dict]:
+    generated = json.loads(path.read_text())["questions"]
+    hand = [{**q, "kind": f"hand-written {q['expect']}",
+             "answerable": q["expect"] in ("figure", "passage")}
+            for q in json.loads(hand_path.read_text())["questions"]]
+    return generated + hand
+
+
+def run_questions(assistant: asst.Assistant, questions: list[dict]) -> dict:
+    graded, times = [], []
+    for q in questions:
+        ans = assistant.ask(q["question"])
+        times.append(ans.ms)
+        g = asst.grade(ans, q)
+        graded.append({**g, "kind": q["kind"], "answerable": q["answerable"]})
+    by_kind: dict[str, dict] = {}
+    for g in graded:
+        d = by_kind.setdefault(g["kind"], {"n": 0, "correct": 0})
+        d["n"] += 1
+        d["correct"] += g["correct"]
+    answered = [g for g in graded if g["status"] == "answered"]
+    answerable = [g for g in graded if g["answerable"]]
+    refuse = [g for g in graded if g["expect"] == "refuse"]
+    unans = [g for g in graded if g["expect"] == "not_found"]
+    times.sort()
+    return {
+        "mode": assistant.mode,
+        "questions": len(questions),
+        "answerable": len(answerable),
+        "answered": len(answered),
+        "faithful_answers": sum(bool(g["check_ok"]) for g in answered),
+        "answerable_correct": sum(g["correct"] for g in answerable),
+        "answerable_not_answered": sum(g["status"] != "answered" for g in answerable),
+        "answerable_refused": sum(g["status"] == "refused" for g in answerable),
+        "refuse_correct": sum(g["correct"] for g in refuse), "refuse_n": len(refuse),
+        "unanswerable_correct": sum(g["correct"] for g in unans), "unanswerable_n": len(unans),
+        "unanswerable_answered": sum(g["status"] == "answered" for g in unans),
+        "by_kind": by_kind,
+        "wrong": [{"id": g["id"], "status": g["status"]} for g in graded if not g["correct"]],
+        "median_ms": round(times[len(times) // 2], 2),
+    }
+
+
+# ============================================================ scores and the gate
+GATED = ("faithfulness", "answer_accuracy", "refusal_accuracy", "unanswerable_accuracy",
+         "check_pass_rate", "check_pass_rate_fact", "check_pass_rate_ratio",
+         "check_pass_rate_identity", "check_pass_rate_valuation")
+GATED_COUNTS = ("questions", "checks")
+
+
+def run(con, extract_dir: Path = config.EXTRACT_DIR, questions_file: Path = QUESTIONS_FILE) -> dict:
+    t0 = time.perf_counter()
+    fams = run_checks(con, extract_dir)
+    checks_s = time.perf_counter() - t0
+    qr = run_questions(asst.Assistant(con), load_all_questions(questions_file))
+    checked = sum(f.checked for f in fams.values())
+    passed = sum(f.passed for f in fams.values())
+    scores = {
+        "faithfulness": qr["faithful_answers"] / qr["answered"],
+        "answer_accuracy": qr["answerable_correct"] / qr["answerable"],
+        "refusal_accuracy": qr["refuse_correct"] / qr["refuse_n"],
+        "unanswerable_accuracy": qr["unanswerable_correct"] / qr["unanswerable_n"],
+        "check_pass_rate": passed / checked,
+        **{f"check_pass_rate_{k}": f.passed / f.checked for k, f in fams.items()},
+    }
+    return {
+        "extract_retrieved": EVAL_TODAY.isoformat(),
+        "scores": {k: round(v, 6) for k, v in scores.items()},
+        "counts": {"questions": qr["questions"], "checks": checked, "checks_passed": passed},
+        "checks": {k: f.summary() for k, f in fams.items()},
+        "questions": {k: v for k, v in qr.items() if k != "median_ms"},
+        "timing": {"checks_s": round(checks_s, 2), "median_ms_per_question": qr["median_ms"]},
+    }
+
+
+def frozen_view(r: dict) -> dict:
+    """What is frozen in results/: everything except timings."""
+    return {k: v for k, v in r.items() if k != "timing"}
+
+
+def gate(current: dict, frozen: dict) -> list[str]:
+    """Every score and count that is below its frozen value."""
+    drops = []
+    for k in GATED:
+        if current["scores"][k] < frozen["scores"][k] - 1e-9:
+            drops.append(f"{k} fell from {frozen['scores'][k]:.4%} to {current['scores'][k]:.4%}")
+    for k in GATED_COUNTS:
+        if current["counts"][k] < frozen["counts"][k]:
+            drops.append(f"number of {k} fell from {frozen['counts'][k]} to {current['counts'][k]}")
+    return drops
+
+
+def report(r: dict) -> str:
+    s, c, q = r["scores"], r["counts"], r["questions"]
+    lines = [f"Evaluation suite on the extract retrieved {r['extract_retrieved']} "
+             f"(assistant mode: {q['mode']})",
+             f"Financial checks: {c['checks_passed']:,} of {c['checks']:,} pass "
+             f"({s['check_pass_rate']:.2%})"]
+    for k, f in r["checks"].items():
+        lines.append(f"  {k}: {f['passed']:,} of {f['checked']:,} ({f['pass_rate']:.2%})")
+    for i, v in r["checks"]["identity"]["by_identity"].items():
+        lines.append(f"    {i}: {v['passed']:,} of {v['checked']:,}")
+    lines += [f"Questions: {q['questions']} ({q['answerable']} answerable)",
+              f"  faithfulness: {q['faithful_answers']} of {q['answered']} answers pass the source "
+              f"check ({s['faithfulness']:.2%})",
+              f"  answer accuracy: {q['answerable_correct']} of {q['answerable']} answerable "
+              f"questions answered as labelled ({s['answer_accuracy']:.2%})",
+              f"  refusal accuracy: {q['refuse_correct']} of {q['refuse_n']} out-of-scope "
+              f"questions refused ({s['refusal_accuracy']:.2%})",
+              f"  unanswerable accuracy: {q['unanswerable_correct']} of {q['unanswerable_n']} "
+              f"get 'Not in the stored data.' ({s['unanswerable_accuracy']:.2%})"]
+    for k, v in q["by_kind"].items():
+        lines.append(f"    {k}: {v['correct']} of {v['n']}")
+    if "timing" in r:
+        lines.append(f"Time: checks {r['timing']['checks_s']} s, median "
+                     f"{r['timing']['median_ms_per_question']} ms per question")
+    return "\n".join(lines)
+
+
+def main(argv: list[str] | None = None) -> None:
+    ap = argparse.ArgumentParser(description="Evaluation suite: financial checks and assistant questions")
+    ap.add_argument("--check", action="store_true",
+                    help="fail if a score or count is below results/eval_scores.json")
+    ap.add_argument("--freeze", action="store_true", help="write results/eval_scores.json")
+    ap.add_argument("--generate", action="store_true", help="rewrite data/eval_questions.json")
+    ap.add_argument("--out", type=Path, help="also write this run's full result here")
+    args = ap.parse_args(argv)
+    from .warehouse import build
+    con = build(":memory:", config.EXTRACT_DIR, today=EVAL_TODAY)
+    if args.generate:
+        qs = generate_questions(con)
+        write_questions(qs)
+        print(f"wrote {len(qs)} questions to {QUESTIONS_FILE}")
+    r = run(con)
+    print(report(r))
+    if args.out:
+        args.out.write_text(json.dumps(r, indent=2, default=str) + "\n")
+    if args.freeze:
+        SCORES_FILE.parent.mkdir(parents=True, exist_ok=True)
+        SCORES_FILE.write_text(json.dumps(frozen_view(r), indent=2, default=str) + "\n")
+        print(f"froze the scores in {SCORES_FILE}")
+    if args.check:
+        drops = gate(r, json.loads(SCORES_FILE.read_text()))
+        if drops:
+            print("\n".join(["Scores below the frozen ones:"] + drops), file=sys.stderr)
+            raise SystemExit(1)
+        print(f"No score below {SCORES_FILE.relative_to(config.ROOT)}.")
+
+
+if __name__ == "__main__":
+    main()
