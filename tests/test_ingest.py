@@ -1,0 +1,96 @@
+import pytest
+
+from equity_desk.ingest import FetchError, PoliteClient
+
+
+class FakeResponse:
+    def __init__(self, status_code, content=b"{}"):
+        self.status_code = status_code
+        self.content = content
+
+
+class FakeSession:
+    def __init__(self, responses):
+        self.responses = list(responses)
+        self.calls = []
+
+    def get(self, url, headers, timeout):
+        self.calls.append((url, headers))
+        item = self.responses.pop(0)
+        if isinstance(item, Exception):
+            raise item
+        return item
+
+
+class FakeClock:
+    """A clock that only moves when the client sleeps."""
+
+    def __init__(self):
+        self.now = 100.0
+        self.sleeps = []
+
+    def clock(self):
+        return self.now
+
+    def sleep(self, seconds):
+        self.sleeps.append(round(seconds, 6))
+        self.now += seconds
+
+
+def make_client(tmp_path, responses, **kw):
+    clk = FakeClock()
+    session = FakeSession(responses)
+    client = PoliteClient(tmp_path, "test-agent test@example.com", session=session,
+                          clock=clk.clock, sleep=clk.sleep, **kw)
+    return client, session, clk
+
+
+def test_sends_user_agent_and_caches_with_provenance(tmp_path):
+    client, session, _ = make_client(tmp_path, [FakeResponse(200, b'{"a": 1}')])
+    first = client.get("https://example.org/x.json")
+    assert first.json() == {"a": 1}
+    assert not first.from_cache
+    assert session.calls[0][1]["User-Agent"] == "test-agent test@example.com"
+    assert first.retrieved_at.endswith("Z")
+
+    second = client.get("https://example.org/x.json")
+    assert second.from_cache
+    assert second.retrieved_at == first.retrieved_at  # date of the original download
+    assert len(session.calls) == 1
+
+
+def test_rate_limit_spaces_requests(tmp_path):
+    # 4 requests per second -> at least 0.25 s between requests.
+    client, _, clk = make_client(
+        tmp_path, [FakeResponse(200), FakeResponse(200), FakeResponse(200)], max_per_second=4
+    )
+    for i in range(3):
+        client.get(f"https://example.org/{i}", use_cache=False)
+    assert clk.sleeps == [0.25, 0.25]
+
+
+def test_retries_transient_errors_with_backoff(tmp_path):
+    client, session, clk = make_client(
+        tmp_path,
+        [FakeResponse(503), ConnectionError("reset"), FakeResponse(200, b"ok")],
+        max_per_second=1000, backoff_seconds=1.0,
+    )
+    got = client.get("https://example.org/flaky")
+    assert got.body == b"ok"
+    assert len(session.calls) == 3
+    # Backoff of 1 s then 2 s; the rate-limit waits are negligible here.
+    assert [s for s in clk.sleeps if s >= 0.5] == [1.0, 2.0]
+
+
+def test_client_errors_are_not_retried(tmp_path):
+    client, session, _ = make_client(tmp_path, [FakeResponse(404)])
+    with pytest.raises(FetchError, match="HTTP 404"):
+        client.get("https://example.org/missing")
+    assert len(session.calls) == 1
+
+
+def test_gives_up_after_retries(tmp_path):
+    client, session, _ = make_client(tmp_path, [FakeResponse(500)] * 3, retries=2)
+    with pytest.raises(FetchError, match="HTTP 500"):
+        client.get("https://example.org/down")
+    assert len(session.calls) == 3
