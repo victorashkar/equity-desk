@@ -6,7 +6,11 @@ figure it shows keeps its XBRL tag, accession number, source URL and retrieval
 date. A figure the filings do not contain is shown as "not available", never
 estimated. The text of each company's latest 10-K and 10-Q is split into its
 items and passages and can be searched, with the accession number kept on
-every passage.
+every passage. An Ask tab answers questions from those figures and passages
+only: every sentence cites its source, an answer whose numbers are not in the
+cited sources is rejected, and questions about guidance, forecasts or advice
+get a fixed refusal. It works without any AI model and can use a local Ollama
+model if one is installed.
 
 Research and education only. Not investment advice.
 
@@ -146,7 +150,7 @@ flowchart LR
     PR --> DB
     DB --> SQL[dbt models: stg_* views,<br/>fundamentals_wide, ratios,<br/>valuation_snapshot, freshness<br/>+ schema tests]
     SQL --> DB
-    DB --> APP[Dash app<br/>Screener, Company view,<br/>chart indicators, DCF card,<br/>Watchlist, Library, theme switch]
+    DB --> APP[Dash app<br/>Screener, Company view,<br/>chart indicators, DCF card,<br/>Watchlist, Library, Ask, theme switch]
     WL[(data/watchlists.sqlite<br/>named lists)] <--> APP
     DB --> VAL[valuation<br/>DCF, sensitivity grid,<br/>peer multiples]
     VAL --> APP
@@ -160,6 +164,11 @@ flowchart LR
     DB --> SRCH[search<br/>TF-IDF, cosine ranking]
     SRCH --> APP
     SRCH --> BENCH
+    DB --> ASK[assistant<br/>scope rule, facts + passages,<br/>cited answer, source check]
+    SRCH --> ASK
+    OLL[Ollama, optional,<br/>local model] -.-> ASK
+    ASK --> APP
+    ASK --> BENCH
     DB --> BENCH[bench<br/>reconciliation, coverage,<br/>retrieval, latency]
 ```
 
@@ -182,7 +191,8 @@ flowchart LR
 | `watchlist.py` | Named watchlists in SQLite (create, rename, delete, add, remove) and 1-day, 1-month and 1-year changes from the stored closes |
 | `library.py` | Fetch the latest 10-K and 10-Q documents, strip HTML, split into items and passages, write the passage files and the summary |
 | `search.py` | TF-IDF index over the stored passages, cosine ranking with company, form and section filters, evaluation on hand-labelled queries, latency |
-| `app.py` | Dash Screener tab, Company view, Watchlist tab and Library tab, price chart with indicator panels and toggles, DCF card with sliders, dark/light theme switch |
+| `assistant.py` | Out-of-scope rule, question parsing, fact and passage retrieval, extractive or Ollama answer, citation, number and quotation check, evaluation on hand-written questions |
+| `app.py` | Dash Screener tab, Company view, Watchlist tab, Library tab and Ask tab, price chart with indicator panels and toggles, DCF card with sliders, dark/light theme switch |
 | `refresh.py` | Fetch then build in one command, with an offline dry run |
 | `bench.py` | Measurement program |
 
@@ -201,11 +211,11 @@ concepts of every company: [results/coverage.md](results/coverage.md).
 | Derived total liabilities against the reported figure, where a company reports both | within 1% in 693 of 704 company-years (74 companies) |
 | Derived short-term debt against reported total current debt, where both exist | within 1% in 53 of 85 company-years (14 companies) |
 | dbt schema tests on the committed extract (`dbt build`) | 64 of 65 nodes pass, 0 errors; 1 warn-only review list of 6 net margins above 1 (below) |
-| Warehouse build from the extract (now including 3,708 filing passages) | median 1,093 ms (5 runs) |
-| All queries behind one Company view | median 6.4 ms, p95 7.4 ms (100 runs, one per company) |
-| One screener refresh on all 100 companies (query, filter, sort, format) | median 3.5 ms, p95 4.0 ms (200 runs over 5 screens, with and without dropping missing values) |
+| Warehouse build from the extract (now including 3,708 filing passages) | median 1,151 ms (5 runs) |
+| All queries behind one Company view | median 7.5 ms, p95 8.6 ms (100 runs, one per company) |
+| One screener refresh on all 100 companies (query, filter, sort, format) | median 3.9 ms, p95 4.3 ms (200 runs over 5 screens, with and without dropping missing values) |
 | DCF with every default assumption and starting figure taken from the filings | 50 of 100 companies (4 of them financial); grid centre equals the base case in 50 of 50 |
-| One DCF slider move (DCF, sensitivity grid, peer check) | median 1.3 ms, p95 1.6 ms (200 moves over the 50 companies) |
+| One DCF slider move (DCF, sensitivity grid, peer check) | median 1.8 ms, p95 2.2 ms (200 moves over the 50 companies) |
 | Valuation backtest: default DCF on each past 10-K, using only what was public on the filing date, against the close two years later | 20 cases (Apple, Coca-Cola, Microsoft, Walmart; 10-Ks filed 2020 to 2024); median absolute gap 42.2%; DCF below the later price in 17 of 20 |
 | Market-implied terminal growth inside the sensitivity grid (1.5% to 3.5%) | 6 of 20 cases (30%); the later price lies within the grid's 25 values in 9 of 20 |
 
@@ -386,7 +396,7 @@ was scored and were not changed afterwards.
 
 | Library | Passages | Index build | Search latency |
 |---|---|---|---|
-| Committed extract (5 companies, `python -m equity_desk.bench`) | 3,708 | 0.32 s | median 0.92 ms, p95 1.12 ms (440 searches) |
+| Committed extract (5 companies, `python -m equity_desk.bench`) | 3,708 | 0.34 s | median 0.98 ms, p95 1.25 ms (440 searches) |
 | All 100 companies (`python -m equity_desk.search --evaluate`, local only) | 97,203 | 9.7 s | median 20.4 ms, p95 25.1 ms (440 searches) |
 
 On all 100 companies the same queries give hit at 5 of 16 of 22 (73%)
@@ -405,6 +415,54 @@ and `tests/test_library.py` checks that Apple's FY2026 income statement
 passage (Item 8, accession 0000320193-26-000026) prints net income of
 $132,175 million, the same figure and accession as the XBRL fact in the
 warehouse.
+
+### Assistant
+
+40 questions written by hand in
+[data/assistant_questions.json](data/assistant_questions.json), answered on
+the committed extract without a model (`python -m equity_desk.assistant
+--evaluate`, also in the benchmark). Figure questions carry the value typed
+from the 10-K (the FY2024 inputs of `tests/test_ratios_handchecked.py`);
+passage questions name the filing, sections and a phrase the cited passage
+must contain. The passage thresholds (TF-IDF score at least 0.10, at least 60%
+of the question's words in the passage) were set on the 22 library queries
+and seven off-topic questions, not on these 40.
+
+| Kind of question | Handled as labelled |
+|---|---|
+| Figure: the right value of the right company and year, cited by tag and accession | 12 of 12 |
+| Passage: cites a passage in the labelled filing and section containing the phrase | 5 of 10 |
+| Guidance, forecast or advice: the fixed refusal | 10 of 10 |
+| Not answerable from the stored data: "Not in the stored data." | 8 of 8 |
+| Answers that pass the source check (every sentence cited, every number and quotation in a cited source) | 20 of 20 |
+| Time per question | median 1.2 ms, p95 3.5 ms |
+
+Two passage questions get no answer ("How many people does Microsoft employ
+full time?" and "How many employees did Coca-Cola have at the end of 2025?":
+the passages that answer them rank 3rd and 7th with TF-IDF scores of 0.073
+and 0.074, below the 0.10 minimum; Microsoft's says "employed", which word
+matching treats as a different word from "employ"), and three
+quote a real sentence from the right company that does not answer the
+question (the refranchising risk factor instead of the list of countries,
+the Intra-Cellular financing note instead of the CAPLYTA paragraph, a
+product list naming Microsoft 365 Copilot from the 10-Q). On the full
+library of 100 companies (local, 97,203 passages) the counts are the same
+except that one more passage question is answered, also with a sentence that
+misses the label; the median time is 1.4 ms and the p95 25 ms.
+
+The model mode has not been measured: no Ollama model was installed on the
+machine these numbers come from. `tests/test_assistant.py` runs the model
+path with a stand-in model and a stand-in Ollama server and checks that an
+answer with an invented number ($395,000m for Apple's FY2024 revenue of
+$391,035m), without citations or with a misquotation is replaced by the
+extractive answer.
+
+Example (Ask tab, committed extract):
+
+> Coca Cola Co's operating margin was 28.7% in fiscal 2025, the year ended
+> 2025-12-31 [F1: OperatingIncomeLoss / Revenue, 10-K 0001628280-26-010047].
+> Microsoft Corp's operating margin was 46.8% in fiscal 2026, the year ended
+> 2026-06-30 [F2: OperatingIncomeLoss / Revenue, 10-K 0001193125-26-323660].
 
 ### Watchlist
 
@@ -451,13 +509,15 @@ Requires Python 3.11 or newer.
 python -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"
 
-pytest                                   # 183 tests, offline (2 run dbt and need the dbt extra)
+pytest                                   # 239 tests, offline, no Ollama needed (2 run dbt and need the dbt extra)
 python -m equity_desk.refresh --offline  # build data/equity_desk.duckdb from the extract
 python -m equity_desk.app                # open http://127.0.0.1:8050 (Screener tab first)
 python -m equity_desk.search "supply chain concentration" --ticker AAPL
 python -m equity_desk.search --evaluate  # hand-labelled queries and search latency
 python -m equity_desk.bench              # writes results/benchmark.json
 python -m equity_desk.backtest           # the valuation backtest alone, every case printed
+python -m equity_desk.assistant "What was Apple's revenue in fiscal 2024?"
+python -m equity_desk.assistant --evaluate   # the 40 hand-written questions, no model
 
 # Screenshots of both themes (needs Google Chrome; uses a temporary watchlist file)
 pip install -e ".[shots]"
@@ -477,6 +537,27 @@ python -m equity_desk.library            # latest 10-K and 10-Q text of all 100 
 python -m equity_desk.warehouse          # rebuild with the full library (data/library)
 ```
 
+### Using a local model in the Ask tab (optional)
+
+Without a model the Ask tab answers extractively: one sentence per stored
+figure and one quoted sentence per passage. To let a local model write the
+answer instead:
+
+1. Install Ollama from https://ollama.com (it runs on your own machine; no
+   account is needed and nothing is sent elsewhere).
+2. Pull a model, for example `ollama pull llama3.2`, and make sure the server
+   runs (`ollama serve`, or the Ollama app).
+3. Start the app as usual. It asks `http://127.0.0.1:11434/api/tags` at start
+   and uses the first installed model; the Ask tab shows "Mode: ollama
+   (model name)".
+
+Settings, all optional: `EQUITY_DESK_OLLAMA_MODEL=qwen2.5:7b` picks a model,
+`OLLAMA_HOST` points to another address, and `EQUITY_DESK_ASSISTANT=extractive`
+turns the model off. The model sees only the retrieved, numbered figures and
+passages, with the rules to cite each sentence and copy numbers exactly; its
+answer goes through the same source check, and if it fails the extractive
+answer is shown with the reason. Out-of-scope questions never reach the model.
+
 How each number is built is explained without code in
 [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md). Planned work is in
 [docs/ROADMAP.md](docs/ROADMAP.md) and the design in [docs/DESIGN.md](docs/DESIGN.md).
@@ -487,8 +568,8 @@ How each number is built is explained without code in
   hand-checked companies, so the valuation snapshot exists for those five. In
   the screener, P/E, EV/EBIT and FCF yield are therefore "not available" for
   the other 95 companies, and the valuation backtest covers only four of
-  them. The peer graph and the cited assistant described in the design are
-  not built yet (see the roadmap).
+  them. The peer graph described in the design is not built yet (see the
+  roadmap).
 - The DCF discounts the cash flow of the whole firm at a cost of equity for
   average risk (beta 1), with no blend of the cheaper cost of debt, assumes
   end-of-year cash flows and keeps the year-5 reinvestment rate in the
@@ -556,5 +637,13 @@ How each number is built is explained without code in
   when another one answers better. Tables are kept as text rows, so a figure
   can be found but not compared across rows. With the full library the app
   spends about 10 seconds building the index when it starts.
+- The assistant recognises companies, the 25 statement lines, 13 ratios and
+  fiscal years by word lists; anything else (a segment's sales, a quarter)
+  goes to the passage search, which matches words, not meaning. Its source
+  check guards numbers and quotations, not meaning: a sentence that cites the
+  right figure but calls a rise a fall passes. The out-of-scope rule is
+  strict on purpose and refuses any question containing "will", even a
+  factual one about a note's maturity. The model mode is untested against a
+  real model here.
 - Fiscal year labels follow the calendar year in which the year ends (Walmart's
   year to 31 January 2025 is FY2025, as Walmart names it).
