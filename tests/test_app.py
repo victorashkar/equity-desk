@@ -120,3 +120,49 @@ def test_screener_tab_in_layout(wh):
     assert [c["id"] for c in table.columns][:4] == ["ticker", "name", "industry", "fiscal_year"]
     assert table.columns[0]["presentation"] == "markdown"
     assert _find(layout, "url") is not None and _find(layout, "company-view") is not None
+
+
+def test_dcf_card_in_company_view(wh):
+    from equity_desk import valuation as val
+    layout = create_app(wh).layout
+    assert _find(layout, "dcf-result") is not None
+    for s in val.SPECS:
+        slider = _find(layout, {"type": "dcf", "key": s.key})
+        assert slider.updatemode == "drag"         # recompute while the handle moves
+        assert slider.min == round(s.low * 100, 2) and slider.max == round(s.high * 100, 2)
+
+
+def _text(component) -> str:
+    return str(component)
+
+
+def test_sliders_reset_to_company_defaults_and_recompute(wh):
+    from equity_desk import valuation as val
+    from equity_desk.app import dcf_panel, slider_state
+    inputs = val.company_inputs(wh, "AAPL")
+    values, hows = slider_state(inputs)
+    # Percent on the slider: growth 7.70%, margin 32.22%, tax 16.99%, reinvestment 0, ERP 5, g 2.5.
+    assert values == [7.7013, 32.2177, 16.9948, 0.0, 5.0, 2.5]
+    assert hows[1].startswith("Default 32.2%: operating income $414,329m / revenue $1,286,030m")
+    base = val.dcf(inputs.base, inputs.assumptions())
+    panel = _find(dcf_panel(inputs, {}, wh), "dcf-summary")
+    assert f"${base.per_share:,.2f}" in _text(panel)
+    # The grid's centre cell shows the same value as the summary.
+    grid = _find(dcf_panel(inputs, {}, wh), "dcf-grid")
+    centre = grid.children[1].children[2].children[3]
+    assert centre.children == f"${base.per_share:,.2f}" and "fw-bold" in centre.className
+    # Moving the margin slider to 40% changes the value to the DCF at 40%.
+    moved = val.dcf(inputs.base, inputs.assumptions({"operating_margin": 0.40}))
+    assert moved.per_share > base.per_share
+    assert f"${moved.per_share:,.2f}" in _text(dcf_panel(inputs, {"operating_margin": 0.40}, wh))
+
+
+def test_dcf_panel_explains_why_it_cannot_run(wh):
+    from equity_desk import valuation as val
+    from equity_desk.app import dcf_panel
+    jnj = _text(dcf_panel(val.company_inputs(wh, "JNJ"), {}, wh))
+    assert "Set operating margin, reinvestment rate with the slider" in jnj
+    googl = _text(dcf_panel(val.company_inputs(wh, "GOOGL"), {}, wh))
+    assert "lacks shares outstanding" in googl
+    jpm = _text(dcf_panel(val.company_inputs(wh, "JPM"), {}, wh))
+    assert "does not suit it" in jpm
