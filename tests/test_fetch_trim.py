@@ -1,0 +1,64 @@
+"""Trimming keeps only annual facts for dictionary tags and parses price feeds."""
+
+from equity_desk.fetch import binance_rows, trim_company_facts, trim_submissions, yahoo_rows
+
+
+def test_trim_keeps_annual_dictionary_facts_only():
+    raw = {
+        "cik": 1, "entityName": "Toy Co",
+        "facts": {
+            "us-gaap": {
+                "NetIncomeLoss": {"label": "Net income", "units": {"USD": [
+                    {"end": "2024-12-31", "val": 10, "form": "10-K"},
+                    {"end": "2024-09-30", "val": 7, "form": "10-Q"},
+                ]}},
+                "SomeObscureTag": {"units": {"USD": [{"val": 1, "form": "10-K"}]}},
+                "GrossProfit": {"units": {"USD": [{"val": 1, "form": "8-K"}]}},
+            },
+            "dei": {"EntityCommonStockSharesOutstanding": {"units": {"shares": [
+                {"end": "2025-01-31", "val": 99, "form": "10-Q"}]}}},
+        },
+    }
+    out = trim_company_facts(raw)
+    gaap = out["facts"]["us-gaap"]
+    assert list(gaap) == ["NetIncomeLoss"]           # obscure tag dropped, 8-K-only tag dropped
+    assert gaap["NetIncomeLoss"]["units"]["USD"] == [{"end": "2024-12-31", "val": 10, "form": "10-K"}]
+    # Cover-page share counts are kept from any form
+    assert out["facts"]["dei"]["EntityCommonStockSharesOutstanding"]["units"]["shares"][0]["val"] == 99
+
+
+def test_trim_submissions_keeps_periodic_reports():
+    raw = {"cik": "1", "name": "Toy Co", "sic": "2080", "sicDescription": "Beverages",
+           "fiscalYearEnd": "1231", "tickers": ["TOY"],
+           "filings": {"recent": {
+               "form": ["8-K", "10-K", "10-Q"],
+               "accessionNumber": ["a", "b", "c"],
+               "filingDate": ["2025-03-01", "2025-02-20", "2024-11-01"],
+               "reportDate": ["", "2024-12-31", "2024-09-30"],
+               "primaryDocument": ["x.htm", "toy-10k.htm", "toy-10q.htm"]}}}
+    out = trim_submissions(raw)
+    assert [f["accessionNumber"] for f in out["filings"]] == ["b", "c"]
+    assert out["sic"] == "2080"
+
+
+def test_yahoo_rows_skip_holes_and_read_splits():
+    raw = {"chart": {"result": [{
+        "timestamp": [1704205800, 1704292200],
+        "indicators": {"quote": [{"open": [1, None], "high": [2, None], "low": [0.5, None],
+                                  "close": [1.5, None], "volume": [100, None]}],
+                       "adjclose": [{"adjclose": [1.4, None]}]},
+        "events": {"splits": {"1": {"date": 1708957800, "numerator": 3, "denominator": 1}}},
+    }]}}
+    rows, splits = yahoo_rows(raw)
+    assert rows == [{"date": "2024-01-02", "open": 1, "high": 2, "low": 0.5, "close": 1.5,
+                     "adj_close": 1.4, "volume": 100}]
+    assert splits == [{"date": "2024-02-26", "numerator": 3, "denominator": 1}]
+
+
+def test_binance_rows_parse_strings():
+    raw = [[1704067200000, "42283.58", "44184.10", "42180.77", "44179.55", "27174.29", 1704153599999],
+           [1704153600000, "44179.55", "45000.00", "44000.00", "44900.00", "100.0", 1704239999999]]
+    # "now" is inside the second day, so its candle is still open and dropped.
+    assert binance_rows(raw, now_ms=1704200000000) == [{"date": "2024-01-01", "open": 42283.58, "high": 44184.10,
+                                  "low": 42180.77, "close": 44179.55, "adj_close": 44179.55,
+                                  "volume": 27174.29}]

@@ -1,0 +1,232 @@
+"""Download public data and write the trimmed extract under data/extract.
+
+Sources (see docs/DATA.md for licences):
+  * SEC EDGAR XBRL company facts and submissions, and the ticker-to-CIK map
+  * US Treasury daily par yield curve (risk-free rate)
+  * Yahoo Finance public chart endpoint (daily stock and ETF prices)
+  * Binance public market data (daily crypto candles)
+
+Full responses go to data/raw (ignored by git). The extract keeps only what the
+app uses: annual (10-K) facts for the tags in the concept dictionary, a few
+submission fields, and daily price rows. data/extract/manifest.json lists every
+extract file with its source URL and retrieval date.
+
+Run:  python -m equity_desk.fetch
+"""
+
+from __future__ import annotations
+
+import argparse
+import csv
+import io
+import json
+from datetime import datetime, timezone
+from pathlib import Path
+
+from . import config
+from .concepts import ALL_TAGS
+from .ingest import PoliteClient
+
+SEC_FACTS = "https://data.sec.gov/api/xbrl/companyfacts/CIK{cik:010d}.json"
+SEC_SUBMISSIONS = "https://data.sec.gov/submissions/CIK{cik:010d}.json"
+SEC_TICKERS = "https://www.sec.gov/files/company_tickers.json"
+TREASURY = (
+    "https://home.treasury.gov/resource-center/data-chart-center/interest-rates/"
+    "daily-treasury-rates.csv/{year}/all?type=daily_treasury_yield_curve"
+    "&field_tdr_date_value={year}&page&_format=csv"
+)
+YAHOO = "https://query1.finance.yahoo.com/v8/finance/chart/{symbol}?range=5y&interval=1d&events=split"
+BINANCE = "https://data-api.binance.vision/api/v3/klines?symbol={symbol}&interval=1d&limit=1000"
+
+ANNUAL_FORMS = {"10-K", "10-K/A", "10-KT"}
+DEI_TAGS = {"EntityCommonStockSharesOutstanding"}
+
+LICENCES = {
+    "sec": "US government public data, free reuse (SEC fair-access policy: at most 10 requests per second)",
+    "treasury": "US government public data, free reuse",
+    "yahoo": "Unofficial Yahoo Finance endpoint for personal, non-commercial use; cached with retrieval date",
+    "binance": "Binance public market data under Binance terms of use, personal non-commercial use",
+}
+
+
+# -- trimming ------------------------------------------------------------
+def trim_company_facts(raw: dict) -> dict:
+    """Keep annual-report facts for dictionary tags, in the original JSON shape."""
+    out = {"cik": raw["cik"], "entityName": raw["entityName"], "facts": {}}
+    for taxonomy, wanted in (("us-gaap", ALL_TAGS), ("dei", DEI_TAGS)):
+        kept = {}
+        for tag, body in raw.get("facts", {}).get(taxonomy, {}).items():
+            if tag not in wanted:
+                continue
+            units = {}
+            for unit, facts in body.get("units", {}).items():
+                rows = [f for f in facts
+                        if f.get("form") in ANNUAL_FORMS or taxonomy == "dei"]
+                if rows:
+                    units[unit] = rows
+            if units:
+                kept[tag] = {"label": body.get("label"), "units": units}
+        out["facts"][taxonomy] = kept
+    return out
+
+
+def trim_submissions(raw: dict, max_filings: int = 40) -> dict:
+    recent = raw.get("filings", {}).get("recent", {})
+    filings = []
+    for i, form in enumerate(recent.get("form", [])):
+        if form not in ANNUAL_FORMS and form != "10-Q":
+            continue
+        filings.append({
+            "accessionNumber": recent["accessionNumber"][i],
+            "form": form,
+            "filingDate": recent["filingDate"][i],
+            "reportDate": recent["reportDate"][i],
+            "primaryDocument": recent["primaryDocument"][i],
+        })
+        if len(filings) >= max_filings:
+            break
+    return {
+        "cik": raw["cik"],
+        "name": raw["name"],
+        "tickers": raw.get("tickers", []),
+        "exchanges": raw.get("exchanges", []),
+        "sic": raw.get("sic"),
+        "sicDescription": raw.get("sicDescription"),
+        "fiscalYearEnd": raw.get("fiscalYearEnd"),
+        "filings": filings,
+    }
+
+
+def yahoo_rows(raw: dict) -> tuple[list[dict], list[dict]]:
+    """Daily rows and split events from a Yahoo chart response."""
+    result = raw["chart"]["result"][0]
+    ts = result.get("timestamp", [])
+    quote = result["indicators"]["quote"][0]
+    adj = result["indicators"].get("adjclose", [{}])[0].get("adjclose", [None] * len(ts))
+    rows = []
+    for i, t in enumerate(ts):
+        if quote["close"][i] is None:
+            continue  # Yahoo leaves holes for halted days; we do not fill them
+        rows.append({
+            "date": datetime.fromtimestamp(t, tz=timezone.utc).strftime("%Y-%m-%d"),
+            "open": quote["open"][i], "high": quote["high"][i], "low": quote["low"][i],
+            "close": quote["close"][i], "adj_close": adj[i], "volume": quote["volume"][i],
+        })
+    splits = [
+        {"date": datetime.fromtimestamp(s["date"], tz=timezone.utc).strftime("%Y-%m-%d"),
+         "numerator": s["numerator"], "denominator": s["denominator"]}
+        for s in result.get("events", {}).get("splits", {}).values()
+    ]
+    return rows, sorted(splits, key=lambda s: s["date"])
+
+
+def binance_rows(raw: list, now_ms: int | None = None) -> list[dict]:
+    """Daily rows from Binance klines. The candle for the current day is still
+    open (its close time is in the future), so it is left out."""
+    if now_ms is None:
+        now_ms = int(datetime.now(timezone.utc).timestamp() * 1000)
+    rows = []
+    for k in raw:
+        if k[6] > now_ms:
+            continue
+        rows.append({
+            "date": datetime.fromtimestamp(k[0] / 1000, tz=timezone.utc).strftime("%Y-%m-%d"),
+            "open": float(k[1]), "high": float(k[2]), "low": float(k[3]),
+            "close": float(k[4]), "adj_close": float(k[4]), "volume": float(k[5]),
+        })
+    return rows
+
+
+def _write_csv(path: Path, rows: list[dict]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("w", newline="") as fh:
+        w = csv.DictWriter(fh, fieldnames=list(rows[0].keys()))
+        w.writeheader()
+        w.writerows(rows)
+
+
+def _write_json(path: Path, obj) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(obj, sort_keys=True, separators=(",", ":")) + "\n")
+
+
+# -- main ----------------------------------------------------------------
+def fetch_all(extract_dir: Path = config.EXTRACT_DIR, raw_dir: Path = config.RAW_DIR,
+              treasury_years: tuple[int, ...] = (2025, 2026), refresh: bool = False) -> dict:
+    sec = PoliteClient(raw_dir / "sec", config.SEC_USER_AGENT, max_per_second=8)
+    other = PoliteClient(raw_dir / "other", "Mozilla/5.0 (equity-desk research script)",
+                         max_per_second=2)
+    use_cache = not refresh
+    manifest: list[dict] = []
+
+    def record(path: Path, url: str, retrieved_at: str, source: str) -> None:
+        manifest.append({"file": str(path.relative_to(extract_dir)), "url": url,
+                         "retrieved_at": retrieved_at, "licence": LICENCES[source]})
+
+    tickers = sec.get(SEC_TICKERS, use_cache)
+    wanted = set(config.COMPANIES)
+    subset = {k: v for k, v in tickers.json().items() if v["ticker"] in wanted}
+    p = extract_dir / "sec" / "company_tickers.json"
+    _write_json(p, subset)
+    record(p, SEC_TICKERS, tickers.retrieved_at, "sec")
+
+    for ticker, cik in config.COMPANIES.items():
+        url = SEC_FACTS.format(cik=cik)
+        got = sec.get(url, use_cache)
+        p = extract_dir / "sec" / f"companyfacts_{ticker}.json"
+        _write_json(p, trim_company_facts(got.json()))
+        record(p, url, got.retrieved_at, "sec")
+
+        url = SEC_SUBMISSIONS.format(cik=cik)
+        got = sec.get(url, use_cache)
+        p = extract_dir / "sec" / f"submissions_{ticker}.json"
+        _write_json(p, trim_submissions(got.json()))
+        record(p, url, got.retrieved_at, "sec")
+
+    for year in treasury_years:
+        url = TREASURY.format(year=year)
+        got = other.get(url, use_cache)
+        p = extract_dir / "treasury" / f"yield_curve_{year}.csv"
+        p.parent.mkdir(parents=True, exist_ok=True)
+        # Normalise line endings; keep every column as published.
+        rows = list(csv.reader(io.StringIO(got.text())))
+        with p.open("w", newline="") as fh:
+            csv.writer(fh).writerows(rows)
+        record(p, url, got.retrieved_at, "treasury")
+
+    for symbol in list(config.COMPANIES) + config.ETFS:
+        url = YAHOO.format(symbol=symbol)
+        got = other.get(url, use_cache)
+        rows, splits = yahoo_rows(got.json())
+        p = extract_dir / "prices" / f"{symbol}.csv"
+        _write_csv(p, rows)
+        record(p, url, got.retrieved_at, "yahoo")
+        if splits:
+            sp = extract_dir / "prices" / f"{symbol}_splits.json"
+            _write_json(sp, splits)
+            record(sp, url, got.retrieved_at, "yahoo")
+
+    for symbol in config.CRYPTO:
+        url = BINANCE.format(symbol=symbol)
+        got = other.get(url, use_cache)
+        p = extract_dir / "prices" / f"{symbol}.csv"
+        _write_csv(p, binance_rows(got.json()))
+        record(p, url, got.retrieved_at, "binance")
+
+    out = {"generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+           "files": sorted(manifest, key=lambda m: m["file"])}
+    _write_json(extract_dir / "manifest.json", out)
+    return out
+
+
+def main(argv: list[str] | None = None) -> None:
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("--refresh", action="store_true",
+                    help="ignore the raw cache and download everything again")
+    args = ap.parse_args(argv)
+    m = fetch_all(refresh=args.refresh)
+    print(f"wrote {len(m['files'])} extract files to {config.EXTRACT_DIR}")
+
+
+if __name__ == "__main__":
+    main()
