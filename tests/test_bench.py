@@ -24,5 +24,12 @@ def test_python_ratios_on_a_hand_example():
 
 def test_coverage_lists_missing_concepts(wh):
     c = coverage(wh)
-    assert c["per_company"]["JNJ"]["missing"] == ["operating_income"]  # dividends: PaymentsOfOrdinaryDividends
-    assert 0 < c["overall"] <= 1
+    assert c["companies"] == 100
+    # J&J has no operating income line; dividends come from PaymentsOfOrdinaryDividends.
+    assert c["per_company"]["JNJ"]["missing"] == ["operating_income"]
+    ko = c["per_company"]["KO"]
+    assert ko["missing"] == ["rnd"]
+    assert ko["derived"] == ["short_term_debt", "total_liabilities"]
+    assert c["per_concept"]["total_liabilities"]["derived"] >= 1
+    assert 0 < c["overall_reported_only"] < c["overall"] <= 1
+    assert sum(d["companies"] for d in c["per_division"].values()) == 100

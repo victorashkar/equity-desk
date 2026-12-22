@@ -1,79 +1,2204 @@
 {
   "extract_retrieved": "2026-12-22",
-  "companies": 5,
+  "companies": 100,
   "rows": {
-    "fundamentals": 2177,
-    "xbrl_facts": 6426,
+    "fundamentals": 20887,
+    "xbrl_facts": 58094,
     "price_rows": 10776,
-    "ratio_rows": 1248
+    "ratio_rows": 12987
   },
   "ratio_reconciliation": {
-    "checked": 1248,
-    "matched": 1248,
-    "both_missing": 104,
+    "checked": 12987,
+    "matched": 12987,
+    "both_missing": 2979,
     "match_rate": 1.0,
     "mismatches": []
   },
   "concept_coverage": {
-    "overall": 0.92,
+    "companies": 100,
+    "overall": 0.8316,
+    "overall_reported_only": 0.8032,
+    "derived_values": 71,
+    "complete_companies": 4,
+    "per_division": {
+      "B": {
+        "name": "Mining",
+        "companies": 2,
+        "found": 41,
+        "of": 50,
+        "coverage": 0.82
+      },
+      "C": {
+        "name": "Construction",
+        "companies": 1,
+        "found": 23,
+        "of": 25,
+        "coverage": 0.92
+      },
+      "D": {
+        "name": "Manufacturing",
+        "companies": 25,
+        "found": 577,
+        "of": 625,
+        "coverage": 0.9232
+      },
+      "E": {
+        "name": "Transportation, communications and utilities",
+        "companies": 15,
+        "found": 310,
+        "of": 375,
+        "coverage": 0.8266666666666667
+      },
+      "F": {
+        "name": "Wholesale trade",
+        "companies": 1,
+        "found": 24,
+        "of": 25,
+        "coverage": 0.96
+      },
+      "G": {
+        "name": "Retail trade",
+        "companies": 10,
+        "found": 220,
+        "of": 250,
+        "coverage": 0.88
+      },
+      "H": {
+        "name": "Finance, insurance and real estate",
+        "companies": 24,
+        "found": 406,
+        "of": 600,
+        "coverage": 0.6766666666666666
+      },
+      "I": {
+        "name": "Services",
+        "companies": 22,
+        "found": 478,
+        "of": 550,
+        "coverage": 0.8690909090909091
+      }
+    },
+    "per_concept": {
+      "revenue": {
+        "found": 97,
+        "derived": 0,
+        "missing_in": [
+          "GS",
+          "MS",
+          "WFC"
+        ]
+      },
+      "cost_of_revenue": {
+        "found": 54,
+        "derived": 0,
+        "missing_in": [
+          "AMT",
+          "AXP",
+          "BAC",
+          "BKNG",
+          "BLK",
+          "BNY",
+          "BRK-B",
+          "BX",
+          "C",
+          "CDNS",
+          "CEG",
+          "CMCSA",
+          "CME",
+          "COF",
+          "CSX",
+          "DIS",
+          "DUK",
+          "GE",
+          "GS",
+          "HCA",
+          "IBKR",
+          "ICE",
+          "JPM",
+          "MA",
+          "MAR",
+          "MCD",
+          "MRSH",
+          "MS",
+          "NEE",
+          "ORCL",
+          "PGR",
+          "PLD",
+          "RTX",
+          "SBUX",
+          "SCHW",
+          "SO",
+          "SPG",
+          "T",
+          "TMO",
+          "TMUS",
+          "UNP",
+          "UPS",
+          "V",
+          "VZ",
+          "WFC",
+          "WMB"
+        ]
+      },
+      "gross_profit": {
+        "found": 27,
+        "derived": 0,
+        "missing_in": [
+          "ABBV",
+          "ABNB",
+          "ADP",
+          "AMGN",
+          "AMT",
+          "AMZN",
+          "APP",
+          "AXP",
+          "BAC",
+          "BKNG",
+          "BLK",
+          "BNY",
+          "BRK-B",
+          "BX",
+          "C",
+          "CAT",
+          "CDNS",
+          "CEG",
+          "CMCSA",
+          "CME",
+          "COF",
+          "COST",
+          "CSX",
+          "CVS",
+          "CVX",
+          "DIS",
+          "DUK",
+          "EQIX",
+          "GE",
+          "GOOGL",
+          "GS",
+          "HCA",
+          "IBKR",
+          "ICE",
+          "JPM",
+          "LLY",
+          "MA",
+          "MAR",
+          "MCD",
+          "META",
+          "MRK",
+          "MRSH",
+          "MS",
+          "NEE",
+          "NEM",
+          "NFLX",
+          "ORCL",
+          "PG",
+          "PGR",
+          "PLD",
+          "RCL",
+          "RTX",
+          "SBUX",
+          "SCCO",
+          "SCHW",
+          "SO",
+          "SPG",
+          "SPGI",
+          "T",
+          "TJX",
+          "TMO",
+          "TMUS",
+          "UBER",
+          "UNH",
+          "UNP",
+          "UPS",
+          "V",
+          "VZ",
+          "WELL",
+          "WFC",
+          "WM",
+          "WMB",
+          "WMT"
+        ]
+      },
+      "rnd": {
+        "found": 40,
+        "derived": 0,
+        "missing_in": [
+          "AMT",
+          "AMZN",
+          "AXP",
+          "BAC",
+          "BKNG",
+          "BLK",
+          "BNY",
+          "BRK-B",
+          "BX",
+          "C",
+          "CDNS",
+          "CEG",
+          "CMCSA",
+          "CME",
+          "COF",
+          "COST",
+          "CSX",
+          "CVNA",
+          "CVS",
+          "DIS",
+          "DUK",
+          "EQIX",
+          "GS",
+          "HCA",
+          "HD",
+          "IBKR",
+          "ICE",
+          "JPM",
+          "KO",
+          "LOW",
+          "MA",
+          "MAR",
+          "MCD",
+          "MCK",
+          "MRSH",
+          "MS",
+          "NEE",
+          "PGR",
+          "PLD",
+          "PWR",
+          "RCL",
+          "SBUX",
+          "SCCO",
+          "SCHW",
+          "SO",
+          "SPG",
+          "SPGI",
+          "T",
+          "TJX",
+          "TMUS",
+          "UNH",
+          "UNP",
+          "UPS",
+          "V",
+          "VZ",
+          "WELL",
+          "WFC",
+          "WM",
+          "WMB",
+          "WMT"
+        ]
+      },
+      "sga": {
+        "found": 63,
+        "derived": 19,
+        "missing_in": [
+          "AMZN",
+          "AXP",
+          "BAC",
+          "BKNG",
+          "BLK",
+          "BNY",
+          "BRK-B",
+          "BX",
+          "C",
+          "CEG",
+          "CMCSA",
+          "CME",
+          "COF",
+          "CSX",
+          "CVS",
+          "DUK",
+          "GS",
+          "HCA",
+          "JPM",
+          "MA",
+          "MAR",
+          "MRSH",
+          "MS",
+          "NEE",
+          "NEM",
+          "PGR",
+          "PLD",
+          "PM",
+          "SBUX",
+          "SCHW",
+          "SO",
+          "SPG",
+          "UNP",
+          "UPS",
+          "V",
+          "WFC",
+          "WMB"
+        ]
+      },
+      "operating_income": {
+        "found": 75,
+        "derived": 0,
+        "missing_in": [
+          "ADP",
+          "AXP",
+          "BAC",
+          "BNY",
+          "BRK-B",
+          "BX",
+          "C",
+          "COF",
+          "CVX",
+          "GE",
+          "GS",
+          "HCA",
+          "IBKR",
+          "IBM",
+          "JNJ",
+          "JPM",
+          "LLY",
+          "MRK",
+          "MS",
+          "NEM",
+          "PGR",
+          "SCHW",
+          "TJX",
+          "WELL",
+          "WFC"
+        ]
+      },
+      "interest_expense": {
+        "found": 76,
+        "derived": 0,
+        "missing_in": [
+          "AAPL",
+          "ABNB",
+          "ANET",
+          "AXP",
+          "BAC",
+          "BNY",
+          "C",
+          "CAT",
+          "COF",
+          "GE",
+          "IBKR",
+          "JPM",
+          "LOW",
+          "MS",
+          "NEE",
+          "NEM",
+          "PLTR",
+          "RTX",
+          "SCCO",
+          "SCHW",
+          "TMUS",
+          "WELL",
+          "WFC",
+          "WM"
+        ]
+      },
+      "pretax_income": {
+        "found": 97,
+        "derived": 0,
+        "missing_in": [
+          "CVNA",
+          "SPG",
+          "WELL"
+        ]
+      },
+      "income_tax": {
+        "found": 100,
+        "derived": 0,
+        "missing_in": []
+      },
+      "net_income": {
+        "found": 99,
+        "derived": 0,
+        "missing_in": [
+          "BKNG"
+        ]
+      },
+      "depreciation": {
+        "found": 79,
+        "derived": 0,
+        "missing_in": [
+          "ABBV",
+          "ABNB",
+          "AMD",
+          "AVGO",
+          "BX",
+          "CRWD",
+          "CVNA",
+          "GOOGL",
+          "IBM",
+          "INTC",
+          "MAR",
+          "MRK",
+          "MSFT",
+          "ORCL",
+          "PGR",
+          "PWR",
+          "SCHW",
+          "TMO",
+          "TSLA",
+          "TXN",
+          "UNP"
+        ]
+      },
+      "eps_diluted": {
+        "found": 97,
+        "derived": 0,
+        "missing_in": [
+          "ABNB",
+          "BRK-B",
+          "V"
+        ]
+      },
+      "shares_diluted": {
+        "found": 98,
+        "derived": 0,
+        "missing_in": [
+          "BRK-B",
+          "V"
+        ]
+      },
+      "operating_cash_flow": {
+        "found": 100,
+        "derived": 0,
+        "missing_in": []
+      },
+      "capex": {
+        "found": 87,
+        "derived": 0,
+        "missing_in": [
+          "ABNB",
+          "ADP",
+          "APP",
+          "BAC",
+          "IBKR",
+          "JPM",
+          "LLY",
+          "MS",
+          "NEE",
+          "PLD",
+          "VZ",
+          "WELL",
+          "WFC"
+        ]
+      },
+      "dividends_paid": {
+        "found": 81,
+        "derived": 0,
+        "missing_in": [
+          "ABNB",
+          "AMD",
+          "AMZN",
+          "ANET",
+          "APP",
+          "BLK",
+          "BRK-B",
+          "CDNS",
+          "CRWD",
+          "CVNA",
+          "NET",
+          "NFLX",
+          "PANW",
+          "PLTR",
+          "SNOW",
+          "SNPS",
+          "SPG",
+          "TSLA",
+          "UBER"
+        ]
+      },
+      "buybacks": {
+        "found": 77,
+        "derived": 0,
+        "missing_in": [
+          "AMZN",
+          "BLK",
+          "BRK-B",
+          "BX",
+          "CME",
+          "CRWD",
+          "CVNA",
+          "DUK",
+          "EQIX",
+          "IBKR",
+          "IBM",
+          "INTC",
+          "MS",
+          "NEE",
+          "PGR",
+          "PLD",
+          "PM",
+          "SCCO",
+          "SO",
+          "TSLA",
+          "VZ",
+          "WELL",
+          "WM"
+        ]
+      },
+      "cash": {
+        "found": 100,
+        "derived": 0,
+        "missing_in": []
+      },
+      "current_assets": {
+        "found": 82,
+        "derived": 0,
+        "missing_in": [
+          "AXP",
+          "BAC",
+          "BLK",
+          "BNY",
+          "BRK-B",
+          "BX",
+          "C",
+          "COF",
+          "GS",
+          "IBKR",
+          "JPM",
+          "MS",
+          "PGR",
+          "PLD",
+          "SCHW",
+          "SPG",
+          "WELL",
+          "WFC"
+        ]
+      },
+      "total_assets": {
+        "found": 100,
+        "derived": 0,
+        "missing_in": []
+      },
+      "current_liabilities": {
+        "found": 82,
+        "derived": 0,
+        "missing_in": [
+          "AXP",
+          "BAC",
+          "BLK",
+          "BNY",
+          "BRK-B",
+          "BX",
+          "C",
+          "COF",
+          "GS",
+          "IBKR",
+          "JPM",
+          "MS",
+          "PGR",
+          "PLD",
+          "SCHW",
+          "SPG",
+          "WELL",
+          "WFC"
+        ]
+      },
+      "total_liabilities": {
+        "found": 100,
+        "derived": 27,
+        "missing_in": []
+      },
+      "long_term_debt": {
+        "found": 86,
+        "derived": 0,
+        "missing_in": [
+          "ANET",
+          "BRK-B",
+          "CDNS",
+          "CME",
+          "EQIX",
+          "GS",
+          "IBKR",
+          "JPM",
+          "NET",
+          "ORCL",
+          "PANW",
+          "PGR",
+          "PLTR",
+          "SNOW"
+        ]
+      },
+      "short_term_debt": {
+        "found": 82,
+        "derived": 25,
+        "missing_in": [
+          "ANET",
+          "APP",
+          "BLK",
+          "BRK-B",
+          "BX",
+          "CDNS",
+          "CRWD",
+          "GS",
+          "META",
+          "MS",
+          "NET",
+          "PANW",
+          "PLD",
+          "PLTR",
+          "SCCO",
+          "SNOW",
+          "SPG",
+          "WELL"
+        ]
+      },
+      "equity": {
+        "found": 100,
+        "derived": 0,
+        "missing_in": []
+      }
+    },
     "per_company": {
       "AAPL": {
         "fiscal_year": 2026,
+        "division": "D",
         "found": 24,
+        "derived": [
+          "short_term_debt"
+        ],
         "of": 25,
         "missing": [
           "interest_expense"
         ]
       },
-      "JNJ": {
+      "ABBV": {
         "fiscal_year": 2025,
+        "division": "D",
         "found": 23,
-        "of": 25,
-        "missing": [
-          "operating_income",
-          "dividends_paid"
-        ]
-      },
-      "KO": {
-        "fiscal_year": 2025,
-        "found": 23,
-        "of": 25,
-        "missing": [
-          "rnd",
+        "derived": [
+          "short_term_debt",
           "total_liabilities"
-        ]
-      },
-      "MSFT": {
-        "fiscal_year": 2026,
-        "found": 23,
+        ],
         "of": 25,
         "missing": [
-          "sga",
+          "gross_profit",
           "depreciation"
         ]
       },
-      "WMT": {
+      "ABNB": {
+        "fiscal_year": 2025,
+        "division": "I",
+        "found": 19,
+        "derived": [
+          "sga"
+        ],
+        "of": 25,
+        "missing": [
+          "gross_profit",
+          "interest_expense",
+          "depreciation",
+          "eps_diluted",
+          "capex",
+          "dividends_paid"
+        ]
+      },
+      "ADP": {
         "fiscal_year": 2026,
+        "division": "I",
         "found": 22,
+        "derived": [],
+        "of": 25,
+        "missing": [
+          "gross_profit",
+          "operating_income",
+          "capex"
+        ]
+      },
+      "AMD": {
+        "fiscal_year": 2025,
+        "division": "D",
+        "found": 23,
+        "derived": [
+          "short_term_debt",
+          "total_liabilities"
+        ],
+        "of": 25,
+        "missing": [
+          "depreciation",
+          "dividends_paid"
+        ]
+      },
+      "AMGN": {
+        "fiscal_year": 2025,
+        "division": "D",
+        "found": 24,
+        "derived": [
+          "short_term_debt",
+          "total_liabilities"
+        ],
+        "of": 25,
+        "missing": [
+          "gross_profit"
+        ]
+      },
+      "AMT": {
+        "fiscal_year": 2025,
+        "division": "H",
+        "found": 22,
+        "derived": [],
+        "of": 25,
+        "missing": [
+          "cost_of_revenue",
+          "gross_profit",
+          "rnd"
+        ]
+      },
+      "AMZN": {
+        "fiscal_year": 2025,
+        "division": "G",
+        "found": 20,
+        "derived": [
+          "short_term_debt",
+          "total_liabilities"
+        ],
         "of": 25,
         "missing": [
           "gross_profit",
           "rnd",
+          "sga",
+          "dividends_paid",
+          "buybacks"
+        ]
+      },
+      "ANET": {
+        "fiscal_year": 2025,
+        "division": "D",
+        "found": 21,
+        "derived": [
+          "sga"
+        ],
+        "of": 25,
+        "missing": [
+          "interest_expense",
+          "dividends_paid",
+          "long_term_debt",
+          "short_term_debt"
+        ]
+      },
+      "APP": {
+        "fiscal_year": 2025,
+        "division": "I",
+        "found": 21,
+        "derived": [
+          "sga"
+        ],
+        "of": 25,
+        "missing": [
+          "gross_profit",
+          "capex",
+          "dividends_paid",
+          "short_term_debt"
+        ]
+      },
+      "AVGO": {
+        "fiscal_year": 2026,
+        "division": "D",
+        "found": 24,
+        "derived": [],
+        "of": 25,
+        "missing": [
+          "depreciation"
+        ]
+      },
+      "AXP": {
+        "fiscal_year": 2025,
+        "division": "H",
+        "found": 17,
+        "derived": [],
+        "of": 25,
+        "missing": [
+          "cost_of_revenue",
+          "gross_profit",
+          "rnd",
+          "sga",
+          "operating_income",
+          "interest_expense",
+          "current_assets",
+          "current_liabilities"
+        ]
+      },
+      "BAC": {
+        "fiscal_year": 2025,
+        "division": "H",
+        "found": 16,
+        "derived": [
+          "short_term_debt"
+        ],
+        "of": 25,
+        "missing": [
+          "cost_of_revenue",
+          "gross_profit",
+          "rnd",
+          "sga",
+          "operating_income",
+          "interest_expense",
+          "capex",
+          "current_assets",
+          "current_liabilities"
+        ]
+      },
+      "BKNG": {
+        "fiscal_year": 2025,
+        "division": "E",
+        "found": 20,
+        "derived": [],
+        "of": 25,
+        "missing": [
+          "cost_of_revenue",
+          "gross_profit",
+          "rnd",
+          "sga",
+          "net_income"
+        ]
+      },
+      "BLK": {
+        "fiscal_year": 2025,
+        "division": "H",
+        "found": 16,
+        "derived": [],
+        "of": 25,
+        "missing": [
+          "cost_of_revenue",
+          "gross_profit",
+          "rnd",
+          "sga",
+          "dividends_paid",
+          "buybacks",
+          "current_assets",
+          "current_liabilities",
+          "short_term_debt"
+        ]
+      },
+      "BNY": {
+        "fiscal_year": 2025,
+        "division": "H",
+        "found": 17,
+        "derived": [],
+        "of": 25,
+        "missing": [
+          "cost_of_revenue",
+          "gross_profit",
+          "rnd",
+          "sga",
+          "operating_income",
+          "interest_expense",
+          "current_assets",
+          "current_liabilities"
+        ]
+      },
+      "BRK-B": {
+        "fiscal_year": 2025,
+        "division": "H",
+        "found": 12,
+        "derived": [],
+        "of": 25,
+        "missing": [
+          "cost_of_revenue",
+          "gross_profit",
+          "rnd",
+          "sga",
+          "operating_income",
+          "eps_diluted",
+          "shares_diluted",
+          "dividends_paid",
+          "buybacks",
+          "current_assets",
+          "current_liabilities",
+          "long_term_debt",
+          "short_term_debt"
+        ]
+      },
+      "BX": {
+        "fiscal_year": 2025,
+        "division": "H",
+        "found": 15,
+        "derived": [],
+        "of": 25,
+        "missing": [
+          "cost_of_revenue",
+          "gross_profit",
+          "rnd",
+          "sga",
+          "operating_income",
+          "depreciation",
+          "buybacks",
+          "current_assets",
+          "current_liabilities",
+          "short_term_debt"
+        ]
+      },
+      "C": {
+        "fiscal_year": 2025,
+        "division": "H",
+        "found": 17,
+        "derived": [],
+        "of": 25,
+        "missing": [
+          "cost_of_revenue",
+          "gross_profit",
+          "rnd",
+          "sga",
+          "operating_income",
+          "interest_expense",
+          "current_assets",
+          "current_liabilities"
+        ]
+      },
+      "CAT": {
+        "fiscal_year": 2025,
+        "division": "D",
+        "found": 23,
+        "derived": [],
+        "of": 25,
+        "missing": [
+          "gross_profit",
+          "interest_expense"
+        ]
+      },
+      "CDNS": {
+        "fiscal_year": 2025,
+        "division": "I",
+        "found": 19,
+        "derived": [
+          "sga",
           "total_liabilities"
+        ],
+        "of": 25,
+        "missing": [
+          "cost_of_revenue",
+          "gross_profit",
+          "rnd",
+          "dividends_paid",
+          "long_term_debt",
+          "short_term_debt"
+        ]
+      },
+      "CEG": {
+        "fiscal_year": 2025,
+        "division": "E",
+        "found": 21,
+        "derived": [
+          "short_term_debt"
+        ],
+        "of": 25,
+        "missing": [
+          "cost_of_revenue",
+          "gross_profit",
+          "rnd",
+          "sga"
+        ]
+      },
+      "CMCSA": {
+        "fiscal_year": 2025,
+        "division": "E",
+        "found": 21,
+        "derived": [
+          "total_liabilities"
+        ],
+        "of": 25,
+        "missing": [
+          "cost_of_revenue",
+          "gross_profit",
+          "rnd",
+          "sga"
+        ]
+      },
+      "CME": {
+        "fiscal_year": 2025,
+        "division": "H",
+        "found": 19,
+        "derived": [],
+        "of": 25,
+        "missing": [
+          "cost_of_revenue",
+          "gross_profit",
+          "rnd",
+          "sga",
+          "buybacks",
+          "long_term_debt"
+        ]
+      },
+      "COF": {
+        "fiscal_year": 2025,
+        "division": "H",
+        "found": 17,
+        "derived": [],
+        "of": 25,
+        "missing": [
+          "cost_of_revenue",
+          "gross_profit",
+          "rnd",
+          "sga",
+          "operating_income",
+          "interest_expense",
+          "current_assets",
+          "current_liabilities"
+        ]
+      },
+      "COST": {
+        "fiscal_year": 2026,
+        "division": "G",
+        "found": 23,
+        "derived": [],
+        "of": 25,
+        "missing": [
+          "gross_profit",
+          "rnd"
+        ]
+      },
+      "CRM": {
+        "fiscal_year": 2026,
+        "division": "I",
+        "found": 25,
+        "derived": [
+          "sga"
+        ],
+        "of": 25,
+        "missing": []
+      },
+      "CRWD": {
+        "fiscal_year": 2026,
+        "division": "I",
+        "found": 21,
+        "derived": [
+          "sga"
+        ],
+        "of": 25,
+        "missing": [
+          "depreciation",
+          "dividends_paid",
+          "buybacks",
+          "short_term_debt"
+        ]
+      },
+      "CSCO": {
+        "fiscal_year": 2026,
+        "division": "D",
+        "found": 25,
+        "derived": [
+          "sga"
+        ],
+        "of": 25,
+        "missing": []
+      },
+      "CSX": {
+        "fiscal_year": 2025,
+        "division": "E",
+        "found": 21,
+        "derived": [],
+        "of": 25,
+        "missing": [
+          "cost_of_revenue",
+          "gross_profit",
+          "rnd",
+          "sga"
+        ]
+      },
+      "CVNA": {
+        "fiscal_year": 2025,
+        "division": "G",
+        "found": 20,
+        "derived": [],
+        "of": 25,
+        "missing": [
+          "rnd",
+          "pretax_income",
+          "depreciation",
+          "dividends_paid",
+          "buybacks"
+        ]
+      },
+      "CVS": {
+        "fiscal_year": 2025,
+        "division": "G",
+        "found": 22,
+        "derived": [
+          "short_term_debt"
+        ],
+        "of": 25,
+        "missing": [
+          "gross_profit",
+          "rnd",
+          "sga"
+        ]
+      },
+      "CVX": {
+        "fiscal_year": 2025,
+        "division": "D",
+        "found": 23,
+        "derived": [],
+        "of": 25,
+        "missing": [
+          "gross_profit",
+          "operating_income"
+        ]
+      },
+      "DIS": {
+        "fiscal_year": 2026,
+        "division": "I",
+        "found": 22,
+        "derived": [
+          "total_liabilities"
+        ],
+        "of": 25,
+        "missing": [
+          "cost_of_revenue",
+          "gross_profit",
+          "rnd"
+        ]
+      },
+      "DUK": {
+        "fiscal_year": 2025,
+        "division": "E",
+        "found": 20,
+        "derived": [
+          "short_term_debt",
+          "total_liabilities"
+        ],
+        "of": 25,
+        "missing": [
+          "cost_of_revenue",
+          "gross_profit",
+          "rnd",
+          "sga",
+          "buybacks"
+        ]
+      },
+      "EQIX": {
+        "fiscal_year": 2025,
+        "division": "H",
+        "found": 21,
+        "derived": [
+          "sga"
+        ],
+        "of": 25,
+        "missing": [
+          "gross_profit",
+          "rnd",
+          "buybacks",
+          "long_term_debt"
+        ]
+      },
+      "GE": {
+        "fiscal_year": 2025,
+        "division": "D",
+        "found": 21,
+        "derived": [],
+        "of": 25,
+        "missing": [
+          "cost_of_revenue",
+          "gross_profit",
+          "operating_income",
+          "interest_expense"
+        ]
+      },
+      "GOOGL": {
+        "fiscal_year": 2025,
+        "division": "I",
+        "found": 23,
+        "derived": [
+          "sga",
+          "short_term_debt"
+        ],
+        "of": 25,
+        "missing": [
+          "gross_profit",
+          "depreciation"
+        ]
+      },
+      "GS": {
+        "fiscal_year": 2025,
+        "division": "H",
+        "found": 15,
+        "derived": [],
+        "of": 25,
+        "missing": [
+          "revenue",
+          "cost_of_revenue",
+          "gross_profit",
+          "rnd",
+          "sga",
+          "operating_income",
+          "current_assets",
+          "current_liabilities",
+          "long_term_debt",
+          "short_term_debt"
+        ]
+      },
+      "HCA": {
+        "fiscal_year": 2025,
+        "division": "I",
+        "found": 20,
+        "derived": [
+          "total_liabilities"
+        ],
+        "of": 25,
+        "missing": [
+          "cost_of_revenue",
+          "gross_profit",
+          "rnd",
+          "sga",
+          "operating_income"
+        ]
+      },
+      "HD": {
+        "fiscal_year": 2026,
+        "division": "G",
+        "found": 24,
+        "derived": [
+          "short_term_debt"
+        ],
+        "of": 25,
+        "missing": [
+          "rnd"
+        ]
+      },
+      "IBKR": {
+        "fiscal_year": 2025,
+        "division": "H",
+        "found": 15,
+        "derived": [],
+        "of": 25,
+        "missing": [
+          "cost_of_revenue",
+          "gross_profit",
+          "rnd",
+          "operating_income",
+          "interest_expense",
+          "capex",
+          "buybacks",
+          "current_assets",
+          "current_liabilities",
+          "long_term_debt"
+        ]
+      },
+      "IBM": {
+        "fiscal_year": 2025,
+        "division": "D",
+        "found": 22,
+        "derived": [
+          "short_term_debt"
+        ],
+        "of": 25,
+        "missing": [
+          "operating_income",
+          "depreciation",
+          "buybacks"
+        ]
+      },
+      "ICE": {
+        "fiscal_year": 2025,
+        "division": "H",
+        "found": 22,
+        "derived": [
+          "short_term_debt"
+        ],
+        "of": 25,
+        "missing": [
+          "cost_of_revenue",
+          "gross_profit",
+          "rnd"
+        ]
+      },
+      "INTC": {
+        "fiscal_year": 2025,
+        "division": "D",
+        "found": 23,
+        "derived": [
+          "total_liabilities"
+        ],
+        "of": 25,
+        "missing": [
+          "depreciation",
+          "buybacks"
+        ]
+      },
+      "JNJ": {
+        "fiscal_year": 2025,
+        "division": "D",
+        "found": 24,
+        "derived": [],
+        "of": 25,
+        "missing": [
+          "operating_income"
+        ]
+      },
+      "JPM": {
+        "fiscal_year": 2025,
+        "division": "H",
+        "found": 15,
+        "derived": [],
+        "of": 25,
+        "missing": [
+          "cost_of_revenue",
+          "gross_profit",
+          "rnd",
+          "sga",
+          "operating_income",
+          "interest_expense",
+          "capex",
+          "current_assets",
+          "current_liabilities",
+          "long_term_debt"
+        ]
+      },
+      "KO": {
+        "fiscal_year": 2025,
+        "division": "D",
+        "found": 24,
+        "derived": [
+          "short_term_debt",
+          "total_liabilities"
+        ],
+        "of": 25,
+        "missing": [
+          "rnd"
+        ]
+      },
+      "LLY": {
+        "fiscal_year": 2025,
+        "division": "D",
+        "found": 22,
+        "derived": [
+          "total_liabilities"
+        ],
+        "of": 25,
+        "missing": [
+          "gross_profit",
+          "operating_income",
+          "capex"
+        ]
+      },
+      "LOW": {
+        "fiscal_year": 2026,
+        "division": "G",
+        "found": 23,
+        "derived": [],
+        "of": 25,
+        "missing": [
+          "rnd",
+          "interest_expense"
+        ]
+      },
+      "MA": {
+        "fiscal_year": 2025,
+        "division": "I",
+        "found": 21,
+        "derived": [],
+        "of": 25,
+        "missing": [
+          "cost_of_revenue",
+          "gross_profit",
+          "rnd",
+          "sga"
+        ]
+      },
+      "MAR": {
+        "fiscal_year": 2025,
+        "division": "I",
+        "found": 20,
+        "derived": [
+          "total_liabilities"
+        ],
+        "of": 25,
+        "missing": [
+          "cost_of_revenue",
+          "gross_profit",
+          "rnd",
+          "sga",
+          "depreciation"
+        ]
+      },
+      "MCD": {
+        "fiscal_year": 2025,
+        "division": "G",
+        "found": 22,
+        "derived": [
+          "short_term_debt",
+          "total_liabilities"
+        ],
+        "of": 25,
+        "missing": [
+          "cost_of_revenue",
+          "gross_profit",
+          "rnd"
+        ]
+      },
+      "MCK": {
+        "fiscal_year": 2026,
+        "division": "F",
+        "found": 24,
+        "derived": [
+          "total_liabilities"
+        ],
+        "of": 25,
+        "missing": [
+          "rnd"
+        ]
+      },
+      "META": {
+        "fiscal_year": 2025,
+        "division": "I",
+        "found": 23,
+        "derived": [
+          "sga"
+        ],
+        "of": 25,
+        "missing": [
+          "gross_profit",
+          "short_term_debt"
+        ]
+      },
+      "MRK": {
+        "fiscal_year": 2025,
+        "division": "D",
+        "found": 22,
+        "derived": [
+          "total_liabilities"
+        ],
+        "of": 25,
+        "missing": [
+          "gross_profit",
+          "operating_income",
+          "depreciation"
+        ]
+      },
+      "MRSH": {
+        "fiscal_year": 2025,
+        "division": "H",
+        "found": 21,
+        "derived": [
+          "total_liabilities"
+        ],
+        "of": 25,
+        "missing": [
+          "cost_of_revenue",
+          "gross_profit",
+          "rnd",
+          "sga"
+        ]
+      },
+      "MS": {
+        "fiscal_year": 2025,
+        "division": "H",
+        "found": 13,
+        "derived": [],
+        "of": 25,
+        "missing": [
+          "revenue",
+          "cost_of_revenue",
+          "gross_profit",
+          "rnd",
+          "sga",
+          "operating_income",
+          "interest_expense",
+          "capex",
+          "buybacks",
+          "current_assets",
+          "current_liabilities",
+          "short_term_debt"
+        ]
+      },
+      "MSFT": {
+        "fiscal_year": 2026,
+        "division": "I",
+        "found": 24,
+        "derived": [
+          "sga"
+        ],
+        "of": 25,
+        "missing": [
+          "depreciation"
+        ]
+      },
+      "MU": {
+        "fiscal_year": 2026,
+        "division": "D",
+        "found": 25,
+        "derived": [],
+        "of": 25,
+        "missing": []
+      },
+      "NEE": {
+        "fiscal_year": 2025,
+        "division": "E",
+        "found": 18,
+        "derived": [
+          "short_term_debt"
+        ],
+        "of": 25,
+        "missing": [
+          "cost_of_revenue",
+          "gross_profit",
+          "rnd",
+          "sga",
+          "interest_expense",
+          "capex",
+          "buybacks"
+        ]
+      },
+      "NEM": {
+        "fiscal_year": 2025,
+        "division": "B",
+        "found": 21,
+        "derived": [],
+        "of": 25,
+        "missing": [
+          "gross_profit",
+          "sga",
+          "operating_income",
+          "interest_expense"
+        ]
+      },
+      "NET": {
+        "fiscal_year": 2025,
+        "division": "I",
+        "found": 22,
+        "derived": [
+          "sga"
+        ],
+        "of": 25,
+        "missing": [
+          "dividends_paid",
+          "long_term_debt",
+          "short_term_debt"
+        ]
+      },
+      "NFLX": {
+        "fiscal_year": 2025,
+        "division": "I",
+        "found": 23,
+        "derived": [
+          "sga"
+        ],
+        "of": 25,
+        "missing": [
+          "gross_profit",
+          "dividends_paid"
+        ]
+      },
+      "NVDA": {
+        "fiscal_year": 2026,
+        "division": "D",
+        "found": 25,
+        "derived": [],
+        "of": 25,
+        "missing": []
+      },
+      "ORCL": {
+        "fiscal_year": 2026,
+        "division": "I",
+        "found": 21,
+        "derived": [
+          "sga",
+          "total_liabilities"
+        ],
+        "of": 25,
+        "missing": [
+          "cost_of_revenue",
+          "gross_profit",
+          "depreciation",
+          "long_term_debt"
+        ]
+      },
+      "PANW": {
+        "fiscal_year": 2026,
+        "division": "D",
+        "found": 22,
+        "derived": [
+          "sga"
+        ],
+        "of": 25,
+        "missing": [
+          "dividends_paid",
+          "long_term_debt",
+          "short_term_debt"
+        ]
+      },
+      "PG": {
+        "fiscal_year": 2026,
+        "division": "D",
+        "found": 24,
+        "derived": [],
+        "of": 25,
+        "missing": [
+          "gross_profit"
+        ]
+      },
+      "PGR": {
+        "fiscal_year": 2025,
+        "division": "H",
+        "found": 15,
+        "derived": [],
+        "of": 25,
+        "missing": [
+          "cost_of_revenue",
+          "gross_profit",
+          "rnd",
+          "sga",
+          "operating_income",
+          "depreciation",
+          "buybacks",
+          "current_assets",
+          "current_liabilities",
+          "long_term_debt"
+        ]
+      },
+      "PLD": {
+        "fiscal_year": 2025,
+        "division": "H",
+        "found": 16,
+        "derived": [],
+        "of": 25,
+        "missing": [
+          "cost_of_revenue",
+          "gross_profit",
+          "rnd",
+          "sga",
+          "capex",
+          "buybacks",
+          "current_assets",
+          "current_liabilities",
+          "short_term_debt"
+        ]
+      },
+      "PLTR": {
+        "fiscal_year": 2025,
+        "division": "I",
+        "found": 21,
+        "derived": [
+          "sga"
+        ],
+        "of": 25,
+        "missing": [
+          "interest_expense",
+          "dividends_paid",
+          "long_term_debt",
+          "short_term_debt"
+        ]
+      },
+      "PM": {
+        "fiscal_year": 2025,
+        "division": "D",
+        "found": 23,
+        "derived": [
+          "short_term_debt"
+        ],
+        "of": 25,
+        "missing": [
+          "sga",
+          "buybacks"
+        ]
+      },
+      "PWR": {
+        "fiscal_year": 2025,
+        "division": "C",
+        "found": 23,
+        "derived": [],
+        "of": 25,
+        "missing": [
+          "rnd",
+          "depreciation"
+        ]
+      },
+      "RCL": {
+        "fiscal_year": 2025,
+        "division": "E",
+        "found": 23,
+        "derived": [],
+        "of": 25,
+        "missing": [
+          "gross_profit",
+          "rnd"
+        ]
+      },
+      "RTX": {
+        "fiscal_year": 2025,
+        "division": "D",
+        "found": 22,
+        "derived": [
+          "short_term_debt"
+        ],
+        "of": 25,
+        "missing": [
+          "cost_of_revenue",
+          "gross_profit",
+          "interest_expense"
+        ]
+      },
+      "SBUX": {
+        "fiscal_year": 2026,
+        "division": "G",
+        "found": 21,
+        "derived": [],
+        "of": 25,
+        "missing": [
+          "cost_of_revenue",
+          "gross_profit",
+          "rnd",
+          "sga"
+        ]
+      },
+      "SCCO": {
+        "fiscal_year": 2025,
+        "division": "B",
+        "found": 20,
+        "derived": [
+          "total_liabilities"
+        ],
+        "of": 25,
+        "missing": [
+          "gross_profit",
+          "rnd",
+          "interest_expense",
+          "buybacks",
+          "short_term_debt"
+        ]
+      },
+      "SCHW": {
+        "fiscal_year": 2025,
+        "division": "H",
+        "found": 16,
+        "derived": [
+          "short_term_debt"
+        ],
+        "of": 25,
+        "missing": [
+          "cost_of_revenue",
+          "gross_profit",
+          "rnd",
+          "sga",
+          "operating_income",
+          "interest_expense",
+          "depreciation",
+          "current_assets",
+          "current_liabilities"
+        ]
+      },
+      "SNOW": {
+        "fiscal_year": 2026,
+        "division": "I",
+        "found": 22,
+        "derived": [
+          "sga"
+        ],
+        "of": 25,
+        "missing": [
+          "dividends_paid",
+          "long_term_debt",
+          "short_term_debt"
+        ]
+      },
+      "SNPS": {
+        "fiscal_year": 2026,
+        "division": "I",
+        "found": 24,
+        "derived": [
+          "sga"
+        ],
+        "of": 25,
+        "missing": [
+          "dividends_paid"
+        ]
+      },
+      "SO": {
+        "fiscal_year": 2025,
+        "division": "E",
+        "found": 20,
+        "derived": [
+          "short_term_debt"
+        ],
+        "of": 25,
+        "missing": [
+          "cost_of_revenue",
+          "gross_profit",
+          "rnd",
+          "sga",
+          "buybacks"
+        ]
+      },
+      "SPG": {
+        "fiscal_year": 2025,
+        "division": "H",
+        "found": 16,
+        "derived": [],
+        "of": 25,
+        "missing": [
+          "cost_of_revenue",
+          "gross_profit",
+          "rnd",
+          "sga",
+          "pretax_income",
+          "dividends_paid",
+          "current_assets",
+          "current_liabilities",
+          "short_term_debt"
+        ]
+      },
+      "SPGI": {
+        "fiscal_year": 2025,
+        "division": "I",
+        "found": 23,
+        "derived": [],
+        "of": 25,
+        "missing": [
+          "gross_profit",
+          "rnd"
+        ]
+      },
+      "T": {
+        "fiscal_year": 2025,
+        "division": "E",
+        "found": 22,
+        "derived": [
+          "total_liabilities"
+        ],
+        "of": 25,
+        "missing": [
+          "cost_of_revenue",
+          "gross_profit",
+          "rnd"
+        ]
+      },
+      "TJX": {
+        "fiscal_year": 2026,
+        "division": "G",
+        "found": 22,
+        "derived": [
+          "total_liabilities"
+        ],
+        "of": 25,
+        "missing": [
+          "gross_profit",
+          "rnd",
+          "operating_income"
+        ]
+      },
+      "TMO": {
+        "fiscal_year": 2025,
+        "division": "D",
+        "found": 22,
+        "derived": [
+          "total_liabilities"
+        ],
+        "of": 25,
+        "missing": [
+          "cost_of_revenue",
+          "gross_profit",
+          "depreciation"
+        ]
+      },
+      "TMUS": {
+        "fiscal_year": 2025,
+        "division": "E",
+        "found": 21,
+        "derived": [
+          "total_liabilities"
+        ],
+        "of": 25,
+        "missing": [
+          "cost_of_revenue",
+          "gross_profit",
+          "rnd",
+          "interest_expense"
+        ]
+      },
+      "TSLA": {
+        "fiscal_year": 2025,
+        "division": "D",
+        "found": 22,
+        "derived": [],
+        "of": 25,
+        "missing": [
+          "depreciation",
+          "dividends_paid",
+          "buybacks"
+        ]
+      },
+      "TXN": {
+        "fiscal_year": 2025,
+        "division": "D",
+        "found": 24,
+        "derived": [
+          "short_term_debt"
+        ],
+        "of": 25,
+        "missing": [
+          "depreciation"
+        ]
+      },
+      "UBER": {
+        "fiscal_year": 2025,
+        "division": "I",
+        "found": 23,
+        "derived": [
+          "sga",
+          "short_term_debt"
+        ],
+        "of": 25,
+        "missing": [
+          "gross_profit",
+          "dividends_paid"
+        ]
+      },
+      "UNH": {
+        "fiscal_year": 2025,
+        "division": "H",
+        "found": 23,
+        "derived": [],
+        "of": 25,
+        "missing": [
+          "gross_profit",
+          "rnd"
+        ]
+      },
+      "UNP": {
+        "fiscal_year": 2025,
+        "division": "E",
+        "found": 20,
+        "derived": [
+          "short_term_debt"
+        ],
+        "of": 25,
+        "missing": [
+          "cost_of_revenue",
+          "gross_profit",
+          "rnd",
+          "sga",
+          "depreciation"
+        ]
+      },
+      "UPS": {
+        "fiscal_year": 2025,
+        "division": "E",
+        "found": 21,
+        "derived": [
+          "total_liabilities"
+        ],
+        "of": 25,
+        "missing": [
+          "cost_of_revenue",
+          "gross_profit",
+          "rnd",
+          "sga"
+        ]
+      },
+      "V": {
+        "fiscal_year": 2026,
+        "division": "I",
+        "found": 19,
+        "derived": [],
+        "of": 25,
+        "missing": [
+          "cost_of_revenue",
+          "gross_profit",
+          "rnd",
+          "sga",
+          "eps_diluted",
+          "shares_diluted"
+        ]
+      },
+      "VZ": {
+        "fiscal_year": 2025,
+        "division": "E",
+        "found": 20,
+        "derived": [
+          "total_liabilities"
+        ],
+        "of": 25,
+        "missing": [
+          "cost_of_revenue",
+          "gross_profit",
+          "rnd",
+          "capex",
+          "buybacks"
+        ]
+      },
+      "WELL": {
+        "fiscal_year": 2025,
+        "division": "H",
+        "found": 15,
+        "derived": [],
+        "of": 25,
+        "missing": [
+          "gross_profit",
+          "rnd",
+          "operating_income",
+          "interest_expense",
+          "pretax_income",
+          "capex",
+          "buybacks",
+          "current_assets",
+          "current_liabilities",
+          "short_term_debt"
+        ]
+      },
+      "WFC": {
+        "fiscal_year": 2025,
+        "division": "H",
+        "found": 15,
+        "derived": [],
+        "of": 25,
+        "missing": [
+          "revenue",
+          "cost_of_revenue",
+          "gross_profit",
+          "rnd",
+          "sga",
+          "operating_income",
+          "interest_expense",
+          "capex",
+          "current_assets",
+          "current_liabilities"
+        ]
+      },
+      "WM": {
+        "fiscal_year": 2025,
+        "division": "E",
+        "found": 21,
+        "derived": [],
+        "of": 25,
+        "missing": [
+          "gross_profit",
+          "rnd",
+          "interest_expense",
+          "buybacks"
+        ]
+      },
+      "WMB": {
+        "fiscal_year": 2025,
+        "division": "E",
+        "found": 21,
+        "derived": [
+          "short_term_debt",
+          "total_liabilities"
+        ],
+        "of": 25,
+        "missing": [
+          "cost_of_revenue",
+          "gross_profit",
+          "rnd",
+          "sga"
+        ]
+      },
+      "WMT": {
+        "fiscal_year": 2026,
+        "division": "G",
+        "found": 23,
+        "derived": [
+          "short_term_debt",
+          "total_liabilities"
+        ],
+        "of": 25,
+        "missing": [
+          "gross_profit",
+          "rnd"
         ]
       }
     }
   },
+  "derivation_check": {
+    "sga": {
+      "company_years": 4,
+      "companies": 1,
+      "within_1pct": 4,
+      "within_half_million": 4,
+      "share_within_1pct": 1.0,
+      "largest_gaps": []
+    },
+    "total_liabilities": {
+      "company_years": 704,
+      "companies": 74,
+      "within_1pct": 693,
+      "within_half_million": 639,
+      "share_within_1pct": 0.984375,
+      "largest_gaps": [
+        {
+          "ticker": "PLTR",
+          "fiscal_year": 2019,
+          "reported": 1447436000.0,
+          "derived": 3574667000.0
+        },
+        {
+          "ticker": "UBER",
+          "fiscal_year": 2018,
+          "reported": 17196000000.0,
+          "derived": 31373000000.0
+        },
+        {
+          "ticker": "ADP",
+          "fiscal_year": 2018,
+          "reported": 34113200000.0,
+          "derived": 39528900000.0
+        },
+        {
+          "ticker": "ADP",
+          "fiscal_year": 2019,
+          "reported": 36487800000.0,
+          "derived": 42145000000.0
+        },
+        {
+          "ticker": "MSFT",
+          "fiscal_year": 2016,
+          "reported": 121471000000.0,
+          "derived": 110378000000.0
+        }
+      ]
+    },
+    "short_term_debt": {
+      "company_years": 85,
+      "companies": 14,
+      "within_1pct": 53,
+      "within_half_million": 45,
+      "share_within_1pct": 0.6235294117647059,
+      "largest_gaps": [
+        {
+          "ticker": "MRSH",
+          "fiscal_year": 2018,
+          "reported": 314000000.0,
+          "derived": 628000000.0
+        },
+        {
+          "ticker": "MRSH",
+          "fiscal_year": 2019,
+          "reported": 1215000000.0,
+          "derived": 2430000000.0
+        },
+        {
+          "ticker": "MRSH",
+          "fiscal_year": 2020,
+          "reported": 517000000.0,
+          "derived": 1034000000.0
+        },
+        {
+          "ticker": "MRSH",
+          "fiscal_year": 2021,
+          "reported": 17000000.0,
+          "derived": 34000000.0
+        },
+        {
+          "ticker": "MRSH",
+          "fiscal_year": 2022,
+          "reported": 268000000.0,
+          "derived": 536000000.0
+        }
+      ]
+    }
+  },
+  "sec_fetch": {
+    "companies": 100,
+    "documents": 201,
+    "max_requests_in_any_second": 8,
+    "network_requests": 190,
+    "seconds": 26.2
+  },
   "speed": {
     "warehouse_build": {
-      "p50_ms": 241.76,
-      "p95_ms": 249.15,
+      "p50_ms": 1021.32,
+      "p95_ms": 1028.0,
       "n": 5
     },
     "company_view_queries": {
-      "p50_ms": 6.11,
-      "p95_ms": 7.01,
-      "n": 40
+      "p50_ms": 6.4,
+      "p95_ms": 7.33,
+      "n": 100
     }
   }
 }
