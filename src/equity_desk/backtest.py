@@ -1,0 +1,343 @@
+"""Backtest the default DCF on past 10-K filings against the price two years later.
+
+For every company with stored daily prices and every fiscal year:
+
+1. The filing date is the day the 10-K for that fiscal year was filed: the
+   earliest filing date of any annual-report fact for a period that ends on
+   that fiscal year end.
+2. Only what was public on that day is used. Every XBRL fact filed later is
+   removed before normalising, so a figure restated in a later 10-K enters
+   with the value first reported, and later fiscal years do not exist yet.
+   The 10-year Treasury yield is the last one published on or before the
+   filing date, and the share count is the latest cover-page count filed on
+   or before it (the one on the 10-K itself).
+3. The DCF runs with every default assumption from valuation.py, exactly as
+   the Company view would have shown it on the filing date. A case whose
+   defaults or base figures are incomplete is skipped, with the reason.
+4. The later price is the last stored close on or before the date two years
+   after filing. A case is kept only if such a close exists within a week of
+   that date. Stored closes are adjusted for every later split, so the share
+   count is multiplied by each split ratio after its cover-page date.
+
+For each case the backtest reports:
+
+  gap = DCF value per share / later price - 1      (negative: DCF below price)
+
+and the market-implied terminal growth: the terminal growth rate that, at the
+same discount rate and the same five forecast years, makes the DCF equal to
+the later price. Because only the terminal value depends on terminal growth,
+it has a closed form. The equity value the price implies is
+price x shares, so the terminal value the price needs is
+
+  TV* = (price x shares + debt - cash - PV of years 1-5) x (1 + r)^5
+
+and TV* = FCF_5 x (1 + g) / (r - g) solves to
+
+  g* = (TV* x r - FCF_5) / (TV* + FCF_5)
+
+When TV* <= 0 (the price is below the five forecast years plus net cash) or
+FCF_5 <= 0, no terminal growth gives the price and g* is None. The case is
+"inside the grid" when g* lies within the terminal growth columns of the
+sensitivity grid (base terminal growth -1 to +1 point), i.e. when moving
+terminal growth inside the grid alone could reach the later price.
+
+Run:  python -m equity_desk.backtest
+"""
+
+from __future__ import annotations
+
+import json
+import statistics
+from dataclasses import dataclass
+from datetime import date, timedelta
+from pathlib import Path
+
+from . import config
+from . import valuation as val
+from .fetch import ANNUAL_FORMS
+from .prices import load_splits
+from .xbrl_normalise import normalise
+
+HORIZON_YEARS = 2
+# Lines the default DCF reads; used to list inputs whose first-reported value
+# differs from the value in the latest filings.
+DCF_LINES = ("revenue", "operating_income", "income_tax", "pretax_income", "capex",
+             "depreciation", "operating_cash_flow", "long_term_debt", "short_term_debt", "cash")
+MAX_PRICE_STALENESS_DAYS = 7   # the later close must be within a week of the target date
+
+
+def known_on(company_facts: dict, as_of: str) -> dict:
+    """A copy of the company facts with every fact filed after `as_of` removed."""
+    out = {**company_facts, "facts": {}}
+    for taxonomy, tags in company_facts.get("facts", {}).items():
+        kept = {}
+        for tag, body in tags.items():
+            units = {u: [r for r in rows if r.get("filed", "") <= as_of]
+                     for u, rows in body.get("units", {}).items()}
+            units = {u: rows for u, rows in units.items() if rows}
+            if units:
+                kept[tag] = {**body, "units": units}
+        out["facts"][taxonomy] = kept
+    return out
+
+
+def filing_dates(company_facts: dict) -> dict[int, tuple[str, str]]:
+    """{fiscal year: (filing date, accession)} of the first annual report that
+    covers each fiscal year, read from the full-year facts in the full history."""
+    first: dict[int, tuple[str, str]] = {}
+    for f in normalise(company_facts, "").history:
+        if f.form not in ANNUAL_FORMS:
+            continue
+        cur = first.get(f.fiscal_year)
+        if cur is None or (f.filed, f.accession) < cur:
+            first[f.fiscal_year] = (f.filed, f.accession)
+    return dict(sorted(first.items()))
+
+
+def wide_rows(company_facts: dict, ticker: str) -> list[dict]:
+    """Rows shaped like mart.fundamentals_wide plus revenue_growth and
+    revenue_cagr_3y, oldest first, computed with the same rules as ratios.sql."""
+    n = normalise(company_facts, ticker)
+    by_year: dict[int, dict] = {}
+    for f in n.chosen:
+        by_year.setdefault(f.fiscal_year, {"ticker": ticker, "fiscal_year": f.fiscal_year})[f.concept] = f.value
+    years = sorted(by_year)
+    rows = []
+    for i, y in enumerate(years):
+        r = by_year[y]
+        rev = r.get("revenue")
+        prev = by_year.get(y - 1) if i >= 1 and years[i - 1] == y - 1 else None
+        prev3 = by_year.get(y - 3) if i >= 3 and years[i - 3] == y - 3 else None
+        r["revenue_growth"] = (rev / prev["revenue"] - 1
+                               if prev and rev is not None and prev.get("revenue") else None)
+        p3 = prev3.get("revenue") if prev3 else None
+        r["revenue_cagr_3y"] = ((rev / p3) ** (1 / 3) - 1
+                                if p3 is not None and p3 > 0 and rev is not None and rev > 0 else None)
+        rows.append(r)
+    return rows
+
+
+def shares_on(company_facts: dict, as_of: str) -> tuple[float, str] | None:
+    """Latest cover-page share count filed on or before `as_of`, with its date."""
+    rows = (company_facts.get("facts", {}).get("dei", {})
+            .get("EntityCommonStockSharesOutstanding", {}).get("units", {}).get("shares", []))
+    rows = [r for r in rows if r.get("filed", "") <= as_of]
+    if not rows:
+        return None
+    r = max(rows, key=lambda r: (r["filed"], r["end"]))
+    return float(r["val"]), r["end"]
+
+
+def split_factor(splits: list[dict], after: str) -> float:
+    """Product of the split ratios dated after `after` (a 3-for-1 split gives 3)."""
+    f = 1.0
+    for s in splits:
+        if s["date"] > after:
+            f *= s["numerator"] / s["denominator"]
+    return f
+
+
+def two_years_later(d: str) -> date:
+    x = date.fromisoformat(d)
+    try:
+        return x.replace(year=x.year + HORIZON_YEARS)
+    except ValueError:          # 29 February
+        return x.replace(year=x.year + HORIZON_YEARS, day=28)
+
+
+def implied_terminal_growth(result: val.DCFResult, base: val.Base, price: float) -> float | None:
+    """Terminal growth at the same discount rate that makes the value per share
+    equal `price` (closed form, see the module docstring); None if none does."""
+    r = result.discount_rate
+    fcf5 = result.years[-1].fcf
+    tv_needed = (price * base.shares + base.total_debt - base.cash - result.pv_fcf) \
+        / result.years[-1].discount_factor
+    if fcf5 <= 0 or tv_needed <= 0:
+        return None
+    return (tv_needed * r - fcf5) / (tv_needed + fcf5)
+
+
+@dataclass
+class Case:
+    ticker: str
+    fiscal_year: int
+    filed: str
+    accession: str
+    risk_free: float
+    risk_free_date: str
+    shares: float              # split-adjusted to the stored price basis
+    split_factor: float
+    dcf_per_share: float
+    later_date: str
+    later_price: float
+    gap: float
+    implied_terminal_growth: float | None
+    grid_growth_low: float
+    grid_growth_high: float
+    inside_grid: bool
+    price_in_grid_values: bool   # later price between the lowest and highest of the 25 grid cells
+    terminal_share: float
+    assumptions: dict
+    restated: list[str]          # "FY2021 revenue": first-reported input that differs today
+
+
+def _yield_on(yields: list[tuple[str, float]], d: str) -> tuple[float, str] | None:
+    got = [(day, y) for day, y in yields if day <= d]
+    return (got[-1][1] / 100, got[-1][0]) if got else None
+
+
+def _price_on_or_before(closes: list[tuple[str, float]], d: date) -> tuple[float, str] | None:
+    got = [(day, c) for day, c in closes if day <= d.isoformat()]
+    if not got or (d - date.fromisoformat(got[-1][0])).days > MAX_PRICE_STALENESS_DAYS:
+        return None
+    return got[-1][1], got[-1][0]
+
+
+def run_company(company_facts: dict, ticker: str, closes: list[tuple[str, float]],
+                yields: list[tuple[str, float]], splits: list[dict]) -> tuple[list[Case], list[dict]]:
+    """Every backtest case for one company, and the skipped fiscal years with reasons.
+    closes and yields are (ISO date, value) pairs in date order."""
+    cases, skipped = [], []
+    today = {r["fiscal_year"]: r for r in wide_rows(company_facts, ticker)}
+    for fy, (filed, accn) in filing_dates(company_facts).items():
+        later = _price_on_or_before(closes, two_years_later(filed))
+        if later is None:
+            # Not a case: no stored price two years after this filing.
+            continue
+        known = known_on(company_facts, filed)
+        rows = [r for r in wide_rows(known, ticker) if r["fiscal_year"] <= fy]
+        why = []
+        if not rows or rows[-1]["fiscal_year"] != fy:
+            why.append(f"FY{fy} not in the facts filed by {filed}")
+        defaults = val.defaults_from_filings(rows)
+        why += [f"{k}: {d.how}" for k, d in defaults.items() if d.value is None]
+        last = rows[-1] if rows else {}
+        needed = ("revenue", "long_term_debt", "short_term_debt", "cash")
+        why += [f"{k} not available for FY{fy}" for k in needed if last.get(k) is None]
+        sh = shares_on(company_facts, filed)
+        rf = _yield_on(yields, filed)
+        if sh is None:
+            why.append(f"no cover-page share count filed by {filed}")
+        if rf is None:
+            why.append(f"no stored 10-year Treasury yield on or before {filed}")
+        if why:
+            skipped.append({"ticker": ticker, "fiscal_year": fy, "filed": filed, "reasons": why})
+            continue
+        factor = split_factor(splits, sh[1])
+        base = val.Base(last["revenue"], last["long_term_debt"] + last["short_term_debt"],
+                        last["cash"], sh[0] * factor)
+        a = val.Assumptions(risk_free=rf[0], **{s.key: defaults[s.key].value for s in val.SPECS})
+        res = val.dcf(base, a)
+        grid = val.sensitivity(base, a)
+        cells = [v for row in grid.values for v in row if v is not None]
+        g_star = implied_terminal_growth(res, base, later[0])
+        lo, hi = min(grid.growths), max(grid.growths)
+        restated = [f"FY{r['fiscal_year']} {k}" for r in rows if r["fiscal_year"] > fy - val.HISTORY_YEARS
+                    for k in DCF_LINES if r.get(k) != today.get(r["fiscal_year"], {}).get(k)]
+        cases.append(Case(
+            ticker=ticker, fiscal_year=fy, filed=filed, accession=accn,
+            risk_free=rf[0], risk_free_date=rf[1], shares=base.shares, split_factor=factor,
+            dcf_per_share=res.per_share, later_date=later[1], later_price=later[0],
+            gap=res.per_share / later[0] - 1, implied_terminal_growth=g_star,
+            grid_growth_low=lo, grid_growth_high=hi,
+            inside_grid=g_star is not None and lo - 1e-12 <= g_star <= hi + 1e-12,
+            price_in_grid_values=min(cells) <= later[0] <= max(cells),
+            terminal_share=res.terminal_share,
+            assumptions={s.key: defaults[s.key].value for s in val.SPECS}, restated=restated))
+    return cases, skipped
+
+
+def _by_filing_year(cases: list[Case]) -> dict[str, dict]:
+    """Cases grouped by the calendar year of the filing date, with the 10-year
+    yield range of that year's filings."""
+    out = {}
+    for y in sorted({c.filed[:4] for c in cases}):
+        cs = [c for c in cases if c.filed[:4] == y]
+        out[y] = {"cases": len(cs),
+                  "median_abs_gap": statistics.median(abs(c.gap) for c in cs),
+                  "inside_grid": sum(c.inside_grid for c in cs),
+                  "risk_free_low": min(c.risk_free for c in cs),
+                  "risk_free_high": max(c.risk_free for c in cs)}
+    return out
+
+
+def summarise(cases: list[Case], skipped: list[dict]) -> dict:
+    n = len(cases)
+    abs_gaps = [abs(c.gap) for c in cases]
+    implied = [c.implied_terminal_growth for c in cases if c.implied_terminal_growth is not None]
+    return {
+        "horizon_years": HORIZON_YEARS,
+        "cases": n,
+        "companies": sorted({c.ticker for c in cases}),
+        "skipped": len(skipped),
+        "median_abs_gap": statistics.median(abs_gaps) if n else None,
+        "median_gap": statistics.median(c.gap for c in cases) if n else None,
+        "dcf_below_later_price": sum(c.gap < 0 for c in cases),
+        "inside_grid": sum(c.inside_grid for c in cases),
+        "share_inside_grid": sum(c.inside_grid for c in cases) / n if n else None,
+        "price_in_grid_values": sum(c.price_in_grid_values for c in cases),
+        "no_implied_growth": n - len(implied),
+        "median_implied_terminal_growth": statistics.median(implied) if implied else None,
+        "cases_with_restated_inputs": sum(bool(c.restated) for c in cases),
+        "by_filing_year": _by_filing_year(cases),
+        "case_list": [c.__dict__ for c in cases],
+        "skipped_list": skipped,
+    }
+
+
+def run(con, extract_dir: Path = config.EXTRACT_DIR) -> dict:
+    """Backtest every company with stored stock prices, reading prices and yields
+    from the warehouse and the facts from the extract."""
+    yields = [(str(d), y) for d, y in con.execute(
+        "SELECT date, yield_pct FROM raw.treasury_yields WHERE tenor = '10 Yr' ORDER BY date").fetchall()]
+    tickers = [t for (t,) in con.execute(
+        "SELECT DISTINCT symbol FROM raw.prices WHERE asset_class = 'stock' ORDER BY 1").fetchall()]
+    cases, skipped = [], []
+    for t in tickers:
+        closes = [(str(d), c) for d, c in con.execute(
+            "SELECT date, close FROM raw.prices WHERE symbol = ? ORDER BY date", [t]).fetchall()]
+        facts = json.loads((extract_dir / "sec" / f"companyfacts_{t}.json").read_text())
+        c, s = run_company(facts, t, closes, yields, load_splits(t, extract_dir))
+        cases += c
+        skipped += s
+    return summarise(cases, skipped)
+
+
+def report(b: dict) -> str:
+    lines = [f"Valuation backtest, default DCF on each 10-K against the close {b['horizon_years']} "
+             f"years after filing: {b['cases']} cases ({', '.join(b['companies'])}), "
+             f"{b['skipped']} skipped"]
+    if b["cases"]:
+        lines += [
+            f"  median absolute gap {b['median_abs_gap']:.1%} (median gap {b['median_gap']:+.1%}); "
+            f"DCF below the later price in {b['dcf_below_later_price']} of {b['cases']}",
+            f"  market-implied terminal growth inside the grid: {b['inside_grid']} of {b['cases']} "
+            f"({b['share_inside_grid']:.0%}); no terminal growth reaches the price in "
+            f"{b['no_implied_growth']}; later price within the grid's values in "
+            f"{b['price_in_grid_values']} of {b['cases']}",
+            f"  cases using a first-reported figure that a later 10-K changed: "
+            f"{b['cases_with_restated_inputs']} of {b['cases']}",
+        ]
+        for y, v in b["by_filing_year"].items():
+            lines.append(f"  filed in {y}: {v['cases']} cases, 10-year yield {v['risk_free_low']:.2%} to "
+                         f"{v['risk_free_high']:.2%}, median absolute gap {v['median_abs_gap']:.1%}, "
+                         f"inside the grid {v['inside_grid']}")
+    for c in b["case_list"]:
+        g = c["implied_terminal_growth"]
+        lines.append(f"  {c['ticker']} FY{c['fiscal_year']} filed {c['filed']}: DCF "
+                     f"${c['dcf_per_share']:,.2f} vs ${c['later_price']:,.2f} on {c['later_date']} "
+                     f"({c['gap']:+.1%}), implied terminal growth "
+                     f"{'none' if g is None else f'{g:.2%}'}")
+    for s in b["skipped_list"]:
+        lines.append(f"  skipped {s['ticker']} FY{s['fiscal_year']}: {s['reasons'][0]}")
+    return "\n".join(lines)
+
+
+def main() -> None:
+    from .warehouse import build
+    con = build(":memory:", config.EXTRACT_DIR, today=date(2026, 12, 22))
+    print(report(run(con)))
+
+
+if __name__ == "__main__":
+    main()

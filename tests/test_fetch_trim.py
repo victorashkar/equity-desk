@@ -80,3 +80,40 @@ def test_binance_rows_parse_strings():
     assert binance_rows(raw, now_ms=1704200000000) == [{"date": "2024-01-01", "open": 42283.58, "high": 44184.10,
                                   "low": 42180.77, "close": 44179.55, "adj_close": 44179.55,
                                   "volume": 27174.29}]
+
+
+def test_fetch_treasury_updates_only_treasury_entries_of_the_manifest(tmp_path):
+    """A made-up two-line yield curve is written as published and its manifest
+    entry added, while an existing SEC entry stays exactly as it was."""
+    import json
+
+    from equity_desk.fetch import TREASURY, fetch_treasury
+    from equity_desk.ingest import PoliteClient
+
+    class Resp:
+        status_code = 200
+        content = b"Date,10 Yr\r\n10/28/2022,4.01\r\n"
+
+    class Session:
+        def __init__(self):
+            self.urls = []
+
+        def get(self, url, headers, timeout):
+            self.urls.append(url)
+            return Resp()
+
+    extract = tmp_path / "extract"
+    extract.mkdir()
+    sec_entry = {"file": "sec/companyfacts_AAPL.json", "url": "u", "retrieved_at": "t", "licence": "l"}
+    (extract / "manifest.json").write_text(json.dumps({"generated_at": "g", "files": [sec_entry]}))
+    session = Session()
+    client = PoliteClient(tmp_path / "raw", "test", session=session, sleep=lambda s: None)
+    m = fetch_treasury((2022,), extract_dir=extract, client=client)
+
+    assert session.urls == [TREASURY.format(year=2022)]
+    assert (extract / "treasury" / "yield_curve_2022.csv").read_text().splitlines() == [
+        "Date,10 Yr", "10/28/2022,4.01"]
+    files = {f["file"]: f for f in m["files"]}
+    assert files["sec/companyfacts_AAPL.json"] == sec_entry
+    assert files["treasury/yield_curve_2022.csv"]["url"] == TREASURY.format(year=2022)
+    assert m["generated_at"] == "g"

@@ -160,11 +160,52 @@ def _write_json(path: Path, obj) -> None:
 
 
 # -- main ----------------------------------------------------------------
+# 2019 onwards: the valuation backtest needs the 10-year yield on the filing
+# date of every 10-K whose price two years later is stored (prices start late 2021).
+TREASURY_YEARS = tuple(range(2019, 2027))
+
+
+def _other_client(raw_dir: Path) -> PoliteClient:
+    return PoliteClient(raw_dir / "other", "Mozilla/5.0 (equity-desk research script)",
+                        max_per_second=2)
+
+
+def _fetch_treasury_year(client: PoliteClient, year: int, extract_dir: Path,
+                         use_cache: bool) -> tuple[Path, str, str]:
+    url = TREASURY.format(year=year)
+    got = client.get(url, use_cache)
+    p = extract_dir / "treasury" / f"yield_curve_{year}.csv"
+    p.parent.mkdir(parents=True, exist_ok=True)
+    # Normalise line endings; keep every column as published.
+    rows = list(csv.reader(io.StringIO(got.text())))
+    with p.open("w", newline="") as fh:
+        csv.writer(fh).writerows(rows)
+    return p, url, got.retrieved_at
+
+
+def fetch_treasury(years: tuple[int, ...] = TREASURY_YEARS, extract_dir: Path = config.EXTRACT_DIR,
+                   raw_dir: Path = config.RAW_DIR, refresh: bool = False,
+                   client: PoliteClient | None = None) -> dict:
+    """Fetch only the Treasury yield curve CSVs for `years` and update their
+    entries in the existing manifest; the SEC and price files are not touched."""
+    client = client or _other_client(raw_dir)
+    path = extract_dir / "manifest.json"
+    m = json.loads(path.read_text()) if path.exists() else {"files": []}
+    files = {f["file"]: f for f in m["files"]}
+    for year in years:
+        p, url, retrieved_at = _fetch_treasury_year(client, year, extract_dir, not refresh)
+        name = str(p.relative_to(extract_dir))
+        files[name] = {"file": name, "url": url, "retrieved_at": retrieved_at,
+                       "licence": LICENCES["treasury"]}
+    m["files"] = sorted(files.values(), key=lambda f: f["file"])
+    _write_json(path, m)
+    return m
+
+
 def fetch_all(extract_dir: Path = config.EXTRACT_DIR, raw_dir: Path = config.RAW_DIR,
-              treasury_years: tuple[int, ...] = (2025, 2026), refresh: bool = False) -> dict:
+              treasury_years: tuple[int, ...] = TREASURY_YEARS, refresh: bool = False) -> dict:
     sec = PoliteClient(raw_dir / "sec", config.SEC_USER_AGENT, max_per_second=8)
-    other = PoliteClient(raw_dir / "other", "Mozilla/5.0 (equity-desk research script)",
-                         max_per_second=2)
+    other = _other_client(raw_dir)
     use_cache = not refresh
     manifest: list[dict] = []
 
@@ -201,15 +242,8 @@ def fetch_all(extract_dir: Path = config.EXTRACT_DIR, raw_dir: Path = config.RAW
     }
 
     for year in treasury_years:
-        url = TREASURY.format(year=year)
-        got = other.get(url, use_cache)
-        p = extract_dir / "treasury" / f"yield_curve_{year}.csv"
-        p.parent.mkdir(parents=True, exist_ok=True)
-        # Normalise line endings; keep every column as published.
-        rows = list(csv.reader(io.StringIO(got.text())))
-        with p.open("w", newline="") as fh:
-            csv.writer(fh).writerows(rows)
-        record(p, url, got.retrieved_at, "treasury")
+        p, url, retrieved_at = _fetch_treasury_year(other, year, extract_dir, use_cache)
+        record(p, url, retrieved_at, "treasury")
 
     for symbol in config.PRICE_STOCKS + config.ETFS:
         url = YAHOO.format(symbol=symbol)
@@ -241,7 +275,13 @@ def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--refresh", action="store_true",
                     help="ignore the raw cache and download everything again")
+    ap.add_argument("--treasury-only", action="store_true",
+                    help="fetch only the Treasury yield curves and update their manifest entries")
     args = ap.parse_args(argv)
+    if args.treasury_only:
+        m = fetch_treasury(refresh=args.refresh)
+        print(f"wrote {len(TREASURY_YEARS)} Treasury yield curve files to {config.EXTRACT_DIR / 'treasury'}")
+        return
     m = fetch_all(refresh=args.refresh)
     print(f"wrote {len(m['files'])} extract files to {config.EXTRACT_DIR}")
     stats = json.loads((config.EXTRACT_DIR / "fetch_stats.json").read_text())["sec"]

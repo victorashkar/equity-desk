@@ -82,6 +82,14 @@ tag, ratio formula, and the screen that shows it.
    move recomputes the card, a 5 by 5 grid of discount rate against terminal
    growth (centre = base case), and a cross-check that applies the median
    P/E and EV/EBIT of priced peers to the company's own earnings.
+8. **Backtest** (`backtest.py`, `python -m equity_desk.backtest`): for each
+   past 10-K of a company with stored prices, remove every fact filed after
+   the filing date, take the 10-year yield of that day and the share count
+   on the 10-K's cover page, run the DCF with every default, and compare the
+   value with the close two years later. The market-implied terminal growth
+   is the terminal growth at which the DCF equals that later price (a closed
+   form, since only the terminal value depends on it); a case is inside the
+   grid when it lies within the grid's terminal growth columns.
 
 ## Architecture
 
@@ -106,6 +114,9 @@ flowchart LR
     DB --> APP[Dash app<br/>Screener, Company view,<br/>chart indicators, DCF card]
     DB --> VAL[valuation<br/>DCF, sensitivity grid,<br/>peer multiples]
     VAL --> APP
+    VAL --> BT[backtest<br/>DCF as of each filing date<br/>vs price two years later]
+    EXT --> BT
+    BT --> BENCH
     DB --> BENCH[bench<br/>reconciliation, coverage, latency]
 ```
 
@@ -124,6 +135,7 @@ flowchart LR
 | `queries.py` | Read-only queries and number formatting for the app |
 | `screener.py` | Latest-year metrics for every company, range filters that keep missing values unless asked, sorting with missing values last |
 | `valuation.py` | DCF with filing-derived default assumptions, discount rate by terminal growth grid, peer-multiples cross-check |
+| `backtest.py` | DCF on past 10-Ks with only the facts, yield and share count public on the filing date, against the price two years later |
 | `app.py` | Dash Screener tab and Company view, price chart with indicator panels and toggles, DCF card with sliders |
 | `refresh.py` | Fetch then build in one command, with an offline dry run |
 | `bench.py` | Measurement program |
@@ -143,11 +155,13 @@ concepts of every company: [results/coverage.md](results/coverage.md).
 | Derived total liabilities against the reported figure, where a company reports both | within 1% in 693 of 704 company-years (74 companies) |
 | Derived short-term debt against reported total current debt, where both exist | within 1% in 53 of 85 company-years (14 companies) |
 | dbt schema tests on the committed extract (`dbt build`) | 64 of 65 nodes pass, 0 errors; 1 warn-only review list of 6 net margins above 1 (below) |
-| Warehouse build from the extract | median 1,028 ms (5 runs) |
-| All queries behind one Company view | median 6.3 ms, p95 7.1 ms (100 runs, one per company) |
-| One screener refresh on all 100 companies (query, filter, sort, format) | median 3.4 ms, p95 3.7 ms (200 runs over 5 screens, with and without dropping missing values) |
+| Warehouse build from the extract | median 1,040 ms (5 runs) |
+| All queries behind one Company view | median 6.9 ms, p95 8.1 ms (100 runs, one per company) |
+| One screener refresh on all 100 companies (query, filter, sort, format) | median 3.5 ms, p95 3.8 ms (200 runs over 5 screens, with and without dropping missing values) |
 | DCF with every default assumption and starting figure taken from the filings | 50 of 100 companies (4 of them financial); grid centre equals the base case in 50 of 50 |
 | One DCF slider move (DCF, sensitivity grid, peer check) | median 1.5 ms, p95 1.7 ms (200 moves over the 50 companies) |
+| Valuation backtest: default DCF on each past 10-K, using only what was public on the filing date, against the close two years later | 20 cases (Apple, Coca-Cola, Microsoft, Walmart; 10-Ks filed 2020 to 2024); median absolute gap 42.2%; DCF below the later price in 17 of 20 |
+| Market-implied terminal growth inside the sensitivity grid (1.5% to 3.5%) | 6 of 20 cases (30%); the later price lies within the grid's 25 values in 9 of 20 |
 
 Coverage by SIC division:
 
@@ -229,6 +243,68 @@ a cover-page share count (15), long-term debt (14), or revenue or its growth
 has a closed form (139.75 per share for the main one, worked out in the
 comments) and checks Apple's defaults against the 10-K figures.
 
+### Valuation backtest
+
+`python -m equity_desk.backtest` (also part of `python -m equity_desk.bench`)
+runs the default DCF as it would have looked on the filing date of each past
+10-K and compares it with the close two years later. Only facts filed on or
+before that date are used, so a restated figure enters with its first
+reported value (this changed an input in 1 of the 20 cases, Coca-Cola's FY2019
+short-term debt), and the 10-year Treasury yield is the one of the filing day,
+from the yield curve files for 2019 to 2026. Prices exist only for the five
+fixture companies from 22 December 2021, so 10-Ks filed from early 2020 to
+late 2024 qualify: 25 company-years, of which J&J's 5 are skipped because
+J&J has no operating income line. Walmart's share counts from before its
+3-for-1 split in February 2024 are tripled to match the split-adjusted closes.
+
+| 10-K | Filed | 10-year yield | Default DCF | Close two years later | Gap | Implied terminal growth | Inside grid |
+|---|---|---|---|---|---|---|---|
+| Apple FY2020 | 2020-10-30 | 0.88% | $120.00 | $155.74 (2022-10-28) | -22.9% | 3.33% | yes |
+| Apple FY2021 | 2021-10-29 | 1.55% | $185.14 | $168.22 (2023-10-27) | +10.1% | 2.05% | yes |
+| Apple FY2022 | 2022-10-28 | 4.02% | $149.40 | $233.40 (2024-10-28) | -36.0% | 5.08% | no |
+| Apple FY2023 | 2023-11-03 | 4.57% | $129.08 | $269.05 (2025-11-03) | -52.0% | 6.49% | no |
+| Apple FY2024 | 2024-11-01 | 4.37% | $83.45 | $344.63 (2026-10-30) | -75.8% | 7.95% | no |
+| Coca-Cola FY2019 | 2020-02-24 | 1.38% | $24.05 | $60.51 (2022-02-24) | -60.3% | 4.72% | no |
+| Coca-Cola FY2020 | 2021-02-25 | 1.54% | $22.90 | $59.84 (2023-02-24) | -61.7% | 4.86% | no |
+| Coca-Cola FY2021 | 2022-02-22 | 1.94% | $38.87 | $61.15 (2024-02-22) | -36.4% | 4.10% | no |
+| Coca-Cola FY2022 | 2023-02-21 | 3.95% | $30.92 | $71.35 (2025-02-21) | -56.7% | 6.20% | no |
+| Coca-Cola FY2023 | 2024-02-20 | 4.27% | $40.17 | $79.84 (2026-02-20) | -49.7% | 5.93% | no |
+| Microsoft FY2020 | 2020-07-30 | 0.55% | $296.93 | $280.74 (2022-07-29) | +5.8% | 2.31% | yes |
+| Microsoft FY2021 | 2021-07-29 | 1.28% | $327.59 | $338.37 (2023-07-28) | -3.2% | 2.63% | yes |
+| Microsoft FY2022 | 2022-07-28 | 2.68% | $307.75 | $425.27 (2024-07-26) | -27.6% | 4.07% | no |
+| Microsoft FY2023 | 2023-07-27 | 4.01% | $215.60 | $513.71 (2025-07-25) | -58.0% | 6.57% | no |
+| Microsoft FY2024 | 2024-07-30 | 4.15% | $234.48 | $451.10 (2026-07-30) | -48.0% | 5.99% | no |
+| Walmart FY2020 | 2020-03-20 | 0.92% | $52.54 | $48.48 (2022-03-18) | +8.4% | 2.20% | yes |
+| Walmart FY2021 | 2021-03-19 | 1.74% | $42.81 | $46.47 (2023-03-17) | -7.9% | 2.86% | yes |
+| Walmart FY2022 | 2022-03-18 | 2.14% | $46.05 | $60.86 (2024-03-18) | -24.3% | 3.73% | no |
+| Walmart FY2023 | 2023-03-17 | 3.39% | $29.07 | $87.46 (2025-03-17) | -66.8% | 6.55% | no |
+| Walmart FY2024 | 2024-03-15 | 4.31% | $23.46 | $126.52 (2026-03-13) | -81.5% | 8.14% | no |
+
+By filing year (from the same run):
+
+| Filed in | Cases | 10-year yield | Median absolute gap | Inside grid |
+|---|---|---|---|---|
+| 2020 | 4 | 0.55% to 1.38% | 15.7% | 3 |
+| 2021 | 4 | 1.28% to 1.74% | 9.0% | 3 |
+| 2022 | 4 | 1.94% to 4.02% | 31.8% | 0 |
+| 2023 | 4 | 3.39% to 4.57% | 57.3% | 0 |
+| 2024 | 4 | 4.15% to 4.37% | 62.7% | 0 |
+
+The defaults came closest when rates were low. For 10-Ks filed in 2020 and
+2021 (10-year yield 0.55% to 1.74%) the median absolute gap is 15.7% and 9.0%
+and the implied growth fell inside the grid in 6 of 8 cases; for those filed
+from 2022 on it is 31.8% to 62.7% and inside the grid in none: the default
+discount rate rose with the yield, so the DCF fell, while the later prices
+were higher. Coca-Cola is far below its later price in every year. Twenty
+overlapping two-year windows on four large companies are a small sample, so
+read this as a description of these defaults, not of DCF accuracy in general.
+`docs/HOW_IT_WORKS.md` section 9 works through Apple's FY2022 case.
+`tests/test_backtest.py` checks the implied growth formula on the toy company
+by hand (139.75 per share gives back 2%, 214 gives 5%), the point-in-time cut
+on made-up facts with a restatement, and Apple's FY2022 case against the 10-K
+(filed 28 October 2022, 15,908,118,000 shares, 10-year yield 4.02%, close
+$233.40 on 28 October 2024).
+
 Screens on the committed extract, from the same benchmark run (missing values
 kept / dropped):
 
@@ -246,10 +322,11 @@ Requires Python 3.11 or newer.
 python -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"
 
-pytest                                   # 113 tests, offline (2 run dbt and need the dbt extra)
+pytest                                   # 127 tests, offline (2 run dbt and need the dbt extra)
 python -m equity_desk.refresh --offline  # build data/equity_desk.duckdb from the extract
 python -m equity_desk.app                # open http://127.0.0.1:8050 (Screener tab first)
 python -m equity_desk.bench              # writes results/benchmark.json
+python -m equity_desk.backtest           # the valuation backtest alone, every case printed
 
 # dbt: models plus schema tests on the warehouse file (exits non-zero on a failed test)
 pip install -e ".[dbt]"
@@ -272,8 +349,9 @@ How each number is built is explained without code in
 - 100 companies with fundamentals, but daily prices only for the five
   hand-checked companies, so the valuation snapshot exists for those five. In
   the screener, P/E, EV/EBIT and FCF yield are therefore "not available" for
-  the other 95 companies. The peer graph and the cited assistant described in
-  the design are not built yet (see the roadmap).
+  the other 95 companies, and the valuation backtest covers only four of
+  them. The peer graph and the cited assistant described in the design are
+  not built yet (see the roadmap).
 - The DCF discounts the cash flow of the whole firm at a cost of equity for
   average risk (beta 1), with no blend of the cheaper cost of debt, assumes
   end-of-year cash flows and keeps the year-5 reinvestment rate in the
@@ -283,6 +361,13 @@ How each number is built is explained without code in
   with care; the card warns for SIC groups 60 to 67. The peer check can only
   use the five priced companies, which are in five different industry groups,
   so for them the "peers" are the other four and the card says so.
+- The valuation backtest has 20 cases from four companies, because daily
+  prices are stored only for the five fixture companies and only from
+  December 2021. Its two-year windows overlap, the later price leaves out
+  dividends paid in between, and the four companies are large ones that
+  did well, chosen today, so the sample is neither independent nor free of
+  survivor bias. Splits are known only from the stored five-year price
+  history.
 - The screener uses each company's latest fiscal year, which is FY2026 for 23
   companies and FY2025 for 77, so a screen compares years that end up to a
   year apart. Ratios on negative or tiny equity are shown as computed: nine

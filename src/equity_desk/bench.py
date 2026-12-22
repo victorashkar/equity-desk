@@ -20,6 +20,11 @@
    that the sensitivity grid centre equals the base case, the default value per
    share against the latest close where a price is stored, and the time of one
    slider move (recompute the DCF, the grid and the peer check).
+6. Valuation backtest (backtest.py): the default DCF on each past 10-K of the
+   companies with stored prices, using only what was public on the filing
+   date, against the close two years later: median absolute gap, the share of
+   cases whose market-implied terminal growth lies inside the sensitivity
+   grid, and the sample size with every skipped case and its reason.
 
 The SEC download figures (requests, time, peak requests per second) are read
 from data/extract/fetch_stats.json, written by the fetch that made the extract.
@@ -36,7 +41,7 @@ import time
 from datetime import date
 from pathlib import Path
 
-from . import config, queries
+from . import backtest, config, queries
 from . import screener as scr
 from . import valuation as val
 from .concepts import CONCEPTS
@@ -303,6 +308,7 @@ def run(extract_dir: Path = config.EXTRACT_DIR) -> dict:
         "concept_coverage": coverage(con),
         "derivation_check": derivation_checks(extract_dir),
         "dcf": dcf_summary(con),
+        "valuation_backtest": backtest.run(con, extract_dir),
     }
     stats = extract_dir / "fetch_stats.json"
     if stats.exists():
@@ -364,6 +370,7 @@ def report(r: dict) -> str:
     for t, v in d["priced"].items():
         lines.append(f"  {t}: default DCF ${v['dcf_per_share']:,.2f} against close ${v['close']:,.2f} "
                      f"on {v['close_date']} ({v['gap']:+.1%}), terminal value {v['terminal_share']:.0%} of EV")
+    lines.append(backtest.report(r["valuation_backtest"]))
     return "\n".join(lines)
 
 

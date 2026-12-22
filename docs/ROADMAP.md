@@ -35,6 +35,12 @@ step adds trading, broker connections or investment advice.
   terminal growth grid whose centre is the base case, and a peer-multiples
   cross-check; toy companies with closed-form values are tested exactly and
   the benchmark runs the default DCF for all 100 companies (50 complete).
+- Step 6 below: a backtest that runs the default DCF on each past 10-K of
+  the priced companies with only the facts, 10-year yield and share count
+  public on the filing date, against the close two years later; on 20 cases
+  the median absolute gap is 42.2% and the market-implied terminal growth is
+  inside the sensitivity grid in 6 (30%). The Treasury curve is now stored
+  from 2019.
 
 ## Planned, in order
 
@@ -53,7 +59,7 @@ step adds trading, broker connections or investment advice.
 5. (done) **Add the DCF and multiples valuation engine with explained assumptions and a sensitivity grid**  
    What: a valuation module with a 5-year FCF DCF (growth, operating margin, tax rate, reinvestment, discount rate = 10-year Treasury from the stored curve plus an editable equity risk premium, terminal growth), a peer-multiples cross-check, and a discount-rate by terminal-growth sensitivity table, each assumption with a plain-English explanation and a default derived from the filings. Why: automated valuation with adjustable assumptions is a headline feature. Done when: a toy company with a closed-form value is tested exactly, the grid centre equals the base case, sliders in the Company view recompute live, and HOW_IT_WORKS explains every step.
 
-6. **Backtest the valuation engine on historical filings and later prices**  
+6. (done) **Backtest the valuation engine on historical filings and later prices**  
    What: for each company and past fiscal year with a price two years later, run the DCF with only data available at the filing date and compare with the later price; compute the market-implied growth and whether it falls inside the sensitivity grid. Why: the design asks for measured valuation quality, not claims. Done when: the benchmark reports the median absolute gap and the share of cases inside the grid on the real data, with sample size, and README results are updated with the command.
 
 7. **Add watchlists across stocks, ETFs and crypto, and a dark/light theme switch**  
