@@ -1,0 +1,88 @@
+"""Daily price history for stocks, ETFs and crypto, with data-quality checks.
+
+The checks never change the data. They return a list of issues that the
+warehouse stores and the app shows, so a reader can judge the series:
+
+* gap: more calendar days between two rows than the market allows
+  (stocks and ETFs: more than 4 days, which covers a weekend plus a holiday;
+  crypto trades every day, so any missing day counts)
+* jump: a one-day close move larger than 40 percent that no split explains
+* split: a split event, with a check that the stored close is already
+  split-adjusted (no step change of the split ratio on that date)
+"""
+
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass
+from pathlib import Path
+
+import pandas as pd
+
+from . import config
+
+MAX_STOCK_GAP_DAYS = 4
+MAX_CRYPTO_GAP_DAYS = 1
+JUMP_LIMIT = 0.40
+
+
+@dataclass(frozen=True)
+class Issue:
+    symbol: str
+    date: str
+    kind: str
+    detail: str
+
+
+def asset_class(symbol: str) -> str:
+    if symbol in config.CRYPTO:
+        return "crypto"
+    if symbol in config.ETFS:
+        return "etf"
+    return "stock"
+
+
+def load_prices(symbol: str, extract_dir: Path = config.EXTRACT_DIR) -> pd.DataFrame:
+    df = pd.read_csv(extract_dir / "prices" / f"{symbol}.csv", parse_dates=["date"])
+    df.insert(0, "symbol", symbol)
+    df["asset_class"] = asset_class(symbol)
+    return df.sort_values("date").reset_index(drop=True)
+
+
+def load_splits(symbol: str, extract_dir: Path = config.EXTRACT_DIR) -> list[dict]:
+    p = extract_dir / "prices" / f"{symbol}_splits.json"
+    return json.loads(p.read_text()) if p.exists() else []
+
+
+def check_series(df: pd.DataFrame, splits: list[dict] | None = None) -> list[Issue]:
+    """Return gap, jump and split issues for one symbol's daily rows."""
+    if df.empty:
+        return []
+    splits = splits or []
+    symbol = df["symbol"].iloc[0]
+    max_gap = MAX_CRYPTO_GAP_DAYS if df["asset_class"].iloc[0] == "crypto" else MAX_STOCK_GAP_DAYS
+    issues: list[Issue] = []
+
+    dates = df["date"].reset_index(drop=True)
+    close = df["close"].reset_index(drop=True)
+    split_dates = {s["date"]: s["numerator"] / s["denominator"] for s in splits}
+
+    for i in range(1, len(df)):
+        day = dates[i].strftime("%Y-%m-%d")
+        gap = (dates[i] - dates[i - 1]).days
+        if gap > max_gap:
+            issues.append(Issue(symbol, day, "gap",
+                                f"{gap} days since {dates[i - 1]:%Y-%m-%d}"))
+        move = close[i] / close[i - 1] - 1
+        if day in split_dates:
+            ratio = split_dates[day]
+            # An unadjusted series would drop to about 1/ratio of the prior close.
+            if abs(close[i] / close[i - 1] - 1 / ratio) < 0.05:
+                issues.append(Issue(symbol, day, "split",
+                                    f"{ratio:g}-for-1 split not adjusted in close"))
+            else:
+                issues.append(Issue(symbol, day, "split",
+                                    f"{ratio:g}-for-1 split, close already adjusted"))
+        elif abs(move) > JUMP_LIMIT:
+            issues.append(Issue(symbol, day, "jump", f"close moved {move:+.1%} in one day"))
+    return issues
