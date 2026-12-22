@@ -10,6 +10,9 @@ DATA_DIR = Path(os.environ.get("EQUITY_DESK_DATA", ROOT / "data"))
 RAW_DIR = DATA_DIR / "raw"          # full API responses, not committed
 EXTRACT_DIR = DATA_DIR / "extract"  # trimmed, committed extract used by tests and CI
 DB_PATH = DATA_DIR / "equity_desk.duckdb"
+# Watchlists are user data, so they live in their own SQLite file: the warehouse
+# above is rebuilt from the extract and opened read-only by the app.
+WATCHLIST_DB = Path(os.environ.get("EQUITY_DESK_WATCHLISTS", DATA_DIR / "watchlists.sqlite"))
 
 # The research universe: about 100 large US filers chosen from the SEC ticker
 # map by the rule in universe.py and stored in data/universe.csv.
