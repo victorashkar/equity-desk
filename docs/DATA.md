@@ -14,6 +14,7 @@ The committed extract was retrieved on **2026-12-22**.
 | SEC ticker map | `https://www.sec.gov/files/company_tickers.json` | US government public data, free reuse | Rows for the universe tickers. The full map is used to choose the universe. |
 | US Treasury daily par yield curve | `https://home.treasury.gov/resource-center/data-chart-center/interest-rates/daily-treasury-rates.csv/{year}/all?type=daily_treasury_yield_curve&field_tdr_date_value={year}&page&_format=csv` | US government public data, free reuse | The full CSV for each year from 2019 to 2026, every maturity as published. The years before 2025 give the 10-year yield on the filing date of each 10-K in the valuation backtest; `python -m equity_desk.fetch --treasury-only` fetches just these files. |
 | Yahoo Finance chart endpoint | `https://query1.finance.yahoo.com/v8/finance/chart/{symbol}?range=5y&interval=1d&events=split` | Unofficial endpoint for personal, non-commercial use. Not a licensed feed. | Five years of daily open, high, low, close, split-adjusted close and volume for the five hand-checked companies (AAPL, MSFT, KO, JNJ, WMT), SPY and QQQ, and split events (WMT 3-for-1 on 2024-02-26). Prices for the rest of the universe are not fetched yet. |
+| SEC EDGAR filing documents | `https://www.sec.gov/Archives/edgar/data/{cik}/{accession without dashes}/{primary document}` | US government public data, free reuse; same fair-access policy | `python -m equity_desk.library` downloads the primary HTML document of the latest original 10-K and latest original 10-Q in each company's submissions list (amendments are skipped). The text, split into sections and passages, is written as one gzipped JSON-lines file per filing whose first line holds the URL, accession number, dates and retrieval time. All 100 companies go to `data/library/` (not committed, 24 MB); the five hand-checked companies are also committed under `data/extract/filings/` (10 filings, 1.1 MB). `data/extract/filings/library_summary.json` lists all 200 fetched filings with the sections found and passage counts, but not their text. |
 | Binance public market data | `https://data-api.binance.vision/api/v3/klines?symbol={pair}&interval=1d&limit=1000` | Binance terms of use, personal non-commercial use | 1000 closed daily candles for BTCUSDT and ETHUSDT. The still-open candle of the current day is dropped. |
 
 ## Universe
@@ -57,6 +58,10 @@ cache) in 26.2 seconds, and at most 8 requests in any one second. The client
 spaces requests at 8 per second, below SEC's limit of 10. The trimmed SEC part
 of the extract is about 10 MB.
 
+The filing documents were fetched on 2026-12-22 by `python -m equity_desk.library
+--refresh`: 200 documents for 100 companies, 200 network requests in 90.0 seconds,
+at most 5 in any one second (recorded in `library_summary.json`).
+
 ## Refreshing
 
 ```bash
@@ -64,6 +69,7 @@ export SEC_USER_AGENT="Your Name your.email@example.com"   # SEC asks for a cont
 python -m equity_desk.universe         # re-apply the universe rule (optional)
 python -m equity_desk.fetch            # uses data/raw cache where present
 python -m equity_desk.fetch --refresh  # download everything again
+python -m equity_desk.library          # latest 10-K and 10-Q text, passages for all companies
 ```
 
 ## Rules this project follows

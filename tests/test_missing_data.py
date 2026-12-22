@@ -44,7 +44,7 @@ def test_removed_gross_profit_is_derived_and_labelled(extract_copy):
 def test_freshness_reports_age_in_days(wh):
     ages = dict(wh.execute("SELECT table_name, age_days FROM mart.freshness").fetchall())
     assert ages == {"raw.xbrl_facts": 0, "raw.companies": 0, "raw.prices": 0,
-                    "raw.treasury_yields": 0}
+                    "raw.treasury_yields": 0, "raw.filing_passages": 0}
 
 
 def test_removed_tag_reads_not_available_in_the_screener(extract_copy):

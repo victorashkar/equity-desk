@@ -4,7 +4,9 @@ A local equity research terminal built on public data: SEC EDGAR XBRL facts,
 public daily prices for stocks, ETFs and crypto, and US Treasury yields. Every
 figure it shows keeps its XBRL tag, accession number, source URL and retrieval
 date. A figure the filings do not contain is shown as "not available", never
-estimated.
+estimated. The text of each company's latest 10-K and 10-Q is split into its
+items and passages and can be searched, with the accession number kept on
+every passage.
 
 Research and education only. Not investment advice.
 
@@ -105,6 +107,23 @@ tag, ratio formula, and the screen that shows it.
    A switch in the top bar turns the whole app light or dark: it sets
    Bootstrap's colour mode in the browser and the Plotly template of every
    chart, and the browser keeps the choice in local storage.
+10. **Read** (`library.py`, `search.py`, Library tab): the primary HTML
+    document of each company's latest 10-K and 10-Q is downloaded from EDGAR
+    Archives through the same rate-limited client. Tags, scripts and the
+    hidden inline-XBRL header are removed; each paragraph becomes a line and
+    each table row a line with " | " between cells. The text is cut at the
+    item headings (Item 1, 1A, 7, 8 ...; Part I and Part II items in a 10-Q):
+    of all the "Item" lines, the longest run in item order is kept, the later
+    one when the contents page forms an equal run, and a heading repeated at
+    the top of each page starts the section at its first copy. Sections are
+    cut into passages of whole lines of about 150 words, each keeping ticker,
+    form, dates, accession number, section and the document URL. The search
+    ranks passages by cosine similarity of TF-IDF vectors (scikit-learn; words
+    and word pairs, English stop words removed, sublinear term frequency),
+    with the company name and section title indexed alongside the text. The
+    Library tab lists every 10-K and 10-Q in a company's SEC list with dates,
+    links and whether its text is stored, and searches passages with filters
+    for company, form and section group.
 
 ## Architecture
 
@@ -115,6 +134,7 @@ flowchart LR
         TSY[US Treasury<br/>yield curve CSV]
         YF[Yahoo chart endpoint<br/>stocks and ETFs]
         BN[Binance public API<br/>crypto candles]
+        ARC[EDGAR Archives<br/>10-K and 10-Q HTML]
     end
     UNI[universe<br/>100 companies by rule] --> ING
     SEC & TSY & YF & BN --> ING[ingest.PoliteClient<br/>rate limit, retries, cache,<br/>URL + retrieval date]
@@ -126,14 +146,21 @@ flowchart LR
     PR --> DB
     DB --> SQL[dbt models: stg_* views,<br/>fundamentals_wide, ratios,<br/>valuation_snapshot, freshness<br/>+ schema tests]
     SQL --> DB
-    DB --> APP[Dash app<br/>Screener, Company view,<br/>chart indicators, DCF card,<br/>Watchlist, theme switch]
+    DB --> APP[Dash app<br/>Screener, Company view,<br/>chart indicators, DCF card,<br/>Watchlist, Library, theme switch]
     WL[(data/watchlists.sqlite<br/>named lists)] <--> APP
     DB --> VAL[valuation<br/>DCF, sensitivity grid,<br/>peer multiples]
     VAL --> APP
     VAL --> BT[backtest<br/>DCF as of each filing date<br/>vs price two years later]
     EXT --> BT
     BT --> BENCH
-    DB --> BENCH[bench<br/>reconciliation, coverage, latency]
+    ARC --> LIB[library<br/>strip HTML, items,<br/>~150-word passages]
+    EXT --> LIB
+    LIB --> PAS[(data/extract/filings: 5 companies<br/>data/library: all 100)]
+    PAS --> DB
+    DB --> SRCH[search<br/>TF-IDF, cosine ranking]
+    SRCH --> APP
+    SRCH --> BENCH
+    DB --> BENCH[bench<br/>reconciliation, coverage,<br/>retrieval, latency]
 ```
 
 | Module | Responsibility |
@@ -153,7 +180,9 @@ flowchart LR
 | `valuation.py` | DCF with filing-derived default assumptions, discount rate by terminal growth grid, peer-multiples cross-check |
 | `backtest.py` | DCF on past 10-Ks with only the facts, yield and share count public on the filing date, against the price two years later |
 | `watchlist.py` | Named watchlists in SQLite (create, rename, delete, add, remove) and 1-day, 1-month and 1-year changes from the stored closes |
-| `app.py` | Dash Screener tab, Company view and Watchlist tab, price chart with indicator panels and toggles, DCF card with sliders, dark/light theme switch |
+| `library.py` | Fetch the latest 10-K and 10-Q documents, strip HTML, split into items and passages, write the passage files and the summary |
+| `search.py` | TF-IDF index over the stored passages, cosine ranking with company, form and section filters, evaluation on hand-labelled queries, latency |
+| `app.py` | Dash Screener tab, Company view, Watchlist tab and Library tab, price chart with indicator panels and toggles, DCF card with sliders, dark/light theme switch |
 | `refresh.py` | Fetch then build in one command, with an offline dry run |
 | `bench.py` | Measurement program |
 
@@ -172,11 +201,11 @@ concepts of every company: [results/coverage.md](results/coverage.md).
 | Derived total liabilities against the reported figure, where a company reports both | within 1% in 693 of 704 company-years (74 companies) |
 | Derived short-term debt against reported total current debt, where both exist | within 1% in 53 of 85 company-years (14 companies) |
 | dbt schema tests on the committed extract (`dbt build`) | 64 of 65 nodes pass, 0 errors; 1 warn-only review list of 6 net margins above 1 (below) |
-| Warehouse build from the extract | median 1,040 ms (5 runs) |
-| All queries behind one Company view | median 6.9 ms, p95 8.1 ms (100 runs, one per company) |
-| One screener refresh on all 100 companies (query, filter, sort, format) | median 3.5 ms, p95 3.8 ms (200 runs over 5 screens, with and without dropping missing values) |
+| Warehouse build from the extract (now including 3,708 filing passages) | median 1,093 ms (5 runs) |
+| All queries behind one Company view | median 6.4 ms, p95 7.4 ms (100 runs, one per company) |
+| One screener refresh on all 100 companies (query, filter, sort, format) | median 3.5 ms, p95 4.0 ms (200 runs over 5 screens, with and without dropping missing values) |
 | DCF with every default assumption and starting figure taken from the filings | 50 of 100 companies (4 of them financial); grid centre equals the base case in 50 of 50 |
-| One DCF slider move (DCF, sensitivity grid, peer check) | median 1.5 ms, p95 1.7 ms (200 moves over the 50 companies) |
+| One DCF slider move (DCF, sensitivity grid, peer check) | median 1.3 ms, p95 1.6 ms (200 moves over the 50 companies) |
 | Valuation backtest: default DCF on each past 10-K, using only what was public on the filing date, against the close two years later | 20 cases (Apple, Coca-Cola, Microsoft, Walmart; 10-Ks filed 2020 to 2024); median absolute gap 42.2%; DCF below the later price in 17 of 20 |
 | Market-implied terminal growth inside the sensitivity grid (1.5% to 3.5%) | 6 of 20 cases (30%); the later price lies within the grid's 25 values in 9 of 20 |
 
@@ -322,6 +351,61 @@ on made-up facts with a restatement, and Apple's FY2022 case against the 10-K
 (filed 28 October 2022, 15,908,118,000 shares, 10-year yield 4.02%, close
 $233.40 on 28 October 2024).
 
+### Filing library
+
+The latest 10-K and 10-Q of all 100 companies were fetched on 2026-12-22
+(`python -m equity_desk.library --refresh`): 200 documents, 200 requests in
+90.0 s, at most 5 in any one second, 97,203 passages. How often the section
+split found the main items, from
+[data/extract/filings/library_summary.json](data/extract/filings/library_summary.json)
+(reported by the benchmark):
+
+| Form | Filings | Items found |
+|---|---|---|
+| 10-K | 100 | Item 1: 98, 1A: 98, 7: 98, 7A: 98, 8: 98 |
+| 10-Q | 100 | Part I Item 1: 98, Part I Item 2 (MD&A): 97, Part II Item 1A: 92 |
+
+The two 10-Ks and 10-Qs with no items found are Citigroup's and Morgan
+Stanley's, which use a cross-reference index instead of item headings; their
+text is searchable as one "Full text" section. BNY's 10-Q also has no Part I
+Item 2 heading. Six 10-Qs (AbbVie, Goldman Sachs, IBM, Johnson & Johnson,
+Merck, BNY) have no Part II Item 1A heading; Johnson & Johnson's and IBM's
+10-Qs, checked by hand, contain no risk factor item at all.
+
+Retrieval on the committed passages of the five hand-checked companies (10
+filings, 3,708 passages), 22 queries labelled by hand in
+[data/retrieval_queries.json](data/retrieval_queries.json). A label names the
+filing, the sections that answer the query and a phrase the answering passage
+contains; the labels were written by reading the passages before the search
+was scored and were not changed afterwards.
+
+| Search | Hit at 1 | Hit at 5 | MRR at 10 |
+|---|---|---|---|
+| All five companies | 7 of 22 (31.8%) | 19 of 22 (86.4%) | 0.563 |
+| Filtered to the query's company | 8 of 22 (36.4%) | 21 of 22 (95.5%) | 0.625 |
+
+| Library | Passages | Index build | Search latency |
+|---|---|---|---|
+| Committed extract (5 companies, `python -m equity_desk.bench`) | 3,708 | 0.32 s | median 0.92 ms, p95 1.12 ms (440 searches) |
+| All 100 companies (`python -m equity_desk.search --evaluate`, local only) | 97,203 | 9.7 s | median 20.4 ms, p95 25.1 ms (440 searches) |
+
+On all 100 companies the same queries give hit at 5 of 16 of 22 (73%)
+unfiltered and 20 of 22 (91%) with the company filter. Most top-1 misses are
+the same text in another place: Apple's 10-Q repeats the 10-K's sentence on
+Greater China sales, Coca-Cola repeats its description of bottlers in Items
+1, 7 and 8, and Johnson & Johnson's employee table ranks above the sentence
+the label names. The three queries outside the top 5 without a filter, each
+at rank 7, are Apple's disclosure controls (every filing has near-identical
+wording, so Coca-Cola's and Walmart's come first), Coca-Cola's bottlers
+(the concentrate and finished-goods paragraphs are repeated in Items 7 and
+8) and Coca-Cola's IRS tax dispute (also named in the forward-looking
+statements on the cover and in Item 3, which rank above the Item 1A text). `tests/test_search.py` recomputes the TF-IDF
+cosine scores of a four-passage example from the formula with separate code,
+and `tests/test_library.py` checks that Apple's FY2026 income statement
+passage (Item 8, accession 0000320193-26-000026) prints net income of
+$132,175 million, the same figure and accession as the XBRL fact in the
+warehouse.
+
 ### Watchlist
 
 The list in the screenshot, as printed by `python scripts/capture_screenshots.py`
@@ -367,9 +451,11 @@ Requires Python 3.11 or newer.
 python -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"
 
-pytest                                   # 157 tests, offline (2 run dbt and need the dbt extra)
+pytest                                   # 183 tests, offline (2 run dbt and need the dbt extra)
 python -m equity_desk.refresh --offline  # build data/equity_desk.duckdb from the extract
 python -m equity_desk.app                # open http://127.0.0.1:8050 (Screener tab first)
+python -m equity_desk.search "supply chain concentration" --ticker AAPL
+python -m equity_desk.search --evaluate  # hand-labelled queries and search latency
 python -m equity_desk.bench              # writes results/benchmark.json
 python -m equity_desk.backtest           # the valuation backtest alone, every case printed
 
@@ -387,6 +473,8 @@ EQUITY_DESK_DB=data/equity_desk.duckdb dbt build \
 export SEC_USER_AGENT="Your Name your.email@example.com"
 python -m equity_desk.universe           # optional: re-apply the universe rule
 python -m equity_desk.refresh
+python -m equity_desk.library            # latest 10-K and 10-Q text of all 100 companies
+python -m equity_desk.warehouse          # rebuild with the full library (data/library)
 ```
 
 How each number is built is explained without code in
@@ -458,5 +546,15 @@ How each number is built is explained without code in
   crypto pairs), and the crypto day ends at 00:00 UTC while the stock day ends
   at the US close. Watchlists are kept per computer in one SQLite file, with
   no accounts, and the theme per browser.
+- The filing library holds only the latest 10-K and latest 10-Q of each
+  company, not older filings or amendments, and the committed extract only
+  the five hand-checked companies; the other 95 need `python -m
+  equity_desk.library` (about 90 seconds). Exhibits (press releases, the
+  annual report wrapper some companies file as Exhibit 13) are not fetched.
+- The search matches words, not meaning: "how many employees" does not find
+  "headcount", and a passage that repeats the query's words ranks high even
+  when another one answers better. Tables are kept as text rows, so a figure
+  can be found but not compared across rows. With the full library the app
+  spends about 10 seconds building the index when it starts.
 - Fiscal year labels follow the calendar year in which the year ends (Walmart's
   year to 31 January 2025 is FY2025, as Walmart names it).

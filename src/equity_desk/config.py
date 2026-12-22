@@ -9,6 +9,9 @@ ROOT = Path(__file__).resolve().parents[2]
 DATA_DIR = Path(os.environ.get("EQUITY_DESK_DATA", ROOT / "data"))
 RAW_DIR = DATA_DIR / "raw"          # full API responses, not committed
 EXTRACT_DIR = DATA_DIR / "extract"  # trimmed, committed extract used by tests and CI
+# Filing passages for every company (library.py); not committed. The passages of
+# the five fixture companies are also kept in EXTRACT_DIR / "filings".
+LIBRARY_DIR = DATA_DIR / "library"
 DB_PATH = DATA_DIR / "equity_desk.duckdb"
 # Watchlists are user data, so they live in their own SQLite file: the warehouse
 # above is rebuilt from the extract and opened read-only by the app.

@@ -25,7 +25,7 @@ def refresh(offline: bool = False, force: bool = False, db_path=None) -> dict:
         fetch_all(refresh=force)
         timings["fetch_s"] = round(time.perf_counter() - t, 2)
     t = time.perf_counter()
-    con = build(db_path or config.DB_PATH)
+    con = build(db_path or config.DB_PATH, library_dir=config.LIBRARY_DIR)
     timings["build_s"] = round(time.perf_counter() - t, 2)
     fresh = con.execute("SELECT table_name, row_count, age_days FROM mart.freshness "
                         "ORDER BY table_name").fetchall()

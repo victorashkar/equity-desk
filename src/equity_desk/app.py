@@ -2,7 +2,9 @@
 company), the Company view (statements, ratios, valuation snapshot, chart with
 indicators, and a DCF with assumption sliders, sensitivity grid and peer check),
 the Watchlist tab (named lists of stocks, ETFs and crypto with their changes and
-a sparkline) and a dark/light theme switch the browser remembers.
+a sparkline), the Library tab (10-K and 10-Q filings with their dates and links,
+and a TF-IDF search over their passages) and a dark/light theme switch the
+browser remembers.
 
 Run:  python -m equity_desk.app   then open http://127.0.0.1:8050
 """
@@ -10,6 +12,7 @@ Run:  python -m equity_desk.app   then open http://127.0.0.1:8050
 from __future__ import annotations
 
 import argparse
+import time
 from pathlib import Path
 from urllib.parse import parse_qs
 
@@ -22,6 +25,8 @@ from dash import (ALL, Dash, Input, Output, State, clientside_callback, ctx, das
 from dash.exceptions import PreventUpdate
 
 from . import config, queries
+from . import library as lib
+from . import search as srch
 from . import screener as scr
 from . import indicators as ind
 from . import valuation as val
@@ -520,6 +525,83 @@ def watchlist_controls(symbol_options: list[dict]) -> html.Div:
     ])
 
 
+LIBRARY_RESULTS = 10
+EXCERPT_CHARS = 700
+
+
+def library_controls(companies: list[dict]) -> html.Div:
+    return html.Div([
+        html.H6("Search filing text"),
+        dbc.InputGroup([
+            dbc.Input(id="lib-query", type="search", debounce=True,
+                      placeholder="e.g. supply chain concentration"),
+            dbc.Button("Search", id="lib-go", color="primary"),
+        ], size="sm"),
+        dcc.Dropdown(id="lib-ticker", placeholder="All companies", className="mt-2",
+                     options=[{"label": f"{c['ticker']}  {c['name']}", "value": c["ticker"]}
+                              for c in companies]),
+        dbc.RadioItems(id="lib-form", value="all", inline=True, className="small mt-2",
+                       options=[{"label": "10-K and 10-Q", "value": "all"},
+                                {"label": "10-K", "value": "10-K"},
+                                {"label": "10-Q", "value": "10-Q"}]),
+        dcc.Dropdown(id="lib-section", placeholder="All sections", className="mt-2",
+                     options=[{"label": label, "value": key}
+                              for key, (label, _) in lib.SECTION_GROUPS.items()]),
+        html.P("Passages are ranked by TF-IDF cosine similarity: words the query shares with "
+               "a passage count more when they are rare across all filings. The score is "
+               "between 0 and 1. Text comes from the latest 10-K and 10-Q of each company.",
+               className="small text-muted mt-3"),
+        html.H6("Filings", className="mt-3"),
+        html.Div(id="lib-filings", className="small library-filings"),
+    ])
+
+
+def library_filing_list(rows: list[dict]) -> html.Div:
+    if not rows:
+        return html.Div("No filings stored.", className="text-muted")
+    items = []
+    for f in rows:
+        indexed = (dbc.Badge(f"{f['passages']} passages", color="success", className="ms-1")
+                   if f["passages"] else dbc.Badge("text not fetched", color="secondary",
+                                                   className="ms-1"))
+        items.append(html.Li([html.A(f"{f['ticker']} {f['form']} filed {f['filing_date']}",
+                                     href=f["url"], target="_blank"),
+                              html.Span(f" period {f['report_date'] or 'n/a'} ({f['accession']})",
+                                        className="text-muted"), indexed]))
+    return html.Ul(items, className="ps-3")
+
+
+def library_results(index: srch.PassageIndex, query: str | None, ticker: str | None,
+                    form: str | None, group: str | None) -> html.Div:
+    if not query or not query.strip():
+        return html.Div(f"Type a question or some words to search {len(index):,} passages.",
+                        className="text-muted")
+    sections = lib.SECTION_GROUPS[group][1] if group else None
+    t = time.perf_counter()
+    hits = index.search(query, k=LIBRARY_RESULTS, ticker=ticker,
+                        form=None if form in (None, "all") else form, sections=sections)
+    ms = (time.perf_counter() - t) * 1000
+    head = html.Div(f"{len(hits)} best of {len(index):,} passages, searched in {ms:.1f} ms",
+                    id="lib-count", className="small text-muted mb-2")
+    if not hits:
+        return html.Div([head, html.Div("No passage shares a word with this search. Try other "
+                                        "words or remove a filter.")])
+    cards = []
+    for h in hits:
+        p = h.passage
+        text = p["text"] if len(p["text"]) <= EXCERPT_CHARS else p["text"][:EXCERPT_CHARS] + " ..."
+        cards.append(dbc.Card(dbc.CardBody([
+            html.Div([html.Span(f"{h.rank}. ", className="fw-bold"),
+                      html.A(f"{p['ticker']} {p['form']} filed {p['filing_date']}", href=p["url"],
+                             target="_blank"),
+                      html.Span(f" | {p['section_label']} | accession {p['accession']} | "
+                                f"score {h.score:.3f}", className="text-muted")],
+                     className="small"),
+            html.Div(text, className="small mt-1 passage-text"),
+        ]), className="mb-2"))
+    return html.Div([head] + cards)
+
+
 def footer(con) -> html.Footer:
     fresh = queries.freshness(con)
     parts = [f"{t}: {n:,} rows, retrieved {r[:10]} ({a} days old)" for t, n, r, a in fresh]
@@ -543,6 +625,8 @@ def create_app(db: duckdb.DuckDBPyConnection, watchlists: wl.WatchlistStore | No
     symbol_options = [{"label": f"{s} ({cls})", "value": s} for s, cls in queries.symbols(con)]
     store = watchlists or wl.WatchlistStore(config.WATCHLIST_DB, [o["value"] for o in symbol_options])
     company_names = {c["ticker"]: c["name"] for c in companies}
+    # The search index is built once, from every passage in the warehouse.
+    passage_index = srch.PassageIndex.from_warehouse(con)
 
     app.layout = html.Div([
         dbc.Navbar(dbc.Container([
@@ -557,7 +641,8 @@ def create_app(db: duckdb.DuckDBPyConnection, watchlists: wl.WatchlistStore | No
         dbc.Container([
             dbc.Tabs([dbc.Tab(label="Screener", tab_id="screener"),
                       dbc.Tab(label="Company", tab_id="company"),
-                      dbc.Tab(label="Watchlist", tab_id="watchlist")],
+                      dbc.Tab(label="Watchlist", tab_id="watchlist"),
+                      dbc.Tab(label="Library", tab_id="library")],
                      id="main-tab", active_tab="screener", className="mb-3"),
             html.Div(id="screener-view", children=dbc.Row([
                 dbc.Col([html.H6("Filters (latest fiscal year)"), screener_filters()], lg=3),
@@ -567,6 +652,10 @@ def create_app(db: duckdb.DuckDBPyConnection, watchlists: wl.WatchlistStore | No
             html.Div(id="watchlist-view", children=dbc.Row([
                 dbc.Col(watchlist_controls(symbol_options), lg=3),
                 dbc.Col(html.Div(id="wl-table"), lg=9),
+            ])),
+            html.Div(id="library-view", children=dbc.Row([
+                dbc.Col(library_controls(companies), lg=4),
+                dbc.Col(html.Div(id="lib-results"), lg=8),
             ])),
             html.Div(id="company-view", children=[
                 dbc.Row([
@@ -623,7 +712,7 @@ def create_app(db: duckdb.DuckDBPyConnection, watchlists: wl.WatchlistStore | No
         ticker = parse_qs((search or "").lstrip("?")).get("ticker", [None])[0]
         return (ticker, "company") if ticker in known else (no_update, no_update)
 
-    views = ("screener", "company", "watchlist")
+    views = ("screener", "company", "watchlist", "library")
 
     @app.callback(*[Output(f"{v}-view", "style") for v in views], Input("main-tab", "active_tab"))
     def _switch_view(tab):
@@ -671,6 +760,16 @@ def create_app(db: duckdb.DuckDBPyConnection, watchlists: wl.WatchlistStore | No
             selected = names[0] if names else None
         return (names, selected,
                 watchlist_table(db.cursor(), store, selected, theme_name(light), company_names))
+
+    @app.callback(Output("lib-filings", "children"), Input("lib-ticker", "value"))
+    def _library_filings(ticker):
+        return library_filing_list(queries.library_filings(db.cursor(), ticker))
+
+    @app.callback(Output("lib-results", "children"), Input("lib-go", "n_clicks"),
+                  Input("lib-query", "value"), Input("lib-ticker", "value"),
+                  Input("lib-form", "value"), Input("lib-section", "value"))
+    def _library_search(_, query, ticker, form, group):
+        return library_results(passage_index, query, ticker, form, group)
 
     @app.callback(Output("scr-table", "data"), Output("scr-count", "children"),
                   Input({"type": "scr-min", "metric": ALL}, "value"),
@@ -736,7 +835,7 @@ def main(argv: list[str] | None = None) -> None:
     args = ap.parse_args(argv)
     if args.rebuild or not config.DB_PATH.exists():
         from .warehouse import build
-        build().close()
+        build(library_dir=config.LIBRARY_DIR).close()
     con = duckdb.connect(str(config.DB_PATH), read_only=True)
     create_app(con).run(port=args.port, debug=False)
 

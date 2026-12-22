@@ -1,7 +1,8 @@
 """Build the DuckDB warehouse from the committed extract.
 
 Schemas:
-  raw      what the sources published, one row per fact, price or yield
+  raw      what the sources published, one row per fact, price or yield, and
+           the filing passages (library.py)
   staging  the chosen value per concept and fiscal year (written here), and
            typed views over the raw tables (dbt staging models)
   mart     ratios with formula text, the valuation snapshot and data freshness
@@ -28,6 +29,7 @@ import pandas as pd
 from . import config
 from .concepts import CONCEPTS
 from .fetch import SEC_SUBMISSIONS
+from .library import passage_files, read_passage_file
 from .prices import check_series, load_prices, load_splits
 from .transform import run_models
 from .xbrl_normalise import normalise
@@ -128,9 +130,38 @@ def _load_treasury(con, extract_dir: Path, manifest: dict) -> None:
     con.execute("CREATE OR REPLACE TABLE raw.treasury_yields AS SELECT * FROM treasury_df")
 
 
+DOCUMENT_COLUMNS = ["ticker", "cik", "form", "accession", "filing_date", "report_date",
+                    "primary_document", "url", "retrieved_at", "html_bytes", "sections",
+                    "passages", "words"]
+PASSAGE_COLUMNS = ["passage_id", "ticker", "form", "accession", "filing_date", "report_date",
+                   "section", "section_label", "seq", "text", "url", "retrieved_at"]
+
+
+def _load_filing_text(con, dirs: list[Path]) -> None:
+    """Passages written by library.py: the committed extract, plus the full
+    library when it has been fetched. Only companies in the universe are loaded."""
+    docs, passages = [], []
+    for path in passage_files(dirs):
+        doc, rows = read_passage_file(path)
+        if doc["ticker"] not in config.COMPANIES:
+            continue
+        docs.append({**doc, "sections": ", ".join(doc["sections"])})
+        passages += [{**r, "retrieved_at": doc["retrieved_at"]} for r in rows]
+    con.register("documents_df", pd.DataFrame(docs, columns=DOCUMENT_COLUMNS))
+    con.execute("CREATE OR REPLACE TABLE raw.filing_documents AS "
+                "SELECT * REPLACE (CAST(filing_date AS DATE) AS filing_date, "
+                "CAST(report_date AS DATE) AS report_date) FROM documents_df")
+    con.register("passages_df", pd.DataFrame(passages, columns=PASSAGE_COLUMNS))
+    con.execute("CREATE OR REPLACE TABLE raw.filing_passages AS "
+                "SELECT * REPLACE (CAST(filing_date AS DATE) AS filing_date, "
+                "CAST(report_date AS DATE) AS report_date) FROM passages_df")
+
+
 def build(db_path: Path | str = config.DB_PATH, extract_dir: Path = config.EXTRACT_DIR,
-          today: date | None = None) -> duckdb.DuckDBPyConnection:
-    """Create (or replace) every table. Pass ':memory:' for an in-memory warehouse."""
+          today: date | None = None, library_dir: Path | None = None) -> duckdb.DuckDBPyConnection:
+    """Create (or replace) every table. Pass ':memory:' for an in-memory warehouse.
+    Filing passages come from extract_dir/filings and, if given, `library_dir`
+    (the full library, not committed)."""
     con = duckdb.connect(str(db_path))
     for schema in ("raw", "staging", "mart"):
         con.execute(f"CREATE SCHEMA IF NOT EXISTS {schema}")
@@ -138,13 +169,14 @@ def build(db_path: Path | str = config.DB_PATH, extract_dir: Path = config.EXTRA
     _load_fundamentals(con, extract_dir, manifest)
     _load_prices(con, extract_dir, manifest)
     _load_treasury(con, extract_dir, manifest)
+    _load_filing_text(con, [extract_dir / "filings"] + ([library_dir] if library_dir else []))
     run_models(con, today or date.today())
     return con
 
 
 def main() -> None:
     config.DB_PATH.parent.mkdir(parents=True, exist_ok=True)
-    con = build()
+    con = build(library_dir=config.LIBRARY_DIR)
     for (name, rows) in con.execute(
         "SELECT schema_name || '.' || table_name, estimated_size FROM duckdb_tables() "
         "ORDER BY 1").fetchall():

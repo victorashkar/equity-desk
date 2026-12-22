@@ -24,3 +24,6 @@
 [data-bs-theme="dark"] .dash-dropdown { background: #151d25; border: 1px solid #243140; border-radius: 4px; }
 .watchlist td { vertical-align: middle; }
 .navbar .container-fluid { justify-content: space-between; }
+/* Library tab: keep the line breaks of a passage (table rows, headings). */
+.passage-text { white-space: pre-line; }
+.library-filings { max-height: 28rem; overflow-y: auto; }

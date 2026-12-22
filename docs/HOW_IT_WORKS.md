@@ -430,7 +430,7 @@ value = next year's cash flow / (rate - growth); no growth: cash flow /
 rate). The grid centre is checked against the base case for every company
 with a full default DCF (50 of 50), and Apple's defaults are checked against
 the figures above. One slider move (DCF, grid and peer check) takes a median
-1.5 ms.
+1.3 ms.
 
 ## 9. Testing the DCF against what happened later
 
@@ -571,7 +571,128 @@ colours (Bootstrap's colour mode) and the charts (Plotly's light or dark
 template) change together. The browser remembers the choice, so the app
 opens in the same theme next time.
 
-## 11. How we know the numbers are right
+## 11. The filing library: reading and searching the filings themselves
+
+Numbers say what happened; the text of a 10-K says why, and what management
+thinks could go wrong. The **Library** tab keeps that text next to the numbers.
+
+**What is stored.** For each of the 100 companies the app downloads the main
+document of its latest 10-K (the annual report) and latest 10-Q (the quarterly
+report) from SEC's EDGAR archive, the same HTML page you would open on
+sec.gov. Every piece of text keeps the company, the form, the filing date, the
+**accession number** (SEC's unique ID of the filing, for example
+0000320193-26-000026 for Apple's 2026 10-K) and a link to the document, so any
+sentence the app shows can be checked at the source. The other filings in the
+company's SEC list are shown in the tab with their dates and links, marked
+"text not fetched".
+
+**Cleaning the page.** The HTML is turned into plain lines of text: formatting
+is dropped, every paragraph becomes one line, and every table row becomes one
+line with its cells separated by "|". Filings put the dollar sign and the
+percent sign in cells of their own, so "$ | 132,175" is joined back to
+"$132,175". Page numbers and hidden machine-readable tags are dropped.
+
+**Cutting the report into its items.** SEC prescribes the parts of a 10-K, so
+every company uses the same numbered items. The ones a reader uses most:
+
+| Item | What it contains |
+|---|---|
+| 1. Business | What the company sells, to whom, segments, employees |
+| 1A. Risk Factors | What management says could hurt the business |
+| 1C. Cybersecurity | How cyber risk is managed and who is in charge |
+| 3. Legal Proceedings | Lawsuits and investigations |
+| 7. Management's Discussion and Analysis (MD&A) | Management's explanation of the year's results, cash and debt |
+| 7A. Market Risk | Exposure to interest rates, currencies and commodity prices |
+| 8. Financial Statements | The audited statements and their notes |
+
+A 10-Q has two parts with their own numbering (Part I, Item 2 is the
+quarter's MD&A; Part II, Item 1A the update to the risk factors).
+
+The difficulty is that each heading appears at least twice: once in the table
+of contents at the front and once where the section really starts, and some
+companies (Microsoft, CSX, AT&T) repeat "Item 8" at the top of every page.
+The rule used: collect every short line that starts with "Item" and a number,
+then keep the longest run of such lines in the right order (1, 1A, 1B, ...,
+16). The contents page and the real headings both form a complete run, so of
+two equally long runs the later one is taken, the body rather than the
+contents. When the same item heading appears several times in a row (page
+headers), the section starts at the first. On the 200 documents fetched on
+2026-12-22 this found Items 1, 1A, 7, 7A and 8 in 98 of the 100 10-Ks. The
+other two, Citigroup and Morgan Stanley, order their reports by topic and add
+a cross-reference index instead of item headings; their text is kept as one
+section called "Full text".
+
+**Passages.** Each section is cut into passages of whole lines of about 150
+words, so a search result is a paragraph or two, not a whole report. A heading
+shorter than 25 words is joined to the passage after it.
+
+**How the search ranks passages (TF-IDF and cosine similarity).** A search
+compares the words of your query with the words of each passage. Two ideas
+decide how much a shared word counts:
+
+- *Term frequency (TF):* a word used several times in a passage is more about
+  that passage, but with diminishing returns: weight = 1 + ln(count). Twice
+  gives 1 + ln 2 = 1.69, not 2.
+- *Inverse document frequency (IDF):* a word found in few passages tells you
+  more than a word found everywhere. With n passages, of which df contain the
+  word: IDF = ln((1 + n) / (1 + df)) + 1. Very common words such as "the" or
+  "may" are ignored altogether, and pairs of adjacent words ("supply chain")
+  count as terms too.
+
+Each passage becomes a list of TF x IDF weights, scaled so its length is one.
+The query is treated the same way, and the score is the sum, over the shared
+terms, of query weight times passage weight: the **cosine similarity**,
+between 0 (no word in common) and 1 (the same words in the same proportions).
+
+A worked example with four made-up passages from the tests:
+
+| Passage | Text |
+|---|---|
+| A | "Suppliers in Asia may fail. Suppliers are concentrated." |
+| B | "Interest rates may rise and hurt demand." |
+| C | "Net sales rose because suppliers cut prices." |
+| D | "Cyber attacks may disrupt systems." |
+
+For the query "suppliers concentrated in Asia": "suppliers" is in 2 of the 4
+passages, so its IDF is ln(5/3) + 1 = 1.51; "asia" and "concentrated" are each
+in 1, so 1.92 each, worth more. Passage A has "suppliers" twice (TF 1.69) and
+both rare words; it scores 0.660. Passage C shares only "suppliers", once,
+among many other words, and scores 0.093. B and D share nothing and are not
+shown. The test recomputes every score from these formulas with separate code
+and checks the app's numbers agree to six decimals.
+
+The company name and the section title are added to each passage before it is
+scored, so "Apple risk factors" favours Apple's Item 1A even where the text
+says "the Company". Filters for company, form (10-K or 10-Q) and section group
+(the risk factors group covers both 10-K Item 1A and 10-Q Part II, Item 1A)
+narrow the results without changing the scores.
+
+**How well it works.** 22 test questions were written by reading the filings
+of the five hand-checked companies, each labelled with the filing, the
+section(s) and a phrase that a right answer contains (for example "lawsuits
+over talc body powder" is answered in Johnson & Johnson's 10-K, Items 1A, 3 or
+8, by a passage containing "talc"). On the committed passages of those five
+companies (3,708 passages):
+
+| Search | Right passage first | Right passage in the top 5 |
+|---|---|---|
+| All companies | 7 of 22 (32%) | 19 of 22 (86%) |
+| Filtered to the question's company | 8 of 22 (36%) | 21 of 22 (95%) |
+
+The right passage is often second rather than first because companies repeat
+text: Apple's 10-Q explains Greater China sales with almost the same sentence
+as the 10-K, and Coca-Cola repeats its description of bottlers in Items 1, 7
+and 8. A label names one filing and section, so the copy that comes first can
+count as a miss even though it says the same thing. TF-IDF also only matches
+words: "how many employees" finds the table "number of employees was
+approximately" before the sentence that says "138,200 employees". The tool is
+a fast way to the right page, not an answer.
+
+A search over the five companies takes a median 0.92 ms; over all 97,203
+passages of the 100 companies a median 20 ms, after a one-off index build of
+about 10 seconds when the app starts.
+
+## 12. How we know the numbers are right
 
 - **Hand-checked tests.** For all five fixture companies, FY2024 gross margin,
   ROE and free cash flow were worked out by hand from the 10-K and written into
@@ -599,6 +720,12 @@ opens in the same theme next time.
   already in the list, a symbol without prices). The changes for Apple, SPY
   and Bitcoin are worked out by hand from the stored prices, as in section
   10, and the tests compare them with the app.
+- **Filing library tests.** The search scores are recomputed from the TF-IDF
+  formula with separate code (section 11). Apple's 10-K income statement
+  passage prints net income of $132,175 million for FY2026, and a test checks
+  it is the same figure, from the same accession number, as the XBRL fact the
+  ratios use. Small made-up filings check that the contents page, page
+  headers and cross-references inside paragraphs do not start a section.
 - **Screener filter tests.** Five made-up companies with chosen figures
   (including a missing one, a zero and a negative one) are filtered and sorted
   in the tests, and the expected list for each case is worked out in the
@@ -633,7 +760,7 @@ opens in the same theme next time.
   commissions and fees only, not the interest it earns, so its profit looks larger than its
   "revenue". Neither is an error in the arithmetic, but a reader should know.
 
-## 12. What this is not
+## 13. What this is not
 
 It does not give buy or sell recommendations, does not trade, and does not
 connect to any broker. The DCF value is the arithmetic consequence of the

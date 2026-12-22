@@ -17,6 +17,8 @@ sources:
         description: Latest cover-page share count (dei:EntityCommonStockSharesOutstanding).
       - name: treasury_yields
         description: US Treasury daily par yield curve, one row per date and tenor.
+      - name: filing_passages
+        description: Passages of the latest 10-K and 10-Q text, with accession number and section.
   - name: normalised
     schema: staging
     tables:
