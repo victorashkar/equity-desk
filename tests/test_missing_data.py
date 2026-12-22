@@ -45,3 +45,36 @@ def test_freshness_reports_age_in_days(wh):
     ages = dict(wh.execute("SELECT table_name, age_days FROM mart.freshness").fetchall())
     assert ages == {"raw.xbrl_facts": 0, "raw.companies": 0, "raw.prices": 0,
                     "raw.treasury_yields": 0}
+
+
+def test_removed_tag_reads_not_available_in_the_screener(extract_copy):
+    from equity_desk import screener as scr
+    from equity_desk.app import screener_result
+
+    drop_tag(extract_copy, "AAPL", "OperatingIncomeLoss")
+    con = build(":memory:", extract_copy, today=FIXED_TODAY)
+    aapl = next(r for r in scr.universe(con) if r["ticker"] == "AAPL")
+    assert aapl["operating_margin"] is None and aapl["roic"] is None and aapl["ev_ebit"] is None
+    shown = scr.display_rows([aapl])[0]
+    for key in ("operating_margin", "roic", "ev_ebit"):
+        assert shown[key] == "not available", key
+    # Unaffected figures still show: FY2026 gross margin and P/E.
+    assert shown["gross_margin"] == "48.8%" and shown["pe"] == "38.09x"
+
+    # Operating margin between -1% and +1%: a missing value read as zero would
+    # pass. Kept as 'not available' by default, dropped only when asked.
+    n = len(scr.METRICS)
+    i = [m.key for m in scr.METRICS].index("operating_margin")
+    mins, maxs = [None] * n, [None] * n
+    mins[i], maxs[i] = -1, 1
+    kept, _ = screener_result(con, mins, maxs, [], None)
+    row = next(d for d in kept if d["ticker"] == "[AAPL](/?ticker=AAPL)")
+    assert row["operating_margin"] == "not available"
+    assert row["operating_margin"] != "0.0%"
+    dropped, _ = screener_result(con, mins, maxs, ["exclude"], None)
+    assert all("AAPL" not in d["ticker"] for d in dropped)
+    # Sorted by operating margin, AAPL goes after every company with a figure.
+    ordered, _ = screener_result(con, [None] * n, [None] * n, [],
+                                 [{"column_id": "operating_margin", "direction": "desc"}])
+    pos = [d["ticker"] for d in ordered].index("[AAPL](/?ticker=AAPL)")
+    assert all(d["operating_margin"] != "not available" for d in ordered[:pos])

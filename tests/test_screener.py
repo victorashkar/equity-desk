@@ -130,3 +130,18 @@ def test_valuation_filter_with_and_without_missing(wh):
     kept = scr.apply_filters(rows, f)
     assert len(kept) == 100 - 3      # AAPL 38.1, KO 30.5 and WMT 44.6 fail; 95 have no price
 
+
+def test_screener_callback_body(wh):
+    from equity_desk.app import screener_result
+
+    n = len(scr.METRICS)
+    mins, maxs = [None] * n, [None] * n
+    mins[[m.key for m in scr.METRICS].index("operating_margin")] = 30      # percent
+    data, summary = screener_result(wh, mins, maxs, ["exclude"],
+                                    [{"column_id": "operating_margin", "direction": "desc"}])
+    margins = [float(d["operating_margin"].rstrip("%")) for d in data]
+    assert margins == sorted(margins, reverse=True) and min(margins) >= 30
+    assert summary.startswith(f"{len(data)} of 100 companies pass 1 filter; 0 of them lack")
+    data2, summary2 = screener_result(wh, mins, maxs, [], None)
+    assert len(data2) > len(data)
+    assert any(d["operating_margin"] == "not available" for d in data2)
