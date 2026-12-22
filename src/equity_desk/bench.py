@@ -15,6 +15,11 @@
 4. Speed: warehouse build time, the latency of the queries behind the
    Company view, and the latency of one screener refresh on the full universe
    (query the 100 companies, apply the filters, sort, format the table).
+5. DCF: for how many companies the filings give every default assumption and
+   every base figure, what is missing for the rest, a check on every company
+   that the sensitivity grid centre equals the base case, the default value per
+   share against the latest close where a price is stored, and the time of one
+   slider move (recompute the DCF, the grid and the peer check).
 
 The SEC download figures (requests, time, peak requests per second) are read
 from data/extract/fetch_stats.json, written by the fetch that made the extract.
@@ -33,6 +38,7 @@ from pathlib import Path
 
 from . import config, queries
 from . import screener as scr
+from . import valuation as val
 from .concepts import CONCEPTS
 from .universe import DIVISION_NAMES, read_universe
 from .warehouse import build
@@ -222,6 +228,41 @@ def screener_speed(con, rounds: int = 200) -> dict:
     return {**_ms_stats(times), "universe": len(scr.universe(con)), "result_sizes": sizes}
 
 
+def dcf_summary(con, rounds: int = 200) -> dict:
+    """Run the default DCF for every company; time one slider move."""
+    complete, missing, grid_ok, priced = [], {}, 0, {}
+    inputs = {t: val.company_inputs(con, t) for t in config.COMPANIES}
+    for t, i in inputs.items():
+        gaps = list(i.missing_base) + [k for k, d in i.defaults.items() if d.value is None]
+        for g in gaps:
+            missing[g] = missing.get(g, 0) + 1
+        a = i.assumptions()
+        if gaps or a is None:
+            continue
+        complete.append(t)
+        r = val.dcf(i.base, a)
+        grid_ok += val.sensitivity(i.base, a).centre == r.per_share
+        if i.price is not None:
+            priced[t] = {"dcf_per_share": round(r.per_share, 2), "close": round(i.price, 2),
+                         "close_date": i.price_date, "gap": round(r.per_share / i.price - 1, 4),
+                         "discount_rate": round(a.discount_rate, 4),
+                         "terminal_share": round(r.terminal_share, 4)}
+    times = []
+    for n in range(rounds):
+        i = inputs[complete[n % len(complete)]]
+        t0 = time.perf_counter()
+        a = i.assumptions({"operating_margin": 0.20 + 0.001 * (n % 50)})
+        val.dcf(i.base, a)
+        val.sensitivity(i.base, a)
+        val.peer_check(con, i)
+        times.append(time.perf_counter() - t0)
+    return {"companies": len(inputs), "complete_defaults": len(complete),
+            "financial_among_complete": sum(inputs[t].is_financial for t in complete),
+            "missing": dict(sorted(missing.items(), key=lambda kv: -kv[1])),
+            "grid_centre_equals_base": grid_ok, "priced": priced,
+            "slider_recompute": _ms_stats(times)}
+
+
 def speed(extract_dir: Path, builds: int = 5, query_rounds: int = 100) -> dict:
     build_times = []
     con = None
@@ -261,6 +302,7 @@ def run(extract_dir: Path = config.EXTRACT_DIR) -> dict:
         "ratio_reconciliation": reconcile(con, extract_dir),
         "concept_coverage": coverage(con),
         "derivation_check": derivation_checks(extract_dir),
+        "dcf": dcf_summary(con),
     }
     stats = extract_dir / "fetch_stats.json"
     if stats.exists():
@@ -310,6 +352,18 @@ def report(r: dict) -> str:
     ]
     for name, n in sp["screener_refresh"]["result_sizes"].items():
         lines.append(f"  {name}: {n} companies")
+    d = r["dcf"]
+    lines += [
+        f"DCF with every default from the filings: {d['complete_defaults']} of {d['companies']} "
+        f"companies ({d['financial_among_complete']} of them financial); grid centre equals the "
+        f"base case for {d['grid_centre_equals_base']} of {d['complete_defaults']}",
+        "  missing for the others: " + ", ".join(f"{k} {v}" for k, v in d["missing"].items()),
+        f"  one slider move (DCF, grid, peer check): median {d['slider_recompute']['p50_ms']} ms, "
+        f"p95 {d['slider_recompute']['p95_ms']} ms (n={d['slider_recompute']['n']})",
+    ]
+    for t, v in d["priced"].items():
+        lines.append(f"  {t}: default DCF ${v['dcf_per_share']:,.2f} against close ${v['close']:,.2f} "
+                     f"on {v['close_date']} ({v['gap']:+.1%}), terminal value {v['terminal_share']:.0%} of EV")
     return "\n".join(lines)
 
 

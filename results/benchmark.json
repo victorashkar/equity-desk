@@ -2182,6 +2182,60 @@
       ]
     }
   },
+  "dcf": {
+    "companies": 100,
+    "complete_defaults": 50,
+    "financial_among_complete": 4,
+    "missing": {
+      "reinvestment_rate": 33,
+      "operating_margin": 25,
+      "short_term_debt": 18,
+      "shares_outstanding": 15,
+      "long_term_debt": 14,
+      "revenue": 3,
+      "revenue_growth": 3
+    },
+    "grid_centre_equals_base": 50,
+    "priced": {
+      "AAPL": {
+        "dcf_per_share": 146.31,
+        "close": 342.01,
+        "close_date": "2026-12-21",
+        "gap": -0.5722,
+        "discount_rate": 0.1002,
+        "terminal_share": 0.7231
+      },
+      "MSFT": {
+        "dcf_per_share": 257.34,
+        "close": 458.76,
+        "close_date": "2026-12-21",
+        "gap": -0.439,
+        "discount_rate": 0.1002,
+        "terminal_share": 0.7517
+      },
+      "WMT": {
+        "dcf_per_share": 18.09,
+        "close": 121.66,
+        "close_date": "2026-12-21",
+        "gap": -0.8513,
+        "discount_rate": 0.1002,
+        "terminal_share": 0.7136
+      },
+      "KO": {
+        "dcf_per_share": 21.34,
+        "close": 92.78,
+        "close_date": "2026-12-21",
+        "gap": -0.77,
+        "discount_rate": 0.1002,
+        "terminal_share": 0.707
+      }
+    },
+    "slider_recompute": {
+      "p50_ms": 1.5,
+      "p95_ms": 1.74,
+      "n": 200
+    }
+  },
   "sec_fetch": {
     "companies": 100,
     "documents": 201,
@@ -2191,18 +2245,18 @@
   },
   "speed": {
     "warehouse_build": {
-      "p50_ms": 1006.94,
-      "p95_ms": 1017.36,
+      "p50_ms": 1027.63,
+      "p95_ms": 1033.25,
       "n": 5
     },
     "company_view_queries": {
-      "p50_ms": 6.84,
-      "p95_ms": 7.64,
+      "p50_ms": 6.34,
+      "p95_ms": 7.09,
       "n": 100
     },
     "screener_refresh": {
-      "p50_ms": 3.6,
-      "p95_ms": 3.93,
+      "p50_ms": 3.42,
+      "p95_ms": 3.68,
       "n": 200,
       "universe": 100,
       "result_sizes": {
