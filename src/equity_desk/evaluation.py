@@ -20,7 +20,8 @@ not the warehouse tables, and compares them with what the warehouse holds.
              period, only where every line is tagged (never on derived values):
                assets = liabilities and equity                 (exact to $1)
                liabilities and equity = liabilities + total equity
-                   (+ noncontrolling interests, + redeemable equity) (to $1m)
+                   (+ noncontrolling interests, + redeemable equity of the
+                   parent and of noncontrolling interests)          (to $1m)
                gross profit = revenue - cost of revenue         (to $1m)
                current assets <= total assets, current liabilities <= total
                liabilities, cash <= current assets
@@ -286,12 +287,15 @@ def identity_checks(facts: list[dict], raw: dict[str, RawFacts]) -> Family:
             if eq is None and v("StockholdersEquity") is not None:
                 eq = v("StockholdersEquity") + (v("MinorityInterest") or 0.0)
                 parts = ["StockholdersEquity"] + (["MinorityInterest"] if v("MinorityInterest") else [])
-            temp_tag = next((t for t in TEMPORARY_EQUITY if v(t) is not None), None)
+            # Redeemable equity: the combined tag if reported, otherwise the parent's
+            # temporary equity plus redeemable noncontrolling interests, each if reported.
+            combined, *separate = TEMPORARY_EQUITY
+            temp_tags = [combined] if v(combined) is not None else \
+                [t for t in separate if v(t) is not None]
             if total is not None and liab is not None and eq is not None:
-                right = liab + eq + (v(temp_tag) if temp_tag else 0.0)
+                right = liab + eq + sum(v(t) for t in temp_tags)
                 fam.add(abs(total - right) <= ROUNDING_TOL, identity=IDENTITIES[1], **where,
-                        left=total, right=right,
-                        tags=" + ".join(["Liabilities"] + parts + ([temp_tag] if temp_tag else [])))
+                        left=total, right=right, tags=" + ".join(["Liabilities"] + parts + temp_tags))
             ca = by.get((ticker, year, "current_assets"))
             if ca is not None and ca["accession"] == acc:
                 fam.add(ca["value"] <= assets, identity=IDENTITIES[3], **where,

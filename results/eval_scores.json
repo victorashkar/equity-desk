@@ -5,16 +5,16 @@
     "answer_accuracy": 0.966258,
     "refusal_accuracy": 0.863636,
     "unanswerable_accuracy": 1.0,
-    "check_pass_rate": 0.998761,
+    "check_pass_rate": 0.99884,
     "check_pass_rate_fact": 1.0,
     "check_pass_rate_ratio": 1.0,
-    "check_pass_rate_identity": 0.985882,
+    "check_pass_rate_identity": 0.986783,
     "check_pass_rate_valuation": 1.0
   },
   "counts": {
     "questions": 500,
     "checks": 37943,
-    "checks_passed": 37896
+    "checks_passed": 37899
   },
   "checks": {
     "fact": {
@@ -187,8 +187,8 @@
     },
     "identity": {
       "checked": 3329,
-      "passed": 3282,
-      "pass_rate": 0.985881646139982,
+      "passed": 3285,
+      "pass_rate": 0.9867828176629618,
       "by_identity": {
         "assets = liabilities and equity": {
           "checked": 790,
@@ -212,7 +212,7 @@
         },
         "liabilities and equity = liabilities + equity": {
           "checked": 587,
-          "passed": 544
+          "passed": 547
         }
       },
       "failures": [
@@ -530,33 +530,6 @@
           "left": 2914800000.0,
           "right": 3679200000.0,
           "tags": "RevenueFromContractWithCustomerExcludingAssessedTax - CostOfRevenue"
-        },
-        {
-          "identity": "liabilities and equity = liabilities + equity",
-          "ticker": "TSLA",
-          "fiscal_year": 2016,
-          "accession": "0001564590-18-002956",
-          "left": 22664076000.0,
-          "right": 22655292000.0,
-          "tags": "Liabilities + StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest + RedeemableNoncontrollingInterestEquityCarryingAmount"
-        },
-        {
-          "identity": "liabilities and equity = liabilities + equity",
-          "ticker": "TSLA",
-          "fiscal_year": 2020,
-          "accession": "0000950170-22-000796",
-          "left": 52148000000.0,
-          "right": 52097000000.0,
-          "tags": "Liabilities + StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest + RedeemableNoncontrollingInterestEquityCarryingAmount"
-        },
-        {
-          "identity": "liabilities and equity = liabilities + equity",
-          "ticker": "UBER",
-          "fiscal_year": 2018,
-          "accession": "0001543151-20-000010",
-          "left": 23988000000.0,
-          "right": 9811000000.0,
-          "tags": "Liabilities + StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest + RedeemableNoncontrollingInterestEquityCarryingAmount"
         },
         {
           "identity": "liabilities and equity = liabilities + equity",

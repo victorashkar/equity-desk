@@ -119,15 +119,28 @@ def test_untagged_mezzanine_equity_breaks_the_identity():
     assert f["left"] - f["right"] == 10 * M
 
 
+def test_parent_and_noncontrolling_redeemable_equity_are_both_counted(wh):
+    # Uber's FY2018 balance sheet (10-K accession 0001543151-20-000010), before its IPO:
+    # liabilities 17,196 + equity -7,385 + redeemable convertible preferred stock 14,177
+    # (TemporaryEquityCarryingAmountAttributableToParent) + redeemable noncontrolling
+    # interests 0 = 23,988 = total liabilities and equity.
+    facts = [f for f in E._facts(wh) if f["ticker"] == "UBER" and f["fiscal_year"] == 2018]
+    fam = E.identity_checks(facts, E.load_raw())
+    assert fam.groups["liabilities and equity = liabilities + equity"] == [1, 1]
+
+
 def test_identity_failures_on_the_extract_are_the_known_ones(wh):
     fam = E.identity_checks(E._facts(wh), E.load_raw())
     failed = {(f["identity"], f["ticker"]) for f in fam.failures}
-    # Welltower's redeemable noncontrolling interests sit under a tag outside the
-    # dictionary, so liabilities + equity is about 1% short of the total every year.
+    # Welltower: in the 10-Ks checked, liabilities + equity with noncontrolling
+    # interests is 0.5% to 1.4% short of the total (the redeemable noncontrolling
+    # interests line is not under one of the three dictionary tags there).
     assert ("liabilities and equity = liabilities + equity", "WELL") in failed
-    # Southern Copper's cost of revenue excludes depreciation, so its gross profit
-    # is smaller than revenue minus cost of revenue.
-    assert ("gross profit = revenue - cost of revenue", "SCCO") in failed
+    # Southern Copper FY2016: revenue 5,379.8 - cost of revenue 3,034.1 = 2,345.7, but
+    # gross profit is 1,698.6; the gap of 647.1 is exactly its depreciation that year,
+    # which its cost of revenue line leaves out.
+    scco = [f for f in fam.failures if f["ticker"] == "SCCO" and f["fiscal_year"] == 2016][0]
+    assert scco["right"] - scco["left"] == pytest.approx(647.1 * M, abs=1)
     assert all(f["identity"] in E.IDENTITIES[1:3] for f in fam.failures)
 
 
