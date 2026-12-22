@@ -202,7 +202,68 @@ few made-up prices (for example a 3-day RSI on 10, 11, 10.5, 12, 11, 11.5, 13
 gives 83.3, 55.6, 64.4 and 81.3) and compare. The 50-day average is also
 recomputed by the database itself for Apple, SPY and Bitcoin, and the two agree.
 
-## 7. How we know the numbers are right
+## 7. The screener
+
+The Screener tab lists all 100 companies with eleven figures from each
+company's latest fiscal year (FY2026 for 23 companies, FY2025 for the other 77;
+the Year column says which):
+
+| Group | Figures |
+|---|---|
+| Growth | Revenue growth, revenue CAGR over 3 years |
+| Profitability | Gross, operating and net margin, ROE, ROIC |
+| Leverage | Debt to equity |
+| Valuation | P/E, EV/EBIT, FCF yield |
+
+They are the same numbers the Company view shows, read from the same tables.
+For each figure you can type a minimum, a maximum or both. Percentages are
+typed as percent (15 means 15%), multiples as plain numbers (20 means 20x).
+
+**The rules.**
+
+1. Bounds include the bound itself: "operating margin at least 20%" keeps a
+   company at exactly 20.0%.
+2. A company must pass every filter you set (filters are combined with AND).
+3. **A missing figure does not fail a filter.** The company stays in the list
+   and the cell reads "not available". Only if you tick "Drop companies whose
+   value is not available for a filtered metric" is it removed, and then only
+   for the figures you are filtering on. A missing figure is never read as
+   zero: in a screen for operating margin between -1% and +1%, Johnson &
+   Johnson (no operating income line) appears as "not available" or, with the
+   box ticked, disappears; it is never shown as 0.0%.
+4. Click a column header to sort. Companies without the figure always go to
+   the bottom, whichever direction you sort. Click a ticker to open the
+   company in the Company tab.
+
+Why keep missing figures by default? Most of them are missing for a reason
+that says nothing about the company's quality: banks have no gross margin, and
+only five companies have a stored share price, so P/E, EV/EBIT and FCF yield
+exist for those five only. Silently dropping every company without a figure
+would make a screen on P/E return at most five names without saying why.
+
+Worked example: P/E between 0 and 30, missing figures dropped. Of the five
+priced companies, Apple (38.1x), Coca-Cola (30.5x) and Walmart (44.6x) fail,
+and Johnson & Johnson (23.1x) and Microsoft (25.6x) pass. Without the box
+ticked the list has 97 companies: the two that pass plus the 95 without a price.
+
+**Read extreme values with care.** A ratio divided by a small or negative
+number can look absurd while the arithmetic is right:
+
+- AbbVie's equity went from +$3,325m to -$3,270m (share buybacks and
+  dividends larger than its retained profit). Average equity is
+  (3,325 - 3,270) / 2 = $27.5m, so its FY2025 ROE is 4,226 / 27.5 = 15,367%.
+- Nine companies have negative equity (AbbVie, Booking, HCA, Lowe's, Marriott,
+  McDonald's, McKesson, Philip Morris, Starbucks), so their debt to equity is
+  negative. A filter "debt to equity at most 1" therefore keeps them although
+  they borrow heavily; add a minimum of 0 to leave them out.
+- A negative P/E means a loss, not a cheap share; set a minimum of 0 if you
+  want profitable companies only.
+
+**Speed.** One screener refresh (read the 100 companies, apply the filters,
+sort, format the table) takes a median 3.6 ms on the laptop used for the
+benchmark, measured over 200 refreshes of five different screens.
+
+## 8. How we know the numbers are right
 
 - **Hand-checked tests.** For all five fixture companies, FY2024 gross margin,
   ROE and free cash flow were worked out by hand from the 10-K and written into
@@ -218,7 +279,13 @@ recomputed by the database itself for Apple, SPY and Bitcoin, and the two agree.
   have no gross profit, R&D or current assets lines. The list of missing
   concepts per company is in `results/coverage.md`.
 - **Missing-data tests.** A test deletes a tag from a copy of the data and checks
-  that the affected ratios become "not available" while the rest stay correct.
+  that the affected ratios become "not available" while the rest stay correct,
+  both in the Company view and in the screener, where the company is also
+  sorted last and kept or dropped as the user chose.
+- **Screener filter tests.** Five made-up companies with chosen figures
+  (including a missing one, a zero and a negative one) are filtered and sorted
+  in the tests, and the expected list for each case is worked out in the
+  comments.
 - **Automatic sanity checks on every table (dbt).** The ratio and valuation
   formulas are kept in one place, as small SQL files managed by a tool called
   dbt. Next to each table is a list of rules the data must obey, and every
@@ -249,7 +316,7 @@ recomputed by the database itself for Apple, SPY and Bitcoin, and the two agree.
   commissions and fees only, not the interest it earns, so its profit looks larger than its
   "revenue". Neither is an error in the arithmetic, but a reader should know.
 
-## 8. What this is not
+## 9. What this is not
 
 It does not give buy or sell recommendations, does not trade, and does not
 connect to any broker. It shows public figures and the arithmetic on them.

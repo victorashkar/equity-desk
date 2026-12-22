@@ -24,6 +24,11 @@ step adds trading, broker connections or investment advice.
 - Step 3 below: an indicators module (SMA, EMA, Wilder RSI, 12/26/9 MACD,
   20-day 2-sigma Bollinger) tested against hand-worked examples, and chart
   panels with toggles for the 50-day SMA, Bollinger bands, RSI and MACD.
+- Step 4 below: a Screener tab over the latest fiscal year of all 100
+  companies with range filters on eleven metrics, server-side sorting with
+  missing values last and links to the Company view; missing values are kept
+  as "not available" unless the user drops them, tested on hand-made cases and
+  on a removed tag, and timed in the benchmark (median 3.6 ms per refresh).
 
 ## Planned, in order
 
@@ -36,7 +41,7 @@ step adds trading, broker connections or investment advice.
 3. (done) **Add technical indicators (SMA, EMA, RSI, MACD, Bollinger bands) to the price chart**  
    What: an indicators module written from the textbook definitions (Wilder smoothing for RSI, 12/26/9 MACD, 20-day 2-sigma Bollinger), and chart panels for a 50-day SMA overlay, RSI and MACD on any stock, ETF or crypto pair. Why: interactive charts with indicators are a core feature. Done when: unit tests compare each indicator with small worked examples computed by hand in the test comments, the chart shows the panels with toggles, and the app test covers the figure.
 
-4. **Build the stock screener over growth, profitability, leverage and valuation**  
+4. (done) **Build the stock screener over growth, profitability, leverage and valuation**  
    What: a Screener tab with range filters on revenue growth, 3-year CAGR, margins, ROE, ROIC, debt to equity, P/E, EV/EBIT and FCF yield, sortable results, and a link to each Company view. Missing values are shown as 'not available' and excluded from a filter only when the user asks. Why: screening is a core research workflow. Done when: a test removes a tag and the screener shows 'not available' rather than zero, filter logic is tested on hand-made cases, and the screener is measured for query latency on the full universe.
 
 5. **Add the DCF and multiples valuation engine with explained assumptions and a sensitivity grid**  
