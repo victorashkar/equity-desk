@@ -2,12 +2,15 @@
 
 Schemas:
   raw      what the sources published, one row per fact, price or yield
-  staging  the chosen value per concept and fiscal year, typed and keyed
+  staging  the chosen value per concept and fiscal year (written here), and
+           typed views over the raw tables (dbt staging models)
   mart     ratios with formula text, the valuation snapshot and data freshness
+           (dbt mart models)
 
 Python does the parts that need JSON handling (normalising XBRL); every ratio
-and multiple is computed in SQL (src/equity_desk/sql/*.sql) so it can be read
-in one place.
+and multiple is computed in SQL, in the dbt models under src/equity_desk/dbt/models.
+build() runs those model files directly (transform.run_models), so the app does
+not need dbt installed; `dbt build` runs the same files plus the schema tests.
 
 Run:  python -m equity_desk.warehouse   (writes data/equity_desk.duckdb)
 """
@@ -17,7 +20,6 @@ from __future__ import annotations
 import csv
 import json
 from datetime import date, datetime
-from importlib import resources
 from pathlib import Path
 
 import duckdb
@@ -27,6 +29,7 @@ from . import config
 from .concepts import CONCEPTS
 from .fetch import SEC_SUBMISSIONS
 from .prices import check_series, load_prices, load_splits
+from .transform import run_models
 from .xbrl_normalise import normalise
 
 FILING_INDEX = "https://www.sec.gov/Archives/edgar/data/{cik}/{acc_nodash}/{doc}"
@@ -35,10 +38,6 @@ FILING_INDEX = "https://www.sec.gov/Archives/edgar/data/{cik}/{acc_nodash}/{doc}
 def _manifest(extract_dir: Path) -> dict[str, dict]:
     m = json.loads((extract_dir / "manifest.json").read_text())
     return {f["file"]: f for f in m["files"]}
-
-
-def _sql(name: str) -> str:
-    return resources.files("equity_desk").joinpath("sql", name).read_text()
 
 
 def _load_fundamentals(con, extract_dir: Path, manifest: dict) -> None:
@@ -139,11 +138,7 @@ def build(db_path: Path | str = config.DB_PATH, extract_dir: Path = config.EXTRA
     _load_fundamentals(con, extract_dir, manifest)
     _load_prices(con, extract_dir, manifest)
     _load_treasury(con, extract_dir, manifest)
-    con.execute(_sql("fundamentals_wide.sql"))
-    con.execute(_sql("ratios.sql"))
-    con.execute(_sql("valuation_snapshot.sql"))
-    as_of = (today or date.today()).isoformat()
-    con.execute(_sql("freshness.sql").replace("$as_of", f"DATE '{as_of}'"))
+    run_models(con, today or date.today())
     return con
 
 

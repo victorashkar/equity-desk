@@ -1,0 +1,26 @@
+version: 2
+
+# Tables written by equity_desk.warehouse before the models run. The XBRL
+# normalisation (concept dictionary, latest filing wins, derivations) needs
+# JSON handling and stays in Python; everything after it is SQL in this project.
+sources:
+  - name: raw
+    schema: raw
+    tables:
+      - name: xbrl_facts
+        description: Every annual XBRL fact considered, including values a later filing restated.
+      - name: companies
+        description: One row per company from its SEC submissions file.
+      - name: prices
+        description: Daily prices for stocks, ETFs and crypto pairs.
+      - name: shares_outstanding
+        description: Latest cover-page share count (dei:EntityCommonStockSharesOutstanding).
+      - name: treasury_yields
+        description: US Treasury daily par yield curve, one row per date and tenor.
+  - name: normalised
+    schema: staging
+    tables:
+      - name: fundamentals
+        description: The chosen value per company, concept and fiscal year (latest filing wins).
+      - name: concepts
+        description: The 25-concept dictionary with tags, statement and plain-English meaning.

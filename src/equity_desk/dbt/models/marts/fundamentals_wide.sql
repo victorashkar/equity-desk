@@ -1,6 +1,5 @@
 -- One row per company and fiscal year, one column per concept.
 -- A concept the filings do not report stays NULL (shown as "not available").
-CREATE OR REPLACE TABLE mart.fundamentals_wide AS
 SELECT
     ticker,
     fiscal_year,
@@ -30,5 +29,5 @@ SELECT
     max(value) FILTER (WHERE concept = 'long_term_debt')               AS long_term_debt,
     max(value) FILTER (WHERE concept = 'short_term_debt')              AS short_term_debt,
     max(value) FILTER (WHERE concept = 'equity')                       AS equity
-FROM staging.fundamentals
-GROUP BY ticker, fiscal_year;
+FROM {{ ref('stg_fundamentals') }}
+GROUP BY ticker, fiscal_year

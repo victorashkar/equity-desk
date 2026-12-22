@@ -20,12 +20,14 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["pytest>=8.0"]
+# dbt build with the schema tests (src/equity_desk/dbt); the app does not need it.
+dbt = ["dbt-duckdb>=1.9"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
 
 [tool.setuptools.package-data]
-equity_desk = ["sql/*.sql", "assets/*.css"]
+equity_desk = ["dbt/*.yml", "dbt/macros/*.sql", "dbt/models/*.yml", "dbt/models/*/*.sql", "dbt/models/*/*.yml", "assets/*.css"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

@@ -16,11 +16,18 @@ jobs:
       - name: Install
         run: |
           python -m pip install --upgrade pip
-          pip install -e ".[dev]"
+          pip install -e ".[dev,dbt]"
       - name: Tests (offline, on the committed extract)
         run: pytest -q
       - name: Offline refresh dry run
         run: python -m equity_desk.refresh --offline
+      - name: dbt build (models and schema tests) on the committed extract
+        # A failing schema test exits non-zero and fails the job.
+        env:
+          EQUITY_DESK_DB: data/equity_desk.duckdb
+        run: |
+          dbt build --project-dir src/equity_desk/dbt --profiles-dir src/equity_desk/dbt
+          dbt docs generate --project-dir src/equity_desk/dbt --profiles-dir src/equity_desk/dbt
       - name: Benchmark
         run: python -m equity_desk.bench --out bench-ci.json --coverage-out coverage-ci.md
       - uses: actions/upload-artifact@v4
@@ -29,3 +36,11 @@ jobs:
           path: |
             bench-ci.json
             coverage-ci.md
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dbt-docs-and-lineage
+          path: |
+            src/equity_desk/dbt/target/index.html
+            src/equity_desk/dbt/target/manifest.json
+            src/equity_desk/dbt/target/catalog.json
+            src/equity_desk/dbt/target/run_results.json

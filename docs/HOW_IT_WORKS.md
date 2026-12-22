@@ -172,6 +172,35 @@ The app does not change prices, but it checks them and records what it finds:
   concepts per company is in `results/coverage.md`.
 - **Missing-data tests.** A test deletes a tag from a copy of the data and checks
   that the affected ratios become "not available" while the rest stay correct.
+- **Automatic sanity checks on every table (dbt).** The ratio and valuation
+  formulas are kept in one place, as small SQL files managed by a tool called
+  dbt. Next to each table is a list of rules the data must obey, and every
+  build checks all 57 of them (56 must hold; one only raises a flag, see
+  below). Some are bookkeeping: each company has exactly
+  one value per line item and year, every ticker in the ratio table is a
+  company in the list, every line item is in the dictionary. Some are
+  accounting:
+  - Gross margin can never be above 100%, because gross profit cannot be larger
+    than revenue. It may be negative (Royal Caribbean's ships cost more to run
+    than they earned in 2021, a gross margin of about -79%), but not below -100%.
+  - Operating margin can also not be above 100%; deep losses down to -500% are
+    allowed (Royal Caribbean 2021: about -250%).
+  - Net margin and free-cash-flow margin must lie between -500% and +500%.
+  - A company's current assets and its cash cannot exceed its total assets, and
+    enterprise value must equal market cap plus debt minus cash.
+
+  These bounds are wide on purpose. They are not there to judge a bad year but
+  to catch mistakes in the data, such as one figure in thousands of dollars and
+  another in dollars, which would make a margin a thousand times too large. A
+  test plants exactly that mistake (Apple's 2024 gross profit multiplied by
+  1,000, giving a "gross margin" of 46,206%) and checks that the build fails.
+  If any rule fails, the automatic build on GitHub fails too.
+
+  The rule that only raises a flag for a human is a net margin above 100%. It
+  flags six company-years. CME in 2017 earned more after tax than before,
+  because of a tax benefit. Interactive Brokers' tagged revenue covers
+  commissions and fees only, not the interest it earns, so its profit looks larger than its
+  "revenue". Neither is an error in the arithmetic, but a reader should know.
 
 ## 7. What this is not
 
