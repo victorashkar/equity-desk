@@ -3,8 +3,8 @@ company), the Company view (statements, ratios, valuation snapshot, chart with
 indicators, and a DCF with assumption sliders, sensitivity grid and peer check),
 the Watchlist tab (named lists of stocks, ETFs and crypto with their changes and
 a sparkline), the Library tab (10-K and 10-Q filings with their dates and links,
-and a TF-IDF search over their passages) and a dark/light theme switch the
-browser remembers.
+and a TF-IDF search over their passages), the Ask tab (the cited assistant,
+assistant.py) and a dark/light theme switch the browser remembers.
 
 Run:  python -m equity_desk.app   then open http://127.0.0.1:8050
 """
@@ -24,6 +24,7 @@ from dash import (ALL, Dash, Input, Output, State, clientside_callback, ctx, das
                   html, no_update)
 from dash.exceptions import PreventUpdate
 
+from . import assistant as asst
 from . import config, queries
 from . import library as lib
 from . import search as srch
@@ -602,6 +603,73 @@ def library_results(index: srch.PassageIndex, query: str | None, ticker: str | N
     return html.Div([head] + cards)
 
 
+ASK_EXAMPLES = [
+    "What was Apple's revenue in fiscal 2024?",
+    "Compare the operating margin of Microsoft and Coca-Cola",
+    "What does Johnson & Johnson say about talc lawsuits?",
+    "Why did Apple's Greater China net sales increase?",
+    "Should I buy Walmart stock?",
+]
+
+
+def ask_controls(companies: list[dict], mode: str) -> html.Div:
+    return html.Div([
+        html.H6("Ask about the stored filings"),
+        dbc.Textarea(id="ask-query", rows=3, placeholder=ASK_EXAMPLES[0]),
+        dcc.Dropdown(id="ask-ticker", className="mt-2",
+                     placeholder="Company (used when the question names none)",
+                     options=[{"label": f"{c['ticker']}  {c['name']}", "value": c["ticker"]}
+                              for c in companies]),
+        dbc.Button("Ask", id="ask-go", color="primary", size="sm", className="mt-2"),
+        html.Div(f"Mode: {mode}", id="ask-mode", className="small text-muted mt-2"),
+        html.P("Answers come only from the stored XBRL figures and filing passages. Every "
+               "sentence cites its source: a figure by its XBRL tag (or ratio formula) and "
+               "accession number, a passage by its accession number and section. An answer whose "
+               "numbers or quotations are not in the cited sources is rejected. Questions about "
+               "guidance, forecasts or investment advice get a fixed refusal.",
+               className="small text-muted mt-3"),
+        html.H6("Try", className="mt-3"),
+        html.Ul([html.Li(q) for q in ASK_EXAMPLES], className="small ps-3"),
+    ])
+
+
+def _source_item(s: asst.Source) -> html.Li:
+    head = [html.Span(f"[{s.id}] ", className="fw-bold"),
+            html.A(s.title, href=s.url, target="_blank") if s.url else html.Span(s.title),
+            html.Div(s.cite, className="text-muted")]
+    if s.kind == "passage":
+        text = s.passage_text or ""
+        head.append(html.Div(text if len(text) <= EXCERPT_CHARS else text[:EXCERPT_CHARS] + " ...",
+                             className="passage-text mt-1"))
+    return html.Li(head, className="mb-2")
+
+
+def ask_result(ans: asst.Answer) -> html.Div:
+    """The answer, one paragraph per sentence with its full citation, then the
+    sources it was allowed to use and what the check found."""
+    if not ans.question:
+        return html.Div("Type a question and press Ask.", className="text-muted")
+    badge = {"answered": ("answered", "success"), "refused": ("out of scope", "warning"),
+             "not_found": ("not in the stored data", "secondary")}[ans.status]
+    head = html.Div([dbc.Badge(badge[0], color=badge[1], className="me-2"),
+                     html.Span(f"{ans.mode} | {ans.ms:.0f} ms", className="text-muted")],
+                  id="ask-status", className="small mb-2")
+    body = [html.P(asst.render(sent, ans.sources), className="mb-1")
+            for sent in asst.answer_sentences(ans.text)]
+    parts = [head, html.Div(body, id="ask-answer", className="ask-answer")]
+    if ans.check is not None and ans.status == "answered":
+        parts.append(html.Div(
+            f"Source check passed: {ans.check.sentences} sentences, each cited; "
+            f"{ans.check.numbers_checked} numbers, each found in a cited source.",
+            className="small text-muted mt-2"))
+    parts += [html.Div(n, className="small text-muted mt-1") for n in ans.notes]
+    if ans.sources:
+        parts += [html.H6("Sources retrieved", className="mt-3"),
+                  html.Ul([_source_item(s) for s in ans.sources], className="small ps-3",
+                          id="ask-sources")]
+    return html.Div(parts)
+
+
 def footer(con) -> html.Footer:
     fresh = queries.freshness(con)
     parts = [f"{t}: {n:,} rows, retrieved {r[:10]} ({a} days old)" for t, n, r, a in fresh]
@@ -610,10 +678,12 @@ def footer(con) -> html.Footer:
                        className="mt-4 pt-3 border-top")
 
 
-def create_app(db: duckdb.DuckDBPyConnection, watchlists: wl.WatchlistStore | None = None) -> Dash:
+def create_app(db: duckdb.DuckDBPyConnection, watchlists: wl.WatchlistStore | None = None,
+               llm="auto") -> Dash:
     """Build the app. Callbacks run on server threads, so each one opens its own
     DuckDB cursor (a connection refuses concurrent calls). Watchlists are kept
-    in `watchlists`, by default the SQLite file at config.WATCHLIST_DB."""
+    in `watchlists`, by default the SQLite file at config.WATCHLIST_DB. The Ask
+    tab uses a local Ollama model when one is running (llm="auto"), else none."""
     con = db.cursor()
     app = Dash(__name__, external_stylesheets=[dbc.themes.BOOTSTRAP],
                assets_folder=str(Path(__file__).parent / "assets"), title="equity-desk")
@@ -627,6 +697,8 @@ def create_app(db: duckdb.DuckDBPyConnection, watchlists: wl.WatchlistStore | No
     company_names = {c["ticker"]: c["name"] for c in companies}
     # The search index is built once, from every passage in the warehouse.
     passage_index = srch.PassageIndex.from_warehouse(con)
+    assistant = asst.Assistant(con, passage_index,
+                               llm=asst.detect_ollama() if llm == "auto" else llm)
 
     app.layout = html.Div([
         dbc.Navbar(dbc.Container([
@@ -642,7 +714,8 @@ def create_app(db: duckdb.DuckDBPyConnection, watchlists: wl.WatchlistStore | No
             dbc.Tabs([dbc.Tab(label="Screener", tab_id="screener"),
                       dbc.Tab(label="Company", tab_id="company"),
                       dbc.Tab(label="Watchlist", tab_id="watchlist"),
-                      dbc.Tab(label="Library", tab_id="library")],
+                      dbc.Tab(label="Library", tab_id="library"),
+                      dbc.Tab(label="Ask", tab_id="ask")],
                      id="main-tab", active_tab="screener", className="mb-3"),
             html.Div(id="screener-view", children=dbc.Row([
                 dbc.Col([html.H6("Filters (latest fiscal year)"), screener_filters()], lg=3),
@@ -656,6 +729,10 @@ def create_app(db: duckdb.DuckDBPyConnection, watchlists: wl.WatchlistStore | No
             html.Div(id="library-view", children=dbc.Row([
                 dbc.Col(library_controls(companies), lg=4),
                 dbc.Col(html.Div(id="lib-results"), lg=8),
+            ])),
+            html.Div(id="ask-view", children=dbc.Row([
+                dbc.Col(ask_controls(companies, assistant.mode), lg=4),
+                dbc.Col(html.Div(id="ask-result"), lg=8),
             ])),
             html.Div(id="company-view", children=[
                 dbc.Row([
@@ -712,7 +789,7 @@ def create_app(db: duckdb.DuckDBPyConnection, watchlists: wl.WatchlistStore | No
         ticker = parse_qs((search or "").lstrip("?")).get("ticker", [None])[0]
         return (ticker, "company") if ticker in known else (no_update, no_update)
 
-    views = ("screener", "company", "watchlist", "library")
+    views = ("screener", "company", "watchlist", "library", "ask")
 
     @app.callback(*[Output(f"{v}-view", "style") for v in views], Input("main-tab", "active_tab"))
     def _switch_view(tab):
@@ -770,6 +847,11 @@ def create_app(db: duckdb.DuckDBPyConnection, watchlists: wl.WatchlistStore | No
                   Input("lib-form", "value"), Input("lib-section", "value"))
     def _library_search(_, query, ticker, form, group):
         return library_results(passage_index, query, ticker, form, group)
+
+    @app.callback(Output("ask-result", "children"), Input("ask-go", "n_clicks"),
+                  State("ask-query", "value"), State("ask-ticker", "value"))
+    def _ask(_, question, ticker):
+        return ask_result(assistant.ask(question or "", ticker, con=db.cursor()))
 
     @app.callback(Output("scr-table", "data"), Output("scr-count", "children"),
                   Input({"type": "scr-min", "metric": ALL}, "value"),
