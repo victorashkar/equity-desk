@@ -1,4 +1,5 @@
-"""Dash app: the Company view (statements, ratios, valuation snapshot, chart).
+"""Dash app: the Company view (statements, ratios, valuation snapshot, chart with
+indicators).
 
 Run:  python -m equity_desk.app   then open http://127.0.0.1:8050
 """
@@ -11,9 +12,11 @@ from pathlib import Path
 import dash_bootstrap_components as dbc
 import duckdb
 import plotly.graph_objects as go
+from plotly.subplots import make_subplots
 from dash import Dash, Input, Output, dcc, html, no_update
 
 from . import config, queries
+from . import indicators as ind
 from .queries import fmt
 
 NOTICE = ("Research and education only. Not investment advice. Figures come from SEC filings "
@@ -66,17 +69,69 @@ def snapshot_card(snap: dict | None) -> dbc.Card:
     ])
 
 
-def price_figure(rows: list[tuple], symbol: str, dark: bool = True) -> go.Figure:
-    fig = go.Figure()
+INDICATOR_OPTIONS = [
+    {"label": f"{ind.SMA_OVERLAY}-day SMA", "value": "sma"},
+    {"label": f"Bollinger bands ({ind.BOLLINGER_PERIOD}, {ind.BOLLINGER_K:g} sigma)", "value": "bollinger"},
+    {"label": f"RSI ({ind.RSI_PERIOD}, Wilder)", "value": "rsi"},
+    {"label": f"MACD ({ind.MACD_FAST}, {ind.MACD_SLOW}, {ind.MACD_SIGNAL})", "value": "macd"},
+]
+DEFAULT_INDICATORS = ["sma", "rsi", "macd"]
+PRICE_HEIGHT, PANEL_HEIGHT = 420, 160
+
+
+def price_figure(rows: list[tuple], symbol: str, dark: bool = True,
+                 show: list[str] | tuple[str, ...] = tuple(DEFAULT_INDICATORS)) -> go.Figure:
+    """Candlestick chart with optional overlays (SMA, Bollinger) on the price
+    panel and one panel each below it for RSI and MACD."""
+    show = set(show or ())
+    panels = [p for p in ("rsi", "macd") if p in show]
+    n_rows = 1 + len(panels)
+    height = PRICE_HEIGHT + PANEL_HEIGHT * len(panels)
+    fig = make_subplots(rows=n_rows, cols=1, shared_xaxes=True, vertical_spacing=0.03,
+                        row_heights=[PRICE_HEIGHT] + [PANEL_HEIGHT] * len(panels),
+                        subplot_titles=[f"{symbol} daily"] + [
+                            {"rsi": f"RSI ({ind.RSI_PERIOD})",
+                             "macd": f"MACD ({ind.MACD_FAST}, {ind.MACD_SLOW}, {ind.MACD_SIGNAL})"}[p]
+                            for p in panels])
     if rows:
         d, o, h, lo, c, _ = zip(*rows)
-        fig.add_trace(go.Candlestick(x=d, open=o, high=h, low=lo, close=c, name=symbol))
+        fig.add_trace(go.Candlestick(x=d, open=o, high=h, low=lo, close=c, name=symbol), row=1, col=1)
+        if "bollinger" in show:
+            b = ind.bollinger(c)
+            band = dict(color="rgba(150,150,150,0.8)", width=1)
+            fig.add_trace(go.Scatter(x=d, y=b.upper, name="Upper band", line=band), row=1, col=1)
+            fig.add_trace(go.Scatter(x=d, y=b.lower, name="Lower band", line=band, fill="tonexty",
+                                     fillcolor="rgba(150,150,150,0.10)"), row=1, col=1)
+            fig.add_trace(go.Scatter(x=d, y=b.middle, name=f"SMA {ind.BOLLINGER_PERIOD}",
+                                     line=dict(color="rgba(150,150,150,0.8)", width=1, dash="dot")),
+                          row=1, col=1)
+        if "sma" in show:
+            fig.add_trace(go.Scatter(x=d, y=ind.sma(c, ind.SMA_OVERLAY), name=f"SMA {ind.SMA_OVERLAY}",
+                                     line=dict(color="#f0a202", width=1.5)), row=1, col=1)
+        for r, panel in enumerate(panels, start=2):
+            if panel == "rsi":
+                fig.add_trace(go.Scatter(x=d, y=ind.rsi(c), name=f"RSI {ind.RSI_PERIOD}",
+                                         line=dict(color="#7e57c2", width=1.5)), row=r, col=1)
+                for level in (ind.RSI_OVERSOLD, ind.RSI_OVERBOUGHT):
+                    fig.add_hline(y=level, line=dict(color="gray", width=1, dash="dash"), row=r, col=1)
+                fig.update_yaxes(range=[0, 100], tickvals=[ind.RSI_OVERSOLD, 50, ind.RSI_OVERBOUGHT],
+                                 row=r, col=1)
+            else:
+                m = ind.macd(c)
+                colors = ["#26a69a" if v is not None and v >= 0 else "#ef5350" for v in m.histogram]
+                fig.add_trace(go.Bar(x=d, y=m.histogram, name="Histogram", marker_color=colors),
+                              row=r, col=1)
+                fig.add_trace(go.Scatter(x=d, y=m.macd, name="MACD",
+                                         line=dict(color="#2962ff", width=1.5)), row=r, col=1)
+                fig.add_trace(go.Scatter(x=d, y=m.signal, name="Signal",
+                                         line=dict(color="#ff6d00", width=1.5)), row=r, col=1)
+    fig.update_xaxes(rangeslider_visible=False)
     fig.update_layout(
         template="plotly_dark" if dark else "plotly_white",
-        margin=dict(l=40, r=10, t=30, b=30), height=420, showlegend=False,
-        xaxis_rangeslider_visible=False, title=dict(text=f"{symbol} daily", x=0.01),
-        paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
+        margin=dict(l=40, r=10, t=30, b=30), height=height, showlegend=False,
+        paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)", hovermode="x unified",
     )
+    fig.update_annotations(x=0.01, xanchor="left", font_size=13)
     return fig
 
 
@@ -121,6 +176,10 @@ def create_app(db: duckdb.DuckDBPyConnection) -> Dash:
                 dbc.Col([
                     dcc.Dropdown(id="symbol", options=symbol_options, clearable=False,
                                  value=symbol_options[0]["value"]),
+                    dcc.Checklist(id="indicators", options=INDICATOR_OPTIONS,
+                                  value=DEFAULT_INDICATORS, inline=True,
+                                  className="small mt-2", inputClassName="me-1",
+                                  labelClassName="me-3"),
                     dcc.Graph(id="chart", config={"displaylogo": False}),
                     dbc.Row([
                         dbc.Col(html.Div(id="snapshot"), md=6),
@@ -162,9 +221,10 @@ def create_app(db: duckdb.DuckDBPyConnection) -> Dash:
         years = queries.fiscal_years(con, ticker)
         return statement_table(queries.statement(con, ticker, tab, years), years)
 
-    @app.callback(Output("chart", "figure"), Input("symbol", "value"))
-    def _chart(symbol):
-        return price_figure(queries.price_history(db.cursor(), symbol), symbol)
+    @app.callback(Output("chart", "figure"), Input("symbol", "value"),
+                  Input("indicators", "value"))
+    def _chart(symbol, shown):
+        return price_figure(queries.price_history(db.cursor(), symbol), symbol, show=shown)
 
     return app
 

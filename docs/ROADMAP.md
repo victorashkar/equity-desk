@@ -21,6 +21,9 @@ step adds trading, broker connections or investment advice.
 - Step 2 below: the staging and mart SQL is a dbt-duckdb project with 57
   schema tests (keys, relationships, accepted ranges on margins) run by
   `dbt build` in CI; the Python build runs the same model files.
+- Step 3 below: an indicators module (SMA, EMA, Wilder RSI, 12/26/9 MACD,
+  20-day 2-sigma Bollinger) tested against hand-worked examples, and chart
+  panels with toggles for the 50-day SMA, Bollinger bands, RSI and MACD.
 
 ## Planned, in order
 
@@ -30,7 +33,7 @@ step adds trading, broker connections or investment advice.
 2. (done) **Port the ratio and valuation SQL to dbt-duckdb marts with schema tests**  
    What: a dbt project (dbt-duckdb) with staging and mart models for fundamentals_wide, ratios, valuation_snapshot and freshness, plus unique, not_null and relationship tests and accepted-range tests on margins. Why: the design names dbt marts with schema tests; dbt also documents lineage. Done when: `dbt build` runs in CI on the committed extract, the Python warehouse calls dbt (or the same SQL files), the benchmark reconciliation still matches 100 percent, and dbt test failures fail CI.
 
-3. **Add technical indicators (SMA, EMA, RSI, MACD, Bollinger bands) to the price chart**  
+3. (done) **Add technical indicators (SMA, EMA, RSI, MACD, Bollinger bands) to the price chart**  
    What: an indicators module written from the textbook definitions (Wilder smoothing for RSI, 12/26/9 MACD, 20-day 2-sigma Bollinger), and chart panels for a 50-day SMA overlay, RSI and MACD on any stock, ETF or crypto pair. Why: interactive charts with indicators are a core feature. Done when: unit tests compare each indicator with small worked examples computed by hand in the test comments, the chart shows the panels with toggles, and the app test covers the figure.
 
 4. **Build the stock screener over growth, profitability, leverage and valuation**  

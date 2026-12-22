@@ -155,7 +155,54 @@ The app does not change prices, but it checks them and records what it finds:
 - **Splits:** Walmart split 3-for-1 on 26 February 2024. The check confirms the
   stored prices are already adjusted, so the chart shows no false 67% drop.
 
-## 6. How we know the numbers are right
+## 6. Chart indicators
+
+The price chart can show four standard indicators. Each is switched on or off
+with the boxes above the chart, and each uses only the daily closing prices
+already stored (split-adjusted, so Walmart's 2024 split does not distort them).
+A line starts only when there is enough history for it: the 50-day average
+first appears on the 50th day, never as a guess before that.
+
+- **50-day simple moving average (SMA).** The average close of the last 50
+  trading days, drawn over the price. It smooths out daily noise; a price above
+  it means the price is higher than its recent average.
+- **Bollinger bands (20 days, 2 sigma).** A 20-day average with a band two
+  standard deviations above and below it. Standard deviation measures how far
+  closes typically sit from their average, so the bands widen when the price is
+  jumpy and narrow when it is calm. Roughly 95% of closes would fall inside if
+  daily moves were normally distributed, which real prices only approximate.
+- **Exponential moving average (EMA).** Like an average, but recent days count
+  more. A 12-day EMA gives today's close a weight of 2 / 13 (about 15%) and
+  yesterday's EMA the remaining 85%. It is the building block of MACD.
+- **Relative strength index (RSI, 14 days).** Compares the average size of up
+  days with the average size of down days over about 14 days, on a 0 to 100
+  scale: RSI = 100 - 100 / (1 + average gain / average loss). It uses Welles
+  Wilder's original smoothing, where each day's new average is 13/14 of the
+  old one plus 1/14 of today's move. Readings above 70 are conventionally
+  called "overbought" and below 30 "oversold"; the chart draws both lines.
+- **MACD (12, 26, 9).** The 12-day EMA minus the 26-day EMA. It is positive
+  when recent prices run above the longer trend. The "signal" line is a 9-day
+  EMA of MACD itself, and the bars (histogram) show MACD minus signal.
+
+Worked example on the stored data, close of 21 December 2026:
+
+| | Close | 50-day SMA | RSI (14) | MACD | Signal | Bollinger lower / middle / upper |
+|---|---|---|---|---|---|---|
+| Apple | $342.01 | $345.60 | 49.4 | -3.62 | -2.34 | $325.49 / $344.87 / $364.25 |
+| SPY | $731.48 | $741.06 | 53.1 | -6.90 | -9.28 | $691.22 / $720.17 / $749.12 |
+| Bitcoin (USDT) | $45,047.52 | $59,005.82 | 33.8 | -3,858.26 | -4,539.62 | $40,367.75 / $47,216.56 / $54,065.36 |
+
+Read for Bitcoin: the price is well below its 50-day average and MACD is
+negative (a falling trend), but the histogram is positive, so the fall has been
+slowing; RSI is near, not below, 30. These are descriptions of the past, not
+forecasts.
+
+How the formulas are checked: the tests work each indicator out on paper for a
+few made-up prices (for example a 3-day RSI on 10, 11, 10.5, 12, 11, 11.5, 13
+gives 83.3, 55.6, 64.4 and 81.3) and compare. The 50-day average is also
+recomputed by the database itself for Apple, SPY and Bitcoin, and the two agree.
+
+## 7. How we know the numbers are right
 
 - **Hand-checked tests.** For all five fixture companies, FY2024 gross margin,
   ROE and free cash flow were worked out by hand from the 10-K and written into
@@ -202,7 +249,7 @@ The app does not change prices, but it checks them and records what it finds:
   commissions and fees only, not the interest it earns, so its profit looks larger than its
   "revenue". Neither is an error in the arithmetic, but a reader should know.
 
-## 7. What this is not
+## 8. What this is not
 
 It does not give buy or sell recommendations, does not trade, and does not
 connect to any broker. It shows public figures and the arithmetic on them.
