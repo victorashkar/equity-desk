@@ -1,6 +1,7 @@
 """Dash app: the Screener tab (range filters over the latest fiscal year of every
 company), the Company view (statements, ratios, valuation snapshot, chart with
-indicators, and a DCF with assumption sliders, sensitivity grid and peer check),
+indicators, the nearest peers by financial profile with the reason for each,
+and a DCF with assumption sliders, sensitivity grid and peer check),
 the Watchlist tab (named lists of stocks, ETFs and crypto with their changes and
 a sparkline), the Library tab (10-K and 10-Q filings with their dates and links,
 and a TF-IDF search over their passages), the Ask tab (the cited assistant,
@@ -27,6 +28,7 @@ from dash.exceptions import PreventUpdate
 from . import assistant as asst
 from . import config, queries
 from . import library as lib
+from . import peers as pr
 from . import search as srch
 from . import screener as scr
 from . import indicators as ind
@@ -63,6 +65,35 @@ def ratio_table(rows: list[dict], years: list[int]) -> dbc.Table:
                     [html.Td(r["values"].get(y, queries.NOT_AVAILABLE), className="text-end")
                      for y in years]) for r in rows]
     return dbc.Table([header, html.Tbody(body)], size="sm", hover=True, className="fin-table")
+
+
+_SIC_RELATION_TEXT = {"sic4": "same SIC code", "sic2": "same SIC major group", None: "different"}
+
+
+def peers_card(model: pr.PeerModel, ticker: str) -> dbc.Card:
+    """The nearest peers by cosine similarity of standardised ratios (peers.py),
+    each with its score, shared SIC and the ratios that make the two alike."""
+    header = dbc.CardHeader(["Nearest peers by financial profile ", html.Span(
+        f"(cosine similarity of {len(model.scales)} standardised ratios, latest fiscal year; "
+        f"hover a row for the full reason)", className="small text-muted")])
+    rows = pr.peer_table(model, ticker)
+    if not rows:
+        n = len(model.z.get(ticker, {}))
+        return dbc.Card([header, dbc.CardBody(
+            f"No peers: the filings give {n} of the {len(model.scales)} ratios for this company's "
+            f"latest fiscal year, and a comparison needs at least {model.min_shared} that both "
+            "companies report. Missing ratios are not filled in.", className="small")])
+    head = html.Thead(html.Tr([html.Th(h) for h in
+                               ("#", "Peer", "Industry (SIC)", "SIC", "Similarity", "Most alike on")]))
+    body = [html.Tr([html.Td(r["rank"]),
+                     html.Td(dcc.Link(f"{r['ticker']} {r['name']}", href=f"/?ticker={r['ticker']}")),
+                     html.Td(f"{r['industry']} ({r['sic']})"),
+                     html.Td(_SIC_RELATION_TEXT[r["sic_relation"]]),
+                     html.Td(f"{r['similarity']:.2f}", className="text-end"),
+                     html.Td(", ".join(r["top_ratios"]))], title=r["reason"])
+            for r in rows]
+    return dbc.Card([header, dbc.CardBody(dbc.Table([head, html.Tbody(body)], size="sm", hover=True,
+                                                    className="fin-table mb-0"))])
 
 
 def snapshot_card(snap: dict | None) -> dbc.Card:
@@ -695,6 +726,8 @@ def create_app(db: duckdb.DuckDBPyConnection, watchlists: wl.WatchlistStore | No
     symbol_options = [{"label": f"{s} ({cls})", "value": s} for s, cls in queries.symbols(con)]
     store = watchlists or wl.WatchlistStore(config.WATCHLIST_DB, [o["value"] for o in symbol_options])
     company_names = {c["ticker"]: c["name"] for c in companies}
+    # Peers are fitted once: the warehouse is read-only while the app runs.
+    peer_model = pr.load(con)
     # The search index is built once, from every passage in the warehouse.
     passage_index = srch.PassageIndex.from_warehouse(con)
     assistant = asst.Assistant(con, passage_index,
@@ -765,6 +798,7 @@ def create_app(db: duckdb.DuckDBPyConnection, watchlists: wl.WatchlistStore | No
                         ], className="mt-2"),
                     ], lg=7),
                 ]),
+                html.Div(id="peers", className="mt-3"),
                 dbc.Card([
                     dbc.CardHeader(["DCF valuation ", html.Span(
                         "(five years of free cash flow plus a terminal value; hover an "
@@ -868,7 +902,7 @@ def create_app(db: duckdb.DuckDBPyConnection, watchlists: wl.WatchlistStore | No
 
     @app.callback(Output("company-meta", "children"), Output("snapshot", "children"),
                   Output("ratios", "children"), Output("filings", "children"),
-                  Input("ticker", "value"))
+                  Output("peers", "children"), Input("ticker", "value"))
     def _company(ticker):
         con = db.cursor()
         c = next(c for c in companies if c["ticker"] == ticker)
@@ -878,7 +912,8 @@ def create_app(db: duckdb.DuckDBPyConnection, watchlists: wl.WatchlistStore | No
                                 href=f["url"], target="_blank"))
                  for f in queries.filings(con, ticker)]
         return (meta, snapshot_card(queries.valuation_snapshot(con, ticker)),
-                ratio_table(queries.ratios(con, ticker, years), years), links)
+                ratio_table(queries.ratios(con, ticker, years), years), links,
+                peers_card(peer_model, ticker))
 
     @app.callback(Output({"type": "dcf", "key": ALL}, "value"),
                   Output({"type": "dcf-how", "key": ALL}, "children"),

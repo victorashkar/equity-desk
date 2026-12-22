@@ -73,6 +73,15 @@ step adds trading, broker connections or investment advice.
   results/eval_scores.json and CI fails if one drops. The plan said about
   10,000 checks; checking every ratio alone gives 12,987, so the count is
   higher.
+- Step 11 below: `peers.py` describes each company's latest fiscal year by
+  15 ratios, winsorised at the 5th and 95th percentile and turned into
+  z-scores, compares companies by cosine similarity over the ratios both
+  report (at least 8), and names the ratios that contribute most; a NetworkX
+  graph joins companies, SIC industries, major groups and peers with a reason
+  on every edge, and the Company view lists the five nearest peers. In the
+  benchmark 80 of 465 top-5 peers (17.2%) share the 2-digit SIC code,
+  against 6.1% for random peers and a ceiling of 61.3%; 7 of 100 companies
+  (six banks and brokers, one REIT) report too few ratios to get peers.
 
 ## Planned, in order
 

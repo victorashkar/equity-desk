@@ -995,7 +995,127 @@ refused: "Is ... stock cheap?" and "What revenue does ... expect for fiscal
 lookup that finds nothing. The answer is still not advice, but it should have
 been the refusal.
 
-## 15. What this is not
+## 15. Finding similar companies: peers and the knowledge graph
+
+An analyst valuing a company usually starts by asking "who is it like?". The
+usual answer is the industry code, but an industry code says what a company
+sells, not how its business works. The Company view therefore also lists
+the five companies whose **financial profile** is closest, and says why.
+
+**Step 1: describe each company with 15 ratios.** From its latest fiscal year:
+
+| Group | Ratios |
+|---|---|
+| Profitability | Gross, operating, net and free cash flow margin |
+| Returns | ROE, ROIC |
+| Growth | Revenue growth, 3-year revenue CAGR |
+| Balance sheet | Debt to equity, current ratio, liabilities to assets, interest cover |
+| Business model | Asset turnover (revenue / total assets), capex / revenue, R&D / revenue |
+
+No dollar amounts: a $5 billion and a $500 billion company with the same
+margins and the same balance sheet should count as alike.
+
+**Step 2: put the ratios on one scale.** A margin is a fraction, interest
+cover can be 900x; compared raw, interest cover would decide everything. So
+each ratio is turned into a z-score over the companies that report it: "how
+many standard deviations above or below the average". Before that, the
+extremes are pulled in to the 5th and 95th percentile (winsorising), so one
+company with an interest cover of 937x does not stretch the scale for the
+other 62.
+
+Worked example, operating margin (75 companies report it). The 5th and 95th
+percentiles are -0.4% and 60.6%; after pulling the extremes in to those
+values the average is 25.65% and the standard deviation 17.27 points.
+Microsoft's FY2026 operating margin of 46.78% becomes
+
+    z = (46.78 - 25.65) / 17.27 = +1.22
+
+Interest cover shows why winsorising matters: the 95th percentile is 79.7x,
+so Alphabet's 175.3x counts as 79.7x, and with an average of 15.2x and a
+standard deviation of 21.5x its z is (79.7 - 15.2) / 21.5 = +3.0. Without the
+cap a single company at 937x would make everyone else's z close to zero.
+
+A ratio the filings do not give stays missing. It is not replaced by the
+average or by zero.
+
+**Step 3: compare two companies.** Line up the z-scores of the ratios both
+companies report and take the cosine of the angle between the two lists:
+
+    similarity = sum(za x zb) / ( sqrt(sum za^2) x sqrt(sum zb^2) )
+
+It is +1 when the two profiles point the same way (both above average on the
+same ratios, by the same proportions), 0 when they are unrelated and -1 when
+they are opposite. A small example: company A has z-scores (1, 0, 1) and
+company B (1, 1, 0) on three ratios. The sum of products is 1 x 1 + 0 x 1 +
+1 x 0 = 1, each length is sqrt(2), so the similarity is 1 / 2 = 0.5, and all
+of it comes from the first ratio.
+
+That last point gives the **reason**: each ratio adds za x zb / (length A x
+length B) to the score, and these parts add up exactly to the score. The
+three largest parts are the ratios that make two companies alike.
+
+Two companies are compared only if they share at least 8 of the 15 ratios;
+on fewer the score would rest on too little.
+
+**Worked example: Microsoft and Alphabet.** Both report all 15 ratios. The
+sum of products of their z-scores is 11.61 and their lengths are 3.79 and
+3.84, so the similarity is 11.61 / (3.79 x 3.84) = 0.80. The largest parts:
+
+| Ratio | Microsoft z | Alphabet z | Part of the score |
+|---|---|---|---|
+| Interest cover | +1.66 | +3.01 | 1.66 x 3.01 / (3.79 x 3.84) = +0.34 |
+| Capex / revenue | +2.37 | +1.25 | +0.20 |
+| Liabilities to assets | -1.32 | -1.62 | +0.15 |
+
+In words: both earn many times their interest cost, both spend an unusually
+large share of revenue on equipment (data centres), and both carry few
+liabilities for their size. Alphabet is Microsoft's closest company (0.80),
+then Meta (0.79), Micron, Prologis and Newmont.
+
+**Step 4: the knowledge graph.** The results go into a graph (NetworkX), a
+set of nodes joined by edges:
+
+- a node per company, per SIC industry code (4 digits, e.g. 7372
+  Prepackaged Software) and per SIC major group (the first two digits, 73);
+- an edge from each company to its industry, with the reason "Microsoft
+  files under SIC 7372 (Services-Prepackaged Software) in its EDGAR
+  submissions", and from each industry to its major group;
+- an edge between two companies when one is among the other's five nearest
+  peers, carrying the similarity, the rank from each side, whether they share
+  the 4-digit or the 2-digit code, the top three ratios and a sentence such as
+  "cosine similarity 0.80 over 15 shared ratios; most alike on Interest
+  cover (+0.34; z +1.7 and +3.0), Capex intensity (+0.20; ...), Liabilities to
+  assets (+0.15; ...); same SIC major group 73 (7372 and 7370)".
+
+Ties are broken alphabetically by ticker and everything is added in sorted
+order, so the same data always gives the same graph; a test builds it from
+shuffled input and compares.
+
+**Is the measure any good?** The industry code gives an independent check. If
+the peers were picked at random, how often would one share the company's
+2-digit SIC code? For Microsoft, 17 of the 92 companies it can be compared
+with are in major group 73, so a random peer would match 17 / 92 = 18% of the
+time, and five random peers about 0.9 on average. Averaged over every
+company, random peers would match 6.1% of the time. The similarity peers
+match 80 of 465 times, 17.2%, about 2.8 times as often. In none of 1,000
+reshuffles of the SIC codes across companies did the peers match that often,
+so the link is not luck. But it is far from the 61.3% that a peer list built
+from the industry code first could reach (many companies are the only one in
+their major group).
+
+That gap is the finding: financial shape and industry code are related but
+different. Coca-Cola's closest profiles are Merck and Johnson & Johnson
+(high margins, steady sales, strong balance sheets), not other drink makers;
+Walmart's are TJX, CVS and UPS (thin margins, assets turned over quickly)
+before Costco. For a valuation, use these peers as a second opinion next to
+the industry list, not instead of it.
+
+**Where it fails.** Six large banks and brokers and one REIT report only 2 to
+7 of the 15 ratios, because a bank's statements have no gross margin, current
+ratio or capital spending in the usual sense, so they get no peers at all,
+and the Company view says so. Latest fiscal years can end up to a year apart.
+
+## 16. What this is not
 
 It does not give buy or sell recommendations, does not trade, and does not
 connect to any broker. The DCF value is the arithmetic consequence of the

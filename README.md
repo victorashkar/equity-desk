@@ -13,7 +13,9 @@ get a fixed refusal. It works without any AI model and can use a local Ollama
 model if one is installed. An evaluation suite checks every stored figure,
 ratio and valuation input, and the accounting identities where they are
 tagged, against the original SEC files (37,943 checks) and scores the assistant on 500 questions; CI fails if
-a score drops.
+a score drops. Each company's nearest peers are found by comparing 15
+standardised ratios, and every peer link says why: the similarity score, the
+ratios that make the two alike and whether they share an SIC industry code.
 
 Research and education only. Not investment advice.
 
@@ -131,6 +133,23 @@ tag, ratio formula, and the screen that shows it.
     Library tab lists every 10-K and 10-Q in a company's SEC list with dates,
     links and whether its text is stored, and searches passages with filters
     for company, form and section group.
+11. **Compare** (`peers.py`, Company view): each company's latest fiscal year
+    is described by 15 ratios: gross, operating, net and free cash flow
+    margin, ROE, ROIC, revenue growth and 3-year CAGR, debt to equity,
+    current ratio, liabilities to assets, interest cover, asset turnover,
+    capex to revenue and R&D to revenue. Dollar amounts are left out, so size
+    does not decide who is alike. Each ratio is winsorised at the 5th and 95th
+    percentile of the companies that report it and turned into a z-score. Two
+    companies are compared by the cosine of the angle between their z-score
+    vectors, over the ratios both report and only when they share at least 8;
+    a missing ratio is left out, never filled in. Ratio i adds
+    za_i x zb_i / (|za| x |zb|) to the score, so the parts add up to the
+    score and the largest parts are named as the reason. The five most
+    similar companies are a company's peers (ties by ticker). A NetworkX graph
+    joins each company to its SIC industry (4-digit code) and major group
+    (first two digits) and to its peers; every edge carries a plain-text
+    reason. The Company view lists the five peers with the score, the shared
+    SIC and the three ratios that contribute most.
 
 ## Architecture
 
@@ -172,6 +191,9 @@ flowchart LR
     OLL[Ollama, optional,<br/>local model] -.-> ASK
     ASK --> APP
     ASK --> BENCH
+    DB --> PEER[peers<br/>ratio z-scores, cosine,<br/>NetworkX company / SIC / peer graph]
+    PEER --> APP
+    PEER --> BENCH
     DB --> BENCH[bench<br/>reconciliation, coverage,<br/>retrieval, latency]
     EXT --> EVAL[evaluation<br/>facts, ratios, identities,<br/>DCF inputs vs raw files;<br/>500 questions]
     DB --> EVAL
@@ -199,7 +221,8 @@ flowchart LR
 | `library.py` | Fetch the latest 10-K and 10-Q documents, strip HTML, split into items and passages, write the passage files and the summary |
 | `search.py` | TF-IDF index over the stored passages, cosine ranking with company, form and section filters, evaluation on hand-labelled queries, latency |
 | `assistant.py` | Out-of-scope rule, question parsing, fact and passage retrieval, extractive or Ollama answer, citation, number and quotation check, evaluation on hand-written questions |
-| `app.py` | Dash Screener tab, Company view, Watchlist tab, Library tab and Ask tab, price chart with indicator panels and toggles, DCF card with sliders, dark/light theme switch |
+| `peers.py` | Standardised ratio vectors, cosine-similarity nearest peers with contributing ratios, the company / SIC industry / peer graph with a reason on every edge, the SIC agreement measure |
+| `app.py` | Dash Screener tab, Company view with nearest peers, Watchlist tab, Library tab and Ask tab, price chart with indicator panels and toggles, DCF card with sliders, dark/light theme switch |
 | `refresh.py` | Fetch then build in one command, with an offline dry run |
 | `bench.py` | Measurement program |
 | `evaluation.py` | Evaluation suite: checks every stored fact, ratio, accounting identity and DCF input against the raw files, generates and scores the 500 assistant questions, and fails CI when a frozen score drops |
@@ -549,6 +572,65 @@ finds nothing and get "Not in the stored data." instead of the refusal. The
 refusal patterns were not changed after this run, so the score measures them
 as they were written.
 
+### Peer similarity
+
+From the same benchmark run (`peers` in results/benchmark.json; also
+`python -m equity_desk.peers`). For every company the five nearest peers by
+cosine similarity of the 15 standardised ratios; a peer "agrees" when it has
+the same 2-digit SIC code (major group) as the company.
+
+| Measure | Result |
+|---|---|
+| Companies with five peers | 93 of 100; six banks and brokers (Bank of America, Goldman Sachs, Interactive Brokers, JPMorgan, Morgan Stanley, Wells Fargo) and the REIT Welltower report 2 to 7 of the 15 ratios, fewer than the 8 a comparison needs, and get none |
+| Top-5 peers sharing the 2-digit SIC code | 80 of 465 (17.2%) |
+| Random baseline: expected share if the five peers were drawn at random from the companies each one can be compared with | 6.1% (the 17.2% is 2.83 times that) |
+| Ceiling: the most any choice of peers could reach, since many companies are alone in their major group | 61.3% |
+| SIC codes shuffled across companies 1,000 times (seed 11), peers held fixed | no shuffle reached 80 (p = 0.001, the smallest 1,000 shuffles can show) |
+| Top-5 peers with the same 4-digit SIC code | 36 of 465 |
+| Median similarity of the first peer | 0.86 |
+| Knowledge graph | 193 nodes (100 companies, 59 SIC industries, 34 major groups); 469 edges (100 company-industry, 59 industry-group, 310 peer); ratios fitted in 26 ms and graph built in 3.8 ms |
+
+By SIC division of the company (peer slots that share its major group):
+
+| Division | Companies | Agreeing peers |
+|---|---|---|
+| B Mining | 2 | 0 of 10 |
+| C Construction | 1 | 0 of 5 |
+| D Manufacturing | 25 | 12 of 125 (9.6%) |
+| E Transportation, communications and utilities | 15 | 28 of 75 (37.3%) |
+| F Wholesale trade | 1 | 0 of 5 |
+| G Retail trade | 10 | 2 of 50 (4.0%) |
+| H Finance, insurance and real estate | 24 | 8 of 85 (9.4%) |
+| I Services | 22 | 30 of 110 (27.3%) |
+
+The minimum of 8 shared ratios was set before the run; the benchmark also
+reports what other minimums give, so the choice can be judged: 4 or 6 shared
+ratios give 17.5% against 5.8% random (97 companies with peers), 10 gives
+18.1% against 7.3% (84), 12 gives 18.6% against 8.3% (70).
+
+Peers of the five hand-checked companies (similarity in brackets):
+
+| Company | Five nearest peers |
+|---|---|
+| Apple | Mastercard (0.81), Netflix (0.62), Home Depot (0.57), TJX (0.57), Simon Property (0.55) |
+| Microsoft | Alphabet (0.80), Meta (0.79), Micron (0.67), Prologis (0.58), Newmont (0.54) |
+| Coca-Cola | Merck (0.83), Johnson & Johnson (0.71), Union Pacific (0.68), IBM (0.66), Verizon (0.63) |
+| Johnson & Johnson | Procter & Gamble (0.76), S&P Global (0.71), Coca-Cola (0.71), Comcast (0.67), Thermo Fisher (0.66) |
+| Walmart | TJX (0.94), CVS (0.92), UPS (0.87), Quanta Services (0.82), Costco (0.74) |
+
+Microsoft's first peer, Alphabet, scores 0.80 over all 15 ratios; interest
+cover (+0.34), capex to revenue (+0.20) and liabilities to assets (+0.15)
+give most of it: both earn many times their interest, spend heavily on data
+centres and carry few liabilities for their size. Read the peers as
+"companies with similar financial shape", not "competitors": Coca-Cola's
+nearest companies are high-margin, steady pharmaceutical and telecom
+businesses, and Walmart's are other low-margin, high-turnover businesses
+(TJX, CVS, UPS) before Costco. That is why only 17% of peers share an SIC
+major group, against 6% by chance. `tests/test_peers.py` works the
+percentiles, z-scores, cosine, contributions, random baseline and ceiling out
+by hand on small examples, checks the text of every kind of edge reason, and
+checks that two builds, and a build from shuffled input, give the same graph.
+
 ### Watchlist
 
 The list in the screenshot, as printed by `python scripts/capture_screenshots.py`
@@ -594,13 +676,14 @@ Requires Python 3.11 or newer.
 python -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"
 
-pytest                                   # 267 tests, offline, no Ollama needed (2 run dbt and need the dbt extra)
+pytest                                   # 289 tests, offline, no Ollama needed (2 run dbt and need the dbt extra)
 python -m equity_desk.refresh --offline  # build data/equity_desk.duckdb from the extract
 python -m equity_desk.app                # open http://127.0.0.1:8050 (Screener tab first)
 python -m equity_desk.search "supply chain concentration" --ticker AAPL
 python -m equity_desk.search --evaluate  # hand-labelled queries and search latency
 python -m equity_desk.bench              # writes results/benchmark.json
 python -m equity_desk.backtest           # the valuation backtest alone, every case printed
+python -m equity_desk.peers              # peer similarity against the SIC baseline, alone
 python -m equity_desk.assistant "What was Apple's revenue in fiscal 2024?"
 python -m equity_desk.assistant --evaluate   # the 40 hand-written questions, no model
 python -m equity_desk.evaluation --check     # 37,943 checks and 500 questions; fails if a score drops
@@ -656,8 +739,7 @@ How each number is built is explained without code in
   hand-checked companies, so the valuation snapshot exists for those five. In
   the screener, P/E, EV/EBIT and FCF yield are therefore "not available" for
   the other 95 companies, and the valuation backtest covers only four of
-  them. The peer graph described in the design is not built yet (see the
-  roadmap).
+  them.
 - The DCF discounts the cash flow of the whole firm at a cost of equity for
   average risk (beta 1), with no blend of the cheaper cost of debt, assumes
   end-of-year cash flows and keeps the year-5 reinvestment rate in the
@@ -689,6 +771,18 @@ How each number is built is explained without code in
 - Bank revenue: Goldman Sachs, Morgan Stanley and Wells Fargo tag net revenue as
   `RevenuesNetOfInterestExpense`, which is not in the dictionary yet, so their
   revenue and margins read "not available".
+- Peer similarity compares each company's latest fiscal year, which can end up
+  to a year apart, and uses only the ratios the dictionary can compute, so
+  companies whose statements do not fit it get no peers (six banks and
+  brokers and one REIT report 2 to 7 of the 15 ratios), and financial
+  companies are compared on fewer ratios than the rest (median 9 to 10.5
+  against 13). Ratios are standardised
+  over the whole universe, not within an industry, so the measure finds
+  companies with a similar financial shape rather than competitors; SIC codes
+  are the filer's own choice and coarse (Alphabet and Meta share 7370 with
+  very different businesses). The Company view's peers do not feed the DCF
+  card's peer-multiples check, which still uses the priced companies in the
+  same SIC major group.
 - Annual (10-K) figures only; quarterly data is not loaded.
 - Companies split debt differently. Short-term debt is total current debt when
   tagged; otherwise current long-term debt plus short-term borrowings, or

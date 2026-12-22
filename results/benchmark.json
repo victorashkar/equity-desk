@@ -3119,5 +3119,139 @@
         "all eleven metrics bounded, by EV/EBIT; drop missing": 4
       }
     }
+  },
+  "peers": {
+    "companies": 100,
+    "ratios": 15,
+    "min_shared": 8,
+    "k": 5,
+    "ratios_reported": {
+      "min": 2,
+      "median": 13.0,
+      "max": 15
+    },
+    "companies_with_k_peers": 93,
+    "companies_with_no_peers": [
+      "BAC",
+      "GS",
+      "IBKR",
+      "JPM",
+      "MS",
+      "WELL",
+      "WFC"
+    ],
+    "peer_slots": 465,
+    "same_sic2": 80,
+    "same_sic2_share": 0.172,
+    "same_sic4": 36,
+    "random_baseline_share": 0.0608,
+    "ceiling_share": 0.6129,
+    "lift_over_random": 2.83,
+    "label_shuffle": {
+      "permutations": 1000,
+      "seed": 11,
+      "at_least_observed": 0,
+      "p_value": 0.001
+    },
+    "per_division": {
+      "B": {
+        "name": "Mining",
+        "companies": 2,
+        "hits": 0,
+        "slots": 10,
+        "share": 0.0
+      },
+      "C": {
+        "name": "Construction",
+        "companies": 1,
+        "hits": 0,
+        "slots": 5,
+        "share": 0.0
+      },
+      "D": {
+        "name": "Manufacturing",
+        "companies": 25,
+        "hits": 12,
+        "slots": 125,
+        "share": 0.096
+      },
+      "E": {
+        "name": "Transportation, communications and utilities",
+        "companies": 15,
+        "hits": 28,
+        "slots": 75,
+        "share": 0.3733
+      },
+      "F": {
+        "name": "Wholesale trade",
+        "companies": 1,
+        "hits": 0,
+        "slots": 5,
+        "share": 0.0
+      },
+      "G": {
+        "name": "Retail trade",
+        "companies": 10,
+        "hits": 2,
+        "slots": 50,
+        "share": 0.04
+      },
+      "H": {
+        "name": "Finance, insurance and real estate",
+        "companies": 24,
+        "hits": 8,
+        "slots": 85,
+        "share": 0.0941
+      },
+      "I": {
+        "name": "Services",
+        "companies": 22,
+        "hits": 30,
+        "slots": 110,
+        "share": 0.2727
+      }
+    },
+    "median_top1_similarity": 0.8636,
+    "min_shared_sweep": {
+      "4": {
+        "companies_with_peers": 97,
+        "same_sic2_share": 0.1753,
+        "random_baseline_share": 0.058
+      },
+      "6": {
+        "companies_with_peers": 97,
+        "same_sic2_share": 0.1753,
+        "random_baseline_share": 0.058
+      },
+      "8": {
+        "companies_with_peers": 93,
+        "same_sic2_share": 0.172,
+        "random_baseline_share": 0.0608
+      },
+      "10": {
+        "companies_with_peers": 84,
+        "same_sic2_share": 0.181,
+        "random_baseline_share": 0.0727
+      },
+      "12": {
+        "companies_with_peers": 70,
+        "same_sic2_share": 0.1857,
+        "random_baseline_share": 0.083
+      }
+    },
+    "graph": {
+      "nodes": {
+        "company": 100,
+        "industry": 59,
+        "sic_group": 34
+      },
+      "edges": {
+        "in_industry": 100,
+        "peer": 310,
+        "in_group": 59
+      }
+    },
+    "fit_ms": 26.0,
+    "graph_build_ms": 3.8
   }
 }
