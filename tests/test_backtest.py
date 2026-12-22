@@ -155,6 +155,8 @@ def test_summary_counts_add_up(backtest):
     # 22 Dec 2019 (prices start 22 Dec 2021) cannot be cases.
     assert all(c["filed"] >= "2019-12-15" for c in cases)
     assert backtest["inside_grid"] == sum(c["inside_grid"] for c in cases)
+    assert sum(v["cases"] for v in backtest["by_filing_year"].values()) == len(cases)
+    assert sum(v["inside_grid"] for v in backtest["by_filing_year"].values()) == backtest["inside_grid"]
     assert backtest["median_abs_gap"] == pytest.approx(
         sorted(abs(c["gap"]) for c in cases)[len(cases) // 2] if len(cases) % 2 else
         sum(sorted(abs(c["gap"]) for c in cases)[len(cases) // 2 - 1:len(cases) // 2 + 1]) / 2)

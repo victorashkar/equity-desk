@@ -247,6 +247,20 @@ def run_company(company_facts: dict, ticker: str, closes: list[tuple[str, float]
     return cases, skipped
 
 
+def _by_filing_year(cases: list[Case]) -> dict[str, dict]:
+    """Cases grouped by the calendar year of the filing date, with the 10-year
+    yield range of that year's filings."""
+    out = {}
+    for y in sorted({c.filed[:4] for c in cases}):
+        cs = [c for c in cases if c.filed[:4] == y]
+        out[y] = {"cases": len(cs),
+                  "median_abs_gap": statistics.median(abs(c.gap) for c in cs),
+                  "inside_grid": sum(c.inside_grid for c in cs),
+                  "risk_free_low": min(c.risk_free for c in cs),
+                  "risk_free_high": max(c.risk_free for c in cs)}
+    return out
+
+
 def summarise(cases: list[Case], skipped: list[dict]) -> dict:
     n = len(cases)
     abs_gaps = [abs(c.gap) for c in cases]
@@ -265,6 +279,7 @@ def summarise(cases: list[Case], skipped: list[dict]) -> dict:
         "no_implied_growth": n - len(implied),
         "median_implied_terminal_growth": statistics.median(implied) if implied else None,
         "cases_with_restated_inputs": sum(bool(c.restated) for c in cases),
+        "by_filing_year": _by_filing_year(cases),
         "case_list": [c.__dict__ for c in cases],
         "skipped_list": skipped,
     }
@@ -303,6 +318,10 @@ def report(b: dict) -> str:
             f"  cases using a first-reported figure that a later 10-K changed: "
             f"{b['cases_with_restated_inputs']} of {b['cases']}",
         ]
+        for y, v in b["by_filing_year"].items():
+            lines.append(f"  filed in {y}: {v['cases']} cases, 10-year yield {v['risk_free_low']:.2%} to "
+                         f"{v['risk_free_high']:.2%}, median absolute gap {v['median_abs_gap']:.1%}, "
+                         f"inside the grid {v['inside_grid']}")
     for c in b["case_list"]:
         g = c["implied_terminal_growth"]
         lines.append(f"  {c['ticker']} FY{c['fiscal_year']} filed {c['filed']}: DCF "
