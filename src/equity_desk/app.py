@@ -1,6 +1,6 @@
 """Dash app: the Screener tab (range filters over the latest fiscal year of every
 company) and the Company view (statements, ratios, valuation snapshot, chart with
-indicators).
+indicators, and a DCF with assumption sliders, sensitivity grid and peer check).
 
 Run:  python -m equity_desk.app   then open http://127.0.0.1:8050
 """
@@ -20,6 +20,7 @@ from dash import ALL, Dash, Input, Output, dash_table, dcc, html, no_update
 from . import config, queries
 from . import screener as scr
 from . import indicators as ind
+from . import valuation as val
 from .queries import fmt
 
 NOTICE = ("Research and education only. Not investment advice. Figures come from SEC filings "
@@ -70,6 +71,144 @@ def snapshot_card(snap: dict | None) -> dbc.Card:
         dbc.CardBody(html.Dl([x for k, v in items for x in (html.Dt(k), html.Dd(v))],
                              className="snapshot mb-0")),
     ])
+
+
+# ---------------------------------------------------------------- DCF card
+
+def _pct(x: float | None, digits: int = 1) -> str:
+    return queries.NOT_AVAILABLE if x is None else f"{x * 100:.{digits}f}%"
+
+
+def _per_share(x: float | None) -> str:
+    return queries.NOT_AVAILABLE if x is None else f"${x:,.2f}"
+
+
+def dcf_sliders() -> html.Div:
+    """One slider per assumption, in percent. Hover a label for its meaning;
+    the line under each slider says how the company's default was derived."""
+    rows = []
+    for s in val.SPECS:
+        lo, hi = round(s.low * 100, 2), round(s.high * 100, 2)
+        rows.append(html.Div([
+            html.Span(s.label, title=s.explain, className="explain small fw-semibold"),
+            dcc.Slider(id={"type": "dcf", "key": s.key}, min=lo, max=hi, step=round(s.step * 100, 3),
+                       value=None, updatemode="drag", marks={lo: f"{lo:g}%", hi: f"{hi:g}%"},
+                       tooltip={"placement": "bottom", "always_visible": True}),
+            html.Div(id={"type": "dcf-how", "key": s.key}, className="small text-muted mb-2"),
+        ]))
+    return html.Div(rows)
+
+
+def slider_state(inputs: val.Inputs) -> tuple[list, list]:
+    """Slider values (percent, None where no default exists) and the
+    'Default: ...' line under each, in the order of val.SPECS."""
+    values, hows = [], []
+    for s in val.SPECS:
+        d = inputs.defaults[s.key]
+        values.append(None if d.value is None else round(d.value * 100, 4))
+        hows.append(f"Default {_pct(d.value)}: {d.how}" if d.value is not None else d.how)
+    return values, hows
+
+
+def _grid_table(grid: val.Grid) -> dbc.Table:
+    header = html.Thead(html.Tr([html.Th("Discount rate (rows), terminal growth (columns)")] +
+                                [html.Th(_pct(g), className="text-end") for g in grid.growths]))
+    body = []
+    mid_r, mid_g = len(grid.rates) // 2, len(grid.growths) // 2
+    for i, r in enumerate(grid.rates):
+        cells = [html.Th(_pct(r))]
+        for j, v in enumerate(grid.values[i]):
+            cls = "text-end" + (" fw-bold table-active" if (i, j) == (mid_r, mid_g) else "")
+            cells.append(html.Td(_per_share(v) if v is not None else "rate <= growth", className=cls))
+        body.append(html.Tr(cells))
+    return dbc.Table([header, html.Tbody(body)], size="sm", className="fin-table", id="dcf-grid")
+
+
+def _peer_block(pc: val.PeerCheck) -> html.Div:
+    if not pc.peers:
+        return html.P("No other company has a stored price, so there is no peer check.",
+                      className="small text-muted")
+    peers = ", ".join(f"{p['ticker']} (P/E {fmt(p['pe'], 'x')}, EV/EBIT {fmt(p['ev_ebit'], 'x')})"
+                      for p in pc.peers)
+    items = [
+        ("Peers", f"{peers}. Basis: {pc.basis}."),
+        ("Median P/E x own diluted EPS", f"{fmt(pc.median_pe, 'x')} -> {_per_share(pc.value_from_pe)}"),
+        ("Median EV/EBIT x own operating income, less net debt, per share",
+         f"{fmt(pc.median_ev_ebit, 'x')} -> {_per_share(pc.value_from_ev_ebit)}"),
+    ]
+    return html.Dl([x for k, v in items for x in (html.Dt(k), html.Dd(v))], className="snapshot mb-0")
+
+
+def dcf_panel(inputs: val.Inputs, overrides: dict[str, float | None], con=None) -> html.Div:
+    """Everything right of the sliders, recomputed on every slider move.
+    `overrides` are fractions keyed by assumption (None = use the default)."""
+    parts = []
+    if inputs.is_financial:
+        parts.append(dbc.Alert(
+            f"SIC {inputs.sic} is a bank, insurer or other financial company. A free cash flow "
+            "DCF does not suit it: borrowing and lending are its business, so debt is not "
+            "financing and capex says little. Read the result with that in mind.",
+            color="warning", className="small py-2"))
+    if inputs.risk_free is None:
+        parts.append(html.P("No 10-year Treasury yield is stored, so there is no discount rate.",
+                            className="small"))
+        return html.Div(parts)
+    a = inputs.assumptions(overrides)
+    erp = overrides.get("equity_risk_premium") or inputs.defaults["equity_risk_premium"].value
+    parts.append(html.P(
+        f"Discount rate = 10-year Treasury {_pct(inputs.risk_free, 2)} (par yield, "
+        f"{inputs.risk_free_date}) + equity risk premium {_pct(erp, 2)} = "
+        f"{_pct(inputs.risk_free + erp, 2)}.", className="small mb-2"))
+    if inputs.base is None:
+        parts.append(html.P("The DCF is not available: the latest filing lacks "
+                            + ", ".join(m.replace("_", " ") for m in inputs.missing_base)
+                            + ". These are never filled in with zero.", className="small"))
+        return html.Div(parts)
+    if a is None:
+        need = [s.label.lower() for s in val.SPECS
+                if inputs.defaults[s.key].value is None and overrides.get(s.key) is None]
+        parts.append(html.P("Set " + ", ".join(need) + " with the slider to run the DCF; the "
+                            "filings give no default (see the note under the slider).",
+                            className="small"))
+        return html.Div(parts)
+    try:
+        r = val.dcf(inputs.base, a)
+    except ValueError as e:
+        parts.append(html.P(f"Not computed: {e}.", className="small"))
+        return html.Div(parts)
+    head = html.Thead(html.Tr([html.Th("USD m")] + [html.Th(f"Year {y.t}", className="text-end")
+                                                    for y in r.years]))
+    lines = [("Revenue", "revenue"), ("After-tax operating profit", "nopat"),
+             ("Reinvestment", "reinvestment"), ("Free cash flow", "fcf"), ("Present value", "pv")]
+    body = [html.Tr([html.Td(label)] + [html.Td(f"{getattr(y, k) / 1e6:,.0f}", className="text-end")
+                                        for y in r.years]) for label, k in lines]
+    parts.append(dbc.Table([head, html.Tbody(body)], size="sm", className="fin-table"))
+    b = inputs.base
+    summary = [
+        ("Present value of years 1-5", fmt(r.pv_fcf, "usd")),
+        (f"Terminal value {fmt(r.terminal_value, 'usd')}, today", fmt(r.pv_terminal, "usd")
+         + f" ({_pct(r.terminal_share)} of enterprise value)"),
+        ("Enterprise value", fmt(r.enterprise_value, "usd")),
+        (f"Less debt, plus cash (FY{inputs.fiscal_year})",
+         f"-{fmt(b.total_debt, 'usd')} +{fmt(b.cash, 'usd')}"),
+        ("Equity value", fmt(r.equity_value, "usd")),
+        (f"Shares outstanding (cover page, {inputs.shares_as_of})", fmt(b.shares, "shares")),
+        ("DCF value per share", _per_share(r.per_share)),
+    ]
+    if inputs.price is not None:
+        summary.append((f"Close on {inputs.price_date}", f"${inputs.price:,.2f} (DCF value is "
+                        f"{_pct(r.per_share / inputs.price - 1)} from the price)"))
+    if a.reinvestment_rate > 0:
+        summary.append(("Implied return on new investment (growth / reinvestment rate)",
+                        _pct(a.revenue_growth / a.reinvestment_rate)))
+    parts.append(html.Dl([x for k, v in summary for x in (html.Dt(k), html.Dd(v))],
+                         className="snapshot", id="dcf-summary"))
+    parts.append(html.H6("Sensitivity: value per share", className="mt-2"))
+    parts.append(_grid_table(val.sensitivity(inputs.base, a)))
+    if con is not None:
+        parts.append(html.H6("Peer multiples cross-check", className="mt-2"))
+        parts.append(_peer_block(val.peer_check(con, inputs)))
+    return html.Div(parts)
 
 
 INDICATOR_OPTIONS = [
@@ -280,6 +419,15 @@ def create_app(db: duckdb.DuckDBPyConnection) -> Dash:
                         ], className="mt-2"),
                     ], lg=7),
                 ]),
+                dbc.Card([
+                    dbc.CardHeader(["DCF valuation ", html.Span(
+                        "(five years of free cash flow plus a terminal value; hover an "
+                        "assumption for its meaning)", className="small text-muted")]),
+                    dbc.CardBody(dbc.Row([
+                        dbc.Col(dcf_sliders(), lg=4),
+                        dbc.Col(html.Div(id="dcf-result"), lg=8),
+                    ])),
+                ], className="mt-3"),
             ]),
             footer(con),
         ], fluid=True),
@@ -327,6 +475,20 @@ def create_app(db: duckdb.DuckDBPyConnection) -> Dash:
                  for f in queries.filings(con, ticker)]
         return (meta, snapshot_card(queries.valuation_snapshot(con, ticker)),
                 ratio_table(queries.ratios(con, ticker, years), years), links)
+
+    @app.callback(Output({"type": "dcf", "key": ALL}, "value"),
+                  Output({"type": "dcf-how", "key": ALL}, "children"),
+                  Input("ticker", "value"))
+    def _dcf_defaults(ticker):
+        # A new company resets every slider to that company's defaults.
+        return slider_state(val.company_inputs(db.cursor(), ticker))
+
+    @app.callback(Output("dcf-result", "children"), Input("ticker", "value"),
+                  Input({"type": "dcf", "key": ALL}, "value"))
+    def _dcf(ticker, values):
+        con = db.cursor()
+        overrides = {s.key: (None if v is None else v / 100) for s, v in zip(val.SPECS, values)}
+        return dcf_panel(val.company_inputs(con, ticker), overrides, con)
 
     @app.callback(Output("statement", "children"), Input("ticker", "value"),
                   Input("statement-tab", "active_tab"))

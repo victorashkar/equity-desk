@@ -29,6 +29,12 @@ step adds trading, broker connections or investment advice.
   missing values last and links to the Company view; missing values are kept
   as "not available" unless the user drops them, tested on hand-made cases and
   on a removed tag, and timed in the benchmark (median 3.6 ms per refresh).
+- Step 5 below: a valuation module with a five-year free cash flow DCF whose
+  six assumptions each have a slider, an explanation and a default derived
+  from the filings (none when a needed line is missing), a discount rate by
+  terminal growth grid whose centre is the base case, and a peer-multiples
+  cross-check; toy companies with closed-form values are tested exactly and
+  the benchmark runs the default DCF for all 100 companies (50 complete).
 
 ## Planned, in order
 
@@ -44,7 +50,7 @@ step adds trading, broker connections or investment advice.
 4. (done) **Build the stock screener over growth, profitability, leverage and valuation**  
    What: a Screener tab with range filters on revenue growth, 3-year CAGR, margins, ROE, ROIC, debt to equity, P/E, EV/EBIT and FCF yield, sortable results, and a link to each Company view. Missing values are shown as 'not available' and excluded from a filter only when the user asks. Why: screening is a core research workflow. Done when: a test removes a tag and the screener shows 'not available' rather than zero, filter logic is tested on hand-made cases, and the screener is measured for query latency on the full universe.
 
-5. **Add the DCF and multiples valuation engine with explained assumptions and a sensitivity grid**  
+5. (done) **Add the DCF and multiples valuation engine with explained assumptions and a sensitivity grid**  
    What: a valuation module with a 5-year FCF DCF (growth, operating margin, tax rate, reinvestment, discount rate = 10-year Treasury from the stored curve plus an editable equity risk premium, terminal growth), a peer-multiples cross-check, and a discount-rate by terminal-growth sensitivity table, each assumption with a plain-English explanation and a default derived from the filings. Why: automated valuation with adjustable assumptions is a headline feature. Done when: a toy company with a closed-form value is tested exactly, the grid centre equals the base case, sliders in the Company view recompute live, and HOW_IT_WORKS explains every step.
 
 6. **Backtest the valuation engine on historical filings and later prices**  

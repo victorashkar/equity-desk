@@ -260,10 +260,179 @@ number can look absurd while the arithmetic is right:
   want profitable companies only.
 
 **Speed.** One screener refresh (read the 100 companies, apply the filters,
-sort, format the table) takes a median 3.6 ms on the laptop used for the
+sort, format the table) takes a median 3.4 ms on the laptop used for the
 benchmark, measured over 200 refreshes of five different screens.
 
-## 8. How we know the numbers are right
+## 8. The DCF valuation
+
+A discounted cash flow (DCF) valuation asks: if the business keeps producing
+cash the way we assume, what is all of that future cash worth today? Money
+later is worth less than money now, because money now could sit in a
+Treasury bond and earn interest. So each future year's cash is shrunk
+("discounted") by the return an investor could demand instead.
+
+The DCF card sits at the bottom of the Company view. On the left are six
+sliders, one per assumption; hover a name for its meaning, and the grey line
+under each slider says how the company's default was worked out. Every move of
+a slider recomputes the whole card at once.
+
+**Step 1: project five years of free cash flow.** Starting from the latest
+fiscal year's revenue:
+
+| Line | How it is computed |
+|---|---|
+| Revenue | last year's revenue x (1 + revenue growth) |
+| After-tax operating profit (NOPAT) | revenue x operating margin x (1 - tax rate) |
+| Reinvestment | NOPAT x reinvestment rate |
+| Free cash flow (FCF) | NOPAT - reinvestment |
+
+"Free" cash flow is what is left for the people who financed the company,
+lenders and shareholders, after the business has paid its costs and taxes and
+put money back into itself to grow.
+
+**Step 2: the discount rate.** Discount rate = the 10-year US Treasury yield
+on the latest stored day (from the Treasury's daily yield curve file) + an
+equity risk premium. The Treasury yield is what a safe investment pays; the
+premium is the extra return investors want for owning risky shares. It cannot
+be read from any filing, so the default is a round 5% and you can move it.
+This is the return investors want from a company of average risk, and it is
+used to discount the cash flow of the whole firm. A full model would blend in
+the cheaper cost of the company's debt and adjust for how risky the company
+is compared with the market (its "beta"); this one keeps it simple and says
+so.
+
+**Step 3: present values.** Each year's FCF is divided by (1 + discount
+rate) to the power of the year: year 1 once, year 5 five times. Cash is
+assumed to arrive at the end of each year.
+
+**Step 4: the terminal value.** The company does not stop after five years.
+From year 6 on, FCF is assumed to grow at the terminal growth rate forever.
+The value of a cash flow growing for ever at a steady rate is
+
+    terminal value = FCF in year 6 / (discount rate - terminal growth)
+
+where FCF in year 6 = FCF in year 5 x (1 + terminal growth). This is only
+defined when the discount rate is above the terminal growth rate; otherwise
+the card says it is not computed. The terminal value is worth something at
+the end of year 5, so it is discounted five years like the year-5 cash flow.
+It usually makes up most of the value, and the card shows that share.
+
+**Step 5: from the business to one share.**
+
+    enterprise value = present value of years 1-5 + present value of the terminal value
+    equity value     = enterprise value - debt + cash
+    value per share  = equity value / shares outstanding
+
+Debt and cash are from the latest balance sheet and the share count from the
+cover page of the latest 10-K or 10-Q, as in the valuation snapshot.
+
+**Where the defaults come from.**
+
+| Assumption | Default |
+|---|---|
+| Revenue growth | Average yearly revenue growth over the last three fiscal years; last year's growth if three are not available |
+| Operating margin | Total operating income / total revenue over the last three fiscal years |
+| Tax rate | Income tax / income before tax in the latest year; the 21% US federal rate if the company made a pre-tax loss |
+| Reinvestment rate | (Capital expenditure - depreciation) / NOPAT over the last three years. If depreciation is not tagged: 1 - free cash flow / NOPAT, the share of profit that did not come out as cash |
+| Equity risk premium | 5% (a common round assumption, not from the filings) |
+| Terminal growth | 2.5%, about the long-run nominal growth of the economy |
+
+Three years are used for margin and reinvestment so that one unusual year does
+not set the whole valuation. A default outside a slider's range is set to the
+nearest end, and the line under the slider says so. If the filings lack a line
+a default needs, there is no default: Johnson & Johnson reports no operating
+income, so its operating margin slider starts empty and the card asks you to
+set one. Nothing is guessed for you. The same holds for the starting figures:
+if the latest balance sheet has no debt or cash line, or there is no cover-page
+share count, the DCF is "not available" and the card says which figure is
+missing.
+
+**Worked example, Apple** (FY2026 base year, USD millions, defaults):
+
+- Revenue growth 7.7% a year: FY2023 revenue $383,285m grew to $478,834m in
+  FY2026, and (478,834 / 383,285)^(1/3) - 1 = 7.7%.
+- Operating margin 32.2% = $414,329m / $1,286,030m over FY2024-FY2026.
+- Tax rate 17.0% = $27,062m / $159,237m in FY2026.
+- Reinvestment 0%: over the three years Apple's depreciation was $5,363m
+  more than its capital spending, a rate of -1.6%, which the slider shows as
+  its minimum, 0%.
+- Discount rate 5.02% (10-year Treasury on 21 December 2026) + 5% = 10.02%;
+  terminal growth 2.5%.
+
+| | Year 1 | Year 2 | Year 3 | Year 4 | Year 5 |
+|---|---|---|---|---|---|
+| Revenue | 515,711 | 555,427 | 598,202 | 644,272 | 693,889 |
+| NOPAT = FCF | 137,913 | 148,534 | 159,973 | 172,293 | 185,562 |
+| Discount factor | 0.9089 | 0.8261 | 0.7509 | 0.6825 | 0.6204 |
+| Present value | 125,353 | 122,711 | 120,125 | 117,593 | 115,115 |
+
+Present value of years 1-5: $600,897m. Terminal value: 185,562 x 1.025 /
+(10.02% - 2.5%) = $2,529,274m, worth $1,569,053m today (72% of the total).
+Enterprise value $2,169,950m, minus debt $80,111m plus cash $36,305m gives
+equity of $2,126,144m, or **$146.31** for each of the 14,532m shares. Apple
+closed at $342.01 that day.
+
+How to read the gap: the market price implies much more optimistic
+assumptions than these defaults. With the equity risk premium at 3% instead
+of 5% (a discount rate of 8.02%) the value rises to $201.88, and at 2% to
+$248.15. Apple's 7.7% growth with no reinvestment is itself generous: growth
+usually has to be paid for. Where the reinvestment rate is above zero the
+card shows the "implied return on new investment" (growth / reinvestment
+rate); if that number is far above what the company earns on its capital
+today (its ROIC), the assumptions do not fit together.
+
+Across the 100 companies, the filings give every default for 50; for the
+others the most common gaps are no reinvestment rate (33, mostly no
+operating income or tax line), no operating income (25: banks, insurers and
+some drug and industrial companies), no short-term debt line (18) and no
+cover-page share count (15; Alphabet, for example, reports its share classes
+separately). For the four priced companies with a full default DCF it comes
+out 44% to 85% below the 21 December 2026 close (Apple $146.31 vs $342.01,
+Microsoft $257.34 vs $458.76, Coca-Cola $21.34 vs $92.78, Walmart $18.09 vs
+$121.66). The defaults are a mechanical starting point, not a fair value.
+
+**Banks and insurers.** For a bank, borrowing and lending is the business
+itself, so "debt" is not financing and capital spending says little about
+reinvestment. The card shows a warning for any company in SIC groups 60 to 67
+(finance, insurance and real estate).
+
+**The sensitivity grid.** The two inputs that move a DCF most are the
+discount rate and the terminal growth rate. The grid shows the value per
+share for the discount rate 1 and 0.5 points below and above the base case
+(rows) and terminal growth 1 and 0.5 points below and above (columns). The
+bold centre cell is the base case itself, so it always equals the value
+above. For Apple's defaults the grid runs from $117.97 (11.02% and 1.5%) to
+$194.93 (9.02% and 3.5%). A cell where the discount rate is not above
+terminal growth reads "rate <= growth".
+
+**The peer-multiples cross-check.** A second, quicker way to value a company
+is to ask what similar companies cost. The card takes the median P/E and
+EV/EBIT of the peers and applies them to the company's own diluted earnings
+per share and operating income (for EV/EBIT it then subtracts debt, adds cash
+and divides by the share count). Peers are the companies with a stored price
+in the same two-digit SIC industry group: Microsoft (7372) for Alphabet (7370),
+for example. Only five companies have stored prices and none of them shares a
+group with another, so for those five the check uses the other four priced
+companies and says plainly that they are not industry peers. Losses (negative
+multiples) are left out of the medians. For Apple: median P/E of J&J 23.07x,
+Coca-Cola 30.52x, Microsoft 25.56x and Walmart 44.56x is 28.04x, times FY2026
+diluted EPS of $8.98 = $251.79; median EV/EBIT 31.56x (J&J has none) gives
+$340.27.
+
+**How it is checked.** A test values a toy company by hand: revenue 1,000
+growing 10% a year, margin 20%, tax 25%, reinvestment 40%, discount rate 10%,
+terminal growth 2%. Because growth equals the discount rate, every year's
+cash flow is worth exactly 90 today, so years 1-5 are worth 450; the terminal
+value today is 90 x 1.02 / 0.08 = 1,147.5; less debt 300 plus cash 100 over
+10 shares gives exactly 139.75 per share, and the code agrees. Two more toy
+cases reduce to textbook formulas (cash flow growing at one rate for ever:
+value = next year's cash flow / (rate - growth); no growth: cash flow /
+rate). The grid centre is checked against the base case for every company
+with a full default DCF (50 of 50), and Apple's defaults are checked against
+the figures above. One slider move (DCF, grid and peer check) takes a median
+1.5 ms.
+
+## 9. How we know the numbers are right
 
 - **Hand-checked tests.** For all five fixture companies, FY2024 gross margin,
   ROE and free cash flow were worked out by hand from the 10-K and written into
@@ -282,6 +451,10 @@ benchmark, measured over 200 refreshes of five different screens.
   that the affected ratios become "not available" while the rest stay correct,
   both in the Company view and in the screener, where the company is also
   sorted last and kept or dropped as the user chose.
+- **DCF tests.** Toy companies whose value can be worked out on paper (see
+  section 8) are valued exactly, the sensitivity grid's centre equals the base
+  case, and missing inputs leave the DCF waiting for the user instead of being
+  filled in.
 - **Screener filter tests.** Five made-up companies with chosen figures
   (including a missing one, a zero and a negative one) are filtered and sorted
   in the tests, and the expected list for each case is worked out in the
@@ -316,7 +489,8 @@ benchmark, measured over 200 refreshes of five different screens.
   commissions and fees only, not the interest it earns, so its profit looks larger than its
   "revenue". Neither is an error in the arithmetic, but a reader should know.
 
-## 9. What this is not
+## 10. What this is not
 
 It does not give buy or sell recommendations, does not trade, and does not
-connect to any broker. It shows public figures and the arithmetic on them.
+connect to any broker. The DCF value is the arithmetic consequence of the
+assumptions on the sliders, not a price target. It shows public figures and the arithmetic on them.

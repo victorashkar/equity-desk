@@ -45,3 +45,14 @@ def test_screener_speed_reports_latency_on_the_full_universe(wh):
     # Every metric present: only companies with a stored price can qualify, and
     # J&J has no operating income, so no EV/EBIT: AAPL, KO, MSFT, WMT.
     assert sizes["all eleven metrics bounded, by EV/EBIT; drop missing"] == 4
+
+
+def test_dcf_summary_runs_every_company(wh):
+    from equity_desk.bench import dcf_summary
+
+    d = dcf_summary(wh, rounds=5)
+    assert d["companies"] == 100
+    assert d["grid_centre_equals_base"] == d["complete_defaults"] > 0
+    # J&J has no operating income line, so its DCF needs the user's margin.
+    assert "JNJ" not in d["priced"] and "AAPL" in d["priced"]
+    assert d["missing"]["operating_margin"] >= 1 and d["slider_recompute"]["n"] == 5

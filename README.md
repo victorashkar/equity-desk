@@ -71,6 +71,17 @@ tag, ratio formula, and the screen that shows it.
    links to EDGAR, and a footer with data age. The indicators (`indicators.py`)
    are written from their textbook definitions and computed on the stored
    closes, which are already split-adjusted.
+7. **Value** (`valuation.py`): a DCF card in the Company view projects five
+   years of free cash flow (revenue growth, operating margin, tax rate,
+   reinvestment rate), discounts it at the latest stored 10-year Treasury
+   yield plus an equity risk premium, adds a terminal value and turns the
+   result into a value per share. Each assumption has a slider, a
+   plain-English explanation and a default worked out from the last three
+   fiscal years by a stated rule; when the filings lack a line the default
+   needs, the slider starts empty and the card asks for a value. Every slider
+   move recomputes the card, a 5 by 5 grid of discount rate against terminal
+   growth (centre = base case), and a cross-check that applies the median
+   P/E and EV/EBIT of priced peers to the company's own earnings.
 
 ## Architecture
 
@@ -92,7 +103,9 @@ flowchart LR
     PR --> DB
     DB --> SQL[dbt models: stg_* views,<br/>fundamentals_wide, ratios,<br/>valuation_snapshot, freshness<br/>+ schema tests]
     SQL --> DB
-    DB --> APP[Dash app<br/>Screener, Company view,<br/>chart indicators]
+    DB --> APP[Dash app<br/>Screener, Company view,<br/>chart indicators, DCF card]
+    DB --> VAL[valuation<br/>DCF, sensitivity grid,<br/>peer multiples]
+    VAL --> APP
     DB --> BENCH[bench<br/>reconciliation, coverage, latency]
 ```
 
@@ -110,7 +123,8 @@ flowchart LR
 | `indicators.py` | SMA, EMA, RSI (Wilder smoothing), MACD and Bollinger bands from their definitions |
 | `queries.py` | Read-only queries and number formatting for the app |
 | `screener.py` | Latest-year metrics for every company, range filters that keep missing values unless asked, sorting with missing values last |
-| `app.py` | Dash Screener tab and Company view, price chart with indicator panels and toggles |
+| `valuation.py` | DCF with filing-derived default assumptions, discount rate by terminal growth grid, peer-multiples cross-check |
+| `app.py` | Dash Screener tab and Company view, price chart with indicator panels and toggles, DCF card with sliders |
 | `refresh.py` | Fetch then build in one command, with an offline dry run |
 | `bench.py` | Measurement program |
 
@@ -129,9 +143,11 @@ concepts of every company: [results/coverage.md](results/coverage.md).
 | Derived total liabilities against the reported figure, where a company reports both | within 1% in 693 of 704 company-years (74 companies) |
 | Derived short-term debt against reported total current debt, where both exist | within 1% in 53 of 85 company-years (14 companies) |
 | dbt schema tests on the committed extract (`dbt build`) | 64 of 65 nodes pass, 0 errors; 1 warn-only review list of 6 net margins above 1 (below) |
-| Warehouse build from the extract | median 1,007 ms (5 runs) |
-| All queries behind one Company view | median 6.8 ms, p95 7.6 ms (100 runs, one per company) |
-| One screener refresh on all 100 companies (query, filter, sort, format) | median 3.6 ms, p95 3.9 ms (200 runs over 5 screens, with and without dropping missing values) |
+| Warehouse build from the extract | median 1,028 ms (5 runs) |
+| All queries behind one Company view | median 6.3 ms, p95 7.1 ms (100 runs, one per company) |
+| One screener refresh on all 100 companies (query, filter, sort, format) | median 3.4 ms, p95 3.7 ms (200 runs over 5 screens, with and without dropping missing values) |
+| DCF with every default assumption and starting figure taken from the filings | 50 of 100 companies (4 of them financial); grid centre equals the base case in 50 of 50 |
+| One DCF slider move (DCF, sensitivity grid, peer check) | median 1.5 ms, p95 1.7 ms (200 moves over the 50 companies) |
 
 Coverage by SIC division:
 
@@ -190,6 +206,29 @@ dropped), and `tests/test_missing_data.py` deletes Apple's
 rather than 0.0%, sorts Apple last on operating margin, and keeps it in a -1% to
 +1% operating margin screen only until missing values are dropped.
 
+The DCF defaults against the close of 21 December 2026, from the same run
+(discount rate 5.02% + 5% = 10.02%, terminal growth 2.5%; J&J has no
+operating income line, so its DCF waits for a user margin):
+
+| Company | Default DCF per share | Close | Terminal value share of EV |
+|---|---|---|---|
+| Apple | $146.31 | $342.01 | 72% |
+| Microsoft | $257.34 | $458.76 | 75% |
+| Coca-Cola | $21.34 | $92.78 | 71% |
+| Walmart | $18.09 | $121.66 | 71% |
+
+Every default DCF is far below the price. The defaults are a mechanical
+starting point, not a fair value: a 10% discount rate for every company and
+growth held at the last three years' pace make them conservative, and the
+market prices imply lower discount rates or longer growth. Apple at a 3%
+risk premium is worth $201.88 (`docs/HOW_IT_WORKS.md` section 8 works
+through Apple line by line). The other 50 companies lack a default
+reinvestment rate (33), operating income (25), a short-term debt line (18),
+a cover-page share count (15), long-term debt (14), or revenue or its growth
+(3 each). `tests/test_valuation.py` values three toy companies whose value
+has a closed form (139.75 per share for the main one, worked out in the
+comments) and checks Apple's defaults against the 10-K figures.
+
 Screens on the committed extract, from the same benchmark run (missing values
 kept / dropped):
 
@@ -207,7 +246,7 @@ Requires Python 3.11 or newer.
 python -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"
 
-pytest                                   # 95 tests, offline (2 run dbt and need the dbt extra)
+pytest                                   # 113 tests, offline (2 run dbt and need the dbt extra)
 python -m equity_desk.refresh --offline  # build data/equity_desk.duckdb from the extract
 python -m equity_desk.app                # open http://127.0.0.1:8050 (Screener tab first)
 python -m equity_desk.bench              # writes results/benchmark.json
@@ -233,8 +272,17 @@ How each number is built is explained without code in
 - 100 companies with fundamentals, but daily prices only for the five
   hand-checked companies, so the valuation snapshot exists for those five. In
   the screener, P/E, EV/EBIT and FCF yield are therefore "not available" for
-  the other 95 companies. The DCF, peer graph and the cited assistant described
-  in the design are not built yet (see the roadmap).
+  the other 95 companies. The peer graph and the cited assistant described in
+  the design are not built yet (see the roadmap).
+- The DCF discounts the cash flow of the whole firm at a cost of equity for
+  average risk (beta 1), with no blend of the cheaper cost of debt, assumes
+  end-of-year cash flows and keeps the year-5 reinvestment rate in the
+  terminal value. Reinvestment counts capital spending beyond depreciation
+  and leaves out working capital, unless depreciation is untagged (then it is
+  1 - free cash flow / after-tax operating profit). Treat banks and insurers
+  with care; the card warns for SIC groups 60 to 67. The peer check can only
+  use the five priced companies, which are in five different industry groups,
+  so for them the "peers" are the other four and the card says so.
 - The screener uses each company's latest fiscal year, which is FY2026 for 23
   companies and FY2025 for 77, so a screen compares years that end up to a
   year apart. Ratios on negative or tiny equity are shown as computed: nine
