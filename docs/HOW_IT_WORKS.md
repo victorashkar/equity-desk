@@ -1,0 +1,136 @@
+# How equity-desk works
+
+This note explains, without code, where every number on the screen comes from.
+If you can read an income statement you can follow it.
+
+Research and education only. Nothing here is investment advice.
+
+## 1. Where the numbers come from
+
+US public companies file their annual report (Form 10-K) with the SEC. Since
+2009 the financial statements inside it are also filed in a machine-readable
+format called **XBRL**. Every number is labelled with a standard name, a
+"tag", for example:
+
+| What you see in the 10-K | XBRL tag |
+|---|---|
+| Net sales | `RevenueFromContractWithCustomerExcludingAssessedTax` |
+| Operating income | `OperatingIncomeLoss` |
+| Total shareholders' equity | `StockholdersEquity` |
+
+The SEC publishes every tagged number a company has ever filed in one file per
+company ("company facts"). equity-desk downloads that file. Each number in it
+comes with:
+
+- the period it covers (for example 1 October 2023 to 28 September 2024),
+- the filing it came from (the **accession number**, such as
+  `0000320193-24-000123`, which identifies one filing on EDGAR),
+- the date that filing was submitted.
+
+Prices come from public feeds: Yahoo Finance's chart page for stocks and ETFs,
+and Binance's public market data for Bitcoin and Ether. Treasury yields come
+from the US Treasury's daily yield curve file. Each download is stored with the
+date it was made, and the footer of the app shows how old each table is.
+
+## 2. Turning thousands of facts into one clean table
+
+A company's facts file holds many versions of the same number. Apple's FY2023
+revenue appears in the FY2023 10-K, again as last year's column in the FY2024
+10-K, and again in FY2025. Quarterly figures sit next to annual ones. equity-desk
+applies four plain rules:
+
+1. **Annual reports only.** Facts from 10-Q quarterly reports are ignored for now.
+2. **Full years only.** A revenue or cash-flow figure must cover 350 to 380 days.
+   (Some companies use 52- or 53-week years, so a year is 364 or 371 days.)
+   Balance-sheet figures must be measured on a year-end date.
+3. **The latest filing wins.** If a later 10-K shows a different figure for the
+   same year (a restatement), the later one is used. The older value is not
+   thrown away; it stays in a history table with its accession number.
+4. **First matching tag wins.** Companies do not all use the same tag. The
+   concept dictionary lists, for each of 25 concepts, the acceptable tags in
+   order of preference. Apple, for example, reported revenue as `SalesRevenueNet`
+   until 2018 and as `RevenueFromContractWithCustomerExcludingAssessedTax` after.
+
+If no acceptable tag exists, the concept is **missing** for that year. It shows
+as "not available". It is never guessed, averaged or set to zero. Example:
+Johnson & Johnson's income statement has no "operating income" line, so J&J's
+operating margin and EV/EBIT read "not available".
+
+**Fiscal year names.** A fiscal year is named after the calendar year it ends in:
+Apple's year to 28 September 2024 is FY2024; Walmart's year to 31 January 2025 is
+FY2025, which is also what Walmart calls it.
+
+## 3. The ratios
+
+Each ratio is one line of arithmetic on the clean table. Hover a ratio name in
+the app to see its formula.
+
+| Ratio | Formula | What it tells you |
+|---|---|---|
+| Gross margin | Gross profit / Revenue | Share of each sales dollar left after the direct cost of what was sold |
+| Operating margin | Operating income / Revenue | Profit from the core business per sales dollar |
+| Net margin | Net income / Revenue | Bottom-line profit per sales dollar |
+| Return on equity (ROE) | Net income / average of this year's and last year's equity | Profit earned on the shareholders' book capital |
+| Return on invested capital (ROIC) | Operating income x (1 - tax rate) / (equity + debt - cash) | After-tax operating profit on all capital tied up in the business |
+| Revenue growth | Revenue / last year's revenue - 1 | How fast sales grew |
+| Revenue CAGR, 3 years | (Revenue / revenue three years earlier) ^ (1/3) - 1 | Average yearly growth over three years |
+| Free cash flow | Operating cash flow - capital expenditure | Cash left after keeping the business running and growing |
+| Debt to equity | (Long-term debt + short-term debt) / equity | How much the company borrows relative to its book capital |
+| Current ratio | Current assets / current liabilities | Ability to pay bills due within a year |
+| Interest cover | Operating income / interest expense | How many times profit covers interest |
+
+**Worked example, Apple FY2024** (figures from the 10-K, USD millions):
+
+- Gross margin = 180,683 / 391,035 = **46.2%**
+- ROE = 93,736 / ((56,950 + 62,146) / 2) = 93,736 / 59,548 = **157.4%**.
+  It is so high because Apple has bought back so many shares that its book
+  equity is small compared with its profit.
+- Free cash flow = 118,254 - 9,447 = **$108,807m**
+
+**When a line is not tagged.** Walmart does not tag "gross profit". Gross margin
+is then computed as (revenue - cost of sales) / revenue, and the formula shown in
+the app says "gross profit not tagged" so the reader knows.
+
+## 4. Market multiples
+
+These use today's price as well as the filings:
+
+- **Market cap** = latest close x shares outstanding. The share count comes
+  from the cover page of the latest 10-K or 10-Q.
+- **Enterprise value (EV)** = market cap + debt - cash: roughly what it would cost
+  to buy the whole business, debt included, net of the cash you would get.
+- **P/E** = price / diluted earnings per share of the latest fiscal year.
+- **EV / EBIT** = enterprise value / operating income. It compares companies
+  regardless of how much they borrow.
+- **FCF yield** = free cash flow / market cap.
+
+Worked example, Apple at the close of 21 December 2026 ($342.01) with
+14,532,182,000 shares: market cap $4,970,152m; plus debt $68,208m + $9,906m, less
+cash $36,305m, gives EV $5,011,961m; divided by FY2026 operating income
+$158,063m, EV/EBIT = **31.7x**.
+
+## 5. Price data checks
+
+The app does not change prices, but it checks them and records what it finds:
+
+- **Gaps:** stocks do not trade at weekends or on holidays, so up to 4 calendar
+  days between rows is normal. Crypto trades every day, so any missing day is a gap.
+- **Jumps:** a move of more than 40% in a day with no split to explain it is flagged.
+- **Splits:** Walmart split 3-for-1 on 26 February 2024. The check confirms the
+  stored prices are already adjusted, so the chart shows no false 67% drop.
+
+## 6. How we know the numbers are right
+
+- **Hand-checked tests.** For all five companies, FY2024 gross margin, ROE and
+  free cash flow were worked out by hand from the 10-K and written into the test
+  file with the arithmetic. The tests fail if the database disagrees.
+- **Full reconciliation.** The benchmark recomputes every ratio for every year
+  (1,248 values) a second time with separate code and compares the two. All
+  1,248 agree, including the 104 that are "not available" in both.
+- **Missing-data tests.** A test deletes a tag from a copy of the data and checks
+  that the affected ratios become "not available" while the rest stay correct.
+
+## 7. What this is not
+
+It does not give buy or sell recommendations, does not trade, and does not
+connect to any broker. It shows public figures and the arithmetic on them.
