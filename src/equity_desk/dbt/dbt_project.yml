@@ -1,0 +1,30 @@
+# dbt project for the equity-desk warehouse.
+#
+# Python (warehouse.py) loads the raw and normalised tables; these models turn
+# them into the staging views and the mart tables the app reads. The same model
+# files are executed by `dbt build` (with schema tests) and, without dbt, by
+# equity_desk.transform, so the two paths cannot drift apart.
+name: equity_desk
+version: "1.0.0"
+config-version: 2
+profile: equity_desk
+
+model-paths: ["models"]
+macro-paths: ["macros"]
+test-paths: ["tests"]
+target-path: "target"
+clean-targets: ["target", "logs"]
+
+models:
+  equity_desk:
+    staging:
+      +schema: staging
+      +materialized: view
+    marts:
+      +schema: mart
+      +materialized: table
+
+vars:
+  # SQL date that table ages are measured against; equity_desk.transform and the
+  # tests pass the extract's retrieval date so results do not depend on the clock.
+  as_of: current_date

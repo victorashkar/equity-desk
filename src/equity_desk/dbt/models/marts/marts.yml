@@ -1,0 +1,134 @@
+version: 2
+
+# Range tests on margins catch unit and sign errors (a value tagged in
+# thousands next to one in dollars gives a margin a thousand times too big),
+# not unusual years. The bounds are set from what the accounting allows:
+#   gross margin      at most 1, since gross profit cannot exceed revenue unless
+#                     cost of revenue is negative; at least -1 (cost of revenue
+#                     at most twice revenue; Royal Caribbean 2021 is about -0.79).
+#   operating margin  at most 1 for the same reason; at least -5 (loss-making
+#                     years: Royal Caribbean 2021 is about -2.5).
+#   net and FCF margin  between -5 and 5: one-off gains, tax benefits or a
+#                     narrow revenue tag can push them above 1.
+# A second, warn-only test lists every net margin above 1 for review; it does
+# not fail the build.
+
+models:
+  - name: fundamentals_wide
+    description: One row per company and fiscal year, one column per concept; NULL means not reported.
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [ticker, fiscal_year]
+      - expression_is_true:
+          name: current_assets_not_above_total_assets
+          arguments:
+            expression: "current_assets <= total_assets"
+      - expression_is_true:
+          name: cash_not_above_total_assets
+          arguments:
+            expression: "cash <= total_assets"
+    columns:
+      - name: ticker
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_companies')
+                field: ticker
+      - name: fiscal_year
+        data_tests: [not_null]
+      - name: period_end
+        data_tests: [not_null]
+
+  - name: ratios
+    description: Ratios per company and fiscal year in long form, each with its formula as text.
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [ticker, fiscal_year, ratio]
+    columns:
+      - name: ticker
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('fundamentals_wide')
+                field: ticker
+      - name: fiscal_year
+        data_tests: [not_null]
+      - name: ratio
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [gross_margin, operating_margin, net_margin, roe, roic, revenue_growth,
+                         revenue_cagr_3y, eps_growth, free_cash_flow, fcf_margin, debt_to_equity,
+                         current_ratio, interest_cover]
+      - name: formula
+        data_tests: [not_null]
+      - name: value
+        description: NULL when an input is missing; never replaced by zero.
+        data_tests:
+          - accepted_range:
+              name: gross_margin_between_minus_1_and_1
+              arguments: {min_value: -1, max_value: 1}
+              config: {where: "ratio = 'gross_margin'"}
+          - accepted_range:
+              name: operating_margin_between_minus_5_and_1
+              arguments: {min_value: -5, max_value: 1}
+              config: {where: "ratio = 'operating_margin'"}
+          - accepted_range:
+              name: net_margin_between_minus_5_and_5
+              arguments: {min_value: -5, max_value: 5}
+              config: {where: "ratio = 'net_margin'"}
+          - accepted_range:
+              name: fcf_margin_between_minus_5_and_5
+              arguments: {min_value: -5, max_value: 5}
+              config: {where: "ratio = 'fcf_margin'"}
+          - accepted_range:
+              name: net_margin_above_1_for_review
+              arguments: {max_value: 1}
+              config: {where: "ratio = 'net_margin'", severity: warn}
+
+  - name: valuation_snapshot
+    description: Market multiples on the latest stored close against the latest fiscal year.
+    data_tests:
+      - expression_is_true:
+          name: enterprise_value_is_market_cap_plus_debt_minus_cash
+          arguments:
+            expression: "abs(enterprise_value - (market_cap + total_debt - cash)) < 1"
+    columns:
+      - name: ticker
+        data_tests:
+          - unique
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_companies')
+                field: ticker
+          - relationships:
+              name: valuation_ticker_has_prices
+              arguments:
+                to: ref('stg_prices')
+                field: symbol
+      - name: price
+        data_tests:
+          - not_null
+          - accepted_range:
+              arguments: {min_value: 0}
+
+  - name: freshness
+    description: Row count and age in days of every source table.
+    columns:
+      - name: table_name
+        data_tests: [unique, not_null]
+      - name: row_count
+        data_tests:
+          - accepted_range:
+              arguments: {min_value: 1}
+      - name: age_days
+        data_tests:
+          - not_null
+          - accepted_range:
+              arguments: {min_value: 0}

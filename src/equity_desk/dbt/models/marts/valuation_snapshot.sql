@@ -1,12 +1,11 @@
 -- Market multiples on the latest stored close, against the latest fiscal year.
 -- Shares come from the cover page of the latest 10-K or 10-Q (dei:EntityCommonStockSharesOutstanding).
-CREATE OR REPLACE TABLE mart.valuation_snapshot AS
 WITH last_price AS (
     SELECT symbol, arg_max(close, date) AS price, max(date) AS price_date
-    FROM raw.prices WHERE asset_class = 'stock' GROUP BY symbol
+    FROM {{ ref('stg_prices') }} WHERE asset_class = 'stock' GROUP BY symbol
 ),
 last_year AS (
-    SELECT * FROM mart.fundamentals_wide
+    SELECT * FROM {{ ref('fundamentals_wide') }}
     QUALIFY row_number() OVER (PARTITION BY ticker ORDER BY fiscal_year DESC) = 1
 )
 SELECT
@@ -29,4 +28,4 @@ SELECT
     (y.operating_cash_flow - y.capex) / nullif(p.price * s.shares, 0) AS fcf_yield
 FROM last_year y
 JOIN last_price p ON p.symbol = y.ticker
-LEFT JOIN raw.shares_outstanding s ON s.ticker = y.ticker;
+LEFT JOIN {{ ref('stg_shares_outstanding') }} s ON s.ticker = y.ticker

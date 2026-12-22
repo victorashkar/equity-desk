@@ -1,0 +1,8 @@
+# Run dbt from the repository root, or set EQUITY_DESK_DB to the warehouse file.
+equity_desk:
+  target: local
+  outputs:
+    local:
+      type: duckdb
+      path: "{{ env_var('EQUITY_DESK_DB', 'data/equity_desk.duckdb') }}"
+      threads: 4

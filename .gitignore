@@ -9,3 +9,9 @@ data/*.duckdb
 data/*.duckdb.wal
 .jobmax_issues.json
 .DS_Store
+
+# dbt build output
+src/equity_desk/dbt/target/
+src/equity_desk/dbt/logs/
+src/equity_desk/dbt/.user.yml
+logs/

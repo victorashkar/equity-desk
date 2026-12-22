@@ -1,0 +1,91 @@
+version: 2
+
+models:
+  - name: stg_companies
+    description: One row per company in the 100-company universe.
+    columns:
+      - name: ticker
+        data_tests: [unique, not_null]
+      - name: cik
+        data_tests: [unique, not_null]
+      - name: name
+        data_tests: [not_null]
+
+  - name: stg_fundamentals
+    description: >
+      The chosen value per company, concept and fiscal year. The normalisation
+      promises exactly one value per key; the combination test checks it.
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [ticker, concept, fiscal_year]
+    columns:
+      - name: ticker
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_companies')
+                field: ticker
+      - name: concept
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: source('normalised', 'concepts')
+                field: concept
+      - name: fiscal_year
+        data_tests: [not_null]
+      - name: value
+        data_tests: [not_null]
+      - name: accession
+        description: SEC accession number of the filing the value (or, if derived, its inputs) comes from.
+        data_tests: [not_null]
+      - name: derived
+        data_tests: [not_null]
+
+  - name: stg_prices
+    description: Daily prices for stocks, ETFs and crypto pairs.
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [symbol, date]
+      - expression_is_true:
+          arguments:
+            expression: "low <= least(open, close) and high >= greatest(open, close)"
+    columns:
+      - name: symbol
+        data_tests: [not_null]
+      - name: asset_class
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [stock, etf, crypto]
+      - name: date
+        data_tests: [not_null]
+      - name: close
+        data_tests:
+          - not_null
+          - accepted_range:
+              arguments:
+                min_value: 0
+              config:
+                where: "close is not null"
+
+  - name: stg_shares_outstanding
+    description: Latest cover-page share count per company.
+    columns:
+      - name: ticker
+        data_tests:
+          - unique
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_companies')
+                field: ticker
+      - name: shares
+        data_tests:
+          - not_null
+          - accepted_range:
+              arguments:
+                min_value: 1

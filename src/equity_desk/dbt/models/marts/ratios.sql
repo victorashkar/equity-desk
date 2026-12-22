@@ -2,7 +2,6 @@
 -- Any NULL input gives a NULL ratio (shown as "not available"), never zero.
 -- Growth uses LAG over fiscal years and only when the earlier year is exactly
 -- one (or three) years before, so a hole in the data never spans two years.
-CREATE OR REPLACE TABLE mart.ratios AS
 WITH base AS (
     SELECT
         *,
@@ -18,7 +17,7 @@ WITH base AS (
         lag(fiscal_year, 3) OVER w AS year_prev3,
         lag(equity)     OVER w AS equity_prev,
         lag(eps_diluted) OVER w AS eps_prev
-    FROM mart.fundamentals_wide
+    FROM {{ ref('fundamentals_wide') }}
     WINDOW w AS (PARTITION BY ticker ORDER BY fiscal_year)
 ),
 calc AS (
@@ -72,4 +71,4 @@ SELECT ticker, fiscal_year, ratio, value, formula FROM (
     UNION ALL SELECT ticker, fiscal_year, 'interest_cover', interest_cover,
            'OperatingIncomeLoss / InterestExpense' FROM calc
 )
-ORDER BY ticker, fiscal_year, ratio;
+ORDER BY ticker, fiscal_year, ratio
