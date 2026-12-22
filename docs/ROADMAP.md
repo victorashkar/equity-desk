@@ -82,6 +82,19 @@ step adds trading, broker connections or investment advice.
   benchmark 80 of 465 top-5 peers (17.2%) share the 2-digit SIC code,
   against 6.1% for random peers and a ceiling of 61.3%; 7 of 100 companies
   (six banks and brokers, one REIT) report too few ratios to get peers.
+- Step 12 below: `cases.py` describes every stored close of the nine price
+  series as a price setup (six numbers) and each priced company's 10-K
+  filing date as a company-year valuation (five numbers from the facts filed
+  by then), z-scores them into a numpy matrix and finds the nearest past
+  cases by root mean square distance, using only cases whose 3-month outcome
+  was known by the current date and keeping one symbol's neighbours 30 days
+  apart. It shows forward 3, 6 and 12-month returns, average, median, win
+  rate, sample size and the base rate, with "read it as a lead, not a
+  result" below 30 cases. A search takes a median 1.41 ms over 10,165 price
+  setups; a walk-forward check over 371 monthly searches found no edge.
+  `memory.py` keeps notes, saved answers and saved analyses in SQLite and
+  links them with the 100 companies, 2,964 filings and 10,008 ratio values
+  in one graph with a reason on every edge; the Memory tab shows it all.
 
 ## Planned, in order
 
@@ -118,7 +131,7 @@ step adds trading, broker connections or investment advice.
 11. **Add peer similarity and the company knowledge graph**  
    What: standardised ratio vectors per company, cosine-similarity nearest peers, and a NetworkX graph of company, SIC industry and peer edges, each edge with its reason (shared SIC, similarity score, top contributing ratios). Why: peer discovery and the graph view need a sound similarity measure. Done when: the benchmark reports the share of top-5 peers sharing the 2-digit SIC code against a random baseline on the real universe, and tests check edge reasons and determinism.
 
-12. **Build the research memory with fast similar-case retrieval and outcome statistics**  
+12. (done) **Build the research memory with fast similar-case retrieval and outcome statistics**  
    What: every company, filing, metric, note, assistant answer and saved analysis becomes a linked node in the research memory. For the current case (a company-year valuation or a price setup), retrieve the most similar past cases with a vector index, then show what happened next (forward 3, 6 and 12-month returns from stored prices), the average outcome, win rate and sample size, with a plain warning when the sample is small ('read it as a lead, not a result'). Historical analysis only; no trading or broker connection. Why: requested 'AI research memory' feature. Done when: retrieval latency is measured and shown (target well under a second), outcome statistics are checked by hand on a small fixture, and the small-sample warning is tested.
 
 13. **Add the interactive 2D/3D knowledge-graph view with growth playback and a guided tour**  

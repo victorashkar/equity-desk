@@ -39,6 +39,13 @@
    against the share random peers would give, a label-shuffle p-value, the
    ceiling, a breakdown by SIC division, and the size and build time of the
    company knowledge graph.
+10. Research memory (cases.py, memory.py): the number of past price setups
+   and company-year valuations in the similar-case index, its build time, the
+   search latency (median, p95 and max over cases spread through the
+   history), the outcome statistics and small-sample warnings for every
+   symbol's current case, a walk-forward check of whether the similar-case
+   average says anything about the next 3 months, and the size and build
+   time of the memory graph.
 
 The SEC download figures (requests, time, peak requests per second) are read
 from data/extract/fetch_stats.json, written by the fetch that made the extract.
@@ -57,6 +64,8 @@ from pathlib import Path
 
 from . import assistant as asst
 from . import backtest, config, queries
+from . import cases as cs
+from . import memory as mem
 from . import peers as pr
 from . import library as lib
 from . import search as srch
@@ -343,6 +352,7 @@ def run(extract_dir: Path = config.EXTRACT_DIR) -> dict:
         "library": library_summary(con, extract_dir),
         "assistant": asst.measure(con),
         "peers": pr.measure(con),
+        "memory": {"similar_cases": cs.measure(con, extract_dir), "graph": mem.measure(con)},
     }
     stats = extract_dir / "fetch_stats.json"
     if stats.exists():
@@ -408,6 +418,8 @@ def report(r: dict) -> str:
     lines.append(library_report(r["library"]))
     lines.append(asst.report(r["assistant"]))
     lines.append(pr.report(r["peers"]))
+    lines.append(cs.report(r["memory"]["similar_cases"]))
+    lines.append(mem.report(r["memory"]["graph"]))
     return "\n".join(lines)
 
 

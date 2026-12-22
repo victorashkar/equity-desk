@@ -16,6 +16,11 @@ tagged, against the original SEC files (37,943 checks) and scores the assistant 
 a score drops. Each company's nearest peers are found by comparing 15
 standardised ratios, and every peer link says why: the similarity score, the
 ratios that make the two alike and whether they share an SIC industry code.
+A research memory links every company, filing and ratio with the user's
+notes, saved answers and saved analyses, and for a price setup or a
+company-year valuation it finds the most similar past cases in the stored
+history and shows what happened next: the 3, 6 and 12-month returns, their
+average, win rate and sample size, with a warning when the sample is small.
 
 Research and education only. Not investment advice.
 
@@ -151,6 +156,27 @@ tag, ratio formula, and the screen that shows it.
     reason. The Company view lists the five peers with the score, the shared
     SIC and the three ratios that contribute most.
 
+12. **Remember and look back** (`cases.py`, `memory.py`, Memory tab): a
+    price setup is one symbol on one day, described by six numbers from the
+    closes up to that day (1 and 3-month return, 14-day RSI, gap to the
+    50-day average, one-month volatility, Bollinger %B); a company-year
+    valuation is one of the five priced companies on its 10-K filing date,
+    described by five numbers from the facts filed by then and that day's
+    close (earnings yield, FCF yield, EV to revenue, operating margin,
+    revenue growth). Each number is winsorised and turned into a z-score, as
+    for peers, and the vectors sit in a numpy matrix. The nearest past cases
+    are those with the smallest root mean square difference of z-scores; a
+    case counts only if its 3-month window had ended by the current case's
+    date, so nothing from the future leaks in, and one symbol's neighbours
+    must be 30 days apart. For each horizon the tab shows the average and
+    median forward return, the win rate, the sample size and the base rate
+    over all past cases, and says "read it as a lead, not a result" when
+    fewer than 30 cases have a known outcome. Notes, answers saved from the
+    Ask tab and saved analyses are kept in `data/memory.sqlite` and linked in
+    one NetworkX graph with the 100 companies, their filings and every ratio
+    value, each edge with a reason. Historical analysis only: nothing places
+    an order or connects to a broker.
+
 ## Architecture
 
 ```mermaid
@@ -172,7 +198,7 @@ flowchart LR
     PR --> DB
     DB --> SQL[dbt models: stg_* views,<br/>fundamentals_wide, ratios,<br/>valuation_snapshot, freshness<br/>+ schema tests]
     SQL --> DB
-    DB --> APP[Dash app<br/>Screener, Company view,<br/>chart indicators, DCF card,<br/>Watchlist, Library, Ask, theme switch]
+    DB --> APP[Dash app<br/>Screener, Company view,<br/>chart indicators, DCF card,<br/>Watchlist, Library, Ask, Memory,<br/>theme switch]
     WL[(data/watchlists.sqlite<br/>named lists)] <--> APP
     DB --> VAL[valuation<br/>DCF, sensitivity grid,<br/>peer multiples]
     VAL --> APP
@@ -194,6 +220,13 @@ flowchart LR
     DB --> PEER[peers<br/>ratio z-scores, cosine,<br/>NetworkX company / SIC / peer graph]
     PEER --> APP
     PEER --> BENCH
+    DB --> CASES[cases<br/>price setups and company-years,<br/>z-score matrix, nearest past cases,<br/>3/6/12-month outcomes]
+    CASES --> APP
+    CASES --> BENCH
+    PEER --> MEM[memory<br/>companies, filings, metrics,<br/>notes, answers, analyses<br/>as one graph]
+    MEM <--> MDB[(data/memory.sqlite<br/>notes, answers, analyses)]
+    MEM --> APP
+    MEM --> BENCH
     DB --> BENCH[bench<br/>reconciliation, coverage,<br/>retrieval, latency]
     EXT --> EVAL[evaluation<br/>facts, ratios, identities,<br/>DCF inputs vs raw files;<br/>500 questions]
     DB --> EVAL
@@ -222,7 +255,9 @@ flowchart LR
 | `search.py` | TF-IDF index over the stored passages, cosine ranking with company, form and section filters, evaluation on hand-labelled queries, latency |
 | `assistant.py` | Out-of-scope rule, question parsing, fact and passage retrieval, extractive or Ollama answer, citation, number and quotation check, evaluation on hand-written questions |
 | `peers.py` | Standardised ratio vectors, cosine-similarity nearest peers with contributing ratios, the company / SIC industry / peer graph with a reason on every edge, the SIC agreement measure |
-| `app.py` | Dash Screener tab, Company view with nearest peers, Watchlist tab, Library tab and Ask tab, price chart with indicator panels and toggles, DCF card with sliders, dark/light theme switch |
+| `cases.py` | Price-setup and company-year valuation cases, forward 3, 6 and 12-month returns, the z-score vector index with no look-ahead, outcome statistics with the base rate and the small-sample warning, latency and walk-forward measurement |
+| `memory.py` | Notes, saved answers and saved analyses in SQLite, checked links, and the research memory graph of companies, filings, metrics and the user's items with a reason on every edge |
+| `app.py` | Dash Screener tab, Company view with nearest peers, Watchlist tab, Library tab, Ask tab (with saving to the memory) and Memory tab, price chart with indicator panels and toggles, DCF card with sliders, dark/light theme switch |
 | `refresh.py` | Fetch then build in one command, with an offline dry run |
 | `bench.py` | Measurement program |
 | `evaluation.py` | Evaluation suite: checks every stored fact, ratio, accounting identity and DCF input against the raw files, generates and scores the 500 assistant questions, and fails CI when a frozen score drops |
@@ -631,6 +666,60 @@ percentiles, z-scores, cosine, contributions, random baseline and ceiling out
 by hand on small examples, checks the text of every kind of edge reason, and
 checks that two builds, and a build from shuffled input, give the same graph.
 
+### Research memory
+
+From the same benchmark run (`memory` in results/benchmark.json; also
+`python -m equity_desk.cases`), on an arm64 Mac (macOS) with Python 3.11.
+
+| Measure | Result |
+|---|---|
+| Price setups in the index | 10,165 (9 symbols, 2022-03-22 to 2026-12-21; 7,678 with a known 12-month outcome) |
+| Company-year valuations in the index | 25 (Apple, Microsoft, Coca-Cola, J&J, Walmart; 10-Ks filed 2022-02-17 to 2026-11-03); the 29 earlier 10-Ks, filed by 2021-10-29, have no stored close and no case |
+| Building both indexes (cases, numbers, z-scores, matrix) | 628 ms, once when the app starts |
+| One search, price setups (distances to all 10,165, no-look-ahead filter, 30-day spacing, statistics) | median 1.41 ms, p95 2.29 ms, max 2.78 ms (200 searches spread through the history) |
+| One search, company-year valuations | median 0.04 ms (25 searches) |
+| Memory graph from the warehouse | 13,165 nodes (100 companies, 2,964 filings, 10,008 ratio values, 59 SIC industries, 34 major groups), 23,449 edges, every one with a reason; built in 93 ms |
+
+The current case of every symbol (the close of 21 December 2026, or the
+latest 10-K), against the base rate of all past cases known by then:
+
+| Current case | 3 months: n, average, win rate | 12 months: n, average, win rate | Base rate, 12 months |
+|---|---|---|---|
+| SPY price setup | 40, +5.6%, 68% | 32, +17.7%, 72% | +16.0%, 76% |
+| MSFT price setup | 40, +9.4%, 70% | 32, +23.4%, 88% | +16.0%, 76% |
+| BTCUSDT price setup | 40, +15.2%, 72% | 30, +25.8%, 77% | +16.0%, 76% |
+| QQQ price setup | 40, +6.6%, 60% | 29, +24.3%, 83% (warning) | +16.0%, 76% |
+| WMT FY2026 valuation | 10, +3.2%, 80% (warning) | 8, +18.3%, 88% (warning) | +16.1%, 71% |
+| AAPL FY2026 valuation | 10, +0.3%, 60% (warning) | 10, +14.9%, 80% (warning) | +16.8%, 70% |
+
+Every company-year search carries the warning: with 25 cases of five
+companies there can never be 30. Walmart's nearest company-years are its own
+earlier ones (FY2025 at distance 0.18, then FY2022, FY2024, FY2023), so the
+"similar cases" mostly say what happened to Walmart after past 10-Ks.
+
+Does the similar-case average say anything about what comes next? A
+walk-forward check runs the search on the first close of every month from
+January 2023 for every symbol, using only what was known that day, and
+compares the neighbours' average 3-month return with the case's own: in 371
+searches its sign was right 215 times, while the base rate's sign (almost
+always "up" in this period) was right 225 times; when the similar cases had
+gone up on average, the next 3 months returned +4.7% (308 searches), and
++6.9% when they had not (63); the correlation is -0.02. On this data the
+similar cases describe history and carry no measurable edge, which is why
+the tab shows the base rate next to them and the warning text.
+
+`tests/test_cases.py` works forward returns out by hand on a six-close
+series (including a month end that does not exist and a stale close) and on
+Apple's stored closes (-9.05%, +18.65% and +31.36% from 2 January 2024),
+checks the average, median, win rate, base rate and warning on a six-case
+fixture where two cases must be left out because their outcome was not yet
+known, checks Apple's FY2024 company-year (market value $3,369.47bn, earnings
+yield 2.78%, EV to revenue 8.81x) against the 10-K figures, the 30-day
+spacing, the missing-number rule and the search time. `tests/test_memory.py`
+and `tests/test_app_memory.py` check the links of notes, saved answers and
+analyses, that a refused answer cannot be saved, that the graph is the same
+on every build, and the tab's latency line, table and warnings.
+
 ### Watchlist
 
 The list in the screenshot, as printed by `python scripts/capture_screenshots.py`
@@ -676,7 +765,7 @@ Requires Python 3.11 or newer.
 python -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"
 
-pytest                                   # 289 tests, offline, no Ollama needed (2 run dbt and need the dbt extra)
+pytest                                   # 317 tests, offline, no Ollama needed (2 run dbt and need the dbt extra)
 python -m equity_desk.refresh --offline  # build data/equity_desk.duckdb from the extract
 python -m equity_desk.app                # open http://127.0.0.1:8050 (Screener tab first)
 python -m equity_desk.search "supply chain concentration" --ticker AAPL
@@ -684,6 +773,7 @@ python -m equity_desk.search --evaluate  # hand-labelled queries and search late
 python -m equity_desk.bench              # writes results/benchmark.json
 python -m equity_desk.backtest           # the valuation backtest alone, every case printed
 python -m equity_desk.peers              # peer similarity against the SIC baseline, alone
+python -m equity_desk.cases              # similar-case index: sizes, search latency, current cases, walk-forward
 python -m equity_desk.assistant "What was Apple's revenue in fiscal 2024?"
 python -m equity_desk.assistant --evaluate   # the 40 hand-written questions, no model
 python -m equity_desk.evaluation --check     # 37,943 checks and 500 questions; fails if a score drops
@@ -783,6 +873,18 @@ How each number is built is explained without code in
   very different businesses). The Company view's peers do not feed the DCF
   card's peer-multiples check, which still uses the priced companies in the
   same SIC major group.
+- The research memory's similar cases come from nine price series over five
+  years (2022 to 2026, mostly a rising market) and 25 company-years of five
+  large companies, so the samples are small, overlap in time and share one
+  market regime; a company-year's nearest cases are often the same company's
+  earlier years. Returns leave out dividends. The z-scores are fitted on all
+  cases of a kind, including later ones; this scales the numbers but passes
+  on no outcome. RSI, the 50-day average and Bollinger bands count stored
+  closes, so for crypto (traded every day) they span fewer calendar days than
+  for stocks. Notes, answers and analyses are kept per computer in one
+  SQLite file, with no accounts; a saved answer keeps the text shown, not a
+  later rerun. The walk-forward check found no edge (above), and the tab is
+  for reading history, not for decisions.
 - Annual (10-K) figures only; quarterly data is not loaded.
 - Companies split debt differently. Short-term debt is total current debt when
   tagged; otherwise current long-term debt plus short-term borrowings, or
