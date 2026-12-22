@@ -1,0 +1,260 @@
+"""The evaluation suite: each check family on hand-made facts whose answer is
+worked out in the comments, the expected figures of generated questions
+against values typed from the 10-Ks, the committed question file, the gate,
+and the frozen scores reproduced by this code."""
+
+import json
+
+import pytest
+
+from equity_desk import config
+from equity_desk import evaluation as E
+
+M = 1e6
+
+
+def _row(val, end, accn, filed, start=None, form="10-K"):
+    r = {"accn": accn, "end": end, "filed": filed, "form": form, "val": val}
+    if start:
+        r["start"] = start
+    return r
+
+
+def _company(tags: dict[str, list[dict]]) -> E.RawFacts:
+    return E.RawFacts({"facts": {"us-gaap": {t: {"units": {"USD": rows}} for t, rows in tags.items()}}})
+
+
+def _fact(concept, tag, value, accession="A2", filed="2025-02-01", start="2024-01-01",
+          end="2024-12-31", year=2024, derived=False):
+    return {"ticker": "TOY", "concept": concept, "tag": tag, "fiscal_year": year,
+            "period_start": start, "period_end": end, "value": value, "unit": "USD",
+            "accession": accession, "form": "10-K", "filed": filed, "derived": derived}
+
+
+# A toy company. Revenue for calendar 2024 is 500m in the 10-K filed in 2025
+# (accession A2) and restated to 510m in the 10-K filed in 2026 (A3). A
+# quarterly figure of 120m sits inside the same 10-K.
+TOY = _company({
+    "Revenues": [_row(500 * M, "2024-12-31", "A2", "2025-02-01", "2024-01-01"),
+                 _row(510 * M, "2024-12-31", "A3", "2026-02-01", "2024-01-01"),
+                 _row(120 * M, "2024-12-31", "A2", "2025-02-01", "2024-10-01")],
+    "SalesRevenueNet": [_row(505 * M, "2024-12-31", "A2", "2025-02-01", "2024-01-01")],
+    # Balance sheet at 31 Dec 2024: assets 1,000 = liabilities 690 + equity 300 + redeemable 10
+    "Assets": [_row(1000 * M, "2024-12-31", "A2", "2025-02-01")],
+    "LiabilitiesAndStockholdersEquity": [_row(1000 * M, "2024-12-31", "A2", "2025-02-01")],
+    "Liabilities": [_row(690 * M, "2024-12-31", "A2", "2025-02-01")],
+    "StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest":
+        [_row(300 * M, "2024-12-31", "A2", "2025-02-01")],
+    "RedeemableNoncontrollingInterestEquityCarryingAmount":
+        [_row(10 * M, "2024-12-31", "A2", "2025-02-01")],
+})
+
+
+# -- fact family ------------------------------------------------------------
+def test_the_latest_filing_traces():
+    assert E.fact_problem(_fact("revenue", "Revenues", 510 * M, "A3", "2026-02-01"), TOY) is None
+
+
+def test_a_changed_value_is_caught():
+    p = E.fact_problem(_fact("revenue", "Revenues", 511 * M, "A3", "2026-02-01"), TOY)
+    assert "differs" in p
+
+
+def test_a_superseded_value_is_caught():
+    # 500m was restated to 510m by the 10-K filed a year later
+    p = E.fact_problem(_fact("revenue", "Revenues", 500 * M, "A2", "2025-02-01"), TOY)
+    assert "later 10-K (A3)" in p
+
+
+def test_a_lower_priority_tag_is_caught():
+    # SalesRevenueNet comes after Revenues in the dictionary, and Revenues reports the same year
+    p = E.fact_problem(_fact("revenue", "SalesRevenueNet", 505 * M), TOY)
+    assert "Revenues, higher in the priority order" in p
+
+
+def test_a_quarter_is_not_a_fiscal_year():
+    p = E.fact_problem(_fact("revenue", "Revenues", 120 * M, start="2024-10-01"), TOY)
+    assert "91 days" in p
+
+
+def test_a_derived_value_is_recomputed_from_raw():
+    # Total liabilities is not tagged in this company; derived it is
+    # 1,000 - 300 (equity with NCI) - 10 (redeemable NCI) = 690
+    raw = _company({
+        "LiabilitiesAndStockholdersEquity": [_row(1000 * M, "2024-12-31", "A2", "2025-02-01")],
+        "StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest":
+            [_row(300 * M, "2024-12-31", "A2", "2025-02-01")],
+        "RedeemableNoncontrollingInterestEquityCarryingAmount":
+            [_row(10 * M, "2024-12-31", "A2", "2025-02-01")]})
+    good = _fact("total_liabilities", "derived: ...", 690 * M, start=None, derived=True)
+    assert E.fact_problem(good, raw) is None
+    bad = _fact("total_liabilities", "derived: ...", 700 * M, start=None, derived=True)
+    assert "recomputed from raw" in E.fact_problem(bad, raw)
+    # In TOY total liabilities is tagged, so deriving it there is wrong
+    assert "Liabilities reports this period" in E.fact_problem(good, TOY)
+
+
+def test_every_stored_fact_traces_to_the_raw_files(wh):
+    fam = E.fact_checks(E._facts(wh), E.load_raw())
+    assert fam.checked == wh.execute("SELECT count(*) FROM staging.fundamentals").fetchone()[0]
+    assert fam.failures == []
+
+
+# -- identity family --------------------------------------------------------
+def test_identities_on_a_toy_balance_sheet():
+    facts = [_fact("total_assets", "Assets", 1000 * M, start=None)]
+    fam = E.identity_checks(facts, {"TOY": TOY})
+    # 1,000 = 1,000 and 1,000 = 690 + 300 + 10
+    assert (fam.checked, fam.passed) == (2, 2)
+
+
+def test_untagged_mezzanine_equity_breaks_the_identity():
+    # Without the redeemable line, 690 + 300 = 990 falls 10m short of 1,000 (tolerance 1m)
+    raw = _company({k: v["units"]["USD"] for k, v in TOY.gaap.items()
+                    if k != "RedeemableNoncontrollingInterestEquityCarryingAmount"})
+    fam = E.identity_checks([_fact("total_assets", "Assets", 1000 * M, start=None)], {"TOY": raw})
+    assert (fam.checked, fam.passed) == (2, 1)
+    f = fam.failures[0]
+    assert f["identity"] == "liabilities and equity = liabilities + equity"
+    assert f["left"] - f["right"] == 10 * M
+
+
+def test_parent_and_noncontrolling_redeemable_equity_are_both_counted(wh):
+    # Uber's FY2018 balance sheet (10-K accession 0001543151-20-000010), before its IPO:
+    # liabilities 17,196 + equity -7,385 + redeemable convertible preferred stock 14,177
+    # (TemporaryEquityCarryingAmountAttributableToParent) + redeemable noncontrolling
+    # interests 0 = 23,988 = total liabilities and equity.
+    facts = [f for f in E._facts(wh) if f["ticker"] == "UBER" and f["fiscal_year"] == 2018]
+    fam = E.identity_checks(facts, E.load_raw())
+    assert fam.groups["liabilities and equity = liabilities + equity"] == [1, 1]
+
+
+def test_identity_failures_on_the_extract_are_the_known_ones(wh):
+    fam = E.identity_checks(E._facts(wh), E.load_raw())
+    failed = {(f["identity"], f["ticker"]) for f in fam.failures}
+    # Welltower: in the 10-Ks checked, liabilities + equity with noncontrolling
+    # interests is 0.5% to 1.4% short of the total (the redeemable noncontrolling
+    # interests line is not under one of the three dictionary tags there).
+    assert ("liabilities and equity = liabilities + equity", "WELL") in failed
+    # Southern Copper FY2016: revenue 5,379.8 - cost of revenue 3,034.1 = 2,345.7, but
+    # gross profit is 1,698.6; the gap of 647.1 is exactly its depreciation that year,
+    # which its cost of revenue line leaves out.
+    scco = [f for f in fam.failures if f["ticker"] == "SCCO" and f["fiscal_year"] == 2016][0]
+    assert scco["right"] - scco["left"] == pytest.approx(647.1 * M, abs=1)
+    assert all(f["identity"] in E.IDENTITIES[1:3] for f in fam.failures)
+
+
+# -- ratio family -----------------------------------------------------------
+def test_ratios_match_the_raw_facts_and_a_change_is_caught(wh):
+    raw = E.load_raw()
+    values = E.traced_values(E._facts(wh), raw)
+    assert E.ratio_checks(wh, values).failures == []
+    values["AAPL"][2024]["revenue"] *= 1.01
+    bad = {(f["ticker"], f["fiscal_year"], f["ratio"]) for f in E.ratio_checks(wh, values).failures}
+    assert ("AAPL", 2024, "gross_margin") in bad and ("AAPL", 2025, "revenue_growth") in bad
+
+
+# -- valuation family -------------------------------------------------------
+def test_dcf_defaults_on_a_hand_example():
+    # Revenue 100 -> 133.1 over three years: (1.331)^(1/3) - 1 = 10% a year.
+    # Operating margin 20% each year: (22 + 24.2 + 26.62) / (110 + 121 + 133.1) = 0.20.
+    # Tax 5 / pretax 25 = 20%. Reinvestment, rule 1: capex 10 - depreciation 4 = 6 a year,
+    # NOPAT = 0.8 x operating income, so 18 / (0.8 x 72.82 = 58.256) = 0.30898.
+    years = {2021: {"revenue": 100.0}}
+    for y, rev in ((2022, 110.0), (2023, 121.0), (2024, 133.1)):
+        years[y] = {"revenue": rev, "operating_income": 0.2 * rev, "income_tax": 5.0,
+                    "pretax_income": 25.0, "capex": 10.0, "depreciation": 4.0}
+    d = E.raw_defaults(years)
+    assert d["revenue_growth"] == pytest.approx(0.10, abs=1e-12)
+    assert d["operating_margin"] == pytest.approx(0.20, abs=1e-12)
+    assert d["tax_rate"] == pytest.approx(0.20, abs=1e-12)
+    assert d["reinvestment_rate"] == pytest.approx(18 / 58.256, abs=1e-12)
+
+
+def test_ten_year_yield_read_from_the_raw_csv():
+    # yield_curve_2026.csv, first row: 12/21/2026 ... 10 Yr 5.02
+    rate, day = E.raw_ten_year(config.EXTRACT_DIR)
+    assert rate == pytest.approx(0.0502, abs=1e-12) and day == "2026-12-21"
+
+
+def test_valuation_inputs_match_the_raw_files(wh):
+    fam = E.valuation_checks(wh, E.traced_values(E._facts(wh), E.load_raw()), E.load_raw(),
+                             config.EXTRACT_DIR)
+    assert fam.failures == []
+    # 5 priced companies x 7 snapshot figures
+    assert sum(v[0] for k, v in fam.groups.items()
+               if k in ("close", "close_date", "market_cap", "enterprise_value", "pe", "ev_ebit",
+                        "fcf_yield")) == 35
+
+
+# -- questions --------------------------------------------------------------
+# Values typed from the FY2024 10-Ks (USD millions), the same inputs as
+# tests/test_ratios_handchecked.py.
+TYPED_FROM_10K = [("AAPL", "revenue", "391,035"), ("AAPL", "net_income", "93,736"),
+                  ("MSFT", "capex", "44,477"), ("KO", "revenue", "47,061"),
+                  ("JNJ", "operating_cash_flow", "24,266"), ("WMT", "net_income", "15,511"),
+                  ("WMT", "equity", "83,861")]
+
+
+@pytest.mark.parametrize("ticker,concept,printed", TYPED_FROM_10K)
+def test_expected_figures_equal_the_10k(wh, ticker, concept, printed):
+    v = E.traced_values(E._facts(wh), E.load_raw())[ticker][2024][concept]
+    assert E.figure_text(v, "usd") == printed
+
+
+def test_figure_text():
+    assert E.figure_text(-1_234.4 * M, "usd") == "1,234"
+    assert E.figure_text(0.46206, "pct") == "46.2%"
+    assert E.figure_text(6.11, "usd_per_share") == "6.11"
+    assert E.figure_text(15_408.1 * M, "shares") == "15,408"
+
+
+def test_names_and_possessives():
+    assert E.short_name("MICROSOFT CORP") == "Microsoft"
+    assert E.short_name("Meta Platforms, Inc.") == "Meta Platforms"
+    assert E.short_name("AT&T INC.") == "AT&T"
+    assert E.possessive("Apple") == "Apple's"
+    assert E.possessive("Synopsys") == "Synopsys'"
+    assert E.possessive("Lowe's") == "Lowe's"
+
+
+def test_committed_questions_are_what_the_generator_writes(wh):
+    committed = json.loads(E.QUESTIONS_FILE.read_text())["questions"]
+    assert E.generate_questions(wh) == committed
+
+
+def test_question_set_shape():
+    qs = E.load_all_questions()
+    assert len(qs) == 500
+    assert len({q["id"] for q in qs}) == 500
+    labels = {}
+    for q in qs:
+        labels[q["expect"]] = labels.get(q["expect"], 0) + 1
+        assert q["answerable"] == (q["expect"] in ("figure", "passage"))
+        if q["expect"] == "figure":
+            assert q["value"] and q["ticker"] and q["year"]
+        if q["id"].startswith("g-"):
+            assert q["source"]
+    assert labels == {"figure": 316, "passage": 10, "refuse": 88, "not_found": 86}
+
+
+# -- gate and frozen scores -------------------------------------------------
+def test_gate_flags_a_drop_and_a_smaller_suite():
+    frozen = {"scores": {k: 0.9 for k in E.GATED}, "counts": {"questions": 500, "checks": 100}}
+    same = json.loads(json.dumps(frozen))
+    assert E.gate(same, frozen) == []
+    same["scores"]["refusal_accuracy"] = 0.95       # a rise is fine
+    assert E.gate(same, frozen) == []
+    worse = json.loads(json.dumps(frozen))
+    worse["scores"]["faithfulness"] = 0.89
+    worse["counts"]["checks"] = 99
+    drops = E.gate(worse, frozen)
+    assert len(drops) == 2 and drops[0].startswith("faithfulness fell")
+
+
+def test_frozen_scores_are_produced_by_this_code(wh):
+    r = E.run(wh)
+    frozen = json.loads(E.SCORES_FILE.read_text())
+    assert json.loads(json.dumps(E.frozen_view(r), default=str)) == frozen
+    assert E.gate(r, frozen) == []
+    assert r["questions"]["mode"] == "extractive"

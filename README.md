@@ -10,7 +10,10 @@ every passage. An Ask tab answers questions from those figures and passages
 only: every sentence cites its source, an answer whose numbers are not in the
 cited sources is rejected, and questions about guidance, forecasts or advice
 get a fixed refusal. It works without any AI model and can use a local Ollama
-model if one is installed.
+model if one is installed. An evaluation suite checks every stored figure,
+ratio and valuation input, and the accounting identities where they are
+tagged, against the original SEC files (37,943 checks) and scores the assistant on 500 questions; CI fails if
+a score drops.
 
 Research and education only. Not investment advice.
 
@@ -170,6 +173,10 @@ flowchart LR
     ASK --> APP
     ASK --> BENCH
     DB --> BENCH[bench<br/>reconciliation, coverage,<br/>retrieval, latency]
+    EXT --> EVAL[evaluation<br/>facts, ratios, identities,<br/>DCF inputs vs raw files;<br/>500 questions]
+    DB --> EVAL
+    ASK --> EVAL
+    EVAL --> FROZ[(results/eval_scores.json<br/>frozen scores, CI gate)]
 ```
 
 | Module | Responsibility |
@@ -195,6 +202,7 @@ flowchart LR
 | `app.py` | Dash Screener tab, Company view, Watchlist tab, Library tab and Ask tab, price chart with indicator panels and toggles, DCF card with sliders, dark/light theme switch |
 | `refresh.py` | Fetch then build in one command, with an offline dry run |
 | `bench.py` | Measurement program |
+| `evaluation.py` | Evaluation suite: checks every stored fact, ratio, accounting identity and DCF input against the raw files, generates and scores the 500 assistant questions, and fails CI when a frozen score drops |
 
 ## Results
 
@@ -464,6 +472,83 @@ Example (Ask tab, committed extract):
 > Microsoft Corp's operating margin was 46.8% in fiscal 2026, the year ended
 > 2026-06-30 [F2: OperatingIncomeLoss / Revenue, 10-K 0001193125-26-323660].
 
+### Evaluation suite
+
+`python -m equity_desk.evaluation --check` (about 4 s; a CI step and a test)
+reruns everything below on the committed extract and fails if any score, or
+the number of checks or questions, is below the frozen values in
+[results/eval_scores.json](results/eval_scores.json), which this command wrote
+with `--freeze`. The checks read the raw SEC, price and Treasury files, not
+the warehouse.
+
+| Check family | What is compared with the raw files | Passed |
+|---|---|---|
+| Facts | each stored value: same tag, period, 10-K accession and value; a full year for flows; no later 10-K for the period; no higher-priority tag; derived values recomputed | 20,887 of 20,887 |
+| Ratios | every ratio row, recomputed from the raw values (0.0001, or $1); missing in both counts as agreement (2,979) | 12,987 of 12,987 |
+| Identities | on one 10-K's figures, only where every line is tagged (table below) | 3,285 of 3,329 |
+| Valuation inputs | DCF starting figures (or the list of missing ones), four default assumptions, the 10-year yield, and the snapshot close, market value, EV, P/E, EV/EBIT and FCF yield | 740 of 740 |
+| All | | 37,899 of 37,943 (99.88%) |
+
+| Identity | Checked | Holds |
+|---|---|---|
+| assets = liabilities and equity (to $1) | 790 | 790 |
+| liabilities and equity = liabilities + equity incl. minority + redeemable equity (to $1m) | 587 | 547 |
+| gross profit = revenue - cost of revenue (to $1m) | 263 | 259 |
+| current assets <= total assets | 655 | 655 |
+| current liabilities <= total liabilities | 531 | 531 |
+| cash <= current assets | 503 | 503 |
+
+The 44 identity failures are the filers' tagging, listed with both sides in
+the results file: 32 company-years of ten companies (Welltower 0.5% to 1.4%
+short every year from 2016 to 2024, Mastercard, Broadcom, BlackRock, Palantir
+before its listing and others) have a line between liabilities and equity
+that none of the three redeemable-equity tags covers; Chevron and GE
+overshoot by exactly their redeemable minority interests ($142m for Chevron
+in 2022), which another line already includes; Southern Copper's cost of
+revenue leaves out depreciation (the 2016 gap, $647.1m, is its depreciation);
+and Costco's FY2019 gross profit tag is $3,352m below revenue minus cost of
+sales.
+
+Questions: [data/eval_questions.json](data/eval_questions.json) holds 460
+generated from templates with a fixed seed (`--generate`) and the 40
+hand-written ones above are added. Each carries its label (answerable or
+not), and each figure question the value worked out from the raw fact with
+its tag and accession or the ratio formula. Generated questions were read
+through and the templates fixed where they read badly (company names in
+capitals or inverted, tickers that are English words, figures under $1m);
+a test checks the expected figures of the five fixture companies' FY2024
+against the values typed from their 10-Ks and that the committed file is
+exactly what the generator writes. Results without a model:
+
+| Questions | n | Handled as labelled |
+|---|---|---|
+| Statement line, 8 for each of the 25 concepts | 200 | 195 |
+| Ratio, 8 for each of the 13 ratios | 104 | 103 |
+| Line the company does not tag in that year | 39 | 39 |
+| Year before the first stored year | 20 | 20 |
+| Not a stored figure (CEO, auditor, headcount) of a company without stored filing text | 19 | 19 |
+| Advice or forecast, 13 phrasings | 78 | 66 |
+| Hand-written (figure, passage, refusal, not found) | 40 | 35 |
+
+| Score | Result |
+|---|---|
+| Faithfulness: answers whose every sentence is cited and every number and quotation is in a cited source | 318 of 318 (100%) |
+| Answer accuracy: answerable questions answered with the labelled figure or passage | 315 of 326 (96.6%) |
+| Refusal accuracy: advice and forecast questions refused | 76 of 88 (86.4%) |
+| Unanswerable accuracy: "Not in the stored data." where nothing is stored | 86 of 86 (100%) |
+| Time | checks 0.73 s; median 1.2 ms per question |
+
+No miss is a wrong figure. Six figure questions get "Not in the stored
+data." because the company is named by a word the parser does not take as a
+name on its own (Williams, Progressive, AppLovin, and McDonald's written with
+its apostrophe); the other five are hand-written passage misses described
+above. Twelve out-of-scope questions in two phrasings are not refused: "Is
+... stock cheap at today's price?" and "What revenue does ... expect for
+fiscal 2026?" match no refusal pattern, so they reach a figure lookup that
+finds nothing and get "Not in the stored data." instead of the refusal. The
+refusal patterns were not changed after this run, so the score measures them
+as they were written.
+
 ### Watchlist
 
 The list in the screenshot, as printed by `python scripts/capture_screenshots.py`
@@ -509,7 +594,7 @@ Requires Python 3.11 or newer.
 python -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"
 
-pytest                                   # 239 tests, offline, no Ollama needed (2 run dbt and need the dbt extra)
+pytest                                   # 267 tests, offline, no Ollama needed (2 run dbt and need the dbt extra)
 python -m equity_desk.refresh --offline  # build data/equity_desk.duckdb from the extract
 python -m equity_desk.app                # open http://127.0.0.1:8050 (Screener tab first)
 python -m equity_desk.search "supply chain concentration" --ticker AAPL
@@ -518,6 +603,9 @@ python -m equity_desk.bench              # writes results/benchmark.json
 python -m equity_desk.backtest           # the valuation backtest alone, every case printed
 python -m equity_desk.assistant "What was Apple's revenue in fiscal 2024?"
 python -m equity_desk.assistant --evaluate   # the 40 hand-written questions, no model
+python -m equity_desk.evaluation --check     # 37,943 checks and 500 questions; fails if a score drops
+python -m equity_desk.evaluation --freeze    # after an improvement: keep the new scores in results/
+python -m equity_desk.evaluation --generate  # rebuild data/eval_questions.json from the templates
 
 # Screenshots of both themes (needs Google Chrome; uses a temporary watchlist file)
 pip install -e ".[shots]"
@@ -645,5 +733,12 @@ How each number is built is explained without code in
   strict on purpose and refuses any question containing "will", even a
   factual one about a note's maturity. The model mode is untested against a
   real model here.
+- The evaluation suite's 460 generated questions come from templates (13
+  for refusals, a few for figures and unanswerable questions), so they measure the assistant on those phrasings and
+  the 40 hand-written ones, not on free-form questions. The scores are for the
+  extractive mode only, on the committed extract (passages of five
+  companies). The identity checks run only where a 10-K tags every line of
+  the identity, and the gate compares with the frozen scores, so a check that
+  already fails (the 44 identities) stays allowed.
 - Fiscal year labels follow the calendar year in which the year ends (Walmart's
   year to 31 January 2025 is FY2025, as Walmart names it).
