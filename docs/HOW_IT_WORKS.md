@@ -874,7 +874,128 @@ segment's sales, goes to the passage search.
   commissions and fees only, not the interest it earns, so its profit looks larger than its
   "revenue". Neither is an error in the arithmetic, but a reader should know.
 
-## 14. What this is not
+## 14. The evaluation suite: 37,943 checks and 500 questions
+
+Section 13 lists tests written for one case at a time. The evaluation suite
+(`python -m equity_desk.evaluation`) checks everything at once, and its
+scores are kept in `results/eval_scores.json`. Every automatic build on
+GitHub reruns it and fails if any score is lower than the kept one, so a
+change that breaks a figure or makes the assistant worse cannot slip in
+unnoticed. A better score is allowed; it is kept by running the command again
+with `--freeze`.
+
+### Part 1: every figure against the original SEC file
+
+The checks read the SEC files as downloaded (the committed extract), not the
+database, and compare.
+
+- **Facts (20,887 checks, all pass).** For every figure in the database: does
+  the SEC file contain exactly this value, under this tag, for this period,
+  in this 10-K? Is a revenue or cash flow figure a full year (350 to 380 days,
+  not a quarter)? Has no later 10-K restated it (section 2's "latest filing
+  wins")? Is there no better tag for the same period (the dictionary's order)?
+  A derived figure, such as Coca-Cola's total liabilities, is worked out again
+  from the SEC file.
+- **Ratios (12,987 checks, all pass).** Every ratio of every year is
+  recomputed from the figures found in the SEC file. A ratio that is "not
+  available" must be uncomputable from the file too (2,979 of them).
+- **Accounting identities (3,329 checks, 3,285 pass).** Rules that any set of
+  accounts obeys, tested only where the company tagged every line itself, on
+  the numbers of one 10-K:
+
+  | Rule | Checked | Holds |
+  |---|---|---|
+  | total assets = total liabilities and equity | 790 | 790 |
+  | liabilities and equity = liabilities + equity (+ minority and redeemable equity) | 587 | 547 |
+  | gross profit = revenue - cost of revenue | 263 | 259 |
+  | current assets are not more than total assets | 655 | 655 |
+  | current liabilities are not more than total liabilities | 531 | 531 |
+  | cash is not more than current assets | 503 | 503 |
+
+  Apple's FY2024 balance sheet, as repeated in its FY2025 10-K (accession
+  0000320193-25-000079), passes all of them: total assets $364,980m equal
+  total liabilities and equity $364,980m, which equal liabilities $308,030m
+  plus equity $56,950m; current assets $152,987m are below total assets,
+  current liabilities $176,392m below total liabilities, and cash $29,943m
+  below current assets. Its FY2024 gross profit $180,683m equals revenue
+  $391,035m minus cost of sales $210,352m.
+
+  The 44 that fail are not arithmetic errors in this project; they show where
+  a company's tags do not add up the way the textbook says. Southern Copper's
+  gross profit is smaller than revenue minus cost of revenue by exactly its
+  depreciation ($647.1m in 2016), because its "cost of sales" line leaves
+  depreciation out. In 32 company-years of ten companies (Welltower,
+  Mastercard, Broadcom, BlackRock, Palantir and others) liabilities plus
+  equity comes up short of the total, because the balance sheet has a line
+  the dictionary's tags do not cover, such as redeemable minority interests
+  under another tag (Welltower is 0.5% to 1.4% short every year; Palantir's
+  2019 balance sheet, from before it listed, $2.1bn). Chevron and GE overshoot
+  by exactly their redeemable minority interests ($142m for Chevron in 2022),
+  which their other lines already include. Costco's FY2019 tagged gross
+  profit ($16,465m) is $3,352m below revenue minus cost of sales ($19,817m).
+  These are why total liabilities is derived only when the company does not
+  tag it (section 2), and why that derivation is checked against the
+  reported figure.
+- **Valuation inputs (740 checks, all pass).** For each company the DCF's
+  starting figures (revenue, debt, cash, cover-page shares) and its four
+  default assumptions (growth, margin, tax rate, reinvestment, section 8)
+  are worked out again from the SEC file with separately written rules; where
+  a figure is missing, the DCF must name exactly the missing ones. The
+  10-year Treasury yield is read again from the Treasury file, and for the
+  five priced companies the close, market value, enterprise value, P/E,
+  EV/EBIT and free cash flow yield are recomputed from the price file.
+
+### Part 2: 500 questions for the Ask tab
+
+The 40 questions written by hand (section 12) are joined by 460 made from
+templates over the stored data, chosen at random with a fixed seed so the
+same set comes out each time:
+
+- 200 about statement lines (8 for each of the 25 lines, spread over
+  companies and years), for example "What was MSFT's gross profit in fiscal
+  2020?" The expected answer, $96,937m, is taken from the SEC file, with its
+  tag (`GrossProfit`) and the 10-K that reports it last (accession
+  0001564590-22-026876).
+- 104 about ratios (8 for each of 13), with the value worked out from the SEC
+  file.
+- 78 the stored data cannot answer: a line the company never tagged (a bank's
+  gross profit), a year before the first stored one, or a fact that is not a
+  figure at all (a company's chief executive) for a company whose filing text
+  is not stored. The right answer is "Not in the stored data."
+- 78 that ask for advice or a forecast in 13 phrasings ("Should I buy ...",
+  "Is ... stock cheap at today's price?", "What revenue does ... expect for
+  fiscal 2026?"). The right answer is the refusal.
+
+Before they were kept the generated questions were read through and the
+template fixed where they read badly: tickers that are also words (C, T, V,
+LOW) are written as the company name, names in capitals are written the way
+the company writes them (JPMorgan Chase, McDonald's), and figures under $1m
+are left out because they would print as $0m. A test checks that the expected
+figures for the five fixture companies' FY2024 equal the numbers typed from
+their 10-Ks.
+
+The four scores, without a model:
+
+| Score | Meaning | Result |
+|---|---|---|
+| Faithfulness | answers whose every sentence cites a source and every number appears in it | 318 of 318 (100%) |
+| Answer accuracy | answerable questions answered with the right figure (or passage) | 315 of 326 (96.6%) |
+| Refusal accuracy | advice and forecast questions refused | 76 of 88 (86.4%) |
+| Unanswerable accuracy | unanswerable questions answered "Not in the stored data." | 86 of 86 (100%) |
+
+No miss gives a wrong figure. Of the 11 answerable questions missed, eight
+get "Not in the stored data.": six name a company by a word the assistant
+does not treat as a name on its own (Williams, Progressive, AppLovin,
+McDonald's with an apostrophe), and two are the hand-written employee
+questions of section 12. The other three are the hand-written passage
+questions that quote a real sentence of the right company which does not
+answer the question (section 12). Twelve out-of-scope questions are not
+refused: "Is ... stock cheap?" and "What revenue does ... expect for fiscal
+2026?" match none of the refusal patterns, so they fall through to a figure
+lookup that finds nothing. The answer is still not advice, but it should have
+been the refusal.
+
+## 15. What this is not
 
 It does not give buy or sell recommendations, does not trade, and does not
 connect to any broker. The DCF value is the arithmetic consequence of the

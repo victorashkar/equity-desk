@@ -63,6 +63,16 @@ step adds trading, broker connections or investment advice.
   questions without a model: 12 of 12 figures, 5 of 10 passage questions,
   10 of 10 refusals and 8 of 8 unanswerable questions handled as labelled.
   The model path is tested with a stand-in; no real model was measured.
+- Step 10 below: `evaluation.py` checks every stored fact (20,887), ratio
+  (12,987), accounting identity where tagged (3,329) and DCF input (740)
+  against the raw SEC, price and Treasury files, 37,899 of 37,943 passing
+  (the 44 failures are filers' tagging, listed), and scores the assistant
+  without a model on 500 questions (460 generated from templates, 40
+  hand-written): faithfulness 100%, answer accuracy 96.6%, refusal accuracy
+  86.4%, unanswerable accuracy 100%. The scores are frozen in
+  results/eval_scores.json and CI fails if one drops. The plan said about
+  10,000 checks; checking every ratio alone gives 12,987, so the count is
+  higher.
 
 ## Planned, in order
 
@@ -93,7 +103,7 @@ step adds trading, broker connections or investment advice.
 9. (done) **Add the cited research assistant with Ollama and an extractive fallback**  
    What: an Ask panel that retrieves facts and passages, then either prompts a local Ollama model (if installed) restricted to those items or answers extractively without a model. Every sentence must carry a citation id (fact: tag + accession; passage: accession + section), a post-check rejects any number not present in the retrieved sources, and out-of-scope questions (guidance, predictions, advice) return a fixed refusal. Why: an AI assistant that answers only from verifiable sources is a core feature. Done when: citation and refusal tests pass in CI without Ollama, and the README documents how to enable a local model.
 
-10. **Build the evaluation suite: about 500 test questions and about 10,000 automated financial checks**  
+10. (done) **Build the evaluation suite: about 500 test questions and about 10,000 automated financial checks**  
    What: a generated-and-reviewed question set (about 500, each with the expected figure, source and answerable/unanswerable label, built from templates over the real extract plus hand-written ones) and about 10,000 automated checks (every ratio, statement identity such as assets = liabilities + equity where tagged, and valuation input against the raw facts). Scores (faithfulness, refusal accuracy, check pass rate) are frozen in results/ and CI fails if they drop. Why: reliability must be measured. Done when: the suite runs offline in CI in the extractive mode, the frozen scores are produced by this code, and README reports them with the command.
 
 11. **Add peer similarity and the company knowledge graph**  
