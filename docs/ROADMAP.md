@@ -41,6 +41,11 @@ step adds trading, broker connections or investment advice.
   the median absolute gap is 42.2% and the market-implied terminal growth is
   inside the sensitivity grid in 6 (30%). The Treasury curve is now stored
   from 2019.
+- Step 7 below: named watchlists mixing stocks, ETFs and crypto in a local
+  SQLite file, with last close, 1-day, 1-month and 1-year change (checked by
+  hand against the stored closes) and a one-year sparkline, and a dark/light
+  switch that sets Bootstrap and Plotly together and is remembered by the
+  browser; screenshots of both themes are under docs/.
 
 ## Planned, in order
 
@@ -62,7 +67,7 @@ step adds trading, broker connections or investment advice.
 6. (done) **Backtest the valuation engine on historical filings and later prices**  
    What: for each company and past fiscal year with a price two years later, run the DCF with only data available at the filing date and compare with the later price; compute the market-implied growth and whether it falls inside the sensitivity grid. Why: the design asks for measured valuation quality, not claims. Done when: the benchmark reports the median absolute gap and the share of cases inside the grid on the real data, with sample size, and README results are updated with the command.
 
-7. **Add watchlists across stocks, ETFs and crypto, and a dark/light theme switch**  
+7. (done) **Add watchlists across stocks, ETFs and crypto, and a dark/light theme switch**  
    What: named watchlists stored locally (DuckDB or SQLite) mixing stocks, ETFs and crypto, with last close, 1-day, 1-month and 1-year change and a sparkline; and a theme toggle that switches both Bootstrap and Plotly templates and is remembered. Why: watchlists and a polished dark/light UI are requested features. Done when: watchlist add/remove/rename is tested, returns are checked against hand calculations from the stored prices, and screenshots exist for both themes.
 
 8. **Build the searchable filing document library with passage retrieval**  
