@@ -499,8 +499,15 @@ def measure(con, extract_dir: Path = config.EXTRACT_DIR, rounds: int = 200) -> d
     symbol and on `rounds` historical cases spread evenly through the history,
     the small-sample warnings on the current cases, and a walk-forward check."""
     ix = build_indexes(con, extract_dir)
+    sk = ix.skipped_valuation
+    no_price = [x for x in sk if x["reason"].startswith("no stored close")]
     out: dict = {"build_ms": round(ix.build_ms, 1),
-                 "valuation_skipped": len(ix.skipped_valuation)}
+                 "valuation_skipped": {
+                     "count": len(sk),
+                     "before_stored_prices": len(no_price),
+                     "latest_filed_without_price": max((x["filed"] for x in no_price), default=None),
+                     "other": [f"{x['ticker']} FY{x['fiscal_year']}: {x['reason']}"
+                               for x in sk if x not in no_price]}}
     for kind in ("price", "valuation"):
         index = ix[kind]
         cur = {}
@@ -555,9 +562,12 @@ def report(m: dict) -> str:
                              f"(base {_pct(st['base_mean'])}, {bwr})"
                              + (" [small sample]" if st["warning"] else ""))
             lines.append(f"    {c['case']}: " + "; ".join(parts))
-    if m["valuation_skipped"]:
-        lines.append(f"  company-years without a valuation case (no stored close on the filing date "
-                     f"and similar): {m['valuation_skipped']}")
+    sk = m["valuation_skipped"]
+    if sk["count"]:
+        lines.append(f"  company-years without a valuation case: {sk['count']}, of which "
+                     f"{sk['before_stored_prices']} have no stored close in the week before the 10-K "
+                     f"was filed (latest such filing {sk['latest_filed_without_price']})"
+                     + (f"; others: {'; '.join(sk['other'])}" if sk["other"] else ""))
     w = m["price"]["walk_forward_3m"]
     if w.get("queries"):
         lines.append(
