@@ -166,3 +166,14 @@ def test_dcf_panel_explains_why_it_cannot_run(wh):
     assert "lacks shares outstanding" in googl
     jpm = _text(dcf_panel(val.company_inputs(wh, "JPM"), {}, wh))
     assert "does not suit it" in jpm
+
+
+def test_peers_card_lists_peers_with_reasons(wh):
+    from equity_desk import peers as pr
+    from equity_desk.app import peers_card
+    model = pr.load(wh)
+    card = str(peers_card(model, "MSFT"))
+    first = model.peers["MSFT"][0]
+    assert first.ticker in card and "cosine similarity" in card
+    # Goldman Sachs reports too few of the ratios to be compared; the card says why
+    assert "No peers" in str(peers_card(model, "GS"))

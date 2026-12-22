@@ -34,6 +34,11 @@
    data/assistant_questions.json answered without a model: how many figure,
    passage, refusal and not-found questions were handled as labelled, how many
    answers pass the source check, and the time per question.
+9. Peer similarity (peers.py): the share of each company's top-5 peers by
+   cosine similarity of standardised ratios that share its 2-digit SIC code,
+   against the share random peers would give, a label-shuffle p-value, the
+   ceiling, a breakdown by SIC division, and the size and build time of the
+   company knowledge graph.
 
 The SEC download figures (requests, time, peak requests per second) are read
 from data/extract/fetch_stats.json, written by the fetch that made the extract.
@@ -52,6 +57,7 @@ from pathlib import Path
 
 from . import assistant as asst
 from . import backtest, config, queries
+from . import peers as pr
 from . import library as lib
 from . import search as srch
 from . import screener as scr
@@ -336,6 +342,7 @@ def run(extract_dir: Path = config.EXTRACT_DIR) -> dict:
         "valuation_backtest": backtest.run(con, extract_dir),
         "library": library_summary(con, extract_dir),
         "assistant": asst.measure(con),
+        "peers": pr.measure(con),
     }
     stats = extract_dir / "fetch_stats.json"
     if stats.exists():
@@ -400,6 +407,7 @@ def report(r: dict) -> str:
     lines.append(backtest.report(r["valuation_backtest"]))
     lines.append(library_report(r["library"]))
     lines.append(asst.report(r["assistant"]))
+    lines.append(pr.report(r["peers"]))
     return "\n".join(lines)
 
 

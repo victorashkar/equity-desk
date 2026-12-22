@@ -239,3 +239,29 @@ def test_peer_table(model):
     assert [r["rank"] for r in rows] == [1, 2, 3, 4, 5]
     assert [r["similarity"] for r in rows] == sorted((r["similarity"] for r in rows), reverse=True)
     assert all(r["reason"] and r["top_ratios"] for r in rows)
+
+
+def test_random_baseline_and_ceiling_by_hand():
+    # Every toy company can be compared with the other four. Same major group:
+    # HIGH-HIGH2 (73) and TWIN1-TWIN2 (20); LOW (53) is alone.
+    # Random peers: HIGH, HIGH2, TWIN1, TWIN2 each expect 2 slots x 1/4 = 0.5, LOW 0,
+    # so 2.0 of 10 slots (20%). Ceiling: 1 + 1 + 0 + 1 + 1 = 4 slots.
+    m = _toy_model(k=2)
+    a = pr.agreement(m)
+    assert a["slots"] == 10
+    assert a["expected"] == pytest.approx(2.0)
+    assert a["ceiling"] == 4
+    assert a["hits"] == 4                      # each pair names its partner first
+
+
+def test_measure_on_the_real_universe(wh):
+    m = pr.measure(wh, permutations=50)
+    assert m["companies"] == 100 and m["k"] == 5
+    assert m["peer_slots"] >= 5 * m["companies_with_k_peers"]
+    assert 0 < m["random_baseline_share"] < m["same_sic2_share"] <= m["ceiling_share"] <= 1
+    assert m["same_sic4"] <= m["same_sic2"]
+    assert sum(v["slots"] for v in m["per_division"].values()) == m["peer_slots"]
+    assert m["graph"]["nodes"]["company"] == 100
+    assert m["graph"]["edges"]["in_industry"] == 100
+    # the shuffle uses a fixed seed, so it is repeatable
+    assert pr.measure(wh, permutations=50)["label_shuffle"] == m["label_shuffle"]
