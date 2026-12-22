@@ -30,6 +30,10 @@
    date, against the close two years later: median absolute gap, the share of
    cases whose market-implied terminal growth lies inside the sensitivity
    grid, and the sample size with every skipped case and its reason.
+8. Assistant (assistant.py): the 40 hand-written questions in
+   data/assistant_questions.json answered without a model: how many figure,
+   passage, refusal and not-found questions were handled as labelled, how many
+   answers pass the source check, and the time per question.
 
 The SEC download figures (requests, time, peak requests per second) are read
 from data/extract/fetch_stats.json, written by the fetch that made the extract.
@@ -46,6 +50,7 @@ import time
 from datetime import date
 from pathlib import Path
 
+from . import assistant as asst
 from . import backtest, config, queries
 from . import library as lib
 from . import search as srch
@@ -330,6 +335,7 @@ def run(extract_dir: Path = config.EXTRACT_DIR) -> dict:
         "dcf": dcf_summary(con),
         "valuation_backtest": backtest.run(con, extract_dir),
         "library": library_summary(con, extract_dir),
+        "assistant": asst.measure(con),
     }
     stats = extract_dir / "fetch_stats.json"
     if stats.exists():
@@ -393,6 +399,7 @@ def report(r: dict) -> str:
                      f"on {v['close_date']} ({v['gap']:+.1%}), terminal value {v['terminal_share']:.0%} of EV")
     lines.append(backtest.report(r["valuation_backtest"]))
     lines.append(library_report(r["library"]))
+    lines.append(asst.report(r["assistant"]))
     return "\n".join(lines)
 
 

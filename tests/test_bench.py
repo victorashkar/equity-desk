@@ -56,3 +56,12 @@ def test_dcf_summary_runs_every_company(wh):
     # J&J has no operating income line, so its DCF needs the user's margin.
     assert "JNJ" not in d["priced"] and "AAPL" in d["priced"]
     assert d["missing"]["operating_margin"] >= 1 and d["slider_recompute"]["n"] == 5
+
+
+def test_benchmark_reports_the_assistant_section(wh):
+    from equity_desk import assistant as asst
+    r = asst.measure(wh)
+    assert r["mode"] == "extractive" and r["questions"] == 40
+    text = asst.report(r)
+    assert "refuse: 10 of 10 handled as labelled" in text
+    assert f"answers passing the source check: {r['answered']} of {r['answered']}" in text
