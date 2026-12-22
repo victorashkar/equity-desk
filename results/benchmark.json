@@ -1,0 +1,79 @@
+{
+  "extract_retrieved": "2026-12-22",
+  "companies": 5,
+  "rows": {
+    "fundamentals": 2177,
+    "xbrl_facts": 6426,
+    "price_rows": 10776,
+    "ratio_rows": 1248
+  },
+  "ratio_reconciliation": {
+    "checked": 1248,
+    "matched": 1248,
+    "both_missing": 104,
+    "match_rate": 1.0,
+    "mismatches": []
+  },
+  "concept_coverage": {
+    "overall": 0.92,
+    "per_company": {
+      "AAPL": {
+        "fiscal_year": 2026,
+        "found": 24,
+        "of": 25,
+        "missing": [
+          "interest_expense"
+        ]
+      },
+      "JNJ": {
+        "fiscal_year": 2025,
+        "found": 23,
+        "of": 25,
+        "missing": [
+          "operating_income",
+          "dividends_paid"
+        ]
+      },
+      "KO": {
+        "fiscal_year": 2025,
+        "found": 23,
+        "of": 25,
+        "missing": [
+          "rnd",
+          "total_liabilities"
+        ]
+      },
+      "MSFT": {
+        "fiscal_year": 2026,
+        "found": 23,
+        "of": 25,
+        "missing": [
+          "sga",
+          "depreciation"
+        ]
+      },
+      "WMT": {
+        "fiscal_year": 2026,
+        "found": 22,
+        "of": 25,
+        "missing": [
+          "gross_profit",
+          "rnd",
+          "total_liabilities"
+        ]
+      }
+    }
+  },
+  "speed": {
+    "warehouse_build": {
+      "p50_ms": 241.76,
+      "p95_ms": 249.15,
+      "n": 5
+    },
+    "company_view_queries": {
+      "p50_ms": 6.11,
+      "p95_ms": 7.01,
+      "n": 40
+    }
+  }
+}
