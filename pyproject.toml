@@ -22,6 +22,8 @@ dependencies = [
 dev = ["pytest>=8.0"]
 # dbt build with the schema tests (src/equity_desk/dbt); the app does not need it.
 dbt = ["dbt-duckdb>=1.9"]
+# scripts/capture_screenshots.py drives Google Chrome over its DevTools protocol.
+shots = ["websocket-client>=1.7"]
 
 [tool.setuptools.packages.find]
 where = ["src"]

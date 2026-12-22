@@ -8,7 +8,12 @@ estimated.
 
 Research and education only. Not investment advice.
 
-![Company view, dark mode, Apple Inc. from the 2026-12-22 extract](docs/company-view-dark.png)
+![Watchlist tab, dark theme: stocks, ETFs and crypto pairs with last close, 1-day, 1-month and 1-year change and a one-year sparkline, from the 2026-12-22 extract](docs/watchlist-dark.png)
+
+The same list in the light theme is in [docs/watchlist-light.png](docs/watchlist-light.png);
+the Company view for Apple in both themes is in
+[docs/company-view-dark.png](docs/company-view-dark.png) and
+[docs/company-view-light.png](docs/company-view-light.png).
 
 ## Problem
 
@@ -90,6 +95,16 @@ tag, ratio formula, and the screen that shows it.
    is the terminal growth at which the DCF equals that later price (a closed
    form, since only the terminal value depends on it); a case is inside the
    grid when it lies within the grid's terminal growth columns.
+9. **Watch** (`watchlist.py`, Watchlist tab): named lists mixing stocks, ETFs
+   and crypto pairs, stored in a local SQLite file (`data/watchlists.sqlite`,
+   apart from the warehouse, which is rebuilt from the extract and opened
+   read-only). Each entry shows its last stored close, the 1-day change
+   (against the previous stored close), the 1-month and 1-year change (against
+   the last close on or before the same date one calendar month or year
+   earlier, so a weekend falls back to the Friday) and a one-year sparkline.
+   A switch in the top bar turns the whole app light or dark: it sets
+   Bootstrap's colour mode in the browser and the Plotly template of every
+   chart, and the browser keeps the choice in local storage.
 
 ## Architecture
 
@@ -111,7 +126,8 @@ flowchart LR
     PR --> DB
     DB --> SQL[dbt models: stg_* views,<br/>fundamentals_wide, ratios,<br/>valuation_snapshot, freshness<br/>+ schema tests]
     SQL --> DB
-    DB --> APP[Dash app<br/>Screener, Company view,<br/>chart indicators, DCF card]
+    DB --> APP[Dash app<br/>Screener, Company view,<br/>chart indicators, DCF card,<br/>Watchlist, theme switch]
+    WL[(data/watchlists.sqlite<br/>named lists)] <--> APP
     DB --> VAL[valuation<br/>DCF, sensitivity grid,<br/>peer multiples]
     VAL --> APP
     VAL --> BT[backtest<br/>DCF as of each filing date<br/>vs price two years later]
@@ -136,7 +152,8 @@ flowchart LR
 | `screener.py` | Latest-year metrics for every company, range filters that keep missing values unless asked, sorting with missing values last |
 | `valuation.py` | DCF with filing-derived default assumptions, discount rate by terminal growth grid, peer-multiples cross-check |
 | `backtest.py` | DCF on past 10-Ks with only the facts, yield and share count public on the filing date, against the price two years later |
-| `app.py` | Dash Screener tab and Company view, price chart with indicator panels and toggles, DCF card with sliders |
+| `watchlist.py` | Named watchlists in SQLite (create, rename, delete, add, remove) and 1-day, 1-month and 1-year changes from the stored closes |
+| `app.py` | Dash Screener tab, Company view and Watchlist tab, price chart with indicator panels and toggles, DCF card with sliders, dark/light theme switch |
 | `refresh.py` | Fetch then build in one command, with an offline dry run |
 | `bench.py` | Measurement program |
 
@@ -305,6 +322,34 @@ on made-up facts with a restatement, and Apple's FY2022 case against the 10-K
 (filed 28 October 2022, 15,908,118,000 shares, 10-year yield 4.02%, close
 $233.40 on 28 October 2024).
 
+### Watchlist
+
+The list in the screenshot, as printed by `python scripts/capture_screenshots.py`
+(which builds it through the app's own buttons in headless Chrome; closes of
+21 December 2026):
+
+| Symbol | Class | Last close | 1 day | 1 month | 1 year |
+|---|---|---|---|---|---|
+| AAPL | Stock | $342.01 | +1.26% | -0.16% | +24.97% |
+| MSFT | Stock | $458.76 | +1.46% | -5.32% | -5.59% |
+| KO | Stock | $92.78 | -0.64% | -4.34% | +32.43% |
+| SPY | ETF | $731.48 | +0.56% | +6.04% | +7.48% |
+| QQQ | ETF | $677.99 | +0.01% | +11.43% | +9.88% |
+| BTCUSDT | Crypto | 45,047.52 USDT | -3.00% | -25.19% | -49.19% |
+| ETHUSDT | Crypto | 1,487.46 USDT | -3.51% | -11.76% | -50.45% |
+
+`tests/test_watchlist.py` works out the Apple, SPY and Bitcoin rows by hand
+from the CSV closes (for Apple: 342.01 / 337.76 - 1 = +1.26% against Friday 18
+December; 21 November 2026 was a Saturday, so the month compares with Friday
+20 November, 342.56) and tests create, rename, delete, add and remove on a
+fresh file, including a taken name typed in other capitals, a duplicate
+entry and a symbol without prices. `tests/test_app_watchlist_theme.py` checks
+that the switch is stored in the browser (`persistence_type="local"`), that it
+swaps the Plotly template of the price chart and sparklines, and that the
+table shows the hand-checked values. The screenshot script also clicks
+through rename, remove and delete, switches to the light theme and reloads
+the page to confirm the theme is remembered.
+
 Screens on the committed extract, from the same benchmark run (missing values
 kept / dropped):
 
@@ -322,11 +367,15 @@ Requires Python 3.11 or newer.
 python -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"
 
-pytest                                   # 127 tests, offline (2 run dbt and need the dbt extra)
+pytest                                   # 157 tests, offline (2 run dbt and need the dbt extra)
 python -m equity_desk.refresh --offline  # build data/equity_desk.duckdb from the extract
 python -m equity_desk.app                # open http://127.0.0.1:8050 (Screener tab first)
 python -m equity_desk.bench              # writes results/benchmark.json
 python -m equity_desk.backtest           # the valuation backtest alone, every case printed
+
+# Screenshots of both themes (needs Google Chrome; uses a temporary watchlist file)
+pip install -e ".[shots]"
+python scripts/capture_screenshots.py
 
 # dbt: models plus schema tests on the warehouse file (exits non-zero on a failed test)
 pip install -e ".[dbt]"
@@ -401,8 +450,13 @@ How each number is built is explained without code in
 - Yahoo's chart endpoint is unofficial and for personal use; Binance data is
   under Binance's terms. Neither is a licensed market data feed.
 - Indicators use closing prices adjusted for splits but not for dividends, so
-  a large dividend shows as a small price drop. The screenshot above predates
-  the indicator panels. Indicators describe past prices; they are not signals
+  a large dividend shows as a small price drop. Indicators describe past prices; they are not signals
   and the app does not treat them as such.
+- Watchlist changes are price changes on split-adjusted closes and leave out
+  dividends, so they understate the total return of a dividend payer. They
+  can only use the nine stored price series (five stocks, two ETFs, two
+  crypto pairs), and the crypto day ends at 00:00 UTC while the stock day ends
+  at the US close. Watchlists are kept per computer in one SQLite file, with
+  no accounts, and the theme per browser.
 - Fiscal year labels follow the calendar year in which the year ends (Walmart's
   year to 31 January 2025 is FY2025, as Walmart names it).

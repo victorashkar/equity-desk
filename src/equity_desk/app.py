@@ -1,6 +1,8 @@
 """Dash app: the Screener tab (range filters over the latest fiscal year of every
-company) and the Company view (statements, ratios, valuation snapshot, chart with
-indicators, and a DCF with assumption sliders, sensitivity grid and peer check).
+company), the Company view (statements, ratios, valuation snapshot, chart with
+indicators, and a DCF with assumption sliders, sensitivity grid and peer check),
+the Watchlist tab (named lists of stocks, ETFs and crypto with their changes and
+a sparkline) and a dark/light theme switch the browser remembers.
 
 Run:  python -m equity_desk.app   then open http://127.0.0.1:8050
 """
@@ -15,12 +17,15 @@ import dash_bootstrap_components as dbc
 import duckdb
 import plotly.graph_objects as go
 from plotly.subplots import make_subplots
-from dash import ALL, Dash, Input, Output, dash_table, dcc, html, no_update
+from dash import (ALL, Dash, Input, Output, State, clientside_callback, ctx, dash_table, dcc,
+                  html, no_update)
+from dash.exceptions import PreventUpdate
 
 from . import config, queries
 from . import screener as scr
 from . import indicators as ind
 from . import valuation as val
+from . import watchlist as wl
 from .queries import fmt
 
 NOTICE = ("Research and education only. Not investment advice. Figures come from SEC filings "
@@ -316,14 +321,17 @@ def screener_table() -> dash_table.DataTable:
     always goes last."""
     missing_style = [{"if": {"filter_query": f'{{{m.key}}} = "{queries.NOT_AVAILABLE}"',
                              "column_id": m.key},
-                      "fontStyle": "italic", "color": "#8b9bab"} for m in scr.METRICS]
+                      "fontStyle": "italic", "color": "var(--bs-secondary-color)"}
+                     for m in scr.METRICS]
     return dash_table.DataTable(
         id="scr-table", columns=SCREENER_COLUMNS, data=[], sort_action="custom", sort_mode="single",
         sort_by=[], page_size=25, markdown_options={"link_target": "_self"},
         style_table={"overflowX": "auto"},
-        style_header={"backgroundColor": "#131a21", "color": "#d6dde6", "fontWeight": "600",
-                      "whiteSpace": "normal", "height": "auto"},
-        style_cell={"backgroundColor": "#151d25", "color": "#d6dde6", "border": "1px solid #243140",
+        # Bootstrap's colour-mode variables, so the table follows the theme switch.
+        style_header={"backgroundColor": "var(--bs-tertiary-bg)", "color": "var(--bs-body-color)",
+                      "fontWeight": "600", "whiteSpace": "normal", "height": "auto"},
+        style_cell={"backgroundColor": "var(--bs-body-bg)", "color": "var(--bs-body-color)",
+                    "border": "1px solid var(--bs-border-color)",
                     "fontSize": "0.8rem", "padding": "0.2rem 0.4rem", "textAlign": "right",
                     "fontVariantNumeric": "tabular-nums"},
         style_cell_conditional=[{"if": {"column_id": c}, "textAlign": "left"}
@@ -356,6 +364,162 @@ def screener_result(con, mins: list, maxs: list, exclude: list | None,
     return scr.display_rows(rows), summary + ". Click a ticker for its Company view."
 
 
+# ---------------------------------------------------------------- theme
+
+# One switch sets both halves of the look: Bootstrap's colour mode (the
+# data-bs-theme attribute on <html>, set in the browser by a clientside
+# callback) and the Plotly template of every figure (set on the server).
+THEMES = {
+    "dark": {"bootstrap": "dark", "plotly": "plotly_dark", "navbar": ("dark", True)},
+    "light": {"bootstrap": "light", "plotly": "plotly_white", "navbar": ("light", False)},
+}
+DEFAULT_THEME = "dark"
+
+
+def theme_name(light: bool | None) -> str:
+    return "light" if light else "dark"
+
+
+def theme_switch() -> dbc.Switch:
+    # persistence_type="local" keeps the choice in the browser's localStorage,
+    # so the app opens in the theme the user picked last time.
+    return dbc.Switch(id="theme-light", label="Light theme", value=DEFAULT_THEME == "light",
+                      persistence=True, persistence_type="local",
+                      className="mb-0 small text-nowrap", labelClassName="text-body-secondary")
+
+
+# ---------------------------------------------------------------- watchlists
+
+SPARK_UP, SPARK_DOWN = "#26a69a", "#ef5350"   # the candlestick colours of the main chart
+
+
+def _signed_pct(x: float) -> str:
+    return f"{x * 100:+.2f}%"
+
+
+def _close_text(close: float, asset_class: str) -> str:
+    # Crypto pairs are quoted in USDT (a dollar stablecoin), stocks and ETFs in dollars.
+    return f"{close:,.2f} USDT" if asset_class == "crypto" else f"${close:,.2f}"
+
+
+def sparkline(q: wl.Quote, theme: str = DEFAULT_THEME) -> go.Figure:
+    """One year of closes as a small line, green when the year is up and red
+    when it is down (the signed 1-year change next to it says the same in text)."""
+    ch = q.changes["1y"]
+    first = ch.base_close if ch else q.spark_closes[0]
+    colour = SPARK_UP if q.last_close >= first else SPARK_DOWN
+    fig = go.Figure(go.Scatter(
+        x=q.spark_dates, y=q.spark_closes, mode="lines", line=dict(color=colour, width=1.5),
+        hovertemplate="%{x|%Y-%m-%d}: %{y:,.2f}<extra></extra>", name=q.symbol))
+    fig.update_layout(template=THEMES[theme]["plotly"], height=36, width=150,
+                      margin=dict(l=0, r=0, t=2, b=2), showlegend=False,
+                      paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
+                      xaxis=dict(visible=False), yaxis=dict(visible=False))
+    return fig
+
+
+def _change_cell(ch: wl.Change | None, asset_class: str) -> html.Td:
+    if ch is None:
+        return html.Td(queries.NOT_AVAILABLE, className="text-end text-muted fst-italic",
+                       title="The stored history does not reach back this far.")
+    tone = "text-success" if ch.pct > 0 else "text-danger" if ch.pct < 0 else ""
+    return html.Td(_signed_pct(ch.pct), className=f"text-end {tone}",
+                   title=f"Against the close of {_close_text(ch.base_close, asset_class)} "
+                         f"on {ch.base_date}")
+
+
+WATCHLIST_HEADERS = ["Symbol", "Class", "Last close", "1 day", "1 month", "1 year",
+                     "Last 12 months", ""]
+
+
+def watchlist_table(con, store: wl.WatchlistStore, name: str | None,
+                    theme: str = DEFAULT_THEME, company_names: dict | None = None):
+    """The entries of one list with last close, changes and sparkline."""
+    if not name:
+        return html.P("No watchlist yet. Type a name and press Create.", className="text-muted")
+    symbols = store.symbols(name)
+    if not symbols:
+        return html.P(f"{name} is empty. Pick a stock, ETF or crypto pair and press Add.",
+                      className="text-muted")
+    names = company_names or {}
+    rows = []
+    for s in symbols:
+        q = wl.quote(con, s)
+        remove = html.Td(dbc.Button("Remove", id={"type": "wl-remove", "symbol": s}, size="sm",
+                                    color="secondary", outline=True, className="py-0"))
+        if q is None:
+            rows.append(html.Tr([html.Td(s), html.Td("not stored", colSpan=6,
+                                                     className="text-muted fst-italic"), remove]))
+            continue
+        label = html.Span(s, title=names.get(s, s), className="fw-semibold")
+        rows.append(html.Tr([
+            html.Td(label), html.Td(q.asset_class.upper() if q.asset_class == "etf"
+                                    else q.asset_class.capitalize()),
+            html.Td([_close_text(q.last_close, q.asset_class),
+                     html.Div(str(q.last_date), className="small text-muted")],
+                    className="text-end"),
+            *[_change_cell(q.changes[k], q.asset_class) for k, _ in wl.PERIODS],
+            html.Td(dcc.Graph(figure=sparkline(q, theme), config={"displayModeBar": False},
+                              style={"height": "36px", "width": "150px"})),
+            remove,
+        ]))
+    header = html.Thead(html.Tr([html.Th(h, className="text-end" if 2 <= i <= 5 else None)
+                                 for i, h in enumerate(WATCHLIST_HEADERS)]))
+    return dbc.Table([header, html.Tbody(rows)], size="sm", hover=True,
+                     className="fin-table watchlist align-middle", id="wl-entries")
+
+
+def watchlist_action(store: wl.WatchlistStore, trigger, selected: str | None,
+                     name: str | None, symbol: str | None) -> tuple[str | None, str]:
+    """Apply one button press. Returns the list to show next and a message;
+    a refused request leaves the lists as they were and says why."""
+    try:
+        if trigger == "wl-create":
+            new = store.create(name)
+            return new, f"Created {new}."
+        if not selected:
+            raise wl.WatchlistError("Create a watchlist first.")
+        if trigger == "wl-rename":
+            new = store.rename(selected, name)
+            return new, f"Renamed {selected} to {new}."
+        if trigger == "wl-delete":
+            store.delete(selected)
+            rest = store.names()
+            return (rest[0] if rest else None), f"Deleted {selected}."
+        if trigger == "wl-add":
+            store.add(selected, symbol)
+            return selected, f"Added {symbol.upper()} to {selected}."
+        if isinstance(trigger, dict) and trigger.get("type") == "wl-remove":
+            store.remove(selected, trigger["symbol"])
+            return selected, f"Removed {trigger['symbol']} from {selected}."
+    except wl.WatchlistError as e:
+        return selected, str(e)
+    return selected, ""
+
+
+def watchlist_controls(symbol_options: list[dict]) -> html.Div:
+    return html.Div([
+        html.H6("Watchlists"),
+        dcc.Dropdown(id="wl-select", clearable=False, placeholder="No watchlist yet"),
+        dbc.InputGroup([
+            dbc.Input(id="wl-name", placeholder="Name", maxLength=wl.MAX_NAME_LENGTH),
+            dbc.Button("Create", id="wl-create", color="primary"),
+            dbc.Button("Rename", id="wl-rename", color="secondary"),
+        ], size="sm", className="mt-2"),
+        dbc.Button("Delete this list", id="wl-delete", color="danger", outline=True, size="sm",
+                   className="mt-2"),
+        html.H6("Add a symbol", className="mt-3"),
+        dcc.Dropdown(id="wl-symbol", options=symbol_options, placeholder="Stock, ETF or crypto"),
+        dbc.Button("Add", id="wl-add", color="primary", size="sm", className="mt-2"),
+        html.Div(id="wl-message", className="small mt-2", role="status"),
+        html.P(["Changes compare the last stored close with the previous close (1 day), the "
+                "close one calendar month and one year earlier, or the last close before that "
+                "date when markets were shut. Prices are split-adjusted, not dividend-adjusted. "
+                "Hover a change for the close it compares with."],
+               className="small text-muted mt-3"),
+    ])
+
+
 def footer(con) -> html.Footer:
     fresh = queries.freshness(con)
     parts = [f"{t}: {n:,} rows, retrieved {r[:10]} ({a} days old)" for t, n, r, a in fresh]
@@ -364,29 +528,45 @@ def footer(con) -> html.Footer:
                        className="mt-4 pt-3 border-top")
 
 
-def create_app(db: duckdb.DuckDBPyConnection) -> Dash:
+def create_app(db: duckdb.DuckDBPyConnection, watchlists: wl.WatchlistStore | None = None) -> Dash:
     """Build the app. Callbacks run on server threads, so each one opens its own
-    DuckDB cursor (a connection refuses concurrent calls)."""
+    DuckDB cursor (a connection refuses concurrent calls). Watchlists are kept
+    in `watchlists`, by default the SQLite file at config.WATCHLIST_DB."""
     con = db.cursor()
     app = Dash(__name__, external_stylesheets=[dbc.themes.BOOTSTRAP],
                assets_folder=str(Path(__file__).parent / "assets"), title="equity-desk")
+    # Start in the default theme before the switch's remembered value is read,
+    # so a dark-theme user does not see a white flash on load.
+    app.index_string = app.index_string.replace(
+        "<html>", f'<html data-bs-theme="{THEMES[DEFAULT_THEME]["bootstrap"]}">')
     companies = queries.companies(con)
     symbol_options = [{"label": f"{s} ({cls})", "value": s} for s, cls in queries.symbols(con)]
+    store = watchlists or wl.WatchlistStore(config.WATCHLIST_DB, [o["value"] for o in symbol_options])
+    company_names = {c["ticker"]: c["name"] for c in companies}
 
     app.layout = html.Div([
         dbc.Navbar(dbc.Container([
-            dbc.NavbarBrand("equity-desk", className="fw-bold"),
-            html.Span("research terminal over SEC filings", className="text-muted small"),
-        ], fluid=True), color="dark", dark=True, className="mb-3 border-bottom"),
+            html.Div([dbc.NavbarBrand("equity-desk", className="fw-bold"),
+                      html.Span("research terminal over SEC filings", className="text-muted small")],
+                     className="d-flex align-items-center"),
+            theme_switch(),
+        ], fluid=True), id="navbar", color=THEMES[DEFAULT_THEME]["navbar"][0],
+            dark=THEMES[DEFAULT_THEME]["navbar"][1], className="mb-3 border-bottom"),
+        dcc.Store(id="wl-version", data={"n": 0, "show": None}),
         dcc.Location(id="url", refresh=False),
         dbc.Container([
             dbc.Tabs([dbc.Tab(label="Screener", tab_id="screener"),
-                      dbc.Tab(label="Company", tab_id="company")],
+                      dbc.Tab(label="Company", tab_id="company"),
+                      dbc.Tab(label="Watchlist", tab_id="watchlist")],
                      id="main-tab", active_tab="screener", className="mb-3"),
             html.Div(id="screener-view", children=dbc.Row([
                 dbc.Col([html.H6("Filters (latest fiscal year)"), screener_filters()], lg=3),
                 dbc.Col([html.Div(id="scr-count", className="small text-muted mb-2"),
                          screener_table()], lg=9),
+            ])),
+            html.Div(id="watchlist-view", children=dbc.Row([
+                dbc.Col(watchlist_controls(symbol_options), lg=3),
+                dbc.Col(html.Div(id="wl-table"), lg=9),
             ])),
             html.Div(id="company-view", children=[
                 dbc.Row([
@@ -431,7 +611,7 @@ def create_app(db: duckdb.DuckDBPyConnection) -> Dash:
             ]),
             footer(con),
         ], fluid=True),
-    ], **{"data-bs-theme": "dark"}, className="min-vh-100")
+    ], className="min-vh-100")
 
     priced = {o["value"] for o in symbol_options}
     known = {c["ticker"] for c in companies}
@@ -443,11 +623,54 @@ def create_app(db: duckdb.DuckDBPyConnection) -> Dash:
         ticker = parse_qs((search or "").lstrip("?")).get("ticker", [None])[0]
         return (ticker, "company") if ticker in known else (no_update, no_update)
 
-    @app.callback(Output("screener-view", "style"), Output("company-view", "style"),
-                  Input("main-tab", "active_tab"))
+    views = ("screener", "company", "watchlist")
+
+    @app.callback(*[Output(f"{v}-view", "style") for v in views], Input("main-tab", "active_tab"))
     def _switch_view(tab):
-        hidden = {"display": "none"}
-        return (None, hidden) if tab == "screener" else (hidden, None)
+        return tuple(None if v == tab else {"display": "none"} for v in views)
+
+    # Bootstrap colour mode on <html>; runs in the browser, so no round trip.
+    clientside_callback(
+        """function(light) {
+            document.documentElement.setAttribute('data-bs-theme', light ? 'light' : 'dark');
+            return window.dash_clientside.no_update;
+        }""",
+        Output("theme-light", "id"), Input("theme-light", "value"))
+
+    @app.callback(Output("navbar", "color"), Output("navbar", "dark"), Input("theme-light", "value"))
+    def _navbar(light):
+        return THEMES[theme_name(light)]["navbar"]
+
+    @app.callback(Output("wl-version", "data"), Output("wl-message", "children"),
+                  Input("wl-create", "n_clicks"), Input("wl-rename", "n_clicks"),
+                  Input("wl-delete", "n_clicks"), Input("wl-add", "n_clicks"),
+                  Input({"type": "wl-remove", "symbol": ALL}, "n_clicks"),
+                  State("wl-select", "value"), State("wl-name", "value"),
+                  State("wl-symbol", "value"), State("wl-version", "data"),
+                  prevent_initial_call=True)
+    def _watchlist_action(*args):
+        selected, name, symbol, version = args[-4:]
+        # Redrawing the table creates new Remove buttons, which fire this
+        # callback with no click; only a real click changes anything.
+        if not ctx.triggered or not ctx.triggered[0]["value"]:
+            raise PreventUpdate
+        shown, message = watchlist_action(store, ctx.triggered_id, selected, name, symbol)
+        return {"n": (version or {}).get("n", 0) + 1, "show": shown}, message
+
+    @app.callback(Output("wl-select", "options"), Output("wl-select", "value"),
+                  Output("wl-table", "children"),
+                  Input("wl-version", "data"), Input("wl-select", "value"),
+                  Input("theme-light", "value"))
+    def _watchlist_table(version, selected, light):
+        # After a button press show the list the action names (a new or renamed
+        # list); otherwise the one picked in the dropdown, or the first list.
+        if ctx.triggered_id == "wl-version":
+            selected = (version or {}).get("show")
+        names = store.names()
+        if selected not in names:
+            selected = names[0] if names else None
+        return (names, selected,
+                watchlist_table(db.cursor(), store, selected, theme_name(light), company_names))
 
     @app.callback(Output("scr-table", "data"), Output("scr-count", "children"),
                   Input({"type": "scr-min", "metric": ALL}, "value"),
@@ -498,9 +721,10 @@ def create_app(db: duckdb.DuckDBPyConnection) -> Dash:
         return statement_table(queries.statement(con, ticker, tab, years), years)
 
     @app.callback(Output("chart", "figure"), Input("symbol", "value"),
-                  Input("indicators", "value"))
-    def _chart(symbol, shown):
-        return price_figure(queries.price_history(db.cursor(), symbol), symbol, show=shown)
+                  Input("indicators", "value"), Input("theme-light", "value"))
+    def _chart(symbol, shown, light):
+        return price_figure(queries.price_history(db.cursor(), symbol), symbol,
+                            dark=theme_name(light) == "dark", show=shown)
 
     return app
 

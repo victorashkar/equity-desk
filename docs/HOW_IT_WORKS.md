@@ -521,7 +521,57 @@ not a price forecast for two years later. The point is that the defaults are
 a starting point that needs the sliders, and the backtest shows by how much
 and in which direction.
 
-## 10. How we know the numbers are right
+## 10. Watchlists and the light and dark themes
+
+A **watchlist** is a named list of things you want to keep an eye on. One list
+can mix stocks (Apple), funds that trade like a stock (SPY, an ETF that holds
+the S&P 500) and crypto pairs (Bitcoin priced in USDT, a token meant to stay
+at one dollar). Lists are saved in a small file on your own computer
+(`data/watchlists.sqlite`), apart from the research database, so rebuilding
+the database from the downloaded data never wipes them. You can create,
+rename and delete lists and add or remove entries; a name must be new
+(ignoring capital letters) and at most 40 characters, and only symbols with
+stored prices can be added.
+
+For each entry the table shows the last stored closing price and three
+changes. A change is simply "new price divided by old price, minus one":
+
+| Change | Old price used |
+|---|---|
+| 1 day | the previous stored close (the previous trading day for stocks and ETFs; crypto trades every day, so the previous calendar day) |
+| 1 month | the close on the same day one calendar month earlier |
+| 1 year | the close on the same day one year earlier |
+
+If markets were closed on that earlier day, the last close before it is used.
+A worked example, Apple on 21 December 2026 (close $342.01):
+
+- 1 day: the previous trading day was Friday 18 December, close $337.76.
+  342.01 / 337.76 - 1 = 4.25 / 337.76 = **+1.26%**.
+- 1 month: 21 November 2026 was a Saturday, so Friday 20 November is used,
+  close $342.56. 342.01 / 342.56 - 1 = **-0.16%**.
+- 1 year: 21 December 2025 was a Sunday, so Friday 19 December 2025 is used,
+  close $273.67. 342.01 / 273.67 - 1 = 68.34 / 273.67 = **+24.97%**.
+
+For Bitcoin no day is skipped: on 21 December 2026 it closed at 45,047.52
+USDT against 60,215.77 on 21 November, a change of -15,168.25 / 60,215.77 =
+**-25.19%**. These are price changes only: dividends are not added back
+(Coca-Cola's 1-year +32.43% leaves out the dividends paid during the year).
+A month back from 31 March is the last day of February, since there is no
+31 February. When the stored history does not go back far enough, the cell
+says "not available".
+
+The small line next to the changes (a **sparkline**) is the past year of
+closes. It is green when the price is higher than a year ago and red when it
+is lower; the signed number beside it says the same in words, so the colour
+is never the only clue. Hover a change to see the old price it was compared
+with, or the sparkline to see a date and price.
+
+The **light theme** switch in the top bar changes the whole page: the page
+colours (Bootstrap's colour mode) and the charts (Plotly's light or dark
+template) change together. The browser remembers the choice, so the app
+opens in the same theme next time.
+
+## 11. How we know the numbers are right
 
 - **Hand-checked tests.** For all five fixture companies, FY2024 gross margin,
   ROE and free cash flow were worked out by hand from the 10-K and written into
@@ -544,6 +594,11 @@ and in which direction.
   section 8) are valued exactly, the sensitivity grid's centre equals the base
   case, and missing inputs leave the DCF waiting for the user instead of being
   filled in.
+- **Watchlist tests.** Creating, renaming, deleting, adding and removing are
+  tested on a fresh file, including refused requests (a taken name, a symbol
+  already in the list, a symbol without prices). The changes for Apple, SPY
+  and Bitcoin are worked out by hand from the stored prices, as in section
+  10, and the tests compare them with the app.
 - **Screener filter tests.** Five made-up companies with chosen figures
   (including a missing one, a zero and a negative one) are filtered and sorted
   in the tests, and the expected list for each case is worked out in the
@@ -578,7 +633,7 @@ and in which direction.
   commissions and fees only, not the interest it earns, so its profit looks larger than its
   "revenue". Neither is an error in the arithmetic, but a reader should know.
 
-## 11. What this is not
+## 12. What this is not
 
 It does not give buy or sell recommendations, does not trade, and does not
 connect to any broker. The DCF value is the arithmetic consequence of the
