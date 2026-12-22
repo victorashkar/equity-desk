@@ -122,3 +122,18 @@ def filings(con, ticker: str, limit: int = 5) -> list[dict]:
     cur = con.execute("SELECT form, filing_date, report_date, accession, url FROM raw.filings "
                       "WHERE ticker=? ORDER BY filing_date DESC LIMIT ?", [ticker, limit])
     return [dict(zip([d[0] for d in cur.description], r)) for r in cur.fetchall()]
+
+
+def library_filings(con, ticker: str | None) -> list[dict]:
+    """Filings for the Library tab, newest first. With a ticker: every 10-K and
+    10-Q in that company's submissions list, with the number of passages when
+    its text is in the library. Without one: only the filings whose text is in
+    the library."""
+    where = "WHERE f.ticker = ?" if ticker else "WHERE d.accession IS NOT NULL"
+    cur = con.execute(f"""
+        SELECT f.ticker, f.form, f.filing_date, f.report_date, f.accession, f.url,
+               d.passages, d.sections
+        FROM raw.filings f LEFT JOIN raw.filing_documents d USING (accession)
+        {where}
+        ORDER BY f.filing_date DESC, f.ticker""", [ticker] if ticker else [])
+    return [dict(zip([c[0] for c in cur.description], r)) for r in cur.fetchall()]
