@@ -20,6 +20,11 @@
    that the sensitivity grid centre equals the base case, the default value per
    share against the latest close where a price is stored, and the time of one
    slider move (recompute the DCF, the grid and the peer check).
+7. Filing library (library.py, search.py): how often the section split
+   found the key items across every fetched filing (from the committed
+   library_summary.json), hit rate and mean reciprocal rank of the TF-IDF
+   search on the hand-labelled queries in data/retrieval_queries.json, and
+   the index build time and search latency on the committed passages.
 6. Valuation backtest (backtest.py): the default DCF on each past 10-K of the
    companies with stored prices, using only what was public on the filing
    date, against the close two years later: median absolute gap, the share of
@@ -42,6 +47,8 @@ from datetime import date
 from pathlib import Path
 
 from . import backtest, config, queries
+from . import library as lib
+from . import search as srch
 from . import screener as scr
 from . import valuation as val
 from .concepts import CONCEPTS
@@ -293,6 +300,19 @@ def speed(extract_dir: Path, builds: int = 5, query_rounds: int = 100) -> dict:
             "screener_refresh": screener}
 
 
+def library_summary(con, extract_dir: Path) -> dict:
+    out = {"committed_extract": srch.measure(con)}
+    summary = extract_dir / "filings" / lib.SUMMARY_FILE
+    if summary.exists():
+        s = json.loads(summary.read_text())
+        docs = s["documents"]
+        out["universe"] = {"companies": len({d["ticker"] for d in docs}), "documents": len(docs),
+                           "passages": sum(d["passages"] for d in docs),
+                           "section_split": lib.section_coverage(docs),
+                           "last_fetch": s["runs"][-1] if s["runs"] else None}
+    return out
+
+
 def run(extract_dir: Path = config.EXTRACT_DIR) -> dict:
     con = build(":memory:", extract_dir, today=date(2026, 12, 22))
     counts = dict(con.execute(
@@ -309,6 +329,7 @@ def run(extract_dir: Path = config.EXTRACT_DIR) -> dict:
         "derivation_check": derivation_checks(extract_dir),
         "dcf": dcf_summary(con),
         "valuation_backtest": backtest.run(con, extract_dir),
+        "library": library_summary(con, extract_dir),
     }
     stats = extract_dir / "fetch_stats.json"
     if stats.exists():
@@ -371,6 +392,30 @@ def report(r: dict) -> str:
         lines.append(f"  {t}: default DCF ${v['dcf_per_share']:,.2f} against close ${v['close']:,.2f} "
                      f"on {v['close_date']} ({v['gap']:+.1%}), terminal value {v['terminal_share']:.0%} of EV")
     lines.append(backtest.report(r["valuation_backtest"]))
+    lines.append(library_report(r["library"]))
+    return "\n".join(lines)
+
+
+def library_report(lb: dict) -> str:
+    c = lb["committed_extract"]
+    lines = [f"Filing library (committed extract): {c['passages']:,} passages from {c['documents']} "
+             f"filings of {c['companies']} companies; TF-IDF index built in {c['index_build_s']} s"]
+    rv = c["retrieval"]
+    for mode in ("unfiltered", "company_filter"):
+        m = rv[mode]
+        lines.append(f"  {mode}: hit@1 {m['hit_at_1']:.1%}, hit@5 {m['hit_at_5']:.1%}, "
+                     f"MRR@10 {m['mrr_at_10']:.3f} on {rv['queries']} hand-labelled queries")
+    lat = c["latency"]
+    lines.append(f"  search latency: median {lat['median_ms']} ms, p95 {lat['p95_ms']} ms "
+                 f"(n={lat['searches']})")
+    if "universe" in lb:
+        u = lb["universe"]
+        lines.append(f"Filing library (all fetched): {u['documents']} filings of {u['companies']} "
+                     f"companies, {u['passages']:,} passages")
+        for form, v in u["section_split"].items():
+            found = ", ".join(f"{k} {n}" for k, n in v["found"].items())
+            lines.append(f"  {form} sections found in {v['documents']} filings: {found}; "
+                         f"no item headings: {', '.join(v['no_item_headings']) or 'none'}")
     return "\n".join(lines)
 
 

@@ -2231,8 +2231,8 @@
       }
     },
     "slider_recompute": {
-      "p50_ms": 1.46,
-      "p95_ms": 1.7,
+      "p50_ms": 1.3,
+      "p95_ms": 1.62,
       "n": 200
     }
   },
@@ -2924,6 +2924,127 @@
       }
     ]
   },
+  "library": {
+    "committed_extract": {
+      "companies": 5,
+      "documents": 10,
+      "passages": 3708,
+      "vocabulary": 109785,
+      "load_s": 0.008,
+      "index_build_s": 0.315,
+      "retrieval": {
+        "queries": 22,
+        "k": 5,
+        "unfiltered": {
+          "hit_at_1": 0.3181818181818182,
+          "hit_at_5": 0.8636363636363636,
+          "mrr_at_10": 0.5626623376623376,
+          "ranks": {
+            "aapl-suppliers": 1,
+            "aapl-china-sales": 2,
+            "aapl-segments": 1,
+            "aapl-buyback": 5,
+            "aapl-memory": 1,
+            "aapl-epic": 1,
+            "aapl-controls": 7,
+            "aapl-q-iphone": 3,
+            "msft-azure": 1,
+            "msft-openai": 4,
+            "msft-ciso": 3,
+            "msft-q-cloud": 2,
+            "jnj-talc": 2,
+            "jnj-employees": 2,
+            "jnj-q-segments": 2,
+            "ko-bottlers": 7,
+            "ko-irs": 7,
+            "ko-q-unit-case": 1,
+            "wmt-walmartplus": 2,
+            "wmt-flipkart": 1,
+            "wmt-opioid": 3,
+            "wmt-q-comps": 2
+          }
+        },
+        "company_filter": {
+          "hit_at_1": 0.36363636363636365,
+          "hit_at_5": 0.9545454545454546,
+          "mrr_at_10": 0.6254329004329003,
+          "ranks": {
+            "aapl-suppliers": 1,
+            "aapl-china-sales": 2,
+            "aapl-segments": 1,
+            "aapl-buyback": 2,
+            "aapl-memory": 1,
+            "aapl-epic": 1,
+            "aapl-controls": 2,
+            "aapl-q-iphone": 3,
+            "msft-azure": 1,
+            "msft-openai": 4,
+            "msft-ciso": 1,
+            "msft-q-cloud": 2,
+            "jnj-talc": 2,
+            "jnj-employees": 2,
+            "jnj-q-segments": 2,
+            "ko-bottlers": 7,
+            "ko-irs": 5,
+            "ko-q-unit-case": 1,
+            "wmt-walmartplus": 2,
+            "wmt-flipkart": 1,
+            "wmt-opioid": 3,
+            "wmt-q-comps": 2
+          }
+        }
+      },
+      "latency": {
+        "searches": 440,
+        "median_ms": 0.92,
+        "p95_ms": 1.12,
+        "max_ms": 1.4
+      }
+    },
+    "universe": {
+      "companies": 100,
+      "documents": 200,
+      "passages": 97203,
+      "section_split": {
+        "10-K": {
+          "documents": 100,
+          "found": {
+            "1": 98,
+            "1A": 98,
+            "7": 98,
+            "7A": 98,
+            "8": 98
+          },
+          "no_item_headings": [
+            "C",
+            "MS"
+          ]
+        },
+        "10-Q": {
+          "documents": 100,
+          "found": {
+            "I-1": 98,
+            "I-2": 97,
+            "II-1A": 92
+          },
+          "no_item_headings": [
+            "C",
+            "MS"
+          ]
+        }
+      },
+      "last_fetch": {
+        "companies": 100,
+        "documents": 200,
+        "failures": [],
+        "max_requests_in_any_second": 5,
+        "network_requests": 200,
+        "passages": 97203,
+        "run_at": "2026-12-22T18:24:52Z",
+        "seconds": 90.0
+      }
+    }
+  },
   "sec_fetch": {
     "companies": 100,
     "documents": 201,
@@ -2933,18 +3054,18 @@
   },
   "speed": {
     "warehouse_build": {
-      "p50_ms": 1040.43,
-      "p95_ms": 1061.3,
+      "p50_ms": 1092.71,
+      "p95_ms": 1098.15,
       "n": 5
     },
     "company_view_queries": {
-      "p50_ms": 6.91,
-      "p95_ms": 8.14,
+      "p50_ms": 6.36,
+      "p95_ms": 7.35,
       "n": 100
     },
     "screener_refresh": {
-      "p50_ms": 3.49,
-      "p95_ms": 3.83,
+      "p50_ms": 3.52,
+      "p95_ms": 4.04,
       "n": 200,
       "universe": 100,
       "result_sizes": {
