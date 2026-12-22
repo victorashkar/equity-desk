@@ -55,7 +55,15 @@ tag, ratio formula, and the screen that shows it.
    accepted ranges on margins); tests recompute ratios by hand from the 10-K
    figures for five companies, and the benchmark recomputes every ratio in
    independent Python.
-6. **Show** (`app.py`): a Dash page with the three statements (hover a line for
+6. **Show** (`app.py`): a Screener tab and a Company view. The screener
+   (`screener.py`) lists all 100 companies on their latest fiscal year with
+   minimum and maximum filters on revenue growth, 3-year revenue CAGR, gross,
+   operating and net margin, ROE, ROIC, debt to equity, P/E, EV/EBIT and FCF
+   yield, sorts on any column and links each ticker to its Company view. A
+   missing figure reads "not available", never fails a filter and is never
+   read as zero; companies lacking a filtered figure are dropped only when the
+   user ticks the box that asks for it, and they always sort last. The
+   Company view has the three statements (hover a line for
    its meaning, a value for its tag and accession), ratios with formulas, a
    candlestick chart for any stored stock, ETF or crypto pair with switchable
    indicators (50-day SMA and 20-day 2-sigma Bollinger bands on the price,
@@ -84,7 +92,7 @@ flowchart LR
     PR --> DB
     DB --> SQL[dbt models: stg_* views,<br/>fundamentals_wide, ratios,<br/>valuation_snapshot, freshness<br/>+ schema tests]
     SQL --> DB
-    DB --> APP[Dash app<br/>Company view,<br/>chart indicators]
+    DB --> APP[Dash app<br/>Screener, Company view,<br/>chart indicators]
     DB --> BENCH[bench<br/>reconciliation, coverage, latency]
 ```
 
@@ -101,7 +109,8 @@ flowchart LR
 | `transform.py` | Run the dbt model files without dbt, or call `dbt build` on a warehouse file |
 | `indicators.py` | SMA, EMA, RSI (Wilder smoothing), MACD and Bollinger bands from their definitions |
 | `queries.py` | Read-only queries and number formatting for the app |
-| `app.py` | Dash Company view, price chart with indicator panels and toggles |
+| `screener.py` | Latest-year metrics for every company, range filters that keep missing values unless asked, sorting with missing values last |
+| `app.py` | Dash Screener tab and Company view, price chart with indicator panels and toggles |
 | `refresh.py` | Fetch then build in one command, with an offline dry run |
 | `bench.py` | Measurement program |
 
@@ -120,8 +129,9 @@ concepts of every company: [results/coverage.md](results/coverage.md).
 | Derived total liabilities against the reported figure, where a company reports both | within 1% in 693 of 704 company-years (74 companies) |
 | Derived short-term debt against reported total current debt, where both exist | within 1% in 53 of 85 company-years (14 companies) |
 | dbt schema tests on the committed extract (`dbt build`) | 64 of 65 nodes pass, 0 errors; 1 warn-only review list of 6 net margins above 1 (below) |
-| Warehouse build from the extract | median 1,005 ms (5 runs) |
-| All queries behind one Company view | median 6.4 ms, p95 7.2 ms (100 runs, one per company) |
+| Warehouse build from the extract | median 1,007 ms (5 runs) |
+| All queries behind one Company view | median 6.8 ms, p95 7.6 ms (100 runs, one per company) |
+| One screener refresh on all 100 companies (query, filter, sort, format) | median 3.6 ms, p95 3.9 ms (200 runs over 5 screens, with and without dropping missing values) |
 
 Coverage by SIC division:
 
@@ -172,7 +182,22 @@ total liabilities, SG&A and short-term debt, with the arithmetic in the test
 comments. `tests/test_indicators.py` does the same for each indicator on short
 worked examples (SMA, EMA, RSI and Bollinger with a 3-day period, MACD with
 2/3/2), and checks the 50-day SMA on Apple, SPY and Bitcoin against DuckDB's own
-window average.
+window average. `tests/test_screener.py` filters and sorts five made-up
+companies whose expected results are worked out in the comments (inclusive
+bounds, open bounds, a zero that is a real value, a missing value kept or
+dropped), and `tests/test_missing_data.py` deletes Apple's
+`OperatingIncomeLoss` tag and checks that the screener shows "not available"
+rather than 0.0%, sorts Apple last on operating margin, and keeps it in a -1% to
++1% operating margin screen only until missing values are dropped.
+
+Screens on the committed extract, from the same benchmark run (missing values
+kept / dropped):
+
+| Screen | Companies |
+|---|---|
+| Operating margin at least 20% | 70 / 45 |
+| Revenue growth 5% to 30% and debt to equity at most 1 | 49 / 31 |
+| ROE at least 15%, net margin at least 10%, P/E 0 to 30 | 50 / 2 |
 
 ## How to run
 
@@ -182,9 +207,9 @@ Requires Python 3.11 or newer.
 python -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"
 
-pytest                                   # 79 tests, offline (2 run dbt and need the dbt extra)
+pytest                                   # 95 tests, offline (2 run dbt and need the dbt extra)
 python -m equity_desk.refresh --offline  # build data/equity_desk.duckdb from the extract
-python -m equity_desk.app                # open http://127.0.0.1:8050
+python -m equity_desk.app                # open http://127.0.0.1:8050 (Screener tab first)
 python -m equity_desk.bench              # writes results/benchmark.json
 
 # dbt: models plus schema tests on the warehouse file (exits non-zero on a failed test)
@@ -206,9 +231,17 @@ How each number is built is explained without code in
 ## Limitations
 
 - 100 companies with fundamentals, but daily prices only for the five
-  hand-checked companies, so the valuation snapshot exists for those five. The
-  screener, DCF, peer graph and the cited assistant described in the design
-  are not built yet (see the roadmap).
+  hand-checked companies, so the valuation snapshot exists for those five. In
+  the screener, P/E, EV/EBIT and FCF yield are therefore "not available" for
+  the other 95 companies. The DCF, peer graph and the cited assistant described
+  in the design are not built yet (see the roadmap).
+- The screener uses each company's latest fiscal year, which is FY2026 for 23
+  companies and FY2025 for 77, so a screen compares years that end up to a
+  year apart. Ratios on negative or tiny equity are shown as computed: nine
+  companies with negative equity (AbbVie, McDonald's, Starbucks and others)
+  have a negative debt to equity, so "debt to equity at most 1" keeps them
+  unless a minimum of 0 is set, and AbbVie's FY2025 ROE is 15,367% on average
+  equity of $27.5m. Results are shown 25 per page.
 - The universe rule relies on the order of SEC's ticker file, which SEC does not
   document; in practice it lists the largest companies first. Foreign companies
   that file 10-Ks but have a business address abroad (Linde, Accenture, Chubb)

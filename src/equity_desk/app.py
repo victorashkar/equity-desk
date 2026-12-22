@@ -1,4 +1,5 @@
-"""Dash app: the Company view (statements, ratios, valuation snapshot, chart with
+"""Dash app: the Screener tab (range filters over the latest fiscal year of every
+company) and the Company view (statements, ratios, valuation snapshot, chart with
 indicators).
 
 Run:  python -m equity_desk.app   then open http://127.0.0.1:8050
@@ -8,14 +9,16 @@ from __future__ import annotations
 
 import argparse
 from pathlib import Path
+from urllib.parse import parse_qs
 
 import dash_bootstrap_components as dbc
 import duckdb
 import plotly.graph_objects as go
 from plotly.subplots import make_subplots
-from dash import Dash, Input, Output, dcc, html, no_update
+from dash import ALL, Dash, Input, Output, dash_table, dcc, html, no_update
 
 from . import config, queries
+from . import screener as scr
 from . import indicators as ind
 from .queries import fmt
 
@@ -135,6 +138,85 @@ def price_figure(rows: list[tuple], symbol: str, dark: bool = True,
     return fig
 
 
+UNIT_HINT = {"pct": "%", "x": "x"}
+
+
+def screener_filters() -> html.Div:
+    """One min/max pair per metric, grouped as growth, profitability, leverage
+    and valuation. Percent metrics are typed in percent (15 = 15%)."""
+    groups: dict[str, list] = {}
+    for m in scr.METRICS:
+        groups.setdefault(m.group, []).append(dbc.Row([
+            dbc.Col(html.Label(m.label, className="small"), width=5),
+            dbc.Col(dcc.Input(id={"type": "scr-min", "metric": m.key}, type="number", debounce=True,
+                              placeholder="min", className="form-control form-control-sm"), width=3),
+            dbc.Col(dcc.Input(id={"type": "scr-max", "metric": m.key}, type="number", debounce=True,
+                              placeholder="max", className="form-control form-control-sm"), width=3),
+            dbc.Col(html.Span(UNIT_HINT[m.kind], className="small text-muted"), width=1),
+        ], className="g-1 mb-1 align-items-center"))
+    blocks = [html.Div([html.H6(g, className="mt-2 mb-1")] + rows) for g, rows in groups.items()]
+    return html.Div(blocks + [
+        dcc.Checklist(id="scr-exclude-missing", inputClassName="me-1", className="small mt-2",
+                      options=[{"label": "Drop companies whose value is not available for a "
+                                         "filtered metric", "value": "exclude"}], value=[]),
+        html.P("Otherwise a missing value never fails a filter: the company stays in the list "
+               "and the cell reads 'not available'.", className="small text-muted mt-1"),
+    ])
+
+
+SCREENER_COLUMNS = (
+    [{"name": "Ticker", "id": "ticker", "presentation": "markdown"},
+     {"name": "Company", "id": "name"}, {"name": "Industry (SIC)", "id": "industry"},
+     {"name": "Year", "id": "fiscal_year"}]
+    + [{"name": m.label, "id": m.key} for m in scr.METRICS])
+
+
+def screener_table() -> dash_table.DataTable:
+    """Results table. Sorting is done on the server (sort_action='custom') so
+    the numbers, not their formatted text, are compared and 'not available'
+    always goes last."""
+    missing_style = [{"if": {"filter_query": f'{{{m.key}}} = "{queries.NOT_AVAILABLE}"',
+                             "column_id": m.key},
+                      "fontStyle": "italic", "color": "#8b9bab"} for m in scr.METRICS]
+    return dash_table.DataTable(
+        id="scr-table", columns=SCREENER_COLUMNS, data=[], sort_action="custom", sort_mode="single",
+        sort_by=[], page_size=25, markdown_options={"link_target": "_self"},
+        style_table={"overflowX": "auto"},
+        style_header={"backgroundColor": "#131a21", "color": "#d6dde6", "fontWeight": "600",
+                      "whiteSpace": "normal", "height": "auto"},
+        style_cell={"backgroundColor": "#151d25", "color": "#d6dde6", "border": "1px solid #243140",
+                    "fontSize": "0.8rem", "padding": "0.2rem 0.4rem", "textAlign": "right",
+                    "fontVariantNumeric": "tabular-nums"},
+        style_cell_conditional=[{"if": {"column_id": c}, "textAlign": "left"}
+                                for c in ("ticker", "name", "industry")]
+        + [{"if": {"column_id": "name"}, "maxWidth": "180px", "overflow": "hidden",
+            "textOverflow": "ellipsis"},
+           {"if": {"column_id": "industry"}, "maxWidth": "160px", "overflow": "hidden",
+            "textOverflow": "ellipsis"}],
+        style_data_conditional=missing_style,
+    )
+
+
+def screener_result(con, mins: list, maxs: list, exclude: list | None,
+                    sort_by: list | None) -> tuple[list[dict], str]:
+    """Body of the screener callback: bounds as typed (in the order of
+    scr.METRICS), the drop-missing checkbox and the table's sort_by."""
+    filters = [scr.Filter(m.key, scr.parse_bound(lo, m.kind), scr.parse_bound(hi, m.kind))
+               for m, lo, hi in zip(scr.METRICS, mins, maxs)]
+    key, desc = "ticker", False
+    if sort_by:
+        key, desc = sort_by[0]["column_id"], sort_by[0]["direction"] == "desc"
+    all_rows = scr.universe(con)
+    rows = scr.sort_rows(scr.apply_filters(all_rows, filters, bool(exclude)), key, desc)
+    active = [f for f in filters if f.active]
+    with_gap = sum(any(r.get(f.metric) is None for f in active) for r in rows)
+    summary = f"{len(rows)} of {len(all_rows)} companies"
+    if active:
+        summary += (f" pass {len(active)} filter{'s' if len(active) > 1 else ''}; "
+                    f"{with_gap} of them lack a value for a filtered metric")
+    return scr.display_rows(rows), summary + ". Click a ticker for its Company view."
+
+
 def footer(con) -> html.Footer:
     fresh = queries.freshness(con)
     parts = [f"{t}: {n:,} rows, retrieved {r[:10]} ({a} days old)" for t, n, r, a in fresh]
@@ -157,42 +239,74 @@ def create_app(db: duckdb.DuckDBPyConnection) -> Dash:
             dbc.NavbarBrand("equity-desk", className="fw-bold"),
             html.Span("research terminal over SEC filings", className="text-muted small"),
         ], fluid=True), color="dark", dark=True, className="mb-3 border-bottom"),
+        dcc.Location(id="url", refresh=False),
         dbc.Container([
-            dbc.Row([
-                dbc.Col(dcc.Dropdown(
-                    id="ticker", clearable=False, value=companies[0]["ticker"],
-                    options=[{"label": f"{c['ticker']}  {c['name']}", "value": c["ticker"]}
-                             for c in companies]), md=4),
-                dbc.Col(html.Div(id="company-meta", className="small text-muted pt-2"), md=8),
-            ], className="mb-3"),
-            dbc.Row([
-                dbc.Col([
-                    dbc.Tabs([dbc.Tab(label=label, tab_id=key) for key, label in STATEMENTS],
-                             id="statement-tab", active_tab="income"),
-                    html.Div(id="statement", className="mt-2"),
-                    html.H6("Ratios (hover a name for its formula)", className="mt-3"),
-                    html.Div(id="ratios"),
-                ], lg=5),
-                dbc.Col([
-                    dcc.Dropdown(id="symbol", options=symbol_options, clearable=False,
-                                 value=symbol_options[0]["value"]),
-                    dcc.Checklist(id="indicators", options=INDICATOR_OPTIONS,
-                                  value=DEFAULT_INDICATORS, inline=True,
-                                  className="small mt-2", inputClassName="me-1",
-                                  labelClassName="me-3"),
-                    dcc.Graph(id="chart", config={"displaylogo": False}),
-                    dbc.Row([
-                        dbc.Col(html.Div(id="snapshot"), md=6),
-                        dbc.Col([html.H6("Recent filings"),
-                                 html.Ul(id="filings", className="small")], md=6),
-                    ], className="mt-2"),
-                ], lg=7),
+            dbc.Tabs([dbc.Tab(label="Screener", tab_id="screener"),
+                      dbc.Tab(label="Company", tab_id="company")],
+                     id="main-tab", active_tab="screener", className="mb-3"),
+            html.Div(id="screener-view", children=dbc.Row([
+                dbc.Col([html.H6("Filters (latest fiscal year)"), screener_filters()], lg=3),
+                dbc.Col([html.Div(id="scr-count", className="small text-muted mb-2"),
+                         screener_table()], lg=9),
+            ])),
+            html.Div(id="company-view", children=[
+                dbc.Row([
+                    dbc.Col(dcc.Dropdown(
+                        id="ticker", clearable=False, value=companies[0]["ticker"],
+                        options=[{"label": f"{c['ticker']}  {c['name']}", "value": c["ticker"]}
+                                 for c in companies]), md=4),
+                    dbc.Col(html.Div(id="company-meta", className="small text-muted pt-2"), md=8),
+                ], className="mb-3"),
+                dbc.Row([
+                    dbc.Col([
+                        dbc.Tabs([dbc.Tab(label=label, tab_id=key) for key, label in STATEMENTS],
+                                 id="statement-tab", active_tab="income"),
+                        html.Div(id="statement", className="mt-2"),
+                        html.H6("Ratios (hover a name for its formula)", className="mt-3"),
+                        html.Div(id="ratios"),
+                    ], lg=5),
+                    dbc.Col([
+                        dcc.Dropdown(id="symbol", options=symbol_options, clearable=False,
+                                     value=symbol_options[0]["value"]),
+                        dcc.Checklist(id="indicators", options=INDICATOR_OPTIONS,
+                                      value=DEFAULT_INDICATORS, inline=True,
+                                      className="small mt-2", inputClassName="me-1",
+                                      labelClassName="me-3"),
+                        dcc.Graph(id="chart", config={"displaylogo": False}),
+                        dbc.Row([
+                            dbc.Col(html.Div(id="snapshot"), md=6),
+                            dbc.Col([html.H6("Recent filings"),
+                                     html.Ul(id="filings", className="small")], md=6),
+                        ], className="mt-2"),
+                    ], lg=7),
+                ]),
             ]),
             footer(con),
         ], fluid=True),
     ], **{"data-bs-theme": "dark"}, className="min-vh-100")
 
     priced = {o["value"] for o in symbol_options}
+    known = {c["ticker"] for c in companies}
+
+    @app.callback(Output("ticker", "value"), Output("main-tab", "active_tab"),
+                  Input("url", "search"))
+    def _open_from_link(search):
+        # Screener links are /?ticker=XYZ: open that company in the Company tab.
+        ticker = parse_qs((search or "").lstrip("?")).get("ticker", [None])[0]
+        return (ticker, "company") if ticker in known else (no_update, no_update)
+
+    @app.callback(Output("screener-view", "style"), Output("company-view", "style"),
+                  Input("main-tab", "active_tab"))
+    def _switch_view(tab):
+        hidden = {"display": "none"}
+        return (None, hidden) if tab == "screener" else (hidden, None)
+
+    @app.callback(Output("scr-table", "data"), Output("scr-count", "children"),
+                  Input({"type": "scr-min", "metric": ALL}, "value"),
+                  Input({"type": "scr-max", "metric": ALL}, "value"),
+                  Input("scr-exclude-missing", "value"), Input("scr-table", "sort_by"))
+    def _screen(mins, maxs, exclude, sort_by):
+        return screener_result(db.cursor(), mins, maxs, exclude, sort_by)
 
     @app.callback(Output("symbol", "value"), Input("ticker", "value"))
     def _follow_ticker(ticker):

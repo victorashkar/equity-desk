@@ -2191,14 +2191,32 @@
   },
   "speed": {
     "warehouse_build": {
-      "p50_ms": 1005.0,
-      "p95_ms": 1035.54,
+      "p50_ms": 1006.94,
+      "p95_ms": 1017.36,
       "n": 5
     },
     "company_view_queries": {
-      "p50_ms": 6.42,
-      "p95_ms": 7.17,
+      "p50_ms": 6.84,
+      "p95_ms": 7.64,
       "n": 100
+    },
+    "screener_refresh": {
+      "p50_ms": 3.6,
+      "p95_ms": 3.93,
+      "n": 200,
+      "universe": 100,
+      "result_sizes": {
+        "no filter, by ticker; keep missing": 100,
+        "operating margin >= 20%, by ROIC; keep missing": 70,
+        "revenue growth 5% to 30% and debt to equity <= 1, by 3y CAGR; keep missing": 49,
+        "ROE >= 15%, net margin >= 10%, P/E 0 to 30, by FCF yield; keep missing": 50,
+        "all eleven metrics bounded, by EV/EBIT; keep missing": 100,
+        "no filter, by ticker; drop missing": 100,
+        "operating margin >= 20%, by ROIC; drop missing": 45,
+        "revenue growth 5% to 30% and debt to equity <= 1, by 3y CAGR; drop missing": 31,
+        "ROE >= 15%, net margin >= 10%, P/E 0 to 30, by FCF yield; drop missing": 2,
+        "all eleven metrics bounded, by EV/EBIT; drop missing": 4
+      }
     }
   }
 }

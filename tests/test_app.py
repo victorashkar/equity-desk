@@ -109,3 +109,14 @@ def test_toggles_switch_panels_for_etf_and_crypto(wh, symbol):
     only_macd = price_figure(rows, symbol, show=["macd"])
     assert {t.yaxis for t in only_macd.data if t.name != symbol} == {"y2"}
     assert only_macd.layout.height == 420 + 160
+
+
+def test_screener_tab_in_layout(wh):
+    layout = create_app(wh).layout
+    tabs = _find(layout, "main-tab")
+    assert [t.tab_id for t in tabs.children] == ["screener", "company"]
+    table = _find(layout, "scr-table")
+    assert table.sort_action == "custom"
+    assert [c["id"] for c in table.columns][:4] == ["ticker", "name", "industry", "fiscal_year"]
+    assert table.columns[0]["presentation"] == "markdown"
+    assert _find(layout, "url") is not None and _find(layout, "company-view") is not None

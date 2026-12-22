@@ -33,3 +33,15 @@ def test_coverage_lists_missing_concepts(wh):
     assert c["per_concept"]["total_liabilities"]["derived"] >= 1
     assert 0 < c["overall_reported_only"] < c["overall"] <= 1
     assert sum(d["companies"] for d in c["per_division"].values()) == 100
+
+
+def test_screener_speed_reports_latency_on_the_full_universe(wh):
+    from equity_desk.bench import SCREENS, screener_speed
+
+    r = screener_speed(wh, rounds=2 * len(SCREENS))
+    assert r["universe"] == 100 and r["n"] == 10 and r["p50_ms"] > 0
+    sizes = r["result_sizes"]
+    assert sizes["no filter, by ticker; keep missing"] == 100
+    # Every metric present: only companies with a stored price can qualify, and
+    # J&J has no operating income, so no EV/EBIT: AAPL, KO, MSFT, WMT.
+    assert sizes["all eleven metrics bounded, by EV/EBIT; drop missing"] == 4

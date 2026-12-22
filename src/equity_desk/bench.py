@@ -12,8 +12,9 @@
 3. Derivation check: wherever a company reports a concept directly and the
    inputs of its derivation as well, the derived value is compared with the
    reported one. This shows how far each derivation can be trusted.
-4. Speed: warehouse build time and the latency of the queries behind the
-   Company view.
+4. Speed: warehouse build time, the latency of the queries behind the
+   Company view, and the latency of one screener refresh on the full universe
+   (query the 100 companies, apply the filters, sort, format the table).
 
 The SEC download figures (requests, time, peak requests per second) are read
 from data/extract/fetch_stats.json, written by the fetch that made the extract.
@@ -31,6 +32,7 @@ from datetime import date
 from pathlib import Path
 
 from . import config, queries
+from . import screener as scr
 from .concepts import CONCEPTS
 from .universe import DIVISION_NAMES, read_universe
 from .warehouse import build
@@ -191,6 +193,35 @@ def _ms_stats(samples: list[float]) -> dict:
             "n": len(s)}
 
 
+# Screens timed by the benchmark, cycled in this order. Bounds as stored
+# (fractions for percentages). Each runs with and without dropping missing values.
+SCREENS: list[tuple[str, list[scr.Filter], str, bool]] = [
+    ("no filter, by ticker", [], "ticker", False),
+    ("operating margin >= 20%, by ROIC", [scr.Filter("operating_margin", low=0.20)], "roic", True),
+    ("revenue growth 5% to 30% and debt to equity <= 1, by 3y CAGR",
+     [scr.Filter("revenue_growth", 0.05, 0.30), scr.Filter("debt_to_equity", high=1.0)],
+     "revenue_cagr_3y", True),
+    ("ROE >= 15%, net margin >= 10%, P/E 0 to 30, by FCF yield",
+     [scr.Filter("roe", low=0.15), scr.Filter("net_margin", low=0.10), scr.Filter("pe", 0, 30)],
+     "fcf_yield", True),
+    ("all eleven metrics bounded, by EV/EBIT",
+     [scr.Filter(m.key, -1e9, 1e9) for m in scr.METRICS], "ev_ebit", False),
+]
+
+
+def screener_speed(con, rounds: int = 200) -> dict:
+    """Time one screener refresh (query, filter, sort, format) on the full universe."""
+    times, sizes = [], {}
+    for i in range(rounds):
+        name, filters, key, desc = SCREENS[i % len(SCREENS)]
+        exclude = bool((i // len(SCREENS)) % 2)
+        t = time.perf_counter()
+        rows = scr.display_rows(scr.screen(con, filters, exclude, key, desc))
+        times.append(time.perf_counter() - t)
+        sizes[f"{name}; {'drop' if exclude else 'keep'} missing"] = len(rows)
+    return {**_ms_stats(times), "universe": len(scr.universe(con)), "result_sizes": sizes}
+
+
 def speed(extract_dir: Path, builds: int = 5, query_rounds: int = 100) -> dict:
     build_times = []
     con = None
@@ -210,8 +241,10 @@ def speed(extract_dir: Path, builds: int = 5, query_rounds: int = 100) -> dict:
         queries.valuation_snapshot(con, ticker)
         queries.price_history(con, ticker)
         view_times.append(time.perf_counter() - t)
+    screener = screener_speed(con)
     con.close()
-    return {"warehouse_build": _ms_stats(build_times), "company_view_queries": _ms_stats(view_times)}
+    return {"warehouse_build": _ms_stats(build_times), "company_view_queries": _ms_stats(view_times),
+            "screener_refresh": screener}
 
 
 def run(extract_dir: Path = config.EXTRACT_DIR) -> dict:
@@ -271,7 +304,12 @@ def report(r: dict) -> str:
         f"(n={sp['warehouse_build']['n']})",
         f"Company view queries: median {sp['company_view_queries']['p50_ms']} ms, "
         f"p95 {sp['company_view_queries']['p95_ms']} ms (n={sp['company_view_queries']['n']})",
+        f"Screener refresh on {sp['screener_refresh']['universe']} companies: median "
+        f"{sp['screener_refresh']['p50_ms']} ms, p95 {sp['screener_refresh']['p95_ms']} ms "
+        f"(n={sp['screener_refresh']['n']})",
     ]
+    for name, n in sp["screener_refresh"]["result_sizes"].items():
+        lines.append(f"  {name}: {n} companies")
     return "\n".join(lines)
 
 
