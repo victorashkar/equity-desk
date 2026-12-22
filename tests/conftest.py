@@ -24,3 +24,10 @@ def extract_copy(tmp_path) -> Path:
     dst = tmp_path / "extract"
     shutil.copytree(config.EXTRACT_DIR, dst)
     return dst
+
+
+@pytest.fixture(autouse=True)
+def _watchlists_in_tmp(tmp_path, monkeypatch):
+    """create_app opens the watchlist file at config.WATCHLIST_DB; keep tests
+    from writing into data/."""
+    monkeypatch.setattr(config, "WATCHLIST_DB", tmp_path / "watchlists.sqlite")

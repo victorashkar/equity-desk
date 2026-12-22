@@ -1,5 +1,11 @@
-/* Dark research-terminal look on top of Bootstrap 5.3 colour modes. */
-[data-bs-theme="dark"] { background: #0f1419; color: #d6dde6; }
+/* Dark research-terminal look on top of Bootstrap 5.3 colour modes. The theme
+   switch sets data-bs-theme on <html>; light mode is plain Bootstrap. Setting
+   the variables (not only colours) lets the screener table, which reads them,
+   follow the switch. */
+[data-bs-theme="dark"] {
+  --bs-body-bg: #0f1419; --bs-body-color: #d6dde6; --bs-tertiary-bg: #131a21;
+  --bs-border-color: #243140; --bs-secondary-color: #8b9bab;
+  background: #0f1419; color: #d6dde6; }
 [data-bs-theme="dark"] .navbar { background: #131a21; }
 [data-bs-theme="dark"] .card { background: #151d25; border-color: #243140; }
 .fin-table td, .fin-table th { font-variant-numeric: tabular-nums; padding: 0.2rem 0.4rem; }
@@ -16,3 +22,5 @@
 [data-bs-theme="dark"] .dash-dropdown, [data-bs-theme="dark"] .dash-dropdown * {
   --Dash-Fill-Inverse-Strong: #151d25; color: #d6dde6; }
 [data-bs-theme="dark"] .dash-dropdown { background: #151d25; border: 1px solid #243140; border-radius: 4px; }
+.watchlist td { vertical-align: middle; }
+.navbar .container-fluid { justify-content: space-between; }
