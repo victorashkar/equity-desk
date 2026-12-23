@@ -285,3 +285,18 @@ def test_check_command_prints_the_totals_and_exits_1_when_a_score_drops(tmp_path
     assert "number of checks fell from 37944 to 37943" in err
     assert "No score below" not in out
 
+
+def test_readme_and_ci_quote_the_frozen_file_and_the_gate():
+    # The README's totals are the frozen file's, and CI runs the gate on push
+    # and pull request.
+    frozen = json.loads(E.SCORES_FILE.read_text())
+    readme = " ".join((config.ROOT / "README.md").read_text(encoding="utf-8").split())
+    intro = readme[:readme.index("## ")]
+    assert f"{frozen['counts']['checks']:,} checks" in intro
+    assert f"{frozen['counts']['questions']} questions" in intro
+    for needed in ("results/eval_scores.json", "python -m equity_desk.evaluation --check",
+                   ".github/workflows/ci.yml"):
+        assert needed in intro
+    ci = (config.ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+    assert "push:" in ci and "pull_request:" in ci
+    assert "run: python -m equity_desk.evaluation --check --out eval-ci.json" in ci
