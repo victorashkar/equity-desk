@@ -1522,7 +1522,57 @@ A thread is attached to a company in the universe or to one filing by its
 accession number, the same number the rest of the app cites, so a
 discussion of Apple's 10-K points at exactly that document.
 
-## 20. What this is not
+## 20. Keeping the data up to date: the schedule
+
+Every number in the app comes from files downloaded on a given day. Left
+alone they go stale: a new 10-Q arrives, prices move every day. The project
+refreshes itself with Apache Airflow, a common tool for running data jobs on
+a timetable. A job is drawn as a chain of steps, and a step runs only when
+the one before it succeeded.
+
+There are two chains, because the data changes at two speeds:
+
+| Chain | When | What it downloads |
+|---|---|---|
+| Fundamentals | every Sunday, 06:00 UTC | the companies' XBRL figures, their filing lists, and the text of any new 10-K or 10-Q |
+| Market | every day, 23:00 UTC (after the US close) | stock, ETF and crypto prices, and the Treasury yield curve |
+
+Each chain runs the same steps:
+
+1. **Fetch**: download the files and record where and when each came from.
+2. **Validate**: read every downloaded file before using it. A missing file,
+   a date listed twice, a closing price of zero or below, or a day whose high
+   is below its low stops the run here, and the app keeps showing the last
+   good data. A big one-day move or a gap of a few days is only noted,
+   because it can be real (a crash, a holiday).
+3. **Load**: put the files into the database's raw tables.
+4. **Compute**: work out the ratios and multiples (sections 3 and 4) and
+   how old each kind of data is.
+5. **Index** (fundamentals only): rebuild the search over the filing text
+   (section 11) and re-run the 22 test searches.
+6. **Freshness report**: how many days since each kind of data was
+   downloaded, against what its timetable allows: 4 days for prices and
+   yields (a long weekend plus one failed run), 8 days for the weekly data.
+   Older data is flagged as stale.
+
+A worked example. The committed data was downloaded on 22 December 2026.
+Measured on 26 December, prices are 4 days old: at the limit, still fine.
+On 27 December they are 5 days old and flagged stale, while the company
+figures, also 5 days old, are within their 8 days. The tests check exactly
+these two dates.
+
+The same steps also run by hand with `python -m equity_desk.refresh`, so the
+schedule adds no second way of computing anything. In the automated test
+run on GitHub, Airflow is installed in a job of its own and both chains run
+on the stored files with downloading switched off.
+
+Two chains can run at the same moment, for example on a Sunday evening. The
+database allows only one program to write to it while no other program has
+it open, so each step waits its turn on a shared lock instead of failing.
+This was found by running both chains together on the development laptop,
+where the first attempt failed for exactly this reason.
+
+## 21. What this is not
 
 It does not give buy or sell recommendations, does not trade, and does not
 connect to any broker. The DCF value is the arithmetic consequence of the

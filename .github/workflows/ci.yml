@@ -49,3 +49,39 @@ jobs:
             src/equity_desk/dbt/target/manifest.json
             src/equity_desk/dbt/target/catalog.json
             src/equity_desk/dbt/target/run_results.json
+
+  airflow:
+    # Airflow pins many packages, so it gets its own job, installed with the
+    # constraints file Airflow publishes for this version and Python 3.11.
+    runs-on: ubuntu-latest
+    env:
+      AIRFLOW_VERSION: "3.4.1"
+      AIRFLOW_HOME: ${{ github.workspace }}/.airflow
+      AIRFLOW__CORE__DAGS_FOLDER: ${{ github.workspace }}/dags
+      AIRFLOW__CORE__LOAD_EXAMPLES: "False"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install Airflow (with constraints) and the project
+        run: |
+          python -m pip install --upgrade pip
+          pip install "apache-airflow==${AIRFLOW_VERSION}" -e ".[dev]" \
+            --constraint "https://raw.githubusercontent.com/apache/airflow/constraints-${AIRFLOW_VERSION}/constraints-3.11.txt"
+      - name: Initialise the Airflow metadata database
+        run: airflow db migrate
+      - name: DAG import test and offline dry runs (pytest)
+        run: pytest -q tests/test_dag.py tests/test_pipeline.py
+      - name: Offline dry run of both DAGs on the committed extract (Airflow CLI)
+        # `airflow dags test` exits 1 when a task fails. The CLI looks the DAG up
+        # in Airflow's configured DAGs folder, so point it at this repo's dags/
+        # in the step itself as well as in the job env: with the default
+        # ($AIRFLOW_HOME/dags) the folder is empty and the CLI reports
+        # "Dag 'equity_desk_market' could not be found".
+        run: |
+          export AIRFLOW__CORE__DAGS_FOLDER="$PWD/dags"
+          export AIRFLOW__CORE__LOAD_EXAMPLES=False
+          airflow dags test equity_desk_market 2026-12-22 -c '{"offline": true}'
+          airflow dags test equity_desk_fundamentals 2026-12-22 -c '{"offline": true}'
+          cat data/freshness_report.json

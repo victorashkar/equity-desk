@@ -202,48 +202,57 @@ def fetch_treasury(years: tuple[int, ...] = TREASURY_YEARS, extract_dir: Path = 
     return m
 
 
-def fetch_all(extract_dir: Path = config.EXTRACT_DIR, raw_dir: Path = config.RAW_DIR,
-              treasury_years: tuple[int, ...] = TREASURY_YEARS, refresh: bool = False) -> dict:
-    sec = PoliteClient(raw_dir / "sec", config.SEC_USER_AGENT, max_per_second=8)
-    other = _other_client(raw_dir)
-    use_cache = not refresh
-    manifest: list[dict] = []
+# The two scheduled parts. Fundamentals (SEC company facts and submissions)
+# change when a company files, so they are fetched weekly; prices and the
+# Treasury curve change every trading day. Each part writes the files it owns
+# under extract_dir and returns their manifest entries.
+FUNDAMENTALS_PREFIXES = ("sec/",)
+MARKET_PREFIXES = ("prices/", "treasury/")
 
-    def record(path: Path, url: str, retrieved_at: str, source: str) -> None:
-        manifest.append({"file": str(path.relative_to(extract_dir)), "url": url,
-                         "retrieved_at": retrieved_at, "licence": LICENCES[source]})
 
-    sec_started = time.perf_counter()
+def _entry(extract_dir: Path, path: Path, url: str, retrieved_at: str, source: str) -> dict:
+    return {"file": str(path.relative_to(extract_dir)), "url": url,
+            "retrieved_at": retrieved_at, "licence": LICENCES[source]}
+
+
+def _fetch_fundamentals(sec: PoliteClient, extract_dir: Path, use_cache: bool) -> tuple[list[dict], dict]:
+    entries: list[dict] = []
+    started = time.perf_counter()
     tickers = sec.get(SEC_TICKERS, use_cache)
     wanted = set(config.COMPANIES)
     subset = {k: v for k, v in tickers.json().items() if v["ticker"] in wanted}
     p = extract_dir / "sec" / "company_tickers.json"
     _write_json(p, subset)
-    record(p, SEC_TICKERS, tickers.retrieved_at, "sec")
+    entries.append(_entry(extract_dir, p, SEC_TICKERS, tickers.retrieved_at, "sec"))
 
     for ticker, cik in config.COMPANIES.items():
         url = SEC_FACTS.format(cik=cik)
         got = sec.get(url, use_cache)
         p = extract_dir / "sec" / f"companyfacts_{ticker}.json"
         _write_json(p, trim_company_facts(got.json()))
-        record(p, url, got.retrieved_at, "sec")
+        entries.append(_entry(extract_dir, p, url, got.retrieved_at, "sec"))
 
         url = SEC_SUBMISSIONS.format(cik=cik)
         got = sec.get(url, use_cache)
         p = extract_dir / "sec" / f"submissions_{ticker}.json"
         _write_json(p, trim_submissions(got.json()))
-        record(p, url, got.retrieved_at, "sec")
-    sec_stats = {
+        entries.append(_entry(extract_dir, p, url, got.retrieved_at, "sec"))
+    stats = {
         "companies": len(config.COMPANIES),
         "documents": 1 + 2 * len(config.COMPANIES),
         "network_requests": sec.network_calls,
-        "seconds": round(time.perf_counter() - sec_started, 1),
+        "seconds": round(time.perf_counter() - started, 1),
         "max_requests_in_any_second": sec.max_requests_in_any_second(),
     }
+    return entries, stats
 
+
+def _fetch_market(other: PoliteClient, extract_dir: Path, treasury_years: tuple[int, ...],
+                  use_cache: bool) -> list[dict]:
+    entries: list[dict] = []
     for year in treasury_years:
         p, url, retrieved_at = _fetch_treasury_year(other, year, extract_dir, use_cache)
-        record(p, url, retrieved_at, "treasury")
+        entries.append(_entry(extract_dir, p, url, retrieved_at, "treasury"))
 
     for symbol in config.PRICE_STOCKS + config.ETFS:
         url = YAHOO.format(symbol=symbol)
@@ -251,24 +260,62 @@ def fetch_all(extract_dir: Path = config.EXTRACT_DIR, raw_dir: Path = config.RAW
         rows, splits = yahoo_rows(got.json())
         p = extract_dir / "prices" / f"{symbol}.csv"
         _write_csv(p, rows)
-        record(p, url, got.retrieved_at, "yahoo")
+        entries.append(_entry(extract_dir, p, url, got.retrieved_at, "yahoo"))
         if splits:
             sp = extract_dir / "prices" / f"{symbol}_splits.json"
             _write_json(sp, splits)
-            record(sp, url, got.retrieved_at, "yahoo")
+            entries.append(_entry(extract_dir, sp, url, got.retrieved_at, "yahoo"))
 
     for symbol in config.CRYPTO:
         url = BINANCE.format(symbol=symbol)
         got = other.get(url, use_cache)
         p = extract_dir / "prices" / f"{symbol}.csv"
         _write_csv(p, binance_rows(got.json()))
-        record(p, url, got.retrieved_at, "binance")
+        entries.append(_entry(extract_dir, p, url, got.retrieved_at, "binance"))
+    return entries
 
+
+def _write_manifest(extract_dir: Path, entries: list[dict]) -> dict:
     out = {"generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-           "files": sorted(manifest, key=lambda m: m["file"])}
-    _write_json(extract_dir / "fetch_stats.json", {"sec": sec_stats})
+           "files": sorted(entries, key=lambda m: m["file"])}
     _write_json(extract_dir / "manifest.json", out)
     return out
+
+
+def merge_manifest(extract_dir: Path, prefixes: tuple[str, ...], entries: list[dict]) -> dict:
+    """Replace the manifest entries under `prefixes` with `entries` and keep the
+    rest, so a prices run does not drop the SEC files and the other way round."""
+    path = extract_dir / "manifest.json"
+    old = json.loads(path.read_text())["files"] if path.exists() else []
+    kept = [f for f in old if not f["file"].startswith(prefixes)]
+    return _write_manifest(extract_dir, kept + entries)
+
+
+def fetch_fundamentals(extract_dir: Path = config.EXTRACT_DIR, raw_dir: Path = config.RAW_DIR,
+                       refresh: bool = False) -> dict:
+    """The weekly part: SEC ticker map, company facts and submissions."""
+    sec = PoliteClient(raw_dir / "sec", config.SEC_USER_AGENT, max_per_second=8)
+    entries, stats = _fetch_fundamentals(sec, extract_dir, not refresh)
+    _write_json(extract_dir / "fetch_stats.json", {"sec": stats})
+    return merge_manifest(extract_dir, FUNDAMENTALS_PREFIXES, entries)
+
+
+def fetch_market(extract_dir: Path = config.EXTRACT_DIR, raw_dir: Path = config.RAW_DIR,
+                 treasury_years: tuple[int, ...] = TREASURY_YEARS, refresh: bool = False) -> dict:
+    """The daily part: Treasury yield curves, stock, ETF and crypto prices."""
+    entries = _fetch_market(_other_client(raw_dir), extract_dir, treasury_years, not refresh)
+    return merge_manifest(extract_dir, MARKET_PREFIXES, entries)
+
+
+def fetch_all(extract_dir: Path = config.EXTRACT_DIR, raw_dir: Path = config.RAW_DIR,
+              treasury_years: tuple[int, ...] = TREASURY_YEARS, refresh: bool = False) -> dict:
+    """Both parts; writes a new manifest with exactly the files fetched."""
+    sec = PoliteClient(raw_dir / "sec", config.SEC_USER_AGENT, max_per_second=8)
+    use_cache = not refresh
+    entries, stats = _fetch_fundamentals(sec, extract_dir, use_cache)
+    entries += _fetch_market(_other_client(raw_dir), extract_dir, treasury_years, use_cache)
+    _write_json(extract_dir / "fetch_stats.json", {"sec": stats})
+    return _write_manifest(extract_dir, entries)
 
 
 def main(argv: list[str] | None = None) -> None:

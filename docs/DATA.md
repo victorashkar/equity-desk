@@ -70,6 +70,8 @@ python -m equity_desk.universe         # re-apply the universe rule (optional)
 python -m equity_desk.fetch            # uses data/raw cache where present
 python -m equity_desk.fetch --refresh  # download everything again
 python -m equity_desk.library          # latest 10-K and 10-Q text, passages for all companies
+python -m equity_desk.refresh --scope market --force        # what the daily Airflow DAG does
+python -m equity_desk.refresh --scope fundamentals --force  # what the weekly one does
 ```
 
 ## Rules this project follows

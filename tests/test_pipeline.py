@@ -1,0 +1,191 @@
+"""The pipeline steps the refresh command and the Airflow DAGs share."""
+
+import json
+import socket
+
+import pytest
+
+from equity_desk import config, pipeline
+from equity_desk.fetch import merge_manifest
+
+
+@pytest.fixture
+def no_network(monkeypatch):
+    def refuse(*a, **k):
+        raise AssertionError("this step must not open a socket")
+
+    monkeypatch.setattr(socket, "create_connection", refuse)
+
+
+def test_validate_passes_on_the_committed_extract():
+    out = pipeline.validate()
+    # 1 ticker map + 100 companies x (facts, submissions) + 8 Treasury years
+    # (2019-2026) + 9 price files + Walmart's split file = 219.
+    assert out["manifest_files"] == 1 + 200 + 8 + 9 + 1
+    assert out["companies"] == 100
+    assert out["treasury_files"] == 8
+    assert out["price_symbols"] == 9
+    assert out["price_rows"] == 10_776
+    # The only price warning is Walmart's 3-for-1 split of 2024-02-26, which the
+    # stored closes already reflect; no gap or jump is flagged.
+    assert out["price_warnings"] == {"split": 1}
+    assert out["latest_close"]["AAPL"] == "2026-12-21"
+
+
+def _rewrite_prices(extract, symbol, edit):
+    path = extract / "prices" / f"{symbol}.csv"
+    lines = path.read_text().splitlines()
+    path.write_text("\n".join(edit(lines)) + "\n")
+
+
+def test_validate_stops_on_a_missing_file(extract_copy):
+    (extract_copy / "sec" / "companyfacts_KO.json").unlink()
+    with pytest.raises(pipeline.ValidationError) as e:
+        pipeline.validate(extract_copy)
+    assert "sec/companyfacts_KO.json is in the manifest but missing" in e.value.errors
+
+
+def test_validate_stops_on_bad_price_rows(extract_copy):
+    # Row 1 is the header. Repeat AAPL's first day, set its second close to 0
+    # and give MSFT a high below its low.
+    _rewrite_prices(extract_copy, "AAPL",
+                    lambda ls: ls[:2] + [ls[1]] + [ls[2].rsplit(",", 3)[0] + ",0,0,1"] + ls[3:])
+    def invert(ls):
+        d, o, h, low, rest = ls[5].split(",", 4)
+        return ls[:5] + [",".join([d, o, low, h, rest])] + ls[6:]
+    _rewrite_prices(extract_copy, "MSFT", invert)
+    with pytest.raises(pipeline.ValidationError) as e:
+        pipeline.validate(extract_copy)
+    assert e.value.errors == [
+        "prices/AAPL.csv has 1 duplicate dates",
+        "prices/AAPL.csv has 1 rows with a close that is not positive",
+        "prices/MSFT.csv has 1 rows with high below low",
+    ]
+
+
+def test_validate_stops_on_facts_without_us_gaap(extract_copy):
+    path = extract_copy / "sec" / "companyfacts_JNJ.json"
+    doc = json.loads(path.read_text())
+    doc["facts"].pop("us-gaap")
+    path.write_text(json.dumps(doc))
+    with pytest.raises(pipeline.ValidationError) as e:
+        pipeline.validate(extract_copy)
+    assert e.value.errors == ["sec/companyfacts_JNJ.json has no us-gaap facts"]
+
+
+def test_validate_stops_on_an_unreadable_manifest(extract_copy):
+    (extract_copy / "manifest.json").write_text("{not json")
+    with pytest.raises(pipeline.ValidationError, match="manifest.json cannot be read"):
+        pipeline.validate(extract_copy)
+
+
+def test_merge_manifest_replaces_only_its_own_part(extract_copy):
+    """A market run must keep the 201 SEC entries and drop the old price and
+    Treasury entries it replaces."""
+    new = [{"file": "prices/SPY.csv", "url": "u", "retrieved_at": "2026-12-23T23:00:00Z", "licence": "l"}]
+    m = merge_manifest(extract_copy, ("prices/", "treasury/"), new)
+    names = [f["file"] for f in m["files"]]
+    assert sum(n.startswith("sec/") for n in names) == 201
+    assert [n for n in names if not n.startswith("sec/")] == ["prices/SPY.csv"]
+    assert json.loads((extract_copy / "manifest.json").read_text())["files"] == m["files"]
+
+
+def test_offline_fetch_is_skipped_without_network(no_network):
+    out = pipeline.fetch("market", offline=True)
+    assert out["skipped"].startswith("offline")
+    with pytest.raises(ValueError):
+        pipeline.fetch("everything", offline=True)
+
+
+def test_steps_in_order_on_the_extract(tmp_path, no_network):
+    """The DAG's task order, run as plain functions on a fresh warehouse file
+    without the full library (as in CI)."""
+    db = tmp_path / "wh.duckdb"
+    pipeline.validate()
+    loaded = pipeline.load(db, use_library=False)
+    assert loaded["tables"]["raw.companies"] == 100
+    assert loaded["tables"]["raw.prices"] == 10_776
+    assert loaded["tables"]["raw.filing_passages"] == 3_708   # the five committed companies
+    computed = pipeline.compute(db, "2026-12-22")
+    assert computed["as_of"] == "2026-12-22" and computed["ratio_rows"] > 0
+    ix = pipeline.index(db)
+    assert ix["passages"] == 3_708 and ix["companies"] == 5
+    # The same 19 of 22 labelled queries as the benchmark on the committed passages.
+    assert ix["retrieval"] == {"queries": 22, "hit_at_5": round(19 / 22, 4),
+                               "hit_at_5_company_filter": round(21 / 22, 4)}
+    report = pipeline.freshness_report(db, tmp_path / "freshness.json")
+    assert report["stale"] == []
+    assert {t["table"]: t["age_days"] for t in report["tables"]} == {
+        "raw.companies": 0, "raw.filing_passages": 0, "raw.prices": 0,
+        "raw.treasury_yields": 0, "raw.xbrl_facts": 0}
+    assert json.loads((tmp_path / "freshness.json").read_text())["tables"] == report["tables"]
+
+
+def test_freshness_limits(tmp_path):
+    """Every source table was retrieved on 2026-12-22. Measured on 2026-12-26 the
+    prices are 4 days old, at the limit and still fresh; on 2026-12-27 they
+    are 5 days old and stale, while the weekly tables (limit 8) are not."""
+    db = tmp_path / "wh.duckdb"
+    pipeline.load(db, use_library=False)
+    pipeline.compute(db, "2026-12-26")
+    assert pipeline.freshness_report(db)["stale"] == []
+    pipeline.compute(db, "2026-12-27")
+    report = pipeline.freshness_report(db)
+    assert report["stale"] == ["raw.prices", "raw.treasury_yields"]
+    ages = {t["table"]: (t["age_days"], t["max_age_days"]) for t in report["tables"]}
+    assert ages["raw.xbrl_facts"] == (5, 8)
+    assert ages["raw.prices"] == (5, 4)
+    assert "STALE" in pipeline.format_report(report)
+
+
+def test_index_refuses_an_empty_library(tmp_path, extract_copy):
+    for p in (extract_copy / "filings").glob("*.jsonl.gz"):
+        p.unlink()
+    db = tmp_path / "wh.duckdb"
+    pipeline.load(db, extract_copy, use_library=False)
+    pipeline.compute(db, "2026-12-22")
+    with pytest.raises(RuntimeError, match="no filing passages"):
+        pipeline.index(db)
+
+
+def test_lock_files_stay_out_of_the_extract(tmp_path):
+    db = tmp_path / "wh.duckdb"
+    pipeline.load(db, use_library=False)
+    assert (tmp_path / "wh.duckdb.lock").exists()
+    assert not list(config.EXTRACT_DIR.glob("*.lock"))
+
+
+def test_a_step_waits_for_another_process_reading_the_warehouse(tmp_path):
+    """DuckDB refuses to open a file for writing while another process has it
+    open, even read-only. An Airflow scheduler run hit exactly that: the daily
+    run's freshness report was reading while the weekly run's compute started.
+    Here a second process holds the pipeline lock and a read-only connection
+    for 1.5 s; compute must wait for it and then succeed."""
+    import subprocess
+    import sys
+    import time
+
+    db = tmp_path / "wh.duckdb"
+    pipeline.load(db, use_library=False)
+    ready = tmp_path / "ready"
+    holder = subprocess.Popen([sys.executable, "-c", f"""
+import time, duckdb
+from pathlib import Path
+from equity_desk import pipeline
+with pipeline._locked(pipeline._db_lock({str(db)!r})), duckdb.connect({str(db)!r}, read_only=True):
+    Path({str(ready)!r}).touch()
+    time.sleep(1.5)
+"""])
+    try:
+        deadline = time.monotonic() + 60
+        while not ready.exists():
+            assert holder.poll() is None and time.monotonic() < deadline
+            time.sleep(0.05)
+        started = time.perf_counter()
+        out = pipeline.compute(db, "2026-12-22")
+        waited = time.perf_counter() - started
+    finally:
+        holder.wait(timeout=60)
+    assert holder.returncode == 0
+    assert out["ratio_rows"] > 0
+    assert waited > 0.5   # it queued behind the reader instead of failing

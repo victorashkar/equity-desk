@@ -1,0 +1,310 @@
+"""The refresh pipeline as separate steps, shared by the refresh command and the
+Airflow DAGs in dags/equity_desk_dag.py.
+
+  fetch      download one part of the public data into the extract
+             ("fundamentals": SEC facts, submissions and the latest 10-K and
+             10-Q text; "market": Treasury curves, stock, ETF and crypto prices)
+  validate   check the extract before anything is loaded; a broken file stops
+             the run here and the warehouse keeps its last good tables
+  load       (re)load the raw and staging tables from the extract
+  compute    build the staging views and mart tables (the dbt model files)
+  index      build the TF-IDF passage index and score the hand-labelled queries
+  freshness  how old each source table is, against the age its schedule allows
+
+Each step takes paths and plain values and returns a JSON-safe dict, so an
+Airflow task can pass it on as an XCom. Every step that opens the warehouse
+file, to write or to read, takes the same file lock, and a fetch locks the
+extract: DuckDB lets one process write a file only while no other process has
+it open, so a daily market run and a weekly fundamentals run that overlap take
+turns instead of failing.
+"""
+
+from __future__ import annotations
+
+import contextlib
+import json
+import time
+from datetime import date, datetime
+from pathlib import Path
+
+import duckdb
+import pandas as pd
+
+from . import config
+
+SCOPES = ("fundamentals", "market", "all")
+
+# How old (days since retrieval) each source table may get before the report
+# calls it stale. Prices and yields are fetched every day; four days allows a
+# long weekend with a failed run, the same gap prices.py accepts between two
+# stock closes. Fundamentals and filing text are fetched once a week.
+MAX_AGE_DAYS = {
+    "raw.prices": 4,
+    "raw.treasury_yields": 4,
+    "raw.xbrl_facts": 8,
+    "raw.companies": 8,
+    "raw.filing_passages": 8,
+}
+
+PRICE_COLUMNS = ["date", "open", "high", "low", "close", "adj_close", "volume"]
+
+
+class ValidationError(RuntimeError):
+    """The extract has a problem that would load wrong or missing data."""
+
+    def __init__(self, errors: list[str]) -> None:
+        self.errors = errors
+        shown = "; ".join(errors[:10]) + (f" (and {len(errors) - 10} more)" if len(errors) > 10 else "")
+        super().__init__(f"{len(errors)} validation error(s): {shown}")
+
+
+@contextlib.contextmanager
+def _locked(path: Path):
+    """An exclusive lock on `path` for the duration of the block (POSIX only;
+    on other systems the block runs unlocked)."""
+    try:
+        import fcntl
+    except ImportError:          # pragma: no cover - Windows
+        yield
+        return
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("w") as fh:
+        fcntl.flock(fh, fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            fcntl.flock(fh, fcntl.LOCK_UN)
+
+
+def _extract_lock(extract_dir: Path) -> Path:
+    return extract_dir.parent / ".extract.lock"
+
+
+def _db_lock(db_path: Path | str) -> Path:
+    return Path(f"{db_path}.lock")
+
+
+# -- fetch ----------------------------------------------------------------
+def fetch(scope: str, extract_dir: Path = config.EXTRACT_DIR, raw_dir: Path = config.RAW_DIR,
+          library_dir: Path = config.LIBRARY_DIR, refresh: bool = True,
+          offline: bool = False) -> dict:
+    """Download one part of the data. `refresh` downloads the SEC JSON, prices
+    and yields again instead of reading the raw cache (a scheduled run needs
+    the new data); filing documents never change once filed, so the library
+    reads them from the cache either way and downloads only new filings.
+    `offline` skips the step: the run then works on the extract as it is."""
+    if scope not in SCOPES:
+        raise ValueError(f"scope must be one of {SCOPES}, not {scope!r}")
+    if offline:
+        return {"scope": scope, "skipped": "offline: using the extract as it is"}
+    from . import fetch as f
+    from .library import build_library
+    t = time.perf_counter()
+    out: dict = {"scope": scope}
+    with _locked(_extract_lock(extract_dir)):
+        if scope == "all":
+            m = f.fetch_all(extract_dir, raw_dir, refresh=refresh)
+        elif scope == "fundamentals":
+            m = f.fetch_fundamentals(extract_dir, raw_dir, refresh=refresh)
+        else:
+            m = f.fetch_market(extract_dir, raw_dir, refresh=refresh)
+        out["manifest_files"] = len(m["files"])
+        if scope in ("fundamentals", "all"):
+            lib = build_library(extract_dir=extract_dir, library_dir=library_dir, raw_dir=raw_dir)
+            out["library"] = {k: lib["stats"][k] for k in ("documents", "passages", "failures")}
+    out["seconds"] = round(time.perf_counter() - t, 2)
+    return out
+
+
+# -- validate -------------------------------------------------------------
+def _check_prices(symbol: str, extract_dir: Path, errors: list[str]) -> pd.DataFrame | None:
+    path = extract_dir / "prices" / f"{symbol}.csv"
+    if not path.exists():
+        errors.append(f"prices/{symbol}.csv is missing")
+        return None
+    df = pd.read_csv(path)
+    missing = [c for c in PRICE_COLUMNS if c not in df.columns]
+    if missing:
+        errors.append(f"prices/{symbol}.csv lacks columns {missing}")
+        return None
+    if df.empty:
+        errors.append(f"prices/{symbol}.csv has no rows")
+        return None
+    before = len(errors)
+    dates = pd.to_datetime(df["date"], errors="coerce")
+    if dates.isna().any():
+        errors.append(f"prices/{symbol}.csv has {int(dates.isna().sum())} unreadable dates")
+    dup = int(dates.duplicated().sum())
+    if dup:
+        errors.append(f"prices/{symbol}.csv has {dup} duplicate dates")
+    bad_close = int((~(df["close"] > 0)).sum())   # also catches NaN
+    if bad_close:
+        errors.append(f"prices/{symbol}.csv has {bad_close} rows with a close that is not positive")
+    inverted = int((df["high"] < df["low"]).sum())
+    if inverted:
+        errors.append(f"prices/{symbol}.csv has {inverted} rows with high below low")
+    # A series with errors gets no gap and jump check: the run stops anyway.
+    return df.assign(date=dates) if len(errors) == before else None
+
+
+def validate(extract_dir: Path = config.EXTRACT_DIR) -> dict:
+    """Check the extract before loading. Raises ValidationError on any error;
+    gaps, jumps and splits in the price series (prices.check_series) are
+    reported as warnings because they can be real (a holiday, a crash)."""
+    with _locked(_extract_lock(extract_dir)):
+        return _validate(extract_dir)
+
+
+def _validate(extract_dir: Path) -> dict:
+    from .prices import asset_class, check_series, load_splits
+    errors: list[str] = []
+    mpath = extract_dir / "manifest.json"
+    try:
+        files = json.loads(mpath.read_text())["files"]
+    except (OSError, ValueError, KeyError) as exc:
+        raise ValidationError([f"manifest.json cannot be read: {exc}"]) from exc
+    listed = {f["file"]: f for f in files}
+    for name, f in listed.items():
+        if not (extract_dir / name).exists():
+            errors.append(f"{name} is in the manifest but missing")
+        if not f.get("url") or not f.get("retrieved_at"):
+            errors.append(f"{name} has no source URL or retrieval date in the manifest")
+
+    for ticker in config.COMPANIES:
+        for kind in ("companyfacts", "submissions"):
+            name = f"sec/{kind}_{ticker}.json"
+            if name not in listed:
+                errors.append(f"{name} is not in the manifest")
+                continue
+            try:
+                doc = json.loads((extract_dir / name).read_text())
+            except (OSError, ValueError) as exc:
+                errors.append(f"{name} cannot be read: {exc}")
+                continue
+            if kind == "companyfacts" and not doc.get("facts", {}).get("us-gaap"):
+                errors.append(f"{name} has no us-gaap facts")
+            if kind == "submissions" and not (doc.get("name") and doc.get("filings")):
+                errors.append(f"{name} has no company name or no filings")
+
+    symbols = config.PRICE_STOCKS + config.ETFS + config.CRYPTO
+    warnings: dict[str, int] = {}
+    latest: dict[str, str] = {}
+    rows = 0
+    for symbol in symbols:
+        if f"prices/{symbol}.csv" not in listed:
+            errors.append(f"prices/{symbol}.csv is not in the manifest")
+        df = _check_prices(symbol, extract_dir, errors)
+        if df is None:
+            continue
+        rows += len(df)
+        df = df.sort_values("date").reset_index(drop=True)
+        latest[symbol] = df["date"].iloc[-1].strftime("%Y-%m-%d")
+        df.insert(0, "symbol", symbol)
+        df["asset_class"] = asset_class(symbol)
+        for issue in check_series(df, load_splits(symbol, extract_dir)):
+            warnings[issue.kind] = warnings.get(issue.kind, 0) + 1
+
+    treasury = sorted(n for n in listed if n.startswith("treasury/"))
+    if not treasury:
+        errors.append("no Treasury yield curve file in the manifest")
+    for name in treasury:
+        header = (extract_dir / name).read_text().splitlines()[:1]
+        if not header or not header[0].startswith("Date") or "10 Yr" not in header[0]:
+            errors.append(f"{name} has no Date and 10 Yr columns")
+
+    if errors:
+        raise ValidationError(errors)
+    return {"manifest_files": len(listed), "companies": len(config.COMPANIES),
+            "price_symbols": len(symbols), "price_rows": rows, "latest_close": latest,
+            "treasury_files": len(treasury), "price_warnings": warnings}
+
+
+# -- load, compute, index ---------------------------------------------------
+def load(db_path: Path | str = config.DB_PATH, extract_dir: Path = config.EXTRACT_DIR,
+         library_dir: Path | None = None, use_library: bool = True) -> dict:
+    """Reload every raw and staging table from the extract (a full reload: it
+    takes about a second, so there is no incremental path to get wrong). The
+    passages of the full library (config.LIBRARY_DIR unless `library_dir` is
+    given) are added when it exists and `use_library` is true."""
+    library_dir = Path(library_dir or config.LIBRARY_DIR) if use_library else None
+    from .warehouse import load as load_tables
+    Path(db_path).parent.mkdir(parents=True, exist_ok=True)
+    t = time.perf_counter()
+    with (_locked(_extract_lock(extract_dir)), _locked(_db_lock(db_path)),
+          duckdb.connect(str(db_path)) as con):
+        load_tables(con, extract_dir, library_dir if library_dir and library_dir.exists() else None)
+        counts = dict(con.execute(
+            "SELECT schema_name || '.' || table_name, estimated_size FROM duckdb_tables() "
+            "WHERE schema_name IN ('raw', 'staging') ORDER BY 1").fetchall())
+    return {"tables": counts, "seconds": round(time.perf_counter() - t, 2)}
+
+
+def compute(db_path: Path | str = config.DB_PATH, as_of: str | None = None) -> dict:
+    """Run the dbt model files on the loaded tables. `as_of` (YYYY-MM-DD) is the
+    date freshness is measured against; Airflow passes the run's date."""
+    from .warehouse import compute as run
+    day = date.fromisoformat(as_of) if as_of else date.today()
+    t = time.perf_counter()
+    with _locked(_db_lock(db_path)), duckdb.connect(str(db_path)) as con:
+        models = run(con, day)
+        ratios = con.execute("SELECT count(*) FROM mart.ratios").fetchone()[0]
+    return {"models": len(models), "ratio_rows": ratios, "as_of": day.isoformat(),
+            "seconds": round(time.perf_counter() - t, 2)}
+
+
+def index(db_path: Path | str = config.DB_PATH) -> dict:
+    """Build the passage search index from the warehouse and score it on the
+    hand-labelled retrieval queries. The app builds the same index when it
+    starts; this step proves the new passages index and still find the
+    labelled answers. Raises if there is nothing to index."""
+    from . import search
+    t = time.perf_counter()
+    with _locked(_db_lock(db_path)), duckdb.connect(str(db_path), read_only=True) as con:
+        passages = search.load_passages(con)
+    idx = search.PassageIndex(passages)
+    if len(idx) == 0:
+        raise RuntimeError("no filing passages to index")
+    build_s = time.perf_counter() - t
+    out = {"passages": len(idx), "companies": len(set(idx.ticker.tolist())),
+           "vocabulary": len(idx.vectorizer.vocabulary_), "seconds": round(build_s, 2)}
+    if search.QUERIES_FILE.exists():
+        ev = search.evaluate(idx, search.load_queries())
+        out["retrieval"] = {"queries": ev["queries"],
+                            "hit_at_5": round(ev["unfiltered"]["hit_at_5"], 4),
+                            "hit_at_5_company_filter": round(ev["company_filter"]["hit_at_5"], 4)}
+    return out
+
+
+# -- freshness --------------------------------------------------------------
+def freshness_report(db_path: Path | str = config.DB_PATH, out_path: Path | None = None) -> dict:
+    """Age of every source table (days since its newest row was retrieved, as of
+    the compute step's date) against MAX_AGE_DAYS, and the date of the latest
+    close per symbol. Stale tables are listed, not raised: the app still works
+    on older data, and the footer shows the same ages."""
+    with _locked(_db_lock(db_path)), duckdb.connect(str(db_path), read_only=True) as con:
+        rows = con.execute("SELECT table_name, row_count, retrieved_at, age_days "
+                           "FROM mart.freshness ORDER BY table_name").fetchall()
+        closes = con.execute("SELECT symbol, CAST(max(date) AS VARCHAR) FROM raw.prices "
+                             "GROUP BY symbol ORDER BY symbol").fetchall()
+    tables = []
+    for name, count, retrieved, age in rows:
+        limit = MAX_AGE_DAYS.get(name)
+        tables.append({"table": name, "rows": count, "retrieved_at": retrieved,
+                       "age_days": age, "max_age_days": limit,
+                       "stale": bool(limit is not None and age is not None and age > limit)})
+    report = {"generated_at": datetime.now().astimezone().isoformat(timespec="seconds"),
+              "tables": tables, "latest_close": dict(closes),
+              "stale": [t["table"] for t in tables if t["stale"]]}
+    if out_path is not None:
+        Path(out_path).parent.mkdir(parents=True, exist_ok=True)
+        Path(out_path).write_text(json.dumps(report, indent=1) + "\n")
+    return report
+
+
+def format_report(report: dict) -> str:
+    lines = [f"{'table':22s} {'rows':>8s}  {'age':>4s}  limit  status"]
+    for t in report["tables"]:
+        limit = "-" if t["max_age_days"] is None else str(t["max_age_days"])
+        lines.append(f"{t['table']:22s} {t['rows']:>8,d}  {t['age_days']:>4}  {limit:>5s}  "
+                     f"{'STALE' if t['stale'] else 'ok'}")
+    return "\n".join(lines)
