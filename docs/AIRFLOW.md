@@ -7,8 +7,8 @@ and a manual refresh do exactly the same work.
 
 | DAG | Schedule (UTC) | Tasks |
 |---|---|---|
-| `equity_desk_fundamentals` | Sundays 06:00 (`0 6 * * 0`) | fetch, validate, load, compute, index, freshness_report |
-| `equity_desk_market` | every day 23:00 (`0 23 * * *`) | fetch, validate, load, compute, freshness_report |
+| `equity_desk_fundamentals` | Sundays 06:00 (`0 6 * * 0`) | fetch, validate, load, compute, schema_tests, index, freshness_report |
+| `equity_desk_market` | every day 23:00 (`0 23 * * *`) | fetch, validate, load, compute, schema_tests, freshness_report |
 
 Fundamentals change when a company files, a few times a year per company,
 so once a week is enough. Prices and the Treasury curve change every
@@ -26,6 +26,7 @@ because prices do not change the filing passages.
 | validate | `pipeline.validate()` | Reads the extract before anything is loaded: every manifest file exists and has a URL and retrieval date; every company has facts with us-gaap tags and submissions with a name and filings; every price file has the columns, no unreadable or repeated dates, no close at or below zero, no high below low; every Treasury file has a 10-year column. Gaps, jumps over 40% and splits are counted as warnings, since they can be real. | Any error. The warehouse then keeps its last good tables. |
 | load | `pipeline.load()` | Reloads every raw and staging table from the extract (and from `data/library` when it exists). A full reload takes about a second, so there is no incremental logic to get wrong. | |
 | compute | `pipeline.compute()` | Runs the dbt model files: staging views, ratios, valuation snapshot, freshness. | |
+| schema_tests | `pipeline.schema_tests()` | Runs `dbt test` on the tables compute just wrote: the 57 schema tests in `src/equity_desk/dbt/models` (unique keys, not null, relationships, accepted ranges on margins). Logs one line such as `dbt schema tests: 57 run, 56 pass, 1 warn, 0 fail, 0 error` and the warn-only review list. dbt's files go to `dbt_target/` next to the warehouse file. Without the `dbt` extra installed it logs that it was skipped. | A test fails or errors. The index and freshness report then do not run on the broken marts. |
 | index | `pipeline.index()` | Builds the TF-IDF passage index and scores it on the 22 hand-labelled search queries. The app builds the same index when it starts; this task shows the new passages index and still find the labelled answers. | There are no passages. |
 | freshness_report | `pipeline.freshness_report()` | Days since each source table was retrieved, against the age its schedule allows (prices and yields 4 days, fundamentals and filing text 8), and the date of the latest close per symbol. Prints a table and writes `freshness_report.json` next to the warehouse file. | Never: a stale table is listed, not raised, because the app still works on older data and its footer shows the same ages. |
 
@@ -151,6 +152,17 @@ task order, schedules and retries, and offline runs of both) and
 `airflow dags test`. `data/library` is committed, so those runs load and
 index the 97,203 passages of all 100 companies, as on the laptop. The main test job
 does not install Airflow and skips `tests/test_dag.py`.
+
+The Airflow job does not install dbt-duckdb: resolving `apache-airflow==3.4.1` with its
+constraints file together with the `dbt` extra did not finish in ten minutes of pip
+backtracking on the development laptop, so the two are kept apart. In that job the
+schema_tests task therefore logs "skipped, dbt-duckdb is not installed". The main
+test job installs the `dbt` extra and runs the same `pipeline.schema_tests` step
+three ways: in `tests/test_pipeline.py` (pass on the extract, and a planted unit
+error in Apple's FY2024 gross profit that must stop the step), in
+`python -m equity_desk.refresh --offline`, and as `dbt build`. To run the task for
+real under Airflow, install dbt-duckdb in a virtual environment of its own and put
+its `dbt` first on the scheduler's PATH.
 
 `tests/test_dag.py` sets `AIRFLOW__CORE__DAGS_FOLDER` to this repo's `dags/`
 before importing Airflow. Airflow's in-process test run writes the DAG to the

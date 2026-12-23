@@ -57,6 +57,18 @@ fundamentals and filing text and a daily run for prices and Treasury
 yields, each validating the downloaded files before loading them and
 ending with a report of how old every table is. They call the same
 functions as the one-command refresh.
+The ratios, valuation multiples and table ages are not computed in the app:
+they are dbt-duckdb models in [src/equity_desk/dbt](src/equity_desk/dbt)
+(four staging views and four marts: `fundamentals_wide`, `ratios`,
+`valuation_snapshot`, `freshness`), each ratio with its formula as text,
+checked by 57 dbt schema tests (unique keys, not null, relationships, and
+accepted ranges on margins). Python downloads, normalises and loads the
+tables the models read, and the app reads its ratios and multiples from the
+marts; only the DCF, which reruns on every slider move, is Python. Each refresh and each Airflow run runs the schema tests right
+after building the marts (the `schema_tests` step), and a failed test stops
+the run before the passage index and the freshness report; `dbt build` also
+runs in CI. On the committed extract 56 of the 57 tests pass and one
+warn-only test lists six net margins above 100% for review.
 
 Research and education only. Not investment advice.
 
@@ -166,9 +178,12 @@ tag, ratio formula, and the screen that shows it.
    yield) are plain SQL, each with its formula as text. A NULL input gives a
    NULL ratio. The app does not need dbt: `transform.py` runs the same model
    files directly, resolving only `ref`, `source` and `var`.
-5. **Check**: `dbt build` runs 57 schema tests (unique keys, not null,
-   relationships to the company list and concept dictionary, price bars, and
-   accepted ranges on margins); tests recompute ratios by hand from the 10-K
+5. **Check**: the `schema_tests` step of the refresh and of both Airflow
+   DAGs runs `dbt test` on the marts compute just built: 57 schema tests
+   (unique keys, not null, relationships to the company list and concept
+   dictionary, price bars, and accepted ranges on margins). A failed test
+   raises and stops the run; the warn-only review list is printed. Without
+   the dbt extra installed the step says it was skipped. Tests recompute ratios by hand from the 10-K
    figures for five companies, and the benchmark recomputes every ratio in
    independent Python.
 6. **Show** (`app.py`): a Screener tab and a Company view. The screener
@@ -1203,7 +1218,7 @@ Requires Python 3.11 or newer.
 python -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"
 
-pytest                                   # 469 tests, offline, no Ollama needed (2 run dbt and need the dbt extra;
+pytest                                   # 501 tests, offline, no Ollama needed (5 need the dbt extra and skip without it;
                                          # tests/test_dag.py runs only where Airflow is installed)
 python -m equity_desk.refresh --offline  # build data/equity_desk.duckdb from the extract
 python -m equity_desk.app                # open http://127.0.0.1:8050 (Screener tab first)
@@ -1237,7 +1252,9 @@ python scripts/capture_valuation_3d.py   # docs/dcf-surface-*.png: Apple's 3D vi
 python scripts/capture_learn.py          # docs/learn-roe-roic.png and docs/explain-revenue.png
 python scripts/capture_community.py      # docs/community.png, on a temporary community file
 
-# dbt: models plus schema tests on the warehouse file (exits non-zero on a failed test)
+# dbt: models plus schema tests on the warehouse file (exits non-zero on a failed test).
+# With the extra installed, the refresh above also runs the 57 schema tests and prints
+# "dbt schema tests: 57 run, 56 pass, 1 warn, 0 fail, 0 error; warn-only: ..."
 pip install -e ".[dbt]"
 EQUITY_DESK_DB=data/equity_desk.duckdb dbt build \
     --project-dir src/equity_desk/dbt --profiles-dir src/equity_desk/dbt

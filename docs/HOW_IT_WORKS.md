@@ -974,7 +974,8 @@ segment's sales, goes to the passage search.
   formulas are kept in one place, as small SQL files managed by a tool called
   dbt. Next to each table is a list of rules the data must obey, and every
   build checks all 57 of them (56 must hold; one only raises a flag, see
-  below). Some are bookkeeping: each company has exactly
+  below), and so does every scheduled refresh, right after the tables are
+  rebuilt (section 20). Some are bookkeeping: each company has exactly
   one value per line item and year, every ticker in the ratio table is a
   company in the list, every line item is in the dictionary. Some are
   accounting:
@@ -1595,10 +1596,18 @@ Each chain runs the same steps:
    because it can be real (a crash, a holiday).
 3. **Load**: put the files into the database's raw tables.
 4. **Compute**: work out the ratios and multiples (sections 3 and 4) and
-   how old each kind of data is.
-5. **Index** (fundamentals only): rebuild the search over the filing text
+   how old each kind of data is. These formulas are the dbt files described
+   in section 13, not code inside the app.
+5. **Schema tests**: check the tables step 4 just made against the 57 dbt
+   rules of section 13 (one value per company and year, every ticker a known
+   company, gross margin between -100% and 100%, and so on). If a rule
+   fails, for example because a figure was stored in thousands instead of
+   dollars, the run stops here, so the search and the freshness report are
+   not refreshed on top of a broken table. On the stored data 56 rules hold
+   and the one flag-only rule lists six net margins above 100%.
+6. **Index** (fundamentals only): rebuild the search over the filing text
    (section 11) and re-run the 22 test searches.
-6. **Freshness report**: how many days since each kind of data was
+7. **Freshness report**: how many days since each kind of data was
    downloaded, against what its timetable allows: 4 days for prices and
    yields (a long weekend plus one failed run), 8 days for the weekly data.
    Older data is flagged as stale.
@@ -1612,7 +1621,11 @@ these two dates.
 The same steps also run by hand with `python -m equity_desk.refresh`, so the
 schedule adds no second way of computing anything. In the automated test
 run on GitHub, Airflow is installed in a job of its own and both chains run
-on the stored files with downloading switched off.
+on the stored files with downloading switched off. That job does not
+install dbt (installing both next to Airflow's list of fixed package
+versions did not finish in ten minutes of trying), so there the schema-test step reports that it was skipped; the
+main job has dbt and runs the rules both through the refresh and through
+`dbt build`.
 
 Two chains can run at the same moment, for example on a Sunday evening. The
 database allows only one program to write to it while no other program has
