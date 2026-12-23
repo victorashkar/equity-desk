@@ -1266,9 +1266,10 @@ What changed in each pull request is in [CHANGELOG.md](CHANGELOG.md).
   to a year apart, and uses only the ratios the dictionary can compute, so
   companies whose statements do not fit it get no peers (six banks and
   brokers and one REIT report 2 to 7 of the 15 ratios), and financial
-  companies are compared on fewer ratios than the rest (median 9 to 10.5
-  against 13). Ratios are standardised
-  over the whole universe, not within an industry, so the measure finds
+  companies are compared on fewer ratios than the rest (a median of 9 of
+  the 15 ratios for the 24 finance, insurance and real-estate companies
+  against 13 for the other 76). Ratios are standardised over the whole
+  universe, not within an industry, so the measure finds
   companies with a similar financial shape rather than competitors; SIC codes
   are the filer's own choice and coarse (Alphabet and Meta share 7370 with
   very different businesses). The Company view's peers do not feed the DCF
