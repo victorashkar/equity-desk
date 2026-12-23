@@ -32,9 +32,25 @@ def test_changelog_has_unreleased_then_dated_versions_in_order():
         assert re.search(rf"^\[{re.escape(name)}\]: https://", CHANGELOG, re.M), name
 
 
+def section(version: str) -> str:
+    start = CHANGELOG.index(f"## [{version}]")
+    return CHANGELOG[start:CHANGELOG.index("\n## [", start + 1)]
+
+
+def test_version_is_one_and_the_same_everywhere():
+    from equity_desk import __version__
+    project = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]
+    assert __version__ == project["version"] == "1.0.0"
+    assert re.search(r"^## \[1\.0\.0\] - 2026-12-23$", CHANGELOG, re.M)
+    assert "[1.0.0]: https://github.com/victorashkar/equity-desk/compare/4006e28...v1.0.0" in CHANGELOG
+    assert "[Unreleased]: https://github.com/victorashkar/equity-desk/compare/v1.0.0...HEAD" in CHANGELOG
+
+
 def test_every_pull_request_since_the_foundation_is_listed_once():
-    unreleased = CHANGELOG[CHANGELOG.index("## [Unreleased]"):CHANGELOG.index("\n## [", CHANGELOG.index("## [Unreleased]") + 1)]
-    cited = [int(n) for n in re.findall(r"\(\[#(\d+)\]\)", unreleased)]
+    # 1.0.0 holds every pull request merged after the 0.1.0 foundation; any
+    # merged since then sit under Unreleased
+    since = section("Unreleased") + section("1.0.0")
+    cited = [int(n) for n in re.findall(r"\(\[#(\d+)\]\)", since)]
     assert len(cited) == len(set(cited))
     # pull requests #22 to the latest cited one, with no gap
     assert cited == list(range(22, max(cited) + 1))

@@ -1,0 +1,119 @@
+"""The numbers the README quotes outside Results: the opening paragraph and
+Limitations. Each is recomputed from the committed results files or, where
+no results file records it, from the warehouse built on the committed extract.
+The Results section and "What I learned" have their own tests
+(test_readme_results.py, test_tag_drift_revisions.py)."""
+
+from __future__ import annotations
+
+import json
+import re
+import statistics
+from collections import Counter
+from pathlib import Path
+
+from equity_desk import peers, screener
+
+ROOT = Path(__file__).resolve().parents[1]
+README = (ROOT / "README.md").read_text(encoding="utf-8")
+INTRO = README[:README.index("\n## Screenshots\n")]
+LIMITS = " ".join(README[README.index("\n## Limitations\n"):README.index("\n## What I learned\n")].split())
+
+
+def load(name: str) -> dict:
+    return json.loads((ROOT / "results" / name).read_text())
+
+
+BENCH = load("benchmark.json")
+LOCAL = load("benchmark_local.json")
+EVAL = load("eval_scores.json")
+
+
+def test_opening_paragraph_counts_match_the_evaluation():
+    assert f"({EVAL['counts']['checks']:,} checks)" in INTRO
+    assert f"assistant on {EVAL['counts']['questions']} questions" in " ".join(INTRO.split())
+
+
+def test_universe_and_screener_years():
+    assert BENCH["companies"] == 100
+    years = Counter(c["fiscal_year"] for c in BENCH["concept_coverage"]["per_company"].values())
+    assert f"FY2026 for {years[2026]} companies and FY2025 for {years[2025]}" in LIMITS
+    assert years[2026] + years[2025] == 100
+
+
+def test_backtest_cases_and_companies():
+    bt = BENCH["valuation_backtest"]
+    assert f"{bt['cases']} cases from four companies" in LIMITS
+    assert len(bt["companies"]) == 4
+
+
+def test_derivation_checks():
+    d = BENCH["derivation_check"]
+    st = d["short_term_debt"]
+    assert f"within 1% in only {st['within_1pct']} of {st['company_years']} company-years" in LIMITS
+    tl = d["total_liabilities"]
+    assert f"in {tl['company_years'] - tl['within_1pct']} of {tl['company_years']} checkable company-years" in LIMITS
+
+
+def test_peer_counts():
+    p = BENCH["peers"]
+    # 93 of 100 get five peers; the other seven are "six banks and brokers and one REIT"
+    assert p["companies"] - p["companies_with_k_peers"] == 6 + 1
+    assert f"report {p['ratios_reported']['min']} to {p['min_shared'] - 1} of the {p['ratios']} ratios" in LIMITS
+
+
+def test_memory_and_watchlist_series():
+    sc = BENCH["memory"]["similar_cases"]
+    assert sc["price"]["symbols"] == 9
+    assert "nine price series" in LIMITS and "nine stored price series" in LIMITS
+    assert f"{sc['valuation']['cases']} company-years of five large companies" in LIMITS
+
+
+def test_library_timings():
+    assert f"(about {BENCH['library']['universe']['last_fetch']['seconds']:.0f} seconds)" in LIMITS
+    assert f"about {LOCAL['library']['index_build_s']:.0f} seconds building the index" in LIMITS
+
+
+def test_evaluation_question_and_identity_counts():
+    hand_written = BENCH["assistant"]["questions"]
+    generated = EVAL["counts"]["questions"] - hand_written
+    assert f"{generated} generated questions" in LIMITS
+    assert f"the {hand_written} hand-written ones" in LIMITS
+    failed = EVAL["checks"]["identity"]["checked"] - EVAL["checks"]["identity"]["passed"]
+    assert len(EVAL["checks"]["identity"]["failures"]) == failed
+    assert f"(the {failed} identities)" in LIMITS
+
+
+def test_complete_dcf_defaults():
+    assert f"complete for {BENCH['dcf']['complete_defaults']} of the 100 companies" in " ".join(README.split())
+
+
+# ------------------------------------------------- numbers no results file records
+
+
+def test_negative_equity_and_abbvie_roe(wh):
+    rows = screener.universe(wh)
+    negative = [r["ticker"] for r in rows if r["debt_to_equity"] is not None and r["debt_to_equity"] < 0]
+    assert len(negative) == 9 and "nine companies with negative equity" in LIMITS
+    assert {"ABBV", "MCD", "SBUX"} <= set(negative)
+    # AbbVie FY2025: net income 4,226m over average equity (3,325m + -3,270m) / 2 = 27.5m
+    eq = dict(wh.execute(
+        "select fiscal_year, equity from mart.fundamentals_wide where ticker = 'ABBV' and fiscal_year in (2024, 2025)"
+    ).fetchall())
+    assert (eq[2024] + eq[2025]) / 2 == 27.5e6
+    abbv = next(r for r in rows if r["ticker"] == "ABBV")
+    assert abbv["fiscal_year"] == 2025
+    assert f"ROE is {abbv['roe']:,.0%} on average equity of $27.5m" in LIMITS
+
+
+def test_financial_companies_report_fewer_ratios(wh):
+    keys = [f.key for f in peers.FEATURES]
+    counts = {"fin": [], "other": []}
+    for r in peers.company_rows(wh):
+        n = sum(r[k] is not None for k in keys)
+        counts["fin" if 60 <= int(r["sic"]) // 100 <= 67 else "other"].append(n)
+    fin, other = statistics.median(counts["fin"]), statistics.median(counts["other"])
+    m = re.search(r"\(a median of (\d+) of the 15 ratios for the (\d+) finance, insurance and real-estate "
+                  r"companies against (\d+) for the other (\d+)\)", LIMITS)
+    assert m, "Limitations should state the median ratio counts"
+    assert (int(m[1]), int(m[2]), int(m[3]), int(m[4])) == (fin, len(counts["fin"]), other, len(counts["other"]))

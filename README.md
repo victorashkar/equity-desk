@@ -1226,6 +1226,10 @@ What changed in each pull request is in [CHANGELOG.md](CHANGELOG.md).
 
 ## Limitations
 
+These describe release 1.0.0 (2026-12-23). Every count below is recomputed by
+`tests/test_readme_limitations.py` from the files in `results/` or, where no
+results file records it, from the warehouse built on the committed extract.
+
 - 100 companies with fundamentals, but daily prices only for the five
   hand-checked companies, so the valuation snapshot exists for those five. In
   the screener, P/E, EV/EBIT and FCF yield are therefore "not available" for
@@ -1266,9 +1270,10 @@ What changed in each pull request is in [CHANGELOG.md](CHANGELOG.md).
   to a year apart, and uses only the ratios the dictionary can compute, so
   companies whose statements do not fit it get no peers (six banks and
   brokers and one REIT report 2 to 7 of the 15 ratios), and financial
-  companies are compared on fewer ratios than the rest (median 9 to 10.5
-  against 13). Ratios are standardised
-  over the whole universe, not within an industry, so the measure finds
+  companies are compared on fewer ratios than the rest (a median of 9 of
+  the 15 ratios for the 24 finance, insurance and real-estate companies
+  against 13 for the other 76). Ratios are standardised over the whole
+  universe, not within an industry, so the measure finds
   companies with a similar financial shape rather than competitors; SIC codes
   are the filer's own choice and coarse (Alphabet and Meta share 7370 with
   very different businesses). The Company view's peers do not feed the DCF
@@ -1435,20 +1440,18 @@ out.
 
 ## Next steps
 
-These follow from the limitations above, in the order I would do them:
+These follow from the limitations of 1.0.0 above, in the order I would do
+them:
 
-1. Release v1.0.0: move the Unreleased entries in CHANGELOG.md under a
-   1.0.0 heading, check every README number against `results/`, and tag the
-   commit once CI is green (step 21 of the roadmap).
-2. Add `RevenuesNetOfInterestExpense` and other bank income lines to the
+1. Add `RevenuesNetOfInterestExpense` and other bank income lines to the
    concept dictionary so the three banks without revenue get margins, and
    measure coverage again.
-3. Store daily prices for all 100 companies, not only the five hand-checked
+2. Store daily prices for all 100 companies, not only the five hand-checked
    ones, so P/E, EV/EBIT and FCF yield exist across the screener and the
    valuation backtest has more than 20 cases from four companies.
-4. Load quarterly (10-Q) figures, with the same full-period and
+3. Load quarterly (10-Q) figures, with the same full-period and
    latest-filing rules, for trailing twelve-month ratios.
-5. Time a scheduled Airflow run with real downloads, and make the Treasury
+4. Time a scheduled Airflow run with real downloads, and make the Treasury
    years list follow the calendar instead of stopping at 2026.
-6. Show the revision history in the Company view, so a reader can see when
+5. Show the revision history in the Company view, so a reader can see when
    a figure was restated and by which filing.
