@@ -76,14 +76,13 @@ for five companies.
 | Price chart, valuation snapshot, screener P/E, EV/EBIT and FCF yield, the close in the DCF and its 3D price plane | 5 of 100 companies |
 | DCF value per share from the filings (no price needed) | 50 of 100 companies with every default; the others once the missing assumptions are set |
 | Valuation backtest | 4 companies (AAPL, KO, MSFT, WMT), 20 cases |
-| Similar past cases (Memory tab) | price setups for the 9 symbols; company-year valuations for 5 companies (25 cases) |
 
 For the other 95 companies the app says so rather than showing something
 else: the Company view has a line "Stored for NVDA: XBRL fundamentals; no
 stored prices ...", the chart reads "No stored price for NVDA" instead of
 keeping the previously shown symbol, the valuation snapshot, the DCF's
-close and the three price columns of the screener read "not available",
-and the Memory tab lists which symbols have cases. Storing prices for all
+close and the three price columns of the screener read "not available".
+Storing prices for all
 100 companies is on the roadmap.
 
 ## Screenshots

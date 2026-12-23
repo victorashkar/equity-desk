@@ -12,9 +12,7 @@ import json
 
 from equity_desk import config, queries
 from equity_desk.library import passage_files, read_passage_file
-from equity_desk.app import (company_data_line, create_app, dcf_panel, memory_coverage,
-                             no_price_figure, snapshot_card)
-from equity_desk import cases as cs
+from equity_desk.app import company_data_line, create_app, dcf_panel, no_price_figure, snapshot_card
 from equity_desk import valuation as val
 
 PRICED = ("AAPL", "JNJ", "KO", "MSFT", "WMT")
@@ -50,7 +48,7 @@ def test_company_data_line_says_what_is_missing(wh):
                     "filing text of 2 filings in the Library.")
     nvda = company_data_line("NVDA", cov, 0)
     assert "no stored prices (only 5 of the 100 companies have them)" in nvda
-    assert "chart, valuation snapshot, price in the DCF and similar past cases are not available" in nvda
+    assert "chart, valuation snapshot and price in the DCF are not available" in nvda
     assert "no filing text loaded" in nvda
 
 
@@ -72,14 +70,6 @@ def test_dcf_without_price_says_close_not_available(wh):
     assert "no stored price for this company, so the DCF value is not compared with a price" in html_text
     priced = str(dcf_panel(val.company_inputs(wh, "AAPL"), {}, None))
     assert "Close on 2026-12-21" in priced and "no stored price" not in priced
-
-
-def test_memory_coverage_names_the_symbols_with_cases(wh):
-    note = memory_coverage(cs.build_indexes(wh), 100)
-    assert note == (
-        "Similar cases exist only where prices are stored: price setups for 9 symbols (AAPL, "
-        "BTCUSDT, ETHUSDT, JNJ, KO, MSFT, QQQ, SPY, WMT) and company-year valuations for 5 of "
-        "the 100 companies (AAPL, JNJ, KO, MSFT, WMT). The other 95 companies have no cases.")
 
 
 def _post(client, app, prefix, inputs):
@@ -144,7 +134,4 @@ def test_readme_coverage_table_matches_the_data(wh):
     bt = bench["valuation_backtest"]
     assert rows["Valuation backtest"] == (
         f"{len(bt['companies'])} companies ({', '.join(bt['companies'])}), {bt['cases']} cases")
-    sc = bench["memory"]["similar_cases"]
-    assert next(v for k, v in rows.items() if k.startswith("Similar past cases")) == (
-        f"price setups for the {sc['price']['symbols']} symbols; company-year valuations for "
-        f"{sc['valuation']['symbols']} companies ({sc['valuation']['cases']} cases)")
+    assert not [k for k in rows if "past cases" in k.lower() or "memory" in k.lower()]
