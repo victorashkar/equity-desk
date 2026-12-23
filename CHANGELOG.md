@@ -8,6 +8,8 @@ version heading when that version is released.
 
 ## [Unreleased]
 
+- Commit the filing text of all 100 companies (`data/library`, 200 filings, 97,203 passages) that the Library screenshot and the full-library results were made from, and say in the README that the Graph's 2,964 filings are filing records from the committed submissions lists, not filing text.
+
 ## [1.0.0] - 2026-12-23
 
 The first complete version: 100 companies, the screener, the DCF with its

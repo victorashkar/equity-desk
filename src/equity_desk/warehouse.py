@@ -138,8 +138,8 @@ PASSAGE_COLUMNS = ["passage_id", "ticker", "form", "accession", "filing_date", "
 
 
 def _load_filing_text(con, dirs: list[Path]) -> None:
-    """Passages written by library.py: the committed extract, plus the full
-    library when it has been fetched. Only companies in the universe are loaded."""
+    """Passages written by library.py: the five fixture companies in the
+    extract, plus the full library when it is given. Only companies in the universe are loaded."""
     docs, passages = [], []
     for path in passage_files(dirs):
         doc, rows = read_passage_file(path)
@@ -161,7 +161,7 @@ def load(con: duckdb.DuckDBPyConnection, extract_dir: Path = config.EXTRACT_DIR,
          library_dir: Path | None = None) -> None:
     """Create the schemas and (re)load every raw and staging table from the extract.
     Filing passages come from extract_dir/filings and, if given, `library_dir`
-    (the full library, not committed)."""
+    (the full library of all 100 companies)."""
     for schema in ("raw", "staging", "mart"):
         con.execute(f"CREATE SCHEMA IF NOT EXISTS {schema}")
     manifest = _manifest(extract_dir)

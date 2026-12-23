@@ -148,8 +148,8 @@ Airflow with the constraints file, runs `airflow db migrate`, the DAG tests
 (`tests/test_dag.py`: the file imports with no errors, the two DAGs, their
 task order, schedules and retries, and offline runs of both) and
 `tests/test_pipeline.py`, then runs both DAGs offline with
-`airflow dags test`. There is no `data/library` in CI, so those runs use the
-3,708 committed passages of the five fixture companies. The main test job
+`airflow dags test`. `data/library` is committed, so those runs load and
+index the 97,203 passages of all 100 companies, as on the laptop. The main test job
 does not install Airflow and skips `tests/test_dag.py`.
 
 `tests/test_dag.py` sets `AIRFLOW__CORE__DAGS_FOLDER` to this repo's `dags/`

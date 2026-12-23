@@ -23,9 +23,10 @@ Steps
 Each passage keeps the ticker, form, filing and report dates, accession number,
 section and the document URL, so any passage can be cited and opened at the SEC.
 
-Storage. The full library for all companies goes to data/library (ignored by
-git). The passages of the five hand-checked companies are also written to
-data/extract/filings, the small committed extract the tests and CI use. The
+Storage. The full library for all companies goes to data/library, which is
+committed so the Library results and screenshots can be rebuilt from a clone.
+The passages of the five hand-checked companies are also written to
+data/extract/filings, the small extract the fast benchmark and most tests use. The
 warehouse loads whichever passage files exist into raw.filing_documents and
 raw.filing_passages, and search.py indexes them.
 

@@ -57,9 +57,18 @@ Research and education only. Not investment advice.
 
 ## Screenshots
 
-Every picture below is a headless Chrome capture of the app running on the
-committed extract (retrieved 2026-12-22), taken by
-`python scripts/capture_views.py`. The script opens each tab, fills it
+Every picture below is a headless Chrome capture of the app running on
+files committed to this repository (retrieved 2026-12-22), taken by
+`python scripts/capture_views.py`. Two sets of files feed it. The extract
+under `data/extract/` holds the XBRL facts and submissions lists of all 100
+companies, prices and Treasury yields; the 2,964 filings in the Graph
+pictures are the filing records of those submissions lists (2,839) plus the
+older 10-Ks the stored facts cite (125), not filing text. The filing text
+is in `data/library/`: the latest 10-K and 10-Q of each of the 100
+companies, 200 filings cut into 97,203 passages, which the Library
+picture searches. `data/extract/filings/` keeps a copy of the ten filings
+of the five hand-checked companies (3,708 passages) for the fast
+benchmark. The script opens each tab, fills it
 through its own controls, waits until it has drawn, and captures it in the
 dark theme and again after pressing the theme switch. It uses a temporary
 watchlist and memory file and the assistant's extractive mode, so the
@@ -447,13 +456,13 @@ any machine (CI recomputes them); timings are from this machine only.
 
 | Command | Data | Writes | Section below |
 |---|---|---|---|
-| `python -m equity_desk.refresh --offline` | committed extract plus the local library of all 100 companies | `data/equity_desk.duckdb` (local, not committed) | warehouse for the `--local` run |
+| `python -m equity_desk.refresh --offline` | committed extract plus the committed library of all 100 companies (`data/library`) | `data/equity_desk.duckdb` (local, not committed) | warehouse for the `--local` run |
 | `python -m equity_desk.bench` | committed extract: 100 companies, 58,094 annual XBRL facts, 10,776 daily price rows, 3,708 passages of the five fixture companies | [results/benchmark.json](results/benchmark.json), [results/coverage.md](results/coverage.md) | reconciliation, coverage, derivations, timings, DCF, valuation backtest, library (committed passages), assistant, peers, research memory, freshness |
-| `python -m equity_desk.bench --local` | local warehouse with the filing text of all 100 companies (97,203 passages) | [results/benchmark_local.json](results/benchmark_local.json) | library and assistant on all 100 companies, the 3,800 explanations |
+| `python -m equity_desk.bench --local` | warehouse with the committed filing text of all 100 companies (97,203 passages) | [results/benchmark_local.json](results/benchmark_local.json) | library and assistant on all 100 companies, the 3,800 explanations |
 | `python -m equity_desk.evaluation --freeze` | committed extract | [results/eval_scores.json](results/eval_scores.json) | evaluation suite |
 | `python -m equity_desk.learn --check` | local warehouse | printed only | Learn tab |
 | `dbt build --project-dir src/equity_desk/dbt --profiles-dir src/equity_desk/dbt` (with `EQUITY_DESK_DB=data/equity_desk.duckdb`) | local warehouse | `src/equity_desk/dbt/target/` | dbt row below |
-| `airflow dags test equity_desk_market 2026-12-22 -c '{"offline": true}'`, then the same for `equity_desk_fundamentals` (Airflow 3.4.1, `.venv-airflow`) | committed extract plus the local library | `data/freshness_report.json` | Airflow row below |
+| `airflow dags test equity_desk_market 2026-12-22 -c '{"offline": true}'`, then the same for `equity_desk_fundamentals` (Airflow 3.4.1, `.venv-airflow`) | committed extract plus the committed library | `data/freshness_report.json` | Airflow row below |
 
 Against the numbers this README showed before this run, every count, match,
 score and backtest case is unchanged; only the timings moved.
@@ -687,7 +696,7 @@ was scored and were not changed afterwards.
 | Library | Passages | Index build | Search latency |
 |---|---|---|---|
 | Committed extract (5 companies, `python -m equity_desk.bench`) | 3,708 | 0.32 s | median 0.93 ms, p95 1.09 ms (440 searches) |
-| All 100 companies (`python -m equity_desk.bench --local`, or `python -m equity_desk.search --evaluate`; local only) | 97,203 | 10.0 s | median 20.7 ms, p95 25.6 ms (440 searches) |
+| All 100 companies (`python -m equity_desk.bench --local`, or `python -m equity_desk.search --evaluate`; reads `data/library`) | 97,203 | 10.0 s | median 20.7 ms, p95 25.6 ms (440 searches) |
 
 On all 100 companies (`library` in
 [results/benchmark_local.json](results/benchmark_local.json)) the same queries
@@ -1326,9 +1335,9 @@ results file records it, from the warehouse built on the committed extract.
   at the US close. Watchlists are kept per computer in one SQLite file, with
   no accounts, and the theme per browser.
 - The filing library holds only the latest 10-K and latest 10-Q of each
-  company, not older filings or amendments, and the committed extract only
-  the five hand-checked companies; the other 95 need `python -m
-  equity_desk.library` (about 90 seconds). Exhibits (press releases, the
+  company, not older filings or amendments, as retrieved on 2026-12-22;
+  newer filings need `python -m equity_desk.library` for all 100 companies
+  (about 90 seconds). Exhibits (press releases, the
   annual report wrapper some companies file as Exhibit 13) are not fetched.
 - The search matches words, not meaning: "how many employees" does not find
   "headcount", and a passage that repeats the query's words ranks high even
