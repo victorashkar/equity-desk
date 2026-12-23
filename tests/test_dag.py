@@ -53,8 +53,10 @@ def _order(dag) -> list[str]:
 def test_task_order_and_schedules(bag):
     fund = bag.get_dag("equity_desk_fundamentals")
     market = bag.get_dag("equity_desk_market")
-    assert _order(fund) == ["fetch", "validate", "load", "compute", "index", "freshness_report"]
-    assert _order(market) == ["fetch", "validate", "load", "compute", "freshness_report"]
+    assert _order(fund) == ["fetch", "validate", "load", "compute", "schema_tests", "index",
+                            "freshness_report"]
+    assert _order(market) == ["fetch", "validate", "load", "compute", "schema_tests",
+                              "freshness_report"]
     assert fund.timetable.expression == "0 6 * * 0"     # Sundays 06:00
     assert market.timetable.expression == "0 23 * * *"  # every day 23:00
     assert str(fund.timetable.timezone) == str(market.timetable.timezone) == "UTC"
@@ -68,7 +70,8 @@ def test_dag_tasks_call_the_refresh_functions():
     """The DAG and `python -m equity_desk.refresh` share pipeline.py."""
     src = (DAGS_DIR / "equity_desk_dag.py").read_text()
     refresh_src = (Path(__file__).resolve().parents[1] / "src/equity_desk/refresh.py").read_text()
-    for step in ("fetch", "validate", "load", "compute", "index", "freshness_report"):
+    for step in ("fetch", "validate", "load", "compute", "schema_tests", "index",
+                 "freshness_report"):
         assert f"pipeline.{step}(" in src
         assert f"pipeline.{step}(" in refresh_src
 

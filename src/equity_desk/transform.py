@@ -10,6 +10,10 @@ Two ways execute it:
   that only dbt could run fails here instead of silently differing.
 * ``dbt_build(db_path)``: runs ``dbt build`` (models plus schema tests) on a
   warehouse file the Python build has written. Needs the ``dbt`` extra.
+* ``dbt_build(db_path, command="test")``: runs only the schema tests on the
+  tables already in the file; the refresh and the Airflow DAGs do this right
+  after the compute step (pipeline.schema_tests), and
+  ``summarise_run_results`` reads dbt's run_results.json into counts.
 
 Run:  python -m equity_desk.transform [--db data/equity_desk.duckdb]
       builds the warehouse from the extract, then runs ``dbt build`` on it;
@@ -19,6 +23,7 @@ Run:  python -m equity_desk.transform [--db data/equity_desk.duckdb]
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import re
 import shutil
@@ -120,11 +125,24 @@ def run_models(con, as_of: date) -> list[str]:
     return order
 
 
+def dbt_executable() -> str | None:
+    """Path of the dbt command (the ``dbt`` extra), or None when it is not installed."""
+    exe = shutil.which("dbt")
+    if exe:
+        return exe
+    beside = Path(sys.executable).with_name("dbt")
+    return str(beside) if beside.exists() else None
+
+
 def dbt_build(db_path: Path | str, as_of: date | None = None,
-              target_dir: Path | None = None) -> subprocess.CompletedProcess:
-    """Run ``dbt build`` (models, then their tests) against a warehouse file."""
-    exe = shutil.which("dbt") or str(Path(sys.executable).with_name("dbt"))
-    cmd = [exe, "build", "--project-dir", str(DBT_DIR), "--profiles-dir", str(DBT_DIR)]
+              target_dir: Path | None = None,
+              command: str = "build") -> subprocess.CompletedProcess:
+    """Run ``dbt build`` (models, then their tests) against a warehouse file,
+    or ``dbt test`` (tests only, on the tables already there) with command="test"."""
+    if command not in ("build", "test"):
+        raise ValueError(f"command must be 'build' or 'test', got {command!r}")
+    exe = dbt_executable() or str(Path(sys.executable).with_name("dbt"))
+    cmd = [exe, command, "--project-dir", str(DBT_DIR), "--profiles-dir", str(DBT_DIR)]
     if as_of is not None:
         cmd += ["--vars", f"{{as_of: \"DATE '{as_of.isoformat()}'\"}}"]
     if target_dir is not None:
@@ -132,6 +150,24 @@ def dbt_build(db_path: Path | str, as_of: date | None = None,
     env = {**os.environ, "EQUITY_DESK_DB": str(Path(db_path).resolve()),
            "DBT_SEND_ANONYMOUS_USAGE_STATS": "false"}
     return subprocess.run(cmd, env=env, capture_output=True, text=True)
+
+
+def summarise_run_results(path: Path | str) -> dict:
+    """Count dbt's results by status from a run_results.json: how many schema
+    tests ran, passed, warned, failed or errored, with the names of the ones
+    that did not pass (a warn-only test is listed but does not stop a run)."""
+    results = json.loads(Path(path).read_text())["results"]
+    tests = [r for r in results if r["unique_id"].startswith("test.")]
+    counts = {status: sum(r["status"] == status for r in tests)
+              for status in ("pass", "warn", "fail", "error")}
+
+    def name(r: dict) -> str:
+        return r["unique_id"].split(".")[2]
+
+    return {"tests": len(tests), **counts,
+            "failed": sorted(name(r) for r in tests if r["status"] in ("fail", "error")),
+            "warned": sorted(f"{name(r)} ({r.get('failures') or 0} rows)"
+                             for r in tests if r["status"] == "warn")}
 
 
 def main(argv: list[str] | None = None) -> int:

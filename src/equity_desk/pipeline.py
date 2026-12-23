@@ -8,6 +8,9 @@ Airflow DAGs in dags/equity_desk_dag.py.
              the run here and the warehouse keeps its last good tables
   load       (re)load the raw and staging tables from the extract
   compute    build the staging views and mart tables (the dbt model files)
+  schema_tests  run dbt's schema tests on the tables compute just built (keys,
+             not null, relationships, accepted ranges on margins); a failed
+             test stops the run before the index and freshness report
   index      build the TF-IDF passage index and score the hand-labelled queries
   freshness  how old each source table is, against the age its schedule allows
 
@@ -47,6 +50,16 @@ MAX_AGE_DAYS = {
 }
 
 PRICE_COLUMNS = ["date", "open", "high", "low", "close", "adj_close", "volume"]
+
+
+class SchemaTestError(RuntimeError):
+    """A dbt schema test failed or errored on the freshly computed marts."""
+
+    def __init__(self, summary: dict, log_tail: str = "") -> None:
+        self.summary = summary
+        names = ", ".join(summary.get("failed", [])) or "dbt exited non-zero"
+        super().__init__(f"{summary.get('fail', 0)} failed and {summary.get('error', 0)} "
+                         f"errored dbt schema test(s): {names}\n{log_tail}")
 
 
 class ValidationError(RuntimeError):
@@ -252,6 +265,34 @@ def compute(db_path: Path | str = config.DB_PATH, as_of: str | None = None) -> d
             "seconds": round(time.perf_counter() - t, 2)}
 
 
+def schema_tests(db_path: Path | str = config.DB_PATH, as_of: str | None = None,
+                 target_dir: Path | None = None) -> dict:
+    """Run ``dbt test`` on the staging views and marts compute just wrote: the
+    schema tests in src/equity_desk/dbt/models (unique keys, not null,
+    relationships, accepted ranges on margins). Raises SchemaTestError when a
+    test fails or errors; a warn-only test (the review list of net margins
+    above 1) is reported, not raised. Without the ``dbt`` extra installed the
+    step is skipped and says so in its result, since the app itself does not
+    need dbt. dbt's files go to `target_dir` (default: dbt_target/ next to
+    the warehouse file)."""
+    from . import transform
+    if transform.dbt_executable() is None:
+        return {"ran": False, "reason": "dbt-duckdb is not installed (pip install -e \".[dbt]\")"}
+    target_dir = Path(target_dir) if target_dir else Path(db_path).resolve().parent / "dbt_target"
+    day = date.fromisoformat(as_of) if as_of else None
+    t = time.perf_counter()
+    with _locked(_db_lock(db_path)):
+        result = transform.dbt_build(db_path, as_of=day, target_dir=target_dir, command="test")
+    run_results = target_dir / "target" / "run_results.json"
+    if not run_results.exists():
+        raise SchemaTestError({"failed": []}, (result.stdout + result.stderr)[-2000:])
+    summary = {"ran": True, **transform.summarise_run_results(run_results),
+               "seconds": round(time.perf_counter() - t, 2)}
+    if result.returncode != 0 or summary["fail"] or summary["error"]:
+        raise SchemaTestError(summary, result.stdout[-2000:])
+    return summary
+
+
 def index(db_path: Path | str = config.DB_PATH) -> dict:
     """Build the passage search index from the warehouse and score it on the
     hand-labelled retrieval queries. The app builds the same index when it
@@ -299,6 +340,17 @@ def freshness_report(db_path: Path | str = config.DB_PATH, out_path: Path | None
         Path(out_path).parent.mkdir(parents=True, exist_ok=True)
         Path(out_path).write_text(json.dumps(report, indent=1) + "\n")
     return report
+
+
+def format_schema_tests(summary: dict) -> str:
+    """One line for the refresh output and the Airflow task log."""
+    if not summary["ran"]:
+        return f"dbt schema tests: skipped, {summary['reason']}"
+    line = (f"dbt schema tests: {summary['tests']} run, {summary['pass']} pass, "
+            f"{summary['warn']} warn, {summary['fail']} fail, {summary['error']} error")
+    if summary["warned"]:
+        line += "; warn-only: " + ", ".join(summary["warned"])
+    return line
 
 
 def format_report(report: dict) -> str:

@@ -5,7 +5,7 @@ import socket
 
 import pytest
 
-from equity_desk import config, pipeline
+from equity_desk import config, pipeline, transform
 from equity_desk.fetch import merge_manifest
 
 
@@ -189,3 +189,83 @@ with pipeline._locked(pipeline._db_lock({str(db)!r})), duckdb.connect({str(db)!r
     assert holder.returncode == 0
     assert out["ratio_rows"] > 0
     assert waited > 0.5   # it queued behind the reader instead of failing
+
+
+# --- schema_tests: dbt's schema tests as a pipeline step ---------------------
+
+needs_dbt = pytest.mark.skipif(transform.dbt_executable() is None,
+                               reason="dbt-duckdb not installed")
+
+
+def _computed_warehouse(tmp_path):
+    db = tmp_path / "wh.duckdb"
+    pipeline.load(db, use_library=False)
+    pipeline.compute(db, "2026-12-22")
+    return db
+
+
+@needs_dbt
+def test_schema_tests_pass_on_the_extract(tmp_path):
+    """The 57 tests in models/staging/staging.yml and models/marts/marts.yml run
+    on the marts compute wrote. 56 pass; the warn-only review list holds the
+    six net margins above 1 (CME 2017 tax benefit, IBKR 2021-2025)."""
+    db = _computed_warehouse(tmp_path)
+    out = pipeline.schema_tests(db, "2026-12-22", tmp_path / "dbt")
+    assert out["ran"] is True
+    assert (out["tests"], out["pass"], out["warn"], out["fail"], out["error"]) == (57, 56, 1, 0, 0)
+    assert out["failed"] == []
+    assert out["warned"] == ["net_margin_above_1_for_review (6 rows)"]
+    assert pipeline.format_schema_tests(out).startswith(
+        "dbt schema tests: 57 run, 56 pass, 1 warn, 0 fail, 0 error")
+
+
+@needs_dbt
+def test_schema_tests_stop_the_run_on_a_unit_error(tmp_path):
+    """Apple's FY2024 gross profit (180,683 $m) stored a thousand times too big
+    gives a gross margin of 180.683e12 / 391.035e9 = 462, above the bound of 1.
+    compute builds the marts from it without complaint; the schema step fails."""
+    import duckdb
+
+    db = tmp_path / "wh.duckdb"
+    pipeline.load(db, use_library=False)
+    with duckdb.connect(str(db)) as con:
+        con.execute("UPDATE staging.fundamentals SET value = value * 1000 WHERE ticker='AAPL' "
+                    "AND fiscal_year=2024 AND concept='gross_profit'")
+    pipeline.compute(db, "2026-12-22")
+    with duckdb.connect(str(db), read_only=True) as con:
+        gm = con.execute("SELECT value FROM mart.ratios WHERE ticker='AAPL' "
+                         "AND fiscal_year=2024 AND ratio='gross_margin'").fetchone()[0]
+    assert round(gm) == 462
+    with pytest.raises(pipeline.SchemaTestError) as err:
+        pipeline.schema_tests(db, "2026-12-22", tmp_path / "dbt")
+    assert err.value.summary["fail"] == 1
+    assert err.value.summary["failed"] == ["gross_margin_between_minus_1_and_1"]
+
+
+def test_schema_tests_skip_without_dbt(tmp_path, monkeypatch):
+    monkeypatch.setattr(transform, "dbt_executable", lambda: None)
+    out = pipeline.schema_tests(tmp_path / "wh.duckdb")
+    assert out == {"ran": False,
+                   "reason": 'dbt-duckdb is not installed (pip install -e ".[dbt]")'}
+    assert pipeline.format_schema_tests(out).startswith("dbt schema tests: skipped")
+
+
+def test_summarise_run_results_counts_only_tests(tmp_path):
+    """A hand-made run_results.json: two models (not counted) and four tests."""
+    def node(uid, status, failures=None):
+        return {"unique_id": uid, "status": status, "failures": failures}
+
+    path = tmp_path / "run_results.json"
+    path.write_text(json.dumps({"results": [
+        node("model.equity_desk.ratios", "success"),
+        node("model.equity_desk.freshness", "success"),
+        node("test.equity_desk.not_null_ratios_ticker.abc123", "pass", 0),
+        node("test.equity_desk.net_margin_above_1_for_review.def456", "warn", 6),
+        node("test.equity_desk.gross_margin_between_minus_1_and_1.0a1b2c", "fail", 1),
+        node("test.equity_desk.unique_combination_ratios.9f8e7d", "error"),
+    ]}))
+    out = transform.summarise_run_results(path)
+    assert out == {"tests": 4, "pass": 1, "warn": 1, "fail": 1, "error": 1,
+                   "failed": ["gross_margin_between_minus_1_and_1",
+                              "unique_combination_ratios"],
+                   "warned": ["net_margin_above_1_for_review (6 rows)"]}
