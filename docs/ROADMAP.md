@@ -189,7 +189,7 @@ step adds trading, broker connections or investment advice.
 20. (done) **Add the CI badge, CHANGELOG.md, 'What I learned' and 'Next steps'**  
    What: a GitHub Actions status badge in the README, a CHANGELOG.md in Keep a Changelog style with an Unreleased heading and versioned sections for the work so far, and README sections 'What I learned' (specific lessons: XBRL tag drift, restatements, missing-data handling) and 'Next steps'. Why: readers need the project's status and history at a glance. Done when: the badge points to the ci.yml workflow, the changelog lists each merged feature, and the sections are written in plain English.
 
-21. **Release v1.0.0**  
+21. (done) **Release v1.0.0**  
    What: bump the version to 1.0.0, move Unreleased entries to a 1.0.0 heading in CHANGELOG.md with the date, check every README number against results/, and tag v1.0.0. Why: mark the first complete version. Done when: CI is green on the tag commit, the changelog has the v1.0.0 entry, and the README limitations reflect the released state.
 
 ## Design changes

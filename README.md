@@ -1226,6 +1226,10 @@ What changed in each pull request is in [CHANGELOG.md](CHANGELOG.md).
 
 ## Limitations
 
+These describe release 1.0.0 (2026-12-23). Every count below is recomputed by
+`tests/test_readme_limitations.py` from the files in `results/` or, where no
+results file records it, from the warehouse built on the committed extract.
+
 - 100 companies with fundamentals, but daily prices only for the five
   hand-checked companies, so the valuation snapshot exists for those five. In
   the screener, P/E, EV/EBIT and FCF yield are therefore "not available" for
@@ -1436,20 +1440,18 @@ out.
 
 ## Next steps
 
-These follow from the limitations above, in the order I would do them:
+These follow from the limitations of 1.0.0 above, in the order I would do
+them:
 
-1. Release v1.0.0: move the Unreleased entries in CHANGELOG.md under a
-   1.0.0 heading, check every README number against `results/`, and tag the
-   commit once CI is green (step 21 of the roadmap).
-2. Add `RevenuesNetOfInterestExpense` and other bank income lines to the
+1. Add `RevenuesNetOfInterestExpense` and other bank income lines to the
    concept dictionary so the three banks without revenue get margins, and
    measure coverage again.
-3. Store daily prices for all 100 companies, not only the five hand-checked
+2. Store daily prices for all 100 companies, not only the five hand-checked
    ones, so P/E, EV/EBIT and FCF yield exist across the screener and the
    valuation backtest has more than 20 cases from four companies.
-4. Load quarterly (10-Q) figures, with the same full-period and
+3. Load quarterly (10-Q) figures, with the same full-period and
    latest-filing rules, for trailing twelve-month ratios.
-5. Time a scheduled Airflow run with real downloads, and make the Treasury
+4. Time a scheduled Airflow run with real downloads, and make the Treasury
    years list follow the calendar instead of stopping at 2026.
-6. Show the revision history in the Company view, so a reader can see when
+5. Show the revision history in the Company view, so a reader can see when
    a figure was restated and by which filing.
