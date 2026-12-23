@@ -82,3 +82,17 @@ def test_offline_dry_run_on_the_extract(bag, dag_id, tmp_path, monkeypatch):
     assert db.exists()
     report = (tmp_path / "freshness_report.json").read_text()
     assert '"stale": []' in report
+
+
+def test_offline_run_without_a_logical_date(bag, tmp_path):
+    """A run triggered from the UI or `airflow dags trigger` has no logical
+    date; data age is then measured against the time it was triggered."""
+    import json
+
+    db = tmp_path / "wh.duckdb"
+    run = bag.get_dag("equity_desk_market").test(
+        run_after=datetime(2026, 12, 22, 12, 0, tzinfo=timezone.utc), logical_date=None,
+        run_conf={"offline": True, "db_path": str(db)})
+    assert run.state == "success"
+    report = json.loads((tmp_path / "freshness_report.json").read_text())
+    assert {t["age_days"] for t in report["tables"]} == {0}

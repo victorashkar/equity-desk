@@ -18,8 +18,9 @@ Each run can be given two parameters (Trigger DAG w/ config, or
             (the CI dry run). Defaults to true when EQUITY_DESK_OFFLINE=1.
   db_path   warehouse file to write; empty means data/equity_desk.duckdb.
 
-Data age is measured against the run's logical date, so a test run for
-2026-12-22 on the extract retrieved that day reports every table 0 days old.
+Data age is measured against today (UTC) after a download, and against the
+run's logical date in an offline run, so a dry run for 2026-12-22 on the
+extract retrieved that day reports every table 0 days old, whenever it runs.
 
 Setup and a local standalone run are explained in docs/AIRFLOW.md.
 """
@@ -27,7 +28,7 @@ Setup and a local standalone run are explained in docs/AIRFLOW.md.
 from __future__ import annotations
 
 import os
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 
 import pendulum
 from airflow.sdk import Param, dag, get_current_context, task
@@ -40,10 +41,16 @@ def _db_path(params) -> str:
     return params.get("db_path") or str(config.DB_PATH)
 
 
-def _as_of() -> str:
+def _as_of(offline: bool) -> str:
+    """The date data age is measured against. A run that downloads measures
+    against today (UTC): a weekly run that starts late has still just fetched.
+    An offline run replays the extract as of the run's logical date (or the
+    time it was triggered, when it has none), so a dry run is repeatable."""
+    if not offline:
+        return datetime.now(timezone.utc).date().isoformat()
     ctx = get_current_context()
     when = ctx.get("logical_date") or ctx["dag_run"].run_after
-    return when.in_timezone("UTC").date().isoformat()
+    return when.astimezone(timezone.utc).date().isoformat()
 
 
 def make_dag(dag_id: str, scope: str, schedule: str, with_index: bool, description: str):
@@ -88,7 +95,7 @@ def make_dag(dag_id: str, scope: str, schedule: str, with_index: bool, descripti
         @task
         def compute(params=None) -> dict:
             from equity_desk import pipeline
-            return pipeline.compute(_db_path(params), _as_of())
+            return pipeline.compute(_db_path(params), _as_of(bool(params["offline"])))
 
         @task
         def index(params=None) -> dict:

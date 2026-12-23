@@ -12,9 +12,11 @@ Airflow DAGs in dags/equity_desk_dag.py.
   freshness  how old each source table is, against the age its schedule allows
 
 Each step takes paths and plain values and returns a JSON-safe dict, so an
-Airflow task can pass it on as an XCom. Steps that write take a file lock, so a
-daily prices run and a weekly fundamentals run never write the manifest or the
-warehouse file at the same time.
+Airflow task can pass it on as an XCom. Every step that opens the warehouse
+file, to write or to read, takes the same file lock, and a fetch locks the
+extract: DuckDB lets one process write a file only while no other process has
+it open, so a daily market run and a weekly fundamentals run that overlap take
+turns instead of failing.
 """
 
 from __future__ import annotations
@@ -149,6 +151,11 @@ def validate(extract_dir: Path = config.EXTRACT_DIR) -> dict:
     """Check the extract before loading. Raises ValidationError on any error;
     gaps, jumps and splits in the price series (prices.check_series) are
     reported as warnings because they can be real (a holiday, a crash)."""
+    with _locked(_extract_lock(extract_dir)):
+        return _validate(extract_dir)
+
+
+def _validate(extract_dir: Path) -> dict:
     from .prices import asset_class, check_series, load_splits
     errors: list[str] = []
     mpath = extract_dir / "manifest.json"
@@ -223,7 +230,8 @@ def load(db_path: Path | str = config.DB_PATH, extract_dir: Path = config.EXTRAC
     from .warehouse import load as load_tables
     Path(db_path).parent.mkdir(parents=True, exist_ok=True)
     t = time.perf_counter()
-    with _locked(_db_lock(db_path)), duckdb.connect(str(db_path)) as con:
+    with (_locked(_extract_lock(extract_dir)), _locked(_db_lock(db_path)),
+          duckdb.connect(str(db_path)) as con):
         load_tables(con, extract_dir, library_dir if library_dir and library_dir.exists() else None)
         counts = dict(con.execute(
             "SELECT schema_name || '.' || table_name, estimated_size FROM duckdb_tables() "
@@ -251,8 +259,9 @@ def index(db_path: Path | str = config.DB_PATH) -> dict:
     labelled answers. Raises if there is nothing to index."""
     from . import search
     t = time.perf_counter()
-    with duckdb.connect(str(db_path), read_only=True) as con:
-        idx = search.PassageIndex.from_warehouse(con)
+    with _locked(_db_lock(db_path)), duckdb.connect(str(db_path), read_only=True) as con:
+        passages = search.load_passages(con)
+    idx = search.PassageIndex(passages)
     if len(idx) == 0:
         raise RuntimeError("no filing passages to index")
     build_s = time.perf_counter() - t
@@ -272,7 +281,7 @@ def freshness_report(db_path: Path | str = config.DB_PATH, out_path: Path | None
     the compute step's date) against MAX_AGE_DAYS, and the date of the latest
     close per symbol. Stale tables are listed, not raised: the app still works
     on older data, and the footer shows the same ages."""
-    with duckdb.connect(str(db_path), read_only=True) as con:
+    with _locked(_db_lock(db_path)), duckdb.connect(str(db_path), read_only=True) as con:
         rows = con.execute("SELECT table_name, row_count, retrieved_at, age_days "
                            "FROM mart.freshness ORDER BY table_name").fetchall()
         closes = con.execute("SELECT symbol, CAST(max(date) AS VARCHAR) FROM raw.prices "

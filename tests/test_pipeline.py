@@ -153,3 +153,39 @@ def test_lock_files_stay_out_of_the_extract(tmp_path):
     pipeline.load(db, use_library=False)
     assert (tmp_path / "wh.duckdb.lock").exists()
     assert not list(config.EXTRACT_DIR.glob("*.lock"))
+
+
+def test_a_step_waits_for_another_process_reading_the_warehouse(tmp_path):
+    """DuckDB refuses to open a file for writing while another process has it
+    open, even read-only. An Airflow scheduler run hit exactly that: the daily
+    run's freshness report was reading while the weekly run's compute started.
+    Here a second process holds the pipeline lock and a read-only connection
+    for 1.5 s; compute must wait for it and then succeed."""
+    import subprocess
+    import sys
+    import time
+
+    db = tmp_path / "wh.duckdb"
+    pipeline.load(db, use_library=False)
+    ready = tmp_path / "ready"
+    holder = subprocess.Popen([sys.executable, "-c", f"""
+import time, duckdb
+from pathlib import Path
+from equity_desk import pipeline
+with pipeline._locked(pipeline._db_lock({str(db)!r})), duckdb.connect({str(db)!r}, read_only=True):
+    Path({str(ready)!r}).touch()
+    time.sleep(1.5)
+"""])
+    try:
+        deadline = time.monotonic() + 60
+        while not ready.exists():
+            assert holder.poll() is None and time.monotonic() < deadline
+            time.sleep(0.05)
+        started = time.perf_counter()
+        out = pipeline.compute(db, "2026-12-22")
+        waited = time.perf_counter() - started
+    finally:
+        holder.wait(timeout=60)
+    assert holder.returncode == 0
+    assert out["ratio_rows"] > 0
+    assert waited > 0.5   # it queued behind the reader instead of failing
