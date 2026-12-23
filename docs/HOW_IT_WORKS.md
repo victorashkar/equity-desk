@@ -32,6 +32,19 @@ and Binance's public market data for Bitcoin and Ether. Treasury yields come
 from the US Treasury's daily yield curve file. Each download is stored with the
 date it was made, and the footer of the app shows how old each table is.
 
+**Not every company has every kind of data.** All 100 companies have their
+XBRL figures, so the statements, ratios and most screener columns cover all of
+them, and the text of each company's latest 10-K and 10-Q is in the filing
+library. Daily prices, however, are stored for only nine symbols: five
+companies (Apple, Johnson & Johnson, Coca-Cola, Microsoft and Walmart), two
+ETFs (SPY and QQQ) and two crypto pairs (Bitcoin and Ether). Anything that
+needs a price, such as the chart, P/E, EV/EBIT, free cash flow yield, the
+comparison of the DCF with the share price and the similar past cases, therefore
+exists for those five companies only. For the other 95 the app says "No
+stored price" or "not available"; it does not show another company's chart
+or make up a price. Each company's page starts with one line listing what is
+stored for it.
+
 **Which companies.** The SEC publishes a list of every listed company with its
 ticker. The list starts with the largest companies (Apple, Alphabet, Microsoft,
 Nvidia ...). equity-desk goes down that list and keeps a company if it is

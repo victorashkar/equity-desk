@@ -8,10 +8,10 @@ companies; data/extract/filings/ holds a 10-K and a 10-Q for each of the five
 companies (10 filings), whose passage counts in library_summary.json add up
 to 3,708."""
 
-import gzip
 import json
 
 from equity_desk import config, queries
+from equity_desk.library import passage_files, read_passage_file
 from equity_desk.app import (company_data_line, create_app, dcf_panel, memory_coverage,
                              no_price_figure, snapshot_card)
 from equity_desk import cases as cs
@@ -108,3 +108,43 @@ def test_unpriced_company_clears_the_chart_instead_of_keeping_another_symbol(wh)
     assert chart["layout"]["annotations"][0]["text"].startswith("No stored price for NVDA.")
     data = _post(client, app, "company-data.children", [t("NVDA")])["company-data"]["children"]
     assert data.startswith("Stored for NVDA: XBRL fundamentals; no stored prices")
+
+
+def _readme_coverage_rows() -> dict[str, str]:
+    text = (config.ROOT / "README.md").read_text(encoding="utf-8")
+    section = text[text.index("\n## What is stored for how many companies\n"):text.index("\n## Screenshots\n")]
+    rows = {}
+    for line in section.splitlines():
+        cells = [c.strip() for c in line.strip("|").split("|")]
+        if line.startswith("| ") and len(cells) == 2 and not cells[0].startswith("Data or view"):
+            rows[cells[0]] = cells[1]
+    return rows
+
+
+def test_readme_coverage_table_matches_the_data(wh):
+    rows = _readme_coverage_rows()
+    cov = queries.coverage(wh)
+    bench = json.loads((config.ROOT / "results" / "benchmark.json").read_text())
+    lib = passage_files([config.LIBRARY_DIR])
+    passages = sum(len(read_passage_file(p)[1]) for p in lib)
+    fund = next(v for k, v in rows.items() if k.startswith("XBRL fundamentals"))
+    assert fund == f"{cov.companies} of {cov.companies} companies"
+    text = next(v for k, v in rows.items() if k.startswith("Filing text"))
+    assert f"100 of 100 companies in `data/library` ({len(lib)} filings, {passages:,} passages)" in text
+    assert f"5 hand-checked ones ({cov.text_filings} filings, {cov.passages:,} passages)" in text
+    prices = rows["Daily prices"]
+    assert prices.startswith(f"{cov.symbols} symbols: {len(cov.priced)} companies ({', '.join(cov.priced)})")
+    priced_views = next(v for k, v in rows.items() if k.startswith("Price chart"))
+    assert priced_views == f"{len(cov.priced)} of {cov.companies} companies"
+    snapshots = wh.execute("SELECT count(*) FROM mart.valuation_snapshot").fetchone()[0]
+    assert snapshots == len(cov.priced)
+    dcf = bench["dcf"]
+    assert next(v for k, v in rows.items() if k.startswith("DCF value")).startswith(
+        f"{dcf['complete_defaults']} of {dcf['companies']} companies")
+    bt = bench["valuation_backtest"]
+    assert rows["Valuation backtest"] == (
+        f"{len(bt['companies'])} companies ({', '.join(bt['companies'])}), {bt['cases']} cases")
+    sc = bench["memory"]["similar_cases"]
+    assert next(v for k, v in rows.items() if k.startswith("Similar past cases")) == (
+        f"price setups for the {sc['price']['symbols']} symbols; company-year valuations for "
+        f"{sc['valuation']['symbols']} companies ({sc['valuation']['cases']} cases)")
