@@ -53,16 +53,35 @@ functions as the one-command refresh.
 
 Research and education only. Not investment advice.
 
-![Watchlist tab, dark theme: stocks, ETFs and crypto pairs with last close, 1-day, 1-month and 1-year change and a one-year sparkline, from the 2026-12-22 extract](docs/watchlist-dark.png)
+## Screenshots
 
-The same list in the light theme is in [docs/watchlist-light.png](docs/watchlist-light.png);
-the Company view for Apple in both themes is in
-[docs/company-view-dark.png](docs/company-view-dark.png) and
-[docs/company-view-light.png](docs/company-view-light.png).
+Every picture below is a headless Chrome capture of the app running on the
+committed extract (retrieved 2026-12-22), taken by
+`python scripts/capture_views.py`. The script opens each tab, fills it
+through its own controls, waits until it has drawn, and captures it in the
+dark theme and again after pressing the theme switch. It uses a temporary
+watchlist and memory file and the assistant's extractive mode, so the
+pictures do not depend on a local model or on anyone's saved lists. Long
+pages are cut at 1,700 pixels.
+
+![Company view, dark theme: Apple's income statement and ratios for FY2024 to FY2026 with an explain link on every line, the daily price chart with the 50-day average, RSI and MACD panels, the valuation snapshot at the $342.01 close of 2026-12-21, recent filings and the five nearest peers](docs/screenshots/company-dark.png)
+
+| View | What the capture shows | Dark | Light |
+|---|---|---|---|
+| Company | Apple's statements and ratios, price chart with indicators, valuation snapshot, nearest peers | [company-dark.png](docs/screenshots/company-dark.png) | [company-light.png](docs/screenshots/company-light.png) |
+| Screener | All 100 companies on the latest fiscal year with no filter set, first page of 25 rows | [screener-dark.png](docs/screenshots/screener-dark.png) | [screener-light.png](docs/screenshots/screener-light.png) |
+| Watchlist | A list of AAPL, MSFT, KO, SPY, QQQ, BTCUSDT and ETHUSDT with 1-day, 1-month and 1-year change and sparklines | [watchlist-dark.png](docs/screenshots/watchlist-dark.png) | [watchlist-light.png](docs/screenshots/watchlist-light.png) |
+| Library | The search "talc litigation": the 10 best of 97,203 passages, each with its filing, item, accession number and score | [library-dark.png](docs/screenshots/library-dark.png) | [library-light.png](docs/screenshots/library-light.png) |
+| Ask | "Compare the operating margin of Microsoft and Coca-Cola": two cited sentences (46.8% and 28.7%) and the passed source check | [ask-dark.png](docs/screenshots/ask-dark.png) | [ask-light.png](docs/screenshots/ask-light.png) |
+| Graph | The research memory in 3D, 3,157 nodes and 3,433 links, coloured by SIC division | [graph-dark.png](docs/screenshots/graph-dark.png) | [graph-light.png](docs/screenshots/graph-light.png) |
+| Learn | The ROE against ROIC lesson worked on Apple's fiscal 2026 10-K, 3 of 3 checks matching the app | [learn-dark.png](docs/screenshots/learn-dark.png) | [learn-light.png](docs/screenshots/learn-light.png) |
+
+![Ask tab, light theme: the question "Compare the operating margin of Microsoft and Coca-Cola" answered with two sentences, each citing its XBRL formula and 10-K accession number, and the source check that passed](docs/screenshots/ask-light.png)
 
 ![Graph tab, grow playback: the 100 companies, their SIC industries and major groups and 2,964 filings appear in the order they entered the memory (2017-01-26 to 2026-12-18), coloured by SIC division](docs/graph-grow.gif)
 
-The finished graph is in [docs/graph-3d.png](docs/graph-3d.png) (3D) and
+The playback is recorded by `python scripts/capture_graph_gif.py`; the
+finished graph is in [docs/graph-3d.png](docs/graph-3d.png) (3D) and
 [docs/graph-2d.png](docs/graph-2d.png) (2D).
 
 ## Problem
@@ -257,67 +276,121 @@ tag, ratio formula, and the screen that shows it.
 
 ```mermaid
 flowchart LR
-    subgraph Sources
-        SEC[SEC EDGAR<br/>company facts, submissions]
+    subgraph Sources[Public sources]
+        SEC[SEC EDGAR<br/>company facts, submissions,<br/>ticker map]
+        ARC[EDGAR Archives<br/>10-K and 10-Q HTML]
         TSY[US Treasury<br/>yield curve CSV]
         YF[Yahoo chart endpoint<br/>stocks and ETFs]
         BN[Binance public API<br/>crypto candles]
-        ARC[EDGAR Archives<br/>10-K and 10-Q HTML]
     end
-    UNI[universe<br/>100 companies by rule] --> ING
-    SEC & TSY & YF & BN --> ING[ingest.PoliteClient<br/>rate limit, retries, cache,<br/>URL + retrieval date]
-    ING --> RAWC[(data/raw<br/>full responses)]
-    AF[Airflow DAGs, refresh command<br/>pipeline: fetch, validate, load,<br/>compute, index, freshness report<br/>weekly fundamentals, daily prices] -. runs .-> ING
-    AF -. runs .-> DB
-    ING --> EXT[(data/extract<br/>trimmed, committed,<br/>manifest.json)]
-    EXT --> NORM[xbrl_normalise<br/>concept dictionary,<br/>latest filing wins]
-    EXT --> PR[prices<br/>gap, jump, split checks]
-    NORM --> DB[(DuckDB<br/>raw / staging / mart)]
-    PR --> DB
-    DB --> SQL[dbt models: stg_* views,<br/>fundamentals_wide, ratios,<br/>valuation_snapshot, freshness<br/>+ schema tests]
-    SQL --> DB
-    DB --> APP[Dash app<br/>Screener, Company view,<br/>chart indicators, DCF card,<br/>Watchlist, Library, Ask, Memory,<br/>Graph, theme switch]
-    WL[(data/watchlists.sqlite<br/>named lists)] <--> APP
-    DB --> VAL[valuation<br/>DCF, sensitivity grid,<br/>peer multiples]
-    VAL --> APP
-    VAL --> SURF[surface<br/>3D value surfaces,<br/>pairs the price implies]
-    SURF --> APP
-    VAL --> BT[backtest<br/>DCF as of each filing date<br/>vs price two years later]
-    EXT --> BT
-    BT --> BENCH
-    ARC --> LIB[library<br/>strip HTML, items,<br/>~150-word passages]
-    EXT --> LIB
-    LIB --> PAS[(data/extract/filings: 5 companies<br/>data/library: all 100)]
-    PAS --> DB
-    DB --> SRCH[search<br/>TF-IDF, cosine ranking]
-    SRCH --> APP
-    SRCH --> BENCH
-    DB --> ASK[assistant<br/>scope rule, facts + passages,<br/>cited answer, source check]
+
+    subgraph Schedule[Schedule and refresh]
+        DAG[dags/equity_desk_dag.py<br/>Airflow: weekly fundamentals,<br/>daily market]
+        REF[refresh<br/>one command, offline dry run,<br/>weekly or daily scope]
+        PIPE[pipeline<br/>fetch, validate, load, compute,<br/>index, freshness report, file lock]
+    end
+
+    subgraph Ingest[Ingest]
+        CFG[config<br/>paths and env settings]
+        UNI[universe<br/>100 companies by rule]
+        FETCH[fetch<br/>download every source,<br/>trim, manifest]
+        ING[ingest<br/>rate limit, retries, cache,<br/>URL + retrieval date]
+        LIB[library<br/>strip HTML, items,<br/>~150-word passages]
+    end
+
+    subgraph Store[Files and warehouse]
+        RAWC[(data/raw<br/>full responses)]
+        EXT[(data/extract<br/>trimmed, committed)]
+        PAS[(data/extract/filings,<br/>data/library)]
+        DB[(DuckDB<br/>raw / staging / mart)]
+        WLDB[(watchlists.sqlite)]
+        MDB[(memory.sqlite)]
+        CDB[(community.sqlite)]
+    end
+
+    subgraph Model[Normalise and model]
+        CON[concepts<br/>25-concept dictionary,<br/>derivations]
+        NORM[xbrl_normalise<br/>one value per concept and year,<br/>latest filing wins]
+        PR[prices<br/>gap, jump, split checks]
+        WH[warehouse<br/>build schemas, load, compute]
+        TR[transform<br/>run dbt model files,<br/>or dbt build]
+        DBT[dbt/<br/>stg_* views, ratios,<br/>valuation_snapshot, freshness,<br/>57 schema tests]
+    end
+
+    subgraph Analytics[Analytics]
+        Q[queries<br/>read-only queries, formatting]
+        SCR[screener<br/>filters, missing kept, sort last]
+        IND[indicators<br/>SMA, EMA, RSI, MACD, Bollinger]
+        VAL[valuation<br/>DCF, sensitivity grid,<br/>peer multiples]
+        SURF[surface<br/>3D value surfaces,<br/>implied growth and margin]
+        BT[backtest<br/>DCF on past 10-Ks vs<br/>price two years later]
+        SRCH[search<br/>TF-IDF cosine ranking]
+        ASK[assistant<br/>scope rule, cited answer,<br/>source check]
+        OLL[Ollama, optional,<br/>local model]
+        PEER[peers<br/>ratio z-scores, cosine,<br/>company / SIC / peer graph]
+        CASES[cases<br/>similar past setups and<br/>company-years, outcomes]
+        MEM[memory<br/>notes, answers, analyses<br/>linked in one graph]
+        GV[graph_view<br/>JSON export, playback order,<br/>colour groups, tour]
+        LEARN[learn<br/>six lessons checked against<br/>the marts, cited explainers]
+        WL[watchlist<br/>named lists, 1d / 1m / 1y change]
+        COM[community<br/>PBKDF2 accounts, sessions,<br/>invites, threads]
+    end
+
+    subgraph UI[Dash app]
+        APP[app<br/>Screener, Company, Watchlist,<br/>Library, Ask, Memory, Graph,<br/>Learn, Community, theme switch]
+        JS[assets/graph_view.js<br/>+ vendored 3d-force-graph]
+    end
+
+    subgraph Checks[Measurement]
+        BENCH[bench<br/>reconciliation, coverage,<br/>retrieval, latency]
+        EVAL[evaluation<br/>facts, ratios, identities,<br/>DCF inputs; 500 questions]
+        FROZ[(results/eval_scores.json<br/>frozen scores, CI gate)]
+    end
+
+    DAG -. runs .-> PIPE
+    REF --> PIPE
+    PIPE --> FETCH & WH & SRCH
+    CFG -.-> FETCH & WH & APP
+    UNI --> FETCH
+    SEC & TSY & YF & BN --> ING
+    ARC --> ING
+    FETCH --> ING
+    ING --> RAWC
+    FETCH --> EXT
+    FETCH --> LIB
+    LIB --> PAS
+    EXT --> NORM & PR
+    CON --> NORM
+    NORM --> WH
+    PR --> WH
+    PAS --> WH
+    WH --> TR --> DBT --> DB
+    WH --> DB
+    DB --> Q & VAL & PEER & CASES & LEARN & SRCH & ASK
+    Q --> SCR & APP
+    IND --> APP
+    SCR --> APP
+    VAL --> SURF & BT
+    VAL & SURF --> APP
     SRCH --> ASK
-    OLL[Ollama, optional,<br/>local model] -.-> ASK
-    ASK --> APP
-    ASK --> BENCH
-    DB --> PEER[peers<br/>ratio z-scores, cosine,<br/>NetworkX company / SIC / peer graph]
-    PEER --> APP
-    PEER --> BENCH
-    DB --> CASES[cases<br/>price setups and company-years,<br/>z-score matrix, nearest past cases,<br/>3/6/12-month outcomes]
-    CASES --> APP
-    CASES --> BENCH
-    PEER --> MEM[memory<br/>companies, filings, metrics,<br/>notes, answers, analyses<br/>as one graph]
-    MEM <--> MDB[(data/memory.sqlite<br/>notes, answers, analyses)]
-    MEM --> APP
-    MEM --> BENCH
-    MEM --> GV[graph_view<br/>JSON export: playback order,<br/>colour groups, tour]
-    GV --> APP
-    VEN[assets/vendor<br/>3d-force-graph + three.js,<br/>served locally] -.-> APP
-    DB --> LEARN[learn<br/>six lessons worked on the warehouse,<br/>checked against the marts;<br/>cited explainers]
+    OLL -.-> ASK
     ASK --> LEARN
+    ASK --> APP
+    SRCH --> APP
+    PEER --> MEM & APP
+    CASES --> APP
+    MEM <--> MDB
+    MEM --> GV --> JS --> APP
     LEARN --> APP
-    DB --> BENCH[bench<br/>reconciliation, coverage,<br/>retrieval, latency]
-    EXT --> EVAL[evaluation<br/>facts, ratios, identities,<br/>DCF inputs vs raw files;<br/>500 questions]
-    DB --> EVAL
-    ASK --> EVAL
-    EVAL --> FROZ[(results/eval_scores.json<br/>frozen scores, CI gate)]
+    WL <--> WLDB
+    WL --> APP
+    COM <--> CDB
+    COM --> APP
+    DB --> BENCH
+    BT & SRCH & ASK & PEER & CASES & MEM --> BENCH
+    EXT --> EVAL
+    DB & ASK --> EVAL
+    EVAL --> FROZ
 ```
 
 | Module | Responsibility |
@@ -1045,7 +1118,8 @@ python -m equity_desk.community role NAME moderator
 
 # Screenshots of both themes (needs Google Chrome; uses a temporary watchlist file)
 pip install -e ".[shots]"
-python scripts/capture_screenshots.py
+python scripts/capture_views.py          # docs/screenshots/: seven views, dark and light
+python scripts/capture_screenshots.py    # the watchlist buttons and the remembered theme
 python scripts/capture_graph_gif.py      # docs/graph-grow.gif and the 3D/2D stills (also needs ffmpeg)
 python scripts/capture_valuation_3d.py   # docs/dcf-surface-*.png: Apple's 3D view at a 2% risk premium
 python scripts/capture_learn.py          # docs/learn-roe-roic.png and docs/explain-revenue.png
