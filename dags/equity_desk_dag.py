@@ -1,0 +1,125 @@
+"""Airflow DAGs that refresh the equity-desk warehouse on a schedule.
+
+Two DAGs, built by the same function, run the steps in equity_desk/pipeline.py,
+the functions `python -m equity_desk.refresh` also calls:
+
+  equity_desk_fundamentals  weekly, Sunday 06:00 UTC
+      fetch (SEC company facts, submissions, latest 10-K and 10-Q text)
+      >> validate >> load >> compute >> index >> freshness_report
+  equity_desk_market        daily, 23:00 UTC (after the US close)
+      fetch (Treasury yield curves, stock, ETF and crypto prices)
+      >> validate >> load >> compute >> freshness_report
+
+The market DAG has no index task: prices do not change the filing passages.
+
+Each run can be given two parameters (Trigger DAG w/ config, or
+`airflow dags test <dag> <date> -c '{"offline": true}'`):
+  offline   skip the download and run the rest on the extract as it is
+            (the CI dry run). Defaults to true when EQUITY_DESK_OFFLINE=1.
+  db_path   warehouse file to write; empty means data/equity_desk.duckdb.
+
+Data age is measured against the run's logical date, so a test run for
+2026-12-22 on the extract retrieved that day reports every table 0 days old.
+
+Setup and a local standalone run are explained in docs/AIRFLOW.md.
+"""
+
+from __future__ import annotations
+
+import os
+from datetime import timedelta
+
+import pendulum
+from airflow.sdk import Param, dag, get_current_context, task
+
+OFFLINE_DEFAULT = os.environ.get("EQUITY_DESK_OFFLINE", "") == "1"
+
+
+def _db_path(params) -> str:
+    from equity_desk import config
+    return params.get("db_path") or str(config.DB_PATH)
+
+
+def _as_of() -> str:
+    ctx = get_current_context()
+    when = ctx.get("logical_date") or ctx["dag_run"].run_after
+    return when.in_timezone("UTC").date().isoformat()
+
+
+def make_dag(dag_id: str, scope: str, schedule: str, with_index: bool, description: str):
+    @dag(
+        dag_id=dag_id,
+        description=description,
+        schedule=schedule,
+        start_date=pendulum.datetime(2026, 12, 1, tz="UTC"),
+        catchup=False,
+        # One run at a time per DAG; the two DAGs share the warehouse file and
+        # pipeline.py takes a file lock around every write to it.
+        max_active_runs=1,
+        default_args={"owner": "equity-desk", "retries": 0,
+                      "execution_timeout": timedelta(hours=1)},
+        params={
+            "offline": Param(OFFLINE_DEFAULT, type="boolean",
+                             description="Skip the download and use the extract as it is"),
+            "db_path": Param("", type="string",
+                             description="Warehouse file; empty for data/equity_desk.duckdb"),
+        },
+        tags=["equity-desk", scope],
+        doc_md=__doc__,
+    )
+    def pipeline_dag():
+        # Network calls fail now and then; the other steps work on local files
+        # and fail for a reason a retry would not fix.
+        @task(retries=2, retry_delay=timedelta(minutes=15))
+        def fetch(params=None) -> dict:
+            from equity_desk import pipeline
+            return pipeline.fetch(scope, refresh=True, offline=bool(params["offline"]))
+
+        @task
+        def validate() -> dict:
+            from equity_desk import pipeline
+            return pipeline.validate()
+
+        @task
+        def load(params=None) -> dict:
+            from equity_desk import pipeline
+            return pipeline.load(_db_path(params))
+
+        @task
+        def compute(params=None) -> dict:
+            from equity_desk import pipeline
+            return pipeline.compute(_db_path(params), _as_of())
+
+        @task
+        def index(params=None) -> dict:
+            from equity_desk import pipeline
+            return pipeline.index(_db_path(params))
+
+        @task
+        def freshness_report(params=None) -> dict:
+            from pathlib import Path
+
+            from equity_desk import pipeline
+            db = _db_path(params)
+            report = pipeline.freshness_report(db, Path(db).with_name("freshness_report.json"))
+            print(pipeline.format_report(report))
+            if report["stale"]:
+                print("stale:", ", ".join(report["stale"]))
+            return report
+
+        steps = [fetch(), validate(), load(), compute()]
+        if with_index:
+            steps.append(index())
+        steps.append(freshness_report())
+        for upstream, downstream in zip(steps, steps[1:]):
+            upstream >> downstream
+
+    return pipeline_dag()
+
+
+fundamentals = make_dag(
+    "equity_desk_fundamentals", "fundamentals", "0 6 * * 0", with_index=True,
+    description="Weekly: SEC facts, submissions and filing text, then rebuild and re-index")
+market = make_dag(
+    "equity_desk_market", "market", "0 23 * * *", with_index=False,
+    description="Daily: Treasury yields, stock, ETF and crypto prices, then rebuild")

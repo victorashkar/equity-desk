@@ -1,0 +1,84 @@
+"""Import the Airflow DAGs and dry-run them on the committed extract.
+
+Runs only where Apache Airflow is installed (the airflow job in CI, or a local
+.venv-airflow, see docs/AIRFLOW.md); elsewhere it is skipped. The dry run
+needs an initialised Airflow metadata database (`airflow db migrate`).
+"""
+
+import socket
+from datetime import datetime, timezone
+from pathlib import Path
+
+import pytest
+
+pytest.importorskip("airflow")
+
+from airflow.dag_processing.dagbag import DagBag  # noqa: E402
+
+DAGS_DIR = Path(__file__).resolve().parents[1] / "dags"
+
+
+@pytest.fixture(scope="module")
+def bag():
+    return DagBag(dag_folder=str(DAGS_DIR))
+
+
+def test_dag_file_imports_without_errors(bag):
+    assert bag.import_errors == {}
+    assert set(bag.dag_ids) == {"equity_desk_fundamentals", "equity_desk_market"}
+
+
+def _order(dag) -> list[str]:
+    """Task ids from the first task, following the single downstream link."""
+    roots = [t for t in dag.tasks if not t.upstream_task_ids]
+    assert len(roots) == 1
+    order, task = [], roots[0]
+    while True:
+        order.append(task.task_id)
+        if not task.downstream_task_ids:
+            return order
+        (nxt,) = task.downstream_task_ids
+        task = dag.get_task(nxt)
+
+
+def test_task_order_and_schedules(bag):
+    fund = bag.get_dag("equity_desk_fundamentals")
+    market = bag.get_dag("equity_desk_market")
+    assert _order(fund) == ["fetch", "validate", "load", "compute", "index", "freshness_report"]
+    assert _order(market) == ["fetch", "validate", "load", "compute", "freshness_report"]
+    assert fund.timetable.expression == "0 6 * * 0"     # Sundays 06:00
+    assert market.timetable.expression == "0 23 * * *"  # every day 23:00
+    assert str(fund.timetable.timezone) == str(market.timetable.timezone) == "UTC"
+    for dag in (fund, market):
+        assert dag.catchup is False and dag.max_active_runs == 1
+        assert dag.get_task("fetch").retries == 2
+        assert dag.get_task("validate").retries == 0
+
+
+def test_dag_tasks_call_the_refresh_functions():
+    """The DAG and `python -m equity_desk.refresh` share pipeline.py."""
+    src = (DAGS_DIR / "equity_desk_dag.py").read_text()
+    refresh_src = (Path(__file__).resolve().parents[1] / "src/equity_desk/refresh.py").read_text()
+    for step in ("fetch", "validate", "load", "compute", "index", "freshness_report"):
+        assert f"pipeline.{step}(" in src
+        assert f"pipeline.{step}(" in refresh_src
+
+
+@pytest.mark.parametrize("dag_id", ["equity_desk_market", "equity_desk_fundamentals"])
+def test_offline_dry_run_on_the_extract(bag, dag_id, tmp_path, monkeypatch):
+    def refuse(*a, **k):
+        raise AssertionError("the dry run must not open a network socket")
+
+    db = tmp_path / "wh.duckdb"
+    dag = bag.get_dag(dag_id)
+    # Airflow's in-process test run talks to its own API over a local
+    # transport, not a socket; the pipeline must not open one either.
+    monkeypatch.setattr(socket, "create_connection", refuse)
+    run = dag.test(logical_date=datetime(2026, 12, 22, tzinfo=timezone.utc),
+                   run_conf={"offline": True, "db_path": str(db)})
+    assert run.state == "success"
+    states = {ti.task_id: ti.state for ti in run.get_task_instances()}
+    assert set(states.values()) == {"success"}, states
+    assert db.exists()
+    report = (tmp_path / "freshness_report.json").read_text()
+    assert '"stale": []' in report
