@@ -63,6 +63,39 @@ def test_validate_stops_on_bad_price_rows(extract_copy):
     ]
 
 
+def test_validate_lists_unreadable_price_files_instead_of_crashing(extract_copy):
+    """An empty download, a cell that is not a number and an infinite close
+    must each stop the run with a ValidationError naming the file, like any
+    other bad row, and not with a raw pandas error that hides the rest."""
+    (extract_copy / "prices" / "KO.csv").write_text("")
+    # AAPL: second row's close becomes text; MSFT: third row's high becomes text;
+    # SPY: fourth row's close becomes inf (inf > 0, so the positivity check missed it).
+    def set_field(row, col, value):
+        def edit(ls):
+            f = ls[row].split(",")
+            f[col] = value
+            return ls[:row] + [",".join(f)] + ls[row + 1:]
+        return edit
+    _rewrite_prices(extract_copy, "AAPL", set_field(2, 4, "n/a"))
+    _rewrite_prices(extract_copy, "MSFT", set_field(3, 2, "x"))
+    _rewrite_prices(extract_copy, "SPY", set_field(4, 4, "inf"))
+    with pytest.raises(pipeline.ValidationError) as e:
+        pipeline.validate(extract_copy)
+    assert e.value.errors == [
+        "prices/AAPL.csv has 1 rows with a close that is not a number",
+        "prices/MSFT.csv has 1 rows with a high that is not a number",
+        "prices/KO.csv cannot be read: No columns to parse from file",
+        "prices/SPY.csv has 1 rows with a close that is not positive",
+    ]
+
+
+def test_validate_lists_a_missing_treasury_file_instead_of_crashing(extract_copy):
+    (extract_copy / "treasury" / "yield_curve_2026.csv").unlink()
+    with pytest.raises(pipeline.ValidationError) as e:
+        pipeline.validate(extract_copy)
+    assert e.value.errors == ["treasury/yield_curve_2026.csv is in the manifest but missing"]
+
+
 def test_validate_stops_on_facts_without_us_gaap(extract_copy):
     path = extract_copy / "sec" / "companyfacts_JNJ.json"
     doc = json.loads(path.read_text())
