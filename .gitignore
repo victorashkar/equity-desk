@@ -11,7 +11,8 @@ data/*.duckdb.wal
 data/watchlists.sqlite
 # Research memory notes, answers and analyses are local user data
 data/memory.sqlite
-# Accounts, sessions, discussions and the waitlist are local user data
+# Left by version 1.0.0, which had a Community tab: password hashes and
+# waitlist addresses, never to be committed
 data/community.sqlite
 .jobmax_pr.json
 .jobmax_issues.json

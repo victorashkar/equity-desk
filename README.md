@@ -28,10 +28,6 @@ notes, saved answers and saved analyses, and for a price setup or a
 company-year valuation it finds the most similar past cases in the stored
 history and shows what happened next: the 3, 6 and 12-month returns, their
 average, win rate and sample size, with a warning when the sample is small.
-A Graph tab draws that memory in 2D or 3D with a vendored copy of the
-3d-force-graph library (no CDN), coloured by industry, P/E band or note
-topic. A "grow" playback adds the nodes in the order they entered the memory,
-and a short guided tour points out what the graph shows.
 Under the DCF card a 3D view draws the value per share over discount rate and
 terminal growth, or over revenue growth and operating margin, with the latest
 close as a flat plane, so the reader sees which assumption pairs the market
@@ -45,13 +41,6 @@ figure the rest of the app shows. An "explain" link next to every statement line
 gives the definition from the concept dictionary, the figure, its inputs
 and the 10-K page that prints it, each sentence cited and checked like an
 Ask answer.
-A Community tab is the start of a private beta: local accounts with salted
-password hashes and sessions, discussion threads on a company or one of its
-filings where only the author can edit a post, and a waitlist whose
-sign-ups get single-use invite codes. All of it is kept in a SQLite file on
-the machine running the app. Nothing is sent to an outside service, no
-e-mail is sent, and the project has no real users: the accounts in the
-screenshot are demo accounts made by a script on a throwaway file.
 Two Apache Airflow DAGs keep the data current: a weekly run for the SEC
 fundamentals and filing text and a daily run for prices and Treasury
 yields, each validating the downloaded files before loading them and
@@ -88,7 +77,6 @@ for five companies.
 | DCF value per share from the filings (no price needed) | 50 of 100 companies with every default; the others once the missing assumptions are set |
 | Valuation backtest | 4 companies (AAPL, KO, MSFT, WMT), 20 cases |
 | Similar past cases (Memory tab) | price setups for the 9 symbols; company-year valuations for 5 companies (25 cases) |
-| P/E band in the Graph tab | 5 of 100 companies |
 
 For the other 95 companies the app says so rather than showing something
 else: the Company view has a line "Stored for NVDA: XBRL fundamentals; no
@@ -104,9 +92,9 @@ Every picture below is a headless Chrome capture of the app running on
 files committed to this repository (retrieved 2026-12-22), taken by
 `python scripts/capture_views.py`. Two sets of files feed it. The extract
 under `data/extract/` holds the XBRL facts and submissions lists of all 100
-companies, prices and Treasury yields; the 2,964 filings in the Graph
-pictures are the filing records of those submissions lists (2,839) plus the
-older 10-Ks the stored facts cite (125), not filing text. The filing text
+companies, prices and Treasury yields; the 2,964 filings linked in the
+research memory are the filing records of those submissions lists (2,839)
+plus the older 10-Ks the stored facts cite (125), not filing text. The filing text
 is in `data/library/`: the latest 10-K and 10-Q of each of the 100
 companies, 200 filings cut into 97,203 passages, which the Library
 picture searches. `data/extract/filings/` keeps a copy of the ten filings
@@ -127,16 +115,9 @@ pages are cut at 1,700 pixels.
 | Watchlist | A list of AAPL, MSFT, KO, SPY, QQQ, BTCUSDT and ETHUSDT with 1-day, 1-month and 1-year change and sparklines | [watchlist-dark.png](docs/screenshots/watchlist-dark.png) | [watchlist-light.png](docs/screenshots/watchlist-light.png) |
 | Library | The search "talc litigation": the 10 best of 97,203 passages, each with its filing, item, accession number and score | [library-dark.png](docs/screenshots/library-dark.png) | [library-light.png](docs/screenshots/library-light.png) |
 | Ask | "Compare the operating margin of Microsoft and Coca-Cola": two cited sentences (46.8% and 28.7%) and the passed source check | [ask-dark.png](docs/screenshots/ask-dark.png) | [ask-light.png](docs/screenshots/ask-light.png) |
-| Graph | The research memory in 3D, 3,157 nodes and 3,433 links, coloured by SIC division | [graph-dark.png](docs/screenshots/graph-dark.png) | [graph-light.png](docs/screenshots/graph-light.png) |
 | Learn | The ROE against ROIC lesson worked on Apple's fiscal 2026 10-K, 3 of 3 checks matching the app | [learn-dark.png](docs/screenshots/learn-dark.png) | [learn-light.png](docs/screenshots/learn-light.png) |
 
 ![Ask tab, light theme: the question "Compare the operating margin of Microsoft and Coca-Cola" answered with two sentences, each citing its XBRL formula and 10-K accession number, and the source check that passed](docs/screenshots/ask-light.png)
-
-![Graph tab, grow playback: the 100 companies, their SIC industries and major groups and 2,964 filings appear in the order they entered the memory (2017-01-26 to 2026-12-18), coloured by SIC division](docs/graph-grow.gif)
-
-The playback is recorded by `python scripts/capture_graph_gif.py`; the
-finished graph is in [docs/graph-3d.png](docs/graph-3d.png) (3D) and
-[docs/graph-2d.png](docs/graph-2d.png) (2D).
 
 ## Problem
 
@@ -295,26 +276,7 @@ tag, ratio formula, and the screen that shows it.
     value, each edge with a reason. Historical analysis only: nothing places
     an order or connects to a broker.
 
-13. **See it as a graph** (`graph_view.py`, `assets/graph_view.js`, Graph tab): the
-    memory graph is exported as JSON (`python -m equity_desk.graph_view
-    --out graph.json`): every node with the date it appears, its place in
-    the playback order and its group under three colourings, every link with
-    its reason, a legend per colouring and the tour. Industry colours follow
-    the SIC division (one fixed colour per division); the valuation band is
-    the company's P/E from the valuation snapshot (below 20, 20 to 30, 30 to
-    40, 40 or more), "no stored price" when there is none; a note's or saved
-    answer's topic is the one whose keywords occur most often in its text
-    (valuation, growth, profitability, balance sheet, risk). Filings, ratio
-    values and saved items appear on their own dates; a company appears with
-    its first filing or ratio value, an industry with its first company, a
-    major group with its first industry. The browser draws the JSON with
-    3d-force-graph 1.81.7, which bundles three.js; the file is kept in
-    `src/equity_desk/assets/vendor/` with its licence record and loaded only
-    when the tab opens. 2D uses the same renderer with the layout held to a
-    plane and rotation off. Clicking a node lists its links with their
-    reasons (peers first) and links a company, filing or ratio to the
-    Company view and a filing to EDGAR.
-14. **Schedule** (`pipeline.py`, `dags/equity_desk_dag.py`): the refresh is
+13. **Schedule** (`pipeline.py`, `dags/equity_desk_dag.py`): the refresh is
     split into steps that `python -m equity_desk.refresh` runs in a row and
     two Airflow DAGs run as tasks. `equity_desk_fundamentals` (Sundays 06:00
     UTC) fetches the SEC facts, submissions and new 10-K and 10-Q text, then
@@ -362,7 +324,6 @@ flowchart LR
         DB[(DuckDB<br/>raw / staging / mart)]
         WLDB[(watchlists.sqlite)]
         MDB[(memory.sqlite)]
-        CDB[(community.sqlite)]
     end
 
     subgraph Model[Normalise and model]
@@ -387,15 +348,12 @@ flowchart LR
         PEER[peers<br/>ratio z-scores, cosine,<br/>company / SIC / peer graph]
         CASES[cases<br/>similar past setups and<br/>company-years, outcomes]
         MEM[memory<br/>notes, answers, analyses<br/>linked in one graph]
-        GV[graph_view<br/>JSON export, playback order,<br/>colour groups, tour]
         LEARN[learn<br/>six lessons checked against<br/>the marts, cited explainers]
         WL[watchlist<br/>named lists, 1d / 1m / 1y change]
-        COM[community<br/>PBKDF2 accounts, sessions,<br/>invites, threads]
     end
 
     subgraph UI[Dash app]
-        APP[app<br/>Screener, Company, Watchlist,<br/>Library, Ask, Memory, Graph,<br/>Learn, Community, theme switch]
-        JS[assets/graph_view.js<br/>+ vendored 3d-force-graph]
+        APP[app<br/>Screener, Company, Watchlist,<br/>Library, Ask, Memory,<br/>Learn, theme switch]
     end
 
     subgraph Checks[Measurement]
@@ -438,12 +396,10 @@ flowchart LR
     PEER --> MEM & APP
     CASES --> APP
     MEM <--> MDB
-    MEM --> GV --> JS --> APP
+    MEM --> APP
     LEARN --> APP
     WL <--> WLDB
     WL --> APP
-    COM <--> CDB
-    COM --> APP
     DB --> BENCH
     BT & SRCH & ASK & PEER & CASES & MEM --> BENCH
     EXT --> EVAL
@@ -476,10 +432,8 @@ flowchart LR
 | `peers.py` | Standardised ratio vectors, cosine-similarity nearest peers with contributing ratios, the company / SIC industry / peer graph with a reason on every edge, the SIC agreement measure |
 | `cases.py` | Price-setup and company-year valuation cases, forward 3, 6 and 12-month returns, the z-score vector index with no look-ahead, outcome statistics with the base rate and the small-sample warning, latency and walk-forward measurement |
 | `memory.py` | Notes, saved answers and saved analyses in SQLite, checked links, and the research memory graph of companies, filings, metrics and the user's items with a reason on every edge |
-| `graph_view.py` | JSON export of the memory graph for the Graph tab: playback order, industry / P/E band / note-topic groups and legends, the guided tour, the node panel's links |
-| `assets/graph_view.js` | Draws the export with the vendored 3d-force-graph build in 2D or 3D, the grow playback, tour camera moves, node clicks |
 | `learn.py` | The six lessons: text from the concept dictionary, ratio formulas and DCF notes, a worked example computed step by step from the warehouse and compared with the app's figures; the cited explainer for any line or ratio; `--check` over every company |
-| `app.py` | Dash Screener tab, Company view with nearest peers and an explain link on every line and ratio, Watchlist tab, Library tab, Ask tab (with saving to the memory), Memory tab, Graph tab and Learn tab, price chart with indicator panels and toggles, DCF card with sliders and the 3D value surface, dark/light theme switch |
+| `app.py` | Dash Screener tab, Company view with nearest peers and an explain link on every line and ratio, Watchlist tab, Library tab, Ask tab (with saving to the memory), Memory tab and Learn tab, price chart with indicator panels and toggles, DCF card with sliders and the 3D value surface, dark/light theme switch |
 | `pipeline.py` | The refresh as steps: fetch by scope, validate the extract, load, compute, index the passages, freshness report against each table's allowed age; file locks so overlapping runs wait |
 | `refresh.py` | Runs the pipeline steps in one command, with an offline dry run and a `--scope` for the weekly or daily part |
 | `dags/equity_desk_dag.py` | Airflow DAGs: weekly fundamentals and daily market refresh, each task one pipeline step, `offline` and `db_path` parameters |
@@ -515,7 +469,7 @@ score and backtest case is unchanged; only the timings moved.
 The SEC download row comes from the fetch that made the extract
 (`data/extract/fetch_stats.json`, copied into the benchmark); it was not
 repeated, since a new download would change the extract every other number
-rests on. The Graph view, Community and 3D surface timings further down come
+rests on. The 3D surface timings further down come
 from the scripts and tests named in their sections, run when those features
 were added, and are not part of this run.
 
@@ -1031,47 +985,6 @@ and `tests/test_app_memory.py` check the links of notes, saved answers and
 analyses, that a refused answer cannot be saved, that the graph is the same
 on every build, and the tab's latency line, table and warnings.
 
-### Graph view
-
-Measured on the committed warehouse, on an arm64 Mac (macOS) with Python
-3.11 and Google Chrome (headless, software WebGL) for the browser part.
-
-| Measure | Result |
-|---|---|
-| Graph tab default (ratio values off) | 3,157 nodes (34 SIC major groups, 59 SIC industries, 100 companies, 2,964 filings), 3,433 links; JSON 1.5 MB |
-| With the ratio values | 13,165 nodes, 23,449 links (the whole memory graph); JSON 8.1 MB |
-| Building the graph, then the export | median 60 ms and 55 ms (5 runs each) |
-| Playback dates | 2017-01-26 to 2026-12-18 |
-| Valuation bands | 5 companies have a stored price: P/E 20 to 30 (Microsoft 25.6, J&J 23.1), 30 to 40 (Apple 38.1, Coca-Cola 30.5), 40 or more (Walmart 44.6); 95 read "no stored price" |
-| Library request on page load | none; 1.68 MB from the app's own `/assets/vendor/` when the Graph tab opens |
-
-The guided tour on this data, as printed by `python scripts/capture_graph_gif.py`
-(which opens the tab in headless Chrome, checks every script comes from the
-app, presses Grow, steps through the tour, clicks Verizon's node and follows
-its link into the Company view):
-
-1. 3,157 nodes and 3,433 links: 34 SIC major groups, 59 SIC industries, 100
-   companies, 2,964 filings.
-2. SIC major group 73 (division I, Services) holds 18 of the 100 companies,
-   the most of any major group.
-3. Verizon (VZ) has 14 peer links, the most of any company: 14 companies
-   list it among their five nearest by financial profile.
-4. HCA Healthcare and Marriott are the most similar pair (cosine 0.98) whose
-   SIC codes share no major group; 264 of 310 peer links cross major groups.
-5. 7 companies have no peer links (BAC, GS, IBKR, JPM, MS, WELL, WFC): their
-   filings give too few of the 15 ratios to compare.
-
-With saved notes, answers or analyses a sixth step points to the latest one.
-`tests/test_graph_view.py` works the playback order, colour groups, legend
-counts and tour out by hand on an 11-node toy graph (including a company
-that must not take its peer's earlier date), tests the P/E band edges and the
-topic keywords, checks the export from the warehouse against the memory
-graph's own counts, the five priced companies' bands and the tour against the
-peer lists, and checks the vendored file's SHA-256 against its licence record.
-`tests/test_app_graph.py` checks the tab's layout, that the page loads no
-script from outside the app and not the library until the tab opens, the tour
-buttons, the legend and the node panel's link to the Company view.
-
 ### Learn tab
 
 `python -m equity_desk.learn --check` runs every lesson on every company
@@ -1117,61 +1030,6 @@ reason.
 The explain link in the Company view, for Apple's revenue, is in
 [docs/explain-revenue.png](docs/explain-revenue.png); both pictures come
 from `python scripts/capture_learn.py`.
-
-### Community tab and private beta
-
-Accounts, sessions, the waitlist, invite codes and discussions live in
-`data/community.sqlite` (`community.py`), apart from the warehouse and
-ignored by git. The data stays local: the module imports no network
-library, no e-mail is sent, and invite codes are printed by
-`python -m equity_desk.community invite` for the person running the app to
-hand out.
-
-| Part | Rule |
-|---|---|
-| Password | PBKDF2-HMAC-SHA256, 600,000 iterations (OWASP's figure for this function), 16-byte random salt per account, 32-byte hash; salt and count stored with it, compared in constant time; 10 to 256 characters, not the user name |
-| Session | 256-bit random token in an HttpOnly, SameSite=Strict cookie; only its SHA-256 is stored; ends after 14 days or at sign-out |
-| Invite code | 12 characters from 31 letters and digits without 0, O, 1, I, L (about 59 bits), shown once, stored as SHA-256, valid 30 days, spent in the same transaction that creates the account |
-| Waitlist | e-mail address (once, any capitals), optional note, date; codes go to the oldest sign-ups without one |
-| Threads | on a company in the universe or a filing in the stored submissions; signed-in members only |
-| Posts | the author edits; the author or a moderator removes (the text is blanked and the post says who removed it); removed posts cannot be edited; moderators are made from the command line |
-
-One hash at 600,000 iterations takes a median 54.6 ms (20 runs, arm64 Mac),
-so signing in costs about that much; the tests use 1,000 iterations to stay
-fast, and an account keeps the count it was made with.
-
-`tests/test_community.py` checks the hash against the two PBKDF2-HMAC-SHA256
-test vectors published in RFC 7914 (section 11), that the same password
-gets different salts and hashes and that neither the password, the session
-token nor an invite code appears in the file's bytes, that a session works
-until one second before 14 days and not at 14 days, that sign-out ends one
-session and not another, that a code works once (eight threads racing to
-register with one code make one account), that an expired, unknown or
-missing code is refused and a refused registration does not spend it, that
-wrong passwords and unknown names get the same message, and each
-permission rule: signed-out visitors can do nothing, another member cannot
-edit or remove a post, a moderator can remove but not edit it, and threads
-only attach to companies and filings that exist; a last test reads the
-module's imports and fails if one could reach the network or send mail.
-`tests/test_app_community.py` sends register and sign-out requests through
-Dash's own callback endpoint and checks the `Set-Cookie` header (HttpOnly,
-SameSite=Strict, 14-day Max-Age; Max-Age=0 at sign-out), that an old token
-no longer signs in, and that Edit and Remove are drawn only on the posts the
-rules allow.
-
-`python scripts/capture_community.py` runs the flow in headless Chrome on a
-temporary file: join the waitlist as reader@example.com, issue a code from
-the command line, create the account demo_analyst, start a thread on
-Apple, reply and edit the reply, sign out, join as a second address, try
-the spent code (refused: "That invite code has already been used."), create
-demo_reader with the new code and open the thread. In the run that took the
-screenshot below the page script read an empty `document.cookie` while the
-browser held the 43-character session cookie with httpOnly true and
-sameSite Strict, demo_reader was offered no Edit or Remove button on
-demo_analyst's two posts and two (on its own reply) after replying, and the
-file held 2 users, 2 sign-ups, 2 invites, 1 thread and 3 posts.
-
-![Community tab: a demo account signed in, a thread on Apple with an edited reply, the waitlist form and the note that the data stays on this machine](docs/community.png)
 
 ### Watchlist
 
@@ -1228,7 +1086,6 @@ python -m equity_desk.bench              # writes results/benchmark.json
 python -m equity_desk.backtest           # the valuation backtest alone, every case printed
 python -m equity_desk.peers              # peer similarity against the SIC baseline, alone
 python -m equity_desk.cases              # similar-case index: sizes, search latency, current cases, walk-forward
-python -m equity_desk.graph_view --out graph.json   # the Graph tab's JSON (--with-metrics for ratio values)
 python -m equity_desk.assistant "What was Apple's revenue in fiscal 2024?"
 python -m equity_desk.assistant --evaluate   # the 40 hand-written questions, no model
 python -m equity_desk.learn --lesson roe_roic --ticker AAPL   # one lesson's worked example
@@ -1237,20 +1094,12 @@ python -m equity_desk.evaluation --check     # 37,943 checks and 500 questions; 
 python -m equity_desk.evaluation --freeze    # after an improvement: keep the new scores in results/
 python -m equity_desk.evaluation --generate  # rebuild data/eval_questions.json from the templates
 
-# Private beta, all local (data/community.sqlite); nothing is e-mailed
-python -m equity_desk.community waitlist         # sign-ups in order, with invite state
-python -m equity_desk.community invite --count 5 # codes for the 5 oldest sign-ups, shown once
-python -m equity_desk.community code             # one code for your own first account
-python -m equity_desk.community role NAME moderator
-
 # Screenshots of both themes (needs Google Chrome; uses a temporary watchlist file)
 pip install -e ".[shots]"
-python scripts/capture_views.py          # docs/screenshots/: seven views, dark and light
+python scripts/capture_views.py          # docs/screenshots/: six views, dark and light
 python scripts/capture_screenshots.py    # the watchlist buttons and the remembered theme
-python scripts/capture_graph_gif.py      # docs/graph-grow.gif and the 3D/2D stills (also needs ffmpeg)
 python scripts/capture_valuation_3d.py   # docs/dcf-surface-*.png: Apple's 3D view at a 2% risk premium
 python scripts/capture_learn.py          # docs/learn-roe-roic.png and docs/explain-revenue.png
-python scripts/capture_community.py      # docs/community.png, on a temporary community file
 
 # dbt: models plus schema tests on the warehouse file (exits non-zero on a failed test).
 # With the extra installed, the refresh above also runs the 57 schema tests and prints
@@ -1292,16 +1141,6 @@ turns the model off. The model sees only the retrieved, numbered figures and
 passages, with the rules to cite each sentence and copy numbers exactly; its
 answer goes through the same source check, and if it fails the extractive
 answer is shown with the reason. Out-of-scope questions never reach the model.
-
-### Third-party code
-
-The Graph tab uses [3d-force-graph](https://github.com/vasturiano/3d-force-graph)
-1.81.7 by Vasco Asturiano (MIT licence), a single file that bundles three.js
-(MIT) and its other dependencies (MIT, ISC, BSD-3-Clause, and DOMPurify under
-MPL-2.0 or Apache-2.0). It is committed unmodified as
-`src/equity_desk/assets/vendor/3d-force-graph.min.js`; the version, source,
-SHA-256 and every bundled package's licence text are in
-[src/equity_desk/assets/vendor/LICENSES.txt](src/equity_desk/assets/vendor/LICENSES.txt).
 
 How each number is built is explained without code in
 [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md). Planned work is in
@@ -1375,14 +1214,6 @@ results file records it, from the warehouse built on the committed extract.
   SQLite file, with no accounts; a saved answer keeps the text shown, not a
   later rerun. The walk-forward check found no edge (above), and the tab is
   for reading history, not for decisions.
-- The Graph tab's valuation colouring has a P/E for only the five priced
-  companies, so 95 companies and their filings read "no stored price". Note
-  topics come from a short keyword list, so a note can land in the wrong
-  topic or in "other"; the GIF was recorded on an empty memory, so it shows
-  no notes. Ratio values are off by default because they triple the graph;
-  with them on, the layout takes longer to settle. The 2D view is the 3D
-  renderer held to a plane, and the layout differs from run to run, so two
-  views of the same data do not put nodes in the same place.
 - Annual (10-K) figures only; quarterly data is not loaded.
 - Companies split debt differently. Short-term debt is total current debt when
   tagged; otherwise current long-term debt plus short-term borrowings, or
@@ -1443,14 +1274,6 @@ results file records it, from the warehouse built on the committed extract.
   thousands, or a different line that happens to show the same number, is
   not told apart. The explainers' model mode, like the Ask tab's, is untested
   against a real model here.
-- The Community tab is for one machine or a trusted network. There is no
-  password reset, no e-mail confirmation of a waitlist address, no limit on
-  sign-in attempts, no account deletion in the app and no search across
-  threads; a forgotten password needs a new account. The cookie is not
-  marked Secure because the app serves plain HTTP on 127.0.0.1; serving it
-  to others would need HTTPS in front. Waitlist addresses are stored as
-  typed and never checked. Removal blanks a post's text but keeps the row,
-  and edits keep no history.
 - The Airflow DAGs were run offline only (in `airflow dags test` and in the
   standalone scheduler with downloads switched off), so a scheduled run
   with real downloads has not been timed. A run rewrites committed files

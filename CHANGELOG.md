@@ -12,6 +12,8 @@ version heading when that version is released.
 - Say what is stored for how many companies: a README table and one line per company in the Company view (all 100 have fundamentals and filing text, 5 have prices among 9 priced symbols). For the 95 companies without prices the chart now reads "No stored price" instead of keeping the previously shown symbol's chart, and the valuation snapshot, the DCF's close, the screener's price columns and the Memory tab say what is not available and why. ([#50])
 - Point the README summary to the frozen evaluation scores (results/eval_scores.json), the command that prints the 37,943 checks and 500 questions, and the CI step that fails when a score or count drops; `--check` takes `--scores PATH`, and a test runs it against raised scores and expects exit code 1. ([#51])
 - Run the 57 dbt schema tests as a pipeline step right after compute in the refresh command and both Airflow DAGs (`schema_tests`), so a failed test stops the run before the index and freshness report, and say in the README summary that the ratios and multiples are dbt-duckdb models the app only reads. ([#52])
+- Remove the Community tab (local accounts, sessions, discussion threads, the waitlist and invite codes) and `python -m equity_desk.community`: the project traces figures to their filings for one person on one machine and has no users to sign in. An existing `data/community.sqlite` is no longer read and stays ignored by git; docs/ROADMAP.md records the design change. ([#53])
+- Remove the Graph tab (the research memory drawn in 2D or 3D, the grow playback and the guided tour), `python -m equity_desk.graph_view`, and the vendored 3d-force-graph build (1.68 MB of JavaScript with three.js), so the app ships no JavaScript of its own. A figure's tag and accession number, each peer link's reason and each saved note's links are still shown in the Company and Memory tabs, and the memory graph is still built and benchmarked.
 
 ## [1.0.0] - 2026-12-23
 
@@ -85,3 +87,4 @@ The foundation, built before the pull requests above, on five hand-checked compa
 [#50]: https://github.com/victorashkar/equity-desk/pull/50
 [#51]: https://github.com/victorashkar/equity-desk/pull/51
 [#52]: https://github.com/victorashkar/equity-desk/pull/52
+[#53]: https://github.com/victorashkar/equity-desk/pull/53

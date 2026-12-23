@@ -1,0 +1,68 @@
+"""The app stays on its problem: tracing a figure to its filing for one person
+on one machine. Accounts, sessions and discussion threads, and the Graph tab's
+3D drawing and grow playback, were removed after 1.0.0 (docs/ROADMAP.md,
+"Design changes"); these tests keep them out."""
+
+import importlib.util
+import re
+from pathlib import Path
+
+from equity_desk.app import create_app
+
+ROOT = Path(__file__).resolve().parents[1]
+SRC = ROOT / "src" / "equity_desk"
+
+
+def _ids(layout) -> list[str]:
+    return [str(c.id) for c in layout._traverse() if getattr(c, "id", None) is not None]
+
+
+def test_no_community_module_or_account_code():
+    assert importlib.util.find_spec("equity_desk.community") is None
+    for py in SRC.rglob("*.py"):
+        text = py.read_text(encoding="utf-8")
+        for word in ("pbkdf2", "set_cookie", "session_user", "invite code", "waitlist"):
+            assert word not in text.lower(), (py.name, word)
+
+
+def test_app_has_no_sign_in_threads_or_waitlist(wh):
+    app = create_app(wh, llm=None)
+    ids = _ids(app.layout)
+    assert not [i for i in ids if re.match(r"(cm-|community)", i)]
+    outputs = " ".join(app.callback_map)
+    assert "cm-" not in outputs and "community" not in outputs
+
+
+def test_readme_and_how_it_works_describe_no_accounts():
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    how = (ROOT / "docs" / "HOW_IT_WORKS.md").read_text(encoding="utf-8")
+    assert "Community tab" not in readme.split("\n## ")[0]
+    assert not re.search(r"^## \d+\. The Community tab", how, re.M)
+    assert "no user accounts" in how
+
+
+def test_no_graph_tab_playback_or_vendored_3d_library(wh):
+    assert importlib.util.find_spec("equity_desk.graph_view") is None
+    assets = SRC / "assets"
+    assert sorted(p.name for p in assets.iterdir()) == ["style.css"]
+    app = create_app(wh, llm=None)
+    tabs = next(c for c in app.layout._traverse() if getattr(c, "id", None) == "main-tab")
+    assert "graph" not in [t.tab_id for t in tabs.children]
+    assert not [i for i in _ids(app.layout) if i.startswith("graph-")]
+    # The app serves no script of its own: nothing like three.js is shipped.
+    assert not list(SRC.rglob("*.js"))
+
+
+def test_where_a_number_came_from_is_still_on_screen(wh):
+    """What the drawing showed stays next to the figures: a statement line's
+    tag and accession, and each peer link's reason."""
+    from equity_desk import peers as pr
+    from equity_desk import queries
+
+    years = queries.fiscal_years(wh, "AAPL")
+    lines = {l.concept: l for l in queries.statement(wh, "AAPL", "income", years)}
+    assert lines["revenue"].sources[2024].startswith(
+        "RevenueFromContractWithCustomerExcludingAssessedTax, 0000320193-")
+    model = pr.load(wh)
+    near = pr.peer_table(model, "AAPL")
+    assert len(near) == 5 and all(p["reason"] for p in near)

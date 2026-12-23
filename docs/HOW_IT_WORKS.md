@@ -285,7 +285,7 @@ number can look absurd while the arithmetic is right:
 
 **Speed.** One screener refresh (read the 100 companies, apply the filters,
 sort, format the table) takes a median 3.6 ms on the machine used for the
-benchmark (section 21), measured over 200 refreshes of five different screens.
+benchmark (section 19), measured over 200 refreshes of five different screens.
 
 ## 8. The DCF valuation
 
@@ -707,7 +707,7 @@ without fetching anything. The ten filings of the five hand-checked companies
 are also copied to `data/extract/filings/` for quick tests.
 
 Do not confuse these 200 filings with the 2,964 filings in the research
-memory's graph (section 17). Those are filing *records*: the
+memory's graph (section 16). Those are filing *records*: the
 date, form and accession number of each 10-K and 10-Q in the companies' SEC
 filing lists, plus older 10-Ks the stored figures came from. The graph needs
 only those records, not the text.
@@ -975,7 +975,7 @@ segment's sales, goes to the passage search.
   dbt. Next to each table is a list of rules the data must obey, and every
   build checks all 57 of them (56 must hold; one only raises a flag, see
   below), and so does every scheduled refresh, right after the tables are
-  rebuilt (section 20). Some are bookkeeping: each company has exactly
+  rebuilt (section 18). Some are bookkeeping: each company has exactly
   one value per line item and year, every ticker in the ratio table is a
   company in the list, every line item is in the dictionary. Some are
   accounting:
@@ -1362,90 +1362,7 @@ distance). Every link carries a sentence saying why it exists. The user's
 items live in `data/memory.sqlite`, apart from the warehouse, so rebuilding
 the data does not erase them.
 
-## 17. The Graph tab: seeing the memory as a map
-
-Section 16's memory is a network: companies, their filings, their industries,
-their peers and whatever the user keeps, joined by links that each say why
-they exist. A table cannot show a network well, so the Graph tab draws it as
-a map of dots (nodes) and lines (links). It adds no new facts; everything it
-draws is already in the memory.
-
-**What is on the map.** By default: 100 companies, 59 SIC industries (the
-4-digit code a company files under), 34 SIC major groups (the first two
-digits) and 2,964 filings, joined by 3,433 links. The 10,008 ratio values
-(one dot per ratio per company-year) can be switched on; they make the map
-four times as big, so they are off by default. A force layout places the
-dots: links pull their two ends together and every dot pushes the others
-away, so tightly linked groups end up as clusters. Each filing sits next to
-its company, each company near its industry and its peers. The map can be
-drawn flat (2D) or as a cloud you can turn with the mouse (3D).
-
-**Three ways to colour it.**
-
-- *Industry*: the SIC division of the dot's company (Manufacturing,
-  Finance, Services and so on). A division always has the same colour, even
-  when other dots are hidden. A filing takes its company's colour.
-- *Valuation band*: the company's P/E (price over earnings per share) in four
-  bands: below 20, 20 to 30, 30 to 40, 40 or more. Only the five companies
-  with a stored price have a P/E (Microsoft 25.6 and J&J 23.1 fall in 20 to
-  30, Apple 38.1 and Coca-Cola 30.5 in 30 to 40, Walmart 44.6 in 40 or more);
-  the other 95 are grey and read "no stored price". The tool does not guess
-  a band.
-- *Note topic*: for the user's notes and saved answers, the topic whose key
-  words appear most often. "Operating margin fell while debt rose; debt
-  covenants matter" has "margin" once (profitability) and "debt" twice
-  (balance sheet), so it is a balance sheet note. Saved analyses are
-  "similar cases". Everything else is grey ("not a note").
-
-Each colour comes with its name and a count in the legend, so nobody has to
-tell two colours apart to read the map.
-
-**The grow playback.** The Grow button rebuilds the map dot by dot in the
-order things entered the memory. A filing enters on its filing date, a ratio
-value on the date of the 10-K that supplied it, a note on the day it was
-saved. A company has no such date of its own (the date in the memory is the
-day the data was downloaded), so it enters with its first filing or ratio
-value, an industry with its first company and a major group with its first
-industry. On the stored data the playback runs from 26 January 2017 to 18
-December 2026. Watching it, you see each company arrive with its first
-filing and then its later filings collect around it, quarter by quarter.
-
-**The guided tour.** The Tour button walks through five findings that are
-computed from the map itself, each time moving the camera to the dot it is
-about:
-
-1. the size of the map;
-2. the biggest industry cluster: SIC major group 73 (business services,
-   which includes software) with 18 of the 100 companies;
-3. the most connected peer: Verizon, listed by 14 companies among their five
-   nearest by financial profile;
-4. the most similar pair from unrelated industries: HCA Healthcare and
-   Marriott (similarity 0.98); 264 of the 310 peer links join companies from
-   different major groups, a reminder that the peer measure finds a similar
-   financial shape, not competitors;
-5. the seven companies with no peers at all (six banks and brokers and a
-   REIT), whose filings give too few of the 15 ratios.
-
-With saved notes or analyses a sixth step points to the latest one.
-
-**Clicking a dot** lists its links with the reason for each, peers first:
-for Verizon, "cosine similarity 0.72 over 10 shared ratios; most alike on
-Revenue CAGR, 3y, ..." for its link to Caterpillar. A company, filing or
-ratio has a link to its Company view, and a filing a link to the document on
-EDGAR.
-
-**Where the drawing code comes from.** The drawing is done by 3d-force-graph,
-an open-source library (MIT licence) built on three.js, the common 3D
-library for web pages. A copy is kept inside the project and served by the
-app itself, so the tab works offline and loads nothing from other websites.
-The licence of every package inside that file is recorded next to it.
-
-**What it does not tell you.** Being close on the map means being linked,
-not being a good investment, and the layout changes a little every time it
-is drawn, so the exact position of a dot means nothing. The valuation colour
-covers only five companies.
-
-## 18. The Learn tab: lessons worked on real filings
+## 17. The Learn tab: lessons worked on real filings
 
 The Learn tab has six short lessons: reading the three statements, margins,
 ROE against ROIC, the DCF, market multiples and the chart indicators. Each
@@ -1519,59 +1436,7 @@ number found in a source it cites) before it is shown. If a local model is
 installed it writes the explanation from those sources only, and if its
 text fails the check the template answer is shown with the reason.
 
-## 19. The Community tab: accounts, discussions and the waitlist
-
-The Community tab lets people who use the same copy of the app talk about a
-company or one filing. It is set up as a private beta: you join a waitlist,
-the person running the app gives you an invite code, and the code lets you
-make an account. Everything is stored in one file on that computer
-(`data/community.sqlite`). Nothing goes to an outside service, and no e-mail
-is ever sent; the codes are printed in the terminal and handed out by hand.
-
-**Passwords are never stored.** When you make an account the app picks 16
-random bytes (the salt) and runs your password and the salt through a
-one-way function, PBKDF2 with SHA-256, 600,000 times. It keeps the salt, the
-count and the result. When you sign in it repeats the work with the stored
-salt and compares results. Two people with the same password get different
-results because their salts differ, and someone who copies the file cannot
-read the passwords back; to guess one they have to repeat the 600,000 rounds
-for every guess, about 55 milliseconds each on the laptop the project was
-built on. The tests check the function against two worked examples
-published in the standard (RFC 7914) so we know it is the real one.
-
-**Staying signed in.** After the password check the app makes a long random
-string (the session token) and gives it to the browser in a cookie the
-page's own scripts cannot read. The file keeps only a fingerprint of the
-token (its SHA-256), so a copy of the file is no use for signing in as
-someone. The session ends after 14 days or when you sign out.
-
-**Invite codes.** A code looks like `AFQ4-7P53-YJ43`: twelve characters from
-an alphabet that leaves out 0, O, 1, I and L so it can be read aloud. It is
-shown once, stored only as a fingerprint, works for 30 days and works once.
-"Works once" is enforced by the database itself: making the account and
-marking the code used happen in one step, so two people typing the same code
-at the same moment cannot both get in (the tests race eight registrations on
-one code and get one account). If the registration fails for another reason,
-say the name is taken, the code stays unused.
-
-**Who can do what.**
-
-| Action | Signed out | Member | The post's author | Moderator |
-|---|---|---|---|---|
-| Read threads | no | yes | yes | yes |
-| Start a thread, reply | no | yes | yes | yes |
-| Edit a post | no | no | yes | only their own |
-| Remove a post | no | no | yes | yes |
-
-A removed post keeps its place in the thread and says "Removed by the
-author" or "Removed by a moderator", so replies still make sense. A removed
-post cannot be edited back. Moderators are made in the terminal
-(`python -m equity_desk.community role NAME moderator`), never from the app.
-A thread is attached to a company in the universe or to one filing by its
-accession number, the same number the rest of the app cites, so a
-discussion of Apple's 10-K points at exactly that document.
-
-## 20. Keeping the data up to date: the schedule
+## 18. Keeping the data up to date: the schedule
 
 Every number in the app comes from files downloaded on a given day. Left
 alone they go stale: a new 10-Q arrives, prices move every day. The project
@@ -1633,7 +1498,7 @@ it open, so each step waits its turn on a shared lock instead of failing.
 This was found by running both chains together on the development laptop,
 where the first attempt failed for exactly this reason.
 
-## 21. Where the results come from, and how to check them
+## 19. Where the results come from, and how to check them
 
 Every result in the README's Results section is printed by a command in this
 repository, and the command, the machine and the version of the code are
@@ -1674,9 +1539,9 @@ computes.
 
 The data age is measured the same way: on the run date every source table
 was 0 days old, inside its limit of 4 days (prices, yields) or 8 days (SEC
-filings), as section 20 explains.
+filings), as section 18 explains.
 
-## 22. What this is not
+## 20. What this is not
 
 It does not give buy or sell recommendations, does not trade, and does not
 connect to any broker. The DCF value is the arithmetic consequence of the
@@ -1686,3 +1551,13 @@ answers repeat what the filings say; they are not the assistant's opinion.
 The Memory tab's similar cases show what followed similar moments in the
 stored history; they are not a forecast, and the walk-forward check in
 section 16 found no edge in them.
+
+It has no user accounts, sign-in or discussion boards, and no animated 3D
+map. It is a tool for one person checking numbers on their own computer, so
+there is nobody to sign in. Version 1.0.0 had a Community tab with accounts,
+threads and a waitlist, and a Graph tab that drew the research memory as a
+spinning 3D map and replayed how it grew. Both were removed: neither helped
+anyone trace a number to its filing, and the project has no users to talk to
+each other. Where a number came from is shown next to the number itself:
+the tag and accession number on every statement line, the explain link, the
+cited sentences of the Ask tab, and the reason on every peer link.
