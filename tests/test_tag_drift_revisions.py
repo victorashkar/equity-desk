@@ -108,3 +108,24 @@ def test_problem_section_quotes_the_same_counts():
     c = json.loads((ROOT / "results" / "benchmark.json").read_text())["concept_coverage"]
     assert f"only {c['overall']:.1%} of {len(c['per_concept'])} core concepts" in problem
     assert f"only {c['complete_companies']} of {c['companies']} companies have all {len(c['per_concept'])}" in problem
+
+
+def test_approach_section_quotes_the_dictionary_and_evaluation_counts():
+    """The README's Approach section answers each problem with a rule; the
+    dictionary sizes are counted from concepts.py and the check counts are
+    read from the frozen evaluation scores."""
+    import json
+    from equity_desk.concepts import CONCEPTS, CONCEPTS_BY_KEY
+    approach = " ".join(README[README.index("\n## Approach\n"):README.index("\n## What is stored")].split())
+    n_tags = sum(len(c.tags) for c in CONCEPTS)
+    assert f"maps {len(CONCEPTS)} concepts to {n_tags} us-gaap tags" in approach
+    assert f"(revenue alone has {len(CONCEPTS_BY_KEY['revenue'].tags)})" in approach
+    derived = [c.key for c in CONCEPTS if c.derivation is not None]
+    assert sorted(derived) == ["sga", "short_term_debt", "total_liabilities"]
+    assert f"{len(derived)} concepts (total liabilities, SG&A, short-term debt)" in approach
+    checks = json.loads((ROOT / "results" / "eval_scores.json").read_text())["checks"]
+    assert f"all {checks['fact']['checked']:,} stored facts" in approach
+    assert f"all {checks['ratio']['checked']:,} ratios and {checks['valuation']['checked']} DCF" in approach
+    # Everything the section quotes passed in the frozen run.
+    for kind in ("fact", "ratio", "valuation"):
+        assert checks[kind]["passed"] == checks[kind]["checked"]

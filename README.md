@@ -70,6 +70,36 @@ tag, accession number and retrieval date, a missing figure reads "not
 available", and every ratio, valuation input and assistant answer is
 checked against the original SEC files.
 
+## Approach
+
+One rule for each of the three problems, then a check that goes back to the
+SEC files rather than to the app's own output.
+
+- Tag changes: a dictionary maps 25 concepts to 50 us-gaap tags in
+  priority order (revenue alone has 5). For each fiscal year the first tag
+  with a value wins and is shown as the figure's source, so revenue
+  continues when a company switches tags.
+- Revised figures: only full-year 10-K facts are used, and when a later
+  10-K reports a different value for a year, the latest filing wins. The
+  earlier value is kept in the history table, not overwritten.
+- Missing lines: 3 concepts (total liabilities, SG&A, short-term debt) may
+  be derived from other reported lines by a stated accounting rule and are
+  marked as derived. Anything else untagged stays empty: a ratio with an
+  empty input is empty, and the screener shows it as "not available" and
+  sorts it last instead of treating it as zero.
+- Formulas in the open: ratios and multiples are SQL (dbt models) that
+  store their formula text next to each value, so the app can show how a
+  figure was built.
+- Independent checks: the evaluation suite rereads the raw 10-K rows and
+  traces all 20,887 stored facts, recomputes all 12,987 ratios and 740 DCF
+  inputs from them in separate Python. Every assistant sentence must cite
+  a stored figure or passage, and an answer with a number missing from its
+  sources is rejected.
+
+Deliberately left out: price forecasts, buy or sell signals and anything
+that needs an account or a cloud service. The app runs on one machine
+from local DuckDB and SQLite files, and a local AI model is optional.
+
 ## What is stored for how many companies
 
 Fundamentals come from SEC filings for all 100 companies; daily prices are
