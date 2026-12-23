@@ -836,6 +836,9 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--freeze", action="store_true", help="write results/eval_scores.json")
     ap.add_argument("--generate", action="store_true", help="rewrite data/eval_questions.json")
     ap.add_argument("--out", type=Path, help="also write this run's full result here")
+    ap.add_argument("--scores", type=Path, default=SCORES_FILE,
+                    help="frozen scores to --check against or --freeze into "
+                         "(default results/eval_scores.json)")
     args = ap.parse_args(argv)
     from . import runinfo
     from .warehouse import build
@@ -852,16 +855,20 @@ def main(argv: list[str] | None = None) -> None:
     if args.out:
         args.out.write_text(json.dumps(r, indent=2, default=str) + "\n")
     if args.freeze:
-        SCORES_FILE.parent.mkdir(parents=True, exist_ok=True)
-        SCORES_FILE.write_text(json.dumps({"run": started, **frozen_view(r)}, indent=2,
+        args.scores.parent.mkdir(parents=True, exist_ok=True)
+        args.scores.write_text(json.dumps({"run": started, **frozen_view(r)}, indent=2,
                                           default=str) + "\n")
-        print(f"froze the scores in {SCORES_FILE}")
+        print(f"froze the scores in {args.scores}")
     if args.check:
-        drops = gate(r, json.loads(SCORES_FILE.read_text()))
+        shown = args.scores.resolve()
+        if shown.is_relative_to(config.ROOT.resolve()):
+            shown = shown.relative_to(config.ROOT.resolve())
+        drops = gate(r, json.loads(args.scores.read_text()))
         if drops:
-            print("\n".join(["Scores below the frozen ones:"] + drops), file=sys.stderr)
+            print("\n".join([f"Scores below the frozen ones in {shown}:"] + drops),
+                  file=sys.stderr)
             raise SystemExit(1)
-        print(f"No score below {SCORES_FILE.relative_to(config.ROOT)}.")
+        print(f"No score below {shown}.")
 
 
 if __name__ == "__main__":

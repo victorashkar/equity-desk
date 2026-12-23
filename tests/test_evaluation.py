@@ -262,3 +262,41 @@ def test_frozen_scores_are_produced_by_this_code(wh):
     assert json.loads(json.dumps(E.frozen_view(r), default=str)) == frozen
     assert E.gate(r, frozen) == []
     assert r["questions"]["mode"] == "extractive"
+
+
+def test_check_command_prints_the_totals_and_exits_1_when_a_score_drops(tmp_path, capsys):
+    # The command CI runs, against a copy of the frozen file in which one score
+    # (answer accuracy 0.966258, i.e. 315 of 326) has been raised to 1.0 and the
+    # number of checks to 37,944, one more than the suite has. Both must be
+    # reported as drops and the command must exit 1, which fails the CI step.
+    frozen = json.loads(E.SCORES_FILE.read_text())
+    assert frozen["counts"] == {"questions": 500, "checks": 37943, "checks_passed": 37899}
+    frozen["scores"]["answer_accuracy"] = 1.0
+    frozen["counts"]["checks"] = 37944
+    raised = tmp_path / "raised.json"
+    raised.write_text(json.dumps(frozen))
+    with pytest.raises(SystemExit) as e:
+        E.main(["--check", "--scores", str(raised)])
+    assert e.value.code == 1
+    out, err = capsys.readouterr()
+    assert "Financial checks: 37,899 of 37,943 pass (99.88%)" in out
+    assert "Questions: 500 (326 answerable)" in out
+    assert "answer_accuracy fell from 100.0000% to 96.6258%" in err
+    assert "number of checks fell from 37944 to 37943" in err
+    assert "No score below" not in out
+
+
+def test_readme_and_ci_quote_the_frozen_file_and_the_gate():
+    # The README's totals are the frozen file's, and CI runs the gate on push
+    # and pull request.
+    frozen = json.loads(E.SCORES_FILE.read_text())
+    readme = " ".join((config.ROOT / "README.md").read_text(encoding="utf-8").split())
+    intro = readme[:readme.index("## ")]
+    assert f"{frozen['counts']['checks']:,} checks" in intro
+    assert f"{frozen['counts']['questions']} questions" in intro
+    for needed in ("results/eval_scores.json", "python -m equity_desk.evaluation --check",
+                   ".github/workflows/ci.yml"):
+        assert needed in intro
+    ci = (config.ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+    assert "push:" in ci and "pull_request:" in ci
+    assert "run: python -m equity_desk.evaluation --check --out eval-ci.json" in ci

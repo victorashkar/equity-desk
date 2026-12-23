@@ -1010,6 +1010,18 @@ change that breaks a figure or makes the assistant worse cannot slip in
 unnoticed. A better score is allowed; it is kept by running the command again
 with `--freeze`.
 
+To see this for yourself, run `python -m equity_desk.evaluation --check`. It
+takes about 4 seconds and prints, among other lines, "Financial checks:
+37,899 of 37,943 pass" and "Questions: 500", then "No score below
+results/eval_scores.json." Those totals are the `counts` at the top of that
+file. The automatic build runs the same command in the step called
+"Evaluation suite" in `.github/workflows/ci.yml`. If any score, or the number
+of checks or questions, comes out lower than the file, the command names what
+fell (for example "answer_accuracy fell from 100.0000% to 96.6258%") and
+stops with an error, and the build is marked failed. Counting the checks
+matters: otherwise someone could make the pass rate look better by deleting
+the checks that fail.
+
 ### Part 1: every figure against the original SEC file
 
 The checks read the SEC files as downloaded (the committed extract), not the

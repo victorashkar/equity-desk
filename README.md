@@ -14,8 +14,13 @@ cited sources is rejected, and questions about guidance, forecasts or advice
 get a fixed refusal. It works without any AI model and can use a local Ollama
 model if one is installed. An evaluation suite checks every stored figure,
 ratio and valuation input, and the accounting identities where they are
-tagged, against the original SEC files (37,943 checks) and scores the assistant on 500 questions; CI fails if
-a score drops. Each company's nearest peers are found by comparing 15
+tagged, against the original SEC files (37,943 checks) and scores the
+assistant on 500 questions. The scores are frozen in
+[results/eval_scores.json](results/eval_scores.json);
+`python -m equity_desk.evaluation --check` prints both totals and exits 1 if
+any score or count is below that file, and the "Evaluation suite" step of
+[.github/workflows/ci.yml](.github/workflows/ci.yml) runs it on every push
+and pull request, so a drop fails CI (see "Evaluation suite" below). Each company's nearest peers are found by comparing 15
 standardised ratios, and every peer link says why: the similarity score, the
 ratios that make the two alike and whether they share an SIC industry code.
 A research memory links every company, filing and ratio with the user's
@@ -801,6 +806,33 @@ the number of checks or questions, is below the frozen values in
 [results/eval_scores.json](results/eval_scores.json), which this command wrote
 with `--freeze`. The checks read the raw SEC, price and Treasury files, not
 the warehouse.
+
+The CI gate is this step of [.github/workflows/ci.yml](.github/workflows/ci.yml),
+which runs on `push` and `pull_request`:
+
+```yaml
+      - name: Evaluation suite (extractive mode; fails if a score drops below results/eval_scores.json)
+        run: python -m equity_desk.evaluation --check --out eval-ci.json
+```
+
+On the committed extract the command prints, among its other lines:
+
+```
+Financial checks: 37,899 of 37,943 pass (99.88%)
+Questions: 500 (326 answerable)
+No score below results/eval_scores.json.
+```
+
+The totals are `counts.checks` (37,943), `counts.checks_passed` (37,899) and
+`counts.questions` (500) in the frozen file. The scores it compares are
+faithfulness, answer, refusal and unanswerable accuracy and the check pass
+rate overall and per family; the check and question counts are compared too,
+so deleting checks cannot pass the gate. When something is below the file it
+prints, for example, `answer_accuracy fell from 100.0000% to 96.6258%` and
+exits 1, which fails the step. `tests/test_evaluation.py` runs the command
+against a copy of the file with one score and the check count raised and
+asserts exactly that, and checks that this file's numbers match the README.
+`--scores PATH` compares with (or freezes into) another file.
 
 | Check family | What is compared with the raw files | Passed |
 |---|---|---|
