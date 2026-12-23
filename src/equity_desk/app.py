@@ -121,9 +121,14 @@ def peers_card(model: pr.PeerModel, ticker: str) -> dbc.Card:
                                                     className="fin-table mb-0"))])
 
 
-def snapshot_card(snap: dict | None) -> dbc.Card:
+def snapshot_card(snap: dict | None, cov: queries.Coverage | None = None) -> dbc.Card:
     if snap is None:
-        return dbc.Card(dbc.CardBody("No price for this company in the stored data."))
+        text = "No price for this company in the stored data, so its close, market cap, P/E, " \
+               "EV/EBIT and free cash flow yield are not available."
+        if cov is not None:
+            text += " " + cov.price_sentence()
+        return dbc.Card([dbc.CardHeader("Valuation snapshot"),
+                         dbc.CardBody(text, className="small", id="snapshot-none")])
     items = [
         ("Close", f"${snap['price']:.2f} on {snap['price_date']}"),
         ("Shares outstanding", f"{fmt(snap['shares'], 'shares')} (cover page, {snap['shares_as_of']})"),
@@ -265,6 +270,9 @@ def dcf_panel(inputs: val.Inputs, overrides: dict[str, float | None], con=None) 
     if inputs.price is not None:
         summary.append((f"Close on {inputs.price_date}", f"${inputs.price:,.2f} (DCF value is "
                         f"{_pct(r.per_share / inputs.price - 1)} from the price)"))
+    else:
+        summary.append(("Close", f"{queries.NOT_AVAILABLE}: no stored price for this company, so "
+                        "the DCF value is not compared with a price"))
     if a.reinvestment_rate > 0:
         summary.append(("Implied return on new investment (growth / reinvestment rate)",
                         _pct(a.revenue_growth / a.reinvestment_rate)))
@@ -388,6 +396,28 @@ INDICATOR_OPTIONS = [
 ]
 DEFAULT_INDICATORS = ["sma", "rsi", "macd"]
 PRICE_HEIGHT, PANEL_HEIGHT = 420, 160
+
+
+def company_data_line(ticker: str, cov: queries.Coverage, text_filings: int) -> str:
+    """What is stored for one company. Every company has XBRL fundamentals;
+    prices and filing text exist only for some, and the line says which."""
+    price = ("daily prices stored" if ticker in cov.priced else
+             f"no stored prices (only {len(cov.priced)} of the {cov.companies} companies have them), "
+             "so the chart, valuation snapshot, price in the DCF and similar past cases are "
+             "not available")
+    text = (f"filing text of {text_filings} filing{'s' if text_filings != 1 else ''} in the Library"
+            if text_filings else "no filing text loaded, so the Library and Ask tab have no "
+            "passages for it")
+    return f"Stored for {ticker}: XBRL fundamentals; {price}; {text}."
+
+
+def no_price_figure(ticker: str, cov: queries.Coverage, dark: bool = True) -> go.Figure:
+    """An empty chart that says why, instead of keeping another symbol's prices."""
+    fig = _none_figure(dark)
+    fig.update_layout(height=160, annotations=[dict(
+        text=f"No stored price for {ticker}.<br>" + cov.price_sentence().replace(" and for ", "<br>and for "),
+        xref="paper", yref="paper", x=0.5, y=0.5, showarrow=False, font_size=13)])
+    return fig
 
 
 def price_figure(rows: list[tuple], symbol: str, dark: bool = True,
@@ -841,13 +871,25 @@ def memory_symbol_options(indexes: cs.Indexes, kind: str) -> list[dict]:
     return [{"label": s, "value": s} for s in sorted({c.symbol for c in indexes[kind].cases})]
 
 
-def memory_controls(indexes: cs.Indexes) -> html.Div:
+def memory_coverage(indexes: cs.Indexes, companies: int) -> str:
+    """Which symbols have similar past cases at all: only those with prices."""
+    price = sorted({c.symbol for c in indexes["price"].cases})
+    years = sorted({c.symbol for c in indexes["valuation"].cases})
+    return (f"Similar cases exist only where prices are stored: price setups for {len(price)} "
+            f"symbols ({', '.join(price)}) and company-year valuations for {len(years)} of the "
+            f"{companies} companies ({', '.join(years)}). The other {companies - len(years)} "
+            "companies have no cases.")
+
+
+def memory_controls(indexes: cs.Indexes, companies: int | None = None) -> html.Div:
     opts = memory_symbol_options(indexes, "price")
     return html.Div([
         html.H6("Find similar past cases"),
         dbc.RadioItems(id="mem-kind", options=MEMORY_KINDS, value="price", className="small"),
         dcc.Dropdown(id="mem-symbol", options=opts, value=opts[0]["value"], clearable=False,
                      className="mt-2"),
+        html.P(memory_coverage(indexes, companies) if companies else "",
+               className="small text-muted mt-1 mb-0", id="mem-coverage"),
         html.Div([html.Span("As of (empty = latest) ", className="small text-muted me-2"),
                   dcc.DatePickerSingle(id="mem-date", clearable=True, display_format="YYYY-MM-DD")],
                  className="mt-2"),
@@ -1354,6 +1396,7 @@ def create_app(db: duckdb.DuckDBPyConnection, watchlists: wl.WatchlistStore | No
     app.index_string = app.index_string.replace(
         "<html>", f'<html data-bs-theme="{THEMES[DEFAULT_THEME]["bootstrap"]}">')
     companies = queries.companies(con)
+    cov = queries.coverage(con)
     symbol_options = [{"label": f"{s} ({cls})", "value": s} for s, cls in queries.symbols(con)]
     store = watchlists or wl.WatchlistStore(config.WATCHLIST_DB, [o["value"] for o in symbol_options])
     company_names = {c["ticker"]: c["name"] for c in companies}
@@ -1395,7 +1438,12 @@ def create_app(db: duckdb.DuckDBPyConnection, watchlists: wl.WatchlistStore | No
             html.Div(id="screener-view", children=dbc.Row([
                 dbc.Col([html.H6("Filters (latest fiscal year)"), screener_filters()], lg=3),
                 dbc.Col([html.Div(id="scr-count", className="small text-muted mb-2"),
-                         screener_table()], lg=9),
+                         screener_table(),
+                         html.P("P/E, EV/EBIT and free cash flow yield need a price. "
+                                + cov.price_sentence() + " For the other "
+                                f"{cov.companies - len(cov.priced)} companies these three "
+                                "columns read 'not available'.",
+                                className="small text-muted mt-2", id="scr-price-note")], lg=9),
             ])),
             html.Div(id="watchlist-view", children=dbc.Row([
                 dbc.Col(watchlist_controls(symbol_options), lg=3),
@@ -1410,7 +1458,7 @@ def create_app(db: duckdb.DuckDBPyConnection, watchlists: wl.WatchlistStore | No
                 dbc.Col(html.Div(id="ask-result"), lg=8),
             ])),
             html.Div(id="memory-view", children=dbc.Row([
-                dbc.Col([memory_controls(case_indexes),
+                dbc.Col([memory_controls(case_indexes, len(companies)),
                          html.Div(id="mem-items", className="mt-4")], lg=4),
                 dbc.Col(html.Div(id="mem-result"), lg=8),
             ])),
@@ -1454,7 +1502,8 @@ def create_app(db: duckdb.DuckDBPyConnection, watchlists: wl.WatchlistStore | No
                         id="ticker", clearable=False, value=companies[0]["ticker"],
                         options=[{"label": f"{c['ticker']}  {c['name']}", "value": c["ticker"]}
                                  for c in companies]), md=4),
-                    dbc.Col(html.Div(id="company-meta", className="small text-muted pt-2"), md=8),
+                    dbc.Col([html.Div(id="company-meta", className="small text-muted pt-2"),
+                             html.Div(id="company-data", className="small text-muted")], md=8),
                 ], className="mb-3"),
                 dbc.Row([
                     dbc.Col([
@@ -1695,9 +1744,14 @@ def create_app(db: duckdb.DuckDBPyConnection, watchlists: wl.WatchlistStore | No
 
     @app.callback(Output("symbol", "value"), Input("ticker", "value"))
     def _follow_ticker(ticker):
-        # Prices are stored for the five fixture companies only; for the others
-        # the chart keeps the symbol it shows and the snapshot says no price.
-        return ticker if ticker in priced else no_update
+        # Prices are stored for a few companies only; for the others the
+        # dropdown is cleared and the chart says there is no stored price,
+        # rather than keep showing the previous symbol.
+        return ticker if ticker in priced else None
+
+    @app.callback(Output("company-data", "children"), Input("ticker", "value"))
+    def _company_data(ticker):
+        return company_data_line(ticker, cov, queries.has_filing_text(db.cursor(), ticker))
 
     @app.callback(Output("company-meta", "children"), Output("snapshot", "children"),
                   Output("ratios", "children"), Output("filings", "children"),
@@ -1710,7 +1764,7 @@ def create_app(db: duckdb.DuckDBPyConnection, watchlists: wl.WatchlistStore | No
         links = [html.Li(html.A(f"{f['form']} filed {f['filing_date']} ({f['accession']})",
                                 href=f["url"], target="_blank"))
                  for f in queries.filings(con, ticker)]
-        return (meta, snapshot_card(queries.valuation_snapshot(con, ticker)),
+        return (meta, snapshot_card(queries.valuation_snapshot(con, ticker), cov),
                 ratio_table(queries.ratios(con, ticker, years), years), links,
                 peers_card(peer_model, ticker))
 
@@ -1884,8 +1938,10 @@ def create_app(db: duckdb.DuckDBPyConnection, watchlists: wl.WatchlistStore | No
                 "" if done and ctx.triggered_id == "cm-new-thread" else no_update)
 
     @app.callback(Output("chart", "figure"), Input("symbol", "value"),
-                  Input("indicators", "value"), Input("theme-light", "value"))
-    def _chart(symbol, shown, light):
+                  Input("indicators", "value"), Input("theme-light", "value"), Input("ticker", "value"))
+    def _chart(symbol, shown, light, ticker):
+        if not symbol:
+            return no_price_figure(ticker, cov, dark=theme_name(light) == "dark")
         return price_figure(queries.price_history(db.cursor(), symbol), symbol,
                             dark=theme_name(light) == "dark", show=shown)
 
