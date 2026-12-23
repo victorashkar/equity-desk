@@ -260,3 +260,17 @@ def test_model_explanation_is_used_only_when_it_passes_the_check(wh):
     ans = learn.explain(wh, asst.Assistant(wh, llm=bad), "concept", "revenue", "AAPL")
     assert ans.mode == "extractive" and "rejected by the source check" in ans.notes[0]
     assert "500,000" not in ans.text
+
+
+def test_explain_all_counts_every_line_and_ratio(wh, bot):
+    r = learn.explain_all(wh, bot, tickers=["AAPL", "JNJ"])
+    # 25 lines and 13 ratios for each of the two companies.
+    assert (r["lines_and_ratios"], r["explanations"]) == (38, 76)
+    assert r["passing_source_check"] == 76 and r["failures"] == []
+    # Apple does not tag interest expense and J&J has no operating income line
+    # (results/coverage.md), so each has 24 of 25 lines with a stored figure; every
+    # ratio cites at least one stored input, even when the ratio itself is
+    # missing (Apple's interest cover still cites operating income): 24 + 13 = 37.
+    assert r["citing_the_figure"] == 2 * 37
+    # Only lines in US dollars of at least $100m can be found printed in the 10-K.
+    assert 0 < r["citing_the_printed_passage"] <= r["citing_the_figure"]

@@ -1,4 +1,25 @@
 {
+  "run": {
+    "command": "python -m equity_desk.evaluation --freeze",
+    "started_at": "2026-12-22T22:52:00-08:00",
+    "machine": {
+      "os": "macOS 26.5.1",
+      "arch": "arm64",
+      "cpu": "Apple M3 Ultra",
+      "cores": 28,
+      "memory_gb": 96.0
+    },
+    "versions": {
+      "python": "3.11.16",
+      "duckdb": "2.0.1",
+      "numpy": "2.4.6",
+      "pandas": "3.1.2",
+      "scikit-learn": "1.9.1",
+      "networkx": "3.6.1"
+    },
+    "commit": "5aaf97eca339",
+    "uncommitted_code_or_data": false
+  },
   "extract_retrieved": "2026-12-22",
   "scores": {
     "faithfulness": 1.0,

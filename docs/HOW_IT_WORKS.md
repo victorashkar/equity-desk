@@ -260,8 +260,8 @@ number can look absurd while the arithmetic is right:
   want profitable companies only.
 
 **Speed.** One screener refresh (read the 100 companies, apply the filters,
-sort, format the table) takes a median 3.9 ms on the laptop used for the
-benchmark, measured over 200 refreshes of five different screens.
+sort, format the table) takes a median 3.6 ms on the machine used for the
+benchmark (section 21), measured over 200 refreshes of five different screens.
 
 ## 8. The DCF valuation
 
@@ -520,7 +520,7 @@ value = next year's cash flow / (rate - growth); no growth: cash flow /
 rate). The grid centre is checked against the base case for every company
 with a full default DCF (50 of 50), and Apple's defaults are checked against
 the figures above. One slider move (DCF, grid and peer check) takes a median
-1.8 ms.
+1.5 ms.
 
 ## 9. Testing the DCF against what happened later
 
@@ -778,8 +778,8 @@ words: "how many employees" finds the table "number of employees was
 approximately" before the sentence that says "138,200 employees". The tool is
 a fast way to the right page, not an answer.
 
-A search over the five companies takes a median 0.98 ms; over all 97,203
-passages of the 100 companies a median 20 ms, after a one-off index build of
+A search over the five companies takes a median 0.93 ms; over all 97,203
+passages of the 100 companies a median 21 ms, after a one-off index build of
 about 10 seconds when the app starts.
 
 ## 12. The Ask tab: an assistant that has to show its sources
@@ -1572,7 +1572,50 @@ it open, so each step waits its turn on a shared lock instead of failing.
 This was found by running both chains together on the development laptop,
 where the first attempt failed for exactly this reason.
 
-## 21. What this is not
+## 21. Where the results come from, and how to check them
+
+Every result in the README's Results section is printed by a command in this
+repository, and the command, the machine and the version of the code are
+written next to the numbers in the `results/` folder. Think of it as the
+"source" line under a table in an annual report: a figure without one cannot
+be checked.
+
+| File | Command | What it holds |
+|---|---|---|
+| `results/benchmark.json` | `python -m equity_desk.bench` | ratio reconciliation, concept coverage, DCF and backtest, search, assistant, peers, research memory, data freshness, timings |
+| `results/benchmark_local.json` | `python -m equity_desk.bench --local` | the same search and assistant measures on the filing text of all 100 companies, and the 3,800 explanations |
+| `results/eval_scores.json` | `python -m equity_desk.evaluation --freeze` | the evaluation suite's frozen scores (section 14) |
+
+Each file starts with a `run` block. For the run behind the current README
+it says: command `python -m equity_desk.bench`, started 22 December 2026 at
+22:51, an Apple M3 Ultra with 28 cores and 96 GB of memory, macOS 26.5.1,
+Python 3.11.16, and commit `5aaf97e` with no uncommitted changes. That last
+part matters: if someone edits the code and measures before saving the edit
+in git, the record says so and a test fails.
+
+Two kinds of number come out of these runs, and they deserve different
+trust:
+
+- **Counts and scores** (12,987 of 12,987 ratios agree, 83.2% coverage, a
+  median gap of 42.2% in the backtest, 318 of 318 faithful answers, 17.2% of
+  peers in the same industry) depend only on the data and the code. Anyone
+  who runs the command on the same commit gets the same number, and the
+  automated tests on GitHub recompute most of them on every change.
+- **Timings** (3.6 ms for a screener refresh, 1.36 ms for a similar-case
+  search) depend on the computer. On a slower laptop they will be larger.
+  Re-running on the same machine moved them by a few percent: the screener
+  refresh was 3.9 ms in the earlier run and 3.6 ms in this one.
+
+Re-running everything on 22 December 2026 changed no count or score. Only
+timings moved. That is the expected outcome, because the stored data did not
+change; a different count would have meant the code had changed what it
+computes.
+
+The data age is measured the same way: on the run date every source table
+was 0 days old, inside its limit of 4 days (prices, yields) or 8 days (SEC
+filings), as section 20 explains.
+
+## 22. What this is not
 
 It does not give buy or sell recommendations, does not trade, and does not
 connect to any broker. The DCF value is the arithmetic consequence of the

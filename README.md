@@ -344,6 +344,7 @@ flowchart LR
     subgraph Checks[Measurement]
         BENCH[bench<br/>reconciliation, coverage,<br/>retrieval, latency]
         EVAL[evaluation<br/>facts, ratios, identities,<br/>DCF inputs; 500 questions]
+        RUN[runinfo<br/>command, machine, versions,<br/>commit of each run]
         FROZ[(results/eval_scores.json<br/>frozen scores, CI gate)]
     end
 
@@ -391,6 +392,7 @@ flowchart LR
     EXT --> EVAL
     DB & ASK --> EVAL
     EVAL --> FROZ
+    RUN -.-> BENCH & EVAL
 ```
 
 | Module | Responsibility |
@@ -424,15 +426,47 @@ flowchart LR
 | `pipeline.py` | The refresh as steps: fetch by scope, validate the extract, load, compute, index the passages, freshness report against each table's allowed age; file locks so overlapping runs wait |
 | `refresh.py` | Runs the pipeline steps in one command, with an offline dry run and a `--scope` for the weekly or daily part |
 | `dags/equity_desk_dag.py` | Airflow DAGs: weekly fundamentals and daily market refresh, each task one pipeline step, `offline` and `db_path` parameters |
-| `bench.py` | Measurement program |
+| `bench.py` | Measurement program: reconciliation, coverage, derivations, DCF, backtest, library, assistant, peers, memory, freshness and timings on the committed extract; `--local` for the full filing library |
+| `runinfo.py` | The record every results file carries: the command, the machine, the package versions and the git commit it ran on |
 | `evaluation.py` | Evaluation suite: checks every stored fact, ratio, accounting identity and DCF input against the raw files, generates and scores the 500 assistant questions, and fails CI when a frozen score drops |
 
 ## Results
 
-Produced by `python -m equity_desk.bench` on the committed extract (retrieved
-2026-12-22; 100 companies, 58,094 annual XBRL facts, 10,776 daily price rows).
-Full output: [results/benchmark.json](results/benchmark.json); the missing
-concepts of every company: [results/coverage.md](results/coverage.md).
+### How these numbers were made
+
+Every number in this section was produced on 22 December 2026 by the commands
+below, run one after another on commit `5aaf97e` with no uncommitted code or
+data, on one machine: an Apple M3 Ultra (28 cores, 96 GB) under macOS 26.5.1,
+Python 3.11.16, DuckDB 2.0.1, NumPy 2.4.6, pandas 3.1.2, scikit-learn 1.9.1,
+NetworkX 3.6.1. Each results file repeats this under `"run"` (command, machine,
+package versions, commit), and `tests/test_bench.py` fails if a committed file
+lacks it or was made from uncommitted code. Counts and scores are the same on
+any machine (CI recomputes them); timings are from this machine only.
+
+| Command | Data | Writes | Section below |
+|---|---|---|---|
+| `python -m equity_desk.refresh --offline` | committed extract plus the local library of all 100 companies | `data/equity_desk.duckdb` (local, not committed) | warehouse for the `--local` run |
+| `python -m equity_desk.bench` | committed extract: 100 companies, 58,094 annual XBRL facts, 10,776 daily price rows, 3,708 passages of the five fixture companies | [results/benchmark.json](results/benchmark.json), [results/coverage.md](results/coverage.md) | reconciliation, coverage, derivations, timings, DCF, valuation backtest, library (committed passages), assistant, peers, research memory, freshness |
+| `python -m equity_desk.bench --local` | local warehouse with the filing text of all 100 companies (97,203 passages) | [results/benchmark_local.json](results/benchmark_local.json) | library and assistant on all 100 companies, the 3,800 explanations |
+| `python -m equity_desk.evaluation --freeze` | committed extract | [results/eval_scores.json](results/eval_scores.json) | evaluation suite |
+| `python -m equity_desk.learn --check` | local warehouse | printed only | Learn tab |
+| `dbt build --project-dir src/equity_desk/dbt --profiles-dir src/equity_desk/dbt` (with `EQUITY_DESK_DB=data/equity_desk.duckdb`) | local warehouse | `src/equity_desk/dbt/target/` | dbt row below |
+| `airflow dags test equity_desk_market 2026-12-22 -c '{"offline": true}'`, then the same for `equity_desk_fundamentals` (Airflow 3.4.1, `.venv-airflow`) | committed extract plus the local library | `data/freshness_report.json` | Airflow row below |
+
+Against the numbers this README showed before this run, every count, match,
+score and backtest case is unchanged; only the timings moved.
+The SEC download row comes from the fetch that made the extract
+(`data/extract/fetch_stats.json`, copied into the benchmark); it was not
+repeated, since a new download would change the extract every other number
+rests on. The Graph view, Community and 3D surface timings further down come
+from the scripts and tests named in their sections, run when those features
+were added, and are not part of this run.
+
+### Benchmark
+
+From `python -m equity_desk.bench`
+([results/benchmark.json](results/benchmark.json)); the missing concepts of
+every company: [results/coverage.md](results/coverage.md).
 
 | Measure | Result |
 |---|---|
@@ -441,13 +475,14 @@ concepts of every company: [results/coverage.md](results/coverage.md).
 | XBRL concept coverage, latest fiscal year, 25 concepts, 100 companies | 83.2% (80.3% counting reported tags only; 71 values are derived); 4 companies have all 25 |
 | Derived total liabilities against the reported figure, where a company reports both | within 1% in 693 of 704 company-years (74 companies) |
 | Derived short-term debt against reported total current debt, where both exist | within 1% in 53 of 85 company-years (14 companies) |
-| dbt schema tests on the committed extract (`dbt build`) | 64 of 65 nodes pass, 0 errors; 1 warn-only review list of 6 net margins above 1 (below) |
-| Warehouse build from the extract (now including 3,708 filing passages) | median 1,151 ms (5 runs) |
-| Offline Airflow dry run (`airflow dags test`, Airflow 3.4.1, with the full library of 97,203 passages) | market DAG 5.2 s; fundamentals DAG 17.0 s and 41.4 s in two runs, mostly the passage index; every table 0 days old on 2026-12-22 |
-| All queries behind one Company view | median 7.5 ms, p95 8.6 ms (100 runs, one per company) |
-| One screener refresh on all 100 companies (query, filter, sort, format) | median 3.9 ms, p95 4.3 ms (200 runs over 5 screens, with and without dropping missing values) |
+| dbt schema tests (`dbt build` on the local warehouse) | 64 of 65 nodes pass, 0 errors; 1 warn-only review list of 6 net margins above 1 (below) |
+| Warehouse build from the extract (including 3,708 filing passages) | median 1,087 ms, p95 1,111 ms (5 runs) |
+| Offline Airflow dry run (`airflow dags test`, Airflow 3.4.1, with the full library of 97,203 passages) | market DAG 5.8 s; fundamentals DAG 17.9 s, mostly the passage index; both succeed |
+| Freshness on the run date (`freshness` in the benchmark; the Airflow run's `data/freshness_report.json` agrees) | all five source tables 0 days old on 2026-12-22 (limits: 4 days for prices and yields, 8 for the SEC tables); latest close 2026-12-21 for all 9 symbols; nothing stale |
+| All queries behind one Company view | median 7.0 ms, p95 8.3 ms (100 runs, one per company) |
+| One screener refresh on all 100 companies (query, filter, sort, format) | median 3.6 ms, p95 4.1 ms (200 runs over 5 screens, with and without dropping missing values) |
 | DCF with every default assumption and starting figure taken from the filings | 50 of 100 companies (4 of them financial); grid centre equals the base case in 50 of 50 |
-| One DCF slider move (DCF, sensitivity grid, peer check) | median 1.8 ms, p95 2.2 ms (200 moves over the 50 companies) |
+| One DCF slider move (DCF, sensitivity grid, peer check) | median 1.5 ms, p95 1.8 ms (200 moves over the 50 companies) |
 | Valuation backtest: default DCF on each past 10-K, using only what was public on the filing date, against the close two years later | 20 cases (Apple, Coca-Cola, Microsoft, Walmart; 10-Ks filed 2020 to 2024); median absolute gap 42.2%; DCF below the later price in 17 of 20 |
 | Market-implied terminal growth inside the sensitivity grid (1.5% to 3.5%) | 6 of 20 cases (30%); the later price lies within the grid's 25 values in 9 of 20 |
 
@@ -483,8 +518,8 @@ Microsoft misses depreciation in FY2026; Walmart misses gross profit and R&D.
 Coca-Cola's and Walmart's total liabilities, Microsoft's SG&A and the
 short-term debt of Apple, Coca-Cola and Walmart are derived.
 
-The dbt run takes about 2.7 s wall time (0.9 s inside dbt) on the same
-laptop. Its warn-only test lists net margins above 100%, which are legal but
+The dbt run takes 3.8 s wall time (0.88 s inside dbt) on the same
+machine. Its warn-only test lists net margins above 100%, which are legal but
 worth a look: CME 2017 (net income $4,063m above pre-tax income $2,526m, so a
 tax benefit, against revenue of $3,645m) and Interactive Brokers 2021 to 2025,
 whose revenue tag (`RevenueFromContractWithCustomerExcludingAssessedTax`,
@@ -492,7 +527,7 @@ $1,557m in 2023) leaves out interest income while net income ($2,812m) does
 not. The failing bounds are set from what the accounting allows and are
 explained in `src/equity_desk/dbt/models/marts/marts.yml`.
 
-Timings are from one Apple Silicon laptop and will differ on other machines.
+Timings are from the M3 Ultra above and will differ on other machines.
 The hand-checked tests (`tests/test_ratios_handchecked.py`,
 `tests/test_derivations.py`) compare gross margin, ROE and free cash flow for
 FY2024 of all five companies, EV/EBIT for Apple and Coca-Cola, and the derived
@@ -649,11 +684,13 @@ was scored and were not changed afterwards.
 
 | Library | Passages | Index build | Search latency |
 |---|---|---|---|
-| Committed extract (5 companies, `python -m equity_desk.bench`) | 3,708 | 0.34 s | median 0.98 ms, p95 1.25 ms (440 searches) |
-| All 100 companies (`python -m equity_desk.search --evaluate`, local only) | 97,203 | 9.7 s | median 20.4 ms, p95 25.1 ms (440 searches) |
+| Committed extract (5 companies, `python -m equity_desk.bench`) | 3,708 | 0.32 s | median 0.93 ms, p95 1.09 ms (440 searches) |
+| All 100 companies (`python -m equity_desk.bench --local`, or `python -m equity_desk.search --evaluate`; local only) | 97,203 | 10.0 s | median 20.7 ms, p95 25.6 ms (440 searches) |
 
-On all 100 companies the same queries give hit at 5 of 16 of 22 (73%)
-unfiltered and 20 of 22 (91%) with the company filter. Most top-1 misses are
+On all 100 companies (`library` in
+[results/benchmark_local.json](results/benchmark_local.json)) the same queries
+give hit at 5 of 16 of 22 (73%) unfiltered and 20 of 22 (91%) with the company
+filter. Most top-1 misses are
 the same text in another place: Apple's 10-Q repeats the 10-K's sentence on
 Greater China sales, Coca-Cola repeats its description of bottlers in Items
 1, 7 and 8, and Johnson & Johnson's employee table ranks above the sentence
@@ -688,7 +725,7 @@ and seven off-topic questions, not on these 40.
 | Guidance, forecast or advice: the fixed refusal | 10 of 10 |
 | Not answerable from the stored data: "Not in the stored data." | 8 of 8 |
 | Answers that pass the source check (every sentence cited, every number and quotation in a cited source) | 20 of 20 |
-| Time per question | median 1.2 ms, p95 3.5 ms |
+| Time per question | median 1.3 ms, p95 3.4 ms |
 
 Two passage questions get no answer ("How many people does Microsoft employ
 full time?" and "How many employees did Coca-Cola have at the end of 2025?":
@@ -699,8 +736,10 @@ quote a real sentence from the right company that does not answer the
 question (the refranchising risk factor instead of the list of countries,
 the Intra-Cellular financing note instead of the CAPLYTA paragraph, a
 product list naming Microsoft 365 Copilot from the 10-Q). On the full
-library of 100 companies (local, 97,203 passages) the counts are the same
-except that one more passage question is answered, also with a sentence that
+library of 100 companies (`python -m equity_desk.bench --local`, `assistant`
+in [results/benchmark_local.json](results/benchmark_local.json); 97,203
+passages) the counts are the same except that one more passage question is
+answered (21 answers, all passing the source check), also with a sentence that
 misses the label; the median time is 1.4 ms and the p95 25 ms.
 
 The model mode has not been measured: no Ollama model was installed on the
@@ -781,7 +820,7 @@ exactly what the generator writes. Results without a model:
 | Answer accuracy: answerable questions answered with the labelled figure or passage | 315 of 326 (96.6%) |
 | Refusal accuracy: advice and forecast questions refused | 76 of 88 (86.4%) |
 | Unanswerable accuracy: "Not in the stored data." where nothing is stored | 86 of 86 (100%) |
-| Time | checks 0.73 s; median 1.2 ms per question |
+| Time | checks 0.72 s; median 1.1 ms per question |
 
 No miss is a wrong figure. Six figure questions get "Not in the stored
 data." because the company is named by a word the parser does not take as a
@@ -856,14 +895,15 @@ checks that two builds, and a build from shuffled input, give the same graph.
 ### Research memory
 
 From the same benchmark run (`memory` in results/benchmark.json; also
-`python -m equity_desk.cases`), on an arm64 Mac (macOS) with Python 3.11.
+`python -m equity_desk.cases`), on the M3 Ultra described at the top of this
+section.
 
 | Measure | Result |
 |---|---|
 | Price setups in the index | 10,165 (9 symbols, 2022-03-22 to 2026-12-21; 7,678 with a known 12-month outcome) |
 | Company-year valuations in the index | 25 (Apple, Microsoft, Coca-Cola, J&J, Walmart; 10-Ks filed 2022-02-17 to 2026-11-03); the 29 earlier 10-Ks, filed by 2021-10-29, have no stored close and no case |
-| Building both indexes (cases, numbers, z-scores, matrix) | 628 ms, once when the app starts |
-| One search, price setups (distances to all 10,165, no-look-ahead filter, 30-day spacing, statistics) | median 1.41 ms, p95 2.29 ms, max 2.78 ms (200 searches spread through the history) |
+| Building both indexes (cases, numbers, z-scores, matrix) | 604 ms, once when the app starts |
+| One search, price setups (distances to all 10,165, no-look-ahead filter, 30-day spacing, statistics) | median 1.36 ms, p95 2.26 ms, max 2.89 ms (200 searches spread through the history) |
 | One search, company-year valuations | median 0.04 ms (25 searches) |
 | Memory graph from the warehouse | 13,165 nodes (100 companies, 2,964 filings, 10,008 ratio values, 59 SIC industries, 34 major groups), 23,449 edges, every one with a reason; built in 93 ms |
 
@@ -951,7 +991,7 @@ buttons, the legend and the node panel's link to the Company view.
 ### Learn tab
 
 `python -m equity_desk.learn --check` runs every lesson on every company
-of the committed extract and compares each worked result with the figure
+of the warehouse and compares each worked result with the figure
 the app shows elsewhere (CI runs it too):
 
 | Lesson | Companies with a worked example | Comparisons | Matching |
@@ -965,8 +1005,8 @@ the app shows elsewhere (CI runs it too):
 
 A company has no worked example when an input is not in its filings (the
 lesson names the missing lines and fills nothing in) or, for multiples and
-indicators, when no price is stored. The whole check takes 1.4 s; one lesson
-takes a median 3.3 ms and one explanation 3.8 ms (local warehouse, arm64 Mac).
+indicators, when no price is stored. The whole check takes 1.2 s on the
+local warehouse.
 
 For Apple's fiscal 2026 the ROE against ROIC lesson gives an ROE of 142.3%
 ($132,175m over average equity of $92,913m) and an ROIC of 84.2% ($131,201m
@@ -978,10 +1018,13 @@ the lessons use for the five companies with stored 10-K text is printed in
 that 10-K (in USD millions, as a whole number), and runs all lessons on all
 100 companies.
 
-On the local warehouse with the full filing library, an explanation of
-each of the 25 lines and 13 ratios for each of the 100 companies (3,800)
-passes the assistant's source check; 1,428 of them also cite the 10-K
-passage that prints the figure. A local model's explanation is used only if
+On the local warehouse with the full filing library
+(`python -m equity_desk.bench --local`, `explanations` in
+[results/benchmark_local.json](results/benchmark_local.json)), an explanation
+of each of the 25 lines and 13 ratios for each of the 100 companies (3,800)
+passes the assistant's source check; 3,333 cite a stored figure of the
+company and 1,428 also cite the 10-K passage that prints it. One explanation
+takes a median 3.7 ms, all 3,800 take 13.5 s. A local model's explanation is used only if
 it passes the same check, otherwise the template text is shown with the
 reason.
 
