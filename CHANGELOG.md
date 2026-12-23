@@ -8,6 +8,10 @@ version heading when that version is released.
 
 ## [Unreleased]
 
+### Added
+
+- Release v1.0.0 ([#42]).
+
 ## [1.0.0] - 2026-12-23
 
 The first complete version: 100 companies, the screener, the DCF with its
