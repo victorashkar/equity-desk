@@ -1470,7 +1470,59 @@ number found in a source it cites) before it is shown. If a local model is
 installed it writes the explanation from those sources only, and if its
 text fails the check the template answer is shown with the reason.
 
-## 19. What this is not
+## 19. The Community tab: accounts, discussions and the waitlist
+
+The Community tab lets people who use the same copy of the app talk about a
+company or one filing. It is set up as a private beta: you join a waitlist,
+the person running the app gives you an invite code, and the code lets you
+make an account. Everything is stored in one file on that computer
+(`data/community.sqlite`). Nothing goes to an outside service, and no e-mail
+is ever sent; the codes are printed in the terminal and handed out by hand.
+
+**Passwords are never stored.** When you make an account the app picks 16
+random bytes (the salt) and runs your password and the salt through a
+one-way function, PBKDF2 with SHA-256, 600,000 times. It keeps the salt, the
+count and the result. When you sign in it repeats the work with the stored
+salt and compares results. Two people with the same password get different
+results because their salts differ, and someone who copies the file cannot
+read the passwords back; to guess one they have to repeat the 600,000 rounds
+for every guess, about 55 milliseconds each on the laptop the project was
+built on. The tests check the function against two worked examples
+published in the standard (RFC 7914) so we know it is the real one.
+
+**Staying signed in.** After the password check the app makes a long random
+string (the session token) and gives it to the browser in a cookie the
+page's own scripts cannot read. The file keeps only a fingerprint of the
+token (its SHA-256), so a copy of the file is no use for signing in as
+someone. The session ends after 14 days or when you sign out.
+
+**Invite codes.** A code looks like `AFQ4-7P53-YJ43`: twelve characters from
+an alphabet that leaves out 0, O, 1, I and L so it can be read aloud. It is
+shown once, stored only as a fingerprint, works for 30 days and works once.
+"Works once" is enforced by the database itself: making the account and
+marking the code used happen in one step, so two people typing the same code
+at the same moment cannot both get in (the tests race eight registrations on
+one code and get one account). If the registration fails for another reason,
+say the name is taken, the code stays unused.
+
+**Who can do what.**
+
+| Action | Signed out | Member | The post's author | Moderator |
+|---|---|---|---|---|
+| Read threads | no | yes | yes | yes |
+| Start a thread, reply | no | yes | yes | yes |
+| Edit a post | no | no | yes | only their own |
+| Remove a post | no | no | yes | yes |
+
+A removed post keeps its place in the thread and says "Removed by the
+author" or "Removed by a moderator", so replies still make sense. A removed
+post cannot be edited back. Moderators are made in the terminal
+(`python -m equity_desk.community role NAME moderator`), never from the app.
+A thread is attached to a company in the universe or to one filing by its
+accession number, the same number the rest of the app cites, so a
+discussion of Apple's 10-K points at exactly that document.
+
+## 20. What this is not
 
 It does not give buy or sell recommendations, does not trade, and does not
 connect to any broker. The DCF value is the arithmetic consequence of the

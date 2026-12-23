@@ -330,3 +330,13 @@ def test_command_line_issues_codes_and_lists_the_waitlist(tmp_path, monkeypatch,
     assert "p@example.com  " in out and "1 code(s) issued" in out
     cm.main(["waitlist"])
     assert "invited" in capsys.readouterr().out
+
+
+def test_the_module_has_no_way_to_send_anything():
+    # The README says the data stays local: no network or mail library is imported.
+    import ast
+    import inspect
+    tree = ast.parse(inspect.getsource(cm))
+    imported = {a.name.split(".")[0] for n in ast.walk(tree) if isinstance(n, ast.Import) for a in n.names}
+    imported |= {n.module.split(".")[0] for n in ast.walk(tree) if isinstance(n, ast.ImportFrom) and n.module}
+    assert not imported & {"socket", "smtplib", "urllib", "http", "requests", "email", "ssl"}

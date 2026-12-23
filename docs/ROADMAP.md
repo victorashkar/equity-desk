@@ -118,6 +118,14 @@ step adds trading, broker connections or investment advice.
   link on every statement line and ratio that answers in the assistant's
   cited mode with a definition source, the figure, its inputs and the 10-K
   passage that prints it.
+- Step 16 below: `community.py` and a Community tab with local accounts
+  (PBKDF2-HMAC-SHA256, 600,000 iterations, a salt per account, checked
+  against the RFC 7914 test vectors), sessions held as an HttpOnly cookie
+  whose token is stored only as its SHA-256, a waitlist whose oldest
+  sign-ups get single-use invite codes from the command line, and threads on
+  companies and filings where only the author edits and the author or a
+  moderator removes a post. All of it stays in a local SQLite file; nothing
+  is e-mailed or sent anywhere.
 
 ## Planned, in order
 
@@ -166,7 +174,7 @@ step adds trading, broker connections or investment advice.
 15. (done) **Add AI-assisted educational resources: lessons and explainers**  
    What: a Learn tab with short lessons (reading the three statements, margins, ROE vs ROIC, DCF, multiples, indicators) built from the concept dictionary and worked examples on the real extract, plus an 'explain this' action on any line or ratio that uses the assistant in cited mode. Why: educational resources are a requested feature and suit the student audience. Done when: every lesson's worked numbers are generated from the warehouse and tested against the data, and explainers cite their sources.
 
-16. **Add local user accounts, community discussions and a private-beta waitlist**  
+16. (done) **Add local user accounts, community discussions and a private-beta waitlist**  
    What: local accounts (SQLite, salted password hashes, sessions), discussion threads attached to companies and filings with basic moderation (edit, delete own posts), and a waitlist page that records sign-ups and issues single-use invite codes for a private beta. Nothing is sent to external services and no real users are implied. Why: accounts, community and the invite flow are the post's planned features. Done when: hashing, session, invite redemption and permission rules are tested, and the README states the data stays local.
 
 17. **Schedule the pipeline with an Apache Airflow DAG**  
