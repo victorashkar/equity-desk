@@ -32,3 +32,7 @@
 .graph-swatch { display: inline-block; width: 0.8rem; height: 0.8rem; border-radius: 50%; vertical-align: middle; }
 .graph-links { max-height: 30rem; overflow-y: auto; }
 .graph-links li { margin-bottom: 0.35rem; }
+/* Learn tab and the 'explain' action on statement lines and ratios. */
+.explain-btn { border: 0; background: none; padding: 0 0 0 0.35rem; font-size: 0.7rem;
+  color: var(--bs-link-color); text-decoration: underline dotted; cursor: pointer; }
+.learn-steps td.text-wrap, .learn-glossary td.text-wrap { white-space: normal; }
