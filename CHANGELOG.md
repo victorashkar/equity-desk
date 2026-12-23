@@ -8,10 +8,6 @@ version heading when that version is released.
 
 ## [Unreleased]
 
-### Added
-
-- Release v1.0.0 ([#42]).
-
 ## [1.0.0] - 2026-12-23
 
 The first complete version: 100 companies, the screener, the DCF with its
@@ -39,7 +35,7 @@ Graph tab, the Learn and Community tabs, and the Airflow schedule.
 - Add a Screenshots section to the README with headless Chrome captures of the Company, Screener, Watchlist, Library, Ask, Graph and Learn views in the dark and the light theme (`python scripts/capture_views.py`, written to docs/screenshots/), a fresh recording of the graph's grow playback, and an architecture diagram that names every module, grouped into sources, schedule, ingest, storage, modelling, analytics, app and measurement; a test fails if a module is missing from the diagram or a referenced picture is missing. ([#39])
 - Re-run every measurement on the committed extract and the full filing library and refresh the README Results: each results file (`results/benchmark.json`, `results/eval_scores.json` and the new `results/benchmark_local.json` from `python -m equity_desk.bench --local`) now records the command, the machine, the package versions and the commit it ran on, the benchmark reports the age of every source table on the run date, and a table at the top of Results names the command behind each number. No count or score changed; only timings moved. ([#40])
 - Add a CI status badge for the `ci.yml` workflow to the README, "What I learned" (XBRL tag drift, figures revised by later filings, missing data) and "Next steps" sections, and a 0.1.0 section in this changelog for the foundation. `python -m equity_desk.xbrl_normalise` now prints the tag-drift and revision counts the README quotes: 41 of 100 companies file revenue under more than one tag, and 1,551 of 19,869 reported figures differ between the first and the latest filing. ([#41])
-- Release 1.0.0: the package version is 1.0.0 and the entries above move from Unreleased to this heading. A new test recomputes every number in the README's opening paragraph and Limitations from `results/` or, where no results file records it, from the warehouse; it found one wrong figure, the financial companies' median ratio count, which is 9 of the 15 ratios (against 13 for the other 76 companies), not "9 to 10.5".
+- Release 1.0.0: the package version is 1.0.0 and the entries above move from Unreleased to this heading. A new test recomputes every number in the README's opening paragraph and Limitations from `results/` or, where no results file records it, from the warehouse; it found one wrong figure, the financial companies' median ratio count, which is 9 of the 15 ratios (against 13 for the other 76 companies), not "9 to 10.5". ([#42])
 
 ## [0.1.0] - 2026-12-22
 
