@@ -1,5 +1,7 @@
 # equity-desk
 
+[![CI](https://github.com/victorashkar/equity-desk/actions/workflows/ci.yml/badge.svg)](https://github.com/victorashkar/equity-desk/actions/workflows/ci.yml)
+
 A local equity research terminal built on public data: SEC EDGAR XBRL facts,
 public daily prices for stocks, ETFs and crypto, and US Treasury yields. Every
 figure it shows keeps its XBRL tag, accession number, source URL and retrieval
@@ -1220,6 +1222,7 @@ SHA-256 and every bundled package's licence text are in
 How each number is built is explained without code in
 [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md). Planned work is in
 [docs/ROADMAP.md](docs/ROADMAP.md) and the design in [docs/DESIGN.md](docs/DESIGN.md).
+What changed in each pull request is in [CHANGELOG.md](CHANGELOG.md).
 
 ## Limitations
 
