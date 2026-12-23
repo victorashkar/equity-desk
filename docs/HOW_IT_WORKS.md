@@ -687,6 +687,18 @@ sentence the app shows can be checked at the source. The other filings in the
 company's SEC list are shown in the tab with their dates and links, marked
 "text not fetched".
 
+The cut-up text of all 200 filings (97,203 passages) is saved in the project
+folder `data/library/` and kept in the repository, so anyone who downloads the
+project can search exactly the text the README's Library picture searched,
+without fetching anything. The ten filings of the five hand-checked companies
+are also copied to `data/extract/filings/` for quick tests.
+
+Do not confuse these 200 filings with the 2,964 filings in the research
+memory's graph (section 17). Those are filing *records*: the
+date, form and accession number of each 10-K and 10-Q in the companies' SEC
+filing lists, plus older 10-Ks the stored figures came from. The graph needs
+only those records, not the text.
+
 **Cleaning the page.** The HTML is turned into plain lines of text: formatting
 is dropped, every paragraph becomes one line, and every table row becomes one
 line with its cells separated by "|". Filings put the dollar sign and the

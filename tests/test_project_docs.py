@@ -49,11 +49,20 @@ def test_version_is_one_and_the_same_everywhere():
 def test_every_pull_request_since_the_foundation_is_listed_once():
     # 1.0.0 holds every pull request merged after the 0.1.0 foundation; any
     # merged since then sit under Unreleased
-    since = section("Unreleased") + section("1.0.0")
-    cited = [int(n) for n in re.findall(r"\(\[#(\d+)\]\)", since)]
-    assert len(cited) == len(set(cited))
-    # pull requests #22 to the latest cited one, with no gap
-    assert cited == list(range(22, max(cited) + 1))
+    def cited(version):
+        return [int(n) for n in re.findall(r"\(\[#(\d+)\]\)", section(version))]
+
+    # 1.0.0 is pull requests #22 to #42, the release itself, with no gap
+    assert cited("1.0.0") == list(range(22, 43))
+    # GitHub numbers issues and pull requests from one counter, so the
+    # pull requests merged after the release need not be consecutive
+    # (#43 to #48 are issues); they are listed once each, oldest first
+    unreleased = cited("Unreleased")
+    assert unreleased == sorted(set(unreleased))
+    assert all(n > 42 for n in unreleased)
+    # every cited number has its link at the foot of the changelog
+    for n in cited("1.0.0") + unreleased:
+        assert re.search(rf"^\[#{n}\]: https://github\.com/victorashkar/equity-desk/pull/{n}$", CHANGELOG, re.M), n
 
 
 def test_closing_sections_exist_in_order():

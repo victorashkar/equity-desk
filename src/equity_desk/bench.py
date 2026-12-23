@@ -56,8 +56,9 @@ from data/extract/fetch_stats.json, written by the fetch that made the extract.
 
 With --local the same library, assistant and explainer measures run on the
 local warehouse (data/equity_desk.duckdb, built by `python -m equity_desk.refresh
---offline`), which holds the filing text of all 100 companies, not only the five
-committed ones; they go to results/benchmark_local.json.
+--offline`), which holds the committed filing text of all 100 companies
+(data/library), not only the five fixture ones; they go to
+results/benchmark_local.json.
 
 Every results file carries a "run" record (runinfo.py): the command, the
 machine, the package versions and the git commit it ran on.

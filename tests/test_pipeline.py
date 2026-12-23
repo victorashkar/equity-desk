@@ -99,7 +99,7 @@ def test_offline_fetch_is_skipped_without_network(no_network):
 
 def test_steps_in_order_on_the_extract(tmp_path, no_network):
     """The DAG's task order, run as plain functions on a fresh warehouse file
-    without the full library (as in CI)."""
+    without the full library, on the five fixture companies."""
     db = tmp_path / "wh.duckdb"
     pipeline.validate()
     loaded = pipeline.load(db, use_library=False)
