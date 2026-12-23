@@ -74,8 +74,14 @@ jobs:
       - name: DAG import test and offline dry runs (pytest)
         run: pytest -q tests/test_dag.py tests/test_pipeline.py
       - name: Offline dry run of both DAGs on the committed extract (Airflow CLI)
-        # `airflow dags test` exits 1 when a task fails.
+        # `airflow dags test` exits 1 when a task fails. The CLI looks the DAG up
+        # in Airflow's configured DAGs folder, so point it at this repo's dags/
+        # in the step itself as well as in the job env: with the default
+        # ($AIRFLOW_HOME/dags) the folder is empty and the CLI reports
+        # "Dag 'equity_desk_market' could not be found".
         run: |
+          export AIRFLOW__CORE__DAGS_FOLDER="$PWD/dags"
+          export AIRFLOW__CORE__LOAD_EXAMPLES=False
           airflow dags test equity_desk_market 2026-12-22 -c '{"offline": true}'
           airflow dags test equity_desk_fundamentals 2026-12-22 -c '{"offline": true}'
           cat data/freshness_report.json
