@@ -476,7 +476,9 @@ def _passage_source(p: dict, company: str, quote: str | None) -> Source:
 
 
 # -- 5. check ---------------------------------------------------------------
-_CITATION = re.compile(r"\[\s*([FP]\d+(?:\s*[,;]\s*[FP]\d+)*)\s*(?::[^\]]*)?\]")
+# F: fact, P: passage, D: definition (the concept dictionary or a ratio formula,
+# used by the Learn tab's explainers, learn.py)
+_CITATION = re.compile(r"\[\s*([FPD]\d+(?:\s*[,;]\s*[FPD]\d+)*)\s*(?::[^\]]*)?\]")
 _QUOTE = re.compile(r"“([^”]+)”|\"([^\"]+)\"")
 
 
