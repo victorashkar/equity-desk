@@ -19,6 +19,9 @@ WATCHLIST_DB = Path(os.environ.get("EQUITY_DESK_WATCHLISTS", DATA_DIR / "watchli
 # The research memory's notes, saved answers and saved analyses (memory.py), for
 # the same reason.
 MEMORY_DB = Path(os.environ.get("EQUITY_DESK_MEMORY", DATA_DIR / "memory.sqlite"))
+# Local accounts, sessions, discussions, the waitlist and invite codes
+# (community.py). Nothing in it leaves this machine.
+COMMUNITY_DB = Path(os.environ.get("EQUITY_DESK_COMMUNITY", DATA_DIR / "community.sqlite"))
 
 # The research universe: about 100 large US filers chosen from the SEC ticker
 # map by the rule in universe.py and stored in data/universe.csv.
