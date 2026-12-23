@@ -93,3 +93,18 @@ def test_what_i_learned_quotes_coverage_from_the_benchmark():
     assert f"only {c['complete_companies']} of the {c['companies']}" in LEARNED
     div = c["per_division"]
     assert f"{div['H']['coverage']:.1%} against\n{div['D']['coverage']:.1%}" in LEARNED
+
+
+def test_problem_section_quotes_the_same_counts():
+    """The README's Problem section names three reasons raw XBRL is hard to
+    read; each count is recomputed here from the committed extract and the
+    benchmark, the same sources 'What I learned' uses."""
+    import json
+    problem = " ".join(README[README.index("\n## Problem\n"):README.index("\n## What is stored")].split())
+    s = summarise_extract(SEC)
+    assert f"{len(s['revenue_tag_switchers'])} of the {s['companies']} companies" in problem
+    share = s["concept_years_revised"] / s["concept_years_checked"]
+    assert f"{s['concept_years_revised']:,} of {s['concept_years_checked']:,} reported figures ({share:.1%})" in problem
+    c = json.loads((ROOT / "results" / "benchmark.json").read_text())["concept_coverage"]
+    assert f"only {c['overall']:.1%} of {len(c['per_concept'])} core concepts" in problem
+    assert f"only {c['complete_companies']} of {c['companies']} companies have all {len(c['per_concept'])}" in problem

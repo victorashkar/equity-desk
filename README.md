@@ -48,6 +48,28 @@ and does not trade or connect to a broker.
 How each number is built, without code, is in
 [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md).
 
+## Problem
+
+A student or junior analyst researching a company usually moves between a
+screener, a spreadsheet DCF, a chart site and the filings themselves, and
+none of them says where a number came from. A screener shows a margin or a
+P/E without the filing, the tag or the formula behind it. Reading the raw SEC data instead is harder than it looks:
+
+- Companies change tags. 41 of the 100 companies here file revenue under
+  more than one XBRL tag over the years, so reading one fixed tag makes
+  revenue stop in mid-history.
+- Past figures change. Each 10-K repeats earlier years, and 1,551 of 19,869
+  reported figures (7.8%) differ between the first filing and the latest,
+  through stock splits, restatements and corrected errors.
+- Lines are missing. On the latest fiscal year only 83.2% of 25 core
+  concepts are reported or derivable, and only 4 of 100 companies have all
+  25; a gap filled with zero looks like a real figure.
+
+This project answers that with one local tool where every figure keeps its
+tag, accession number and retrieval date, a missing figure reads "not
+available", and every ratio, valuation input and assistant answer is
+checked against the original SEC files.
+
 ## What is stored for how many companies
 
 Fundamentals come from SEC filings for all 100 companies; daily prices are
