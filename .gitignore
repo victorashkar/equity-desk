@@ -24,3 +24,10 @@ src/equity_desk/dbt/target/
 src/equity_desk/dbt/logs/
 src/equity_desk/dbt/.user.yml
 logs/
+# Pipeline step locks and the freshness report a scheduled run writes (pipeline.py)
+data/*.lock
+data/.extract.lock
+data/freshness_report.json
+# Airflow virtualenv and home for running the DAGs locally
+.venv-airflow/
+.airflow/

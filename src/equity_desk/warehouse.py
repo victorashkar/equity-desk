@@ -157,12 +157,11 @@ def _load_filing_text(con, dirs: list[Path]) -> None:
                 "CAST(report_date AS DATE) AS report_date) FROM passages_df")
 
 
-def build(db_path: Path | str = config.DB_PATH, extract_dir: Path = config.EXTRACT_DIR,
-          today: date | None = None, library_dir: Path | None = None) -> duckdb.DuckDBPyConnection:
-    """Create (or replace) every table. Pass ':memory:' for an in-memory warehouse.
+def load(con: duckdb.DuckDBPyConnection, extract_dir: Path = config.EXTRACT_DIR,
+         library_dir: Path | None = None) -> None:
+    """Create the schemas and (re)load every raw and staging table from the extract.
     Filing passages come from extract_dir/filings and, if given, `library_dir`
     (the full library, not committed)."""
-    con = duckdb.connect(str(db_path))
     for schema in ("raw", "staging", "mart"):
         con.execute(f"CREATE SCHEMA IF NOT EXISTS {schema}")
     manifest = _manifest(extract_dir)
@@ -170,7 +169,20 @@ def build(db_path: Path | str = config.DB_PATH, extract_dir: Path = config.EXTRA
     _load_prices(con, extract_dir, manifest)
     _load_treasury(con, extract_dir, manifest)
     _load_filing_text(con, [extract_dir / "filings"] + ([library_dir] if library_dir else []))
-    run_models(con, today or date.today())
+
+
+def compute(con: duckdb.DuckDBPyConnection, today: date | None = None) -> list[str]:
+    """Build the staging views and mart tables (the dbt model files) on loaded tables."""
+    return run_models(con, today or date.today())
+
+
+def build(db_path: Path | str = config.DB_PATH, extract_dir: Path = config.EXTRACT_DIR,
+          today: date | None = None, library_dir: Path | None = None) -> duckdb.DuckDBPyConnection:
+    """Create (or replace) every table: load, then compute. Pass ':memory:' for an
+    in-memory warehouse."""
+    con = duckdb.connect(str(db_path))
+    load(con, extract_dir, library_dir)
+    compute(con, today)
     return con
 
 
