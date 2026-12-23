@@ -29,3 +29,5 @@ data/freshness_report.json
 # Airflow virtualenv and home for running the DAGs locally
 .venv-airflow/
 .airflow/
+# dbt test output of the pipeline schema_tests step (pipeline.py)
+data/dbt_target/

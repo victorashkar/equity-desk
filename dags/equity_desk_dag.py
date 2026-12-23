@@ -5,10 +5,14 @@ the functions `python -m equity_desk.refresh` also calls:
 
   equity_desk_fundamentals  weekly, Sunday 06:00 UTC
       fetch (SEC company facts, submissions, latest 10-K and 10-Q text)
-      >> validate >> load >> compute >> index >> freshness_report
+      >> validate >> load >> compute >> schema_tests >> index >> freshness_report
   equity_desk_market        daily, 23:00 UTC (after the US close)
       fetch (Treasury yield curves, stock, ETF and crypto prices)
-      >> validate >> load >> compute >> freshness_report
+      >> validate >> load >> compute >> schema_tests >> freshness_report
+
+schema_tests runs dbt's schema tests on the marts compute built and fails
+the run on a failed test; without the dbt extra installed it logs that it
+was skipped.
 
 The market DAG has no index task: prices do not change the filing passages.
 
@@ -98,6 +102,19 @@ def make_dag(dag_id: str, scope: str, schedule: str, with_index: bool, descripti
             return pipeline.compute(_db_path(params), _as_of(bool(params["offline"])))
 
         @task
+        def schema_tests(params=None) -> dict:
+            # dbt test on the marts compute just wrote; a failed test fails the
+            # run here, before the index and the freshness report.
+            from pathlib import Path
+
+            from equity_desk import pipeline
+            db = _db_path(params)
+            out = pipeline.schema_tests(db, _as_of(bool(params["offline"])),
+                                        Path(db).resolve().parent / "dbt_target")
+            print(pipeline.format_schema_tests(out))
+            return out
+
+        @task
         def index(params=None) -> dict:
             from equity_desk import pipeline
             return pipeline.index(_db_path(params))
@@ -114,7 +131,7 @@ def make_dag(dag_id: str, scope: str, schedule: str, with_index: bool, descripti
                 print("stale:", ", ".join(report["stale"]))
             return report
 
-        steps = [fetch(), validate(), load(), compute()]
+        steps = [fetch(), validate(), load(), compute(), schema_tests()]
         if with_index:
             steps.append(index())
         steps.append(freshness_report())

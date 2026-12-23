@@ -5,7 +5,8 @@
   python -m equity_desk.refresh --scope market --force   # what the daily DAG does
 
 It runs the steps in pipeline.py in order: fetch, validate, load, compute,
-index and the freshness report. The Airflow DAGs in dags/equity_desk_dag.py
+the dbt schema tests (when the dbt extra is installed), index and the
+freshness report. The Airflow DAGs in dags/equity_desk_dag.py
 run the same functions as separate tasks on a schedule.
 """
 
@@ -27,6 +28,9 @@ def refresh(offline: bool = False, force: bool = False, db_path=None, scope: str
     steps["load"] = pipeline.load(db_path)
     steps["compute"] = pipeline.compute(db_path, as_of)
     timings["build_s"] = round(steps["load"]["seconds"] + steps["compute"]["seconds"], 2)
+    steps["schema_tests"] = pipeline.schema_tests(db_path, as_of)
+    if steps["schema_tests"]["ran"]:
+        timings["schema_tests_s"] = steps["schema_tests"]["seconds"]
     steps["index"] = pipeline.index(db_path)
     timings["index_s"] = steps["index"]["seconds"]
     report = pipeline.freshness_report(db_path, report_path)
@@ -46,6 +50,7 @@ def main(argv: list[str] | None = None) -> None:
     v = out["steps"]["validate"]
     print(f"validate: {v['manifest_files']} files, {v['companies']} companies, "
           f"{v['price_rows']:,} price rows; price warnings {v['price_warnings'] or 'none'}")
+    print(pipeline.format_schema_tests(out["steps"]["schema_tests"]))
     ix = out["steps"]["index"]
     print(f"index: {ix['passages']:,} passages, {ix['vocabulary']:,} terms"
           + (f", right passage in the top 5 for {ix['retrieval']['hit_at_5']:.0%} of "
