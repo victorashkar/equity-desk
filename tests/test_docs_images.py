@@ -37,7 +37,7 @@ def test_diagram_names_every_module():
                      if p.stem != "__init__")
     missing = [m for m in modules if not re.search(rf"\[{m}<br/>", block)]
     assert missing == [], f"modules missing from the diagram: {missing}"
-    for extra in ("dags/equity_desk_dag.py", "dbt/", "assets/graph_view.js"):
+    for extra in ("dags/equity_desk_dag.py", "dbt/"):
         assert extra in block
 
 
@@ -71,7 +71,7 @@ def test_edge_parser_on_a_small_example():
 
 def test_every_view_in_both_themes_is_committed_and_shown():
     assert [v.key for v in capture_views.VIEWS] == [
-        "company", "screener", "watchlist", "library", "ask", "graph", "learn"]
+        "company", "screener", "watchlist", "library", "ask", "learn"]
     assert capture_views.THEMES == ("dark", "light")
     for view in capture_views.VIEWS:
         for theme in capture_views.THEMES:
@@ -81,15 +81,6 @@ def test_every_view_in_both_themes_is_committed_and_shown():
             w, h = png_size(path)
             assert w == capture_views.WIDTH and 600 <= h <= capture_views.MAX_HEIGHT, (rel, w, h)
             assert rel in README, f"{rel} is not referenced in the README"
-
-
-def test_graph_gif_is_an_animation():
-    gif = ROOT / "docs" / "graph-grow.gif"
-    data = gif.read_bytes()
-    assert data[:6] in (b"GIF87a", b"GIF89a")
-    # Each frame starts with an image descriptor after a graphic control extension.
-    assert data.count(b"\x21\xf9\x04") > 20
-    assert "docs/graph-grow.gif" in README
 
 
 def test_every_image_the_readme_points_to_exists():

@@ -33,8 +33,7 @@ shots = ["websocket-client>=1.7"]
 where = ["src"]
 
 [tool.setuptools.package-data]
-equity_desk = ["dbt/*.yml", "dbt/macros/*.sql", "dbt/models/*.yml", "dbt/models/*/*.sql", "dbt/models/*/*.yml", "assets/*.css",
-                "assets/*.js", "assets/vendor/*.js", "assets/vendor/LICENSES.txt"]
+equity_desk = ["dbt/*.yml", "dbt/macros/*.sql", "dbt/models/*.yml", "dbt/models/*/*.sql", "dbt/models/*/*.yml", "assets/*.css"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

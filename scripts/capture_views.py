@@ -1,5 +1,5 @@
-"""Capture the Company, Screener, Watchlist, Library, Ask, Graph and Learn
-views in the dark and the light theme, as docs/screenshots/<view>-<theme>.png.
+"""Capture the Company, Screener, Watchlist, Library, Ask and Learn views
+in the dark and the light theme, as docs/screenshots/<view>-<theme>.png.
 
 Each view is opened in headless Chrome on the running app, filled through its
 own controls (a search in the Library, a question in the Ask tab, a lesson in
@@ -62,7 +62,6 @@ VIEWS = [
          f"{len(WATCHLIST_SYMBOLS)}"),
     View("library", "Library", f"{text('lib-count')}.length > 0"),
     View("ask", "Ask", f"{text('ask-answer')}.length > 0"),
-    View("graph", "Graph", "document.querySelector('#graph-canvas canvas') !== null"),
     View("learn", "Learn", f"{text('learn-checks')}.includes('checks match the app')"),
 ]
 
@@ -110,7 +109,7 @@ def fill(page: "Page", view: View) -> None:
 def summary(page: "Page", view: View) -> str:
     """One line read back from the page, printed so the run shows what was drawn."""
     ids = {"company": "company-meta", "screener": "scr-count", "watchlist": "wl-message",
-           "library": "lib-count", "ask": "ask-status", "graph": "graph-clock",
+           "library": "lib-count", "ask": "ask-status",
            "learn": "learn-checks"}
     if view.key == "watchlist":
         rows = page.js("[...document.querySelectorAll('#wl-entries tbody tr')]"
@@ -166,12 +165,9 @@ def main() -> int:
             tab(page, view.tab)
             fill(page, view)
             page.wait(view.ready, f"the {view.tab} view", 90)
-            if view.key == "graph":
-                time.sleep(6)                          # let the force layout settle
-                page.js("window.equityGraph.fit(0)")
             for theme in THEMES:
                 set_theme(page, theme)
-                time.sleep(2.5 if view.key == "graph" else 1.5)
+                time.sleep(1.5)
                 page.js("window.scrollTo(0, 0)")
                 w, h = capture(page, shot_path(view, theme))
                 print(f"wrote {shot_path(view, theme).relative_to(ROOT)} ({w}x{h}): "

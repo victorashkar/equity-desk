@@ -102,7 +102,8 @@ step adds trading, broker connections or investment advice.
   `assets/vendor/LICENSES.txt`), in 2D or 3D, coloured by SIC division, P/E
   band or note topic, with a grow playback, a five-step tour and a node
   panel listing each link's reason. By default it shows 3,157 nodes and 3,433
-  links (1.5 MB of JSON); the playback is in docs/graph-grow.gif.
+  links (1.5 MB of JSON); the playback is in docs/graph-grow.gif. Removed
+  after 1.0.0 (see "Design changes").
 - Step 14 below: `surface.py` computes the DCF value over discount rate by
   terminal growth (the sensitivity grid on a 17 by 13 mesh, holding the
   grid's 25 values exactly) and over revenue growth by operating margin, and
@@ -165,7 +166,7 @@ step adds trading, broker connections or investment advice.
 12. (done) **Build the research memory with fast similar-case retrieval and outcome statistics**  
    What: every company, filing, metric, note, assistant answer and saved analysis becomes a linked node in the research memory. For the current case (a company-year valuation or a price setup), retrieve the most similar past cases with a vector index, then show what happened next (forward 3, 6 and 12-month returns from stored prices), the average outcome, win rate and sample size, with a plain warning when the sample is small ('read it as a lead, not a result'). Historical analysis only; no trading or broker connection. Why: requested 'AI research memory' feature. Done when: retrieval latency is measured and shown (target well under a second), outcome statistics are checked by hand on a small fixture, and the small-sample warning is tested.
 
-13. (done) **Add the interactive 2D/3D knowledge-graph view with growth playback and a guided tour**  
+13. (done, then removed) **Add the interactive 2D/3D knowledge-graph view with growth playback and a guided tour**  
    What: a Graph tab using a vendored three.js-based force-graph build (no CDN) with 2D/3D toggle, clusters coloured by theme (industry, valuation band, note topic), click-through to nodes, a 'grow' playback that adds nodes in the order they entered the memory, and a short guided tour of the findings. Why: requested visual research memory. Done when: the graph JSON export is tested, the vendored library licence is recorded, and a GIF of the playback is committed under docs/.
 
 14. (done) **Add interactive 3D financial modeling of the valuation**  
@@ -197,3 +198,4 @@ step adds trading, broker connections or investment advice.
 If a part of docs/DESIGN.md proves impossible or off the point it is changed there, with the reason, in the pull request that finds it.
 
 - After 1.0.0: the Community tab (local accounts, sessions, discussion threads and the waitlist with invite codes, step 16) is removed. The problem this project answers is tracing where a number came from, for one analyst working on their own machine; the project has no real users to sign up, and accounts and posts added a password store, session cookies and a moderation model that none of the research features use. `community.py`, its tests, its screenshot script and the `data/community.sqlite` file it created are gone; `.gitignore` still lists that file so an old copy with password hashes is never committed.
+- After 1.0.0: the Graph tab (the research memory drawn in 2D or 3D, the grow playback and the guided tour, step 13) is removed with `graph_view.py`, `assets/graph_view.js`, the vendored 3d-force-graph build (1.68 MB of JavaScript with three.js inside) and the GIF script. Watching nodes appear in filing-date order does not tell a reader where a figure came from; the facts the drawing showed stay where they are read: each figure's tag and accession number in the Company view, each peer link's reason under the nearest peers, and the memory's links in the Memory tab. The memory graph itself (`memory.build_graph`) stays.
