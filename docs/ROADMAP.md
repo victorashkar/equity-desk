@@ -125,7 +125,7 @@ step adds trading, broker connections or investment advice.
   sign-ups get single-use invite codes from the command line, and threads on
   companies and filings where only the author edits and the author or a
   moderator removes a post. All of it stays in a local SQLite file; nothing
-  is e-mailed or sent anywhere.
+  is e-mailed or sent anywhere. Removed after 1.0.0 (see "Design changes").
 
 ## Planned, in order
 
@@ -174,7 +174,7 @@ step adds trading, broker connections or investment advice.
 15. (done) **Add AI-assisted educational resources: lessons and explainers**  
    What: a Learn tab with short lessons (reading the three statements, margins, ROE vs ROIC, DCF, multiples, indicators) built from the concept dictionary and worked examples on the real extract, plus an 'explain this' action on any line or ratio that uses the assistant in cited mode. Why: educational resources are a requested feature and suit the student audience. Done when: every lesson's worked numbers are generated from the warehouse and tested against the data, and explainers cite their sources.
 
-16. (done) **Add local user accounts, community discussions and a private-beta waitlist**  
+16. (done, then removed) **Add local user accounts, community discussions and a private-beta waitlist**  
    What: local accounts (SQLite, salted password hashes, sessions), discussion threads attached to companies and filings with basic moderation (edit, delete own posts), and a waitlist page that records sign-ups and issues single-use invite codes for a private beta. Nothing is sent to external services and no real users are implied. Why: accounts, community and the invite flow are the post's planned features. Done when: hashing, session, invite redemption and permission rules are tested, and the README states the data stays local.
 
 17. (done) **Schedule the pipeline with an Apache Airflow DAG**  
@@ -194,4 +194,6 @@ step adds trading, broker connections or investment advice.
 
 ## Design changes
 
-None yet. If a part of docs/DESIGN.md proves impossible it will be changed there, with the reason, in the pull request that finds it.
+If a part of docs/DESIGN.md proves impossible or off the point it is changed there, with the reason, in the pull request that finds it.
+
+- After 1.0.0: the Community tab (local accounts, sessions, discussion threads and the waitlist with invite codes, step 16) is removed. The problem this project answers is tracing where a number came from, for one analyst working on their own machine; the project has no real users to sign up, and accounts and posts added a password store, session cookies and a moderation model that none of the research features use. `community.py`, its tests, its screenshot script and the `data/community.sqlite` file it created are gone; `.gitignore` still lists that file so an old copy with password hashes is never committed.

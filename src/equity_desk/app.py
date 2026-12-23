@@ -13,9 +13,8 @@ interactive 2D/3D graph with colour themes, a 'grow' playback and a guided
 tour, graph_view.py and assets/graph_view.js), the Learn tab (six short lessons
 whose worked examples are computed from the stored data and checked against the
 app's own figures, learn.py) with an 'explain' action on every statement line
-and ratio that answers in the assistant's cited mode, the Community tab (local
-accounts, discussion threads on companies and filings, and the private-beta
-waitlist, community.py), and a dark/light theme switch the browser remembers.
+and ratio that answers in the assistant's cited mode, and a dark/light theme
+switch the browser remembers.
 
 Run:  python -m equity_desk.app   then open http://127.0.0.1:8050
 """
@@ -38,7 +37,6 @@ from dash.exceptions import PreventUpdate
 
 from . import assistant as asst
 from . import cases as cs
-from . import community as cm
 from . import config, queries
 from . import graph_view as gv
 from . import learn
@@ -1203,169 +1201,6 @@ def learn_content(ls: learn.Lesson) -> html.Div:
     return html.Div(parts, id="learn-lesson-body")
 
 
-# ---------------------------------------------------------------- Community tab
-
-SESSION_COOKIE = "equity_desk_session"
-LOCAL_NOTE = ("Accounts, posts and waitlist addresses are kept in a SQLite file on this machine "
-              "(data/community.sqlite). Nothing is sent to any outside service and no e-mail is "
-              "sent; the person running the app issues invite codes from the command line.")
-
-
-def community_controls(companies: list[dict]) -> html.Div:
-    return html.Div([
-        html.H6("Account"),
-        html.Div(id="cm-status", className="small mb-2"),
-        dbc.Input(id="cm-username", placeholder="User name", size="sm", className="mb-1",
-                  autoComplete="username"),
-        dbc.Input(id="cm-password", type="password", placeholder="Password (10 characters or more)",
-                  size="sm", className="mb-1", autoComplete="current-password"),
-        dbc.Input(id="cm-invite", placeholder="Invite code (new accounts only)", size="sm",
-                  className="mb-1"),
-        html.Div([dbc.Button("Sign in", id="cm-signin", size="sm", color="primary", className="me-1"),
-                  dbc.Button("Create account", id="cm-register", size="sm", color="secondary",
-                             className="me-1"),
-                  dbc.Button("Sign out", id="cm-signout", size="sm", color="link")]),
-        html.Div(id="cm-account-message", className="small mt-1"),
-        html.H6("Private-beta waitlist", className="mt-4"),
-        html.P("Leave an address to be offered an invite code. Codes go to the oldest sign-ups first "
-               "and work once.", className="small text-muted"),
-        dbc.Input(id="cm-wl-email", type="email", placeholder="E-mail address", size="sm", className="mb-1"),
-        dbc.Input(id="cm-wl-note", placeholder="What you would use it for (optional)", size="sm",
-                  className="mb-1"),
-        dbc.Button("Join the waitlist", id="cm-wl-join", size="sm", color="secondary"),
-        html.Div(id="cm-wl-message", className="small mt-1"),
-        html.P(LOCAL_NOTE, className="small text-muted mt-3", id="cm-local-note"),
-        html.H6("Discuss", className="mt-4"),
-        dcc.Dropdown(id="cm-company", clearable=False, value="AAPL",
-                     options=[{"label": f"{c['ticker']}  {c['name']}", "value": c["ticker"]}
-                              for c in companies]),
-        dbc.RadioItems(id="cm-kind", value="company", inline=True, className="small mt-1",
-                       options=[{"label": "The company", "value": "company"},
-                                {"label": "One of its filings", "value": "filing"}]),
-        dcc.Dropdown(id="cm-filing", clearable=False, className="mt-1"),
-    ])
-
-
-def community_filing_options(con, ticker: str | None, limit: int = 40) -> list[dict]:
-    """The company's 10-K and 10-Q filings, newest first, for the filing picker."""
-    rows = [r for r in queries.library_filings(con, ticker) if r["form"] in ("10-K", "10-Q")][:limit]
-    return [{"label": f"{r['form']} filed {r['filing_date']} ({r['accession']})", "value": r["accession"]}
-            for r in rows]
-
-
-def community_target(kind: str | None, ticker: str | None, accession: str | None) -> tuple[str, str] | None:
-    if kind == "filing":
-        return ("filing", accession) if accession else None
-    return ("company", ticker) if ticker else None
-
-
-def community_status(user) -> html.Span:
-    if user is None:
-        return html.Span("Signed out. Discussions are open to beta members only.", className="text-muted")
-    role = " (moderator)" if user.is_moderator else ""
-    return html.Span(f"Signed in as {user.username}{role}.", className="fw-semibold")
-
-
-def community_account_action(store: cm.CommunityStore, trigger: str | None, token: str | None,
-                             username: str | None, password: str | None,
-                             invite: str | None) -> tuple[str | None, str]:
-    """Sign in, create an account or sign out. Returns (session token to set,
-    '' to clear it or None to leave it, message)."""
-    try:
-        if trigger == "cm-register":
-            user = store.register(username or "", password or "", invite or "")
-            new_token, _ = store.sign_in(user.username, password or "")
-            return new_token, f"Account {user.username} created; you are signed in."
-        if trigger == "cm-signin":
-            new_token, user = store.sign_in(username or "", password or "")
-            return new_token, f"Signed in as {user.username}."
-        if trigger == "cm-signout":
-            store.sign_out(token)
-            return "", "Signed out."
-    except cm.CommunityError as e:
-        return None, str(e)
-    return None, ""
-
-
-def community_threads(store: cm.CommunityStore, user, target: tuple[str, str] | None) -> html.Div:
-    if user is None:
-        return html.Div("Sign in to read and write discussions during the private beta.",
-                        className="small text-muted", id="cm-thread-list")
-    if target is None:
-        return html.Div("Pick a filing.", className="small text-muted", id="cm-thread-list")
-    rows = store.threads(user, *target)
-    head = html.H6(f"Threads on {target[0]} {target[1]}")
-    if not rows:
-        return html.Div([head, html.Div("No threads yet. Start one below.", className="small text-muted")],
-                        id="cm-thread-list")
-    items = [html.Li([dbc.Button(t["title"], id={"type": "cm-open", "thread": t["id"]}, color="link",
-                                 size="sm", className="p-0 me-2"),
-                      html.Span(f"by {t['author']}, {t['posts']} post{'s' if t['posts'] != 1 else ''}, "
-                                f"last {t['last_post'][:16].replace('T', ' ')} UTC",
-                                className="text-muted")]) for t in rows]
-    return html.Div([head, html.Ul(items, className="small ps-3")], id="cm-thread-list")
-
-
-def community_thread_view(store: cm.CommunityStore, user, thread_id: int | None) -> html.Div:
-    if user is None or thread_id is None:
-        return html.Div(id="cm-thread")
-    try:
-        t = store.thread(user, thread_id)
-    except cm.CommunityError as e:
-        return html.Div(str(e), className="small text-muted", id="cm-thread")
-    posts = []
-    for p in t["posts"]:
-        when = p["created_at"][:16].replace("T", " ") + " UTC"
-        if p["edited_at"]:
-            when += ", edited " + p["edited_at"][:16].replace("T", " ")
-        if p["removed_at"]:
-            body = html.Em(f"Removed by {'the author' if p['removed_by'] == 'author' else 'a moderator'}.",
-                           className="text-muted")
-        else:
-            body = html.Div(p["body"], style={"whiteSpace": "pre-wrap"})
-        actions = []
-        if p["can_edit"]:
-            actions.append(dbc.Button("Edit", id={"type": "cm-edit", "post": p["id"]}, size="sm",
-                                      color="link", className="p-0 me-2"))
-        if p["can_remove"]:
-            actions.append(dbc.Button("Remove", id={"type": "cm-remove", "post": p["id"]}, size="sm",
-                                      color="link", className="p-0 text-danger"))
-        posts.append(html.Li([html.Div([html.Span(p["author"], className="fw-semibold me-2"),
-                                        html.Span(when, className="text-muted")]),
-                              body, html.Div(actions)], className="mb-2", id=f"cm-post-{p['id']}"))
-    return html.Div([html.H5(t["title"]),
-                     html.Div(f"About {t['target_kind']} {t['target_id']}", className="small text-muted"),
-                     html.Ol(posts, className="small ps-3 mt-2")], id="cm-thread")
-
-
-def community_post_action(store: cm.CommunityStore, user, trigger, thread_id: int | None,
-                          target: tuple[str, str] | None, title: str | None, body: str | None,
-                          editing: int | None) -> tuple[int | None, str]:
-    """New thread, reply, saved edit or removal. Returns (thread to show, message)."""
-    try:
-        if trigger == "cm-new-thread":
-            if target is None:
-                return thread_id, "Pick a filing first."
-            tid = store.create_thread(user, target[0], target[1], title or "", body or "")
-            return tid, "Thread started."
-        if trigger == "cm-reply":
-            if thread_id is None:
-                return None, "Open a thread to reply to it."
-            store.reply(user, thread_id, body or "")
-            return thread_id, "Reply posted."
-        if trigger == "cm-save-edit":
-            if editing is None:
-                return thread_id, "Press Edit on one of your posts first."
-            store.edit_post(user, editing, body or "")
-            return thread_id, "Post edited."
-        if isinstance(trigger, dict) and trigger.get("type") == "cm-remove":
-            store.remove_post(user, trigger["post"])
-            return thread_id, "Post removed."
-    except cm.CommunityError as e:
-        return thread_id, str(e)
-    return thread_id, ""
-
-
 def footer(con) -> html.Footer:
     fresh = queries.freshness(con)
     parts = [f"{t}: {n:,} rows, retrieved {r[:10]} ({a} days old)" for t, n, r, a in fresh]
@@ -1375,15 +1210,11 @@ def footer(con) -> html.Footer:
 
 
 def create_app(db: duckdb.DuckDBPyConnection, watchlists: wl.WatchlistStore | None = None,
-               llm="auto", memory: mem.MemoryStore | None = None,
-               community: cm.CommunityStore | None = None) -> Dash:
+               llm="auto", memory: mem.MemoryStore | None = None) -> Dash:
     """Build the app. Callbacks run on server threads, so each one opens its own
     DuckDB cursor (a connection refuses concurrent calls). Watchlists are kept
     in `watchlists`, by default the SQLite file at config.WATCHLIST_DB, and the
-    research memory in `memory`, by default config.MEMORY_DB, and accounts,
-    discussions and the waitlist in `community`, by default config.COMMUNITY_DB.
-    The signed-in user is found from an HttpOnly session cookie on each request.
-    The Ask tab uses a
+    research memory in `memory`, by default config.MEMORY_DB. The Ask tab uses a
     local Ollama model when one is running (llm="auto"), else none."""
     con = db.cursor()
     app = Dash(__name__, external_stylesheets=[dbc.themes.BOOTSTRAP],
@@ -1410,8 +1241,6 @@ def create_app(db: duckdb.DuckDBPyConnection, watchlists: wl.WatchlistStore | No
     # items live in SQLite and are read on every request.
     case_indexes = cs.build_indexes(con)
     memory_store = memory or mem.MemoryStore(config.MEMORY_DB, db.cursor())
-    community_store = community or cm.CommunityStore(config.COMMUNITY_DB,
-                                                     targets=cm.warehouse_targets(db.cursor()))
 
     app.layout = html.Div([
         dbc.Navbar(dbc.Container([
@@ -1432,8 +1261,7 @@ def create_app(db: duckdb.DuckDBPyConnection, watchlists: wl.WatchlistStore | No
                       dbc.Tab(label="Ask", tab_id="ask"),
                       dbc.Tab(label="Memory", tab_id="memory"),
                       dbc.Tab(label="Graph", tab_id="graph"),
-                      dbc.Tab(label="Learn", tab_id="learn"),
-                      dbc.Tab(label="Community", tab_id="community")],
+                      dbc.Tab(label="Learn", tab_id="learn")],
                      id="main-tab", active_tab="screener", className="mb-3"),
             html.Div(id="screener-view", children=dbc.Row([
                 dbc.Col([html.H6("Filters (latest fiscal year)"), screener_filters()], lg=3),
@@ -1472,25 +1300,6 @@ def create_app(db: duckdb.DuckDBPyConnection, watchlists: wl.WatchlistStore | No
                 dbc.Col(learn_controls(companies), lg=3),
                 dbc.Col(html.Div(id="learn-content"), lg=9),
             ])),
-            html.Div(id="community-view", children=dbc.Row([
-                dbc.Col(community_controls(companies), lg=4),
-                dbc.Col([html.Div(id="cm-thread-list"),
-                         html.Div(id="cm-thread", className="mt-3"),
-                         html.H6("Write", className="mt-3"),
-                         dbc.Input(id="cm-title", placeholder="Title (for a new thread)", size="sm",
-                                   className="mb-1"),
-                         dbc.Textarea(id="cm-body", placeholder="Text", rows=4, className="mb-1"),
-                         html.Div([dbc.Button("Start a thread", id="cm-new-thread", size="sm",
-                                              color="primary", className="me-1"),
-                                   dbc.Button("Reply to the open thread", id="cm-reply", size="sm",
-                                              color="secondary", className="me-1"),
-                                   dbc.Button("Save edit", id="cm-save-edit", size="sm",
-                                              color="secondary")]),
-                         html.Div(id="cm-post-message", className="small mt-1")], lg=8),
-            ])),
-            dcc.Store(id="cm-version", data=0),
-            dcc.Store(id="cm-open"),
-            dcc.Store(id="cm-editing"),
             dcc.Store(id="graph-data"),
             dcc.Store(id="graph-built"),
             dcc.Store(id="graph-selected"),
@@ -1561,8 +1370,7 @@ def create_app(db: duckdb.DuckDBPyConnection, watchlists: wl.WatchlistStore | No
         ticker = parse_qs((search or "").lstrip("?")).get("ticker", [None])[0]
         return (ticker, "company") if ticker in known else (no_update, no_update)
 
-    views = ("screener", "company", "watchlist", "library", "ask", "memory", "graph", "learn",
-             "community")
+    views = ("screener", "company", "watchlist", "library", "ask", "memory", "graph", "learn")
 
     @app.callback(*[Output(f"{v}-view", "style") for v in views], Input("main-tab", "active_tab"))
     def _switch_view(tab):
@@ -1821,121 +1629,6 @@ def create_app(db: duckdb.DuckDBPyConnection, watchlists: wl.WatchlistStore | No
         if not isinstance(trig, dict) or not any(t["value"] for t in ctx.triggered):
             raise PreventUpdate
         return explain_result(learn.explain(db.cursor(), assistant, trig["kind"], trig["key"], ticker))
-
-    # ------------------------------------------------------------ Community tab
-    # The session token travels only in an HttpOnly, SameSite=Strict cookie, so
-    # page scripts cannot read it; every callback looks the user up again.
-
-    def signed_in():
-        return community_store.session_user(ctx.cookies.get(SESSION_COOKIE))
-
-    @app.callback(Output("cm-account-message", "children"), Output("cm-password", "value"),
-                  Output("cm-invite", "value"),
-                  Output("cm-version", "data", allow_duplicate=True),
-                  Input("cm-signin", "n_clicks"), Input("cm-register", "n_clicks"),
-                  Input("cm-signout", "n_clicks"),
-                  State("cm-username", "value"), State("cm-password", "value"),
-                  State("cm-invite", "value"), State("cm-version", "data"),
-                  prevent_initial_call=True)
-    def _community_account(_, __, ___, username, password, invite, version):
-        token, message = community_account_action(
-            community_store, ctx.triggered_id, ctx.cookies.get(SESSION_COOKIE), username, password, invite)
-        if token:
-            ctx.response.set_cookie(SESSION_COOKIE, token, max_age=cm.SESSION_DAYS * 86400,
-                                    httponly=True, samesite="Strict", path="/")
-        elif token == "":
-            # Dash's response adapter has set_cookie only: expire the cookie now.
-            ctx.response.set_cookie(SESSION_COOKIE, "", max_age=0, expires=0,
-                                    httponly=True, samesite="Strict", path="/")
-        # The password box is emptied after every try, a spent code after success.
-        return message, "", "" if token else no_update, (version or 0) + 1
-
-    @app.callback(Output("cm-wl-message", "children"), Input("cm-wl-join", "n_clicks"),
-                  State("cm-wl-email", "value"), State("cm-wl-note", "value"),
-                  prevent_initial_call=True)
-    def _community_waitlist(_, email, note):
-        try:
-            place = community_store.join_waitlist(email or "", note)
-        except cm.CommunityError as e:
-            return str(e)
-        return f"You are number {place} on the waitlist. Your address stays on this machine."
-
-    @app.callback(Output("cm-status", "children"), Input("cm-version", "data"),
-                  Input("main-tab", "active_tab"))
-    def _community_status(_, __):
-        return community_status(signed_in())
-
-    @app.callback(Output("cm-filing", "options"), Output("cm-filing", "value"),
-                  Input("cm-company", "value"))
-    def _community_filings(ticker):
-        opts = community_filing_options(db.cursor(), ticker)
-        return opts, opts[0]["value"] if opts else None
-
-    @app.callback(Output("cm-thread-list", "children"), Input("cm-version", "data"),
-                  Input("cm-kind", "value"), Input("cm-company", "value"), Input("cm-filing", "value"))
-    def _community_threads(_, kind, ticker, accession):
-        return community_threads(community_store, signed_in(), community_target(kind, ticker, accession))
-
-    @app.callback(Output("cm-open", "data", allow_duplicate=True),
-                  Output("cm-editing", "data", allow_duplicate=True),
-                  Input({"type": "cm-open", "thread": ALL}, "n_clicks"),
-                  Input("cm-kind", "value"), Input("cm-company", "value"), Input("cm-filing", "value"),
-                  prevent_initial_call=True)
-    def _community_open(*_):
-        trig = ctx.triggered_id
-        if isinstance(trig, dict):
-            # A redrawn list brings new buttons with no clicks; only a click opens.
-            if not any(t["value"] for t in ctx.triggered):
-                raise PreventUpdate
-            return trig["thread"], None
-        return None, None                                   # another target: close the thread
-
-    @app.callback(Output("cm-thread", "children"), Input("cm-open", "data"), Input("cm-version", "data"))
-    def _community_thread(thread_id, _):
-        return community_thread_view(community_store, signed_in(), thread_id)
-
-    @app.callback(Output("cm-editing", "data", allow_duplicate=True), Output("cm-body", "value"),
-                  Output("cm-post-message", "children", allow_duplicate=True),
-                  Input({"type": "cm-edit", "post": ALL}, "n_clicks"), State("cm-open", "data"),
-                  prevent_initial_call=True)
-    def _community_edit(_, thread_id):
-        trig = ctx.triggered_id
-        if not isinstance(trig, dict) or not any(t["value"] for t in ctx.triggered):
-            raise PreventUpdate
-        try:
-            posts = community_store.thread(signed_in(), thread_id)["posts"]
-        except cm.CommunityError as e:
-            return None, no_update, str(e)
-        post = next((p for p in posts if p["id"] == trig["post"] and p["can_edit"]), None)
-        if post is None:
-            return None, no_update, "Only the author can edit a post."
-        return post["id"], post["body"], "Change the text, then press Save edit."
-
-    @app.callback(Output("cm-open", "data", allow_duplicate=True),
-                  Output("cm-post-message", "children", allow_duplicate=True),
-                  Output("cm-version", "data", allow_duplicate=True),
-                  Output("cm-editing", "data", allow_duplicate=True),
-                  Output("cm-body", "value", allow_duplicate=True),
-                  Output("cm-title", "value"),
-                  Input("cm-new-thread", "n_clicks"), Input("cm-reply", "n_clicks"),
-                  Input("cm-save-edit", "n_clicks"), Input({"type": "cm-remove", "post": ALL}, "n_clicks"),
-                  State("cm-open", "data"), State("cm-kind", "value"), State("cm-company", "value"),
-                  State("cm-filing", "value"), State("cm-title", "value"), State("cm-body", "value"),
-                  State("cm-editing", "data"), State("cm-version", "data"),
-                  prevent_initial_call=True)
-    def _community_post(*args):
-        thread_id, kind, ticker, accession, title, body, editing, version = args[-8:]
-        if not ctx.triggered or not ctx.triggered[0]["value"]:
-            raise PreventUpdate
-        before = version or 0
-        shown, message = community_post_action(
-            community_store, signed_in(), ctx.triggered_id, thread_id,
-            community_target(kind, ticker, accession), title, body, editing)
-        done = message in ("Thread started.", "Reply posted.", "Post edited.", "Post removed.")
-        # A posted text leaves the box; a removal leaves what is being written.
-        cleared = done and not isinstance(ctx.triggered_id, dict)
-        return (shown, message, before + 1, None if done else editing, "" if cleared else no_update,
-                "" if done and ctx.triggered_id == "cm-new-thread" else no_update)
 
     @app.callback(Output("chart", "figure"), Input("symbol", "value"),
                   Input("indicators", "value"), Input("theme-light", "value"), Input("ticker", "value"))

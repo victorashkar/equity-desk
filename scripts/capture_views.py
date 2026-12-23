@@ -143,7 +143,6 @@ def main() -> int:
     app_port, cdp_port = free_port(), free_port()
     env = {**os.environ, "EQUITY_DESK_WATCHLISTS": str(tmp / "watchlists.sqlite"),
            "EQUITY_DESK_MEMORY": str(tmp / "memory.sqlite"),
-           "EQUITY_DESK_COMMUNITY": str(tmp / "community.sqlite"),
            "EQUITY_DESK_ASSISTANT": "extractive"}
     app = subprocess.Popen([sys.executable, "-m", "equity_desk.app", "--port", str(app_port)],
                            env=env, cwd=ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
