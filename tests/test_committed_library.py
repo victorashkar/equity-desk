@@ -1,11 +1,9 @@
 """The data behind the screenshots and the full-library results is committed.
 
-The README's Library screenshot searches 97,203 passages and its Graph
-pictures show 2,964 filings. The passages come from data/library (the text of
-the latest 10-K and 10-Q of all 100 companies); the filings are filing records
-from the committed submissions lists and company facts, not filing text. Both
-counts are recomputed here from files in the repository, so a fresh clone can
-rebuild what the pictures show.
+The README's Library screenshot searches 97,203 passages. They come from
+data/library (the text of the latest 10-K and 10-Q of all 100 companies), and
+the count is recomputed here from files in the repository, so a fresh clone
+can rebuild what the picture shows.
 """
 
 from __future__ import annotations
@@ -16,7 +14,7 @@ from pathlib import Path
 
 import pytest
 
-from equity_desk import config, memory
+from equity_desk import config
 from equity_desk.library import SUMMARY_FILE, passage_files, read_passage_file
 from equity_desk.warehouse import build
 
@@ -64,30 +62,25 @@ def test_fixture_filings_are_the_same_files_as_in_the_library():
 
 
 def test_warehouse_from_committed_files_has_the_readme_counts():
-    """Built from the repository alone: 97,203 passages with the library,
-    3,708 without it, and 2,964 filings in the memory graph either way."""
+    """Built from the repository alone: 97,203 passages with the library and
+    3,708 without it."""
     con = build(":memory:", config.EXTRACT_DIR, today=FIXED_TODAY, library_dir=LIBRARY)
     try:
         assert con.execute("SELECT count(*) FROM raw.filing_documents").fetchone()[0] == 200
         assert con.execute("SELECT count(*) FROM raw.filing_passages").fetchone()[0] == 97_203
-        # Filing records listed in the 100 submissions files (latest 40 10-K/10-Q each)...
+        # Filing records listed in the 100 submissions files (latest 40 10-K/10-Q each).
         assert con.execute("SELECT count(*) FROM raw.filings").fetchone()[0] == 2_839
-        # ...plus the older 10-Ks named by the stored facts give the graph's filings.
-        m = memory.measure(con)
-        assert m["nodes"]["filing"] == 2_964
-        assert m["nodes"]["company"] == 100
     finally:
         con.close()
 
 
 def test_fixture_only_warehouse_has_the_same_filings(wh):
     assert wh.execute("SELECT count(*) FROM raw.filing_passages").fetchone()[0] == 3_708
-    assert memory.measure(wh)["nodes"]["filing"] == 2_964
+    assert wh.execute("SELECT count(*) FROM raw.filings").fetchone()[0] == 2_839
 
 
 def test_readme_names_the_committed_sources_of_the_counts():
-    shots = README[README.index("## Screenshots"):README.index("## Problem")]
+    shots = README[README.index("## Screenshots"):README.index("## How it works")]
     assert "data/library" in shots
     assert "97,203 passages" in shots
-    assert "2,964 filings" in shots
     assert "not committed" not in shots

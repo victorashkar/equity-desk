@@ -9,9 +9,9 @@ switch is pressed and the same view is captured again.
     pip install -e ".[shots]"
     python scripts/capture_views.py          # needs Google Chrome
 
-The app runs on a temporary watchlist and research-memory file, with the
+The app runs on a temporary watchlist file, with the
 assistant in its extractive mode, so the pictures do not depend on a local
-model or on the user's own lists and notes. The watchlist in the pictures is
+model or on the user's own lists. The watchlist in the pictures is
 created with the app's WatchlistStore before the app starts.
 """
 
@@ -141,7 +141,6 @@ def main() -> int:
     seed_watchlist(tmp / "watchlists.sqlite")
     app_port, cdp_port = free_port(), free_port()
     env = {**os.environ, "EQUITY_DESK_WATCHLISTS": str(tmp / "watchlists.sqlite"),
-           "EQUITY_DESK_MEMORY": str(tmp / "memory.sqlite"),
            "EQUITY_DESK_ASSISTANT": "extractive"}
     app = subprocess.Popen([sys.executable, "-m", "equity_desk.app", "--port", str(app_port)],
                            env=env, cwd=ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)

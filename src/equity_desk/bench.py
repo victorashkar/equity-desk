@@ -39,15 +39,7 @@
    against the share random peers would give, a label-shuffle p-value, the
    ceiling, a breakdown by SIC division, and the size and build time of the
    company knowledge graph.
-10. Research memory (cases.py, memory.py): the number of past price setups
-   and company-year valuations in the similar-case index, its build time, the
-   search latency (median, p95 and max over cases spread through the
-   history), the outcome statistics and small-sample warnings for every
-   symbol's current case, a walk-forward check of whether the similar-case
-   average says anything about the next 3 months, and the size and build
-   time of the memory graph.
-
-11. Freshness: the rows and age in days of every source table, and the date
+10. Freshness: the rows and age in days of every source table, and the date
    of each symbol's latest close, on the day the benchmark runs, against the
    limits the scheduled refresh keeps (pipeline.MAX_AGE_DAYS).
 
@@ -79,8 +71,6 @@ from pathlib import Path
 
 from . import assistant as asst
 from . import backtest, config, queries, runinfo
-from . import cases as cs
-from . import memory as mem
 from . import peers as pr
 from . import library as lib
 from . import search as srch
@@ -386,7 +376,6 @@ def run(extract_dir: Path = config.EXTRACT_DIR, as_of: date | None = None) -> di
         "library": library_summary(con, extract_dir),
         "assistant": asst.measure(con),
         "peers": pr.measure(con),
-        "memory": {"similar_cases": cs.measure(con, extract_dir), "graph": mem.measure(con)},
         "freshness": freshness(con, as_of or date.today()),
     }
     stats = extract_dir / "fetch_stats.json"
@@ -495,8 +484,6 @@ def report(r: dict) -> str:
     lines.append(library_report(r["library"]))
     lines.append(asst.report(r["assistant"]))
     lines.append(pr.report(r["peers"]))
-    lines.append(cs.report(r["memory"]["similar_cases"]))
-    lines.append(mem.report(r["memory"]["graph"]))
     lines.append(freshness_report(r["freshness"]))
     if "run" in r:
         lines.append("Run: " + runinfo.describe(r["run"]))

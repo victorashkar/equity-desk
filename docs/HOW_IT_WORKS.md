@@ -39,7 +39,7 @@ library. Daily prices, however, are stored for only nine symbols: five
 companies (Apple, Johnson & Johnson, Coca-Cola, Microsoft and Walmart), two
 ETFs (SPY and QQQ) and two crypto pairs (Bitcoin and Ether). Anything that
 needs a price, such as the chart, P/E, EV/EBIT, free cash flow yield, the
-comparison of the DCF with the share price and the similar past cases, therefore
+comparison of the DCF with the share price, therefore
 exists for those five companies only. For the other 95 the app says "No
 stored price" or "not available"; it does not show another company's chart
 or make up a price. Each company's page starts with one line listing what is
@@ -285,7 +285,7 @@ number can look absurd while the arithmetic is right:
 
 **Speed.** One screener refresh (read the 100 companies, apply the filters,
 sort, format the table) takes a median 3.6 ms on the machine used for the
-benchmark (section 19), measured over 200 refreshes of five different screens.
+benchmark (section 18), measured over 200 refreshes of five different screens.
 
 ## 8. The DCF valuation
 
@@ -602,8 +602,8 @@ year-5 cash flow ($188,197m) x (1 + g) / (9.02% - g). Solving for g:
 5.08% is above the grid's 3.5%, so this case is outside the grid. Even the
 grid's most generous cell (8.02% and 3.5%) gives only $213.83.
 
-**What came out** (from `python -m equity_desk.bench`; all 20 cases are listed in
-the README):
+**What came out** (from `python -m equity_desk.bench`; `python -m equity_desk.backtest`
+prints all 20 cases):
 
 | Filed in | Cases | 10-year yield | Median gap, either way | Implied growth inside the grid |
 |---|---|---|---|---|
@@ -706,11 +706,10 @@ project can search exactly the text the README's Library picture searched,
 without fetching anything. The ten filings of the five hand-checked companies
 are also copied to `data/extract/filings/` for quick tests.
 
-Do not confuse these 200 filings with the 2,964 filings in the research
-memory's graph (section 16). Those are filing *records*: the
-date, form and accession number of each 10-K and 10-Q in the companies' SEC
-filing lists, plus older 10-Ks the stored figures came from. The graph needs
-only those records, not the text.
+Do not confuse these 200 filings with the 2,839 filing *records* in the
+warehouse: the date, form and accession number of each 10-K and 10-Q in the
+companies' SEC filing lists, which the Library tab lists with their links.
+Only the latest 10-K and 10-Q of each company have their text stored.
 
 **Cleaning the page.** The HTML is turned into plain lines of text: formatting
 is dropped, every paragraph becomes one line, and every table row becomes one
@@ -975,7 +974,7 @@ segment's sales, goes to the passage search.
   dbt. Next to each table is a list of rules the data must obey, and every
   build checks all 57 of them (56 must hold; one only raises a flag, see
   below), and so does every scheduled refresh, right after the tables are
-  rebuilt (section 18). Some are bookkeeping: each company has exactly
+  rebuilt (section 17). Some are bookkeeping: each company has exactly
   one value per line item and year, every ticker in the ratio table is a
   company in the list, every line item is in the dictionary. Some are
   accounting:
@@ -1254,115 +1253,7 @@ the industry list, not instead of it.
 ratio or capital spending in the usual sense, so they get no peers at all,
 and the Company view says so. Latest fiscal years can end up to a year apart.
 
-## 16. The research memory: what happened after similar moments
-
-A researcher keeps notes, saves answers and wonders "the last time things
-looked like this, what happened next?". The Memory tab does both jobs. It
-looks back only: it reads the stored history, places no orders and connects
-to no broker.
-
-**What a "case" is.** There are two kinds.
-
-- A **price setup** is one symbol (a stock, ETF or crypto pair) at the close
-  of one day, described by six numbers that use only closes up to that day:
-  the 1-month and 3-month return, the 14-day RSI, how far the close is above
-  or below its 50-day average, the one-month volatility (how much the price
-  has been jumping around, as a yearly figure) and Bollinger %B (where the
-  close sits between the lower and upper band: 0 on the lower, 1 on the
-  upper). Nine price series give 10,165 setups.
-- A **company-year valuation** is one company on the day it filed a 10-K,
-  described by five numbers from the figures filed by that day and the
-  close: earnings yield (net income / market value, the inverse of P/E,
-  which keeps working when profits are negative), free cash flow yield, EV to
-  revenue, operating margin and revenue growth. Prices are stored for five
-  companies from December 2021, so there are 25 company-years.
-
-**What happened next.** For every case, the forward return over 3, 6 and 12
-calendar months: the close on (or last before) the date n months later,
-divided by the case's close, minus 1. Dividends are left out. If the stored
-prices do not reach that date yet, the outcome is unknown, not zero.
-
-**Step 1: put the numbers on one scale.** As for peers (section 15), each
-number is winsorised at the 5th and 95th percentile of all cases of its kind
-and turned into a z-score: how many standard deviations above or below the
-average case it is.
-
-**Step 2: measure how close two cases are.** Take the difference of their
-z-scores on each number, square, average over the numbers both have, and
-take the square root. 0 means identical; 1 means the two differ by one
-standard deviation per number on average. Unlike the cosine used for peers,
-this keeps size: a +2% month and a +20% month are not the same setup. All
-the z-vectors sit in one table (a numpy matrix, the "vector index"), so one
-search is a single pass over 10,165 rows: a median 1.4 ms.
-
-**Step 3: only use what was known.** A past case counts only if it is dated
-before the current case and its 3-month window had already ended by then.
-For the 6 and 12-month figures only the neighbours whose own 6 or 12-month
-window had ended are used, so those rows can rest on fewer cases. Without
-this rule the tab would quietly use the future.
-
-**Step 4: do not count the same moment twice.** Monday's and Tuesday's
-setups of one stock are nearly identical and have nearly the same future. So
-the nearest cases are taken in order of distance, skipping any case of a
-symbol that already has a closer case within 30 days. 40 neighbours are kept
-for price setups and 10 for company-years.
-
-**Step 5: summarise.** For each horizon: how many cases have a known outcome
-(the sample size), the average and median return, the **win rate** (the
-share above zero; exactly zero is not a win), the best and the worst. Next to
-them is the **base rate**: the same average and win rate over every past case
-of that kind known by then, similar or not. If the similar cases did no
-better than the base rate, the similarity told you nothing. With fewer than
-30 cases the tab says: "read it as a lead, not a result".
-
-**Worked example: Walmart's FY2026 10-K (filed 13 March 2026, close
-$126.52).** Its five numbers and z-scores:
-
-| Number | Walmart FY2026 | Average case | Standard deviation | z |
-|---|---|---|---|---|
-| Earnings yield | 2.17% (raised to the 5th percentile, 2.68%) | 3.54% | 0.68% | -1.27 |
-| FCF yield | 1.48% (raised to 1.55%) | 3.10% | 1.01% | -1.54 |
-| EV / revenue | 1.46x | 6.59x | 3.62x | -1.42 |
-| Operating margin | 4.18% | 26.22% | 14.44% | -1.53 |
-| Revenue growth | 4.73% | 8.06% | 5.43% | -0.61 |
-
-Its nearest case is Walmart's own FY2025 10-K, with z-scores -1.04, -1.24,
--1.53, -1.52 and -0.55. The differences are -0.23, -0.30, +0.11, -0.01 and
--0.06; squared they are 0.054, 0.090, 0.013, 0.000 and 0.004, which average
-0.032, whose square root is a distance of **0.18**. Next come Walmart's
-FY2022 (0.75), FY2024 (0.77) and FY2023 (0.80), then Coca-Cola FY2024 (1.05):
-a cheap-looking, thin-margin retailer is mostly like itself.
-
-All 10 neighbours have a known 3-month outcome: the average is +3.2%, the
-median +5.1%, 8 of 10 went up (win rate 80%), from -18.7% (FY2022) to
-+11.6% (FY2023). The base rate over all 20 company-years known by then is
-+0.7% with 60% up. Only 10 cases, of three companies, so the tab adds
-"Only 10 similar past cases have a known 3-month outcome (fewer than 30):
-read it as a lead, not a result." The same is true of every company-year:
-25 cases can never give 30.
-
-**Does it predict?** The benchmark replays the search on the first close of
-each month from January 2023, for all nine symbols, with only what was
-known at the time (371 searches). The sign of the similar cases' average
-3-month return was right 215 times; simply assuming the base rate's sign
-(almost always "up" in 2023 to 2026) was right 225 times. When the similar
-cases had gone up, the next 3 months averaged +4.7%; when they had not,
-+6.9%. So on this data the similar cases are a way to read history, not a
-signal. That is a useful finding in itself: a pattern that "worked" in a
-handful of past cases often did no better than the market as a whole.
-
-**The memory graph.** Everything is also one linked network (NetworkX):
-the 100 companies, their 2,964 filings, all 10,008 ratio values (each joined
-to its company and to the 10-K that last reported the year's figures), the
-SIC industries and peer links from section 15, and whatever the user keeps:
-notes (attached to any company, filing, ratio or case), answers saved from
-the Ask tab (joined to the companies and filings they cite) and saved
-analyses (joined to the case searched and each similar case, with its
-distance). Every link carries a sentence saying why it exists. The user's
-items live in `data/memory.sqlite`, apart from the warehouse, so rebuilding
-the data does not erase them.
-
-## 17. The Learn tab: lessons worked on real filings
+## 16. The Learn tab: lessons worked on real filings
 
 The Learn tab has six short lessons: reading the three statements, margins,
 ROE against ROIC, the DCF, market multiples and the chart indicators. Each
@@ -1436,7 +1327,7 @@ number found in a source it cites) before it is shown. If a local model is
 installed it writes the explanation from those sources only, and if its
 text fails the check the template answer is shown with the reason.
 
-## 18. Keeping the data up to date: the schedule
+## 17. Keeping the data up to date: the schedule
 
 Every number in the app comes from files downloaded on a given day. Left
 alone they go stale: a new 10-Q arrives, prices move every day. The project
@@ -1498,7 +1389,7 @@ it open, so each step waits its turn on a shared lock instead of failing.
 This was found by running both chains together on the development laptop,
 where the first attempt failed for exactly this reason.
 
-## 19. Where the results come from, and how to check them
+## 18. Where the results come from, and how to check them
 
 Every result in the README's Results section is printed by a command in this
 repository, and the command, the machine and the version of the code are
@@ -1508,7 +1399,7 @@ be checked.
 
 | File | Command | What it holds |
 |---|---|---|
-| `results/benchmark.json` | `python -m equity_desk.bench` | ratio reconciliation, concept coverage, DCF and backtest, search, assistant, peers, research memory, data freshness, timings |
+| `results/benchmark.json` | `python -m equity_desk.bench` | ratio reconciliation, concept coverage, DCF and backtest, search, assistant, peers, data freshness, timings |
 | `results/benchmark_local.json` | `python -m equity_desk.bench --local` | the same search and assistant measures on the filing text of all 100 companies, and the 3,800 explanations |
 | `results/eval_scores.json` | `python -m equity_desk.evaluation --freeze` | the evaluation suite's frozen scores (section 14) |
 
@@ -1527,8 +1418,8 @@ trust:
   peers in the same industry) depend only on the data and the code. Anyone
   who runs the command on the same commit gets the same number, and the
   automated tests on GitHub recompute most of them on every change.
-- **Timings** (3.6 ms for a screener refresh, 1.36 ms for a similar-case
-  search) depend on the computer. On a slower laptop they will be larger.
+- **Timings** (3.6 ms for a screener refresh, 1.5 ms for a DCF slider
+  move) depend on the computer. On a slower laptop they will be larger.
   Re-running on the same machine moved them by a few percent: the screener
   refresh was 3.9 ms in the earlier run and 3.6 ms in this one.
 
@@ -1539,18 +1430,19 @@ computes.
 
 The data age is measured the same way: on the run date every source table
 was 0 days old, inside its limit of 4 days (prices, yields) or 8 days (SEC
-filings), as section 18 explains.
+filings), as section 17 explains.
 
-## 20. What this is not
+## 19. What this is not
 
 It does not give buy or sell recommendations, does not trade, and does not
 connect to any broker. The DCF value is the arithmetic consequence of the
 assumptions on the sliders, not a price target. It shows public figures and the arithmetic on them.
 The Ask tab refuses questions about guidance, forecasts and advice, and its
 answers repeat what the filings say; they are not the assistant's opinion.
-The Memory tab's similar cases show what followed similar moments in the
-stored history; they are not a forecast, and the walk-forward check in
-section 16 found no edge in them.
+It does not show what happened after "similar" past moments. Version
+1.0.0 had a Memory tab that did, with a win rate over as few as 8 cases; a
+check on its own data found no edge, and a win rate next to a ticker reads
+like a signal whatever the warning says, so it was removed.
 
 It has no user accounts, sign-in or discussion boards, and no animated 3D
 map. It is a tool for one person checking numbers on their own computer, so

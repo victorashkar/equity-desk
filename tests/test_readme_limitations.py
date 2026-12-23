@@ -62,11 +62,10 @@ def test_peer_counts():
     assert f"report {p['ratios_reported']['min']} to {p['min_shared'] - 1} of the {p['ratios']} ratios" in LIMITS
 
 
-def test_memory_and_watchlist_series():
-    sc = BENCH["memory"]["similar_cases"]
-    assert sc["price"]["symbols"] == 9
-    assert "nine price series" in LIMITS and "nine stored price series" in LIMITS
-    assert f"{sc['valuation']['cases']} company-years of five large companies" in LIMITS
+def test_watchlist_series():
+    # data/extract/prices holds nine CSV files: five stocks, two ETFs, two crypto pairs
+    assert len(BENCH["freshness"]["latest_close"]) == 9
+    assert "nine stored price series" in LIMITS
 
 
 def test_library_timings():

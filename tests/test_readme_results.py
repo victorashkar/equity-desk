@@ -40,8 +40,6 @@ def test_benchmark_numbers_in_the_readme_match_results_benchmark_json():
     assert f"{bt['inside_grid']} of {bt['cases']} cases" in RESULTS
     p = b["peers"]
     assert f"{p['same_sic2']} of {p['peer_slots']} ({p['same_sic2_share']:.1%})" in RESULTS
-    s = b["memory"]["similar_cases"]["price"]["search_ms"]
-    assert f"median {s['p50']:.2f} ms, p95 {s['p95']:.2f} ms, max {s['max']:.2f} ms" in RESULTS
     lat = b["library"]["committed_extract"]["latency"]
     assert f"median {lat['median_ms']:.2f} ms, p95 {lat['p95_ms']:.2f} ms" in RESULTS
     f = b["freshness"]

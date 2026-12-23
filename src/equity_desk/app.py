@@ -6,9 +6,7 @@ surface with the price drawn as a plane, surface.py),
 the Watchlist tab (named lists of stocks, ETFs and crypto with their changes and
 a sparkline), the Library tab (10-K and 10-Q filings with their dates and links,
 and a TF-IDF search over their passages), the Ask tab (the cited assistant,
-assistant.py, whose answers can be saved to the memory), the Memory tab (similar
-past cases with what happened next, cases.py, and the notes and analyses kept
-in the research memory, memory.py), the Learn tab (six short lessons
+assistant.py), the Learn tab (six short lessons
 whose worked examples are computed from the stored data and checked against the
 app's own figures, learn.py) with an 'explain' action on every statement line
 and ratio that answers in the assistant's cited mode, and a dark/light theme
@@ -21,7 +19,6 @@ from __future__ import annotations
 
 import argparse
 import time
-from datetime import date
 from pathlib import Path
 from urllib.parse import parse_qs
 
@@ -34,10 +31,8 @@ from dash import (ALL, Dash, Input, Output, State, clientside_callback, ctx, das
 from dash.exceptions import PreventUpdate
 
 from . import assistant as asst
-from . import cases as cs
 from . import config, queries
 from . import learn
-from . import memory as mem
 from . import library as lib
 from . import peers as pr
 from . import search as srch
@@ -398,8 +393,8 @@ def company_data_line(ticker: str, cov: queries.Coverage, text_filings: int) -> 
     prices and filing text exist only for some, and the line says which."""
     price = ("daily prices stored" if ticker in cov.priced else
              f"no stored prices (only {len(cov.priced)} of the {cov.companies} companies have them), "
-             "so the chart, valuation snapshot, price in the DCF and similar past cases are "
-             "not available")
+             "so the chart, valuation snapshot and price in the DCF "
+             "are not available")
     text = (f"filing text of {text_filings} filing{'s' if text_filings != 1 else ''} in the Library"
             if text_filings else "no filing text loaded, so the Library and Ask tab have no "
             "passages for it")
@@ -804,9 +799,6 @@ def ask_controls(companies: list[dict], mode: str) -> html.Div:
                      options=[{"label": f"{c['ticker']}  {c['name']}", "value": c["ticker"]}
                               for c in companies]),
         dbc.Button("Ask", id="ask-go", color="primary", size="sm", className="mt-2 me-2"),
-        dbc.Button("Save answer to memory", id="ask-save", color="secondary", outline=True,
-                   size="sm", className="mt-2"),
-        html.Div(id="ask-save-message", className="small mt-2"),
         html.Div(f"Mode: {mode}", id="ask-mode", className="small text-muted mt-2"),
         html.P("Answers come only from the stored XBRL figures and filing passages. Every "
                "sentence cites its source: a figure by its XBRL tag (or ratio formula) and "
@@ -854,163 +846,6 @@ def ask_result(ans: asst.Answer) -> html.Div:
                   html.Ul([_source_item(s) for s in ans.sources], className="small ps-3",
                           id="ask-sources")]
     return html.Div(parts)
-
-
-# ---------------------------------------------------------------- memory tab
-
-MEMORY_KINDS = [{"label": "Price setup (any stock, ETF or crypto pair)", "value": "price"},
-                {"label": "Company-year valuation (on its 10-K filing date)", "value": "valuation"}]
-
-
-def memory_symbol_options(indexes: cs.Indexes, kind: str) -> list[dict]:
-    return [{"label": s, "value": s} for s in sorted({c.symbol for c in indexes[kind].cases})]
-
-
-def memory_coverage(indexes: cs.Indexes, companies: int) -> str:
-    """Which symbols have similar past cases at all: only those with prices."""
-    price = sorted({c.symbol for c in indexes["price"].cases})
-    years = sorted({c.symbol for c in indexes["valuation"].cases})
-    return (f"Similar cases exist only where prices are stored: price setups for {len(price)} "
-            f"symbols ({', '.join(price)}) and company-year valuations for {len(years)} of the "
-            f"{companies} companies ({', '.join(years)}). The other {companies - len(years)} "
-            "companies have no cases.")
-
-
-def memory_controls(indexes: cs.Indexes, companies: int | None = None) -> html.Div:
-    opts = memory_symbol_options(indexes, "price")
-    return html.Div([
-        html.H6("Find similar past cases"),
-        dbc.RadioItems(id="mem-kind", options=MEMORY_KINDS, value="price", className="small"),
-        dcc.Dropdown(id="mem-symbol", options=opts, value=opts[0]["value"], clearable=False,
-                     className="mt-2"),
-        html.P(memory_coverage(indexes, companies) if companies else "",
-               className="small text-muted mt-1 mb-0", id="mem-coverage"),
-        html.Div([html.Span("As of (empty = latest) ", className="small text-muted me-2"),
-                  dcc.DatePickerSingle(id="mem-date", clearable=True, display_format="YYYY-MM-DD")],
-                 className="mt-2"),
-        dbc.Button("Find similar cases", id="mem-go", color="primary", size="sm", className="mt-2 me-2"),
-        dbc.Button("Save this analysis", id="mem-save", color="secondary", size="sm",
-                   outline=True, className="mt-2"),
-        html.H6("Add a note", className="mt-4"),
-        dbc.Textarea(id="mem-note", rows=3, placeholder="Attached to the case shown and its company"),
-        dbc.Button("Add note", id="mem-note-add", size="sm", color="secondary", outline=True,
-                   className="mt-2"),
-        html.Div(id="mem-message", className="small mt-2"),
-        html.P("Historical analysis only: what followed similar moments in the stored prices. "
-               "Returns are price changes on split-adjusted closes, without dividends. Nothing "
-               "here places an order or connects to a broker, and it is not investment advice.",
-               className="small text-muted mt-3"),
-    ])
-
-
-def _ret(x: float | None) -> str:
-    return "n/a" if x is None else f"{x:+.1%}"
-
-
-def _feature_value(key: str, x: float | None) -> str:
-    if x is None:
-        return "not available"
-    if key in ("rsi_14", "boll_pct_b", "ev_to_revenue"):
-        return f"{x:.2f}"
-    if key == "vol_1m":
-        return f"{x:.1%}"
-    return f"{x:+.1%}"
-
-
-def memory_case_query(indexes: cs.Indexes, kind: str | None, symbol: str | None,
-                      as_of: str | None) -> cs.Case | None:
-    index = indexes[kind or "price"]
-    if as_of:
-        return index.on_or_before(symbol, date.fromisoformat(as_of[:10]))
-    return index.latest(symbol)
-
-
-def memory_result(r: cs.Result | None) -> html.Div:
-    """The current case, the search time, the outcome statistics with their
-    warnings, and the neighbours with what happened after each."""
-    if r is None:
-        return html.Div("No case for that symbol on or before that date.", className="text-muted")
-    spec = cs.KINDS[r.query.kind]
-    q = r.query
-    head = html.Div([
-        html.H6(f"Current case: {q.label}", className="mb-1"),
-        html.Div(" | ".join(f"{f.label} {_feature_value(f.key, q.features.get(f.key))}"
-                            for f in spec["features"]), className="small text-muted"),
-        html.Div(f"Searched {r.eligible:,} past {spec['label']}s known by {q.date.isoformat()} "
-                 f"in {r.ms:.1f} ms; {len(r.neighbours)} nearest kept (at most one per symbol "
-                 f"within {cs.MIN_GAP_DAYS} days).", id="mem-latency", className="small mt-1"),
-    ])
-    warnings = [dbc.Alert(s.warning, color="warning", className="py-1 px-2 small mb-1")
-                for s in r.stats.values() if s.warning]
-    stat_head = html.Thead(html.Tr([html.Th(h) for h in (
-        "Horizon", "Cases", "Average", "Median", "Win rate", "Worst", "Best", "Symbols",
-        "Base rate: average", "Base rate: win rate")]))
-    stat_rows = [html.Tr([
-        html.Td(s.label), html.Td(str(s.n)), html.Td(_ret(s.mean)), html.Td(_ret(s.median)),
-        html.Td("n/a" if s.win_rate is None else f"{s.win_rate:.0%}"),
-        html.Td(_ret(s.worst)), html.Td(_ret(s.best)), html.Td(str(s.symbols)),
-        html.Td(_ret(s.base_mean)),
-        html.Td("n/a" if s.base_win_rate is None else f"{s.base_win_rate:.0%} of {s.base_n:,}")])
-        for s in r.stats.values()]
-    stats = dbc.Table([stat_head, html.Tbody(stat_rows)], size="sm", className="fin-table mt-2",
-                      id="mem-stats")
-    nb_head = html.Thead(html.Tr([html.Th(h) for h in (
-        "#", "Past case", "Distance", "3 months", "6 months", "12 months")]))
-    nb_rows = []
-    for i, n in enumerate(r.neighbours, 1):
-        outs = [_ret(o.ret) if o is not None and n.case.known_by(h, q.date) else "not known then"
-                for h, o in ((h, n.case.outcomes.get(h)) for h, _, _ in cs.HORIZONS)]
-        nb_rows.append(html.Tr([html.Td(str(i)), html.Td(n.case.label), html.Td(f"{n.distance:.2f}")]
-                               + [html.Td(o) for o in outs]))
-    neighbours = dbc.Table([nb_head, html.Tbody(nb_rows)], size="sm", hover=True,
-                           className="fin-table", id="mem-neighbours")
-    note = html.P("Distance: root mean square difference of the z-scores over the numbers both "
-                  "cases have (0 = the same). Win rate: share of cases with a return above zero. "
-                  "Base rate: every past case of this kind known by then, similar or not.",
-                  className="small text-muted")
-    return html.Div([head, html.Div(warnings, id="mem-warnings", className="mt-2"), stats, note,
-                     html.H6("Nearest past cases"), neighbours])
-
-
-def memory_items(store: mem.MemoryStore, about: str | None = None) -> html.Div:
-    """The memory's saved items, newest first (only those about `about` when given)."""
-    items = store.items(about=about)
-    c = store.counts()
-    head = html.Div(f"Research memory: {c['note']} notes, {c['answer']} saved answers, "
-                    f"{c['analysis']} saved analyses", className="small text-muted mb-2")
-    if not items:
-        return html.Div([head, html.Div("Nothing kept about this yet.", className="small text-muted")])
-    rows = []
-    for it in items[:20]:
-        links = ", ".join(l["target"] for l in it["links"][:4])
-        more = len(it["links"]) - 4
-        rows.append(html.Li([html.Span(it["kind"], className="badge bg-secondary me-2"),
-                             html.Span(it["title"]),
-                             html.Div(f"{it['created_at']} | linked to {links}"
-                                      + (f" and {more} more" if more > 0 else ""),
-                                      className="text-muted")], className="mb-2"))
-    return html.Div([head, html.Ul(rows, className="small ps-3", id="mem-item-list")])
-
-
-def memory_action(store: mem.MemoryStore, indexes: cs.Indexes, trigger: str | None,
-                  kind: str | None, symbol: str | None, as_of: str | None,
-                  note: str | None) -> str:
-    """Save the analysis shown, or add a note to its case and company. Returns the message."""
-    q = memory_case_query(indexes, kind, symbol, as_of)
-    if q is None:
-        return "There is no case to save for that symbol and date."
-    try:
-        if trigger == "mem-save":
-            n = store.save_analysis(indexes[q.kind].search(q))
-            return f"Saved as {n}."
-        if trigger == "mem-note-add":
-            about = [q.key] + ([f"company:{q.symbol}"] if mem.node_exists(store.con, f"company:{q.symbol}")
-                               else [])
-            n = store.add_note(note, about)
-            return f"Added {n}, linked to {', '.join(about)}."
-    except mem.MemoryError_ as e:
-        return str(e)
-    return ""
 
 
 # ---------------------------------------------------------------- learn tab
@@ -1110,11 +945,10 @@ def footer(con) -> html.Footer:
 
 
 def create_app(db: duckdb.DuckDBPyConnection, watchlists: wl.WatchlistStore | None = None,
-               llm="auto", memory: mem.MemoryStore | None = None) -> Dash:
+               llm="auto") -> Dash:
     """Build the app. Callbacks run on server threads, so each one opens its own
     DuckDB cursor (a connection refuses concurrent calls). Watchlists are kept
-    in `watchlists`, by default the SQLite file at config.WATCHLIST_DB, and the
-    research memory in `memory`, by default config.MEMORY_DB. The Ask tab uses a
+    in `watchlists`, by default the SQLite file at config.WATCHLIST_DB. The Ask tab uses a
     local Ollama model when one is running (llm="auto"), else none."""
     con = db.cursor()
     app = Dash(__name__, external_stylesheets=[dbc.themes.BOOTSTRAP],
@@ -1134,10 +968,6 @@ def create_app(db: duckdb.DuckDBPyConnection, watchlists: wl.WatchlistStore | No
     passage_index = srch.PassageIndex.from_warehouse(con)
     assistant = asst.Assistant(con, passage_index,
                                llm=asst.detect_ollama() if llm == "auto" else llm)
-    # Similar-case indexes are built once, like the peers; the memory's own
-    # items live in SQLite and are read on every request.
-    case_indexes = cs.build_indexes(con)
-    memory_store = memory or mem.MemoryStore(config.MEMORY_DB, db.cursor())
 
     app.layout = html.Div([
         dbc.Navbar(dbc.Container([
@@ -1148,7 +978,6 @@ def create_app(db: duckdb.DuckDBPyConnection, watchlists: wl.WatchlistStore | No
         ], fluid=True), id="navbar", color=THEMES[DEFAULT_THEME]["navbar"][0],
             dark=THEMES[DEFAULT_THEME]["navbar"][1], className="mb-3 border-bottom"),
         dcc.Store(id="wl-version", data={"n": 0, "show": None}),
-        dcc.Store(id="mem-version", data=0),
         dcc.Location(id="url", refresh=False),
         dbc.Container([
             dbc.Tabs([dbc.Tab(label="Screener", tab_id="screener"),
@@ -1156,7 +985,6 @@ def create_app(db: duckdb.DuckDBPyConnection, watchlists: wl.WatchlistStore | No
                       dbc.Tab(label="Watchlist", tab_id="watchlist"),
                       dbc.Tab(label="Library", tab_id="library"),
                       dbc.Tab(label="Ask", tab_id="ask"),
-                      dbc.Tab(label="Memory", tab_id="memory"),
                       dbc.Tab(label="Learn", tab_id="learn")],
                      id="main-tab", active_tab="screener", className="mb-3"),
             html.Div(id="screener-view", children=dbc.Row([
@@ -1180,11 +1008,6 @@ def create_app(db: duckdb.DuckDBPyConnection, watchlists: wl.WatchlistStore | No
             html.Div(id="ask-view", children=dbc.Row([
                 dbc.Col(ask_controls(companies, assistant.mode), lg=4),
                 dbc.Col(html.Div(id="ask-result"), lg=8),
-            ])),
-            html.Div(id="memory-view", children=dbc.Row([
-                dbc.Col([memory_controls(case_indexes, len(companies)),
-                         html.Div(id="mem-items", className="mt-4")], lg=4),
-                dbc.Col(html.Div(id="mem-result"), lg=8),
             ])),
             html.Div(id="learn-view", children=dbc.Row([
                 dbc.Col(learn_controls(companies), lg=3),
@@ -1255,7 +1078,7 @@ def create_app(db: duckdb.DuckDBPyConnection, watchlists: wl.WatchlistStore | No
         ticker = parse_qs((search or "").lstrip("?")).get("ticker", [None])[0]
         return (ticker, "company") if ticker in known else (no_update, no_update)
 
-    views = ("screener", "company", "watchlist", "library", "ask", "memory", "learn")
+    views = ("screener", "company", "watchlist", "library", "ask", "learn")
 
     @app.callback(*[Output(f"{v}-view", "style") for v in views], Input("main-tab", "active_tab"))
     def _switch_view(tab):
@@ -1318,47 +1141,6 @@ def create_app(db: duckdb.DuckDBPyConnection, watchlists: wl.WatchlistStore | No
                   State("ask-query", "value"), State("ask-ticker", "value"))
     def _ask(_, question, ticker):
         return ask_result(assistant.ask(question or "", ticker, con=db.cursor()))
-
-    @app.callback(Output("ask-save-message", "children"), Output("mem-version", "data",
-                                                                  allow_duplicate=True),
-                  Input("ask-save", "n_clicks"), State("ask-query", "value"),
-                  State("ask-ticker", "value"), State("mem-version", "data"),
-                  prevent_initial_call=True)
-    def _ask_save(_, question, ticker, version):
-        # The extractive answer is deterministic, so asking again gives the answer shown.
-        try:
-            n = memory_store.add_answer(assistant.ask(question or "", ticker, con=db.cursor()))
-        except mem.MemoryError_ as e:
-            return str(e), no_update
-        return f"Saved as {n}.", (version or 0) + 1
-
-    @app.callback(Output("mem-symbol", "options"), Output("mem-symbol", "value"),
-                  Input("mem-kind", "value"), State("mem-symbol", "value"))
-    def _memory_symbols(kind, current):
-        opts = memory_symbol_options(case_indexes, kind)
-        values = [o["value"] for o in opts]
-        return opts, current if current in values else values[0]
-
-    @app.callback(Output("mem-result", "children"), Input("mem-go", "n_clicks"),
-                  Input("mem-kind", "value"), Input("mem-symbol", "value"), Input("mem-date", "date"))
-    def _memory_search(_, kind, symbol, as_of):
-        q = memory_case_query(case_indexes, kind, symbol, as_of)
-        return memory_result(None if q is None else case_indexes[q.kind].search(q))
-
-    @app.callback(Output("mem-message", "children"), Output("mem-version", "data"),
-                  Input("mem-save", "n_clicks"), Input("mem-note-add", "n_clicks"),
-                  State("mem-kind", "value"), State("mem-symbol", "value"), State("mem-date", "date"),
-                  State("mem-note", "value"), State("mem-version", "data"),
-                  prevent_initial_call=True)
-    def _memory_action(_, __, kind, symbol, as_of, note, version):
-        msg = memory_action(memory_store, case_indexes, ctx.triggered_id, kind, symbol, as_of, note)
-        return msg, (version or 0) + 1
-
-    @app.callback(Output("mem-items", "children"), Input("mem-version", "data"),
-                  Input("mem-symbol", "value"))
-    def _memory_items(_, symbol):
-        about = f"company:{symbol}" if symbol in known else None
-        return memory_items(memory_store, about)
 
     @app.callback(Output("scr-table", "data"), Output("scr-count", "children"),
                   Input({"type": "scr-min", "metric": ALL}, "value"),
