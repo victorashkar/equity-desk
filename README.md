@@ -45,6 +45,11 @@ sign-ups get single-use invite codes. All of it is kept in a SQLite file on
 the machine running the app. Nothing is sent to an outside service, no
 e-mail is sent, and the project has no real users: the accounts in the
 screenshot are demo accounts made by a script on a throwaway file.
+Two Apache Airflow DAGs keep the data current: a weekly run for the SEC
+fundamentals and filing text and a daily run for prices and Treasury
+yields, each validating the downloaded files before loading them and
+ending with a report of how old every table is. They call the same
+functions as the one-command refresh.
 
 Research and education only. Not investment advice.
 
@@ -233,6 +238,20 @@ tag, ratio formula, and the screen that shows it.
     plane and rotation off. Clicking a node lists its links with their
     reasons (peers first) and links a company, filing or ratio to the
     Company view and a filing to EDGAR.
+14. **Schedule** (`pipeline.py`, `dags/equity_desk_dag.py`): the refresh is
+    split into steps that `python -m equity_desk.refresh` runs in a row and
+    two Airflow DAGs run as tasks. `equity_desk_fundamentals` (Sundays 06:00
+    UTC) fetches the SEC facts, submissions and new 10-K and 10-Q text, then
+    validates, loads, computes, re-indexes the passages and reports
+    freshness; `equity_desk_market` (daily 23:00 UTC) does the same for
+    prices and Treasury yields, without the index. Validation stops a run
+    on a missing or unreadable file, a repeated date, a close at or below
+    zero or a high below the low, before anything is loaded. The freshness
+    report compares each table's age with what its schedule allows (4 days
+    for prices and yields, 8 for fundamentals and filing text). Each step
+    that opens the warehouse takes a file lock, so a daily and a weekly run
+    that overlap wait for each other. Setup and a local `airflow standalone`
+    run are in [docs/AIRFLOW.md](docs/AIRFLOW.md).
 
 ## Architecture
 
@@ -248,6 +267,8 @@ flowchart LR
     UNI[universe<br/>100 companies by rule] --> ING
     SEC & TSY & YF & BN --> ING[ingest.PoliteClient<br/>rate limit, retries, cache,<br/>URL + retrieval date]
     ING --> RAWC[(data/raw<br/>full responses)]
+    AF[Airflow DAGs, refresh command<br/>pipeline: fetch, validate, load,<br/>compute, index, freshness report<br/>weekly fundamentals, daily prices] -. runs .-> ING
+    AF -. runs .-> DB
     ING --> EXT[(data/extract<br/>trimmed, committed,<br/>manifest.json)]
     EXT --> NORM[xbrl_normalise<br/>concept dictionary,<br/>latest filing wins]
     EXT --> PR[prices<br/>gap, jump, split checks]
@@ -307,7 +328,7 @@ flowchart LR
 | `concepts.py` | The 25-concept dictionary: tags, statement, unit, plain-English explanation, derivations |
 | `xbrl_normalise.py` | One value per concept and fiscal year, history of restated values, missing list |
 | `prices.py` | Load stock, ETF and crypto series; report gaps, unexplained jumps and splits |
-| `warehouse.py` | Build DuckDB schemas, load raw and normalised tables, then run the models |
+| `warehouse.py` | Build DuckDB schemas, load raw and normalised tables (`load`), then run the models (`compute`) |
 | `dbt/` | dbt-duckdb project: staging and mart models, schema tests, accepted ranges on margins |
 | `transform.py` | Run the dbt model files without dbt, or call `dbt build` on a warehouse file |
 | `indicators.py` | SMA, EMA, RSI (Wilder smoothing), MACD and Bollinger bands from their definitions |
@@ -327,7 +348,9 @@ flowchart LR
 | `assets/graph_view.js` | Draws the export with the vendored 3d-force-graph build in 2D or 3D, the grow playback, tour camera moves, node clicks |
 | `learn.py` | The six lessons: text from the concept dictionary, ratio formulas and DCF notes, a worked example computed step by step from the warehouse and compared with the app's figures; the cited explainer for any line or ratio; `--check` over every company |
 | `app.py` | Dash Screener tab, Company view with nearest peers and an explain link on every line and ratio, Watchlist tab, Library tab, Ask tab (with saving to the memory), Memory tab, Graph tab and Learn tab, price chart with indicator panels and toggles, DCF card with sliders and the 3D value surface, dark/light theme switch |
-| `refresh.py` | Fetch then build in one command, with an offline dry run |
+| `pipeline.py` | The refresh as steps: fetch by scope, validate the extract, load, compute, index the passages, freshness report against each table's allowed age; file locks so overlapping runs wait |
+| `refresh.py` | Runs the pipeline steps in one command, with an offline dry run and a `--scope` for the weekly or daily part |
+| `dags/equity_desk_dag.py` | Airflow DAGs: weekly fundamentals and daily market refresh, each task one pipeline step, `offline` and `db_path` parameters |
 | `bench.py` | Measurement program |
 | `evaluation.py` | Evaluation suite: checks every stored fact, ratio, accounting identity and DCF input against the raw files, generates and scores the 500 assistant questions, and fails CI when a frozen score drops |
 
@@ -347,6 +370,7 @@ concepts of every company: [results/coverage.md](results/coverage.md).
 | Derived short-term debt against reported total current debt, where both exist | within 1% in 53 of 85 company-years (14 companies) |
 | dbt schema tests on the committed extract (`dbt build`) | 64 of 65 nodes pass, 0 errors; 1 warn-only review list of 6 net margins above 1 (below) |
 | Warehouse build from the extract (now including 3,708 filing passages) | median 1,151 ms (5 runs) |
+| Offline Airflow dry run (`airflow dags test`, Airflow 3.4.1, with the full library of 97,203 passages) | market DAG 5.2 s; fundamentals DAG 17.0 s and 41.4 s in two runs, mostly the passage index; every table 0 days old on 2026-12-22 |
 | All queries behind one Company view | median 7.5 ms, p95 8.6 ms (100 runs, one per company) |
 | One screener refresh on all 100 companies (query, filter, sort, format) | median 3.9 ms, p95 4.3 ms (200 runs over 5 screens, with and without dropping missing values) |
 | DCF with every default assumption and starting figure taken from the filings | 50 of 100 companies (4 of them financial); grid centre equals the base case in 50 of 50 |
@@ -994,7 +1018,8 @@ Requires Python 3.11 or newer.
 python -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"
 
-pytest                                   # 433 tests, offline, no Ollama needed (2 run dbt and need the dbt extra)
+pytest                                   # 445 tests, offline, no Ollama needed (2 run dbt and need the dbt extra;
+                                         # tests/test_dag.py runs only where Airflow is installed)
 python -m equity_desk.refresh --offline  # build data/equity_desk.duckdb from the extract
 python -m equity_desk.app                # open http://127.0.0.1:8050 (Screener tab first)
 python -m equity_desk.search "supply chain concentration" --ticker AAPL
@@ -1038,6 +1063,10 @@ python -m equity_desk.universe           # optional: re-apply the universe rule
 python -m equity_desk.refresh
 python -m equity_desk.library            # latest 10-K and 10-Q text of all 100 companies
 python -m equity_desk.warehouse          # rebuild with the full library (data/library)
+
+# Scheduled refresh with Apache Airflow (own virtualenv; full steps in docs/AIRFLOW.md)
+airflow dags test equity_desk_market 2026-12-22 -c '{"offline": true}'   # dry run, no network
+airflow standalone                        # scheduler and UI on http://localhost:8080
 ```
 
 ### Using a local model in the Ask tab (optional)
@@ -1213,5 +1242,13 @@ How each number is built is explained without code in
   to others would need HTTPS in front. Waitlist addresses are stored as
   typed and never checked. Removal blanks a post's text but keeps the row,
   and edits keep no history.
+- The Airflow DAGs were run offline only (in `airflow dags test` and in the
+  standalone scheduler with downloads switched off), so a scheduled run
+  with real downloads has not been timed. A run rewrites committed files
+  under `data/extract`. The app keeps the warehouse file open while it
+  runs, so a scheduled load into the same file fails until the app is
+  stopped (or the run writes another file through `db_path`). The Treasury
+  years fetched are fixed at 2019 to 2026, so the daily run needs that list
+  extended in 2027.
 - Fiscal year labels follow the calendar year in which the year ends (Walmart's
   year to 31 January 2025 is FY2025, as Walmart names it).

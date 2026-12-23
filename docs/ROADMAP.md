@@ -177,7 +177,7 @@ step adds trading, broker connections or investment advice.
 16. (done) **Add local user accounts, community discussions and a private-beta waitlist**  
    What: local accounts (SQLite, salted password hashes, sessions), discussion threads attached to companies and filings with basic moderation (edit, delete own posts), and a waitlist page that records sign-ups and issues single-use invite codes for a private beta. Nothing is sent to external services and no real users are implied. Why: accounts, community and the invite flow are the post's planned features. Done when: hashing, session, invite redemption and permission rules are tested, and the README states the data stays local.
 
-17. **Schedule the pipeline with an Apache Airflow DAG**  
+17. (done) **Schedule the pipeline with an Apache Airflow DAG**  
    What: a DAG with fetch, validate, load, compute and index tasks (weekly fundamentals, daily prices) calling the same functions as the refresh command, and a data-freshness report task. Why: the design specifies an Airflow-scheduled ELT job. Done when: a DAG import test and a dry run on the cached extract with no network pass in CI (Airflow installed in a separate CI job or with constraints), and docs explain running Airflow standalone locally.
 
 18. **Capture screenshots and a GIF of every view and update the architecture diagram**  
