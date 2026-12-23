@@ -103,6 +103,12 @@ step adds trading, broker connections or investment advice.
   band or note topic, with a grow playback, a five-step tour and a node
   panel listing each link's reason. By default it shows 3,157 nodes and 3,433
   links (1.5 MB of JSON); the playback is in docs/graph-grow.gif.
+- Step 14 below: `surface.py` computes the DCF value over discount rate by
+  terminal growth (the sensitivity grid on a 17 by 13 mesh, holding the
+  grid's 25 values exactly) and over revenue growth by operating margin, and
+  the closed-form terminal growth and margin at which the value equals the
+  close. The DCF card draws both as a 3D surface with the close as a plane,
+  redrawn on every slider move; HOW_IT_WORKS section 8 explains it.
 
 ## Planned, in order
 
@@ -145,7 +151,7 @@ step adds trading, broker connections or investment advice.
 13. **Add the interactive 2D/3D knowledge-graph view with growth playback and a guided tour**  
    What: a Graph tab using a vendored three.js-based force-graph build (no CDN) with 2D/3D toggle, clusters coloured by theme (industry, valuation band, note topic), click-through to nodes, a 'grow' playback that adds nodes in the order they entered the memory, and a short guided tour of the findings. Why: requested visual research memory. Done when: the graph JSON export is tested, the vendored library licence is recorded, and a GIF of the playback is committed under docs/.
 
-14. **Add interactive 3D financial modeling of the valuation**  
+14. (done) **Add interactive 3D financial modeling of the valuation**  
    What: a 3D surface of DCF value over discount rate and terminal growth (and a second view over revenue growth and margin), linked to the assumption sliders, with the current price drawn as a plane so the reader sees which assumption combinations the market price implies. Why: interactive 3D financial modeling is one of the post's planned features. Done when: the surface values equal the sensitivity grid in tests and the view is documented in HOW_IT_WORKS.
 
 15. **Add AI-assisted educational resources: lessons and explainers**  

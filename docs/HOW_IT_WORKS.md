@@ -405,6 +405,96 @@ above. For Apple's defaults the grid runs from $117.97 (11.02% and 1.5%) to
 $194.93 (9.02% and 3.5%). A cell where the discount rate is not above
 terminal growth reads "rate <= growth".
 
+**The 3D view: what the price needs.** The grid answers "what is the share
+worth if I change these two assumptions?". The 3D view under it turns the
+question round: "which assumptions would make the share worth what it
+costs?". It draws the value per share as a surface over two assumptions at a
+time, with the other four held where the sliders are, and the latest close as
+a flat grey plane at that height:
+
+- **Discount rate by terminal growth.** The same calculation as the grid on a
+  finer mesh: every quarter point from 2 points below to 2 points above the
+  slider discount rate (17 rates) and from 1.5 points below to 1.5 points
+  above the slider terminal growth (13 growths). The grid's 25 cells are
+  points of this mesh, and a test checks that the surface has exactly the
+  grid's value at each of them, for the toy company and for all 50 companies
+  with a full default DCF.
+- **Revenue growth by operating margin.** Every whole point from 10 below to
+  10 above the slider growth and margin (21 by 21), kept inside the slider
+  ranges. Each point is the full DCF at that growth and margin, and a test
+  checks each against the DCF itself.
+
+Where the surface rises through the plane the DCF value equals the price. The
+orange line marks those pairs; the parts of the surface above the plane are
+the combinations at which the DCF says the share is worth at least its price.
+The note under the chart counts them and says what the price needs at the
+current slider position. A diamond marks the sliders' own pair; move any
+slider and the whole view is recomputed around it.
+
+The line is not found by searching the mesh. Both crossings have a short
+formula:
+
+- For a given discount rate only the terminal value depends on terminal
+  growth. The price fixes the firm's value (price x shares + debt - cash),
+  the first five years are worth what they are worth, so the terminal value
+  needed today is the difference, and the growth that gives it is
+  g = (needed terminal value today x r - year-5 cash flow today) /
+  (needed terminal value today + year-5 cash flow today). This is the same
+  formula as the backtest's market-implied growth in section 9.
+- Every year's free cash flow is revenue x margin x (1 - tax) x (1 -
+  reinvestment), so for a given growth the firm's value is simply the margin
+  times the value it would have at a 100% margin. The margin the price needs
+  is the firm value the price implies divided by that 100%-margin value.
+
+Checked by hand on the toy company (10% growth, 20% margin, 10% discount
+rate, 2% terminal growth, $139.75 a share): at a price of $200 the firm must
+be worth 2,000 + 300 - 100 = 2,200; years 1-5 are worth 450, so the
+terminal value must be worth 1,750 today, and with the year-5 cash flow worth
+90 today, g = (1,750 x 0.10 - 90) / (1,750 + 90) = 85 / 1,840 = 4.62%. At 20%
+margin the firm is worth 1,597.5, so at 100% it would be worth 7,987.5, and
+the margin the $200 price needs is 2,200 / 7,987.5 = 27.54%. The tests check
+both numbers and that the DCF at them gives exactly $200.
+
+**Apple on the defaults** (close $342.01 on 21 December 2026, DCF $146.31).
+The discount rate surface runs from $102.55 to $265.27 a share, so the whole
+surface lies under the price plane: none of its 221 points reaches the price.
+At the 10.02% discount rate the price would need terminal growth of 7.22%, far
+above long-run growth of the economy. The growth and margin surface (growth
+-2.3% to 17.7%, margin 22.2% to 42.2%) also stays under the plane, and at
+7.7% growth the price would need an operating margin of 74.4%, against the
+32.2% Apple earned over FY2024-FY2026. By hand: the price needs a firm worth
+$342.01 x 14,532m shares + $80,111m debt - $36,305m cash = $5,013,895m; at
+a 32.22% margin the DCF firm is worth $2,169,950m, so the margin must be
+32.22% x 5,013,895 / 2,169,950 = 74.4%.
+
+Move the equity risk premium to 2% (a 7.02% discount rate) and the picture
+changes: the surface runs from $143.89 to $1,063.67, 50 of its 221 points
+(22.6%) are worth at least the price, and at 7.02% the price needs terminal
+growth of 3.87%. On the growth and margin surface 73 of 441 points (16.6%)
+reach the price; at 7.7% growth it needs a 44.3% margin. The two pictures are
+[docs/dcf-surface-rate-growth.png](dcf-surface-rate-growth.png) and
+[docs/dcf-surface-growth-margin.png](dcf-surface-growth-margin.png), taken
+from the app by `python scripts/capture_valuation_3d.py`, which moves the real
+slider.
+
+For the other priced companies on their defaults the story is the same: at
+the 10.02% discount rate Microsoft's price needs 6.18% terminal growth or an
+81.3% margin (it earned 45.8%), Coca-Cola's 8.22% or 85.2% (24.9%), and
+Walmart's 8.95% or 23.7% (4.2%). Only one of Microsoft's 221 rate and growth
+points reaches its price: 8.02% and 4%, the corner of the surface. Read this
+as "the market prices in a lower discount rate, faster growth for longer, or
+both, than these mechanical defaults", not as "the shares are too dear". The
+DCF here leaves out much that the market sees, from share buybacks to the
+value of the brand.
+
+Steep is normal. Near the corner where the discount rate comes close to
+terminal growth the value shoots up, because the terminal value divides by
+their difference. On the defaults the lowest rate shown (8.02%) stays 4
+points above the highest growth (4%); with a 2% premium the gap is only 1.02
+points, which is where Apple's $1,063.67 comes from. A point where the rate
+is not above growth is left empty. Computing a surface takes a median 0.84 ms (rates and growths) and
+2.2 ms (growth and margin) for Apple, and about 10 ms with the chart.
+
 **The peer-multiples cross-check.** A second, quicker way to value a company
 is to ask what similar companies cost. The card takes the median P/E and
 EV/EBIT of the peers and applies them to the company's own diluted earnings

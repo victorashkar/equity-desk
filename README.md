@@ -25,6 +25,10 @@ A Graph tab draws that memory in 2D or 3D with a vendored copy of the
 3d-force-graph library (no CDN), coloured by industry, P/E band or note
 topic. A "grow" playback adds the nodes in the order they entered the memory,
 and a short guided tour points out what the graph shows.
+Under the DCF card a 3D view draws the value per share over discount rate and
+terminal growth, or over revenue growth and operating margin, with the latest
+close as a flat plane, so the reader sees which assumption pairs the market
+price needs.
 
 Research and education only. Not investment advice.
 
@@ -111,7 +115,15 @@ tag, ratio formula, and the screen that shows it.
    needs, the slider starts empty and the card asks for a value. Every slider
    move recomputes the card, a 5 by 5 grid of discount rate against terminal
    growth (centre = base case), and a cross-check that applies the median
-   P/E and EV/EBIT of priced peers to the company's own earnings.
+   P/E and EV/EBIT of priced peers to the company's own earnings. A 3D view
+   (`surface.py`) under the card draws the value per share as a surface
+   over discount rate and terminal growth (the grid on a 17 by 13 mesh, with
+   the grid's 25 cells among its points) or over revenue growth and
+   operating margin (21 by 21), the other four assumptions held at the
+   sliders, with the latest close as a plane. The line where the two meet
+   comes from a closed form (only the terminal value depends on terminal
+   growth; the value is proportional to the margin), and a note says what
+   the price needs at the current sliders.
 8. **Backtest** (`backtest.py`, `python -m equity_desk.backtest`): for each
    past 10-K of a company with stored prices, remove every fact filed after
    the filing date, take the 10-year yield of that day and the share count
@@ -231,6 +243,8 @@ flowchart LR
     WL[(data/watchlists.sqlite<br/>named lists)] <--> APP
     DB --> VAL[valuation<br/>DCF, sensitivity grid,<br/>peer multiples]
     VAL --> APP
+    VAL --> SURF[surface<br/>3D value surfaces,<br/>pairs the price implies]
+    SURF --> APP
     VAL --> BT[backtest<br/>DCF as of each filing date<br/>vs price two years later]
     EXT --> BT
     BT --> BENCH
@@ -281,6 +295,7 @@ flowchart LR
 | `queries.py` | Read-only queries and number formatting for the app |
 | `screener.py` | Latest-year metrics for every company, range filters that keep missing values unless asked, sorting with missing values last |
 | `valuation.py` | DCF with filing-derived default assumptions, discount rate by terminal growth grid, peer-multiples cross-check |
+| `surface.py` | Value per share over discount rate by terminal growth and revenue growth by margin, and the closed-form terminal growth and margin at which the DCF equals the price |
 | `backtest.py` | DCF on past 10-Ks with only the facts, yield and share count public on the filing date, against the price two years later |
 | `watchlist.py` | Named watchlists in SQLite (create, rename, delete, add, remove) and 1-day, 1-month and 1-year changes from the stored closes |
 | `library.py` | Fetch the latest 10-K and 10-Q documents, strip HTML, split into items and passages, write the passage files and the summary |
@@ -291,7 +306,7 @@ flowchart LR
 | `memory.py` | Notes, saved answers and saved analyses in SQLite, checked links, and the research memory graph of companies, filings, metrics and the user's items with a reason on every edge |
 | `graph_view.py` | JSON export of the memory graph for the Graph tab: playback order, industry / P/E band / note-topic groups and legends, the guided tour, the node panel's links |
 | `assets/graph_view.js` | Draws the export with the vendored 3d-force-graph build in 2D or 3D, the grow playback, tour camera moves, node clicks |
-| `app.py` | Dash Screener tab, Company view with nearest peers, Watchlist tab, Library tab, Ask tab (with saving to the memory), Memory tab and Graph tab, price chart with indicator panels and toggles, DCF card with sliders, dark/light theme switch |
+| `app.py` | Dash Screener tab, Company view with nearest peers, Watchlist tab, Library tab, Ask tab (with saving to the memory), Memory tab and Graph tab, price chart with indicator panels and toggles, DCF card with sliders and the 3D value surface, dark/light theme switch |
 | `refresh.py` | Fetch then build in one command, with an offline dry run |
 | `bench.py` | Measurement program |
 | `evaluation.py` | Evaluation suite: checks every stored fact, ratio, accounting identity and DCF input against the raw files, generates and scores the 500 assistant questions, and fails CI when a frozen score drops |
@@ -398,6 +413,27 @@ a cover-page share count (15), long-term debt (14), or revenue or its growth
 (3 each). `tests/test_valuation.py` values three toy companies whose value
 has a closed form (139.75 per share for the main one, worked out in the
 comments) and checks Apple's defaults against the 10-K figures.
+
+The 3D view on the same defaults (`tests/test_surface.py`; the surface holds
+the sensitivity grid's 25 values exactly for all 50 companies with a full
+default DCF):
+
+| Company | Discount rate x terminal growth surface | Points at or above the close | Terminal growth the close needs at 10.02% | Operating margin the close needs (3-year margin) |
+|---|---|---|---|---|
+| Apple | $102.55 to $265.27 | 0 of 221 | 7.22% | 74.4% (32.2%) |
+| Microsoft | $178.51 to $472.27 | 1 of 221 | 6.18% | 81.3% (45.8%) |
+| Coca-Cola | $12.86 to $44.37 | 0 of 221 | 8.22% | 85.2% (24.9%) |
+| Walmart | $11.60 to $35.70 | 0 of 221 | 8.95% | 23.7% (4.2%) |
+
+With Apple's equity risk premium at 2% (a 7.02% discount rate) 50 of the 221
+points reach the close and it needs terminal growth of 3.87%:
+
+![3D view for Apple at a 2% equity risk premium: DCF value per share over discount rate (5.02% to 9.02%) and terminal growth (1% to 4%), the $342.01 close as a grey plane and the orange line where the value equals it](docs/dcf-surface-rate-growth.png)
+
+The revenue growth by margin view of the same case is in
+[docs/dcf-surface-growth-margin.png](docs/dcf-surface-growth-margin.png).
+Building a surface takes a median 0.84 ms (rates and growths) or 2.2 ms
+(growth and margin) for Apple, about 10 ms with the chart.
 
 ### Valuation backtest
 
@@ -860,6 +896,7 @@ python -m equity_desk.evaluation --generate  # rebuild data/eval_questions.json 
 pip install -e ".[shots]"
 python scripts/capture_screenshots.py
 python scripts/capture_graph_gif.py      # docs/graph-grow.gif and the 3D/2D stills (also needs ffmpeg)
+python scripts/capture_valuation_3d.py   # docs/dcf-surface-*.png: Apple's 3D view at a 2% risk premium
 
 # dbt: models plus schema tests on the warehouse file (exits non-zero on a failed test)
 pip install -e ".[dbt]"
