@@ -76,7 +76,7 @@ def test_validate_lists_unreadable_price_files_instead_of_crashing(extract_copy)
             f[col] = value
             return ls[:row] + [",".join(f)] + ls[row + 1:]
         return edit
-    _rewrite_prices(extract_copy, "AAPL", set_field(2, 4, "n/a"))
+    _rewrite_prices(extract_copy, "AAPL", set_field(2, 4, "175.6x"))
     _rewrite_prices(extract_copy, "MSFT", set_field(3, 2, "x"))
     _rewrite_prices(extract_copy, "SPY", set_field(4, 4, "inf"))
     with pytest.raises(pipeline.ValidationError) as e:

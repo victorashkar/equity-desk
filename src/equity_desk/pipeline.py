@@ -135,7 +135,12 @@ def _check_prices(symbol: str, extract_dir: Path, errors: list[str]) -> pd.DataF
     if not path.exists():
         errors.append(f"prices/{symbol}.csv is missing")
         return None
-    df = pd.read_csv(path)
+    try:
+        df = pd.read_csv(path)
+    except (pd.errors.EmptyDataError, pd.errors.ParserError, UnicodeDecodeError) as exc:
+        # A zero-byte or garbled download; report it with the others.
+        errors.append(f"prices/{symbol}.csv cannot be read: {exc}")
+        return None
     missing = [c for c in PRICE_COLUMNS if c not in df.columns]
     if missing:
         errors.append(f"prices/{symbol}.csv lacks columns {missing}")
@@ -150,7 +155,21 @@ def _check_prices(symbol: str, extract_dir: Path, errors: list[str]) -> pd.DataF
     dup = int(dates.duplicated().sum())
     if dup:
         errors.append(f"prices/{symbol}.csv has {dup} duplicate dates")
-    bad_close = int((~(df["close"] > 0)).sum())   # also catches NaN
+    # A cell such as "n/a" turns the whole column into text, and comparing text
+    # with a number raises. Count those cells, then check the numbers.
+    text_close = pd.Series(False, index=df.index)
+    for col in PRICE_COLUMNS[1:]:
+        values = pd.to_numeric(df[col], errors="coerce")
+        text = values.isna() & df[col].notna()
+        if text.any():
+            errors.append(f"prices/{symbol}.csv has {int(text.sum())} rows with a "
+                          f"{col.replace('_', ' ')} that is not a number")
+        if col == "close":
+            text_close = text
+        df[col] = values
+    close = df["close"]
+    # A blank close (NaN) or an infinite one is not a usable price either.
+    bad_close = int((~((close > 0) & (close < float("inf"))) & ~text_close).sum())
     if bad_close:
         errors.append(f"prices/{symbol}.csv has {bad_close} rows with a close that is not positive")
     inverted = int((df["high"] < df["low"]).sum())
@@ -221,6 +240,8 @@ def _validate(extract_dir: Path) -> dict:
     if not treasury:
         errors.append("no Treasury yield curve file in the manifest")
     for name in treasury:
+        if not (extract_dir / name).exists():
+            continue   # already reported as in the manifest but missing
         header = (extract_dir / name).read_text().splitlines()[:1]
         if not header or not header[0].startswith("Date") or "10 Yr" not in header[0]:
             errors.append(f"{name} has no Date and 10 Yr columns")
