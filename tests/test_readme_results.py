@@ -1,0 +1,62 @@
+"""The README's Results section quotes the committed results files: the run
+record (commit and machine) and the numbers, rounded as the README prints them."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+README = (ROOT / "README.md").read_text(encoding="utf-8")
+RESULTS = README[README.index("## Results"):README.index("## How to run")]
+
+
+def load(name: str) -> dict:
+    return json.loads((ROOT / "results" / name).read_text())
+
+
+def test_results_section_names_the_commit_and_machine_of_every_results_file():
+    runs = [load(n)["run"] for n in ("benchmark.json", "benchmark_local.json", "eval_scores.json")]
+    assert len({r["commit"] for r in runs}) == 1
+    assert f"commit `{runs[0]['commit'][:7]}`" in RESULTS
+    m = runs[0]["machine"]
+    assert f"{m['cpu']} ({m['cores']} cores, {m['memory_gb']:g} GB)" in RESULTS
+    assert f"Python {runs[0]['versions']['python']}" in RESULTS
+    for r in runs:
+        assert f"`{r['command']}`" in RESULTS
+
+
+def test_benchmark_numbers_in_the_readme_match_results_benchmark_json():
+    b = load("benchmark.json")
+    rec, sp = b["ratio_reconciliation"], b["speed"]
+    assert f"{rec['matched']:,} of {rec['checked']:,} (100%)" in RESULTS
+    assert f"{b['concept_coverage']['overall']:.1%}" in RESULTS
+    assert f"median {sp['screener_refresh']['p50_ms']:.1f} ms, p95 {sp['screener_refresh']['p95_ms']:.1f} ms" in RESULTS
+    assert f"median {sp['company_view_queries']['p50_ms']:.1f} ms" in RESULTS
+    assert f"median {sp['warehouse_build']['p50_ms']:,.0f} ms" in RESULTS
+    assert f"median {b['dcf']['slider_recompute']['p50_ms']:.1f} ms" in RESULTS
+    bt = b["valuation_backtest"]
+    assert f"median absolute gap {bt['median_abs_gap']:.1%}" in RESULTS
+    assert f"{bt['inside_grid']} of {bt['cases']} cases" in RESULTS
+    p = b["peers"]
+    assert f"{p['same_sic2']} of {p['peer_slots']} ({p['same_sic2_share']:.1%})" in RESULTS
+    s = b["memory"]["similar_cases"]["price"]["search_ms"]
+    assert f"median {s['p50']:.2f} ms, p95 {s['p95']:.2f} ms, max {s['max']:.2f} ms" in RESULTS
+    lat = b["library"]["committed_extract"]["latency"]
+    assert f"median {lat['median_ms']:.2f} ms, p95 {lat['p95_ms']:.2f} ms" in RESULTS
+    f = b["freshness"]
+    assert f["stale"] == [] and all(t["age_days"] == 0 for t in f["tables"])
+    assert f"0 days old on {f['as_of']}" in RESULTS
+
+
+def test_full_library_and_evaluation_numbers_match_their_files():
+    loc = load("benchmark_local.json")
+    lat = loc["library"]["latency"]
+    assert f"median {lat['median_ms']:.1f} ms, p95 {lat['p95_ms']:.1f} ms" in RESULTS
+    e = loc["explanations"]
+    assert f"({e['explanations']:,})" in RESULTS
+    assert f"{e['citing_the_figure']:,} cite a stored figure" in RESULTS
+    assert f"{e['citing_the_printed_passage']:,} also cite" in RESULTS
+    q = load("eval_scores.json")["questions"]
+    assert f"{q['faithful_answers']} of {q['answered']} (100%)" in RESULTS
+    assert f"{q['refuse_correct']} of {q['refuse_n']} ({q['refuse_correct'] / q['refuse_n']:.1%})" in RESULTS
