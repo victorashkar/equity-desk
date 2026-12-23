@@ -1396,7 +1396,81 @@ not being a good investment, and the layout changes a little every time it
 is drawn, so the exact position of a dot means nothing. The valuation colour
 covers only five companies.
 
-## 18. What this is not
+## 18. The Learn tab: lessons worked on real filings
+
+The Learn tab has six short lessons: reading the three statements, margins,
+ROE against ROIC, the DCF, market multiples and the chart indicators. Each
+lesson has three parts.
+
+**The explanation.** A few paragraphs on what the measure is and how to read
+it, and a table of terms. The terms are not written twice: a statement
+line's meaning and its XBRL tags come from the same concept dictionary
+that builds the statements (section 2), a ratio's formula is the one the
+ratio SQL uses (section 3), and the DCF terms are the slider explanations of
+section 8.
+
+**The worked example.** The lesson takes one company (Apple unless you pick
+another) and works the measure out step by step from its stored figures:
+each step shows the formula in words, the same formula with the numbers put
+in, the result, and where each number came from (XBRL tag and accession
+number, or the stored close and its date). For Apple's fiscal 2026 the ROE
+against ROIC lesson goes like this, in USD millions from the 10-K:
+
+| Step | With the numbers | Result |
+|---|---|---|
+| Average equity | (112,093 + 73,733) / 2 | 92,913 |
+| ROE | 132,175 / 92,913 | 142.3% |
+| Effective tax rate | 27,062 / 159,237 | 17.0% |
+| After-tax operating profit | 158,063 x (1 - 17.0%) | 131,201 |
+| Invested capital | 112,093 + 68,208 + 11,903 - 36,305 | 155,899 |
+| ROIC | 131,201 / 155,899 | 84.2% |
+
+ROE is far above ROIC because Apple's equity, after years of buying back
+shares, is only 71.9% of the capital invested in the business; the same
+profit over a smaller base gives a bigger percentage. That is the lesson's
+point: a very high ROE can come from the balance sheet rather than the
+business.
+
+**The check.** The lesson's arithmetic is done in its own code, step by
+step, not by the SQL the rest of the app uses. At the end it compares its
+result with the figure the app shows elsewhere: the ratio table, the
+valuation snapshot, the DCF card and the chart indicators. A badge says how
+many agree ("3 of 3 checks match the app"). `python -m equity_desk.learn
+--check` does this for every lesson and every company; on the stored data all
+810 comparisons agree, over 299 worked examples. When an input is missing
+(Johnson & Johnson tags no operating income, so it has no ROIC), the lesson
+says which line is missing and shows no example. It never fills the gap.
+
+The tests go further for Apple: they redo each step from the 10-K figures
+written in the test file, value the DCF a second way with the formula for a
+growing series of five cash flows, and check that every figure a lesson
+uses for the five companies whose 10-K text is stored is printed in that
+10-K.
+
+### Explain this
+
+Next to every line of the statements and every ratio in the Company view is
+an "explain" link (the Learn tab has the same as a drop-down). It uses the
+Ask tab's cited mode (section 12) with one more kind of source, a
+definition [D1]. For Apple's revenue it says:
+
+> Revenue: Money the company earned from selling its products and services
+> in the year [D1]. It is read from the first of these XBRL tags that the
+> filing reports: Revenues, RevenueFromContractWithCustomerExcludingAssessedTax,
+> ... [D1]. Apple Inc. reported revenue of $478,834m for fiscal 2026, the
+> year ended 2026-09-26 [F1]. The 10-K filed 2026-11-03 prints it as 478,834
+> (USD millions) in Item 8, Financial Statements and Supplementary Data [P1].
+
+[D1] is the concept dictionary entry, [F1] the stored figure with its tag
+and accession number, and [P1] the passage of the 10-K where the number is
+printed, found by looking for that number in millions in the stored filing
+text. A ratio's explanation cites its formula and each input. The answer
+goes through the same check as an Ask answer (every sentence cited, every
+number found in a source it cites) before it is shown. If a local model is
+installed it writes the explanation from those sources only, and if its
+text fails the check the template answer is shown with the reason.
+
+## 19. What this is not
 
 It does not give buy or sell recommendations, does not trade, and does not
 connect to any broker. The DCF value is the arithmetic consequence of the

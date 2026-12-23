@@ -32,3 +32,14 @@
 .graph-swatch { display: inline-block; width: 0.8rem; height: 0.8rem; border-radius: 50%; vertical-align: middle; }
 .graph-links { max-height: 30rem; overflow-y: auto; }
 .graph-links li { margin-bottom: 0.35rem; }
+/* Learn tab and the 'explain' action on statement lines and ratios. */
+.explain-btn { border: 0; background: none; padding: 0 0 0 0.35rem; font-size: 0.7rem;
+  color: var(--bs-link-color); text-decoration: underline dotted; cursor: pointer; }
+.learn-glossary td.text-wrap { white-space: normal; }
+.learn-steps { table-layout: fixed; width: 100%; }
+.learn-steps th:nth-child(1) { width: 16%; } .learn-steps th:nth-child(2) { width: 20%; }
+.learn-steps th:nth-child(3) { width: 30%; } .learn-steps th:nth-child(4) { width: 9%; }
+.learn-steps th:nth-child(5) { width: 25%; }
+.learn-steps td { white-space: normal; }
+.learn-source { overflow-wrap: anywhere; }
+.explain-sources { overflow-wrap: anywhere; }

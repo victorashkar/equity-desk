@@ -29,6 +29,15 @@ Under the DCF card a 3D view draws the value per share over discount rate and
 terminal growth, or over revenue growth and operating margin, with the latest
 close as a flat plane, so the reader sees which assumption pairs the market
 price needs.
+A Learn tab has six short lessons (reading the three statements, margins,
+ROE against ROIC, the DCF, multiples and the chart indicators). Each lesson
+works one company through step by step with its stored figures, and each
+number in the steps shows its XBRL tag and accession number or its stored close. Every
+worked example is recomputed apart from the app's SQL and compared with the
+figure the rest of the app shows. An "explain" link next to every statement line and ratio
+gives the definition from the concept dictionary, the figure, its inputs
+and the 10-K page that prints it, each sentence cited and checked like an
+Ask answer.
 
 Research and education only. Not investment advice.
 
@@ -273,6 +282,9 @@ flowchart LR
     MEM --> GV[graph_view<br/>JSON export: playback order,<br/>colour groups, tour]
     GV --> APP
     VEN[assets/vendor<br/>3d-force-graph + three.js,<br/>served locally] -.-> APP
+    DB --> LEARN[learn<br/>six lessons worked on the warehouse,<br/>checked against the marts;<br/>cited explainers]
+    ASK --> LEARN
+    LEARN --> APP
     DB --> BENCH[bench<br/>reconciliation, coverage,<br/>retrieval, latency]
     EXT --> EVAL[evaluation<br/>facts, ratios, identities,<br/>DCF inputs vs raw files;<br/>500 questions]
     DB --> EVAL
@@ -306,7 +318,8 @@ flowchart LR
 | `memory.py` | Notes, saved answers and saved analyses in SQLite, checked links, and the research memory graph of companies, filings, metrics and the user's items with a reason on every edge |
 | `graph_view.py` | JSON export of the memory graph for the Graph tab: playback order, industry / P/E band / note-topic groups and legends, the guided tour, the node panel's links |
 | `assets/graph_view.js` | Draws the export with the vendored 3d-force-graph build in 2D or 3D, the grow playback, tour camera moves, node clicks |
-| `app.py` | Dash Screener tab, Company view with nearest peers, Watchlist tab, Library tab, Ask tab (with saving to the memory), Memory tab and Graph tab, price chart with indicator panels and toggles, DCF card with sliders and the 3D value surface, dark/light theme switch |
+| `learn.py` | The six lessons: text from the concept dictionary, ratio formulas and DCF notes, a worked example computed step by step from the warehouse and compared with the app's figures; the cited explainer for any line or ratio; `--check` over every company |
+| `app.py` | Dash Screener tab, Company view with nearest peers and an explain link on every line and ratio, Watchlist tab, Library tab, Ask tab (with saving to the memory), Memory tab, Graph tab and Learn tab, price chart with indicator panels and toggles, DCF card with sliders and the 3D value surface, dark/light theme switch |
 | `refresh.py` | Fetch then build in one command, with an offline dry run |
 | `bench.py` | Measurement program |
 | `evaluation.py` | Evaluation suite: checks every stored fact, ratio, accounting identity and DCF input against the raw files, generates and scores the 500 assistant questions, and fails CI when a frozen score drops |
@@ -831,6 +844,49 @@ peer lists, and checks the vendored file's SHA-256 against its licence record.
 script from outside the app and not the library until the tab opens, the tour
 buttons, the legend and the node panel's link to the Company view.
 
+### Learn tab
+
+`python -m equity_desk.learn --check` runs every lesson on every company
+of the committed extract and compares each worked result with the figure
+the app shows elsewhere (CI runs it too):
+
+| Lesson | Companies with a worked example | Comparisons | Matching |
+|---|---|---|---|
+| Reading the three statements (gross margin, free cash flow) | 85 of 100 | 134 | 134 |
+| Margins (gross, operating, net, free cash flow) | 97 of 100 | 311 | 311 |
+| ROE against ROIC (and debt to equity) | 57 of 100 | 171 | 171 |
+| The DCF (enterprise value, value per share, grid centre) | 50 of 100 | 150 | 150 |
+| Multiples (P/E, EV, EV/EBIT, FCF yield) | 5 of 100 | 19 | 19 |
+| Chart indicators (SMA 50, Bollinger bands, RSI 14, MACD) | 5 of 100 | 25 | 25 |
+
+A company has no worked example when an input is not in its filings (the
+lesson names the missing lines and fills nothing in) or, for multiples and
+indicators, when no price is stored. The whole check takes 1.4 s; one lesson
+takes a median 3.3 ms and one explanation 3.8 ms (local warehouse, arm64 Mac).
+
+For Apple's fiscal 2026 the ROE against ROIC lesson gives an ROE of 142.3%
+($132,175m over average equity of $92,913m) and an ROIC of 84.2% ($131,201m
+after-tax operating profit over $155,899m invested capital), and the DCF
+lesson reaches $146.31 a share on the default assumptions against the
+$342.01 close. `tests/test_learn.py` redoes Apple's steps by hand from the
+10-K figures (the DCF also from its closed form), checks that every input
+the lessons use for the five companies with stored 10-K text is printed in
+that 10-K (in USD millions, as a whole number), and runs all lessons on all
+100 companies.
+
+On the local warehouse with the full filing library, an explanation of
+each of the 25 lines and 13 ratios for each of the 100 companies (3,800)
+passes the assistant's source check; 1,428 of them also cite the 10-K
+passage that prints the figure. A local model's explanation is used only if
+it passes the same check, otherwise the template text is shown with the
+reason.
+
+![Learn tab: the ROE against ROIC lesson worked on Apple's fiscal 2026 10-K, with the cited explanation of return on invested capital on the left](docs/learn-roe-roic.png)
+
+The explain link in the Company view, for Apple's revenue, is in
+[docs/explain-revenue.png](docs/explain-revenue.png); both pictures come
+from `python scripts/capture_learn.py`.
+
 ### Watchlist
 
 The list in the screenshot, as printed by `python scripts/capture_screenshots.py`
@@ -876,7 +932,7 @@ Requires Python 3.11 or newer.
 python -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"
 
-pytest                                   # 354 tests, offline, no Ollama needed (2 run dbt and need the dbt extra)
+pytest                                   # 398 tests, offline, no Ollama needed (2 run dbt and need the dbt extra)
 python -m equity_desk.refresh --offline  # build data/equity_desk.duckdb from the extract
 python -m equity_desk.app                # open http://127.0.0.1:8050 (Screener tab first)
 python -m equity_desk.search "supply chain concentration" --ticker AAPL
@@ -888,6 +944,8 @@ python -m equity_desk.cases              # similar-case index: sizes, search lat
 python -m equity_desk.graph_view --out graph.json   # the Graph tab's JSON (--with-metrics for ratio values)
 python -m equity_desk.assistant "What was Apple's revenue in fiscal 2024?"
 python -m equity_desk.assistant --evaluate   # the 40 hand-written questions, no model
+python -m equity_desk.learn --lesson roe_roic --ticker AAPL   # one lesson's worked example
+python -m equity_desk.learn --check          # every lesson on every company against the app's figures
 python -m equity_desk.evaluation --check     # 37,943 checks and 500 questions; fails if a score drops
 python -m equity_desk.evaluation --freeze    # after an improvement: keep the new scores in results/
 python -m equity_desk.evaluation --generate  # rebuild data/eval_questions.json from the templates
@@ -897,6 +955,7 @@ pip install -e ".[shots]"
 python scripts/capture_screenshots.py
 python scripts/capture_graph_gif.py      # docs/graph-grow.gif and the 3D/2D stills (also needs ffmpeg)
 python scripts/capture_valuation_3d.py   # docs/dcf-surface-*.png: Apple's 3D view at a 2% risk premium
+python scripts/capture_learn.py          # docs/learn-roe-roic.png and docs/explain-revenue.png
 
 # dbt: models plus schema tests on the warehouse file (exits non-zero on a failed test)
 pip install -e ".[dbt]"
@@ -1068,5 +1127,14 @@ How each number is built is explained without code in
   companies). The identity checks run only where a 10-K tags every line of
   the identity, and the gate compares with the frozen scores, so a check that
   already fails (the 44 identities) stays allowed.
+- The lessons are short and fixed: one worked example per lesson for the
+  chosen company's latest fiscal year, written in templates, not a course.
+  The check against the app proves the steps and the app agree, not that
+  either formula is the only right one (ROIC here uses the year-end balance
+  sheet, not an average). The 10-K match in the explainer looks for the
+  figure in USD millions as a whole number, so a filing that prints it in
+  thousands, or a different line that happens to show the same number, is
+  not told apart. The explainers' model mode, like the Ask tab's, is untested
+  against a real model here.
 - Fiscal year labels follow the calendar year in which the year ends (Walmart's
   year to 31 January 2025 is FY2025, as Walmart names it).

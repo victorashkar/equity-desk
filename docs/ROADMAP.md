@@ -110,6 +110,15 @@ step adds trading, broker connections or investment advice.
   close. The DCF card draws both as a 3D surface with the close as a plane,
   redrawn on every slider move; HOW_IT_WORKS section 8 explains it.
 
+- Step 15 below: `learn.py` and a Learn tab with six lessons whose text
+  comes from the concept dictionary, ratio formulas and DCF notes, and whose
+  worked examples are computed from the warehouse and compared with the
+  app's figures (810 of 810 comparisons agree on 299 examples over the 100
+  companies; `python -m equity_desk.learn --check` in CI), plus an explain
+  link on every statement line and ratio that answers in the assistant's
+  cited mode with a definition source, the figure, its inputs and the 10-K
+  passage that prints it.
+
 ## Planned, in order
 
 1. (done) **Expand the universe to about 100 large US filers and measure concept coverage**  
@@ -154,7 +163,7 @@ step adds trading, broker connections or investment advice.
 14. (done) **Add interactive 3D financial modeling of the valuation**  
    What: a 3D surface of DCF value over discount rate and terminal growth (and a second view over revenue growth and margin), linked to the assumption sliders, with the current price drawn as a plane so the reader sees which assumption combinations the market price implies. Why: interactive 3D financial modeling is one of the post's planned features. Done when: the surface values equal the sensitivity grid in tests and the view is documented in HOW_IT_WORKS.
 
-15. **Add AI-assisted educational resources: lessons and explainers**  
+15. (done) **Add AI-assisted educational resources: lessons and explainers**  
    What: a Learn tab with short lessons (reading the three statements, margins, ROE vs ROIC, DCF, multiples, indicators) built from the concept dictionary and worked examples on the real extract, plus an 'explain this' action on any line or ratio that uses the assistant in cited mode. Why: educational resources are a requested feature and suit the student audience. Done when: every lesson's worked numbers are generated from the warehouse and tested against the data, and explainers cite their sources.
 
 16. **Add local user accounts, community discussions and a private-beta waitlist**  

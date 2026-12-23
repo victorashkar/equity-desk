@@ -10,8 +10,11 @@ assistant.py, whose answers can be saved to the memory), the Memory tab (similar
 past cases with what happened next, cases.py, and the notes and analyses kept
 in the research memory, memory.py), the Graph tab (the whole memory as an
 interactive 2D/3D graph with colour themes, a 'grow' playback and a guided
-tour, graph_view.py and assets/graph_view.js) and a dark/light theme switch the
-browser remembers.
+tour, graph_view.py and assets/graph_view.js), the Learn tab (six short lessons
+whose worked examples are computed from the stored data and checked against the
+app's own figures, learn.py) with an 'explain' action on every statement line
+and ratio that answers in the assistant's cited mode, and a dark/light theme
+switch the browser remembers.
 
 Run:  python -m equity_desk.app   then open http://127.0.0.1:8050
 """
@@ -36,6 +39,7 @@ from . import assistant as asst
 from . import cases as cs
 from . import config, queries
 from . import graph_view as gv
+from . import learn
 from . import memory as mem
 from . import library as lib
 from . import peers as pr
@@ -55,12 +59,19 @@ STATEMENTS = [("income", "Income statement"), ("balance", "Balance sheet"),
               ("cashflow", "Cash flow"), ("per_share", "Per share")]
 
 
+def explain_button(kind: str, key: str) -> html.Button:
+    """The 'explain' action on a statement line or ratio (learn.explain)."""
+    return html.Button("explain", id={"type": "explain", "kind": kind, "key": key},
+                       n_clicks=0, className="explain-btn", title="Explain this figure, with sources")
+
+
 def statement_table(lines: list[queries.Line], years: list[int]) -> dbc.Table:
     header = html.Thead(html.Tr([html.Th("Line item")] + [html.Th(f"FY{y}", className="text-end")
                                                            for y in years]))
     body = []
     for line in lines:
-        cells = [html.Td(html.Span(line.label, title=line.explain, className="explain"))]
+        cells = [html.Td([html.Span(line.label, title=line.explain, className="explain"),
+                          explain_button("concept", line.concept)])]
         for y in years:
             missing = line.values[y] == queries.NOT_AVAILABLE
             cells.append(html.Td(line.values[y], title=f"Source: {line.sources[y]}",
@@ -72,7 +83,8 @@ def statement_table(lines: list[queries.Line], years: list[int]) -> dbc.Table:
 def ratio_table(rows: list[dict], years: list[int]) -> dbc.Table:
     header = html.Thead(html.Tr([html.Th("Ratio")] + [html.Th(f"FY{y}", className="text-end")
                                                        for y in years]))
-    body = [html.Tr([html.Td(html.Span(r["label"], title=r["formula"], className="explain"))] +
+    body = [html.Tr([html.Td([html.Span(r["label"], title=r["formula"], className="explain"),
+                              explain_button("ratio", r["ratio"])])] +
                     [html.Td(r["values"].get(y, queries.NOT_AVAILABLE), className="text-end")
                      for y in years]) for r in rows]
     return dbc.Table([header, html.Tbody(body)], size="sm", hover=True, className="fin-table")
@@ -1059,6 +1071,94 @@ def graph_details(d: dict | None) -> html.Div:
                     id="graph-node")
 
 
+# ---------------------------------------------------------------- learn tab
+
+def explain_result(ans: asst.Answer | None, hint: str = "") -> html.Div:
+    """An explainer: each sentence with its short source id, then the sources
+    (definition, figure, inputs, the 10-K passage that prints the figure)."""
+    if ans is None:
+        return html.Div(hint, className="small text-muted")
+    badge = ("explained", "success") if ans.status == "answered" else ("not shown", "secondary")
+    head = html.Div([dbc.Badge(badge[0], color=badge[1], className="me-2"),
+                     html.Span(f"{ans.question} | {ans.mode} | {ans.ms:.0f} ms", className="text-muted")],
+                    className="small mb-2")
+    body = [html.P(sent, className="mb-1") for sent in asst.answer_sentences(ans.text)]
+    parts = [head, html.Div(body, className="ask-answer explain-answer")]
+    if ans.check is not None and ans.status == "answered":
+        parts.append(html.Div(
+            f"Source check passed: {ans.check.sentences} sentences, each cited; "
+            f"{ans.check.numbers_checked} numbers, each found in a cited source.",
+            className="small text-muted mt-2"))
+    parts += [html.Div(n, className="small text-muted mt-1") for n in ans.notes]
+    if ans.sources:
+        parts += [html.H6("Sources", className="mt-3 small fw-bold"),
+                  html.Ul([_source_item(x) for x in ans.sources], className="small ps-3 explain-sources")]
+    return html.Div(parts)
+
+
+EXPLAIN_HINT = "Press 'explain' next to a line or ratio for what it means and where the number comes from."
+
+EXPLAIN_OPTIONS = ([{"label": f"Line: {c.label}", "value": f"concept:{c.key}"} for c in learn.CONCEPTS_BY_KEY.values()]
+                   + [{"label": f"Ratio: {label}", "value": f"ratio:{k}"}
+                      for k, (label, _) in queries.RATIO_LABELS.items()])
+
+
+def learn_controls(companies: list[dict]) -> html.Div:
+    return html.Div([
+        html.H6("Lessons"),
+        dbc.RadioItems(id="learn-lesson", value="statements", className="small",
+                       options=[{"label": t, "value": k} for k, t in learn.LESSON_TITLES.items()]),
+        html.H6("Worked example on", className="mt-3"),
+        dcc.Dropdown(id="learn-ticker", clearable=False, value="AAPL",
+                     options=[{"label": f"{c['ticker']}  {c['name']}", "value": c["ticker"]}
+                              for c in companies]),
+        html.P("Every number in a worked example is a stored figure (with its XBRL tag and "
+               "accession number) or a stored close, and every step is recomputed here and "
+               "compared with the figure the rest of the app shows.", className="small text-muted mt-2"),
+        html.H6("Explain a line or ratio", className="mt-3"),
+        dcc.Dropdown(id="learn-explain-key", options=EXPLAIN_OPTIONS, value="ratio:roic",
+                     clearable=False),
+        dbc.Button("Explain", id="learn-explain-go", color="primary", size="sm", className="mt-2"),
+        html.Div(id="learn-explain-result", className="mt-3"),
+    ])
+
+
+def learn_content(ls: learn.Lesson) -> html.Div:
+    parts: list = [html.H5(ls.title)] + [html.P(p) for p in ls.intro]
+    ex = ls.example
+    if ex is None:
+        parts.append(dbc.Alert(ls.missing or "No worked example.", color="secondary",
+                               className="small", id="learn-missing"))
+    else:
+        parts.append(html.H6(f"Worked example: {ex.name} ({ex.ticker}), {ex.period}", className="mt-3"))
+        head = html.Thead(html.Tr([html.Th(h) for h in ("Step", "Formula", "With the numbers",
+                                                         "Result", "Source")]))
+        rows = [html.Tr([html.Td(st.label), html.Td(st.formula, className="small"),
+                         html.Td(st.working, className="small learn-working"),
+                         html.Td(st.shown, className="text-end fw-semibold"),
+                         html.Td("; ".join(st.sources) or "computed above",
+                                 className="small text-muted learn-source")]) for st in ex.steps]
+        parts.append(html.Div(dbc.Table([head, html.Tbody(rows)], size="sm", hover=True,
+                                        className="fin-table learn-steps", id="learn-steps"),
+                              className="table-responsive"))
+        ok = sum(c.ok for c in ex.checks)
+        parts.append(html.Div([
+            dbc.Badge(f"{ok} of {len(ex.checks)} checks match the app", color="success" if ok == len(ex.checks)
+                      else "danger", className="me-2"),
+            html.Span("; ".join(f"{c.what}: {'matches' if c.ok else 'DIFFERS'}" for c in ex.checks),
+                      className="text-muted")], className="small", id="learn-checks"))
+        parts += [html.P(n, className="small mt-2 mb-0") for n in ex.notes]
+    if ls.takeaways:
+        parts += [html.H6("Remember", className="mt-3"),
+                  html.Ul([html.Li(t) for t in ls.takeaways], className="small")]
+    gl_head = html.Thead(html.Tr([html.Th(h) for h in ("Term", "Meaning", "Where it comes from")]))
+    gl_rows = [html.Tr([html.Td(t), html.Td(m, className="small text-wrap"),
+                        html.Td(w, className="small text-muted text-wrap")]) for t, m, w in ls.glossary]
+    parts += [html.H6("Terms", className="mt-3"),
+              dbc.Table([gl_head, html.Tbody(gl_rows)], size="sm", className="fin-table learn-glossary")]
+    return html.Div(parts, id="learn-lesson-body")
+
+
 def footer(con) -> html.Footer:
     fresh = queries.freshness(con)
     parts = [f"{t}: {n:,} rows, retrieved {r[:10]} ({a} days old)" for t, n, r, a in fresh]
@@ -1117,7 +1217,8 @@ def create_app(db: duckdb.DuckDBPyConnection, watchlists: wl.WatchlistStore | No
                       dbc.Tab(label="Library", tab_id="library"),
                       dbc.Tab(label="Ask", tab_id="ask"),
                       dbc.Tab(label="Memory", tab_id="memory"),
-                      dbc.Tab(label="Graph", tab_id="graph")],
+                      dbc.Tab(label="Graph", tab_id="graph"),
+                      dbc.Tab(label="Learn", tab_id="learn")],
                      id="main-tab", active_tab="screener", className="mb-3"),
             html.Div(id="screener-view", children=dbc.Row([
                 dbc.Col([html.H6("Filters (latest fiscal year)"), screener_filters()], lg=3),
@@ -1147,6 +1248,10 @@ def create_app(db: duckdb.DuckDBPyConnection, watchlists: wl.WatchlistStore | No
                          html.Div(id="graph-canvas", className="graph-canvas")], lg=6),
                 dbc.Col(html.Div(graph_details(None), id="graph-details"), lg=3),
             ])),
+            html.Div(id="learn-view", children=dbc.Row([
+                dbc.Col(learn_controls(companies), lg=3),
+                dbc.Col(html.Div(id="learn-content"), lg=9),
+            ])),
             dcc.Store(id="graph-data"),
             dcc.Store(id="graph-built"),
             dcc.Store(id="graph-selected"),
@@ -1167,6 +1272,8 @@ def create_app(db: duckdb.DuckDBPyConnection, watchlists: wl.WatchlistStore | No
                         html.Div(id="statement", className="mt-2"),
                         html.H6("Ratios (hover a name for its formula)", className="mt-3"),
                         html.Div(id="ratios"),
+                        html.Div(explain_result(None, EXPLAIN_HINT), id="explain-result",
+                                 className="mt-2"),
                     ], lg=5),
                     dbc.Col([
                         dcc.Dropdown(id="symbol", options=symbol_options, clearable=False,
@@ -1214,7 +1321,7 @@ def create_app(db: duckdb.DuckDBPyConnection, watchlists: wl.WatchlistStore | No
         ticker = parse_qs((search or "").lstrip("?")).get("ticker", [None])[0]
         return (ticker, "company") if ticker in known else (no_update, no_update)
 
-    views = ("screener", "company", "watchlist", "library", "ask", "memory", "graph")
+    views = ("screener", "company", "watchlist", "library", "ask", "memory", "graph", "learn")
 
     @app.callback(*[Output(f"{v}-view", "style") for v in views], Input("main-tab", "active_tab"))
     def _switch_view(tab):
@@ -1443,6 +1550,31 @@ def create_app(db: duckdb.DuckDBPyConnection, watchlists: wl.WatchlistStore | No
         con = db.cursor()
         years = queries.fiscal_years(con, ticker)
         return statement_table(queries.statement(con, ticker, tab, years), years)
+
+    @app.callback(Output("learn-content", "children"), Input("learn-lesson", "value"),
+                  Input("learn-ticker", "value"))
+    def _learn(key, ticker):
+        return learn_content(learn.lesson(db.cursor(), key, ticker))
+
+    @app.callback(Output("learn-explain-result", "children"), Input("learn-explain-go", "n_clicks"),
+                  State("learn-explain-key", "value"), State("learn-ticker", "value"),
+                  prevent_initial_call=True)
+    def _learn_explain(_, which, ticker):
+        kind, key = which.split(":", 1)
+        return explain_result(learn.explain(db.cursor(), assistant, kind, key, ticker))
+
+    @app.callback(Output("explain-result", "children"),
+                  Input({"type": "explain", "kind": ALL, "key": ALL}, "n_clicks"),
+                  Input("ticker", "value"), prevent_initial_call=True)
+    def _explain(clicks, ticker):
+        # Re-drawn tables bring new buttons with n_clicks 0; only a real click explains.
+        # A new company clears the panel.
+        if any(t["prop_id"] == "ticker.value" for t in ctx.triggered):
+            return explain_result(None, EXPLAIN_HINT)
+        trig = ctx.triggered_id
+        if not isinstance(trig, dict) or not any(t["value"] for t in ctx.triggered):
+            raise PreventUpdate
+        return explain_result(learn.explain(db.cursor(), assistant, trig["kind"], trig["key"], ticker))
 
     @app.callback(Output("chart", "figure"), Input("symbol", "value"),
                   Input("indicators", "value"), Input("theme-light", "value"))
