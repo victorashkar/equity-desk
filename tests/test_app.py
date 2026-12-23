@@ -178,3 +178,48 @@ def test_peers_card_lists_peers_with_reasons(wh):
     assert first.ticker in card and "cosine similarity" in card
     # Goldman Sachs reports too few of the ratios to be compared; the card says why
     assert "No peers" in str(peers_card(model, "GS"))
+
+
+def test_3d_view_is_in_the_dcf_card_and_follows_the_sliders(wh):
+    from equity_desk import surface as sf
+    from equity_desk import valuation as val
+    from equity_desk.app import dcf_surface
+    layout = create_app(wh).layout
+    assert _find(layout, "dcf-surface") is not None
+    assert [o["value"] for o in _find(layout, "dcf-surface-view").options] == list(sf.VIEWS)
+    inputs = val.company_inputs(wh, "AAPL")
+    fig, note = dcf_surface(inputs, {}, "rate_growth")
+    value, plane = fig.data[0], fig.data[1]
+    # The value surface is the sensitivity grid on a finer mesh: its centre is the
+    # base case, $146.31, and the plane sits at the $342.01 close.
+    grid = val.sensitivity(inputs.base, inputs.assumptions())
+    assert value.z[8][6] == grid.centre and round(grid.centre, 2) == 146.31
+    assert {z for row in plane.z for z in row} == {inputs.price}
+    assert fig.data[-1].name == "Current sliders" and fig.data[-1].z == (grid.centre,)
+    # No point reaches the price, so no orange line is drawn.
+    assert [d.name for d in fig.data] == ["DCF value per share", "Price plane", "Current sliders"]
+    assert "0 of its 221 points (0.0%)" in note
+    assert "needs terminal growth at 7.22%, outside the 1.00% to 4.00% shown" in note
+    # Moving the equity risk premium to 2% re-centres the surface on 7.02%; the
+    # price then needs terminal growth of 3.87%, inside the surface, and the line appears.
+    fig, note = dcf_surface(inputs, {"equity_risk_premium": 0.02}, "rate_growth")
+    assert "Value = price" in [d.name for d in fig.data]
+    assert "discount rate of 7.02% the price needs terminal growth at 3.87% (the slider" in note
+    assert "50 of its 221 points (22.6%)" in note
+    a = inputs.assumptions({"equity_risk_premium": 0.02})
+    g = sf.rate_growth(inputs.base, a, inputs.price).implied[8]
+    assert val.dcf(inputs.base, a, terminal_growth=g).per_share == pytest.approx(inputs.price)
+    fig, note = dcf_surface(inputs, {}, "growth_margin")
+    assert fig.layout.scene.xaxis.title.text == "Operating margin (%)"
+    assert "needs operating margin at 74.44%" in note
+
+
+def test_3d_view_explains_why_it_is_empty(wh):
+    from equity_desk import valuation as val
+    from equity_desk.app import dcf_surface
+    fig, note = dcf_surface(val.company_inputs(wh, "JNJ"), {}, "rate_growth")
+    assert fig.data == () and "once the DCF above can run" in note
+    fig, note = dcf_surface(val.company_inputs(wh, "AAPL"),
+                            {"equity_risk_premium": 0.02, "terminal_growth": 0.04}, "rate_growth")
+    # 10-year Treasury 5.02% + 2% = 7.02% is above 4%, so this one still runs.
+    assert fig.data != ()

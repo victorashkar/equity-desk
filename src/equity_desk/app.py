@@ -1,7 +1,8 @@
 """Dash app: the Screener tab (range filters over the latest fiscal year of every
 company), the Company view (statements, ratios, valuation snapshot, chart with
 indicators, the nearest peers by financial profile with the reason for each,
-and a DCF with assumption sliders, sensitivity grid and peer check),
+and a DCF with assumption sliders, sensitivity grid, peer check and a 3D value
+surface with the price drawn as a plane, surface.py),
 the Watchlist tab (named lists of stocks, ETFs and crypto with their changes and
 a sparkline), the Library tab (10-K and 10-Q filings with their dates and links,
 and a TF-IDF search over their passages), the Ask tab (the cited assistant,
@@ -39,6 +40,7 @@ from . import memory as mem
 from . import library as lib
 from . import peers as pr
 from . import search as srch
+from . import surface as sf
 from . import screener as scr
 from . import indicators as ind
 from . import valuation as val
@@ -260,6 +262,108 @@ def dcf_panel(inputs: val.Inputs, overrides: dict[str, float | None], con=None) 
         parts.append(html.H6("Peer multiples cross-check", className="mt-2"))
         parts.append(_peer_block(val.peer_check(con, inputs)))
     return html.Div(parts)
+
+
+SURFACE_VIEWS = [
+    {"label": "Discount rate x terminal growth", "value": "rate_growth"},
+    {"label": "Revenue growth x operating margin", "value": "growth_margin"},
+]
+# Sequential blue (light = low value, dark = high), a neutral grey price plane
+# and one contrasting orange for where the price cuts the surface.
+SURFACE_SCALE = [[0.0, "#cce3fd"], [0.5, "#338ced"], [1.0, "#0e3d7e"]]
+PLANE_COLOUR, IMPLIED_COLOUR = "#9e9e9e", "#eb6834"
+
+
+def _none_figure(dark: bool) -> go.Figure:
+    fig = go.Figure()
+    fig.update_layout(template="plotly_dark" if dark else "plotly_white", height=80,
+                      paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
+                      margin=dict(l=0, r=0, t=0, b=0), xaxis_visible=False, yaxis_visible=False)
+    return fig
+
+
+def surface_figure(s: sf.Surface, price_date: str | None = None, dark: bool = True) -> go.Figure:
+    """The value surface, the price plane, the line where they meet and the
+    current assumptions as a marker. Axes in percent, value in dollars."""
+    pct = lambda xs: [round(x * 100, 4) for x in xs]   # noqa: E731
+    x, y = pct(s.ys), pct(s.xs)
+    xl, yl = s.y_label, s.x_label
+    fig = go.Figure()
+    fig.add_trace(go.Surface(
+        x=x, y=y, z=s.values, colorscale=SURFACE_SCALE, name="DCF value per share",
+        colorbar=dict(title="Value per share ($)", thickness=12, len=0.7),
+        hovertemplate=f"{yl} %{{y:.2f}}%<br>{xl} %{{x:.2f}}%<br>Value $%{{z:,.2f}}<extra></extra>"))
+    if s.price is not None:
+        fig.add_trace(go.Surface(
+            x=x, y=y, z=[[s.price] * len(x) for _ in y], name="Price plane",
+            colorscale=[[0, PLANE_COLOUR], [1, PLANE_COLOUR]], showscale=False, opacity=0.35,
+            hovertemplate=f"Close ${s.price:,.2f}" + (f" on {price_date}" if price_date else "")
+                          + "<extra></extra>"))
+        lo, hi = min(s.ys), max(s.ys)
+        pts = [(yi, xi) for xi, yi in zip(s.xs, s.implied) if yi is not None and lo <= yi <= hi]
+        if pts:
+            fig.add_trace(go.Scatter3d(
+                x=[p[0] * 100 for p in pts], y=[p[1] * 100 for p in pts], z=[s.price] * len(pts),
+                mode="lines", line=dict(color=IMPLIED_COLOUR, width=6),
+                name="Value = price",
+                hovertemplate=f"{yl} %{{y:.2f}}%<br>{xl} %{{x:.2f}}%<br>Value = price<extra></extra>"))
+    fig.add_trace(go.Scatter3d(
+        x=[s.base_y * 100], y=[s.base_x * 100], z=[s.base_value], mode="markers",
+        marker=dict(size=6, color=IMPLIED_COLOUR if dark else "#000000", symbol="diamond"),
+        name="Current sliders",
+        hovertemplate=f"Current sliders<br>{yl} %{{y:.2f}}%<br>{xl} %{{x:.2f}}%<br>"
+                      "Value $%{z:,.2f}<extra></extra>"))
+    fig.update_layout(
+        template="plotly_dark" if dark else "plotly_white", height=520,
+        margin=dict(l=0, r=0, t=10, b=0), paper_bgcolor="rgba(0,0,0,0)",
+        legend=dict(orientation="h", y=1.02, x=0),
+        scene=dict(xaxis_title=f"{xl} (%)", yaxis_title=f"{yl} (%)",
+                   zaxis_title="Value per share ($)", camera=dict(eye=dict(x=1.6, y=-1.6, z=0.9))))
+    return fig
+
+
+def _dollars(x: float) -> str:
+    return f"-${-x:,.2f}" if x < 0 else f"${x:,.2f}"
+
+
+def surface_note(s: sf.Surface, price_date: str | None) -> str:
+    """One paragraph under the 3D view: where the price lies against the surface."""
+    cells = s.cells()
+    if s.price is None:
+        return (f"No stored price, so no price plane. The surface runs from "
+                f"{_dollars(min(cells))} to {_dollars(max(cells))} a share.")
+    share = s.share_above_price
+    i = min(range(len(s.xs)), key=lambda k: abs(s.xs[k] - s.base_x))
+    need = s.implied[i]
+    lo, hi = min(s.ys), max(s.ys)
+    parts = [f"Close {_per_share(s.price)} on {price_date}. The surface runs from "
+             f"{_dollars(min(cells))} to {_dollars(max(cells))} a share; "
+             f"{sum(v >= s.price for v in cells)} of its {len(cells)} points "
+             f"({_pct(share)}) are worth at least the price."]
+    if need is None:
+        parts.append(f"At the current {s.x_label.lower()} of {_pct(s.base_x, 2)} no "
+                     f"{s.y_label.lower()} gives the price.")
+    else:
+        where = "" if lo <= need <= hi else \
+            f", outside the {_pct(lo, 2)} to {_pct(hi, 2)} shown"
+        parts.append(f"At the current {s.x_label.lower()} of {_pct(s.base_x, 2)} the price "
+                     f"needs {s.y_label.lower()} at {_pct(need, 2)}{where} (the slider says "
+                     f"{_pct(s.base_y, 2)}).")
+    parts.append("The orange line, where shown, is every pair at which the DCF equals the price; "
+                 "the other four assumptions stay at the sliders.")
+    return " ".join(parts)
+
+
+def dcf_surface(inputs: val.Inputs, overrides: dict[str, float | None], view: str,
+                dark: bool = True) -> tuple[go.Figure, str]:
+    """The 3D view for the current sliders, or an empty figure and the reason."""
+    a = inputs.assumptions(overrides)
+    if inputs.base is None or a is None:
+        return _none_figure(dark), "The 3D view appears once the DCF above can run."
+    if a.discount_rate <= a.terminal_growth:
+        return _none_figure(dark), "Not computed: the discount rate must be above terminal growth."
+    s = sf.build(view, inputs.base, a, inputs.price)
+    return surface_figure(s, inputs.price_date, dark), surface_note(s, inputs.price_date)
 
 
 INDICATOR_OPTIONS = [
@@ -1084,10 +1188,16 @@ def create_app(db: duckdb.DuckDBPyConnection, watchlists: wl.WatchlistStore | No
                     dbc.CardHeader(["DCF valuation ", html.Span(
                         "(five years of free cash flow plus a terminal value; hover an "
                         "assumption for its meaning)", className="small text-muted")]),
-                    dbc.CardBody(dbc.Row([
+                    dbc.CardBody([dbc.Row([
                         dbc.Col(dcf_sliders(), lg=4),
                         dbc.Col(html.Div(id="dcf-result"), lg=8),
-                    ])),
+                    ]), dbc.Row(dbc.Col([
+                        html.H6("3D view: value per share against the price", className="mt-3"),
+                        dbc.RadioItems(id="dcf-surface-view", options=SURFACE_VIEWS,
+                                       value="rate_growth", inline=True, className="small"),
+                        dcc.Graph(id="dcf-surface", config={"displaylogo": False}),
+                        html.P(id="dcf-surface-note", className="small"),
+                    ]))]),
                 ], className="mt-3"),
             ]),
             footer(con),
@@ -1318,6 +1428,14 @@ def create_app(db: duckdb.DuckDBPyConnection, watchlists: wl.WatchlistStore | No
         con = db.cursor()
         overrides = {s.key: (None if v is None else v / 100) for s, v in zip(val.SPECS, values)}
         return dcf_panel(val.company_inputs(con, ticker), overrides, con)
+
+    @app.callback(Output("dcf-surface", "figure"), Output("dcf-surface-note", "children"),
+                  Input("ticker", "value"), Input({"type": "dcf", "key": ALL}, "value"),
+                  Input("dcf-surface-view", "value"), Input("theme-light", "value"))
+    def _dcf_surface(ticker, values, view, light):
+        overrides = {s.key: (None if v is None else v / 100) for s, v in zip(val.SPECS, values)}
+        return dcf_surface(val.company_inputs(db.cursor(), ticker), overrides, view,
+                           dark=theme_name(light) == "dark")
 
     @app.callback(Output("statement", "children"), Input("ticker", "value"),
                   Input("statement-tab", "active_tab"))
