@@ -21,6 +21,10 @@ notes, saved answers and saved analyses, and for a price setup or a
 company-year valuation it finds the most similar past cases in the stored
 history and shows what happened next: the 3, 6 and 12-month returns, their
 average, win rate and sample size, with a warning when the sample is small.
+A Graph tab draws that memory in 2D or 3D with a vendored copy of the
+3d-force-graph library (no CDN), coloured by industry, P/E band or note
+topic. A "grow" playback adds the nodes in the order they entered the memory,
+and a short guided tour points out what the graph shows.
 
 Research and education only. Not investment advice.
 
@@ -30,6 +34,11 @@ The same list in the light theme is in [docs/watchlist-light.png](docs/watchlist
 the Company view for Apple in both themes is in
 [docs/company-view-dark.png](docs/company-view-dark.png) and
 [docs/company-view-light.png](docs/company-view-light.png).
+
+![Graph tab, grow playback: the 100 companies, their SIC industries and major groups and 2,964 filings appear in the order they entered the memory (2017-01-26 to 2026-12-18), coloured by SIC division](docs/graph-grow.gif)
+
+The finished graph is in [docs/graph-3d.png](docs/graph-3d.png) (3D) and
+[docs/graph-2d.png](docs/graph-2d.png) (2D).
 
 ## Problem
 
@@ -177,6 +186,26 @@ tag, ratio formula, and the screen that shows it.
     value, each edge with a reason. Historical analysis only: nothing places
     an order or connects to a broker.
 
+13. **See it as a graph** (`graph_view.py`, `assets/graph_view.js`, Graph tab): the
+    memory graph is exported as JSON (`python -m equity_desk.graph_view
+    --out graph.json`): every node with the date it appears, its place in
+    the playback order and its group under three colourings, every link with
+    its reason, a legend per colouring and the tour. Industry colours follow
+    the SIC division (one fixed colour per division); the valuation band is
+    the company's P/E from the valuation snapshot (below 20, 20 to 30, 30 to
+    40, 40 or more), "no stored price" when there is none; a note's or saved
+    answer's topic is the one whose keywords occur most often in its text
+    (valuation, growth, profitability, balance sheet, risk). Filings, ratio
+    values and saved items appear on their own dates; a company appears with
+    its first filing or ratio value, an industry with its first company, a
+    major group with its first industry. The browser draws the JSON with
+    3d-force-graph 1.81.7, which bundles three.js; the file is kept in
+    `src/equity_desk/assets/vendor/` with its licence record and loaded only
+    when the tab opens. 2D uses the same renderer with the layout held to a
+    plane and rotation off. Clicking a node lists its links with their
+    reasons (peers first) and links a company, filing or ratio to the
+    Company view and a filing to EDGAR.
+
 ## Architecture
 
 ```mermaid
@@ -198,7 +227,7 @@ flowchart LR
     PR --> DB
     DB --> SQL[dbt models: stg_* views,<br/>fundamentals_wide, ratios,<br/>valuation_snapshot, freshness<br/>+ schema tests]
     SQL --> DB
-    DB --> APP[Dash app<br/>Screener, Company view,<br/>chart indicators, DCF card,<br/>Watchlist, Library, Ask, Memory,<br/>theme switch]
+    DB --> APP[Dash app<br/>Screener, Company view,<br/>chart indicators, DCF card,<br/>Watchlist, Library, Ask, Memory,<br/>Graph, theme switch]
     WL[(data/watchlists.sqlite<br/>named lists)] <--> APP
     DB --> VAL[valuation<br/>DCF, sensitivity grid,<br/>peer multiples]
     VAL --> APP
@@ -227,6 +256,9 @@ flowchart LR
     MEM <--> MDB[(data/memory.sqlite<br/>notes, answers, analyses)]
     MEM --> APP
     MEM --> BENCH
+    MEM --> GV[graph_view<br/>JSON export: playback order,<br/>colour groups, tour]
+    GV --> APP
+    VEN[assets/vendor<br/>3d-force-graph + three.js,<br/>served locally] -.-> APP
     DB --> BENCH[bench<br/>reconciliation, coverage,<br/>retrieval, latency]
     EXT --> EVAL[evaluation<br/>facts, ratios, identities,<br/>DCF inputs vs raw files;<br/>500 questions]
     DB --> EVAL
@@ -257,7 +289,9 @@ flowchart LR
 | `peers.py` | Standardised ratio vectors, cosine-similarity nearest peers with contributing ratios, the company / SIC industry / peer graph with a reason on every edge, the SIC agreement measure |
 | `cases.py` | Price-setup and company-year valuation cases, forward 3, 6 and 12-month returns, the z-score vector index with no look-ahead, outcome statistics with the base rate and the small-sample warning, latency and walk-forward measurement |
 | `memory.py` | Notes, saved answers and saved analyses in SQLite, checked links, and the research memory graph of companies, filings, metrics and the user's items with a reason on every edge |
-| `app.py` | Dash Screener tab, Company view with nearest peers, Watchlist tab, Library tab, Ask tab (with saving to the memory) and Memory tab, price chart with indicator panels and toggles, DCF card with sliders, dark/light theme switch |
+| `graph_view.py` | JSON export of the memory graph for the Graph tab: playback order, industry / P/E band / note-topic groups and legends, the guided tour, the node panel's links |
+| `assets/graph_view.js` | Draws the export with the vendored 3d-force-graph build in 2D or 3D, the grow playback, tour camera moves, node clicks |
+| `app.py` | Dash Screener tab, Company view with nearest peers, Watchlist tab, Library tab, Ask tab (with saving to the memory), Memory tab and Graph tab, price chart with indicator panels and toggles, DCF card with sliders, dark/light theme switch |
 | `refresh.py` | Fetch then build in one command, with an offline dry run |
 | `bench.py` | Measurement program |
 | `evaluation.py` | Evaluation suite: checks every stored fact, ratio, accounting identity and DCF input against the raw files, generates and scores the 500 assistant questions, and fails CI when a frozen score drops |
@@ -720,6 +754,47 @@ and `tests/test_app_memory.py` check the links of notes, saved answers and
 analyses, that a refused answer cannot be saved, that the graph is the same
 on every build, and the tab's latency line, table and warnings.
 
+### Graph view
+
+Measured on the committed warehouse, on an arm64 Mac (macOS) with Python
+3.11 and Google Chrome (headless, software WebGL) for the browser part.
+
+| Measure | Result |
+|---|---|
+| Graph tab default (ratio values off) | 3,157 nodes (34 SIC major groups, 59 SIC industries, 100 companies, 2,964 filings), 3,433 links; JSON 1.5 MB |
+| With the ratio values | 13,165 nodes, 23,449 links (the whole memory graph); JSON 8.1 MB |
+| Building the graph, then the export | median 60 ms and 55 ms (5 runs each) |
+| Playback dates | 2017-01-26 to 2026-12-18 |
+| Valuation bands | 5 companies have a stored price: P/E 20 to 30 (Microsoft 25.6, J&J 23.1), 30 to 40 (Apple 38.1, Coca-Cola 30.5), 40 or more (Walmart 44.6); 95 read "no stored price" |
+| Library request on page load | none; 1.68 MB from the app's own `/assets/vendor/` when the Graph tab opens |
+
+The guided tour on this data, as printed by `python scripts/capture_graph_gif.py`
+(which opens the tab in headless Chrome, checks every script comes from the
+app, presses Grow, steps through the tour, clicks Verizon's node and follows
+its link into the Company view):
+
+1. 3,157 nodes and 3,433 links: 34 SIC major groups, 59 SIC industries, 100
+   companies, 2,964 filings.
+2. SIC major group 73 (division I, Services) holds 18 of the 100 companies,
+   the most of any major group.
+3. Verizon (VZ) has 14 peer links, the most of any company: 14 companies
+   list it among their five nearest by financial profile.
+4. HCA Healthcare and Marriott are the most similar pair (cosine 0.98) whose
+   SIC codes share no major group; 264 of 310 peer links cross major groups.
+5. 7 companies have no peer links (BAC, GS, IBKR, JPM, MS, WELL, WFC): their
+   filings give too few of the 15 ratios to compare.
+
+With saved notes, answers or analyses a sixth step points to the latest one.
+`tests/test_graph_view.py` works the playback order, colour groups, legend
+counts and tour out by hand on an 11-node toy graph (including a company
+that must not take its peer's earlier date), tests the P/E band edges and the
+topic keywords, checks the export from the warehouse against the memory
+graph's own counts, the five priced companies' bands and the tour against the
+peer lists, and checks the vendored file's SHA-256 against its licence record.
+`tests/test_app_graph.py` checks the tab's layout, that the page loads no
+script from outside the app and not the library until the tab opens, the tour
+buttons, the legend and the node panel's link to the Company view.
+
 ### Watchlist
 
 The list in the screenshot, as printed by `python scripts/capture_screenshots.py`
@@ -765,7 +840,7 @@ Requires Python 3.11 or newer.
 python -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"
 
-pytest                                   # 317 tests, offline, no Ollama needed (2 run dbt and need the dbt extra)
+pytest                                   # 354 tests, offline, no Ollama needed (2 run dbt and need the dbt extra)
 python -m equity_desk.refresh --offline  # build data/equity_desk.duckdb from the extract
 python -m equity_desk.app                # open http://127.0.0.1:8050 (Screener tab first)
 python -m equity_desk.search "supply chain concentration" --ticker AAPL
@@ -774,6 +849,7 @@ python -m equity_desk.bench              # writes results/benchmark.json
 python -m equity_desk.backtest           # the valuation backtest alone, every case printed
 python -m equity_desk.peers              # peer similarity against the SIC baseline, alone
 python -m equity_desk.cases              # similar-case index: sizes, search latency, current cases, walk-forward
+python -m equity_desk.graph_view --out graph.json   # the Graph tab's JSON (--with-metrics for ratio values)
 python -m equity_desk.assistant "What was Apple's revenue in fiscal 2024?"
 python -m equity_desk.assistant --evaluate   # the 40 hand-written questions, no model
 python -m equity_desk.evaluation --check     # 37,943 checks and 500 questions; fails if a score drops
@@ -783,6 +859,7 @@ python -m equity_desk.evaluation --generate  # rebuild data/eval_questions.json 
 # Screenshots of both themes (needs Google Chrome; uses a temporary watchlist file)
 pip install -e ".[shots]"
 python scripts/capture_screenshots.py
+python scripts/capture_graph_gif.py      # docs/graph-grow.gif and the 3D/2D stills (also needs ffmpeg)
 
 # dbt: models plus schema tests on the warehouse file (exits non-zero on a failed test)
 pip install -e ".[dbt]"
@@ -818,6 +895,16 @@ turns the model off. The model sees only the retrieved, numbered figures and
 passages, with the rules to cite each sentence and copy numbers exactly; its
 answer goes through the same source check, and if it fails the extractive
 answer is shown with the reason. Out-of-scope questions never reach the model.
+
+### Third-party code
+
+The Graph tab uses [3d-force-graph](https://github.com/vasturiano/3d-force-graph)
+1.81.7 by Vasco Asturiano (MIT licence), a single file that bundles three.js
+(MIT) and its other dependencies (MIT, ISC, BSD-3-Clause, and DOMPurify under
+MPL-2.0 or Apache-2.0). It is committed unmodified as
+`src/equity_desk/assets/vendor/3d-force-graph.min.js`; the version, source,
+SHA-256 and every bundled package's licence text are in
+[src/equity_desk/assets/vendor/LICENSES.txt](src/equity_desk/assets/vendor/LICENSES.txt).
 
 How each number is built is explained without code in
 [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md). Planned work is in
@@ -885,6 +972,14 @@ How each number is built is explained without code in
   SQLite file, with no accounts; a saved answer keeps the text shown, not a
   later rerun. The walk-forward check found no edge (above), and the tab is
   for reading history, not for decisions.
+- The Graph tab's valuation colouring has a P/E for only the five priced
+  companies, so 95 companies and their filings read "no stored price". Note
+  topics come from a short keyword list, so a note can land in the wrong
+  topic or in "other"; the GIF was recorded on an empty memory, so it shows
+  no notes. Ratio values are off by default because they triple the graph;
+  with them on, the layout takes longer to settle. The 2D view is the 3D
+  renderer held to a plane, and the layout differs from run to run, so two
+  views of the same data do not put nodes in the same place.
 - Annual (10-K) figures only; quarterly data is not loaded.
 - Companies split debt differently. Short-term debt is total current debt when
   tagged; otherwise current long-term debt plus short-term borrowings, or
