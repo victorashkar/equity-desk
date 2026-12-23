@@ -86,6 +86,21 @@ def test_freshness_ages_every_table_against_the_refresh_limits(wh):
     assert freshness(wh, date(2026, 12, 22))["stale"] == []
 
 
+def test_committed_benchmark_records_its_command_and_machine():
+    import json
+
+    for name, command in (("benchmark.json", "python -m equity_desk.bench"),
+                          ("benchmark_local.json", "python -m equity_desk.bench --local")):
+        r = json.loads((config.ROOT / "results" / name).read_text())
+        run = r["run"]
+        assert run["command"] == command
+        assert run["machine"]["cores"] >= 1 and run["machine"]["os"]
+        assert run["versions"]["python"].startswith("3.11")
+        # Measured on committed code and data, so the commit names what ran.
+        assert run["commit"] and run["uncommitted_code_or_data"] is False
+        assert "freshness" in r
+
+
 def test_committed_benchmark_matches_this_codes_counts(wh):
     import json
 

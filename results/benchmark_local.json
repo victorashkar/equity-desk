@@ -1,0 +1,207 @@
+{
+  "run": {
+    "command": "python -m equity_desk.bench --local",
+    "started_at": "2026-12-22T22:52:08-08:00",
+    "machine": {
+      "os": "macOS 26.5.1",
+      "arch": "arm64",
+      "cpu": "Apple M3 Ultra",
+      "cores": 28,
+      "memory_gb": 96.0
+    },
+    "versions": {
+      "python": "3.11.16",
+      "duckdb": "2.0.1",
+      "numpy": "2.4.6",
+      "pandas": "3.1.2",
+      "scikit-learn": "1.9.1",
+      "networkx": "3.6.1"
+    },
+    "commit": "5aaf97eca339",
+    "uncommitted_code_or_data": false
+  },
+  "warehouse": "data/equity_desk.duckdb",
+  "passages": 97203,
+  "library": {
+    "companies": 100,
+    "documents": 200,
+    "passages": 97203,
+    "vocabulary": 1522872,
+    "load_s": 0.227,
+    "index_build_s": 10.005,
+    "retrieval": {
+      "queries": 22,
+      "k": 5,
+      "unfiltered": {
+        "hit_at_1": 0.4090909090909091,
+        "hit_at_5": 0.7272727272727273,
+        "mrr_at_10": 0.5405844155844156,
+        "ranks": {
+          "aapl-suppliers": 1,
+          "aapl-china-sales": 2,
+          "aapl-segments": 3,
+          "aapl-buyback": null,
+          "aapl-memory": 1,
+          "aapl-epic": 1,
+          "aapl-controls": null,
+          "aapl-q-iphone": 3,
+          "msft-azure": 1,
+          "msft-openai": 4,
+          "msft-ciso": null,
+          "msft-q-cloud": 1,
+          "jnj-talc": 1,
+          "jnj-employees": 2,
+          "jnj-q-segments": 3,
+          "ko-bottlers": 7,
+          "ko-irs": null,
+          "ko-q-unit-case": 1,
+          "wmt-walmartplus": 1,
+          "wmt-flipkart": 1,
+          "wmt-opioid": null,
+          "wmt-q-comps": 2
+        }
+      },
+      "company_filter": {
+        "hit_at_1": 0.5,
+        "hit_at_5": 0.9090909090909091,
+        "mrr_at_10": 0.6845238095238095,
+        "ranks": {
+          "aapl-suppliers": 1,
+          "aapl-china-sales": 2,
+          "aapl-segments": 1,
+          "aapl-buyback": 2,
+          "aapl-memory": 1,
+          "aapl-epic": 1,
+          "aapl-controls": 2,
+          "aapl-q-iphone": 2,
+          "msft-azure": 1,
+          "msft-openai": 4,
+          "msft-ciso": 1,
+          "msft-q-cloud": 1,
+          "jnj-talc": 1,
+          "jnj-employees": 2,
+          "jnj-q-segments": 3,
+          "ko-bottlers": 7,
+          "ko-irs": null,
+          "ko-q-unit-case": 1,
+          "wmt-walmartplus": 1,
+          "wmt-flipkart": 1,
+          "wmt-opioid": 3,
+          "wmt-q-comps": 2
+        }
+      }
+    },
+    "latency": {
+      "searches": 440,
+      "median_ms": 20.7,
+      "p95_ms": 25.58,
+      "max_ms": 27.9
+    }
+  },
+  "assistant": {
+    "mode": "extractive",
+    "questions": 40,
+    "by_label": {
+      "figure": {
+        "n": 12,
+        "correct": 12
+      },
+      "not_found": {
+        "n": 8,
+        "correct": 8
+      },
+      "passage": {
+        "n": 10,
+        "correct": 5
+      },
+      "refuse": {
+        "n": 10,
+        "correct": 10
+      }
+    },
+    "answered": 21,
+    "answers_passing_source_check": 21,
+    "false_refusals": 1,
+    "wrong": [
+      "p-msft-employees",
+      "p-ko-employees",
+      "p-jnj-intra-cellular",
+      "p-ko-refranchise",
+      "p-msft-copilot"
+    ],
+    "latency_ms": {
+      "median": 1.41,
+      "p95": 25.16,
+      "max": 27.95
+    },
+    "setup_s": 10.197
+  },
+  "explanations": {
+    "companies": 100,
+    "lines_and_ratios": 38,
+    "explanations": 3800,
+    "passing_source_check": 3800,
+    "citing_the_figure": 3333,
+    "citing_the_printed_passage": 1428,
+    "failures": [],
+    "median_ms": 3.66,
+    "seconds": 13.5
+  },
+  "freshness": {
+    "as_of": "2026-12-22",
+    "tables": [
+      {
+        "table": "raw.companies",
+        "rows": 100,
+        "retrieved_at": "2026-12-22T11:19:27Z",
+        "age_days": 0,
+        "max_age_days": 8,
+        "stale": false
+      },
+      {
+        "table": "raw.filing_passages",
+        "rows": 97203,
+        "retrieved_at": "2026-12-22T18:24:52Z",
+        "age_days": 0,
+        "max_age_days": 8,
+        "stale": false
+      },
+      {
+        "table": "raw.prices",
+        "rows": 10776,
+        "retrieved_at": "2026-12-22T10:12:20Z",
+        "age_days": 0,
+        "max_age_days": 4,
+        "stale": false
+      },
+      {
+        "table": "raw.treasury_yields",
+        "rows": 25419,
+        "retrieved_at": "2026-12-22T16:10:15Z",
+        "age_days": 0,
+        "max_age_days": 4,
+        "stale": false
+      },
+      {
+        "table": "raw.xbrl_facts",
+        "rows": 58094,
+        "retrieved_at": "2026-12-22T11:19:27Z",
+        "age_days": 0,
+        "max_age_days": 8,
+        "stale": false
+      }
+    ],
+    "latest_close": {
+      "AAPL": "2026-12-21",
+      "BTCUSDT": "2026-12-21",
+      "ETHUSDT": "2026-12-21",
+      "JNJ": "2026-12-21",
+      "KO": "2026-12-21",
+      "MSFT": "2026-12-21",
+      "QQQ": "2026-12-21",
+      "SPY": "2026-12-21",
+      "WMT": "2026-12-21"
+    },
+    "stale": []
+  }
+}

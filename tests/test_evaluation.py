@@ -255,6 +255,10 @@ def test_gate_flags_a_drop_and_a_smaller_suite():
 def test_frozen_scores_are_produced_by_this_code(wh):
     r = E.run(wh)
     frozen = json.loads(E.SCORES_FILE.read_text())
+    # The frozen file also records the command and machine of the --freeze run.
+    run = frozen.pop("run")
+    assert run["command"] == "python -m equity_desk.evaluation --freeze"
+    assert run["machine"]["cores"] >= 1 and run["commit"]
     assert json.loads(json.dumps(E.frozen_view(r), default=str)) == frozen
     assert E.gate(r, frozen) == []
     assert r["questions"]["mode"] == "extractive"
