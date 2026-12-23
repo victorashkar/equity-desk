@@ -93,12 +93,13 @@ def test_no_similar_past_cases_or_win_rates(wh):
 
 def test_readme_stays_short_and_points_to_the_long_explanation():
     """The README is a summary: what is stored, the pictures, the measured
-    results, how to run it and its limits. The long walk-through of every
+    results, how to run it and its limits, after a short statement of the
+    problem it addresses. The long walk-through of every
     module lives in docs/HOW_IT_WORKS.md."""
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
-    assert len(readme.splitlines()) <= 520
+    assert len(readme.splitlines()) <= 540
     assert "[docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md)" in readme.split("\n## ")[0]
     headings = re.findall(r"^## (.+)$", readme, re.M)
-    assert headings == ["What is stored for how many companies", "Screenshots", "How it works",
+    assert headings == ["Problem", "What is stored for how many companies", "Screenshots", "How it works",
                         "Architecture", "Results", "How to run", "Limitations",
                         "What I learned", "Next steps"]
