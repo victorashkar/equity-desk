@@ -7,8 +7,10 @@ a sparkline), the Library tab (10-K and 10-Q filings with their dates and links,
 and a TF-IDF search over their passages), the Ask tab (the cited assistant,
 assistant.py, whose answers can be saved to the memory), the Memory tab (similar
 past cases with what happened next, cases.py, and the notes and analyses kept
-in the research memory, memory.py) and a dark/light theme switch the browser
-remembers.
+in the research memory, memory.py), the Graph tab (the whole memory as an
+interactive 2D/3D graph with colour themes, a 'grow' playback and a guided
+tour, graph_view.py and assets/graph_view.js) and a dark/light theme switch the
+browser remembers.
 
 Run:  python -m equity_desk.app   then open http://127.0.0.1:8050
 """
@@ -32,6 +34,7 @@ from dash.exceptions import PreventUpdate
 from . import assistant as asst
 from . import cases as cs
 from . import config, queries
+from . import graph_view as gv
 from . import memory as mem
 from . import library as lib
 from . import peers as pr
@@ -855,6 +858,103 @@ def memory_action(store: mem.MemoryStore, indexes: cs.Indexes, trigger: str | No
     return ""
 
 
+# ---------------------------------------------------------------- Graph tab
+
+GRAPH_MODES = [{"label": "3D", "value": "3d"}, {"label": "2D", "value": "2d"}]
+
+
+def graph_controls() -> html.Div:
+    return html.Div([
+        html.H6("Research memory graph"),
+        dbc.RadioItems(id="graph-mode", options=GRAPH_MODES, value="3d", inline=True,
+                       className="small"),
+        html.Div("Colour by", className="small text-muted mt-2"),
+        dbc.RadioItems(id="graph-theme", value="industry", className="small",
+                       options=[{"label": gv.THEME_LABELS[t], "value": t} for t in gv.THEMES]),
+        html.Div("Show", className="small text-muted mt-2"),
+        dbc.Checklist(id="graph-kinds", value=list(gv.DEFAULT_KINDS), className="small",
+                      options=[{"label": gv.KIND_LABELS[k], "value": k} for k in gv.KINDS]),
+        html.Div([
+            dbc.Button("Grow", id="graph-grow", size="sm", color="primary", className="me-2",
+                       title="Add the nodes in the order they entered the memory"),
+            dbc.Button("Tour", id="graph-tour-next", size="sm", color="secondary", outline=True,
+                       className="me-2"),
+            dbc.Button("Back", id="graph-tour-prev", size="sm", color="secondary", outline=True),
+        ], className="mt-3"),
+        html.Div(id="graph-tour", className="small mt-2"),
+        html.Div(id="graph-legend", className="small mt-3"),
+        html.P("Ratio values (about 10,000 nodes) are off by default; with them on, the 3D "
+               "view needs a few seconds to settle. Drag to rotate (3D), scroll to zoom, click "
+               "a node to list its links and their reasons.", className="small text-muted mt-2"),
+    ])
+
+
+def graph_legend(data: dict | None, theme: str, light: bool | None) -> html.Div:
+    """The groups of the chosen colouring with their node counts; a colour
+    always comes with its label, so no group is told apart by colour alone."""
+    if not data:
+        return html.Div()
+    mode = "light" if light else "dark"
+    rows = [html.Li([html.Span(className="graph-swatch me-2", style={"background": e[mode]}),
+                     html.Span(e["label"]),
+                     html.Span(f" {e['count']:,}", className="text-muted")])
+            for e in data["legends"][theme] if e["count"]]
+    return html.Div([html.Div(gv.THEME_LABELS[theme], className="fw-semibold"),
+                     html.Ul(rows, className="list-unstyled mb-0", id="graph-legend-list")])
+
+
+def graph_tour_step(steps: list[dict], current: int | None, trigger: str | None) -> int | None:
+    """Next or previous tour step; the first press of Tour starts at step 0."""
+    if not steps:
+        return None
+    if current is None:
+        return 0 if trigger == "graph-tour-next" else None
+    if trigger == "graph-tour-next":
+        return min(current + 1, len(steps) - 1)
+    if trigger == "graph-tour-prev":
+        return max(current - 1, 0)
+    return current
+
+
+def graph_tour_panel(steps: list[dict], i: int | None) -> html.Div:
+    if i is None or not steps:
+        return html.Div(f"Tour: {len(steps)} findings read off the graph. Press Tour to start.",
+                        className="text-muted")
+    s = steps[i]
+    return dbc.Alert([html.Div(f"{i + 1} of {len(steps)}: {s['title']}", className="fw-semibold"),
+                      html.Div(s["text"])], color="info", className="py-2 px-2 mb-0")
+
+
+def graph_details(d: dict | None) -> html.Div:
+    """The clicked node: what it is, where to go next, and its links with their reasons."""
+    if d is None:
+        return html.Div("Click a node to see what it is and why it is linked.",
+                        className="small text-muted")
+    a = d["attrs"]
+    go_to = []
+    if a.get("kind") == "company":
+        go_to.append(dcc.Link("Open in the Company view", href=f"/?ticker={a['ticker']}"))
+    elif a.get("kind") in ("filing", "metric") and a.get("ticker"):
+        go_to.append(dcc.Link(f"Open {a['ticker']} in the Company view", href=f"/?ticker={a['ticker']}"))
+    if a.get("url"):
+        go_to += [" | ", html.A("Filing on EDGAR", href=a["url"], target="_blank", rel="noopener")]
+    facts = [f"kind {a.get('kind')}"]
+    if a.get("entered"):
+        facts.append(f"entered {str(a['entered'])[:19]}")
+    if a.get("kind") == "metric" and a.get("value") is not None:
+        facts.append(f"value {a['value']:.4g} ({a.get('formula')})")
+    rows = [html.Li([html.Span(l["kind"], className="badge bg-secondary me-2"),
+                     html.Span(l["name"], className="fw-semibold me-1"),
+                     html.Span(l["reason"], className="text-muted")]) for l in d["links"]]
+    more = [html.Div(f"... and {d['more']:,} more links", className="text-muted")] if d["more"] else []
+    return html.Div([html.H6(a.get("name", d["id"]), className="mb-1"),
+                     html.Div(" | ".join(facts), className="small text-muted"),
+                     html.Div(go_to, className="small mb-2"),
+                     html.Div(f"{d['total']:,} links", className="small"),
+                     html.Ul(rows, className="small ps-0 list-unstyled graph-links")] + more,
+                    id="graph-node")
+
+
 def footer(con) -> html.Footer:
     fresh = queries.freshness(con)
     parts = [f"{t}: {n:,} rows, retrieved {r[:10]} ({a} days old)" for t, n, r, a in fresh]
@@ -872,7 +972,10 @@ def create_app(db: duckdb.DuckDBPyConnection, watchlists: wl.WatchlistStore | No
     local Ollama model when one is running (llm="auto"), else none."""
     con = db.cursor()
     app = Dash(__name__, external_stylesheets=[dbc.themes.BOOTSTRAP],
-               assets_folder=str(Path(__file__).parent / "assets"), title="equity-desk")
+               assets_folder=str(Path(__file__).parent / "assets"), title="equity-desk",
+               # The vendored graph library is served from assets/vendor but only
+               # loaded when the Graph tab opens (assets/graph_view.js).
+               assets_path_ignore=["^vendor$"])
     # Start in the default theme before the switch's remembered value is read,
     # so a dark-theme user does not see a white flash on load.
     app.index_string = app.index_string.replace(
@@ -909,7 +1012,8 @@ def create_app(db: duckdb.DuckDBPyConnection, watchlists: wl.WatchlistStore | No
                       dbc.Tab(label="Watchlist", tab_id="watchlist"),
                       dbc.Tab(label="Library", tab_id="library"),
                       dbc.Tab(label="Ask", tab_id="ask"),
-                      dbc.Tab(label="Memory", tab_id="memory")],
+                      dbc.Tab(label="Memory", tab_id="memory"),
+                      dbc.Tab(label="Graph", tab_id="graph")],
                      id="main-tab", active_tab="screener", className="mb-3"),
             html.Div(id="screener-view", children=dbc.Row([
                 dbc.Col([html.H6("Filters (latest fiscal year)"), screener_filters()], lg=3),
@@ -933,6 +1037,17 @@ def create_app(db: duckdb.DuckDBPyConnection, watchlists: wl.WatchlistStore | No
                          html.Div(id="mem-items", className="mt-4")], lg=4),
                 dbc.Col(html.Div(id="mem-result"), lg=8),
             ])),
+            html.Div(id="graph-view", children=dbc.Row([
+                dbc.Col(graph_controls(), lg=3),
+                dbc.Col([html.Div(id="graph-clock", className="small text-muted mb-1"),
+                         html.Div(id="graph-canvas", className="graph-canvas")], lg=6),
+                dbc.Col(html.Div(graph_details(None), id="graph-details"), lg=3),
+            ])),
+            dcc.Store(id="graph-data"),
+            dcc.Store(id="graph-built"),
+            dcc.Store(id="graph-selected"),
+            dcc.Store(id="graph-tour-step"),
+            html.Div(id="graph-drawn", style={"display": "none"}),
             html.Div(id="company-view", children=[
                 dbc.Row([
                     dbc.Col(dcc.Dropdown(
@@ -989,7 +1104,7 @@ def create_app(db: duckdb.DuckDBPyConnection, watchlists: wl.WatchlistStore | No
         ticker = parse_qs((search or "").lstrip("?")).get("ticker", [None])[0]
         return (ticker, "company") if ticker in known else (no_update, no_update)
 
-    views = ("screener", "company", "watchlist", "library", "ask", "memory")
+    views = ("screener", "company", "watchlist", "library", "ask", "memory", "graph")
 
     @app.callback(*[Output(f"{v}-view", "style") for v in views], Input("main-tab", "active_tab"))
     def _switch_view(tab):
@@ -1093,6 +1208,74 @@ def create_app(db: duckdb.DuckDBPyConnection, watchlists: wl.WatchlistStore | No
     def _memory_items(_, symbol):
         about = f"company:{symbol}" if symbol in known else None
         return memory_items(memory_store, about)
+
+    # The memory graph is rebuilt when the tab opens after the memory changed.
+    # The last build and export stay on the server for the legend, tour and node
+    # panel; the browser gets the export once (graph-data) and the server
+    # callbacks only see the small graph-built key, so the JSON is not sent back.
+    graph_cache: dict = {}
+
+    def memory_graph(version):
+        if graph_cache.get("version") != version or "g" not in graph_cache:
+            graph_cache.update(version=version, g=mem.build_graph(db.cursor(), memory_store,
+                                                                  peer_model))
+        return graph_cache["g"]
+
+    def graph_export(version, kinds):
+        key = {"version": version, "kinds": sorted(kinds or [])}
+        if graph_cache.get("key") != key:
+            graph_cache.update(key=key, export=gv.export(memory_graph(version),
+                                                         gv.valuation_pe(db.cursor()),
+                                                         memory_store, key["kinds"]))
+        return key, graph_cache["export"]
+
+    @app.callback(Output("graph-data", "data"), Output("graph-built", "data"),
+                  Input("main-tab", "active_tab"), Input("graph-kinds", "value"),
+                  Input("mem-version", "data"), State("graph-built", "data"))
+    def _graph_data(tab, kinds, version, built):
+        if tab != "graph":
+            raise PreventUpdate        # built on the first visit, not on page load
+        key, data = graph_export(version, kinds)
+        if key == built:
+            raise PreventUpdate        # nothing changed since the browser got it
+        return data, key
+
+    clientside_callback(
+        "function(d, mode, theme, light, tab) { return window.dash_clientside.graph.draw(d, mode, theme, light, tab); }",
+        Output("graph-drawn", "children"), Input("graph-data", "data"), Input("graph-mode", "value"),
+        Input("graph-theme", "value"), Input("theme-light", "value"), Input("main-tab", "active_tab"))
+    clientside_callback(
+        "function(n) { return window.dash_clientside.graph.grow(n); }",
+        Output("graph-grow", "id"), Input("graph-grow", "n_clicks"), prevent_initial_call=True)
+    clientside_callback(
+        "function(step) { return window.dash_clientside.graph.focus(step); }",
+        Output("graph-tour-next", "id"), Input("graph-tour-step", "data"), prevent_initial_call=True)
+
+    @app.callback(Output("graph-legend", "children"), Input("graph-built", "data"),
+                  Input("graph-theme", "value"), Input("theme-light", "value"))
+    def _graph_legend(built, theme, light):
+        if not built:
+            raise PreventUpdate
+        _, data = graph_export(built["version"], built["kinds"])
+        return graph_legend(data, theme or "industry", light)
+
+    @app.callback(Output("graph-tour", "children"), Output("graph-tour-step", "data"),
+                  Input("graph-tour-next", "n_clicks"), Input("graph-tour-prev", "n_clicks"),
+                  Input("graph-built", "data"), State("graph-tour-step", "data"))
+    def _graph_tour(_, __, built, step):
+        if not built:
+            raise PreventUpdate
+        steps = graph_export(built["version"], built["kinds"])[1]["tour"]
+        if ctx.triggered_id == "graph-built":
+            return graph_tour_panel(steps, None), None
+        i = graph_tour_step(steps, (step or {}).get("i"), ctx.triggered_id)
+        out = None if i is None else {"i": i, "node": steps[i]["node"]}
+        return graph_tour_panel(steps, i), out
+
+    @app.callback(Output("graph-details", "children"), Input("graph-selected", "data"),
+                  State("mem-version", "data"))
+    def _graph_details(node, version):
+        return graph_details(gv.node_details(memory_graph(version), node) if node else None)
 
     @app.callback(Output("scr-table", "data"), Output("scr-count", "children"),
                   Input({"type": "scr-min", "metric": ALL}, "value"),

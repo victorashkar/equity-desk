@@ -27,3 +27,8 @@
 /* Library tab: keep the line breaks of a passage (table rows, headings). */
 .passage-text { white-space: pre-line; }
 .library-filings { max-height: 28rem; overflow-y: auto; }
+/* Graph tab: the canvas the vendored force-graph draws into. */
+.graph-canvas { height: 640px; border: 1px solid var(--bs-border-color); border-radius: 4px; overflow: hidden; }
+.graph-swatch { display: inline-block; width: 0.8rem; height: 0.8rem; border-radius: 50%; vertical-align: middle; }
+.graph-links { max-height: 30rem; overflow-y: auto; }
+.graph-links li { margin-bottom: 0.35rem; }
