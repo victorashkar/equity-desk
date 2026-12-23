@@ -87,3 +87,18 @@ def test_no_similar_past_cases_or_win_rates(wh):
         text = py.read_text(encoding="utf-8").lower()
         for phrase in ("win rate", "win_rate", "similar past case", "what happened next"):
             assert phrase not in text, (py.name, phrase)
+    readme = (ROOT / "README.md").read_text(encoding="utf-8").lower()
+    assert "win rate" not in readme and "memory tab" not in readme
+
+
+def test_readme_stays_short_and_points_to_the_long_explanation():
+    """The README is a summary: what is stored, the pictures, the measured
+    results, how to run it and its limits. The long walk-through of every
+    module lives in docs/HOW_IT_WORKS.md."""
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    assert len(readme.splitlines()) <= 520
+    assert "[docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md)" in readme.split("\n## ")[0]
+    headings = re.findall(r"^## (.+)$", readme, re.M)
+    assert headings == ["What is stored for how many companies", "Screenshots", "How it works",
+                        "Architecture", "Results", "How to run", "Limitations",
+                        "What I learned", "Next steps"]

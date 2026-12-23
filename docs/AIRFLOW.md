@@ -123,7 +123,7 @@ the full filing library of 97,203 passages in `data/library`):
 - `airflow dags test` offline for 2026-12-22: both DAGs succeeded. The market
   DAG took 5.2 s; the fundamentals DAG took 17.0 s and 41.4 s in two runs,
   most of it the TF-IDF index over the 97,203 passages. Run again for the
-  README's Results (Apple M3 Ultra, commit `5aaf97e`): 5.8 s and 17.9 s. The freshness report
+  results run (Apple M3 Ultra, commit `5aaf97e`): 5.8 s and 17.9 s. The freshness report
   listed 100 companies, 58,094 XBRL facts, 10,776 price rows, 25,419
   Treasury yields and 97,203 passages, all 0 days old.
 - `airflow standalone` with `EQUITY_DESK_OFFLINE=1`: the API server reported

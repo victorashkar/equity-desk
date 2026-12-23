@@ -80,7 +80,7 @@ def test_fixture_only_warehouse_has_the_same_filings(wh):
 
 
 def test_readme_names_the_committed_sources_of_the_counts():
-    shots = README[README.index("## Screenshots"):README.index("## Problem")]
+    shots = README[README.index("## Screenshots"):README.index("## How it works")]
     assert "data/library" in shots
     assert "97,203 passages" in shots
     assert "not committed" not in shots

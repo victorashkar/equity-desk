@@ -602,8 +602,8 @@ year-5 cash flow ($188,197m) x (1 + g) / (9.02% - g). Solving for g:
 5.08% is above the grid's 3.5%, so this case is outside the grid. Even the
 grid's most generous cell (8.02% and 3.5%) gives only $213.83.
 
-**What came out** (from `python -m equity_desk.bench`; all 20 cases are listed in
-the README):
+**What came out** (from `python -m equity_desk.bench`; `python -m equity_desk.backtest`
+prints all 20 cases):
 
 | Filed in | Cases | 10-year yield | Median gap, either way | Implied growth inside the grid |
 |---|---|---|---|---|
