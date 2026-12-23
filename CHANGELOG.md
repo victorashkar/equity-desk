@@ -1,7 +1,10 @@
 # Changelog
 
 All notable changes to this project are listed here. The format follows
-Keep a Changelog.
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the version
+numbers follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+Each entry under Unreleased is one merged pull request; they move under a
+version heading when that version is released.
 
 ## [Unreleased]
 
@@ -24,3 +27,22 @@ Keep a Changelog.
 - Add two Apache Airflow DAGs that refresh the data on a schedule: `equity_desk_fundamentals` (Sundays 06:00 UTC: SEC facts, submissions and new 10-K and 10-Q text, then validate, load, compute, re-index the passages and report freshness) and `equity_desk_market` (daily 23:00 UTC: prices and Treasury yields, the same steps without the index). Each task calls the same function as `python -m equity_desk.refresh`, which gains `--scope fundamentals|market` and now validates the extract (missing or unreadable files, repeated dates, closes at or below zero, high below low) before loading and ends with a freshness report against each table's allowed age (4 days for prices and yields, 8 for fundamentals). Overlapping runs wait on a file lock instead of failing. CI runs the DAG import test and offline dry runs of both DAGs in a separate job with Airflow 3.4.1 installed from its constraints file; docs/AIRFLOW.md explains running Airflow standalone locally. ([#38])
 - Add a Screenshots section to the README with headless Chrome captures of the Company, Screener, Watchlist, Library, Ask, Graph and Learn views in the dark and the light theme (`python scripts/capture_views.py`, written to docs/screenshots/), a fresh recording of the graph's grow playback, and an architecture diagram that names every module, grouped into sources, schedule, ingest, storage, modelling, analytics, app and measurement; a test fails if a module is missing from the diagram or a referenced picture is missing. ([#39])
 - Re-run every measurement on the committed extract and the full filing library and refresh the README Results: each results file (`results/benchmark.json`, `results/eval_scores.json` and the new `results/benchmark_local.json` from `python -m equity_desk.bench --local`) now records the command, the machine, the package versions and the commit it ran on, the benchmark reports the age of every source table on the run date, and a table at the top of Results names the command behind each number. No count or score changed; only timings moved. ([#40])
+- Add a CI status badge for the `ci.yml` workflow to the README, "What I learned" (XBRL tag drift, figures revised by later filings, missing data) and "Next steps" sections, and a 0.1.0 section in this changelog for the foundation. `python -m equity_desk.xbrl_normalise` now prints the tag-drift and revision counts the README quotes: 41 of 100 companies file revenue under more than one tag, and 1,551 of 19,869 reported figures differ between the first and the latest filing. ([#41])
+
+## [0.1.0] - 2026-12-22
+
+The foundation, built before the pull requests above, on five hand-checked companies (Apple, Microsoft, Coca-Cola, Johnson & Johnson and Walmart).
+
+- Design document, package layout, configuration and the first research universe.
+- A rate-limited, caching HTTP client that records each source URL and retrieval date, and a fetch script for SEC EDGAR company facts and submissions, US Treasury yields, Yahoo daily prices and Binance daily candles, with a committed extract retrieved on 2026-12-22.
+- XBRL normalisation to one value per concept and fiscal year: a 25-concept dictionary with tags in priority order, full-year periods only, the latest filing wins and earlier values are kept in a history table, and a missing concept stays missing.
+- Daily price loading for stocks, ETFs and crypto with gap, jump and split checks.
+- A DuckDB warehouse (raw, staging and mart schemas) with ratio, valuation snapshot and freshness marts in SQL, and hand-checked ratio tests worked from the 10-Ks.
+- A Dash Company view with sourced statements, ratios with their formulas, a valuation snapshot, a candlestick chart, recent filings and a data-age footer.
+- `python -m equity_desk.refresh` with an offline dry run on the committed extract.
+- A benchmark: SQL ratios reconciled with an independent Python recomputation, concept coverage and latency.
+- GitHub Actions CI running the tests, the offline refresh and the benchmark on every push and pull request.
+- README, HOW_IT_WORKS for a non-programmer, and the roadmap.
+
+[Unreleased]: https://github.com/victorashkar/equity-desk/compare/4006e28...HEAD
+[0.1.0]: https://github.com/victorashkar/equity-desk/tree/4006e28

@@ -217,3 +217,75 @@ def derivation_check(company_facts: dict, ticker: str) -> list[dict]:
                         "reported": rep.value, "reported_tag": rep.tag,
                         "derived": got.value, "formula": got.tag})
     return out
+
+
+def tag_and_revision_summary(normalised: list[Normalised]) -> dict:
+    """Measure two things the normaliser has to cope with, over reported facts only
+    (derived figures have no tag of their own and no filing history):
+
+    - tag drift: a company reports one concept under more than one tag across its
+      fiscal years (Apple's revenue moved from Revenues to
+      RevenueFromContractWithCustomerExcludingAssessedTax);
+    - revisions: the value used for a concept and year (from the latest filing)
+      differs from the value first filed for that year under the same tag, because
+      a later 10-K restated, reclassified or re-scaled it (a stock split restates
+      every earlier share count).
+
+    Returns counts and every revision with both values and both accession numbers."""
+    pairs = drifting = 0
+    revenue_switchers: list[str] = []
+    checked = 0
+    revisions: list[dict] = []
+    for n in normalised:
+        tags: dict[str, set[str]] = {}
+        for f in n.chosen:
+            if not f.derived:
+                tags.setdefault(f.concept, set()).add(f.tag)
+        pairs += len(tags)
+        drifting += sum(1 for t in tags.values() if len(t) > 1)
+        if len(tags.get("revenue", ())) > 1:
+            revenue_switchers.append(n.ticker)
+        first: dict[tuple[str, int, str], Fact] = {}
+        for f in n.history:
+            key = (f.concept, f.fiscal_year, f.tag)
+            if key not in first or (f.filed, f.accession) < (first[key].filed, first[key].accession):
+                first[key] = f
+        for f in n.chosen:
+            orig = first.get((f.concept, f.fiscal_year, f.tag))
+            if f.derived or orig is None:
+                continue   # derived, or taken from a derivation input with no history of its own
+            checked += 1
+            if orig.value != f.value:
+                revisions.append({"ticker": n.ticker, "concept": f.concept, "fiscal_year": f.fiscal_year,
+                                  "tag": f.tag, "first_value": orig.value, "first_accession": orig.accession,
+                                  "latest_value": f.value, "latest_accession": f.accession})
+    return {
+        "companies": len(normalised),
+        "company_concepts": pairs,
+        "company_concepts_with_tag_drift": drifting,
+        "revenue_tag_switchers": sorted(revenue_switchers),
+        "concept_years_checked": checked,
+        "concept_years_revised": len(revisions),
+        "companies_with_revisions": len({r["ticker"] for r in revisions}),
+        "revised_by_under_5pct": sum(1 for r in revisions if r["first_value"]
+                                     and abs(r["latest_value"] / r["first_value"] - 1) < 0.05),
+        "revisions": revisions,
+    }
+
+
+def summarise_extract(sec_dir) -> dict:
+    """tag_and_revision_summary over every companyfacts file in the extract."""
+    import json
+    from pathlib import Path
+    paths = sorted(Path(sec_dir).glob("companyfacts_*.json"))
+    return tag_and_revision_summary(
+        [normalise(json.loads(p.read_text()), p.stem.removeprefix("companyfacts_")) for p in paths])
+
+
+if __name__ == "__main__":   # python -m equity_desk.xbrl_normalise [sec_dir]
+    import json
+    import sys
+    from pathlib import Path
+    sec = sys.argv[1] if len(sys.argv) > 1 else Path(__file__).resolve().parents[2] / "data" / "extract" / "sec"
+    s = summarise_extract(sec)
+    print(json.dumps({k: v for k, v in s.items() if k != "revisions"}, indent=2))

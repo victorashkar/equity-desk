@@ -159,13 +159,13 @@ step adds trading, broker connections or investment advice.
 10. (done) **Build the evaluation suite: about 500 test questions and about 10,000 automated financial checks**  
    What: a generated-and-reviewed question set (about 500, each with the expected figure, source and answerable/unanswerable label, built from templates over the real extract plus hand-written ones) and about 10,000 automated checks (every ratio, statement identity such as assets = liabilities + equity where tagged, and valuation input against the raw facts). Scores (faithfulness, refusal accuracy, check pass rate) are frozen in results/ and CI fails if they drop. Why: reliability must be measured. Done when: the suite runs offline in CI in the extractive mode, the frozen scores are produced by this code, and README reports them with the command.
 
-11. **Add peer similarity and the company knowledge graph**  
+11. (done) **Add peer similarity and the company knowledge graph**  
    What: standardised ratio vectors per company, cosine-similarity nearest peers, and a NetworkX graph of company, SIC industry and peer edges, each edge with its reason (shared SIC, similarity score, top contributing ratios). Why: peer discovery and the graph view need a sound similarity measure. Done when: the benchmark reports the share of top-5 peers sharing the 2-digit SIC code against a random baseline on the real universe, and tests check edge reasons and determinism.
 
 12. (done) **Build the research memory with fast similar-case retrieval and outcome statistics**  
    What: every company, filing, metric, note, assistant answer and saved analysis becomes a linked node in the research memory. For the current case (a company-year valuation or a price setup), retrieve the most similar past cases with a vector index, then show what happened next (forward 3, 6 and 12-month returns from stored prices), the average outcome, win rate and sample size, with a plain warning when the sample is small ('read it as a lead, not a result'). Historical analysis only; no trading or broker connection. Why: requested 'AI research memory' feature. Done when: retrieval latency is measured and shown (target well under a second), outcome statistics are checked by hand on a small fixture, and the small-sample warning is tested.
 
-13. **Add the interactive 2D/3D knowledge-graph view with growth playback and a guided tour**  
+13. (done) **Add the interactive 2D/3D knowledge-graph view with growth playback and a guided tour**  
    What: a Graph tab using a vendored three.js-based force-graph build (no CDN) with 2D/3D toggle, clusters coloured by theme (industry, valuation band, note topic), click-through to nodes, a 'grow' playback that adds nodes in the order they entered the memory, and a short guided tour of the findings. Why: requested visual research memory. Done when: the graph JSON export is tested, the vendored library licence is recorded, and a GIF of the playback is committed under docs/.
 
 14. (done) **Add interactive 3D financial modeling of the valuation**  
@@ -180,13 +180,13 @@ step adds trading, broker connections or investment advice.
 17. (done) **Schedule the pipeline with an Apache Airflow DAG**  
    What: a DAG with fetch, validate, load, compute and index tasks (weekly fundamentals, daily prices) calling the same functions as the refresh command, and a data-freshness report task. Why: the design specifies an Airflow-scheduled ELT job. Done when: a DAG import test and a dry run on the cached extract with no network pass in CI (Airflow installed in a separate CI job or with constraints), and docs explain running Airflow standalone locally.
 
-18. **Capture screenshots and a GIF of every view and update the architecture diagram**  
+18. (done) **Capture screenshots and a GIF of every view and update the architecture diagram**  
    What: headless-browser captures of the Company, Screener, Watchlist, Library, Ask, Graph and Learn views in dark and light mode, a GIF of the graph growth playback, and an updated mermaid architecture diagram covering every module. Why: the README must show the real running project. Done when: images are committed under docs/ from real runs and referenced in the README.
 
-19. **Re-run all measurements on the real data and refresh the README results**  
+19. (done) **Re-run all measurements on the real data and refresh the README results**  
    What: run the benchmark and evaluation suite on the full extract, record the machine and command, and update the Results section (reconciliation, coverage, valuation backtest, assistant faithfulness and refusals, peer retrieval quality, memory retrieval latency, freshness). Why: every number must come from this code. Done when: results/*.json are regenerated and committed, and each README number points to the command that produced it.
 
-20. **Add the CI badge, CHANGELOG.md, 'What I learned' and 'Next steps'**  
+20. (done) **Add the CI badge, CHANGELOG.md, 'What I learned' and 'Next steps'**  
    What: a GitHub Actions status badge in the README, a CHANGELOG.md in Keep a Changelog style with an Unreleased heading and versioned sections for the work so far, and README sections 'What I learned' (specific lessons: XBRL tag drift, restatements, missing-data handling) and 'Next steps'. Why: readers need the project's status and history at a glance. Done when: the badge points to the ci.yml workflow, the changelog lists each merged feature, and the sections are written in plain English.
 
 21. **Release v1.0.0**  

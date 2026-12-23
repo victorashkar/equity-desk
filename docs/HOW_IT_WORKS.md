@@ -85,6 +85,17 @@ applies five plain rules:
    debt is less reliable (53 of 85), because companies group their borrowings
    in different ways.
 
+**How often rules 3 and 4 matter.** `python -m equity_desk.xbrl_normalise`
+counts both on the committed extract. Tag changes are common: 41 of the 100
+companies filed revenue under more than one tag over the years. Changed
+figures are common too: for 1,551 of 19,869 company-concept-years (7.8%) the
+latest 10-K shows a different number from the one first filed. 1,103 of them move by
+less than 5%. Some are large and have a plain reason: after
+Amazon's 20-for-1 split in 2022, its FY2021 diluted share count went from
+515m to 10,296m, because every earlier share count is restated for a split.
+That is why the latest filing wins: all years of a series are then on the
+same basis.
+
 If no acceptable tag exists and no derivation applies, the concept is
 **missing** for that year. It shows
 as "not available". It is never guessed, averaged or set to zero. Example:

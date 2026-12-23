@@ -1,5 +1,7 @@
 # equity-desk
 
+[![CI](https://github.com/victorashkar/equity-desk/actions/workflows/ci.yml/badge.svg)](https://github.com/victorashkar/equity-desk/actions/workflows/ci.yml)
+
 A local equity research terminal built on public data: SEC EDGAR XBRL facts,
 public daily prices for stocks, ETFs and crypto, and US Treasury yields. Every
 figure it shows keeps its XBRL tag, accession number, source URL and retrieval
@@ -1134,7 +1136,7 @@ Requires Python 3.11 or newer.
 python -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"
 
-pytest                                   # 445 tests, offline, no Ollama needed (2 run dbt and need the dbt extra;
+pytest                                   # 469 tests, offline, no Ollama needed (2 run dbt and need the dbt extra;
                                          # tests/test_dag.py runs only where Airflow is installed)
 python -m equity_desk.refresh --offline  # build data/equity_desk.duckdb from the extract
 python -m equity_desk.app                # open http://127.0.0.1:8050 (Screener tab first)
@@ -1220,6 +1222,7 @@ SHA-256 and every bundled package's licence text are in
 How each number is built is explained without code in
 [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md). Planned work is in
 [docs/ROADMAP.md](docs/ROADMAP.md) and the design in [docs/DESIGN.md](docs/DESIGN.md).
+What changed in each pull request is in [CHANGELOG.md](CHANGELOG.md).
 
 ## Limitations
 
@@ -1369,3 +1372,83 @@ How each number is built is explained without code in
   extended in 2027.
 - Fiscal year labels follow the calendar year in which the year ends (Walmart's
   year to 31 January 2025 is FY2025, as Walmart names it).
+
+## What I learned
+
+The counts below come from `python -m equity_desk.xbrl_normalise` (tag drift
+and revisions over the committed extract) and `results/benchmark.json`
+(coverage). `tests/test_tag_drift_revisions.py` recomputes them and fails if
+this section quotes a different number.
+
+**The same line item moves between XBRL tags.** Apple's revenue is filed under three tags in successive
+10-Ks: `SalesRevenueNet` in the FY2016 and FY2017 reports, `Revenues` in the
+FY2018 report, and `RevenueFromContractWithCustomerExcludingAssessedTax` from
+FY2019, when the new revenue standard (ASC 606) took effect. Across the
+universe, 41 of 100 companies report revenue under more than one tag over
+the years, and 225 of 2,096 company-concept pairs change tag at least once.
+A pipeline that reads one fixed tag would show revenue stopping in 2018 for
+these companies. That is why the concept dictionary lists several tags per
+concept in priority order and the app shows the tag it used next to every
+figure. Some lines have no common tag at all: Goldman Sachs, Morgan Stanley
+and Wells Fargo tag net revenue as `RevenuesNetOfInterestExpense`, which is
+not in the dictionary yet, so their revenue reads "not available".
+
+**A figure for a past year is not fixed once it is filed.** Each 10-K repeats
+the previous years as comparative columns, and those repeats do not always
+match what was first filed. 1,551 of 19,869 (7.8%) reported figures (one
+per company, concept and year) differ between the first filing and the
+latest one under the same tag, in 92 of the 100 companies. 1,103 of these move by
+less than 5%, but some change the meaning of a ratio:
+
+- Stock splits restate every earlier share count and EPS. Amazon's FY2021
+  diluted share count was first filed as 515m and later as 10,296m (the
+  20-for-1 split of 2022); Broadcom's FY2023 count went from 427m to 4,272m
+  (10-for-1 in 2024). Mixing first-filed and latest figures would put a
+  split inside a per-share series.
+- Errors get corrected. Tesla's FY2016 10-K
+  (accession 0001564590-17-003118) tagged current debt as $1,114,652, the
+  number from a table in thousands without its scale; the next 10-K repeats
+  it as $1,114,652,000.
+
+So the latest filing wins and every earlier value is kept with its accession
+number. The valuation backtest is the exception: it has to use what was
+public on the filing date, so it drops every fact filed after that day
+before applying the same rules.
+
+**Missing data has to stay missing.** On the latest fiscal year the 25
+concepts are 83.2% covered (80.3% from reported tags alone; 71 derived values
+fill part of the gap by stated rules such as total liabilities = total
+liabilities and equity - equity), and only 4 of the 100 companies report all
+25. Finance, insurance and real estate is the thinnest division (67.7% against
+92.3% for manufacturing) because a bank's statements have no cost of revenue
+or gross profit to tag. Filling a gap with zero would
+look like a real figure: a zero cost of revenue gives a 100% gross margin,
+and a zero debt makes debt to equity look excellent. Every missing figure is
+therefore shown as "not available", sorts last in the screener and fails a
+filter only when the user asks, and the DCF card leaves an assumption empty
+with the reason instead of guessing; that is why the default DCF is complete
+for 50 of the 100 companies. A derived figure is labelled as derived and
+shows its formula. The same habit applies to checks: the 44 accounting
+identities that fail in the evaluation suite are listed with both sides
+rather than dropped, because they show where a filer's tagging leaves a line
+out.
+
+## Next steps
+
+These follow from the limitations above, in the order I would do them:
+
+1. Release v1.0.0: move the Unreleased entries in CHANGELOG.md under a
+   1.0.0 heading, check every README number against `results/`, and tag the
+   commit once CI is green (step 21 of the roadmap).
+2. Add `RevenuesNetOfInterestExpense` and other bank income lines to the
+   concept dictionary so the three banks without revenue get margins, and
+   measure coverage again.
+3. Store daily prices for all 100 companies, not only the five hand-checked
+   ones, so P/E, EV/EBIT and FCF yield exist across the screener and the
+   valuation backtest has more than 20 cases from four companies.
+4. Load quarterly (10-Q) figures, with the same full-period and
+   latest-filing rules, for trailing twelve-month ratios.
+5. Time a scheduled Airflow run with real downloads, and make the Treasury
+   years list follow the calendar instead of stopping at 2026.
+6. Show the revision history in the Company view, so a reader can see when
+   a figure was restated and by which filing.
