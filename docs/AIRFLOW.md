@@ -150,3 +150,10 @@ task order, schedules and retries, and offline runs of both) and
 `airflow dags test`. There is no `data/library` in CI, so those runs use the
 3,708 committed passages of the five fixture companies. The main test job
 does not install Airflow and skips `tests/test_dag.py`.
+
+`tests/test_dag.py` sets `AIRFLOW__CORE__DAGS_FOLDER` to this repo's `dags/`
+before importing Airflow. Airflow's in-process test run writes the DAG to the
+metadata database by parsing that folder; left at its default
+(`$AIRFLOW_HOME/dags`), a freshly migrated database never receives the DAG
+and the offline runs fail with "the dag is not serialized". Run
+`airflow db migrate` once before the tests.

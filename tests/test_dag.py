@@ -5,17 +5,26 @@ Runs only where Apache Airflow is installed (the airflow job in CI, or a local
 needs an initialised Airflow metadata database (`airflow db migrate`).
 """
 
+import os
 import socket
 from datetime import datetime, timezone
 from pathlib import Path
 
 import pytest
 
+DAGS_DIR = Path(__file__).resolve().parents[1] / "dags"
+
+# `dag.test()` writes the DAG to the metadata database by parsing Airflow's
+# configured DAGs folder, not the bag below. Unless that folder is this repo's
+# dags/ (the default is $AIRFLOW_HOME/dags), a fresh database never gets the
+# DAG and the run fails with "the dag is not serialized". Airflow reads its
+# configuration on first import, so set it before that.
+os.environ["AIRFLOW__CORE__DAGS_FOLDER"] = str(DAGS_DIR)
+os.environ.setdefault("AIRFLOW__CORE__LOAD_EXAMPLES", "False")
+
 pytest.importorskip("airflow")
 
 from airflow.dag_processing.dagbag import DagBag  # noqa: E402
-
-DAGS_DIR = Path(__file__).resolve().parents[1] / "dags"
 
 
 @pytest.fixture(scope="module")
