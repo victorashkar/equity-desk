@@ -295,7 +295,7 @@ def surface_figure(s: sf.Surface, price_date: str | None = None, dark: bool = Tr
         hovertemplate=f"{yl} %{{y:.2f}}%<br>{xl} %{{x:.2f}}%<br>Value $%{{z:,.2f}}<extra></extra>"))
     if s.price is not None:
         fig.add_trace(go.Surface(
-            x=x, y=y, z=[[s.price] * len(x) for _ in y], name="Price plane",
+            x=x, y=y, z=[[s.price] * len(x) for _ in y], name="Price plane", showlegend=True,
             colorscale=[[0, PLANE_COLOUR], [1, PLANE_COLOUR]], showscale=False, opacity=0.35,
             hovertemplate=f"Close ${s.price:,.2f}" + (f" on {price_date}" if price_date else "")
                           + "<extra></extra>"))
