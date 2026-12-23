@@ -457,7 +457,8 @@ def lesson_roe_roic(con, ticker: str) -> Lesson:
     ex.checks.append(Check("ROIC in mart.ratios", roic, app_ratio(con, ticker, y, "roic")))
     de = (ltd.value + std.value) / e1.value
     ex.steps.append(Step("Debt to equity", "(long-term debt + short-term debt) / equity",
-                         f"({_m(ltd)} + {_m(std)}) / {_m(e1)} = {show(de, 'x')}", de, "x"))
+                         f"({_m(ltd)} + {_m(std)}) / {_m(e1)} = {show(de, 'x')}", de, "x",
+                         [ltd.cite, std.cite, e1.cite]))
     ex.checks.append(Check("Debt to equity in mart.ratios", de, app_ratio(con, ticker, y, "debt_to_equity")))
     if roe > roic:
         ex.notes.append(f"ROE ({show(roe, 'pct')}) is above ROIC ({show(roic, 'pct')}): equity is "

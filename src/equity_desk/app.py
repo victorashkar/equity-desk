@@ -1134,12 +1134,13 @@ def learn_content(ls: learn.Lesson) -> html.Div:
         head = html.Thead(html.Tr([html.Th(h) for h in ("Step", "Formula", "With the numbers",
                                                          "Result", "Source")]))
         rows = [html.Tr([html.Td(st.label), html.Td(st.formula, className="small"),
-                         html.Td(st.working, className="small text-wrap"),
+                         html.Td(st.working, className="small learn-working"),
                          html.Td(st.shown, className="text-end fw-semibold"),
                          html.Td("; ".join(st.sources) or "computed above",
-                                 className="small text-muted text-wrap")]) for st in ex.steps]
-        parts.append(dbc.Table([head, html.Tbody(rows)], size="sm", hover=True,
-                               className="fin-table learn-steps", id="learn-steps"))
+                                 className="small text-muted learn-source")]) for st in ex.steps]
+        parts.append(html.Div(dbc.Table([head, html.Tbody(rows)], size="sm", hover=True,
+                                        className="fin-table learn-steps", id="learn-steps"),
+                              className="table-responsive"))
         ok = sum(c.ok for c in ex.checks)
         parts.append(html.Div([
             dbc.Badge(f"{ok} of {len(ex.checks)} checks match the app", color="success" if ok == len(ex.checks)
