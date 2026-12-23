@@ -15,7 +15,7 @@ version heading when that version is released.
 - Remove the Community tab (local accounts, sessions, discussion threads, the waitlist and invite codes) and `python -m equity_desk.community`: the project traces figures to their filings for one person on one machine and has no users to sign in. An existing `data/community.sqlite` is no longer read and stays ignored by git; docs/ROADMAP.md records the design change. ([#53])
 - Remove the Graph tab (the research memory drawn in 2D or 3D, the grow playback and the guided tour), `python -m equity_desk.graph_view`, and the vendored 3d-force-graph build (1.68 MB of JavaScript with three.js), so the app ships no JavaScript of its own. A figure's tag and accession number, each peer link's reason and each saved note's links are still shown in the Company and Memory tabs, and the memory graph is still built and benchmarked.
 - Remove the Memory tab: the similar past cases with their 3, 6 and 12-month returns, average, win rate and base rate, the notes and saved analyses, and the Ask tab's "Save answer to memory" button (`cases.py`, `memory.py`, `python -m equity_desk.cases`). A win rate from 8 to 10 company-years reads as investment guidance whatever the warning says, and the project's own walk-forward check found no edge in it. An existing `data/memory.sqlite` is no longer read and stays ignored by git. The README is cut from 1,364 to 511 lines: what the app does, what is stored, the screenshots, the measured results and the limitations, with the full walk-through left to docs/HOW_IT_WORKS.md. ([#54])
-- Add a Problem section to the README, before what is stored: the research workflow the tool replaces and three reasons raw SEC XBRL is hard to read (41 of 100 companies change revenue tags, 1,551 of 19,869 figures are revised after first filing, 83.2% coverage of 25 core concepts), each count checked by a test against the committed extract and benchmark.
+- Add a Problem section to the README, before what is stored: the research workflow the tool replaces and three reasons raw SEC XBRL is hard to read (41 of 100 companies change revenue tags, 1,551 of 19,869 figures are revised after first filing, 83.2% coverage of 25 core concepts), each count checked by a test against the committed extract and benchmark. ([#57])
 
 ## [1.0.0] - 2026-12-23
 
@@ -91,3 +91,4 @@ The foundation, built before the pull requests above, on five hand-checked compa
 [#52]: https://github.com/victorashkar/equity-desk/pull/52
 [#53]: https://github.com/victorashkar/equity-desk/pull/53
 [#54]: https://github.com/victorashkar/equity-desk/pull/54
+[#57]: https://github.com/victorashkar/equity-desk/pull/57
