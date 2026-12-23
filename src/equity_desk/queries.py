@@ -113,6 +113,46 @@ def symbols(con) -> list[tuple[str, str]]:
                        "ORDER BY asset_class DESC, symbol").fetchall()
 
 
+@dataclass(frozen=True)
+class Coverage:
+    """What is stored for how many companies: every company has XBRL
+    fundamentals, but prices and filing text exist only for some."""
+    companies: int                      # companies with fundamentals
+    priced: tuple[str, ...]             # companies with stored daily prices
+    other_symbols: tuple[tuple[str, str], ...]   # (symbol, asset class) priced, not a company
+    with_text: int                      # companies whose filing text is loaded
+    text_filings: int
+    passages: int
+
+    @property
+    def symbols(self) -> int:
+        return len(self.priced) + len(self.other_symbols)
+
+    def price_sentence(self) -> str:
+        others = ", ".join(f"{s} ({c})" for s, c in self.other_symbols)
+        return (f"Daily prices are stored for {len(self.priced)} of the {self.companies} companies "
+                f"({', '.join(self.priced)})" + (f" and for {others}" if others else "") + ".")
+
+
+def coverage(con) -> Coverage:
+    priced = con.execute("SELECT DISTINCT c.ticker FROM raw.companies c JOIN raw.prices p "
+                         "ON p.symbol = c.ticker ORDER BY 1").fetchall()
+    others = con.execute("SELECT DISTINCT symbol, asset_class FROM raw.prices WHERE symbol NOT IN "
+                         "(SELECT ticker FROM raw.companies) ORDER BY asset_class DESC, symbol").fetchall()
+    text = con.execute("SELECT count(DISTINCT ticker), count(*), coalesce(sum(passages), 0) "
+                       "FROM raw.filing_documents").fetchone()
+    return Coverage(
+        companies=con.execute("SELECT count(*) FROM raw.companies").fetchone()[0],
+        priced=tuple(r[0] for r in priced), other_symbols=tuple((s, c) for s, c in others),
+        with_text=text[0], text_filings=text[1], passages=int(text[2]))
+
+
+def has_filing_text(con, ticker: str) -> int:
+    """Number of this company's filings whose text is loaded (0 = none)."""
+    return con.execute("SELECT count(*) FROM raw.filing_documents WHERE ticker=?",
+                       [ticker]).fetchone()[0]
+
+
 def freshness(con) -> list[tuple]:
     return con.execute("SELECT table_name, row_count, retrieved_at, age_days FROM mart.freshness "
                        "ORDER BY table_name").fetchall()
