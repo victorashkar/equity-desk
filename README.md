@@ -38,6 +38,13 @@ figure the rest of the app shows. An "explain" link next to every statement line
 gives the definition from the concept dictionary, the figure, its inputs
 and the 10-K page that prints it, each sentence cited and checked like an
 Ask answer.
+A Community tab is the start of a private beta: local accounts with salted
+password hashes and sessions, discussion threads on a company or one of its
+filings where only the author can edit a post, and a waitlist whose
+sign-ups get single-use invite codes. All of it is kept in a SQLite file on
+the machine running the app. Nothing is sent to an outside service, no
+e-mail is sent, and the project has no real users: the accounts in the
+screenshot are demo accounts made by a script on a throwaway file.
 
 Research and education only. Not investment advice.
 
@@ -887,6 +894,61 @@ The explain link in the Company view, for Apple's revenue, is in
 [docs/explain-revenue.png](docs/explain-revenue.png); both pictures come
 from `python scripts/capture_learn.py`.
 
+### Community tab and private beta
+
+Accounts, sessions, the waitlist, invite codes and discussions live in
+`data/community.sqlite` (`community.py`), apart from the warehouse and
+ignored by git. The data stays local: the module imports no network
+library, no e-mail is sent, and invite codes are printed by
+`python -m equity_desk.community invite` for the person running the app to
+hand out.
+
+| Part | Rule |
+|---|---|
+| Password | PBKDF2-HMAC-SHA256, 600,000 iterations (OWASP's figure for this function), 16-byte random salt per account, 32-byte hash; salt and count stored with it, compared in constant time; 10 to 256 characters, not the user name |
+| Session | 256-bit random token in an HttpOnly, SameSite=Strict cookie; only its SHA-256 is stored; ends after 14 days or at sign-out |
+| Invite code | 12 characters from 31 letters and digits without 0, O, 1, I, L (about 59 bits), shown once, stored as SHA-256, valid 30 days, spent in the same transaction that creates the account |
+| Waitlist | e-mail address (once, any capitals), optional note, date; codes go to the oldest sign-ups without one |
+| Threads | on a company in the universe or a filing in the stored submissions; signed-in members only |
+| Posts | the author edits; the author or a moderator removes (the text is blanked and the post says who removed it); removed posts cannot be edited; moderators are made from the command line |
+
+One hash at 600,000 iterations takes a median 54.6 ms (20 runs, arm64 Mac),
+so signing in costs about that much; the tests use 1,000 iterations to stay
+fast, and an account keeps the count it was made with.
+
+`tests/test_community.py` checks the hash against the two PBKDF2-HMAC-SHA256
+test vectors published in RFC 7914 (section 11), that the same password
+gets different salts and hashes and that neither the password, the session
+token nor an invite code appears in the file's bytes, that a session works
+until one second before 14 days and not at 14 days, that sign-out ends one
+session and not another, that a code works once (eight threads racing to
+register with one code make one account), that an expired, unknown or
+missing code is refused and a refused registration does not spend it, that
+wrong passwords and unknown names get the same message, and each
+permission rule: signed-out visitors can do nothing, another member cannot
+edit or remove a post, a moderator can remove but not edit it, and threads
+only attach to companies and filings that exist; a last test reads the
+module's imports and fails if one could reach the network or send mail.
+`tests/test_app_community.py` sends register and sign-out requests through
+Dash's own callback endpoint and checks the `Set-Cookie` header (HttpOnly,
+SameSite=Strict, 14-day Max-Age; Max-Age=0 at sign-out), that an old token
+no longer signs in, and that Edit and Remove are drawn only on the posts the
+rules allow.
+
+`python scripts/capture_community.py` runs the flow in headless Chrome on a
+temporary file: join the waitlist as reader@example.com, issue a code from
+the command line, create the account demo_analyst, start a thread on
+Apple, reply and edit the reply, sign out, join as a second address, try
+the spent code (refused: "That invite code has already been used."), create
+demo_reader with the new code and open the thread. In the run that took the
+screenshot below the page script read an empty `document.cookie` while the
+browser held the 43-character session cookie with httpOnly true and
+sameSite Strict, demo_reader was offered no Edit or Remove button on
+demo_analyst's two posts and two (on its own reply) after replying, and the
+file held 2 users, 2 sign-ups, 2 invites, 1 thread and 3 posts.
+
+![Community tab: a demo account signed in, a thread on Apple with an edited reply, the waitlist form and the note that the data stays on this machine](docs/community.png)
+
 ### Watchlist
 
 The list in the screenshot, as printed by `python scripts/capture_screenshots.py`
@@ -932,7 +994,7 @@ Requires Python 3.11 or newer.
 python -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"
 
-pytest                                   # 398 tests, offline, no Ollama needed (2 run dbt and need the dbt extra)
+pytest                                   # 433 tests, offline, no Ollama needed (2 run dbt and need the dbt extra)
 python -m equity_desk.refresh --offline  # build data/equity_desk.duckdb from the extract
 python -m equity_desk.app                # open http://127.0.0.1:8050 (Screener tab first)
 python -m equity_desk.search "supply chain concentration" --ticker AAPL
@@ -950,12 +1012,19 @@ python -m equity_desk.evaluation --check     # 37,943 checks and 500 questions; 
 python -m equity_desk.evaluation --freeze    # after an improvement: keep the new scores in results/
 python -m equity_desk.evaluation --generate  # rebuild data/eval_questions.json from the templates
 
+# Private beta, all local (data/community.sqlite); nothing is e-mailed
+python -m equity_desk.community waitlist         # sign-ups in order, with invite state
+python -m equity_desk.community invite --count 5 # codes for the 5 oldest sign-ups, shown once
+python -m equity_desk.community code             # one code for your own first account
+python -m equity_desk.community role NAME moderator
+
 # Screenshots of both themes (needs Google Chrome; uses a temporary watchlist file)
 pip install -e ".[shots]"
 python scripts/capture_screenshots.py
 python scripts/capture_graph_gif.py      # docs/graph-grow.gif and the 3D/2D stills (also needs ffmpeg)
 python scripts/capture_valuation_3d.py   # docs/dcf-surface-*.png: Apple's 3D view at a 2% risk premium
 python scripts/capture_learn.py          # docs/learn-roe-roic.png and docs/explain-revenue.png
+python scripts/capture_community.py      # docs/community.png, on a temporary community file
 
 # dbt: models plus schema tests on the warehouse file (exits non-zero on a failed test)
 pip install -e ".[dbt]"
@@ -1136,5 +1205,13 @@ How each number is built is explained without code in
   thousands, or a different line that happens to show the same number, is
   not told apart. The explainers' model mode, like the Ask tab's, is untested
   against a real model here.
+- The Community tab is for one machine or a trusted network. There is no
+  password reset, no e-mail confirmation of a waitlist address, no limit on
+  sign-in attempts, no account deletion in the app and no search across
+  threads; a forgotten password needs a new account. The cookie is not
+  marked Secure because the app serves plain HTTP on 127.0.0.1; serving it
+  to others would need HTTPS in front. Waitlist addresses are stored as
+  typed and never checked. Removal blanks a post's text but keeps the row,
+  and edits keep no history.
 - Fiscal year labels follow the calendar year in which the year ends (Walmart's
   year to 31 January 2025 is FY2025, as Walmart names it).

@@ -30,6 +30,7 @@ data-pipeline; UI: single-page-visualization; stack: Python 3.11, Apache Airflow
 - graph: NetworkX graph of company, SIC industry and nearest peers by cosine similarity of standardised ratios, with the reason for each edge
 - assistant: passage and fact retrieval, then a prompt restricted to the retrieved items. Every sentence needs a citation id, and a post-check rejects any number not found in the retrieved sources. Falls back to extractive answers without Ollama.
 - airflow_dag: weekly fundamentals refresh, daily prices refresh, with a data-freshness report
+- community: local accounts (salted PBKDF2 hashes, hashed session tokens), discussion threads on companies and filings with author-only edits, and a private-beta waitlist with single-use invite codes, all in a local SQLite file
 - app: Dash tabs for Screener, Company (statements, valuation, chart), Watchlist, Peers graph and Ask
 - docs: HOW_IT_WORKS.md for a business student, a methods note per ratio, and a not-investment-advice notice
 

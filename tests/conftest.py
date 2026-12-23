@@ -32,3 +32,4 @@ def _watchlists_in_tmp(tmp_path, monkeypatch):
     config.MEMORY_DB; keep tests from writing into data/."""
     monkeypatch.setattr(config, "WATCHLIST_DB", tmp_path / "watchlists.sqlite")
     monkeypatch.setattr(config, "MEMORY_DB", tmp_path / "memory.sqlite")
+    monkeypatch.setattr(config, "COMMUNITY_DB", tmp_path / "community.sqlite")
