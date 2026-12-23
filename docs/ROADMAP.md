@@ -95,6 +95,14 @@ step adds trading, broker connections or investment advice.
   `memory.py` keeps notes, saved answers and saved analyses in SQLite and
   links them with the 100 companies, 2,964 filings and 10,008 ratio values
   in one graph with a reason on every edge; the Memory tab shows it all.
+- Step 13 below: `graph_view.py` exports the memory graph as JSON (nodes in
+  the order they entered the memory, groups for three colourings, links with
+  their reasons, the tour) and the Graph tab draws it with a vendored copy
+  of 3d-force-graph 1.81.7 (three.js inside, licence record in
+  `assets/vendor/LICENSES.txt`), in 2D or 3D, coloured by SIC division, P/E
+  band or note topic, with a grow playback, a five-step tour and a node
+  panel listing each link's reason. By default it shows 3,157 nodes and 3,433
+  links (1.5 MB of JSON); the playback is in docs/graph-grow.gif.
 
 ## Planned, in order
 

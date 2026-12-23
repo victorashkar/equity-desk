@@ -1223,7 +1223,90 @@ distance). Every link carries a sentence saying why it exists. The user's
 items live in `data/memory.sqlite`, apart from the warehouse, so rebuilding
 the data does not erase them.
 
-## 17. What this is not
+## 17. The Graph tab: seeing the memory as a map
+
+Section 16's memory is a network: companies, their filings, their industries,
+their peers and whatever the user keeps, joined by links that each say why
+they exist. A table cannot show a network well, so the Graph tab draws it as
+a map of dots (nodes) and lines (links). It adds no new facts; everything it
+draws is already in the memory.
+
+**What is on the map.** By default: 100 companies, 59 SIC industries (the
+4-digit code a company files under), 34 SIC major groups (the first two
+digits) and 2,964 filings, joined by 3,433 links. The 10,008 ratio values
+(one dot per ratio per company-year) can be switched on; they make the map
+four times as big, so they are off by default. A force layout places the
+dots: links pull their two ends together and every dot pushes the others
+away, so tightly linked groups end up as clusters. Each filing sits next to
+its company, each company near its industry and its peers. The map can be
+drawn flat (2D) or as a cloud you can turn with the mouse (3D).
+
+**Three ways to colour it.**
+
+- *Industry*: the SIC division of the dot's company (Manufacturing,
+  Finance, Services and so on). A division always has the same colour, even
+  when other dots are hidden. A filing takes its company's colour.
+- *Valuation band*: the company's P/E (price over earnings per share) in four
+  bands: below 20, 20 to 30, 30 to 40, 40 or more. Only the five companies
+  with a stored price have a P/E (Microsoft 25.6 and J&J 23.1 fall in 20 to
+  30, Apple 38.1 and Coca-Cola 30.5 in 30 to 40, Walmart 44.6 in 40 or more);
+  the other 95 are grey and read "no stored price". The tool does not guess
+  a band.
+- *Note topic*: for the user's notes and saved answers, the topic whose key
+  words appear most often. "Operating margin fell while debt rose; debt
+  covenants matter" has "margin" once (profitability) and "debt" twice
+  (balance sheet), so it is a balance sheet note. Saved analyses are
+  "similar cases". Everything else is grey ("not a note").
+
+Each colour comes with its name and a count in the legend, so nobody has to
+tell two colours apart to read the map.
+
+**The grow playback.** The Grow button rebuilds the map dot by dot in the
+order things entered the memory. A filing enters on its filing date, a ratio
+value on the date of the 10-K that supplied it, a note on the day it was
+saved. A company has no such date of its own (the date in the memory is the
+day the data was downloaded), so it enters with its first filing or ratio
+value, an industry with its first company and a major group with its first
+industry. On the stored data the playback runs from 26 January 2017 to 18
+December 2026. Watching it, you see each company arrive with its first
+filing and then its later filings collect around it, quarter by quarter.
+
+**The guided tour.** The Tour button walks through five findings that are
+computed from the map itself, each time moving the camera to the dot it is
+about:
+
+1. the size of the map;
+2. the biggest industry cluster: SIC major group 73 (business services,
+   which includes software) with 18 of the 100 companies;
+3. the most connected peer: Verizon, listed by 14 companies among their five
+   nearest by financial profile;
+4. the most similar pair from unrelated industries: HCA Healthcare and
+   Marriott (similarity 0.98); 264 of the 310 peer links join companies from
+   different major groups, a reminder that the peer measure finds a similar
+   financial shape, not competitors;
+5. the seven companies with no peers at all (six banks and brokers and a
+   REIT), whose filings give too few of the 15 ratios.
+
+With saved notes or analyses a sixth step points to the latest one.
+
+**Clicking a dot** lists its links with the reason for each, peers first:
+for Verizon, "cosine similarity 0.72 over 10 shared ratios; most alike on
+Revenue CAGR, 3y, ..." for its link to Caterpillar. A company, filing or
+ratio has a link to its Company view, and a filing a link to the document on
+EDGAR.
+
+**Where the drawing code comes from.** The drawing is done by 3d-force-graph,
+an open-source library (MIT licence) built on three.js, the common 3D
+library for web pages. A copy is kept inside the project and served by the
+app itself, so the tab works offline and loads nothing from other websites.
+The licence of every package inside that file is recorded next to it.
+
+**What it does not tell you.** Being close on the map means being linked,
+not being a good investment, and the layout changes a little every time it
+is drawn, so the exact position of a dot means nothing. The valuation colour
+covers only five companies.
+
+## 18. What this is not
 
 It does not give buy or sell recommendations, does not trade, and does not
 connect to any broker. The DCF value is the arithmetic consequence of the
