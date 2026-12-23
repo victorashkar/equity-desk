@@ -48,7 +48,7 @@ from . import indicators as ind
 from . import queries
 from . import search as srch
 from . import valuation as val
-from .concepts import CONCEPTS_BY_KEY
+from .concepts import CONCEPTS, CONCEPTS_BY_KEY
 from .queries import fmt
 
 # A worked number matches the app's figure when they differ by less than this
@@ -934,6 +934,34 @@ def check_all(con) -> dict:
                                             "lesson_value": c.lesson_value, "app_value": c.app_value})
         out["lessons"][key] = {"examples": n_ex, "checks": n_checks, "matched": n_ok}
     return out
+
+
+def explain_all(con, assistant: asst.Assistant | None = None,
+                tickers: list[str] | None = None) -> dict:
+    """The explainer of every statement line and ratio for every company: how
+    many explanations pass the source check and how many also cite the filing
+    passage that prints the figure (needs the filing text in the warehouse)."""
+    assistant = assistant or asst.Assistant(con)
+    tickers = tickers or [c["ticker"] for c in queries.companies(con)]
+    keys = [("concept", c.key) for c in CONCEPTS] + [("ratio", k) for k in queries.RATIO_LABELS]
+    n = passed = with_passage = with_figure = 0
+    failures, times = [], []
+    for t in tickers:
+        for kind, key in keys:
+            ans = explain(con, assistant, kind, key, t)
+            n += 1
+            times.append(ans.ms)
+            ok = ans.status == "answered" and ans.check is not None and ans.check.ok
+            passed += ok
+            with_figure += any(s.id.startswith("F") for s in ans.sources)
+            with_passage += any(s.id.startswith("P") for s in ans.sources)
+            if not ok:
+                failures.append({"ticker": t, "kind": kind, "key": key, "notes": ans.notes})
+    times.sort()
+    return {"companies": len(tickers), "lines_and_ratios": len(keys), "explanations": n,
+            "passing_source_check": passed, "citing_the_figure": with_figure,
+            "citing_the_printed_passage": with_passage, "failures": failures[:20],
+            "median_ms": round(times[len(times) // 2], 2) if times else None}
 
 
 def _print_lesson(ls: Lesson) -> None:

@@ -344,6 +344,7 @@ flowchart LR
     subgraph Checks[Measurement]
         BENCH[bench<br/>reconciliation, coverage,<br/>retrieval, latency]
         EVAL[evaluation<br/>facts, ratios, identities,<br/>DCF inputs; 500 questions]
+        RUN[runinfo<br/>command, machine, versions,<br/>commit of each run]
         FROZ[(results/eval_scores.json<br/>frozen scores, CI gate)]
     end
 
@@ -391,6 +392,7 @@ flowchart LR
     EXT --> EVAL
     DB & ASK --> EVAL
     EVAL --> FROZ
+    RUN -.-> BENCH & EVAL
 ```
 
 | Module | Responsibility |
@@ -424,7 +426,8 @@ flowchart LR
 | `pipeline.py` | The refresh as steps: fetch by scope, validate the extract, load, compute, index the passages, freshness report against each table's allowed age; file locks so overlapping runs wait |
 | `refresh.py` | Runs the pipeline steps in one command, with an offline dry run and a `--scope` for the weekly or daily part |
 | `dags/equity_desk_dag.py` | Airflow DAGs: weekly fundamentals and daily market refresh, each task one pipeline step, `offline` and `db_path` parameters |
-| `bench.py` | Measurement program |
+| `bench.py` | Measurement program: reconciliation, coverage, derivations, DCF, backtest, library, assistant, peers, memory, freshness and timings on the committed extract; `--local` for the full filing library |
+| `runinfo.py` | The record every results file carries: the command, the machine, the package versions and the git commit it ran on |
 | `evaluation.py` | Evaluation suite: checks every stored fact, ratio, accounting identity and DCF input against the raw files, generates and scores the 500 assistant questions, and fails CI when a frozen score drops |
 
 ## Results

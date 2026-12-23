@@ -65,3 +65,39 @@ def test_benchmark_reports_the_assistant_section(wh):
     text = asst.report(r)
     assert "refuse: 10 of 10 handled as labelled" in text
     assert f"answers passing the source check: {r['answered']} of {r['answered']}" in text
+
+
+def test_freshness_ages_every_table_against_the_refresh_limits(wh):
+    from datetime import date
+
+    from equity_desk.bench import freshness
+
+    # Every table of the committed extract was retrieved on 2026-12-22. Eight
+    # days later, 30 December, prices and yields (limit 4 days) are stale, while
+    # the SEC tables (limit 8 days) are exactly at their limit and not stale.
+    f = freshness(wh, date(2026, 12, 30))
+    ages = {t["table"]: (t["age_days"], t["max_age_days"], t["stale"]) for t in f["tables"]}
+    assert ages == {"raw.companies": (8, 8, False), "raw.filing_passages": (8, 8, False),
+                    "raw.prices": (8, 4, True), "raw.treasury_yields": (8, 4, True),
+                    "raw.xbrl_facts": (8, 8, False)}
+    assert f["stale"] == ["raw.prices", "raw.treasury_yields"]
+    assert f["latest_close"]["AAPL"] == "2026-12-21" and len(f["latest_close"]) == 9
+    # On the retrieval day itself nothing is stale.
+    assert freshness(wh, date(2026, 12, 22))["stale"] == []
+
+
+def test_committed_benchmark_matches_this_codes_counts(wh):
+    import json
+
+    from equity_desk.bench import coverage
+
+    # The counts in results/benchmark.json (quoted in the README) are what the
+    # code gives on the committed extract today; only timings may differ.
+    r = json.loads((config.ROOT / "results" / "benchmark.json").read_text())
+    rec = reconcile(wh, config.EXTRACT_DIR)
+    assert (r["ratio_reconciliation"]["checked"], r["ratio_reconciliation"]["matched"],
+            r["ratio_reconciliation"]["both_missing"]) == (rec["checked"], rec["matched"],
+                                                           rec["both_missing"])
+    c = coverage(wh)
+    assert r["concept_coverage"]["overall"] == c["overall"]
+    assert r["concept_coverage"]["per_company"] == c["per_company"]

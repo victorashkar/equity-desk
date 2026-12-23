@@ -784,8 +784,10 @@ def run(con, extract_dir: Path = config.EXTRACT_DIR, questions_file: Path = QUES
 
 
 def frozen_view(r: dict) -> dict:
-    """What is frozen in results/: everything except timings."""
-    return {k: v for k, v in r.items() if k != "timing"}
+    """What is frozen in results/: everything except timings and the run record
+    (the frozen file also carries the run record of the --freeze run, but it is
+    not compared)."""
+    return {k: v for k, v in r.items() if k not in ("timing", "run")}
 
 
 def gate(current: dict, frozen: dict) -> list[str]:
@@ -835,19 +837,24 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--generate", action="store_true", help="rewrite data/eval_questions.json")
     ap.add_argument("--out", type=Path, help="also write this run's full result here")
     args = ap.parse_args(argv)
+    from . import runinfo
     from .warehouse import build
+    raw_args = list(sys.argv[1:] if argv is None else argv)
+    started = runinfo.record(" ".join(["python -m equity_desk.evaluation", *raw_args]))
     con = build(":memory:", config.EXTRACT_DIR, today=EVAL_TODAY)
     if args.generate:
         qs = generate_questions(con)
         write_questions(qs)
         print(f"wrote {len(qs)} questions to {QUESTIONS_FILE}")
-    r = run(con)
+    r = {"run": started, **run(con)}
     print(report(r))
+    print("Run: " + runinfo.describe(started))
     if args.out:
         args.out.write_text(json.dumps(r, indent=2, default=str) + "\n")
     if args.freeze:
         SCORES_FILE.parent.mkdir(parents=True, exist_ok=True)
-        SCORES_FILE.write_text(json.dumps(frozen_view(r), indent=2, default=str) + "\n")
+        SCORES_FILE.write_text(json.dumps({"run": started, **frozen_view(r)}, indent=2,
+                                          default=str) + "\n")
         print(f"froze the scores in {SCORES_FILE}")
     if args.check:
         drops = gate(r, json.loads(SCORES_FILE.read_text()))

@@ -47,10 +47,23 @@
    average says anything about the next 3 months, and the size and build
    time of the memory graph.
 
+11. Freshness: the rows and age in days of every source table, and the date
+   of each symbol's latest close, on the day the benchmark runs, against the
+   limits the scheduled refresh keeps (pipeline.MAX_AGE_DAYS).
+
 The SEC download figures (requests, time, peak requests per second) are read
 from data/extract/fetch_stats.json, written by the fetch that made the extract.
 
+With --local the same library, assistant and explainer measures run on the
+local warehouse (data/equity_desk.duckdb, built by `python -m equity_desk.refresh
+--offline`), which holds the filing text of all 100 companies, not only the five
+committed ones; they go to results/benchmark_local.json.
+
+Every results file carries a "run" record (runinfo.py): the command, the
+machine, the package versions and the git commit it ran on.
+
 Run:  python -m equity_desk.bench  [--out results/benchmark.json]
+      python -m equity_desk.bench --local  [--out results/benchmark_local.json]
 """
 
 from __future__ import annotations
@@ -58,12 +71,13 @@ from __future__ import annotations
 import argparse
 import json
 import statistics
+import sys
 import time
 from datetime import date
 from pathlib import Path
 
 from . import assistant as asst
-from . import backtest, config, queries
+from . import backtest, config, queries, runinfo
 from . import cases as cs
 from . import memory as mem
 from . import peers as pr
@@ -71,6 +85,7 @@ from . import library as lib
 from . import search as srch
 from . import screener as scr
 from . import valuation as val
+from .pipeline import MAX_AGE_DAYS
 from .concepts import CONCEPTS
 from .universe import DIVISION_NAMES, read_universe
 from .warehouse import build
@@ -333,7 +348,25 @@ def library_summary(con, extract_dir: Path) -> dict:
     return out
 
 
-def run(extract_dir: Path = config.EXTRACT_DIR) -> dict:
+def freshness(con, as_of: date) -> dict:
+    """Rows and age in days of every source table on `as_of`, against the
+    limits of the scheduled refresh, and each symbol's latest close."""
+    tables = []
+    for name, rows, retrieved in con.execute(
+            "SELECT table_name, row_count, retrieved_at FROM mart.freshness ORDER BY table_name"
+    ).fetchall():
+        age = (as_of - date.fromisoformat(str(retrieved)[:10])).days if retrieved else None
+        limit = MAX_AGE_DAYS.get(name)
+        tables.append({"table": name, "rows": rows, "retrieved_at": retrieved, "age_days": age,
+                       "max_age_days": limit,
+                       "stale": bool(limit is not None and age is not None and age > limit)})
+    closes = dict(con.execute("SELECT symbol, CAST(max(date) AS VARCHAR) FROM raw.prices "
+                              "GROUP BY symbol ORDER BY symbol").fetchall())
+    return {"as_of": as_of.isoformat(), "tables": tables, "latest_close": closes,
+            "stale": [t["table"] for t in tables if t["stale"]]}
+
+
+def run(extract_dir: Path = config.EXTRACT_DIR, as_of: date | None = None) -> dict:
     con = build(":memory:", extract_dir, today=date(2026, 12, 22))
     counts = dict(con.execute(
         "SELECT 'fundamentals', count(*) FROM staging.fundamentals UNION ALL "
@@ -353,6 +386,7 @@ def run(extract_dir: Path = config.EXTRACT_DIR) -> dict:
         "assistant": asst.measure(con),
         "peers": pr.measure(con),
         "memory": {"similar_cases": cs.measure(con, extract_dir), "graph": mem.measure(con)},
+        "freshness": freshness(con, as_of or date.today()),
     }
     stats = extract_dir / "fetch_stats.json"
     if stats.exists():
@@ -360,6 +394,48 @@ def run(extract_dir: Path = config.EXTRACT_DIR) -> dict:
     con.close()
     result["speed"] = speed(extract_dir)
     return result
+
+
+def run_local(db_path: Path = config.DB_PATH) -> dict:
+    """Library, assistant and explainer measures on the local warehouse, which
+    holds the filing text of every company in the universe."""
+    import duckdb
+
+    from . import learn
+    with duckdb.connect(str(db_path), read_only=True) as con:
+        passages = con.execute("SELECT count(*) FROM raw.filing_passages").fetchone()[0]
+        bot = asst.Assistant(con)
+        t = time.perf_counter()
+        explained = learn.explain_all(con, bot)
+        explain_s = round(time.perf_counter() - t, 1)
+        return {"warehouse": str(Path(db_path).relative_to(config.ROOT)
+                                 if Path(db_path).is_relative_to(config.ROOT) else db_path),
+                "passages": passages,
+                "library": srch.measure(con),
+                "assistant": asst.measure(con),
+                "explanations": {**explained, "seconds": explain_s},
+                "freshness": freshness(con, date.today())}
+
+
+def local_report(r: dict) -> str:
+    lines = [library_report({"committed_extract": r["library"]}).replace(
+        "(committed extract)", f"(local warehouse {r['warehouse']})"), asst.report(r["assistant"])]
+    e = r["explanations"]
+    lines.append(f"Explanations: {e['explanations']:,} ({e['lines_and_ratios']} lines and ratios x "
+                 f"{e['companies']} companies); {e['passing_source_check']:,} pass the source check, "
+                 f"{e['citing_the_printed_passage']:,} cite the filing passage printing the figure; "
+                 f"median {e['median_ms']} ms, {e['seconds']} s in all")
+    lines.append(freshness_report(r["freshness"]))
+    return "\n".join(lines)
+
+
+def freshness_report(f: dict) -> str:
+    lines = [f"Freshness on {f['as_of']}:"]
+    for t in f["tables"]:
+        lines.append(f"  {t['table']}: {t['rows']:,} rows, {t['age_days']} days old "
+                     f"(limit {t['max_age_days']}){' STALE' if t['stale'] else ''}")
+    lines.append("  latest close: " + ", ".join(f"{k} {v}" for k, v in f["latest_close"].items()))
+    return "\n".join(lines)
 
 
 def report(r: dict) -> str:
@@ -420,6 +496,9 @@ def report(r: dict) -> str:
     lines.append(pr.report(r["peers"]))
     lines.append(cs.report(r["memory"]["similar_cases"]))
     lines.append(mem.report(r["memory"]["graph"]))
+    lines.append(freshness_report(r["freshness"]))
+    if "run" in r:
+        lines.append("Run: " + runinfo.describe(r["run"]))
     return "\n".join(lines)
 
 
@@ -472,12 +551,28 @@ def coverage_markdown(r: dict) -> str:
 
 def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(description="Benchmark equity-desk on the committed extract")
-    ap.add_argument("--out", type=Path, default=config.ROOT / "results" / "benchmark.json")
+    ap.add_argument("--out", type=Path, help="default results/benchmark.json "
+                    "(results/benchmark_local.json with --local)")
     ap.add_argument("--coverage-out", type=Path, default=config.ROOT / "results" / "coverage.md")
+    ap.add_argument("--local", action="store_true",
+                    help="measure the library, assistant and explainer on the local warehouse")
+    ap.add_argument("--db", type=Path, default=config.DB_PATH)
     args = ap.parse_args(argv)
-    r = run()
-    args.out.parent.mkdir(parents=True, exist_ok=True)
-    args.out.write_text(json.dumps(r, indent=2, default=str) + "\n")
+    raw_args = list(sys.argv[1:] if argv is None else argv)
+    command = " ".join(["python -m equity_desk.bench", *raw_args])
+    started = runinfo.record(command)
+    if args.local:
+        out = args.out or config.ROOT / "results" / "benchmark_local.json"
+        r = {"run": started, **run_local(args.db)}
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(json.dumps(r, indent=2, default=str) + "\n")
+        print(local_report(r))
+        print("Run: " + runinfo.describe(started))
+        return
+    out = args.out or config.ROOT / "results" / "benchmark.json"
+    r = {"run": started, **run()}
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(r, indent=2, default=str) + "\n")
     args.coverage_out.write_text(coverage_markdown(r))
     print(report(r))
     if r["ratio_reconciliation"]["mismatches"]:
