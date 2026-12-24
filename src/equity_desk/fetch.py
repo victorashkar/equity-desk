@@ -58,11 +58,12 @@ FACT_FIELDS = ("start", "end", "val", "accn", "form", "filed")
 # Ten fiscal years are kept: enough for three-year growth and the planned
 # valuation backtest, and it keeps the committed extract near 10 MB for 100 companies.
 EARLIEST_PERIOD_END = "2016-01-01"
-# 10-Q facts are kept for the tags of the quarterly concepts (concepts.py) from
-# 2024: enough for two trailing twelve-month windows (this one and a year
-# earlier, for TTM growth) and the three quarters each fourth quarter is
-# derived from, at about 3.8 MB for 100 companies.
-EARLIEST_QUARTER_END = "2024-01-01"
+# 10-Q facts are kept for the tags of the quarterly concepts (concepts.py) for
+# quarters ending from 2021: the first fourth quarter that can be derived is
+# fiscal 2021's, so TTM windows run from late 2021 and year-over-year TTM growth
+# (eight contiguous quarters) from late 2022, three years of growth history.
+# About 8.7 MB of 10-Q facts for 100 companies, against 4.0 MB from 2024.
+EARLIEST_QUARTER_END = "2021-01-01"
 
 LICENCES = {
     "sec": "US government public data, free reuse (SEC fair-access policy: at most 10 requests per second)",

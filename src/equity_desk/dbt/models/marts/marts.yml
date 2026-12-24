@@ -112,12 +112,13 @@ models:
           name: quarter_ends_after_it_starts
           arguments:
             expression: "period_start is null or period_end > period_start"
-      # 12 or 13 weeks, up to 16 for a fourth quarter (Costco's year is
-      # 12-12-12-16 weeks, so its derived fourth quarter covers 112 days).
+      # 12 or 13 weeks, up to 17 for a fourth quarter (Costco's year is
+      # 12-12-12-16 weeks, so its derived fourth quarter covers 112 days, and
+      # 119 in its 53-week fiscal 2023).
       - expression_is_true:
-          name: quarter_covers_80_to_115_days
+          name: quarter_covers_80_to_120_days
           arguments:
-            expression: "period_start is null or period_end - period_start + 1 between 80 and 115"
+            expression: "period_start is null or period_end - period_start + 1 between 80 and 120"
     columns:
       - name: ticker
         data_tests:
