@@ -93,7 +93,7 @@ from . import screener as scr
 from . import multiples as mu
 from . import valuation as val
 from .pipeline import MAX_AGE_DAYS
-from .concepts import CONCEPTS, CORE_CONCEPTS
+from .concepts import BRIDGE_CONCEPTS, CONCEPTS, CORE_CONCEPTS
 from .universe import DIVISION_NAMES, read_universe
 from .warehouse import build
 from .quarterly import normalise_quarters
@@ -412,7 +412,9 @@ def coverage(con) -> dict:
         per_company[ticker] = {"fiscal_year": year, "division": sic_division(sic.get(ticker)),
                                "found": len(found), "derived": derived, "of": len(CORE_CONCEPTS),
                                "missing": missing,
-                               "bank_lines": sorted(c for c, _ in rows if c not in core)}
+                               "bank_lines": sorted(c for c, _ in rows
+                                                    if c not in core and c not in BRIDGE_CONCEPTS),
+                               "bridge_lines": sorted(c for c, _ in rows if c in BRIDGE_CONCEPTS)}
     total_found = sum(v["found"] for v in per_company.values())
     total_derived = sum(len(v["derived"]) for v in per_company.values())
     total = sum(v["of"] for v in per_company.values())
@@ -432,16 +434,18 @@ def coverage(con) -> dict:
         d["of"] += v["of"]
     for d in per_division.values():
         d["coverage"] = d["found"] / d["of"]
-    bank_lines = {}
+    bank_lines, bridge_lines = {}, {}
     for c in CONCEPTS:
         if c.core:
             continue
-        having = sorted(t for t, v in per_company.items() if c.key in v["bank_lines"])
-        bank_lines[c.key] = {"companies": len(having),
+        kind = "bridge_lines" if c.key in BRIDGE_CONCEPTS else "bank_lines"
+        having = sorted(t for t, v in per_company.items() if c.key in v[kind])
+        (bridge_lines if kind == "bridge_lines" else bank_lines)[c.key] = {"companies": len(having),
                              "finance_division": sum(per_company[t]["division"] == "H" for t in having),
                              "in": having}
     return {"companies": len(per_company), "concepts": len(CORE_CONCEPTS),
             "overall": total_found / total, "bank_lines": bank_lines,
+            "bridge_lines": bridge_lines,
             "overall_reported_only": (total_found - total_derived) / total,
             "derived_values": total_derived, "complete_companies":
                 sum(not v["missing"] for v in per_company.values()),
@@ -1007,18 +1011,21 @@ def coverage_markdown(r: dict) -> str:
         f"Latest fiscal year of each company, {cov['concepts']} core concepts. \"Derived\" lists "
         "concepts computed by a stated rule (src/equity_desk/concepts.py) because the company does "
         "not tag them. A missing concept is shown as not available in the app; it is never estimated. "
-        "\"Bank lines\" lists the two lines that are not core (net interest income, provision for "
-        "credit losses) where the company reports them; they do not count in Found.",
+        "\"Bank lines\" lists the bank lines that are not core (net interest income, provision for "
+        "credit losses, loans) and \"Bridge lines\" the lines of the enterprise value to equity "
+        "bridge (short-term investments, operating lease liability and cost, preferred stock, "
+        "minority interests) where the company reports them; neither counts in Found.",
         "",
         f"Overall: {cov['overall']:.1%} ({cov['overall_reported_only']:.1%} without derived values).",
         "",
-        "| Ticker | Company | SIC division | FY | Found | Derived | Missing | Bank lines |",
-        "|---|---|---|---|---|---|---|---|",
+        "| Ticker | Company | SIC division | FY | Found | Derived | Missing | Bank lines | Bridge lines |",
+        "|---|---|---|---|---|---|---|---|---|",
     ]
     for t, v in cov["per_company"].items():
         out.append(f"| {t} | {names.get(t, '')} | {v['division']} | {v['fiscal_year']} | "
                    f"{v['found']}/{v['of']} | {', '.join(v['derived']) or '-'} | "
-                   f"{', '.join(v['missing']) or '-'} | {', '.join(v['bank_lines']) or '-'} |")
+                   f"{', '.join(v['missing']) or '-'} | {', '.join(v['bank_lines']) or '-'} | "
+                   f"{', '.join(v['bridge_lines']) or '-'} |")
     return "\n".join(out) + "\n"
 
 
