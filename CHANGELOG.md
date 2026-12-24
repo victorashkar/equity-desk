@@ -19,6 +19,7 @@ version heading when that version is released.
 - Add an Approach section to the README, after the Problem section: the rule that answers each problem (25 concepts mapped to 50 us-gaap tags in priority order, the latest 10-K wins with earlier values kept, 3 stated derivations and otherwise "not available"), ratio formulas stored in SQL, and the independent checks against the raw SEC files (20,887 facts, 12,987 ratios, 740 DCF inputs), each count checked by a test against `concepts.py` and `results/eval_scores.json`. ([#58])
 - The validate step now stops the run with a list of errors, instead of a raw pandas or file error that hides the other problems, when a price file is empty or garbled, a price cell is text such as `175.6x`, or a Treasury file in the manifest is missing; an infinite close is now rejected like a close at or below zero. ([#62])
 - Split app.py (1,256 lines) into a views package with one module per tab plus shared builders, and `create_app` into a layout and one callback group per tab; app.py is now 327 lines and the tabs behave as before. ([#63])
+- Add docs/WORKED_EXAMPLE.md, linked from the README: Coca-Cola's fiscal 2025 10-K worked by hand from the filed figures to 12 ratios, the market multiples (EV/EBIT 31.6x), the default DCF assumptions, five years of free cash flow, a value of $21.34 a share and the sensitivity grid. A test checks each input against the SEC file, redoes each step without the project's code and checks every printed figure against the app.
 
 ## [1.0.0] - 2026-12-23
 

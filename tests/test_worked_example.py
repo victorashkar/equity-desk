@@ -8,6 +8,7 @@
 """
 
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -16,6 +17,7 @@ from equity_desk import config, valuation
 
 ROOT = Path(__file__).resolve().parents[1]
 DOC = (ROOT / "docs" / "WORKED_EXAMPLE.md").read_text(encoding="utf-8")
+README = (ROOT / "README.md").read_text(encoding="utf-8")
 
 TEN_K = "0001628280-26-010047"      # 10-K for the year ended 2025-12-31
 TEN_K_2025 = "0000021344-25-000011"  # 10-K for 2024, the latest one showing FY2022
@@ -281,3 +283,6 @@ def test_doc_names_the_filings_it_uses():
         assert f"`{accession}`" in DOC
     assert "ko-20251231.htm" in DOC
 
+
+def test_readme_links_the_worked_example():
+    assert re.search(r"\]\(docs/WORKED_EXAMPLE\.md\)", README)

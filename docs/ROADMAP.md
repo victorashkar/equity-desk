@@ -128,6 +128,10 @@ step adds trading, broker connections or investment advice.
   companies and filings where only the author edits and the author or a
   moderator removes a post. All of it stays in a local SQLite file; nothing
   is e-mailed or sent anywhere. Removed after 1.0.0 (see "Design changes").
+- After 1.0.0: docs/WORKED_EXAMPLE.md works Coca-Cola's fiscal 2025 10-K by
+  hand, from the filed figures to the ratios, multiples and default DCF
+  ($21.34 a share), and tests/test_worked_example.py checks each input
+  against the SEC file and each printed figure against the code.
 
 ## Planned, in order
 
