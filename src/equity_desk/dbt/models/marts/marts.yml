@@ -318,12 +318,45 @@ models:
               arguments: {min_value: -5, max_value: 1}
 
   - name: valuation_snapshot
-    description: Market multiples on the latest stored close against the latest fiscal year.
+    description: >
+      Market multiples on the latest stored close against the latest fiscal
+      year. Enterprise value is market cap plus debt, preferred stock and
+      noncontrolling interests, less cash and short-term investments (an
+      untagged optional line counts as 0); EV/EBITDA adds the operating lease
+      liability and lease cost where both are tagged.
     data_tests:
       - expression_is_true:
-          name: enterprise_value_is_market_cap_plus_debt_minus_cash
+          name: enterprise_value_is_the_bridge
           arguments:
-            expression: "abs(enterprise_value - (market_cap + total_debt - cash)) < 1"
+            expression: >
+              abs(enterprise_value - (market_cap + total_debt - cash
+                + coalesce(preferred_stock, 0) + coalesce(noncontrolling_interests, 0)
+                + coalesce(redeemable_noncontrolling_interests, 0)
+                - coalesce(short_term_investments, 0))) < 1
+      - expression_is_true:
+          name: other_claims_are_the_optional_bridge_lines
+          arguments:
+            expression: >
+              abs(other_claims - (coalesce(preferred_stock, 0) + coalesce(noncontrolling_interests, 0)
+                + coalesce(redeemable_noncontrolling_interests, 0)
+                - coalesce(short_term_investments, 0))) < 1
+      - expression_is_true:
+          name: ev_ebitda_counts_leases_only_when_both_lease_lines_are_tagged
+          arguments:
+            expression: >
+              ev_ebitda IS NULL OR abs(ev_ebitda - CASE WHEN lease_adjusted
+                THEN (enterprise_value + operating_lease_liability) / (ebitda + operating_lease_cost)
+                ELSE enterprise_value / ebitda END) < 1e-9
+      - expression_is_true:
+          name: lease_adjusted_means_both_lease_lines
+          arguments:
+            expression: >
+              lease_adjusted = (operating_lease_liability IS NOT NULL
+                AND operating_lease_cost IS NOT NULL)
+      - expression_is_true:
+          name: ev_ebit_leaves_the_leases_out
+          arguments:
+            expression: "ev_ebit IS NULL OR abs(ev_ebit * ebit - enterprise_value) < 1"
     columns:
       - name: ticker
         data_tests:
@@ -343,6 +376,30 @@ models:
           - not_null
           - accepted_range:
               arguments: {min_value: 0}
+      - name: short_term_investments
+        data_tests:
+          - accepted_range:
+              arguments: {min_value: 0}
+      - name: preferred_stock
+        data_tests:
+          - accepted_range:
+              arguments: {min_value: 0}
+      - name: redeemable_noncontrolling_interests
+        data_tests:
+          - accepted_range:
+              arguments: {min_value: 0}
+      - name: operating_lease_liability
+        data_tests:
+          - accepted_range:
+              arguments: {min_value: 0}
+      - name: operating_lease_cost
+        data_tests:
+          - accepted_range:
+              arguments: {min_value: 0}
+      - name: other_claims
+        data_tests: [not_null]
+      - name: lease_adjusted
+        data_tests: [not_null]
 
   - name: freshness
     description: Row count and age in days of every source table.

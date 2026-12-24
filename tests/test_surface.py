@@ -162,21 +162,22 @@ def test_apple_defaults_on_the_extract(wh):
     i = val.company_inputs(wh, "AAPL")
     a = i.assumptions()
     s = sf.rate_growth(i.base, a, i.price)
-    assert round(s.base_value, 2) == 143.33 and round(i.price, 2) == 342.01
+    assert round(s.base_value, 2) == 144.73 and round(i.price, 2) == 342.01
     # The price lies above every point of the surface: no pair of WACC
     # (8.24% to 12.24%) and terminal growth (1% to 4%) reaches it.
     assert s.share_above_price == 0.0
-    # At the base WACC of 10.24% the price needs terminal growth of 7.41%.
-    assert round(s.implied[s.xs.index(a.discount_rate)], 4) == 0.0741
+    # At the base WACC of 10.24% the price needs terminal growth of 7.40%.
+    assert round(s.implied[s.xs.index(a.discount_rate)], 4) == 0.0740
     # By hand (USD m): the price needs a firm worth 342.01 x 14,532m shares + debt
-    # 80,111 - cash 36,305 = 5,013,958. Working capital (-6.70% of each extra
+    # 80,111 - cash 36,305 - current marketable securities 20,417 = 4,993,541
+    # (the lease liability is not deducted). Working capital (-6.70% of each extra
     # dollar of revenue) does not depend on the margin, so the firm's value is
     # a straight line in the margin: 19,935 at a 0% margin (the cash suppliers
     # finance as revenue grows) and 6,559,055 at 100%. The margin the price needs
-    # is (5,013,958 - 19,935) / (6,559,055 - 19,935) = 76.4%, beyond the 70% top
+    # is (4,993,541 - 19,935) / (6,559,055 - 19,935) = 76.1%, beyond the 70% top
     # of the margin slider.
     m = sf.implied_margin(i.base, a, i.price)
-    assert round(m, 4) == 0.7637
+    assert round(m, 4) == 0.7606
     assert val.dcf(i.base, replace(a, operating_margin=m)).per_share == pytest.approx(i.price)
 
 

@@ -102,7 +102,7 @@ def test_revisions_tab_lists_splits_apart_from_other_revisions(wh):
     assert splits[0]["why"] == "20-for-1 split (price split check)"
     assert any(r["why"] == "1-for-8 split (whole-number ratio)" for r in splits)   # GE
     assert revisions_summary(queries.revision_counts(wh)).startswith(
-        "1,577 of 20,279 reported figures (7.8%), in 93 companies")
+        "1,653 of 23,235 reported figures (7.1%), in 93 companies")
 
 
 def test_revisions_tab_callback(wh):
@@ -113,8 +113,8 @@ def test_revisions_tab_callback(wh):
                          {"id": "rev-summary", "property": "children"}],
               [{"id": "rev-kind", "property": "value", "value": "other"}], ["rev-kind.value"])
     resp = r.get_json()["response"]
-    assert len(resp["rev-table"]["data"]) == 1_499
-    assert resp["rev-count"]["children"] == "1,499 other revisions."
+    assert len(resp["rev-table"]["data"]) == 1_575
+    assert resp["rev-count"]["children"] == "1,575 other revisions."
     assert "78 are stock-split effects" in resp["rev-summary"]["children"]
 
 

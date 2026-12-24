@@ -78,6 +78,10 @@ INPUTS = {
     ("other_borrowings", 2023): ("OtherShortTermBorrowings", "2023-12-31", TEN_K_2025, 348),
     ("other_borrowings", 2024): ("OtherShortTermBorrowings", "2024-12-31", TEN_K, 360),
     ("other_borrowings", 2025): ("OtherShortTermBorrowings", "2025-12-31", TEN_K, 56),
+    # The bridge from enterprise value to equity value (step 7)
+    ("noncontrolling_interests", 2025): ("MinorityInterest", "2025-12-31", TEN_K, 2_106),
+    ("short_term_investments", 2025): ("OtherShortTermInvestments", "2025-12-31", TEN_K, 3_602),
+    ("operating_lease_liability", 2025): ("OperatingLeaseLiability", "2025-12-31", TEN_K, 1_722),
 }
 MONTH_END = Path(__file__).parent / "fixtures" / "ko_spy_month_end_closes.csv"
 EPS_2025 = 3.04
@@ -153,6 +157,10 @@ TOTAL_DEBT_2024 = x("long_term_debt", 2024) + short_term_debt(2024)
 TAX_2025 = x("income_tax", 2025) / x("pretax_income", 2025)
 NOPAT_2025 = x("operating_income", 2025) * (1 - TAX_2025)
 FCF_2025 = x("operating_cash_flow", 2025) - x("capex", 2025)
+# Enterprise value - equity value: debt + minority interests - cash - short-term
+# investments (no preferred stock; the lease liability is not deducted).
+NET_CLAIMS = (TOTAL_DEBT + x("noncontrolling_interests", 2025) - x("cash", 2025)
+              - x("short_term_investments", 2025))
 
 HAND_RATIOS = {
     "gross_margin": x("gross_profit", 2025) / x("revenue", 2025),
@@ -191,7 +199,7 @@ def test_multiples_by_hand_equal_the_snapshot(wh):
     snap = wh.execute("SELECT market_cap, enterprise_value, ev_ebit, pe, fcf_yield "
                       "FROM mart.valuation_snapshot WHERE ticker = 'KO'").fetchone()
     market_cap = CLOSE * SHARES / 1e6
-    ev = market_cap + TOTAL_DEBT - x("cash", 2025)
+    ev = market_cap + NET_CLAIMS
     hand = (market_cap * 1e6, ev * 1e6, ev / x("operating_income", 2025), CLOSE / EPS_2025,
             FCF_2025 / market_cap)
     # the stored close is a 32-bit float (92.779999), hence the relative tolerance
@@ -288,7 +296,7 @@ def hand_dcf(rate=None, terminal=0.025):
     fcf6 = (nopat * (1 + terminal) * (1 - d["reinvestment_rate"])
             - d["working_capital_rate"] * revenue * terminal)
     tv = fcf6 / (rate - terminal)
-    equity = pv + tv / (1 + rate) ** 5 - TOTAL_DEBT + x("cash", 2025)
+    equity = pv + tv / (1 + rate) ** 5 - NET_CLAIMS
     return equity * 1e6 / SHARES
 
 
@@ -298,7 +306,8 @@ def test_dcf_by_hand_equals_the_app(wh):
     # The page's close is $92.78; the stored one is the 32-bit float 92.779999, which
     # moves the debt weight in the 8th digit, hence 1e-6 rather than 1e-9.
     assert result.per_share == pytest.approx(hand_dcf(), rel=1e-6)
-    assert round(result.per_share, 2) == 58.00
+    assert round(result.per_share, 2) == 58.35
+    assert NET_CLAIMS == 33_726
 
 
 def test_sensitivity_grid_by_hand_equals_the_app(wh):
@@ -381,6 +390,9 @@ def test_readme_links_the_worked_example():
 
 # Step 9 of the page: (10-K, 10-Q with the cover share count, close, shares,
 # long-term debt, short-term debt parts, cash, operating income), USD millions.
+# Verizon also tags noncontrolling interests (MinorityInterest) of 1,281; Union
+# Pacific tags no preferred stock, minority interest or short-term investments.
+PEER_NCI = {"UNP": 0, "VZ": 1_281}
 PEERS = {
     "UNP": ("0000100885-26-000037", "0000100885-26-000321", 282.65, 594_250_416, 30_294,
             {"LongTermDebtAndCapitalLeaseObligationsCurrent": 1_520, "CommercialPaper": 0},
@@ -400,6 +412,12 @@ def test_peer_inputs_are_the_filed_values(wh, ticker):
     assert filed_value(facts, "us-gaap", "CashAndCashEquivalentsAtCarryingValue", end, ten_k) == cash * 1_000_000
     for tag, millions in std.items():
         assert filed_value(facts, "us-gaap", tag, end, ten_k) == millions * 1_000_000
+    if PEER_NCI[ticker]:
+        assert filed_value(facts, "us-gaap", "MinorityInterest", end, ten_k) == PEER_NCI[ticker] * 1_000_000
+    else:
+        assert wh.execute("SELECT count(*) FROM staging.fundamentals WHERE ticker = ? AND fiscal_year = 2025 "
+                          "AND concept IN ('noncontrolling_interests', 'redeemable_noncontrolling_interests', "
+                          "'preferred_stock', 'short_term_investments')", [ticker]).fetchone()[0] == 0
     cover = [f["val"] for f in facts["dei"]["EntityCommonStockSharesOutstanding"]["units"]["shares"]
              if f["accn"] == ten_q]
     assert cover == [shares]
@@ -411,13 +429,13 @@ def test_peer_inputs_are_the_filed_values(wh, ticker):
 def hand_ev_ebit():
     out = {}
     for t, (_, _, close, shares, ltd, std, cash, ebit) in PEERS.items():
-        ev = close * shares / 1e6 + ltd + sum(std.values()) - cash
+        ev = close * shares / 1e6 + ltd + sum(std.values()) + PEER_NCI[t] - cash
         out[t] = ev / ebit
     low, high = sorted(out.values())
     rows = []
     for m in (low, (low + high) / 2, high):
         ev = m * x("operating_income", 2025)
-        equity = ev - TOTAL_DEBT + x("cash", 2025)
+        equity = ev - NET_CLAIMS
         rows.append((m, ev, equity, equity * 1e6 / SHARES))
     return out, rows
 
@@ -425,7 +443,7 @@ def hand_ev_ebit():
 def test_ev_ebit_range_by_hand_equals_the_app(wh):
     from equity_desk import multiples as mu
     peers, rows = hand_ev_ebit()
-    assert [round(peers[t], 3) for t in ("UNP", "VZ")] == [20.162, 11.862]
+    assert [round(peers[t], 3) for t in ("UNP", "VZ")] == [20.162, 11.906]
     bar = next(b for b in mu.value(wh, "KO", ["MRK", "JNJ", "UNP", "IBM", "VZ"]).bars
                if b.method.key == "ev_ebit")
     for point, (m, ev, equity, per_share) in zip((bar.low, bar.median, bar.high), rows):
@@ -507,10 +525,10 @@ def test_scenario_rule_by_hand_equals_the_app(wh):
             fcf = nopat * (1 - d["reinvestment_rate"]) - d["working_capital_rate"] * (revenue - prev)
             pv += fcf / (1 + rate) ** t
         fcf6 = nopat * 1.025 * (1 - d["reinvestment_rate"]) - d["working_capital_rate"] * revenue * 0.025
-        per_share = (pv + fcf6 / (rate - 0.025) / (1 + rate) ** 5 - TOTAL_DEBT + x("cash", 2025)) \
+        per_share = (pv + fcf6 / (rate - 0.025) / (1 + rate) ** 5 - NET_CLAIMS) \
             * 1e6 / SHARES
         assert r.per_share == pytest.approx(per_share, rel=1e-6), r.name
-    assert [round(r.per_share, 2) for r in s.rows] == [30.48, 58.34, 81.19]
+    assert [round(r.per_share, 2) for r in s.rows] == [30.83, 58.69, 81.54]
 
 
 def test_tornado_rows_by_hand(wh):
@@ -522,14 +540,14 @@ def test_tornado_rows_by_hand(wh):
     grid = valuation.sensitivity(inputs.base, a)
     assert bars["terminal_growth"].low_value == pytest.approx(grid.values[2][1], rel=1e-12)
     assert bars["terminal_growth"].high_value == pytest.approx(grid.values[2][3], rel=1e-12)
-    # Beta 0.44: the page's WACC 6.78%, and steps 6 and 7 at that rate give $44.08.
+    # Beta 0.44: the page's WACC 6.78%, and steps 6 and 7 at that rate give $44.43.
     d = hand_defaults()
     beta = d["beta"] + 0.2
     ke = TREASURY_10Y + beta * 0.05
     rate = (1 - d["debt_weight"]) * ke + d["debt_weight"] * d["cost_of_debt"] * (1 - d["tax_rate"])
     assert round(rate, 4) == 0.0678
     assert bars["beta"].high_value == pytest.approx(hand_dcf(rate), rel=1e-6)
-    assert round(bars["beta"].high_value, 2) == 44.08
+    assert round(bars["beta"].high_value, 2) == 44.43
     assert t.bars[0].key == "beta" and t.base_value == valuation.dcf(inputs.base, a).per_share
 
 

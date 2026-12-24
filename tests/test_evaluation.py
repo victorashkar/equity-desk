@@ -335,19 +335,19 @@ def test_frozen_scores_are_produced_by_this_code(wh):
 def test_check_command_prints_the_totals_and_exits_1_when_a_score_drops(tmp_path, capsys):
     # The command CI runs, against a copy of the frozen file in which one score
     # (answer accuracy 0.96995, i.e. 355 of 366) has been raised to 1.0 and the
-    # number of checks to 400,495, one more than the suite has. Both must be
+    # number of checks to 408,380, one more than the suite has. Both must be
     # reported as drops and the command must exit 1, which fails the CI step.
     frozen = json.loads(E.SCORES_FILE.read_text())
-    assert frozen["counts"] == {"questions": 540, "checks": 400494, "checks_passed": 400450}
+    assert frozen["counts"] == {"questions": 540, "checks": 408379, "checks_passed": 408335}
     frozen["scores"]["answer_accuracy"] = 1.0
-    frozen["counts"]["checks"] = 400495
+    frozen["counts"]["checks"] = 408380
     raised = tmp_path / "raised.json"
     raised.write_text(json.dumps(frozen))
     with pytest.raises(SystemExit) as e:
         E.main(["--check", "--scores", str(raised)])
     assert e.value.code == 1
     out, err = capsys.readouterr()
-    assert "Financial checks: 400,450 of 400,494 pass (99.99%)" in out
+    assert "Financial checks: 408,335 of 408,379 pass (99.99%)" in out
     # 248,999 daily rows + 102 sources + 102 end dates + 41 splits
     assert "  price: 249,244 of 249,244 (100.00%)" in out
     # 2,297 calendar quarters + 31,177 quarterly values + 13 fallback 10-Qs
@@ -358,7 +358,7 @@ def test_check_command_prints_the_totals_and_exits_1_when_a_score_drops(tmp_path
     assert "  provision: 161 of 161 (100.00%)" in out
     assert "Questions: 540 (366 answerable)" in out
     assert "answer_accuracy fell from 100.0000% to 96.9945%" in err
-    assert "number of checks fell from 400495 to 400494" in err
+    assert "number of checks fell from 408380 to 408379" in err
     assert "No score below" not in out
 
 
@@ -380,10 +380,10 @@ def test_readme_and_ci_quote_the_frozen_file_and_the_gate():
 
 def test_every_revision_row_traces_to_the_raw_files(wh):
     """The revision family rebuilds each mart.revisions row from the raw facts
-    and split files; all 20,279 hold. A changed latest value is caught."""
+    and split files; all 23,235 hold. A changed latest value is caught."""
     raw = E.load_raw()
     fam = E.revision_checks(wh, raw, config.EXTRACT_DIR)
-    assert (fam.checked, fam.passed) == (20_279, 20_279)
+    assert (fam.checked, fam.passed) == (23_235, 23_235)
     con = wh.cursor()
     con.execute("CREATE TEMP TABLE rev_copy AS SELECT * FROM mart.revisions")
     con.execute("UPDATE rev_copy SET latest_value = latest_value + 1 "

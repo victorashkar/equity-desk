@@ -12,7 +12,15 @@ Four multiples, each the peer's market value over one of its own figures:
     P/E         = close / diluted EPS
 
     market value     = close x cover-page shares outstanding
-    enterprise value = market value + long-term debt + short-term debt - cash
+    enterprise value = market value + debt + preferred stock + noncontrolling
+                       interests - cash - short-term investments   (bridge.py)
+
+EV/EBITDA follows the lease rule of bridge.py: for a company that tags both
+its operating lease liability and its operating lease cost, the liability is
+added to enterprise value and the cost to EBITDA, so the multiple is taken
+before rent on both sides; for any other company it is the plain one. EBIT
+and revenue multiples never count the leases (operating income is after the
+rent already).
 
 The peer's figures come from its latest 10-K, its close from the last trading
 day on or before the company's own close (or the latest stored close when the
@@ -23,7 +31,9 @@ are applied to the company's own figure. An enterprise multiple gives an
 enterprise value, and the bridge to a value per share is the DCF's:
 
     implied EV        = peer multiple x company figure
-    equity value      = implied EV - (long-term + short-term debt) + cash
+    equity value      = implied EV - debt - preferred stock - noncontrolling
+                        interests + cash + short-term investments
+                        (- lease liabilities for a lease-adjusted EV/EBITDA)
     value per share   = equity value / cover-page shares outstanding
 
 P/E is an equity multiple: peer P/E x the company's diluted EPS is already a
@@ -41,6 +51,7 @@ import statistics
 from dataclasses import dataclass, field
 from datetime import timedelta
 
+from . import bridge
 from .prices import split_factor, stored_splits
 
 NOT_MEANINGFUL = "not meaningful"
@@ -59,8 +70,9 @@ class Method:
 METHODS = [
     Method("ev_revenue", "EV/Revenue", "revenue", "revenue", True),
     Method("ev_ebit", "EV/EBIT", "operating_income", "operating income (EBIT)", True),
-    Method("ev_ebitda", "EV/EBITDA", "ebitda",
-           "EBITDA (derived: operating income + depreciation and amortization)", True),
+    Method("ev_ebitda", "EV/EBITDA", "ebitda_for_multiple",
+           "EBITDA (derived: operating income + depreciation and amortization, plus operating "
+           "lease cost where leases are counted)", True),
     Method("pe", "P/E", "eps_diluted", "diluted EPS", False),
 ]
 BY_KEY = {m.key: m for m in METHODS}
@@ -78,6 +90,12 @@ class Financials:
     long_term_debt: float | None = None
     short_term_debt: float | None = None
     cash: float | None = None
+    short_term_investments: float | None = None
+    preferred_stock: float | None = None
+    noncontrolling_interests: float | None = None
+    redeemable_noncontrolling_interests: float | None = None
+    operating_lease_liability: float | None = None
+    operating_lease_cost: float | None = None
     shares: float | None = None
     shares_as_of: str | None = None
     price: float | None = None
@@ -96,6 +114,26 @@ class Financials:
         return self.long_term_debt + self.short_term_debt
 
     @property
+    def lease_adjusted(self) -> bool:
+        """The lease rule: both lease lines tagged (bridge.lease_adjusted)."""
+        return bridge.lease_adjusted(vars(self))
+
+    @property
+    def ebitda_for_multiple(self) -> float | None:
+        """EBITDA, plus the operating lease cost when the leases are counted."""
+        if self.ebitda is None:
+            return None
+        return self.ebitda + (self.operating_lease_cost if self.lease_adjusted else 0.0)
+
+    def counts_leases(self, m: "Method") -> bool:
+        return m.key == "ev_ebitda" and self.lease_adjusted
+
+    def claims(self, m: "Method | None" = None) -> float | None:
+        """Enterprise value - equity value by the bridge, with the leases for
+        a lease-adjusted EV/EBITDA; None when debt or cash is missing."""
+        return bridge.claims(vars(self), leases=m is not None and self.counts_leases(m))
+
+    @property
     def market_value(self) -> float | None:
         if self.price is None or self.shares is None:
             return None
@@ -103,13 +141,17 @@ class Financials:
 
     @property
     def enterprise_value(self) -> float | None:
-        if self.market_value is None or self.total_debt is None or self.cash is None:
+        return self.enterprise_value_for(None)
+
+    def enterprise_value_for(self, m: "Method | None") -> float | None:
+        c = self.claims(m)
+        if self.market_value is None or c is None:
             return None
-        return self.market_value + self.total_debt - self.cash
+        return self.market_value + c
 
 
 def _missing_figure(f: Financials, m: Method) -> str:
-    if m.figure == "ebitda":
+    if m.figure == "ebitda_for_multiple":
         gone = [n for n, v in (("operating income", f.operating_income),
                                ("depreciation and amortization", f.depreciation)) if v is None]
         return " and ".join(gone) + " not tagged in the latest 10-K"
@@ -138,9 +180,10 @@ def peer_multiple(f: Financials, m: Method) -> PeerMultiple:
         return PeerMultiple(f.ticker, None, "no cover-page share count, so no market value")
     if f.total_debt is None or f.cash is None:
         return PeerMultiple(f.ticker, None, "debt or cash not tagged, so no enterprise value")
-    if f.enterprise_value <= 0:
+    ev = f.enterprise_value_for(m)
+    if ev <= 0:
         return PeerMultiple(f.ticker, None, f"{NOT_MEANINGFUL}: enterprise value is not positive")
-    return PeerMultiple(f.ticker, f.enterprise_value / figure)
+    return PeerMultiple(f.ticker, ev / figure, "leases counted" if f.counts_leases(m) else "")
 
 
 @dataclass(frozen=True)
@@ -178,7 +221,7 @@ def apply(company: Financials, m: Method, multiple: float) -> Point:
     if not m.enterprise:
         return Point(multiple, None, None, multiple * figure)
     ev = multiple * figure
-    equity = ev - company.total_debt + company.cash
+    equity = ev - company.claims(m)
     return Point(multiple, ev, equity, equity / company.shares)
 
 
@@ -216,9 +259,12 @@ def implied_values(company: Financials, peers: list[Financials]) -> list[Bar]:
 
 # ---------------------------------------------------------------- warehouse
 
-_FIN_SQL = """
-SELECT fiscal_year, revenue, operating_income, depreciation, eps_diluted,
-       long_term_debt, short_term_debt, cash
+_FIN_KEYS = ("fiscal_year", "revenue", "operating_income", "depreciation", "eps_diluted",
+             "long_term_debt", "short_term_debt", "cash", "short_term_investments",
+             "preferred_stock", "noncontrolling_interests", "redeemable_noncontrolling_interests",
+             "operating_lease_liability", "operating_lease_cost")
+_FIN_SQL = f"""
+SELECT {", ".join(_FIN_KEYS)}
 FROM mart.fundamentals_wide WHERE ticker = ? ORDER BY fiscal_year DESC LIMIT 1
 """
 def _close_on_or_before(con, ticker: str, as_of: str | None) -> tuple[float, str] | None:
@@ -241,9 +287,7 @@ def financials(con, ticker: str, as_of: str | None = None) -> Financials:
     shares = con.execute("SELECT shares, as_of FROM raw.shares_outstanding WHERE ticker = ?",
                          [ticker]).fetchone()
     close = _close_on_or_before(con, ticker, as_of)
-    keys = ("fiscal_year", "revenue", "operating_income", "depreciation", "eps_diluted",
-            "long_term_debt", "short_term_debt", "cash")
-    fin = dict(zip(keys, row)) if row else {}
+    fin = dict(zip(_FIN_KEYS, row)) if row else {}
     splits = stored_splits(con, ticker)
     if splits and fin.get("eps_diluted") is not None:
         filed = con.execute("SELECT CAST(filed AS VARCHAR) FROM staging.fundamentals WHERE ticker = ? "
@@ -326,7 +370,8 @@ def multiple_range(bar: Bar) -> Range:
     if not bar.plotted:
         return Range(m.label, "multiple", None, None, reason=f"{bar.status}: {bar.short}",
                      detail=f"{bar.status}: {bar.reason}")
-    lines = [f"{p.ticker} {_x(p.value)}" if p.value is not None else f"{p.ticker}: {p.reason}"
+    lines = [f"{p.ticker} {_x(p.value)}" + (f" ({p.reason})" if p.reason else "")
+             if p.value is not None else f"{p.ticker}: {p.reason}"
              for p in bar.peers]
     return Range(m.label, "multiple", bar.low.per_share, bar.high.per_share, bar.median.per_share,
                  detail=f"Peers' {m.label}:<br>" + "<br>".join(lines)

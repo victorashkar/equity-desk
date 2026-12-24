@@ -80,6 +80,7 @@ import json
 import statistics
 import sys
 import time
+from dataclasses import replace
 from datetime import date, timedelta
 from pathlib import Path
 
@@ -92,7 +93,7 @@ from . import screener as scr
 from . import multiples as mu
 from . import valuation as val
 from .pipeline import MAX_AGE_DAYS
-from .concepts import CONCEPTS, CORE_CONCEPTS
+from .concepts import BRIDGE_CONCEPTS, CONCEPTS, CORE_CONCEPTS
 from .universe import DIVISION_NAMES, read_universe
 from .warehouse import build
 from .quarterly import normalise_quarters
@@ -411,7 +412,9 @@ def coverage(con) -> dict:
         per_company[ticker] = {"fiscal_year": year, "division": sic_division(sic.get(ticker)),
                                "found": len(found), "derived": derived, "of": len(CORE_CONCEPTS),
                                "missing": missing,
-                               "bank_lines": sorted(c for c, _ in rows if c not in core)}
+                               "bank_lines": sorted(c for c, _ in rows
+                                                    if c not in core and c not in BRIDGE_CONCEPTS),
+                               "bridge_lines": sorted(c for c, _ in rows if c in BRIDGE_CONCEPTS)}
     total_found = sum(v["found"] for v in per_company.values())
     total_derived = sum(len(v["derived"]) for v in per_company.values())
     total = sum(v["of"] for v in per_company.values())
@@ -431,16 +434,18 @@ def coverage(con) -> dict:
         d["of"] += v["of"]
     for d in per_division.values():
         d["coverage"] = d["found"] / d["of"]
-    bank_lines = {}
+    bank_lines, bridge_lines = {}, {}
     for c in CONCEPTS:
         if c.core:
             continue
-        having = sorted(t for t, v in per_company.items() if c.key in v["bank_lines"])
-        bank_lines[c.key] = {"companies": len(having),
+        kind = "bridge_lines" if c.key in BRIDGE_CONCEPTS else "bank_lines"
+        having = sorted(t for t, v in per_company.items() if c.key in v[kind])
+        (bridge_lines if kind == "bridge_lines" else bank_lines)[c.key] = {"companies": len(having),
                              "finance_division": sum(per_company[t]["division"] == "H" for t in having),
                              "in": having}
     return {"companies": len(per_company), "concepts": len(CORE_CONCEPTS),
             "overall": total_found / total, "bank_lines": bank_lines,
+            "bridge_lines": bridge_lines,
             "overall_reported_only": (total_found - total_derived) / total,
             "derived_values": total_derived, "complete_companies":
                 sum(not v["missing"] for v in per_company.values()),
@@ -557,6 +562,74 @@ def dcf_summary(con, rounds: int = 200) -> dict:
             "scenarios": scen, "tornado_centre_equals_base": tornado_ok,
             "tornado_top_assumption": dict(sorted(top.items(), key=lambda kv: -kv[1])),
             "slider_recompute": _ms_stats(times)}
+
+
+BRIDGE_CHANGE = 0.05      # a value "changes" when the full bridge moves it by more than 5%
+_NEW_LINES = ("short_term_investments", "preferred_stock", "noncontrolling_interests",
+              "redeemable_noncontrolling_interests", "operating_lease_liability",
+              "operating_lease_cost")
+
+
+def _debt_minus_cash(f: mu.Financials) -> mu.Financials:
+    """The company as the bridge saw it before issue #91: debt minus cash only."""
+    return replace(f, **{k: None for k in _NEW_LINES})
+
+
+def bridge_effect(con) -> dict:
+    """How many values the full bridge (bridge.py) moves by more than 5%
+    against the old one, debt minus cash: the default DCF of every company
+    with complete defaults, and the peer-median value per share of each EV
+    multiple. Also the mid-year uplift of the DCF, (1 + WACC)^0.5 - 1 on EV."""
+    dcf_rows, uplift = {}, []
+    for t in config.COMPANIES:
+        i = val.company_inputs(con, t)
+        a = i.assumptions()
+        if i.base is None or a is None or a.discount_rate <= a.terminal_growth:
+            continue
+        old_base = val.Base(i.base.revenue, i.base.total_debt, i.base.cash, i.base.shares)
+        new, old = val.dcf(i.base, a).per_share, val.dcf(old_base, a).per_share
+        mid = val.dcf(i.base, replace(a, mid_year=True))
+        uplift.append(mid.per_share / new - 1 if new > 0 else None)
+        dcf_rows[t] = {"old": round(old, 2), "new": round(new, 2),
+                       "change": round(new / old - 1, 4) if old > 0 else None}
+    model = pr.load(con)
+    mult = {m.key: {} for m in mu.METHODS if m.enterprise}
+    for t in config.COMPANIES:
+        peers = [p.ticker for p in model.peers.get(t, [])]
+        if not peers:
+            continue
+        v = mu.value(con, t, peers)
+        old_bars = {b.method.key: b for b in mu.implied_values(
+            _debt_minus_cash(v.company), [_debt_minus_cash(p) for p in v.peers])}
+        for b in v.bars:
+            ob = old_bars[b.method.key]
+            if b.method.enterprise and b.plotted and ob.plotted and ob.median.per_share > 0:
+                mult[b.method.key][t] = round(b.median.per_share / ob.median.per_share - 1, 4)
+
+    def moved(changes) -> list[str]:
+        return sorted(t for t, c in changes if c is not None and abs(c) > BRIDGE_CHANGE)
+    dcf_moved = moved((t, r["change"]) for t, r in dcf_rows.items())
+    ups = sorted(u for u in uplift if u is not None)
+    return {"threshold": BRIDGE_CHANGE,
+            "dcf": {"compared": len(dcf_rows), "changed": len(dcf_moved), "tickers": dcf_moved,
+                    "values": {t: dcf_rows[t] for t in dcf_moved}},
+            "multiples": {k: {"compared": len(c), "changed": len(moved(c.items())),
+                              "tickers": moved(c.items())} for k, c in mult.items()},
+            "mid_year_uplift_median": round(statistics.median(ups), 4) if ups else None}
+
+
+def bridge_report(b: dict) -> str:
+    d = b["dcf"]
+    lines = [f"EV to equity bridge (debt, preferred, minority interests, cash, short-term "
+             f"investments; leases only in lease-adjusted EV/EBITDA) against debt minus cash: "
+             f"default DCF value moves by more than {b['threshold']:.0%} for {d['changed']} of "
+             f"{d['compared']} companies ({', '.join(d['tickers'])})"]
+    for k, m in b["multiples"].items():
+        lines.append(f"  peer-median {mu.BY_KEY[k].label} value per share: {m['changed']} of "
+                     f"{m['compared']} move by more than {b['threshold']:.0%}")
+    lines.append(f"  mid-year discounting raises the median default DCF value by "
+                 f"{b['mid_year_uplift_median']:.2%}")
+    return "\n".join(lines)
 
 
 def residual_income_summary(con) -> dict:
@@ -731,6 +804,7 @@ def run(extract_dir: Path = config.EXTRACT_DIR, as_of: date | None = None) -> di
         "derivation_check": derivation_checks(extract_dir),
         "dcf": dcf_summary(con),
         "residual_income": residual_income_summary(con),
+        "bridge": bridge_effect(con),
         "market": market_coverage(con),
         "valuation_backtest": backtest.run(con, extract_dir),
         "library": library_summary(con, extract_dir),
@@ -879,6 +953,8 @@ def report(r: dict) -> str:
     for t, v in d["priced"].items():
         lines.append(f"  {t}: default DCF ${v['dcf_per_share']:,.2f} against close ${v['close']:,.2f} "
                      f"on {v['close_date']} ({v['gap']:+.1%}), terminal value {v['terminal_share']:.0%} of EV")
+    if "bridge" in r:
+        lines.append(bridge_report(r["bridge"]))
     ri = r["residual_income"]
     lines.append(f"Residual income value from the defaults: {ri['valued']} of {ri['finance_filers']} "
                  f"finance filers (SIC 60 to 67); grid centre equals the base case for "
@@ -935,18 +1011,21 @@ def coverage_markdown(r: dict) -> str:
         f"Latest fiscal year of each company, {cov['concepts']} core concepts. \"Derived\" lists "
         "concepts computed by a stated rule (src/equity_desk/concepts.py) because the company does "
         "not tag them. A missing concept is shown as not available in the app; it is never estimated. "
-        "\"Bank lines\" lists the two lines that are not core (net interest income, provision for "
-        "credit losses) where the company reports them; they do not count in Found.",
+        "\"Bank lines\" lists the bank lines that are not core (net interest income, provision for "
+        "credit losses, loans) and \"Bridge lines\" the lines of the enterprise value to equity "
+        "bridge (short-term investments, operating lease liability and cost, preferred stock, "
+        "minority interests) where the company reports them; neither counts in Found.",
         "",
         f"Overall: {cov['overall']:.1%} ({cov['overall_reported_only']:.1%} without derived values).",
         "",
-        "| Ticker | Company | SIC division | FY | Found | Derived | Missing | Bank lines |",
-        "|---|---|---|---|---|---|---|---|",
+        "| Ticker | Company | SIC division | FY | Found | Derived | Missing | Bank lines | Bridge lines |",
+        "|---|---|---|---|---|---|---|---|---|",
     ]
     for t, v in cov["per_company"].items():
         out.append(f"| {t} | {names.get(t, '')} | {v['division']} | {v['fiscal_year']} | "
                    f"{v['found']}/{v['of']} | {', '.join(v['derived']) or '-'} | "
-                   f"{', '.join(v['missing']) or '-'} | {', '.join(v['bank_lines']) or '-'} |")
+                   f"{', '.join(v['missing']) or '-'} | {', '.join(v['bank_lines']) or '-'} | "
+                   f"{', '.join(v['bridge_lines']) or '-'} |")
     return "\n".join(out) + "\n"
 
 

@@ -42,7 +42,7 @@ from .views.company import (company_data_line, company_meta, company_view, filin
                             no_price_figure, peers_card, price_figure, ratio_table, snapshot_card,
                             statement_table)
 from .views.football import football
-from .views.dcf import dcf_panel, dcf_surface, overrides_from_sliders, slider_state
+from .views.dcf import DCF_IN, dcf_panel, dcf_surface, overrides_from_sliders, slider_state
 from .views.learn import EXPLAIN_HINT, explain_result, learn_content, learn_controls
 from .views.library import library_controls, library_filing_list, library_results
 from .views.revisions import revision_detail, revisions_result, revisions_summary, revisions_view
@@ -314,9 +314,9 @@ def _company_callbacks(app: Dash, db, companies: list[dict], cov: queries.Covera
         return slider_state(val.company_inputs(db.cursor(), ticker))
 
     @app.callback(Output("dcf-result", "children"), Input("ticker", "value"),
-                  Input({"type": "dcf", "key": ALL}, "value"))
-    def _dcf(ticker, values):
-        return dcf_panel(val.company_inputs(db.cursor(), ticker), overrides_from_sliders(values))
+                  *DCF_IN)
+    def _dcf(ticker, values, mid):
+        return dcf_panel(val.company_inputs(db.cursor(), ticker), overrides_from_sliders(values, mid))
 
     @app.callback(Output("dcf-card-box", "style"), Output("ri-card-box", "style"),
                   Output({"type": "ri", "key": ALL}, "value"),
@@ -335,26 +335,26 @@ def _company_callbacks(app: Dash, db, companies: list[dict], cov: queries.Covera
         return ri_panel(inputs, overrides_from_ri_sliders(values, inputs))
 
     @app.callback(Output("dcf-football", "figure"), Output("dcf-football-detail", "children"),
-                  Input("ticker", "value"), Input({"type": "dcf", "key": ALL}, "value"),
+                  Input("ticker", "value"), *DCF_IN,
                   Input("theme-light", "value"))
-    def _dcf_football(ticker, values, light):
+    def _dcf_football(ticker, values, mid, light):
         con = db.cursor()
-        return football(con, val.company_inputs(con, ticker), overrides_from_sliders(values),
+        return football(con, val.company_inputs(con, ticker), overrides_from_sliders(values, mid),
                         [p.ticker for p in peer_model.peers.get(ticker, [])],
                         dark=theme_name(light) == "dark")
 
     @app.callback(Output("dcf-scenarios-box", "children"), Output("dcf-tornado", "figure"),
                   Output("dcf-tornado-note", "children"), Input("ticker", "value"),
-                  Input({"type": "dcf", "key": ALL}, "value"), Input("theme-light", "value"))
-    def _dcf_scenarios(ticker, values, light):
-        return dcf_scenarios(val.company_inputs(db.cursor(), ticker), overrides_from_sliders(values),
+                  *DCF_IN, Input("theme-light", "value"))
+    def _dcf_scenarios(ticker, values, mid, light):
+        return dcf_scenarios(val.company_inputs(db.cursor(), ticker), overrides_from_sliders(values, mid),
                              dark=theme_name(light) == "dark")
 
     @app.callback(Output("dcf-surface", "figure"), Output("dcf-surface-note", "children"),
-                  Input("ticker", "value"), Input({"type": "dcf", "key": ALL}, "value"),
+                  Input("ticker", "value"), *DCF_IN,
                   Input("dcf-surface-view", "value"), Input("theme-light", "value"))
-    def _dcf_surface(ticker, values, view, light):
-        return dcf_surface(val.company_inputs(db.cursor(), ticker), overrides_from_sliders(values),
+    def _dcf_surface(ticker, values, mid, view, light):
+        return dcf_surface(val.company_inputs(db.cursor(), ticker), overrides_from_sliders(values, mid),
                            view, dark=theme_name(light) == "dark")
 
     @app.callback(Output("statement", "children"), Input("ticker", "value"),

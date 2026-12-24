@@ -83,8 +83,10 @@ def test_apple_multiples_by_hand(wh):
     # close 342.01 on 2026-12-21 / diluted EPS 8.98 = 38.09
     assert s["P/E"].shown == "38.09x"
     # 14,532,182,000 cover-page shares x 342.01 = 4,970,152m; EV = + 68,208 + 11,903 - 36,305
-    assert s["Enterprise value"].value == pytest.approx(5_013_957.7e6, abs=0.1e6)
-    assert s["EV/EBIT"].value == pytest.approx(31.721, abs=1e-3)     # / operating income 158,063
+    # - current marketable securities 20,417 (Apple tags no preferred stock or
+    # minority interest, and EV/EBIT leaves the leases out) = 4,993,541m
+    assert s["Enterprise value"].value == pytest.approx(4_993_540.7e6, abs=0.1e6)
+    assert s["EV/EBIT"].value == pytest.approx(31.592, abs=1e-3)     # / operating income 158,063
 
 
 def test_apple_dcf_matches_the_closed_form(wh):
@@ -105,11 +107,12 @@ def test_apple_dcf_matches_the_closed_form(wh):
     rev5 = b.revenue * (1 + g) ** 5
     f6 = rev5 * (1 + gt) * k - w * rev5 * gt
     pv_tv = f6 / (r - gt) / (1 + r) ** 5
-    per_share = (pv5 + pv_tv - b.total_debt + b.cash) / b.shares
+    # The bridge: - debt 80,111 + cash 36,305 + current marketable securities 20,417.
+    per_share = (pv5 + pv_tv - b.total_debt + b.cash + 20_417e6) / b.shares
     s = steps(ls)
     assert s["Present value of years 1-5"].value == pytest.approx(pv5, rel=1e-12)
     assert s["Value per share"].value == pytest.approx(per_share, rel=1e-12)
-    assert s["Value per share"].shown == "$143.33"
+    assert s["Value per share"].shown == "$144.73"
     assert s["Year 1 revenue"].working.startswith("$478,834m x (1 + 7.70%)")
     assert s["Cost of equity"].working == "5.02% + 1.06 x 5.00% = 10.32%"
     assert s["Cost of debt after tax"].working == "6.52% x (1 - 16.99%) = 5.41%"
@@ -294,15 +297,18 @@ def test_model_explanation_is_used_only_when_it_passes_the_check(wh):
 
 def test_explain_all_counts_every_line_and_ratio(wh, bot):
     r = learn.explain_all(wh, bot, tickers=["AAPL", "JNJ"])
-    # 25 core lines, 3 bank lines and 15 ratios for each of the two companies.
-    assert (r["lines_and_ratios"], r["explanations"]) == (43, 86)
-    assert r["passing_source_check"] == 86 and r["failures"] == []
+    # 25 core lines, 3 bank lines, 6 bridge lines and 15 ratios for each of the
+    # two companies.
+    assert (r["lines_and_ratios"], r["explanations"]) == (49, 98)
+    assert r["passing_source_check"] == 98 and r["failures"] == []
     # Apple does not tag interest expense and J&J has no operating income line
     # (results/coverage.md), so each has 24 of 25 lines with a stored figure; every
     # ratio but one cites at least one stored input, even when the ratio itself
     # is missing (Apple's interest cover still cites operating income; net
     # interest income to average assets cites total assets). Provision to
-    # average loans has neither input: 24 + 14 = 38.
-    assert r["citing_the_figure"] == 2 * 38
+    # average loans has neither input: 24 + 14 = 38. Of the bridge lines Apple
+    # tags short-term investments, lease liabilities and lease cost (3), J&J the
+    # same and a preferred stock of 0 (4): 2 x 38 + 3 + 4 = 83.
+    assert r["citing_the_figure"] == 2 * 38 + 3 + 4
     # Only lines in US dollars of at least $100m can be found printed in the 10-K.
     assert 0 < r["citing_the_printed_passage"] <= r["citing_the_figure"]

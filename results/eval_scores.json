@@ -1,7 +1,7 @@
 {
   "run": {
     "command": "python -m equity_desk.evaluation --freeze",
-    "started_at": "2026-12-24T12:28:16-08:00",
+    "started_at": "2026-12-24T14:05:59-08:00",
     "machine": {
       "os": "macOS 26.5.1",
       "arch": "arm64",
@@ -17,7 +17,7 @@
       "scikit-learn": "1.9.1",
       "networkx": "3.6.1"
     },
-    "commit": "af59572b82b9",
+    "commit": "6aea7ab1b56a",
     "uncommitted_code_or_data": false
   },
   "extract_retrieved": "2026-12-22",
@@ -26,7 +26,7 @@
     "answer_accuracy": 0.969945,
     "refusal_accuracy": 0.863636,
     "unanswerable_accuracy": 1.0,
-    "check_pass_rate": 0.99989,
+    "check_pass_rate": 0.999892,
     "check_pass_rate_fact": 1.0,
     "check_pass_rate_provision": 1.0,
     "check_pass_rate_ratio": 1.0,
@@ -40,13 +40,13 @@
   },
   "counts": {
     "questions": 540,
-    "checks": 400494,
-    "checks_passed": 400450
+    "checks": 408379,
+    "checks_passed": 408335
   },
   "checks": {
     "fact": {
-      "checked": 21373,
-      "passed": 21373,
+      "checked": 24357,
+      "passed": 24357,
       "pass_rate": 1.0,
       "by_concept": {
         "buybacks": {
@@ -117,6 +117,10 @@
           "checked": 161,
           "passed": 161
         },
+        "noncontrolling_interests": {
+          "checked": 552,
+          "passed": 552
+        },
         "operating_cash_flow": {
           "checked": 999,
           "passed": 999
@@ -125,6 +129,18 @@
           "checked": 744,
           "passed": 744
         },
+        "operating_lease_cost": {
+          "checked": 597,
+          "passed": 597
+        },
+        "operating_lease_liability": {
+          "checked": 685,
+          "passed": 685
+        },
+        "preferred_stock": {
+          "checked": 515,
+          "passed": 515
+        },
         "pretax_income": {
           "checked": 969,
           "passed": 969
@@ -132,6 +148,10 @@
         "provision_for_credit_losses": {
           "checked": 156,
           "passed": 156
+        },
+        "redeemable_noncontrolling_interests": {
+          "checked": 155,
+          "passed": 155
         },
         "revenue": {
           "checked": 995,
@@ -152,6 +172,10 @@
         "short_term_debt": {
           "checked": 811,
           "passed": 811
+        },
+        "short_term_investments": {
+          "checked": 480,
+          "passed": 480
         },
         "total_assets": {
           "checked": 988,
@@ -750,11 +774,39 @@
       ]
     },
     "valuation": {
-      "checked": 2508,
-      "passed": 2508,
+      "checked": 4453,
+      "passed": 4453,
       "pass_rate": 1.0,
       "by_input": {
         "beta": {
+          "checked": 100,
+          "passed": 100
+        },
+        "bridge line cash": {
+          "checked": 100,
+          "passed": 100
+        },
+        "bridge line debt": {
+          "checked": 100,
+          "passed": 100
+        },
+        "bridge line noncontrolling_interests": {
+          "checked": 100,
+          "passed": 100
+        },
+        "bridge line operating_lease_liability": {
+          "checked": 100,
+          "passed": 100
+        },
+        "bridge line preferred_stock": {
+          "checked": 100,
+          "passed": 100
+        },
+        "bridge line redeemable_noncontrolling_interests": {
+          "checked": 100,
+          "passed": 100
+        },
+        "bridge line short_term_investments": {
           "checked": 100,
           "passed": 100
         },
@@ -778,6 +830,10 @@
           "checked": 100,
           "passed": 100
         },
+        "ebitda": {
+          "checked": 100,
+          "passed": 100
+        },
         "enterprise_value": {
           "checked": 100,
           "passed": 100
@@ -798,11 +854,19 @@
           "checked": 100,
           "passed": 100
         },
+        "ev_ebitda": {
+          "checked": 100,
+          "passed": 100
+        },
         "fcf_yield": {
           "checked": 100,
           "passed": 100
         },
         "fcf_yield_ttm": {
+          "checked": 100,
+          "passed": 100
+        },
+        "lease_adjusted": {
           "checked": 100,
           "passed": 100
         },
@@ -813,6 +877,18 @@
         "missing starting figures": {
           "checked": 31,
           "passed": 31
+        },
+        "noncontrolling_interests": {
+          "checked": 169,
+          "passed": 169
+        },
+        "operating_lease_cost": {
+          "checked": 100,
+          "passed": 100
+        },
+        "operating_lease_liability": {
+          "checked": 169,
+          "passed": 169
         },
         "operating_margin": {
           "checked": 100,
@@ -825,6 +901,14 @@
         "pe_ttm": {
           "checked": 100,
           "passed": 100
+        },
+        "preferred_stock": {
+          "checked": 169,
+          "passed": 169
+        },
+        "redeemable_noncontrolling_interests": {
+          "checked": 169,
+          "passed": 169
         },
         "reinvestment_rate": {
           "checked": 100,
@@ -850,6 +934,10 @@
           "checked": 100,
           "passed": 100
         },
+        "short_term_investments": {
+          "checked": 169,
+          "passed": 169
+        },
         "tax_rate": {
           "checked": 100,
           "passed": 100
@@ -870,8 +958,8 @@
       "failures": []
     },
     "revision": {
-      "checked": 20279,
-      "passed": 20279,
+      "checked": 23235,
+      "passed": 23235,
       "pass_rate": 1.0,
       "by_concept": {
         "buybacks": {
@@ -942,6 +1030,10 @@
           "checked": 161,
           "passed": 161
         },
+        "noncontrolling_interests": {
+          "checked": 552,
+          "passed": 552
+        },
         "operating_cash_flow": {
           "checked": 999,
           "passed": 999
@@ -950,6 +1042,18 @@
           "checked": 744,
           "passed": 744
         },
+        "operating_lease_cost": {
+          "checked": 597,
+          "passed": 597
+        },
+        "operating_lease_liability": {
+          "checked": 657,
+          "passed": 657
+        },
+        "preferred_stock": {
+          "checked": 515,
+          "passed": 515
+        },
         "pretax_income": {
           "checked": 969,
           "passed": 969
@@ -957,6 +1061,10 @@
         "provision_for_credit_losses": {
           "checked": 80,
           "passed": 80
+        },
+        "redeemable_noncontrolling_interests": {
+          "checked": 155,
+          "passed": 155
         },
         "revenue": {
           "checked": 995,
@@ -977,6 +1085,10 @@
         "short_term_debt": {
           "checked": 254,
           "passed": 254
+        },
+        "short_term_investments": {
+          "checked": 480,
+          "passed": 480
         },
         "total_assets": {
           "checked": 988,

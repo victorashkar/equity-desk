@@ -137,7 +137,7 @@ from . import assistant as asst
 from . import config
 from .bench import (PCT_TOL, TTM_USD, USD_TOL, python_ratios, python_ttm_growth,
                     python_ttm_ratios)
-from .concepts import (CONCEPTS, CONCEPTS_BY_KEY, CORE_CONCEPTS, PROVISION_PARTS,
+from .concepts import (BRIDGE_CONCEPTS, CONCEPTS, CONCEPTS_BY_KEY, CORE_CONCEPTS, PROVISION_PARTS,
                        TEMPORARY_EQUITY, TOTAL_EQUITY_WITH_NCI, TOTAL_PROVISION)
 from .fetch import ANNUAL_FORMS, EARLIEST_QUARTER_END, QUARTERLY_FORMS, SEC_FACTS
 from .valuation import DEBT_SPREAD, HISTORY_YEARS, SPECS_BY_KEY, STATUTORY_TAX
@@ -728,9 +728,24 @@ def valuation_checks(con, values, raw: dict[str, RawFacts], extract_dir: Path,
         else:
             want = {"revenue": last["revenue"], "total_debt": lt + st, "cash": last["cash"],
                     "shares": shares}
+            # The other bridge lines: the raw value, 0 where the 10-K tags none.
+            want.update({k: last.get(k) or 0.0 for k in BRIDGE_LINES})
             for k, w in want.items():
                 fam.add(_close_enough(getattr(b, k), w, USD_TOL), ticker=ticker, input=k,
                         app=getattr(b, k), raw=w)
+        # Every line the DCF card lists: the raw value and the accession of the
+        # stored fact traced above, or 'not available' exactly where raw has none.
+        accn = {f["concept"]: f["accession"] for f in facts or []
+                if f["ticker"] == ticker and f["fiscal_year"] == fy}
+        for ln in inp.bridge:
+            parts = ("long_term_debt", "short_term_debt") if ln.key == "debt" else (ln.key,)
+            got = [last.get(c) for c in parts]
+            w = None if None in got else sum(got)
+            ok = (ln.value is None and w is None) or (
+                ln.value is not None and w is not None and abs(ln.value - w) <= USD_TOL
+                and ln.accession == ", ".join(dict.fromkeys(accn.get(c) for c in parts)))
+            fam.add(ok, ticker=ticker, input=f"bridge line {ln.key}", app=(ln.value, ln.accession),
+                    raw=w)
         price_file = extract_dir / "prices" / f"{ticker}.csv"
         close = _close(price_file)[0] if price_file.exists() else None
         mine = raw_defaults(years, rf, close, shares)
@@ -749,18 +764,31 @@ def valuation_checks(con, values, raw: dict[str, RawFacts], extract_dir: Path,
     # valuation snapshot of the priced companies: every market-multiple input
     # from the raw price file, the raw company facts and the raw split file
     cur = con.execute("SELECT ticker, fiscal_year, price, price_date, shares_split_factor, market_cap, "
-                      "enterprise_value, eps_split_factor, pe, ev_ebit, fcf_yield "
+                      "enterprise_value, eps_split_factor, pe, ev_ebit, fcf_yield, "
+                      "short_term_investments, preferred_stock, noncontrolling_interests, "
+                      "redeemable_noncontrolling_interests, operating_lease_liability, "
+                      "operating_lease_cost, lease_adjusted, ebitda, ev_ebitda "
                       "FROM mart.valuation_snapshot ORDER BY ticker")
     for (t, fy, price, pdate, sfac, mcap, ev, efac, pe, ev_ebit,
-         fcf_yield) in cur.fetchall():
+         fcf_yield, *bridge_cols, adjusted, ebitda, ev_ebitda) in cur.fetchall():
         close, cdate = _close(extract_dir / "prices" / f"{t}.csv")
         last = values.get(t, {}).get(fy, {})
         sp = splits.get(t, [])
         cov = raw_cover_shares(raw[t], sp)
         m = close * cov[0] * cov[2] if cov else None
         lt, st, cash = last.get("long_term_debt"), last.get("short_term_debt"), last.get("cash")
-        e = m + lt + st - cash if None not in (m, lt, st, cash) else None
+        e = m + lt + st - cash + raw_other_claims(last) if None not in (m, lt, st, cash) else None
         oi, eps = last.get("operating_income"), last.get("eps_diluted")
+        dep, ll, lc = last.get("depreciation"), last.get("operating_lease_liability"), \
+            last.get("operating_lease_cost")
+        eb = oi + dep if oi is not None and dep is not None else None
+        leases = ll is not None and lc is not None
+        if e is None or eb is None:
+            want_ev_ebitda = None
+        elif leases:
+            want_ev_ebitda = (e + ll) / (eb + lc) if eb + lc else None
+        else:
+            want_ev_ebitda = e / eb if eb else None
         filed = raw_eps_filed(facts or [], raw[t], t, fy) if eps is not None else None
         ek = split_since(sp, filed) if filed else 1.0
         ocf, capex = last.get("operating_cash_flow"), last.get("capex")
@@ -771,11 +799,31 @@ def valuation_checks(con, values, raw: dict[str, RawFacts], extract_dir: Path,
                   "eps_split_factor": (efac, ek),
                   "pe": (pe, close / (eps / ek) if eps else None),
                   "ev_ebit": (ev_ebit, e / oi if e is not None and oi else None),
-                  "fcf_yield": (fcf_yield, fcf / m if fcf is not None and m else None)}
+                  "fcf_yield": (fcf_yield, fcf / m if fcf is not None and m else None),
+                  "lease_adjusted": (adjusted, leases), "ebitda": (ebitda, eb),
+                  "ev_ebitda": (ev_ebitda, want_ev_ebitda)}
+        expect.update({k: (app, last.get(k)) for k, app in zip(SNAPSHOT_BRIDGE, bridge_cols)})
         for k, (app, want) in expect.items():
-            ok = app == want if k == "close_date" else _close_enough(app, want, 1e-6)
+            ok = app == want if k in ("close_date", "lease_adjusted") else _close_enough(app, want, 1e-6)
             fam.add(ok, ticker=t, input=k, app=app, raw=want)
     return fam
+
+
+# The DCF base's bridge lines besides debt and cash, and the snapshot's columns.
+BRIDGE_LINES = ("short_term_investments", "preferred_stock", "noncontrolling_interests",
+                "redeemable_noncontrolling_interests", "operating_lease_liability")
+SNAPSHOT_BRIDGE = ("short_term_investments", "preferred_stock", "noncontrolling_interests",
+                   "redeemable_noncontrolling_interests", "operating_lease_liability",
+                   "operating_lease_cost")
+
+
+def raw_other_claims(last: dict) -> float:
+    """Preferred stock + noncontrolling interests (both kinds) - short-term
+    investments from the raw values, an untagged line counting as 0: what the
+    bridge adds to market cap + debt - cash."""
+    return sum(last.get(k) or 0.0 for k in ("preferred_stock", "noncontrolling_interests",
+                                             "redeemable_noncontrolling_interests")) \
+        - (last.get("short_term_investments") or 0.0)
 
 
 # ============================================================ price checks
@@ -1065,14 +1113,16 @@ def ttm_growth_checks(con, values: dict[str, dict[tuple[int, int], dict[str, flo
 
 
 def ttm_valuation_checks(con, fam: Family, values, extract_dir: Path,
-                         raw_facts: dict[str, RawFacts] | None = None) -> None:
+                         raw_facts: dict[str, RawFacts] | None = None,
+                         annual_values: dict | None = None) -> None:
     """The snapshot's TTM multiples of the priced companies, from the raw close,
-    the raw cover-page shares and the quarterly values rebuilt from raw."""
+    the raw cover-page shares and the quarterly values rebuilt from raw; the
+    bridge lines beyond debt and cash from the latest 10-K's raw values."""
     cal = _calendar(con)
     raw_facts = raw_facts or load_raw(extract_dir)
     splits = raw_splits(extract_dir)
-    for t, price, end, ev, pe, ev_ebit, fcf_yield in con.execute(
-            "SELECT ticker, price, CAST(ttm_period_end AS VARCHAR), enterprise_value_ttm, "
+    for t, fy_last, price, end, ev, pe, ev_ebit, fcf_yield in con.execute(
+            "SELECT ticker, fiscal_year, price, CAST(ttm_period_end AS VARCHAR), enterprise_value_ttm, "
             "pe_ttm, ev_ebit_ttm, fcf_yield_ttm FROM mart.valuation_snapshot ORDER BY ticker"
     ).fetchall():
         close, _ = _close(extract_dir / "prices" / f"{t}.csv")
@@ -1087,7 +1137,9 @@ def ttm_valuation_checks(con, fam: Family, values, extract_dir: Path,
         debt = (bal["long_term_debt"] + bal["short_term_debt"]
                 if bal.get("long_term_debt") is not None and bal.get("short_term_debt") is not None
                 else None)
-        e = (m + debt - bal["cash"] if m is not None and debt is not None
+        # The other bridge lines come from the latest 10-K (the 10-Q extract holds none).
+        other = raw_other_claims((annual_values or {}).get(t, {}).get(fy_last, {}))
+        e = (m + debt - bal["cash"] + other if m is not None and debt is not None
              and bal.get("cash") is not None else None)
         ni = exp.get((*key, "net_income")) if key else None
         oi = exp.get((*key, "operating_income")) if key else None
@@ -1245,7 +1297,7 @@ def run_checks(con, extract_dir: Path = config.EXTRACT_DIR) -> dict[str, Family]
     values = traced_values(facts, raw)
     quarter, q_values = quarter_checks(con, raw, extract_dir)
     valuation = valuation_checks(con, values, raw, extract_dir, facts)
-    ttm_valuation_checks(con, valuation, q_values, extract_dir, raw)
+    ttm_valuation_checks(con, valuation, q_values, extract_dir, raw, values)
     return {"fact": fact_checks(facts, raw),
             "provision": provision_checks(facts, raw, extract_dir),
             "ratio": ratio_checks(con, values, finance_filers(extract_dir)),
@@ -1407,6 +1459,8 @@ def generate_questions(con, extract_dir: Path = config.EXTRACT_DIR, seed: int = 
     qs: list[dict] = []
     # 1. statement lines
     for c in CONCEPTS:
+        if c.key in BRIDGE_CONCEPTS:
+            continue          # added after the set was frozen; traced by the fact family
         kind = UNIT_KIND[c.unit]
         cands = [f for f in facts if f["concept"] == c.key
                  and values[f["ticker"]][f["fiscal_year"]].get(c.key) is not None

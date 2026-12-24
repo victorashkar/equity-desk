@@ -213,12 +213,12 @@ def test_scenarios_and_tornado_are_in_the_dcf_card_and_follow_the_sliders(wh):
     s = val.scenarios(inputs.history, inputs.base, inputs.assumptions(), inputs.price)
     for r in s.rows:
         assert f"${r.per_share:,.2f}" in text and f"{r.gap * 100:.1f}%" in text
-    # Largest swing at the top: beta, from $44.08 to $81.98 around the $58.00 base.
+    # Largest swing at the top: beta, from $44.43 to $82.33 around the $58.35 base.
     t = val.tornado(inputs.base, inputs.assumptions())
     assert fig.layout.yaxis.categoryarray[0].startswith("Beta (0.04 to 0.44)")
     assert [d.name for d in fig.data] == ["Input at the low end", "Input at the high end"]
-    assert note.startswith("Beta moves the value most: from $44.08 to $81.98")
-    assert "against a base of $58.00" in note and round(t.base_value, 2) == 58.00
+    assert note.startswith("Beta moves the value most: from $44.43 to $82.33")
+    assert "against a base of $58.35" in note and round(t.base_value, 2) == 58.35
     # The bars start at the base DCF and end at each value.
     low = fig.data[0]
     assert set(low.base) == {t.base_value}

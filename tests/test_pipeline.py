@@ -253,15 +253,18 @@ def test_schema_tests_pass_on_the_extract(tmp_path):
     quarters and the growth formula); the warn-only review list holds the
     one net margin above 1 (CME 2017, a tax benefit). Interactive Brokers'
     2021-2025 margins left the list when its revenue moved from the
-    customer-contract tag (fees only) to RevenuesNetOfInterestExpense."""
+    customer-contract tag (fees only) to RevenuesNetOfInterestExpense.
+    Eleven tests on the valuation snapshot's bridge columns (issue #91) make
+    138: the enterprise value and EV/EBITDA formulas, the lease rule, and the
+    ranges of the new lines."""
     db = _computed_warehouse(tmp_path)
     out = pipeline.schema_tests(db, "2026-12-22", tmp_path / "dbt")
     assert out["ran"] is True
-    assert (out["tests"], out["pass"], out["warn"], out["fail"], out["error"]) == (127, 126, 1, 0, 0)
+    assert (out["tests"], out["pass"], out["warn"], out["fail"], out["error"]) == (138, 137, 1, 0, 0)
     assert out["failed"] == []
     assert out["warned"] == ["net_margin_above_1_for_review (1 rows)"]
     assert pipeline.format_schema_tests(out).startswith(
-        "dbt schema tests: 127 run, 126 pass, 1 warn, 0 fail, 0 error")
+        "dbt schema tests: 138 run, 137 pass, 1 warn, 0 fail, 0 error")
 
 
 @needs_dbt

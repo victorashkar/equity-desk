@@ -17,8 +17,13 @@ The DCF, step by step (year t = 1..5 after the latest fiscal year, year 0):
     FCF_6           = NOPAT_5 x (1 + g_T) x (1 - reinvestment rate) - w x revenue_5 x g_T
     terminal value  = FCF_6 / (r - g_T)                            (at the end of year 5)
     enterprise value = sum of PV_t + terminal value / (1 + r)^5
-    equity value    = enterprise value - (long-term + short-term debt) + cash
+    equity value    = enterprise value - debt - preferred stock - noncontrolling
+                      interests + cash + short-term investments    (bridge.py)
     value per share = equity value / shares outstanding (cover page)
+
+The operating lease liability is shown in the bridge but not deducted: the
+free cash flow is already after the whole operating lease cost (US GAAP), so
+deducting the liability as well would count the rent twice (bridge.py).
 
 w is non-cash working capital as a share of revenue, where non-cash working
 capital = (current assets - cash) - (current liabilities - short-term debt):
@@ -29,7 +34,12 @@ negative w releases cash. In the terminal years revenue grows at g_T, so
 working capital grows by w x revenue_5 x g_T in year 6; with w = 0, FCF_6 is
 FCF_5 x (1 + g_T) as before.
 
-Cash flows are assumed to arrive at the end of each year. The free cash flow
+Cash flows are assumed to arrive at the end of each year. With the mid-year
+switch on they arrive in the middle of each year instead, as a business
+earns its cash through the year: year t is discounted by (1 + r)^(t - 0.5)
+and the terminal value, whose cash flows also arrive half a year earlier, by
+(1 + r)^4.5. Every present value, and so the enterprise value, is then the
+end-of-year one times (1 + r)^0.5. The free cash flow
 belongs to lenders and shareholders together, so it is discounted at the
 return both ask for, weighted by how much each provides.
 
@@ -52,6 +62,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field, replace
 
+from . import bridge
 from .prices import split_factor, stored_splits
 
 YEARS = 5
@@ -140,6 +151,8 @@ SPECS: tuple[Spec, ...] = (
          "exceed long-run growth of the economy; default 2.5%. Must be below the WACC."),
 )
 SPECS_BY_KEY = {s.key: s for s in SPECS}
+# The overrides key of the mid-year discounting switch (off by default).
+MID_YEAR = "mid_year"
 
 
 @dataclass(frozen=True)
@@ -159,6 +172,7 @@ class Assumptions:
     cost_of_debt: float = 0.0
     debt_weight: float = 0.0
     working_capital_rate: float = 0.0
+    mid_year: bool = False       # discount each year's cash flow from its middle
 
     @property
     def cost_of_equity(self) -> float:
@@ -180,11 +194,42 @@ class Assumptions:
 
 @dataclass(frozen=True)
 class Base:
-    """Year-0 figures the DCF starts from."""
+    """Year-0 figures the DCF starts from, and the bridge from enterprise
+    value to equity value (bridge.py). A bridge line the latest 10-K does not
+    tag is 0 here and 'not available' on the card; the lease liability is
+    kept for the card only, never deducted in the DCF."""
     revenue: float
     total_debt: float
     cash: float
     shares: float
+    short_term_investments: float = 0.0
+    preferred_stock: float = 0.0
+    noncontrolling_interests: float = 0.0
+    redeemable_noncontrolling_interests: float = 0.0
+    operating_lease_liability: float = 0.0
+
+    @property
+    def net_claims(self) -> float:
+        """Enterprise value - equity value: debt + preferred stock +
+        noncontrolling interests - cash - short-term investments."""
+        return (self.total_debt + self.preferred_stock + self.noncontrolling_interests
+                + self.redeemable_noncontrolling_interests - self.cash - self.short_term_investments)
+
+
+def make_base(row: dict, shares: float | None) -> tuple["Base | None", list[str]]:
+    """The DCF's starting figures from one fiscal year's row of concept
+    values; None and the missing names when revenue, debt, cash or the share
+    count is not available. The optional bridge lines count as 0 when untagged."""
+    needed = {"revenue": row.get("revenue"), "long_term_debt": row.get("long_term_debt"),
+              "short_term_debt": row.get("short_term_debt"), "cash": row.get("cash"),
+              "shares_outstanding": shares}
+    missing = [k for k, v in needed.items() if v is None]
+    if missing:
+        return None, missing
+    extra = {k: row.get(k) or 0.0 for k in bridge.OPTIONAL}
+    return Base(row["revenue"], bridge.line_value(row, "debt"), row["cash"], shares,
+                operating_lease_liability=row.get("operating_lease_liability") or 0.0,
+                **extra), []
 
 
 @dataclass(frozen=True)
@@ -215,6 +260,10 @@ class DCFResult:
     # growth a price implies has a closed form (backtest.implied_terminal_growth).
     terminal_cash: float = 0.0   # NOPAT_5 x (1 - reinvestment rate)
     terminal_wc: float = 0.0     # w x revenue_5
+    # What the terminal value is multiplied by to bring it to today:
+    # 1 / (1 + r)^5, or (1 + r)^0.5 / (1 + r)^5 with the mid-year switch.
+    terminal_discount: float = 0.0
+    mid_year: bool = False
 
     @property
     def terminal_share(self) -> float:
@@ -231,22 +280,25 @@ def dcf(base: Base, a: Assumptions, discount_rate: float | None = None,
     if r <= g_t:
         raise ValueError(f"discount rate {r:.2%} must be above terminal growth {g_t:.2%}")
     years, revenue = [], base.revenue
+    shift = 0.5 if a.mid_year else 0.0
     for t in range(1, YEARS + 1):
         prev, revenue = revenue, revenue * (1 + a.revenue_growth)
         nopat = revenue * a.operating_margin * (1 - a.tax_rate)
         capital = nopat * a.reinvestment_rate
         wc = a.working_capital_rate * (revenue - prev)
         fcf = nopat - capital - wc
-        df = 1 / (1 + r) ** t
+        df = 1 / (1 + r) ** (t - shift)
         years.append(Year(t, revenue, nopat, capital + wc, fcf, df, fcf * df, capital, wc))
     pv_fcf = sum(y.pv for y in years)
     cash5 = years[-1].nopat * (1 - a.reinvestment_rate)
     wc5 = a.working_capital_rate * years[-1].revenue
     tv = (cash5 * (1 + g_t) - wc5 * g_t) / (r - g_t)
-    pv_tv = tv * years[-1].discount_factor
+    tv_df = 1 / (1 + r) ** (YEARS - shift)
+    pv_tv = tv * tv_df
     ev = pv_fcf + pv_tv
-    equity = ev - base.total_debt + base.cash
-    return DCFResult(years, r, g_t, pv_fcf, tv, pv_tv, ev, equity, equity / base.shares, cash5, wc5)
+    equity = ev - base.net_claims
+    return DCFResult(years, r, g_t, pv_fcf, tv, pv_tv, ev, equity, equity / base.shares, cash5, wc5,
+                     tv_df, a.mid_year)
 
 
 @dataclass(frozen=True)
@@ -684,6 +736,9 @@ class Inputs:
     shares: float | None = None
     book_equity: float | None = None
     ri_defaults: dict[str, Default] = field(default_factory=dict)
+    # The bridge from enterprise value to equity value, each line with its
+    # tag and accession or 'not available' (bridge.lines).
+    bridge: list = field(default_factory=list)
 
     @property
     def is_financial(self) -> bool:
@@ -719,7 +774,8 @@ class Inputs:
         vals.update({k: v for k, v in (overrides or {}).items() if v is not None})
         if self.risk_free is None or any(vals.get(s.key) is None for s in SPECS):
             return None
-        return Assumptions(risk_free=self.risk_free, **{s.key: vals[s.key] for s in SPECS})
+        return Assumptions(risk_free=self.risk_free, mid_year=bool((overrides or {}).get(MID_YEAR)),
+                           **{s.key: vals[s.key] for s in SPECS})
 
 
 def _clip(x: float, spec: Spec) -> float:
@@ -1075,12 +1131,9 @@ def company_inputs(con, ticker: str) -> Inputs:
     factor = split_factor(stored_splits(con, ticker), str(shares[1])) if shares else 1.0
     if shares:
         shares = (shares[0] * factor, shares[1])
-    needed = {"revenue": last.get("revenue"), "long_term_debt": last.get("long_term_debt"),
-              "short_term_debt": last.get("short_term_debt"), "cash": last.get("cash"),
-              "shares_outstanding": shares[0] if shares else None}
-    missing = [k for k, v in needed.items() if v is None]
-    base = None if missing else Base(needed["revenue"], needed["long_term_debt"] + needed["short_term_debt"],
-                                     needed["cash"], needed["shares_outstanding"])
+    base, missing = make_base(last, shares[0] if shares else None)
+    lines = (bridge.lines(bridge.facts_for(con, ticker, last["fiscal_year"]))
+             if last.get("fiscal_year") is not None else [])
     price_value = price[0] if price and price[0] is not None else None
     price_date = str(price[1]) if price and price[1] is not None else None
     stock = stored_closes(con, ticker) if price_value is not None else []
@@ -1095,4 +1148,4 @@ def company_inputs(con, ticker: str) -> Inputs:
                   defaults=defaults_from_filings(rows, market), beta_fit=beta,
                   shares_split_factor=factor, history=filed_history(rows),
                   shares=shares[0] if shares else None, book_equity=last.get("equity"),
-                  ri_defaults=ri_defaults_from_filings(rows, market))
+                  ri_defaults=ri_defaults_from_filings(rows, market), bridge=lines)
