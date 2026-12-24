@@ -976,10 +976,87 @@ Microsoft $248.20 vs $458.76, Coca-Cola $58.00 vs $92.78, Walmart $32.12 vs
 $121.66, Nvidia $67.38 vs $140.81). The defaults are a mechanical starting
 point, not a fair value.
 
-**Banks and insurers.** For a bank, borrowing and lending is the business
-itself, so "debt" is not financing and capital spending says little about
-reinvestment. The card shows a warning for any company in SIC groups 60 to 67
-(finance, insurance and real estate).
+**Banks and insurers: the residual income model.** For a bank, borrowing
+and lending is the business itself. Deposits are its raw material, not the
+way it is financed, so "debt" in a WACC means nothing, a bank has no working
+capital in the usual sense, and its capital spending says little about how
+much it reinvests. A free cash flow DCF cannot be built from such a balance
+sheet. So for every company in SIC groups 60 to 67 (banks, credit companies,
+brokers, insurers, real estate trusts and other finance filers, 24 of the
+100) the Company view shows a residual income card instead of the DCF card.
+
+The idea fits in one sentence: a bank is worth its book equity plus the
+present value of whatever it earns above what its shareholders ask for on
+that equity. Book equity is the shareholders' money in the business
+(assets minus liabilities). If shareholders ask for 10% a year and the bank
+earns 14% on its equity (its return on equity, ROE), the extra 4 points on
+each dollar of book equity is the **residual income**: profit after a charge
+for the shareholders' capital. A bank that earns exactly 10% adds nothing
+beyond its book value, so it is worth 1x book; one that earns less is worth
+less than its book value, however much it grows.
+
+Year by year, for five years after the latest fiscal year:
+
+- net income = ROE x the book equity at the start of the year;
+- dividends = payout ratio x net income; what is not paid out is added to
+  book equity, so book equity grows at ROE x (1 - payout ratio);
+- residual income = (ROE - cost of equity) x the book equity at the start of
+  the year, discounted at the cost of equity.
+
+After year five the gap between ROE and the cost of equity is assumed to
+close by a stated share each year (the **fade**): competition and regulators
+wear down above-normal returns. Residual income then changes each year by
+(1 + book growth) x (1 - fade), and the terminal value adds up that
+shrinking stream. The value is book equity + the present value of the five
+years + the present value of the terminal value, divided by the cover-page
+share count. Dividing that value by book equity per share gives the
+**implied price-to-book**, shown next to the price-to-book at the latest
+close, the measure bank analysts quote most.
+
+Each assumption has a slider, an explanation on hover and a default from
+the filings:
+
+| Assumption | Default |
+|---|---|
+| ROE | the median of the company's yearly ROE (net income / average equity) over every stored year, so one unusual year does not set it |
+| Payout ratio | dividends paid / net income over the last three fiscal years; the note under the slider adds what buybacks returned |
+| Cost of equity | 10-year Treasury yield + beta x 5% equity risk premium, beta from 60 monthly returns on SPY as for the DCF |
+| Fade | 20% a year, a round assumption not from the filings (the gap halves in about three years) |
+
+A grid under the result shows the value per share for the cost of equity 1
+and 0.5 points either side (rows) and ROE 2 and 1 points either side
+(columns); its bold centre cell is the base case. When a figure the model
+needs is missing, the card says which and why instead of a value: no
+shareholders' equity line, equity at or below zero (there is no capital to
+earn a return on), no cover-page share count, or no dividends tagged (then
+the payout slider must be set). Nothing is filled in.
+
+**Checking it.** A toy bank with $1,000 of book equity, a constant 12% ROE,
+half its profit paid out (so book equity grows 6% a year), a 10% cost of
+equity and no fade has residual income of 20 in year one growing 6% a year
+for ever, worth 20 / (10% - 6%) = 500, so the bank is worth 1,500. That is
+the textbook formula book x (ROE - growth) / (cost of equity - growth) =
+1,000 x 6% / 4%, and the code gives it exactly; a second toy with a 50%
+fade is worked year by year in the test, and a bank whose ROE equals its
+cost of equity is worth its book whatever it pays out. JPMorgan Chase's
+fiscal 2025 is worked by hand from its 10-K in
+[WORKED_EXAMPLE.md](WORKED_EXAMPLE.md), step 12: ROE 14.07% (the median of
+nine years), payout 27.18%, cost of equity 10.23%, $179.34 a share or 1.31x
+book, against a close of $308.99 (2.26x book).
+
+On the committed data 20 of the 24 finance filers get a value from the
+defaults; Berkshire Hathaway, CME, Interactive Brokers and Simon Property
+have no single cover-page share count (and Berkshire and Simon tag no
+dividends paid). The value is below the close for 19 of the 20. Three
+reasons are worth knowing before reading much into that. Buybacks: banks
+return much of their profit by buying back shares, which the default payout
+leaves out (JPMorgan's dividends and buybacks together were 63.7% of net
+income against 27.18% for dividends alone). Preferred stock is inside
+shareholders' equity and is not separated from the common shareholders'
+part. And real estate trusts (SIC 6798) must pay out most of their taxable
+income, so their dividends exceed their accounting net income and the
+payout default is held at 100%; their book equity is property at
+depreciated cost, so the model says little about them.
 
 **The sensitivity grid.** The two inputs that move a DCF most are the
 WACC and the terminal growth rate. The grid shows the value per share for

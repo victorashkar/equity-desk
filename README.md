@@ -15,7 +15,9 @@ What it does:
   peers (each with the reason), and a DCF at the weighted average cost of capital with explained
   sliders, a sensitivity grid, a football field against peer multiples and the traded price, bear,
   base and bull scenarios from the company's own years and a tornado of each assumption's effect;
-  revised figures are marked with their filing history, and a Revisions tab ranks the largest.
+  banks, insurers and other finance filers get a residual income value (book equity plus the
+  present value of returns above the cost of equity) with its own sliders, grid and implied
+  price-to-book instead; revised figures are marked with their filing history, and a Revisions tab ranks the largest.
 - **Compare**: two to four companies side by side: latest fiscal-year and TTM ratios with formulas, best and worst marked
   (a missing figure is "not available" and never ranked), revenue indexed to the first common year, margin and return
   small multiples on shared axes and each default DCF against its close; the selection is in the address (`/?compare=KO,PM`).
@@ -122,12 +124,13 @@ companies.
 | Screener P/E, EV/EBIT and FCF yield, latest fiscal year (TTM) | 97 (84), 52 (50) and 75 (71) companies (5, 4 and 5 with prices for five); the rest lack diluted EPS, a cover-page share count, operating income or a debt line, and read "not available" |
 | WACC beta regressed on 60 monthly returns on SPY | 99 companies; Constellation Energy, listed in January 2022, has 59 and gets beta 1 |
 | DCF value per share with every default from the filings and prices | 50 of 100 companies with every default; the others once the missing assumptions are set |
+| Residual income value per share (instead of the DCF for SIC 60 to 67) | 20 of the 24 finance filers; the other 4 have no single cover-page share count |
 | Valuation backtest | 53 companies, 318 cases (the other 47 lack a line the default DCF needs in every year, such as operating income); 137 with a beta regressed on the 60 monthly returns before the filing |
 
 ## Screenshots
 
 Headless Chrome captures of the app on the committed files by
-`python scripts/capture_views.py`, `capture_compare.py`, `capture_football.py`, `capture_tornado.py`, `capture_revisions.py`, `capture_ttm.py` and `capture_trends.py`,
+`python scripts/capture_views.py`, `capture_compare.py`, `capture_football.py`, `capture_tornado.py`, `capture_revisions.py`, `capture_ttm.py`, `capture_trends.py` and `capture_residual.py`,
 with the 97,203 passages in `data/library`; colours come from `assets/tokens.css`.
 
 ![Company view, dark theme: Apple's income statement and ratios for FY2024 to FY2026 with an explain link on every line, the daily price chart with the 50-day average, RSI and MACD panels, the valuation snapshot at the $342.01 close of 2026-12-21, recent filings and the five nearest peers](docs/screenshots/company-dark.png)
@@ -144,6 +147,7 @@ with the 97,203 passages in `data/library`; colours come from `assets/tokens.css
 | Compare | Coca-Cola, Philip Morris, Merck and J&J from `/?compare=KO,PM,MRK,JNJ`: ratios on FY2025 and each TTM with the best and worst marked (Merck's and J&J's operating margin, ROIC and interest cover "not available" and unranked; Philip Morris's ROE and debt to equity on negative equity shown but not ranked), revenue indexed to FY2016 = 100 (Merck 163.3, Philip Morris 152.3, J&J 131.0, Coca-Cola 114.5 in FY2025), margins and returns on shared axes, and the default DCF against the close ($58.00 against $92.78 for Coca-Cola, $233.95 against $183.87 for Philip Morris); on a 375 px phone the table becomes one card per company | [compare-dark.png](docs/compare-dark.png), [compare-phone-dark.png](docs/compare-phone-dark.png) | [compare-light.png](docs/compare-light.png), [compare-phone-light.png](docs/compare-phone-light.png) |
 | DCF football field | Coca-Cola's value per share by method: DCF across the sensitivity grid ($34.75 to $148.25, base $58.00), the low to high of its five nearest peers' EV/Revenue, EV/EBIT, EV/EBITDA and P/E, the 52-week range and the $92.78 close; the EV/EBIT hover names each peer's multiple, and the table bridges each bar from EV to a share (docs/HOW_IT_WORKS.md, sec. 8) | [dcf-football-dark.png](docs/dcf-football-dark.png) | [dcf-football-light.png](docs/dcf-football-light.png) |
 | DCF scenarios and tornado | Coca-Cola's bear, base and bull cases from its own FY2016 to FY2025 10-K figures (25th, 50th and 75th percentile of 9 growth rates and 10 margins: $30.48, $58.35 and $81.19 against the $92.78 close) and the tornado of its ten assumptions around the $58.00 base, beta on top (0.04 to 0.44 moves the value from $81.98 to $44.08), with the hover on that bar (docs/WORKED_EXAMPLE.md, steps 10 and 11) | [dcf-tornado-dark.png](docs/dcf-tornado-dark.png) | [dcf-tornado-light.png](docs/dcf-tornado-light.png) |
+| Residual income (banks and insurers) | JPMorgan Chase, SIC 6021, gets this card in place of the DCF: the four sliders on their FY2025 defaults (ROE 14.07%, the median of nine years; payout 27.18%; cost of equity 10.23%; fade 20%) with a plain explanation of each, five years of book equity and residual income, $179.34 a share or 1.31x book against the $308.99 close (2.26x), and the cost of equity by ROE grid centred on the base case (docs/WORKED_EXAMPLE.md, step 12) | [residual-income-dark.png](docs/residual-income-dark.png), [residual-income-phone-dark.png](docs/residual-income-phone-dark.png) | [residual-income-light.png](docs/residual-income-light.png), [residual-income-phone-light.png](docs/residual-income-phone-light.png) |
 | Trailing twelve months | Coca-Cola's income statement and ratios for FY2023 to FY2025 with a TTM column to 2 Oct 2026 (TTM revenue $51,054m, operating margin 30.0% against 28.7% for FY2025), the table scrolled to it with the line names held; the screener on the TTM of all 100 companies with TTM revenue, operating income and net income growth, windows ending 2026-09-26 to 2026-12-03 | [ttm-company-dark.png](docs/ttm-company-dark.png), [ttm-screener-dark.png](docs/ttm-screener-dark.png) | [ttm-company-light.png](docs/ttm-company-light.png), [ttm-screener-light.png](docs/ttm-screener-light.png) |
 | Revision history | Microsoft's last 10 fiscal years with a "rev" marker on each figure a later 10-K changed; FY2017 net income opened: first filed as $21,204m (2017-08-02), $25,489m since the FY2018 10-K restated it for the revenue standard (+20.2%), the step chart and the three 10-Ks with EDGAR links | [revision-history-dark.png](docs/revision-history-dark.png) | [revision-history-light.png](docs/revision-history-light.png) |
 | Trends and bridge | Coca-Cola's revenue, operating income and free cash flow for FY2016 to FY2025 with the TTM to 2 Oct 2026 hatched last ($51,054m revenue), gross, operating and net margin on one axis, and the FY2025 bridge from revenue $47,941m to free cash flow $5,296m (R&D a gap marked "not available"; the dark capture shows the hover of the derived $1,261m step with its tags and accession); the same card on a 375 px phone (docs/HOW_IT_WORKS.md, sec. 3) | [trends-dark.png](docs/trends-dark.png), [trends-phone-dark.png](docs/trends-phone-dark.png) | [trends-light.png](docs/trends-light.png), [trends-phone-light.png](docs/trends-phone-light.png) |
@@ -173,7 +177,8 @@ with the 97,203 passages in `data/library`; colours come from `assets/tokens.css
    cards and charts): the screener keeps missing values as "not available"
    (sorted last, dropped only on request); the DCF discounts five years of
    free cash flow at a WACC, with defaults from the filings and prices, a 3D view against the
-   close (`surface.py`), a football field beside peer multiples (`multiples.py`), scenarios and a tornado.
+   close (`surface.py`), a football field beside peer multiples (`multiples.py`), scenarios and a tornado;
+   finance filers are valued by residual income on book equity instead.
 6. **Backtest** (`backtest.py`): the default DCF on each past 10-K, with
    only what was public on the filing date, against the close 2 years later.
 7. **Search and answer** (`search.py`, `assistant.py`): TF-IDF over the
@@ -232,7 +237,7 @@ flowchart LR
         Q[queries<br/>read-only queries, formatting]
         SCR[screener<br/>filters, missing kept, sort last]
         IND[indicators<br/>SMA, EMA, RSI, MACD, Bollinger]
-        VAL[valuation<br/>DCF at the WACC, sensitivity grid,<br/>scenarios, tornado]
+        VAL[valuation<br/>DCF at the WACC, sensitivity grid,<br/>scenarios, tornado;<br/>residual income for banks]
         MULT[multiples<br/>peer EV/Revenue, EV/EBIT,<br/>EV/EBITDA, P/E; football field]
         SURF[surface<br/>3D value surfaces,<br/>implied growth and margin]
         BT[backtest<br/>DCF on past 10-Ks vs<br/>price two years later]
@@ -451,8 +456,12 @@ Every count below is recomputed by `tests/test_readme_limitations.py` from the f
   With five years of prices every case had beta 1 and the WACC made the backtest worse
   (64.6% against 55.9%); now it makes it better overall (50.6% against 53.2% before it), as
   the 137 cases with a regressed beta are about level (58.7% against 58.4%). Apple
-  tags no interest expense (cost of debt = Treasury + 1.5 points); banks have no working
-  capital default, and the card warns for SIC groups 60 to 67.
+  tags no interest expense (cost of debt = Treasury + 1.5 points).
+- Finance filers (SIC 60 to 67) get a residual income value instead of the DCF: 20 of 24
+  from the defaults (Berkshire, CME, Interactive Brokers and Simon Property have no single
+  cover-page share count). Its payout default counts dividends, not buybacks, book equity
+  includes preferred stock, and REITs' payout is held at 100%; the fade of 20% a year is
+  a round assumption.
 - The screener's default period is each company's latest fiscal year, which is FY2026 for
   23 companies and FY2025 for 77, so a screen compares years that end up to a year apart
   (the TTM period fixes this for most). Ratios on negative or tiny equity are shown as
