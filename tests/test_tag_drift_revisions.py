@@ -127,7 +127,7 @@ def test_approach_section_quotes_the_dictionary_and_evaluation_counts():
             "provision for credit losses)") in approach
     checks = json.loads((ROOT / "results" / "eval_scores.json").read_text())["checks"]
     assert f"all {checks['fact']['checked']:,} stored facts" in approach
-    assert f"all {checks['ratio']['checked']:,} ratios and {checks['valuation']['checked']} DCF" in approach
+    assert f"all {checks['ratio']['checked']:,} ratios and {checks['valuation']['checked']:,} DCF" in approach
     # Everything the section quotes passed in the frozen run.
     for kind in ("fact", "ratio", "valuation"):
         assert checks[kind]["passed"] == checks[kind]["checked"]
