@@ -163,7 +163,9 @@ def test_every_lesson_on_every_company_matches_the_app(wh):
     assert r["companies"] == 100
     assert r["failures"] == []
     got = {k: (v["examples"], v["checks"]) for k, v in r["lessons"].items()}
-    assert got == {"statements": (85, 134), "margins": (97, 311), "roe_roic": (57, 171),
+    # Goldman Sachs, Morgan Stanley and Wells Fargo have revenue since the bank
+    # tags were added, so the margins lesson works on all 100 companies.
+    assert got == {"statements": (86, 135), "margins": (100, 315), "roe_roic": (57, 171),
                    "dcf": (50, 150), "multiples": (5, 19), "indicators": (5, 25)}
 
 
@@ -204,7 +206,8 @@ def test_explain_a_line_cites_definition_figure_and_10k_page(wh, bot):
     ans = learn.explain(wh, bot, "concept", "revenue", "AAPL")
     assert ans.status == "answered" and ans.mode == "extractive" and ans.check.ok
     assert [s.id for s in ans.sources] == ["D1", "F1", "P1"]
-    assert ans.sources[0].cite.startswith("concepts.py, Revenue: Revenues, RevenueFromContract")
+    assert ans.sources[0].cite.startswith(
+        "concepts.py, Revenue: Revenues, RevenuesNetOfInterestExpense, RevenueFromContract")
     assert ("Apple Inc. reported revenue of $478,834m for fiscal 2026, the year ended 2026-09-26 "
             "[F1].") in ans.text
     assert ("The 10-K filed 2026-11-03 prints it as 478,834 (USD millions) in Item 8, "
@@ -264,9 +267,9 @@ def test_model_explanation_is_used_only_when_it_passes_the_check(wh):
 
 def test_explain_all_counts_every_line_and_ratio(wh, bot):
     r = learn.explain_all(wh, bot, tickers=["AAPL", "JNJ"])
-    # 25 lines and 13 ratios for each of the two companies.
-    assert (r["lines_and_ratios"], r["explanations"]) == (38, 76)
-    assert r["passing_source_check"] == 76 and r["failures"] == []
+    # 25 core lines, 2 bank lines and 13 ratios for each of the two companies.
+    assert (r["lines_and_ratios"], r["explanations"]) == (40, 80)
+    assert r["passing_source_check"] == 80 and r["failures"] == []
     # Apple does not tag interest expense and J&J has no operating income line
     # (results/coverage.md), so each has 24 of 25 lines with a stored figure; every
     # ratio cites at least one stored input, even when the ratio itself is

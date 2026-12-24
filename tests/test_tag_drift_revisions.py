@@ -121,8 +121,10 @@ def test_approach_section_quotes_the_dictionary_and_evaluation_counts():
     assert f"maps {len(CONCEPTS)} concepts to {n_tags} us-gaap tags" in approach
     assert f"(revenue alone has {len(CONCEPTS_BY_KEY['revenue'].tags)})" in approach
     derived = [c.key for c in CONCEPTS if c.derivation is not None]
-    assert sorted(derived) == ["sga", "short_term_debt", "total_liabilities"]
-    assert f"{len(derived)} concepts (total liabilities, SG&A, short-term debt)" in approach
+    assert sorted(derived) == ["provision_for_credit_losses", "sga", "short_term_debt",
+                               "total_liabilities"]
+    assert (f"{len(derived)} concepts (total liabilities, SG&A, short-term debt and the "
+            "provision for credit losses)") in approach
     checks = json.loads((ROOT / "results" / "eval_scores.json").read_text())["checks"]
     assert f"all {checks['fact']['checked']:,} stored facts" in approach
     assert f"all {checks['ratio']['checked']:,} ratios and {checks['valuation']['checked']} DCF" in approach

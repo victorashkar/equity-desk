@@ -125,7 +125,12 @@ RATIO_WORDS = {
     "interest_cover": ["interest cover", "interest coverage"],
 }
 CONCEPT_WORDS = {
-    "revenue": ["revenue", "revenues", "net sales", "sales", "turnover"],
+    "revenue": ["revenue", "revenues", "net revenue", "net revenues", "net sales", "sales",
+                "turnover"],
+    "net_interest_income": ["net interest income", "net interest"],
+    "provision_for_credit_losses": ["provision for credit losses", "provisions for credit losses",
+                                    "credit loss provision", "loan loss provision",
+                                    "provision for loan losses"],
     "cost_of_revenue": ["cost of revenue", "cost of sales", "cost of goods sold", "cogs"],
     "gross_profit": ["gross profit"],
     "rnd": ["research and development", "r&d"],

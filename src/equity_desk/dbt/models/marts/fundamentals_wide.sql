@@ -5,6 +5,8 @@ SELECT
     fiscal_year,
     max(period_end)                                                    AS period_end,
     max(value) FILTER (WHERE concept = 'revenue')                      AS revenue,
+    max(value) FILTER (WHERE concept = 'net_interest_income')          AS net_interest_income,
+    max(value) FILTER (WHERE concept = 'provision_for_credit_losses')  AS provision_for_credit_losses,
     max(value) FILTER (WHERE concept = 'cost_of_revenue')              AS cost_of_revenue,
     max(value) FILTER (WHERE concept = 'gross_profit')                 AS gross_profit,
     max(value) FILTER (WHERE concept = 'rnd')                          AS rnd,

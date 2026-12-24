@@ -117,3 +117,45 @@ def test_fetch_treasury_updates_only_treasury_entries_of_the_manifest(tmp_path):
     assert files["sec/companyfacts_AAPL.json"] == sec_entry
     assert files["treasury/yield_curve_2022.csv"]["url"] == TREASURY.format(year=2022)
     assert m["generated_at"] == "g"
+
+
+def test_retrim_reads_only_the_cache_and_keeps_the_new_bank_tags(tmp_path, monkeypatch):
+    """`python -m equity_desk.fetch --retrim` rewrites the company facts from
+    data/raw with the current dictionary and never touches the network: a
+    company missing from the cache is an error, not a download."""
+    import json
+
+    import pytest
+
+    from equity_desk import config
+    from equity_desk.fetch import SEC_FACTS, retrim_company_facts
+    from equity_desk.ingest import Fetched, PoliteClient
+
+    raw = {"cik": 7, "entityName": "Toy Bank", "facts": {"us-gaap": {
+        "RevenuesNetOfInterestExpense": {"label": "Net revenue", "units": {"USD": [
+            {"start": "2025-01-01", "end": "2025-12-31", "val": 100, "accn": "A1", "form": "10-K",
+             "filed": "2026-02-01", "fy": 2025, "fp": "FY", "frame": "CY2025"}]}},
+        "InterestIncomeExpenseNet": {"label": "NII", "units": {"USD": [
+            {"start": "2025-01-01", "end": "2025-12-31", "val": 60, "accn": "A1", "form": "10-K",
+             "filed": "2026-02-01"}]}},
+        "InterestIncomeExpenseNonoperatingNet": {"units": {"USD": [
+            {"start": "2025-01-01", "end": "2025-12-31", "val": -1, "accn": "A1", "form": "10-K",
+             "filed": "2026-02-01"}]}},
+    }}}
+    cache = PoliteClient(tmp_path / "raw" / "sec", "test")
+    cache._write_cache(Fetched(SEC_FACTS.format(cik=7), "2026-12-22T00:00:00Z",
+                               json.dumps(raw).encode(), False), 200)
+    monkeypatch.setattr(config, "COMPANIES", {"TOYB": 7})
+    assert retrim_company_facts(tmp_path / "extract", tmp_path / "raw") == ["TOYB"]
+    out = json.loads((tmp_path / "extract" / "sec" / "companyfacts_TOYB.json").read_text())
+    gaap = out["facts"]["us-gaap"]
+    # The two bank tags are kept, fy/fp/frame dropped; the non-operating
+    # interest line is not a dictionary tag and is dropped.
+    assert sorted(gaap) == ["InterestIncomeExpenseNet", "RevenuesNetOfInterestExpense"]
+    assert gaap["RevenuesNetOfInterestExpense"]["units"]["USD"] == [
+        {"start": "2025-01-01", "end": "2025-12-31", "val": 100, "accn": "A1", "form": "10-K",
+         "filed": "2026-02-01"}]
+
+    monkeypatch.setattr(config, "COMPANIES", {"TOYB": 7, "NOPE": 8})
+    with pytest.raises(Exception, match="not in the data/raw cache"):
+        retrim_company_facts(tmp_path / "extract", tmp_path / "raw")

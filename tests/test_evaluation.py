@@ -225,8 +225,10 @@ def test_committed_questions_are_what_the_generator_writes(wh):
 
 def test_question_set_shape():
     qs = E.load_all_questions()
-    assert len(qs) == 500
-    assert len({q["id"] for q in qs}) == 500
+    # 476 generated (216 of them on the 27 statement lines, 16 on the two bank
+    # lines) and the 40 hand-written ones
+    assert len(qs) == 516
+    assert len({q["id"] for q in qs}) == 516
     labels = {}
     for q in qs:
         labels[q["expect"]] = labels.get(q["expect"], 0) + 1
@@ -235,7 +237,10 @@ def test_question_set_shape():
             assert q["value"] and q["ticker"] and q["year"]
         if q["id"].startswith("g-"):
             assert q["source"]
-    assert labels == {"figure": 316, "passage": 10, "refuse": 88, "not_found": 86}
+    assert labels == {"figure": 332, "passage": 10, "refuse": 88, "not_found": 86}
+    bank = [q for q in qs if q["id"].startswith("g-fig-")
+            and any(k in q["id"] for k in ("net_interest_income", "provision_for_credit_losses"))]
+    assert len(bank) == 16
 
 
 # -- gate and frozen scores -------------------------------------------------

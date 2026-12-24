@@ -91,7 +91,7 @@ def _load_fundamentals(con, extract_dir: Path, manifest: dict) -> None:
 
     concept_rows = [{"concept": c.key, "label": c.label, "statement": c.statement,
                      "kind": c.kind, "unit": c.unit, "tags": ", ".join(c.tags),
-                     "explain": c.explain, "position": i} for i, c in enumerate(CONCEPTS)]
+                     "explain": c.explain, "core": c.core, "position": i} for i, c in enumerate(CONCEPTS)]
     con.register("concepts_df", pd.DataFrame(concept_rows))
     con.execute("CREATE OR REPLACE TABLE staging.concepts AS SELECT * FROM concepts_df")
 
