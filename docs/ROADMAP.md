@@ -215,6 +215,21 @@ step adds trading, broker connections or investment advice.
   the evaluation suite traces all 127,892 stored rows and 28 splits to the raw
   Yahoo files, and tests/test_fetch_prices.py checks NVDA, UNP and BKNG by
   hand.
+- After 1.0.0 (README "Next steps" item 3): three years of quarters, the
+  10-Q XBRL fallback and TTM growth. The extract keeps 10-Q facts for
+  quarters ending from 2021 (2,297 company quarters instead of 1,093).
+  Where the SEC company facts stop at an earlier 10-Q, `xbrl_instance.py`
+  reads the later 10-Qs from each filing's own XBRL instance in EDGAR
+  Archives (13 filings of 7 companies), keeping the registrant's own figures
+  and the filing's accession, so all 100 latest TTM windows end within 92
+  days of the latest. The dbt mart `ttm_growth` pairs each TTM with the one
+  four quarters earlier by window functions and refuses growth unless all
+  eight quarters join; 14 new schema tests (125 in all) cover contiguity and
+  the growth formula, and the screener's TTM period shows revenue, operating
+  income and net income growth. Coca-Cola's growth is worked by hand from
+  eight quarters in tests/test_ttm_growth.py and Duke's fallback in
+  tests/test_xbrl_instance.py; the evaluation suite traces all 33,487
+  quarter checks and 20,673 growth values to the raw files.
 
 ## Planned, in order
 
