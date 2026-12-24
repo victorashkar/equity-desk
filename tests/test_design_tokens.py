@@ -14,12 +14,14 @@ import pytest
 
 from equity_desk import queries
 from equity_desk import surface as sf
+from equity_desk import trends as tr
 from equity_desk import valuation as val
 from equity_desk import watchlist as wl
 from equity_desk.views import theme
 from equity_desk.views.common import none_figure
 from equity_desk.views.company import price_figure
 from equity_desk.views.dcf import surface_figure
+from equity_desk.views.trends import bridge_figure, flow_figure, margin_figure
 from equity_desk.views.watchlist import sparkline
 
 SRC = Path(__file__).resolve().parents[1] / "src" / "equity_desk"
@@ -30,7 +32,8 @@ STYLE = (ASSETS / "style.css").read_text(encoding="utf-8")
 COLOURS = ("surface", "raised", "border", "border-strong", "text", "muted", "accent",
            "on-accent", "positive", "negative", "na", "hover", "shadow",
            "chart-grid", "chart-1", "chart-2", "chart-3", "chart-4", "chart-band",
-           "chart-plane", "chart-implied", "chart-marker", "scale-low", "scale-mid", "scale-high")
+           "chart-plane", "chart-implied", "chart-marker", "chart-gross", "chart-operating",
+           "chart-net", "scale-low", "scale-mid", "scale-high")
 TEXT_COLOURS = ("text", "muted", "accent", "positive", "negative", "na")
 SURFACES = ("surface", "raised")
 
@@ -170,6 +173,13 @@ def test_every_colour_in_the_figures_comes_from_the_tokens(wh, name):
     a = inputs.assumptions({})
     figs["surface"] = surface_figure(sf.build("rate_growth", inputs.base, a, inputs.price),
                                      inputs.price_date, dark=dark)
+    # The Trends card: Coca-Cola has a TTM point, J&J a missing operating income.
+    for ticker in ("KO", "JNJ"):
+        t = tr.trends(wh, ticker)
+        figs[f"revenue {ticker}"] = flow_figure(t, "revenue", dark)
+        figs[f"operating income {ticker}"] = flow_figure(t, "operating_income", dark)
+        figs[f"margins {ticker}"] = margin_figure(t, dark)
+        figs[f"bridge {ticker}"] = bridge_figure(tr.bridge(wh, ticker, "FY2025"), dark)
     allowed = _allowed(name)
     for key, fig in figs.items():
         used = _colours(fig.to_plotly_json())
@@ -180,6 +190,7 @@ def test_every_colour_in_the_figures_comes_from_the_tokens(wh, name):
     assert figs["surface"].layout.template.layout.paper_bgcolor == t["raised"]
     assert figs["price"].layout.template.layout.paper_bgcolor == t["surface"]
     assert figs["none"].layout.template.layout.paper_bgcolor == t["surface"]
+    assert figs["bridge KO"].layout.template.layout.paper_bgcolor == t["raised"]
 
 
 # ---------------------------------------------------------------- contrast

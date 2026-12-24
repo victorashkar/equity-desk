@@ -9,13 +9,14 @@ filings do not contain is shown as "not available", never estimated.
 
 What it does:
 
-- **Screener and Company view**: statements, ratios with their formulas and
-  a trailing twelve-month (TTM) column built from the 10-Qs, a screener on
-  the latest fiscal year or the TTM (with year-over-year TTM growth), a price chart with indicators, the five nearest peers by financial profile
-  (each with the reason), and a DCF at the weighted average cost of capital
-  with explained sliders, a sensitivity grid and a football-field chart that
-  sets it against peer multiples and the traded price; revised figures are
-  marked with their filing history, and a Revisions tab ranks the largest.
+- **Screener and Company view**: statements, ratios with their formulas and a trailing
+  twelve-month (TTM) column built from the 10-Qs, trend charts of revenue, operating income,
+  free cash flow and margins with a revenue to free cash flow bridge, a screener on the latest
+  fiscal year or the TTM (with year-over-year TTM growth), a price chart with indicators, the
+  five nearest peers by financial profile (each with the reason), and a DCF at the weighted
+  average cost of capital with explained sliders, a sensitivity grid and a football-field chart
+  against peer multiples and the traded price; revised figures are marked with their filing
+  history, and a Revisions tab ranks the largest.
 - **Library and Ask**: the latest 10-K and 10-Q of each company, split into
   items and passages and searchable. The Ask tab answers only from the
   stored figures and passages; every sentence cites its source, an answer
@@ -125,7 +126,7 @@ companies.
 ## Screenshots
 
 Headless Chrome captures of the app on the committed files by
-`python scripts/capture_views.py`, `capture_football.py`, `capture_revisions.py` and `capture_ttm.py`,
+`python scripts/capture_views.py`, `capture_football.py`, `capture_revisions.py`, `capture_ttm.py` and `capture_trends.py`,
 with the 97,203 passages in `data/library`; colours come from `assets/tokens.css`.
 
 ![Company view, dark theme: Apple's income statement and ratios for FY2024 to FY2026 with an explain link on every line, the daily price chart with the 50-day average, RSI and MACD panels, the valuation snapshot at the $342.01 close of 2026-12-21, recent filings and the five nearest peers](docs/screenshots/company-dark.png)
@@ -142,6 +143,7 @@ with the 97,203 passages in `data/library`; colours come from `assets/tokens.css
 | DCF football field | Coca-Cola's value per share by method: DCF across the sensitivity grid ($34.75 to $148.25, base $58.00), the low to high of its five nearest peers' EV/Revenue, EV/EBIT, EV/EBITDA and P/E, the 52-week range and the $92.78 close; the EV/EBIT hover names each peer's multiple, and the table bridges each bar from EV to a share (docs/HOW_IT_WORKS.md, sec. 8) | [dcf-football-dark.png](docs/dcf-football-dark.png) | [dcf-football-light.png](docs/dcf-football-light.png) |
 | Trailing twelve months | Coca-Cola's income statement and ratios for FY2023 to FY2025 with a TTM column to 2 Oct 2026 (TTM revenue $51,054m, operating margin 30.0% against 28.7% for FY2025), the table scrolled to it with the line names held; the screener on the TTM of all 100 companies with TTM revenue, operating income and net income growth, windows ending 2026-09-26 to 2026-12-03 | [ttm-company-dark.png](docs/ttm-company-dark.png), [ttm-screener-dark.png](docs/ttm-screener-dark.png) | [ttm-company-light.png](docs/ttm-company-light.png), [ttm-screener-light.png](docs/ttm-screener-light.png) |
 | Revision history | Microsoft's last 10 fiscal years with a "rev" marker on each figure a later 10-K changed; FY2017 net income opened: first filed as $21,204m (2017-08-02), $25,489m since the FY2018 10-K restated it for the revenue standard (+20.2%), the step chart and the three 10-Ks with EDGAR links | [revision-history-dark.png](docs/revision-history-dark.png) | [revision-history-light.png](docs/revision-history-light.png) |
+| Trends and bridge | Coca-Cola's revenue, operating income and free cash flow for FY2016 to FY2025 with the TTM to 2 Oct 2026 hatched last ($51,054m revenue), gross, operating and net margin on one axis, and the FY2025 bridge from revenue $47,941m to free cash flow $5,296m (R&D a gap marked "not available"; the dark capture shows the hover of the derived $1,261m step with its tags and accession); the same card on a 375 px phone (docs/HOW_IT_WORKS.md, sec. 3) | [trends-dark.png](docs/trends-dark.png), [trends-phone-dark.png](docs/trends-phone-dark.png) | [trends-light.png](docs/trends-light.png), [trends-phone-light.png](docs/trends-phone-light.png) |
 
 ![DCF football field, light theme: Coca-Cola's DCF range, the four peer-multiple ranges (EV/EBITDA a single point on Verizon) and the 52-week range against the $58.00 base DCF and the $92.78 close, with the EV/EBIT hover listing Union Pacific 20.2x, Verizon 11.9x and the three peers without tagged operating income](docs/dcf-football-light.png)
 
@@ -238,6 +240,7 @@ flowchart LR
         PEER[peers<br/>ratio z-scores, cosine,<br/>company / SIC / peer graph]
         LEARN[learn<br/>six lessons checked against<br/>the marts, cited explainers]
         WL[watchlist<br/>named lists, 1d / 1m / 1y change]
+        TRD[trends<br/>fiscal-year and TTM series,<br/>revenue to FCF bridge]
     end
 
     subgraph UI[Dash app]
@@ -268,7 +271,8 @@ flowchart LR
     WH --> TR --> DBT --> DB
     WH --> DB
     DB --> Q & VAL & MULT & PEER & LEARN & SRCH & ASK
-    Q --> SCR & APP
+    Q --> SCR & APP & TRD
+    TRD --> APP
     IND & SCR --> APP
     VAL --> SURF & BT
     VAL & SURF & MULT --> APP
@@ -397,8 +401,7 @@ Requires Python 3.11 or newer.
 python -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"
 
-pytest                                   # offline, no Ollama needed (the dbt tests skip without the
-                                         # dbt extra; tests/test_dag.py runs only where Airflow is installed)
+pytest      # offline, no Ollama; dbt tests skip without the dbt extra, tests/test_dag.py without Airflow
 python -m equity_desk.refresh --offline  # build data/equity_desk.duckdb from the extract
 python -m equity_desk.app                # open http://127.0.0.1:8050
 python -m equity_desk.bench              # writes results/benchmark.json
@@ -406,8 +409,7 @@ python -m equity_desk.evaluation --check # 279,272 checks and 540 questions; fai
 
 # dbt models and schema tests on the warehouse file
 pip install -e ".[dbt]"
-EQUITY_DESK_DB=data/equity_desk.duckdb dbt build \
-    --project-dir src/equity_desk/dbt --profiles-dir src/equity_desk/dbt
+EQUITY_DESK_DB=data/equity_desk.duckdb dbt build --project-dir src/equity_desk/dbt --profiles-dir src/equity_desk/dbt
 
 # Download fresh data (SEC asks for a contact in the User-Agent)
 export SEC_USER_AGENT="Your Name your.email@example.com"
@@ -418,7 +420,7 @@ python -m equity_desk.library            # latest 10-K and 10-Q text of all 100 
 
 # Screenshots (needs Google Chrome)
 pip install -e ".[shots]"
-python scripts/capture_views.py
+python scripts/capture_views.py && python scripts/capture_trends.py
 ```
 
 Scheduling with Airflow is described in [docs/AIRFLOW.md](docs/AIRFLOW.md).
@@ -428,8 +430,7 @@ such as `llama3.2` and start the app; it uses the first installed model and
 falls back to the extractive answer when the model's answer fails the source
 check. `EQUITY_DESK_ASSISTANT=extractive` turns the model off.
 
-Planned work is in [docs/ROADMAP.md](docs/ROADMAP.md), the design in
-[docs/DESIGN.md](docs/DESIGN.md) and the history in [CHANGELOG.md](CHANGELOG.md).
+Planned work is in [docs/ROADMAP.md](docs/ROADMAP.md), the design in [docs/DESIGN.md](docs/DESIGN.md) and the history in [CHANGELOG.md](CHANGELOG.md).
 
 ## Limitations
 
