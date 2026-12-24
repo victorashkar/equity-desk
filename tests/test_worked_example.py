@@ -375,3 +375,63 @@ def test_doc_names_the_filings_it_uses():
 
 def test_readme_links_the_worked_example():
     assert re.search(r"\]\(docs/WORKED_EXAMPLE\.md\)", README)
+
+
+# ---------------------------------------------------------------- 9. the football field's EV/EBIT
+
+# Step 9 of the page: (10-K, 10-Q with the cover share count, close, shares,
+# long-term debt, short-term debt parts, cash, operating income), USD millions.
+PEERS = {
+    "UNP": ("0000100885-26-000037", "0000100885-26-000321", 282.65, 594_250_416, 30_294,
+            {"LongTermDebtAndCapitalLeaseObligationsCurrent": 1_520, "CommercialPaper": 0},
+            1_266, 9_846),
+    "VZ": ("0000732712-26-000007", "0000732712-26-000052", 50.18, 4_144_598_336, 139_532,
+           {"DebtCurrent": 18_618}, 19_048, 29_259),
+}
+
+
+@pytest.mark.parametrize("ticker", list(PEERS))
+def test_peer_inputs_are_the_filed_values(wh, ticker):
+    ten_k, ten_q, close, shares, ltd, std, cash, ebit = PEERS[ticker]
+    facts = json.loads((config.EXTRACT_DIR / "sec" / f"companyfacts_{ticker}.json").read_text())["facts"]
+    end = "2025-12-31"
+    assert filed_value(facts, "us-gaap", "OperatingIncomeLoss", end, ten_k) == ebit * 1_000_000
+    assert filed_value(facts, "us-gaap", "LongTermDebtAndCapitalLeaseObligations", end, ten_k) == ltd * 1_000_000
+    assert filed_value(facts, "us-gaap", "CashAndCashEquivalentsAtCarryingValue", end, ten_k) == cash * 1_000_000
+    for tag, millions in std.items():
+        assert filed_value(facts, "us-gaap", tag, end, ten_k) == millions * 1_000_000
+    cover = [f["val"] for f in facts["dei"]["EntityCommonStockSharesOutstanding"]["units"]["shares"]
+             if f["accn"] == ten_q]
+    assert cover == [shares]
+    got = wh.execute("SELECT arg_max(close, date), max(date) FROM raw.peer_prices WHERE symbol = ? "
+                     "AND date <= DATE '2026-12-21'", [ticker]).fetchone()
+    assert round(got[0], 2) == close and str(got[1]) == "2026-12-21"
+
+
+def hand_ev_ebit():
+    out = {}
+    for t, (_, _, close, shares, ltd, std, cash, ebit) in PEERS.items():
+        ev = close * shares / 1e6 + ltd + sum(std.values()) - cash
+        out[t] = ev / ebit
+    low, high = sorted(out.values())
+    rows = []
+    for m in (low, (low + high) / 2, high):
+        ev = m * x("operating_income", 2025)
+        equity = ev - TOTAL_DEBT + x("cash", 2025)
+        rows.append((m, ev, equity, equity * 1e6 / SHARES))
+    return out, rows
+
+
+def test_ev_ebit_range_by_hand_equals_the_app(wh):
+    from equity_desk import multiples as mu
+    peers, rows = hand_ev_ebit()
+    assert [round(peers[t], 3) for t in ("UNP", "VZ")] == [20.162, 11.862]
+    bar = next(b for b in mu.value(wh, "KO", ["MRK", "JNJ", "UNP", "IBM", "VZ"]).bars
+               if b.method.key == "ev_ebit")
+    for point, (m, ev, equity, per_share) in zip((bar.low, bar.median, bar.high), rows):
+        # the stored closes are 32-bit floats (282.649994), hence the tolerance
+        assert point.multiple == pytest.approx(m, rel=1e-7)
+        assert point.enterprise_value / 1e6 == pytest.approx(ev, rel=1e-7)
+        assert point.per_share == pytest.approx(per_share, rel=1e-7)
+    printed = [f"| {m:.3f}x | {ev:,.1f} | {eq:,.1f} | ${ps:.2f} |" for m, ev, eq, ps in rows]
+    assert all(p in DOC for p in printed), printed

@@ -2,7 +2,8 @@
 
 This page follows one company from the numbers in its annual report to every
 figure equity-desk shows for it: the ratios, the market multiples, the
-weighted average cost of capital (WACC) and the default DCF value per share. You need only a calculator (or a spreadsheet)
+weighted average cost of capital (WACC), the default DCF value per share and
+the EV/EBIT range of the football field. You need only a calculator (or a spreadsheet)
 and the filing. [HOW_IT_WORKS.md](HOW_IT_WORKS.md) explains the method in
 general; this page is the same method applied once, with nothing left out.
 
@@ -271,6 +272,52 @@ terminal value) and repeat step 7. With the WACC this close to terminal
 growth the value is very sensitive: one point less WACC and one point more
 growth gives $148.25, 2.6 times the base case.
 
+## Step 9. The football field: Coca-Cola on its peers' EV/EBIT
+
+The football field under the DCF also values Coca-Cola at the multiples its
+five nearest peers by financial profile trade at. Those peers are Merck,
+Johnson & Johnson, Union Pacific, IBM and Verizon (the Nearest peers card
+gives the reason for each). For EV/EBIT only two count: Merck, J&J and IBM
+tag no operating income in their latest 10-K, so they are left out of the
+range and named in the chart's hover instead of being guessed.
+
+Each peer's enterprise value uses its close on 21 December 2026 (the day of
+Coca-Cola's own close), its cover-page share count and the debt, cash and
+operating income of its fiscal 2025 10-K:
+
+| | Union Pacific | Verizon |
+|---|---|---|
+| 10-K (fiscal 2025) | `0000100885-26-000037` | `0000732712-26-000007` |
+| Cover-page shares (10-Q) | 594,250,416 (`0000100885-26-000321`) | 4,144,598,336 (`0000732712-26-000052`) |
+| Close | $282.65 | $50.18 |
+| Long-term debt | 30,294 | 139,532 |
+| Short-term debt | 1,520 (current portion of long-term debt + commercial paper 0) | 18,618 (`DebtCurrent`) |
+| Cash | 1,266 | 19,048 |
+| Operating income (EBIT) | 9,846 | 29,259 |
+
+    Union Pacific  market cap = 282.65 x 594,250,416 = $167,964.9m
+                   EV         = 167,964.9 + 30,294 + 1,520 - 1,266 = $198,512.9m
+                   EV / EBIT  = 198,512.9 / 9,846 = 20.162x
+    Verizon        market cap = 50.18 x 4,144,598,336 = $207,975.9m
+                   EV         = 207,975.9 + 139,532 + 18,618 - 19,048 = $347,077.9m
+                   EV / EBIT  = 347,077.9 / 29,259 = 11.862x
+    median of two  = (20.162 + 11.862) / 2 = 16.012x
+
+Each multiple times Coca-Cola's own operating income of 13,762 gives an
+enterprise value, and the same bridge as step 7 gives a value per share:
+
+| | Multiple | Implied EV | Less debt 45,492, plus cash 10,270 | Per share (/ 4,301,902,335) |
+|---|---|---|---|---|
+| Low (Verizon) | 11.862x | 163,248.5 | 128,026.5 | $29.76 |
+| Median | 16.012x | 220,357.4 | 185,135.4 | $43.04 |
+| High (Union Pacific) | 20.162x | 277,466.4 | 242,244.4 | $56.31 |
+
+So the EV/EBIT bar runs from $29.76 to $56.31 with a tick at $43.04. The
+whole range sits below the $92.78 close and around the $58.00 DCF: at 31.6x
+(step 3) Coca-Cola trades at a higher multiple of its operating income than
+either peer. Two peers make a thin range; the chart shows it as computed
+and the hover says which peers are missing and why.
+
 ## Where to see the same figures in the app
 
 Build the warehouse with `python -m equity_desk.refresh --offline`, run
@@ -278,4 +325,5 @@ Build the warehouse with `python -m equity_desk.refresh --offline`, run
 statements and ratios show steps 1 and 2 with each line's tag and accession
 number, the valuation snapshot shows step 3, and the DCF card at the bottom
 starts on the defaults of step 4, spells out the WACC of step 5 above its
-table and shows the grid of step 8.
+table, shows the grid of step 8 and, under it, the football field with the
+EV/EBIT row of step 9 in its bridge table.

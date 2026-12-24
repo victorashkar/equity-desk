@@ -229,7 +229,8 @@ the app says "gross profit not tagged" so the reader knows.
 
 ## 4. Market multiples
 
-These use today's price as well as the filings:
+These use today's price as well as the filings (section 8 applies the same
+multiples of a company's peers to value it, in the football field):
 
 - **Market cap** = latest close x shares outstanding. The share count comes
   from the cover page of the latest 10-K or 10-Q.
@@ -677,19 +678,54 @@ above growth is left empty. Computing a surface takes a median 1.0 ms (rates
 and growths) and 3.0 ms (growth and margin) for Apple, and about 6 ms with
 the chart.
 
-**The peer-multiples cross-check.** A second, quicker way to value a company
-is to ask what similar companies cost. The card takes the median P/E and
-EV/EBIT of the peers and applies them to the company's own diluted earnings
-per share and operating income (for EV/EBIT it then subtracts debt, adds cash
-and divides by the share count). Peers are the companies with a stored price
-in the same two-digit SIC industry group: Microsoft (7372) for Alphabet (7370),
-for example. Only five companies have stored prices and none of them shares a
-group with another, so for those five the check uses the other four priced
-companies and says plainly that they are not industry peers. Losses (negative
-multiples) are left out of the medians. For Apple: median P/E of J&J 23.07x,
-Coca-Cola 30.52x, Microsoft 25.56x and Walmart 44.56x is 28.04x, times FY2026
-diluted EPS of $8.98 = $251.79; median EV/EBIT 31.56x (J&J has none) gives
-$340.27.
+**The football field: the DCF beside what peers trade at.** A DCF is one
+way to value a company; analysts also ask what similar companies cost, and
+show every method as a range on one chart, called a football field because
+the bars look like the yard lines. Under the sensitivity grid the card draws
+one horizontal bar per method, in dollars per share:
+
+- **DCF (sensitivity grid)**: from the lowest to the highest of the grid's
+  25 values, with a tick at the base case. A long bar means the value
+  depends heavily on the WACC and terminal growth.
+- **Four peer multiples**: what the company would be worth if it traded
+  like its five nearest peers by financial profile (section 15). For each
+  peer the app computes four multiples from its close, its cover-page
+  shares and its latest 10-K: **EV/Revenue**, **EV/EBIT** (operating
+  income), **EV/EBITDA** and **P/E**. EBITDA is not a line companies tag,
+  so it is derived as operating income + depreciation and amortization and
+  labelled as derived. The lowest, median and highest peer multiple are each
+  multiplied by the company's own figure. An EV multiple gives an enterprise
+  value, so the same bridge as the DCF follows: minus debt, plus cash,
+  divided by the cover-page shares. P/E already gives a price per share (it
+  is the equity holders' multiple), so it needs no bridge. A table under the
+  chart shows every step of the bridge for the low, median and high.
+- **52-week traded range**: the lowest daily low and highest daily high of
+  the last 52 weeks, when the company has stored prices.
+
+Two vertical lines mark the base DCF (dashed) and the latest close (solid).
+Hovering a bar names each peer and its multiple. Every peer close is taken
+on or before the company's own close, so all multiples are measured on the
+same day.
+
+A multiple of a loss means nothing: a P/E of -15 does not say the company
+is cheap. So a peer whose figure is missing, zero or negative is left out of
+that range and named in the hover with the reason (Merck, J&J and IBM tag no
+operating income, so Coca-Cola's EV/EBIT rests on Union Pacific and
+Verizon). When the company's own figure is missing or negative (an
+operating loss, a loss per share), the row reads "not meaningful" with the
+reason and has no bar. Nothing is estimated.
+
+For Coca-Cola on 21 December 2026 the bars run: DCF $34.75 to $148.25 (base
+$58.00); EV/Revenue $19.80 to $82.07; EV/EBIT $29.76 to $56.31; EV/EBITDA
+$16.91 (Verizon is the only peer with both operating income and
+depreciation tagged, so it is a single point); P/E $37.57 to $76.60; traded
+range $67.27 to $100.56, with the close at $92.78. Every peer bar and
+the base DCF sit below the price: the market pays more for Coca-Cola's
+earnings than for these peers'. [WORKED_EXAMPLE.md](WORKED_EXAMPLE.md),
+step 9, works the EV/EBIT bar by hand. Only the five hand-checked companies
+and 22 of their peers have stored prices, so for the other 95 companies
+most peers have no close and their rows read "not available" or rest on one
+peer.
 
 **How it is checked.** A test values a toy company by hand: revenue 1,000
 growing 10% a year, margin 20%, tax 25%, reinvestment 40%, discount rate 10%,
@@ -713,7 +749,8 @@ and on Coca-Cola's 61 month-end closes, stored as a test fixture and
 recomputed by hand (0.028425 / 0.119418 = 0.238). The grid centre is checked
 against the base case for every company with a full default DCF (42 of 42),
 and Apple's defaults are checked against the figures above. One slider move
-(DCF, grid and peer check) takes a median 1.5 ms.
+(DCF, grid, the four peer multiples and the 52-week range) takes a median
+13.2 ms; reading the five peers' figures and closes is most of it.
 
 ## 9. Testing the DCF against what happened later
 
@@ -1649,10 +1686,10 @@ trust:
   peers in the same industry) depend only on the data and the code. Anyone
   who runs the command on the same commit gets the same number, and the
   automated tests on GitHub recompute most of them on every change.
-- **Timings** (3.5 ms for a screener refresh, 1.5 ms for a DCF slider
+- **Timings** (3.6 ms for a screener refresh, 13.2 ms for a DCF slider
   move) depend on the computer. On a slower laptop they will be larger.
   Re-running on the same machine moved them by a few percent: the screener
-  refresh was 3.9 ms in an earlier run and 3.6 ms in this one.
+  refresh was 3.9 ms in an earlier run, then 3.5 ms and 3.6 ms.
 
 Re-running everything on 23 December 2026, after the bank lines were added,
 changed the counts the new tags touch (coverage, facts, the question set,

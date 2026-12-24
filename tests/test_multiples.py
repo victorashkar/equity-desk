@@ -169,3 +169,24 @@ def test_peer_price_list_holds_the_nearest_peers_of_every_priced_company(wh):
     assert wanted == set(config.PEER_PRICE_STOCKS)
     n = wh.execute("SELECT count(DISTINCT symbol) FROM raw.peer_prices").fetchone()[0]
     assert n == len(config.PEER_PRICE_STOCKS)
+
+
+def test_how_it_works_quotes_coca_colas_football_field(wh):
+    from pathlib import Path
+
+    from equity_desk import valuation as val
+    how = " ".join((Path(__file__).resolve().parents[1] / "docs" / "HOW_IT_WORKS.md")
+                   .read_text(encoding="utf-8").split())
+    inputs = val.company_inputs(wh, "KO")
+    a = inputs.assumptions()
+    dcf = mu.dcf_range(val.sensitivity(inputs.base, a).values, val.dcf(inputs.base, a).per_share)
+    bars = {b.method.key: b for b in mu.value(wh, "KO", ["MRK", "JNJ", "UNP", "IBM", "VZ"]).bars}
+    lo, hi, _, _ = mu.traded_range(wh, "KO")
+    rng = lambda b: f"${b.low.per_share:.2f} to ${b.high.per_share:,.2f}"   # noqa: E731
+    for text in (f"DCF ${dcf.low:.2f} to ${dcf.high:.2f} (base ${dcf.mid:.2f})",
+                 f"EV/Revenue {rng(bars['ev_revenue'])}", f"EV/EBIT {rng(bars['ev_ebit'])}",
+                 f"EV/EBITDA ${bars['ev_ebitda'].low.per_share:.2f} (Verizon is the only peer",
+                 f"P/E {rng(bars['pe'])}", f"traded range ${lo:.2f} to ${hi:.2f}",
+                 f"close at ${inputs.price:.2f}"):
+        assert text in how, text
+    assert [p.ticker for p in bars["ev_ebitda"].used] == ["VZ"]
