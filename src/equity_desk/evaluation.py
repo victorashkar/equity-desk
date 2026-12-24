@@ -32,6 +32,15 @@ not the warehouse tables, and compares them with what the warehouse holds.
              valuation.py; for the priced companies, the close, market value,
              enterprise value, P/E, EV/EBIT and FCF yield of the valuation
              snapshot recomputed from the raw price file.
+  revision   Every row of mart.revisions (each reported figure's first and
+             latest value) is rebuilt from the raw facts of its tag and fiscal
+             year (10-K rows, full-year flows, balance-sheet dates that end a
+             fiscal year): first value, accession and filing date from the
+             earliest filing, latest value and accession from the newest, the
+             number of 10-Ks, change and percent change, and the kind
+             (unchanged, stock split, other) with the split ratio, recomputed
+             by the mart's rules from the raw split files of the price
+             responses (prices/*_splits.json).
 
 Part 2, questions. data/eval_questions.json holds questions generated from
 templates over the committed extract (python -m equity_desk.evaluation
@@ -525,6 +534,137 @@ def valuation_checks(con, values, raw: dict[str, RawFacts], extract_dir: Path) -
     return fam
 
 
+# ============================================================ revision checks
+SPLIT_TOL = 0.01            # a split ratio must hold within 1%
+MAX_WHOLE_SPLIT = 50        # x 1,000 or / 1,000,000 is a scale error, not a split
+EPS_CENT = 0.005            # half a cent: the rounding of an EPS printed to the cent
+
+
+def raw_year_ends(raw: RawFacts) -> set[str]:
+    """Dates that end a full-year flow in a 10-K, under any dictionary tag: a
+    balance-sheet figure counts only on one of these."""
+    ends = set()
+    for c in CONCEPTS:
+        if c.kind != "duration":
+            continue
+        for tag in c.tags:
+            for r in raw.rows(tag, c.unit):
+                if r.get("start") and MIN_YEAR_DAYS <= (
+                        date.fromisoformat(r["end"]) - date.fromisoformat(r["start"])).days <= MAX_YEAR_DAYS:
+                    ends.add(r["end"])
+    return ends
+
+
+def raw_reports(raw: RawFacts, concept: str, tag: str, fiscal_year: int,
+                year_ends: set[str]) -> list[dict]:
+    """Every 10-K row of this tag that reports this concept's fiscal year."""
+    c = CONCEPTS_BY_KEY[concept]
+    out = []
+    for r in raw.rows(tag, c.unit):
+        if fy_label(r["end"]) != fiscal_year:
+            continue
+        if c.kind == "duration":
+            if not r.get("start") or not MIN_YEAR_DAYS <= (
+                    date.fromisoformat(r["end"]) - date.fromisoformat(r["start"])).days <= MAX_YEAR_DAYS:
+                continue
+        elif r["end"] not in year_ends:
+            continue
+        out.append(r)
+    return out
+
+
+def raw_splits(extract_dir: Path) -> dict[str, list[tuple[str, float]]]:
+    """{symbol: [(date, new shares per old share)]} from the raw split files."""
+    out: dict[str, list[tuple[str, float]]] = {}
+    for p in sorted((extract_dir / "prices").glob("*_splits.json")):
+        out[p.stem.removesuffix("_splits")] = [
+            (s["date"], s["numerator"] / s["denominator"]) for s in json.loads(p.read_text())]
+    return out
+
+
+def split_match(concept: str, first: float, latest: float, first_filed: str, latest_filed: str,
+                splits: list[tuple[str, float]]) -> tuple[float, str] | None:
+    """The split ratio r that turns the first value into the latest (shares x r,
+    EPS / r) by the price split checks or a whole number, or None."""
+    if concept not in ("shares_diluted", "eps_diluted") or first == latest:
+        return None
+    if concept == "shares_diluted":
+        r = latest / first if first else None
+    else:
+        r = first / latest if latest else None
+    if r is None or r <= 0:
+        return None
+    known = [ratio for day, ratio in splits if first_filed < day <= latest_filed]
+    if known:
+        k = 1.0
+        for ratio in known:
+            k *= ratio
+        if abs(r / k - 1) <= SPLIT_TOL:
+            return k, "price split check"
+    whole = float(round(r)) if r >= 1 else 1 / round(1 / r)
+    if 2 <= max(whole, 1 / whole) <= MAX_WHOLE_SPLIT and abs(r / whole - 1) <= SPLIT_TOL:
+        return whole, "whole-number ratio"
+    return None
+
+
+def revision_checks(con, raw: dict[str, RawFacts], extract_dir: Path) -> Family:
+    fam = Family("revision", "concept")
+    splits = raw_splits(extract_dir)
+    cur = con.execute("SELECT * FROM mart.revisions ORDER BY ticker, concept, fiscal_year")
+    cols = [d[0] for d in cur.description]
+    rows = [dict(zip(cols, r)) for r in cur.fetchall()]
+    year_ends = {t: raw_year_ends(raw[t]) for t in {r["ticker"] for r in rows}}
+    expected: dict[tuple[str, str, int], dict] = {}
+    for row in rows:
+        reports = raw_reports(raw[row["ticker"]], row["concept"], row["tag"], row["fiscal_year"],
+                              year_ends[row["ticker"]])
+        if not reports:
+            expected[(row["ticker"], row["concept"], row["fiscal_year"])] = None
+            continue
+        first = min(reports, key=lambda r: (r["filed"], r["accn"]))
+        last = max(reports, key=lambda r: (r["filed"], r["accn"]))
+        fv, lv = float(first["val"]), float(last["val"])
+        match = split_match(row["concept"], fv, lv, first["filed"], last["filed"],
+                            splits.get(row["ticker"], []))
+        expected[(row["ticker"], row["concept"], row["fiscal_year"])] = {
+            "first_value": fv, "first_accession": first["accn"], "first_filed": first["filed"],
+            "latest_value": lv, "latest_accession": last["accn"], "latest_filed": last["filed"],
+            "filings": len({r["accn"] for r in reports}), "change_amount": lv - fv,
+            "change_pct": (lv - fv) / abs(fv) if fv else None, "match": match}
+    # EPS whose own ratio is off by its rounding: the split of the same year's
+    # share count, when EPS / r is within half a cent on each printed figure.
+    for (ticker, concept, year), e in expected.items():
+        if e is None or concept != "eps_diluted" or e["match"] or e["first_value"] == e["latest_value"]:
+            continue
+        shares = expected.get((ticker, "shares_diluted", year))
+        if shares and shares["match"]:
+            r = shares["match"][0]
+            if abs(e["first_value"] / r - e["latest_value"]) <= EPS_CENT * (1 / r + 1) + 1e-9:
+                e["match"] = (r, "same year's share count")
+    for row in rows:
+        e = expected[(row["ticker"], row["concept"], row["fiscal_year"])]
+        where = {"ticker": row["ticker"], "concept": row["concept"],
+                 "fiscal_year": row["fiscal_year"], "tag": row["tag"]}
+        if e is None:
+            fam.add(False, **where, problem="no raw 10-K row for this tag and fiscal year")
+            continue
+        kind = ("unchanged" if e["first_value"] == e["latest_value"]
+                else "stock_split" if e["match"] else "other")
+        want = {**{k: e[k] for k in ("first_value", "first_accession", "first_filed",
+                                     "latest_value", "latest_accession", "latest_filed",
+                                     "filings", "change_amount")},
+                "revision_kind": kind, "split_ratio": e["match"][0] if e["match"] else None,
+                "split_basis": e["match"][1] if e["match"] else None}
+        # Values are the filed numbers themselves and the change one subtraction,
+        # so they must agree exactly; the percent change to 1e-12.
+        problems = [f"{k}: mart {row[k]!r}, raw {v!r}" for k, v in want.items() if row[k] != v]
+        if (row["change_pct"] is None) != (e["change_pct"] is None) or (
+                e["change_pct"] is not None and abs(row["change_pct"] - e["change_pct"]) > 1e-12):
+            problems.append(f"change_pct: mart {row['change_pct']!r}, raw {e['change_pct']!r}")
+        fam.add(not problems, **where, problem="; ".join(problems) or None)
+    return fam
+
+
 def run_checks(con, extract_dir: Path = config.EXTRACT_DIR) -> dict[str, Family]:
     raw = load_raw(extract_dir)
     facts = _facts(con)
@@ -532,7 +672,8 @@ def run_checks(con, extract_dir: Path = config.EXTRACT_DIR) -> dict[str, Family]
     return {"fact": fact_checks(facts, raw),
             "ratio": ratio_checks(con, values),
             "identity": identity_checks(facts, raw),
-            "valuation": valuation_checks(con, values, raw, extract_dir)}
+            "valuation": valuation_checks(con, values, raw, extract_dir),
+            "revision": revision_checks(con, raw, extract_dir)}
 
 
 # ============================================================ question set
@@ -827,7 +968,7 @@ def run_questions(assistant: asst.Assistant, questions: list[dict]) -> dict:
 # ============================================================ scores and the gate
 GATED = ("faithfulness", "answer_accuracy", "refusal_accuracy", "unanswerable_accuracy",
          "check_pass_rate", "check_pass_rate_fact", "check_pass_rate_ratio",
-         "check_pass_rate_identity", "check_pass_rate_valuation")
+         "check_pass_rate_identity", "check_pass_rate_valuation", "check_pass_rate_revision")
 GATED_COUNTS = ("questions", "checks")
 
 
