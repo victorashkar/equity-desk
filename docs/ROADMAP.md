@@ -151,6 +151,18 @@ step adds trading, broker connections or investment advice.
   (checked against the printed 10-K pages and the SEC JSON in
   tests/test_bank_lines.py); gross margin stays not available for banks;
   core coverage is 83.3% and six companies are left without peers.
+- After 1.0.0: the DCF discounts at a weighted average cost of capital
+  instead of Treasury + 5%. Beta is the slope of 60 monthly returns on SPY
+  from the stored closes (1 with the reason otherwise), the cost of debt is
+  interest expense over average debt after tax (Treasury + 1.5 points when
+  untagged), the weights use the market value of equity or book equity with
+  a note, and free cash flow subtracts the change in non-cash working
+  capital at its three-year share of revenue. Four sliders, a WACC by
+  terminal growth grid and 3D view, Coca-Cola's worked example (beta 0.24,
+  WACC 5.88%, $58.00) and tests on toy firms with closed-form values and a
+  fixture of 61 month-end closes. The backtest's median absolute gap went
+  from 42.2% to 47.2%, because the eight filings without a stored close
+  weigh debt against book equity.
 
 ## Planned, in order
 

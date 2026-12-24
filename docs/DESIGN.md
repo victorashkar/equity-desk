@@ -24,7 +24,7 @@ data-pipeline; UI: single-page-visualization; stack: Python 3.11, Apache Airflow
 - xbrl_normalise: maps us-gaap tags to a documented concept dictionary (revenue, operating income, net income, operating cash flow, capex, debt, cash, shares). It picks fiscal-year duration facts, removes restated duplicates by latest filing, and marks a concept missing if no tag matches.
 - prices: stock, ETF and crypto daily history loader with split and gap checks
 - ratios: dbt marts for margins, ROE, ROIC, growth CAGR, leverage, free cash flow and valuation multiples, each with a formula text
-- valuation: DCF (explicit assumptions for growth, margin, tax, discount rate from Treasury yield plus an equity premium input, and terminal growth), a peer-multiples cross-check, and a sensitivity grid of discount rate against terminal growth
+- valuation: DCF (explicit assumptions for growth, margin, tax, reinvestment, working capital, and terminal growth) discounted at a WACC: cost of equity from the Treasury yield plus beta (regressed on SPY from stored monthly closes) times an equity premium input, after-tax cost of debt from interest expense, market or book weights; a peer-multiples cross-check, and a sensitivity grid of WACC against terminal growth
 - explain: plain-English glossary entry for every statement line item and ratio, linked to its XBRL tag
 - indicators: SMA, EMA, RSI, MACD and Bollinger bands, written from the definitions
 - graph: NetworkX graph of company, SIC industry and nearest peers by cosine similarity of standardised ratios, with the reason for each edge
