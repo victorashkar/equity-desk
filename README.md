@@ -47,6 +47,9 @@ and does not trade or connect to a broker.
 
 How each number is built, without code, is in
 [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md).
+[docs/WORKED_EXAMPLE.md](docs/WORKED_EXAMPLE.md) works Coca-Cola's FY2025
+10-K by hand, from the filed figures to the ratios, multiples and DCF value
+($21.34 a share), each step checked by a test against the SEC file and code.
 
 ## Problem
 

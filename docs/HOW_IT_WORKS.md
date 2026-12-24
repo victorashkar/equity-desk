@@ -2,6 +2,8 @@
 
 This note explains, without code, where every number on the screen comes from.
 If you can read an income statement you can follow it.
+[WORKED_EXAMPLE.md](WORKED_EXAMPLE.md) follows one company, Coca-Cola in
+fiscal 2025, through every step below with the arithmetic written out.
 
 Research and education only. Nothing here is investment advice.
 
