@@ -1,8 +1,13 @@
 """Valuation backtest: the market-implied terminal growth worked out by hand on
 the toy company of test_valuation.py, the point-in-time cut on made-up facts,
-and one real case (Apple FY2022) checked against its 10-K and the stored data."""
+one real case (Apple FY2022) checked against its 10-K and the stored data, and
+the beta of the earliest case with 60 monthly returns before its filing
+(Synopsys FY2021) worked by hand from the 61 month-end closes in
+tests/fixtures/beta_snps_fy2021.csv."""
 
+import csv
 import json
+from pathlib import Path
 import statistics
 from datetime import date
 
@@ -158,11 +163,12 @@ def test_apple_fy2022_case_uses_only_what_was_public_on_the_filing_date(backtest
     # Close on 28 Oct 2024, two years later: $233.40.
     assert c["later_date"] == "2024-10-28" and c["later_price"] == pytest.approx(233.40, abs=0.005)
     assert c["gap"] == pytest.approx(c["dcf_per_share"] / c["later_price"] - 1)
-    # WACC inputs as known that day. Only 10 monthly returns were stored by then
-    # (closes start December 2021), so beta 1 with that reason.
-    assert c["assumptions"]["beta"] == 1.0
-    assert c["beta_how"] == ("1, average market risk: only 10 monthly returns of AAPL and SPY are "
-                             "stored, 60 are needed")
+    # WACC inputs as known that day. Beta: the 60 monthly returns of AAPL on
+    # SPY from November 2017 to October 2022 (the 28 Oct 2022 close ends the
+    # last month): covariance 0.003530 / variance 0.002864 = 1.23.
+    assert c["assumptions"]["beta"] == pytest.approx(1.2323, abs=5e-5)
+    assert c["beta_how"] == ("60 monthly returns of AAPL on SPY, 2017-11 to 2022-10: covariance "
+                             "0.003530 / variance 0.002864 = 1.23")
     # Market weights at the $155.74 close of the filing day: debt 98,959 long-term +
     # 11,128 term debt due within a year + 9,982 commercial paper = 120,069;
     # equity 15,908,118,000 x 155.74 = 2,477,530m; 120,069 / 2,597,599 = 4.62%.
@@ -170,10 +176,12 @@ def test_apple_fy2022_case_uses_only_what_was_public_on_the_filing_date(backtest
     assert c["assumptions"]["debt_weight"] == pytest.approx(0.0462, abs=5e-5)
     # Interest expense FY2022 2,931 / average debt (124,719 + 120,069) / 2 = 2.39%.
     assert c["assumptions"]["cost_of_debt"] == pytest.approx(2_931 / ((124_719 + 120_069) / 2), rel=1e-4)
-    # WACC = 95.38% x (4.02% + 5%) + 4.62% x 2.39% x (1 - 16.20%) = 8.70%.
-    assert c["wacc"] == pytest.approx(0.0870, abs=5e-5)
-    # The price needs 4.68% terminal growth, above the grid's 1.5% to 3.5%.
-    assert c["implied_terminal_growth"] == pytest.approx(0.0468, abs=5e-5)
+    # Cost of equity 4.02% + 1.2323 x 5% = 10.18%;
+    # WACC = 95.38% x 10.18% + 4.62% x 2.39% x (1 - 16.20%) = 9.71% + 0.09% = 9.80%
+    # (8.70% with beta 1, when only 10 monthly returns were stored).
+    assert c["wacc"] == pytest.approx(0.0980, abs=5e-5)
+    # The price needs 5.96% terminal growth, above the grid's 1.5% to 3.5%.
+    assert c["implied_terminal_growth"] == pytest.approx(0.0596, abs=5e-5)
     assert not c["inside_grid"]
     # The DCF before the WACC (beta 1, no debt weight, no working capital): $149.40.
     assert round(c["previous_per_share"], 2) == 149.40
@@ -189,9 +197,9 @@ def test_walmart_shares_before_the_2024_split_are_tripled(backtest):
 def test_summary_counts_add_up(backtest):
     cases = backtest["case_list"]
     assert backtest["cases"] == len(cases) > 0
-    # Every case has a close two years after a filing, so filings before
-    # 22 Dec 2019 (prices start 22 Dec 2021) cannot be cases.
-    assert all(c["filed"] >= "2019-12-15" for c in cases)
+    # Every case has a close two years after a filing and closes start on
+    # 27 Dec 2016; the first fiscal year kept is 2016, filed in 2017.
+    assert min(c["filed"] for c in cases) >= "2017-01-01"
     assert backtest["inside_grid"] == sum(c["inside_grid"] for c in cases)
     assert sum(v["cases"] for v in backtest["by_filing_year"].values()) == len(cases)
     assert sum(v["inside_grid"] for v in backtest["by_filing_year"].values()) == backtest["inside_grid"]
@@ -201,8 +209,97 @@ def test_summary_counts_add_up(backtest):
     assert backtest["median_abs_gap_previous"] == pytest.approx(
         statistics.median(abs(c["previous_gap"]) for c in cases))
     assert sum(v["cases"] for v in backtest["by_weights"].values()) == len(cases)
-    # Filings before the first stored close (22 Dec 2021) have no market value of equity.
-    assert all((c["weights"] == "book") == (c["filed"] < "2021-12-22") for c in cases)
-    # J&J has no operating income line, so its cases are skipped with that reason.
+    # Every filing date has a close within a week before it, so every case
+    # weights debt against the market value of equity.
+    assert all(c["weights"] == "market" for c in cases) and list(backtest["by_weights"]) == ["market"]
+    # A case gets a regressed beta exactly when 60 monthly returns end by its
+    # filing date: never before mid-December 2021 (61 month-ends from December 2016).
+    for c in cases:
+        if bt._regressed(c):
+            assert c["beta_how"].startswith("60 monthly returns of ")
+        else:
+            assert c["assumptions"]["beta"] == 1.0
+            assert int(c["beta_how"].split("only ")[1].split(" ")[0]) < 60
+    assert min(c["filed"] for c in cases if bt._regressed(c)) == "2021-12-13"
+    assert sum(v["cases"] for v in backtest["by_beta"].values()) == len(cases)
+    assert backtest["by_beta"]["regressed"]["median_abs_gap"] == pytest.approx(
+        statistics.median(abs(c["gap"]) for c in cases if bt._regressed(c)))
+    # J&J has no operating income line, so its cases are skipped with that reason
+    # (its FY2015 10-K, now with a close two years later, also lacks growth history).
     jnj = [s for s in backtest["skipped_list"] if s["ticker"] == "JNJ"]
-    assert jnj and all("operating_margin" in s["reasons"][0] for s in jnj)
+    assert jnj and all(any("operating_margin" in r for r in s["reasons"]) for s in jnj)
+
+
+# ------------------------------------------------------------------ a beta worked by hand
+
+BETA_FIXTURE = Path(__file__).parent / "fixtures" / "beta_snps_fy2021.csv"
+
+
+def _beta_rows():
+    with BETA_FIXTURE.open() as fh:
+        return list(csv.DictReader(fh))
+
+
+def test_beta_fixture_holds_the_last_close_of_each_month_up_to_the_filing_date():
+    # Synopsys's FY2021 10-K (accession 0000883241-21-000022) was filed on
+    # 13 Dec 2021; only closes up to that day count, so December 2021 ends
+    # with the 13 December close.
+    rows = _beta_rows()
+    assert len(rows) == 61 and rows[0]["month"] == "2016-12" and rows[-1]["month"] == "2021-12"
+    assert rows[-1]["snps_date"] == rows[-1]["spy_date"] == "2021-12-13"
+    for sym, col in (("SNPS", "snps"), ("SPY", "spy")):
+        last = {}
+        with (config.EXTRACT_DIR / "prices" / f"{sym}.csv").open() as fh:
+            for r in csv.DictReader(fh):
+                if r["date"] <= "2021-12-13":
+                    last[r["date"][:7]] = (r["date"], r["close"])
+        assert [(r[f"{col}_date"], r[f"{col}_close"]) for r in rows] == [last[r["month"]] for r in rows]
+
+
+def test_synopsys_fy2021_beta_by_hand_from_61_month_end_closes(backtest):
+    # 61 month-end closes, December 2016 to 13 December 2021, give 60 monthly
+    # returns, January 2017 to December 2021. First one:
+    #   SNPS 62.89 / 58.86 - 1 = +6.85%, SPY 227.53 / 223.53 - 1 = +1.79%.
+    # Last one: SNPS 362.23 / 341.00 - 1 = +6.23%, SPY 466.57 / 455.56 - 1 = +2.42%.
+    # Over the 60 months:
+    #   mean return SNPS 3.3015%, SPY 1.3326%
+    #   sum of (SNPS deviation x SPY deviation) = 0.131750
+    #   sum of (SPY deviation)^2                = 0.117338
+    #   covariance = 0.131750 / 59 = 0.002233; variance = 0.117338 / 59 = 0.001989
+    #   beta = 0.131750 / 0.117338 = 1.123
+    rows = _beta_rows()
+    snps = [float(r["snps_close"]) for r in rows]
+    spy = [float(r["spy_close"]) for r in rows]
+    rs = [b / a - 1 for a, b in zip(snps, snps[1:])]
+    rm = [b / a - 1 for a, b in zip(spy, spy[1:])]
+    assert len(rs) == 60
+    assert (round(rs[0], 4), round(rm[0], 4)) == (0.0685, 0.0179)
+    assert (round(rs[-1], 4), round(rm[-1], 4)) == (0.0623, 0.0242)
+    ms, mm = sum(rs) / 60, sum(rm) / 60
+    assert (round(ms, 6), round(mm, 6)) == (0.033015, 0.013326)
+    sxy = sum((x - ms) * (y - mm) for x, y in zip(rs, rm))
+    syy = sum((y - mm) ** 2 for y in rm)
+    assert (round(sxy, 6), round(syy, 6)) == (0.131750, 0.117338)
+    assert (round(sxy / 59, 6), round(syy / 59, 6)) == (0.002233, 0.001989)
+    beta = sxy / syy
+    assert round(beta, 3) == 1.123
+
+    # The backtest case uses this beta, from the daily closes in the warehouse.
+    c = next(c for c in backtest["case_list"] if c["ticker"] == "SNPS" and c["fiscal_year"] == 2021)
+    assert (c["filed"], c["accession"]) == ("2021-12-13", "0000883241-21-000022")
+    assert c["assumptions"]["beta"] == pytest.approx(beta, rel=1e-12)
+    assert c["beta_how"] == ("60 monthly returns of SNPS on SPY, 2017-01 to 2021-12: covariance "
+                             "0.002233 / variance 0.001989 = 1.12")
+    # And the WACC with it: 10-year yield 1.42% on 13 Dec 2021, debt $100m against
+    # 153,438,336 shares x $362.23 = $55,580m of equity (debt weight 0.18%),
+    # cost of debt 2.95%, tax rate 6.10%:
+    #   cost of equity = 1.42% + 1.1228 x 5% = 7.03%
+    #   WACC = 99.82% x 7.03% + 0.18% x 2.95% x (1 - 6.10%) = 7.03%
+    assert c["weights"] == "market" and c["risk_free"] == pytest.approx(0.0142)
+    assert c["assumptions"]["debt_weight"] == pytest.approx(100e6 / (100e6 + 153_438_336 * 362.2300109863281),
+                                                            rel=1e-3)
+    coe = 0.0142 + beta * 0.05
+    w = c["assumptions"]["debt_weight"]
+    assert c["wacc"] == pytest.approx((1 - w) * coe + w * c["assumptions"]["cost_of_debt"]
+                                      * (1 - c["assumptions"]["tax_rate"]), rel=1e-9)
+    assert round(c["wacc"], 4) == 0.0703
