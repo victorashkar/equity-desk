@@ -2,7 +2,9 @@
 
 1. Ratio reconciliation: every ratio the SQL mart produced is recomputed here
    in plain Python straight from the normalised XBRL facts (not from the
-   warehouse tables) and compared. Percentages and multiples must agree within
+   warehouse tables) and compared; the trailing twelve-month ratios of
+   mart.ratios_ttm likewise from the quarterly facts (quarterly.py), with the
+   four-quarter windows and their contiguity rule written again in Python. Percentages and multiples must agree within
    0.01 percentage points / 0.0001; dollar amounts within one dollar. A ratio
    that is NULL in SQL must also be uncomputable in Python (missing stays missing).
 2. XBRL concept coverage: share of the 25 core dictionary concepts found for
@@ -68,7 +70,7 @@ import json
 import statistics
 import sys
 import time
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 
 from . import assistant as asst
@@ -83,6 +85,7 @@ from .pipeline import MAX_AGE_DAYS
 from .concepts import CONCEPTS, CORE_CONCEPTS
 from .universe import DIVISION_NAMES, read_universe
 from .warehouse import build
+from .quarterly import normalise_quarters
 from .xbrl_normalise import derivation_check, normalise
 
 PCT_TOL = 1e-4
@@ -139,6 +142,152 @@ def python_ratios(values: dict[int, dict[str, float]]) -> dict[tuple[int, str], 
             (y, "interest_cover"): _div(g("operating_income"), g("interest_expense")),
         })
     return out
+
+
+TTM_FLOWS = ("revenue", "cost_of_revenue", "gross_profit", "operating_income", "pretax_income",
+             "income_tax", "net_income", "operating_cash_flow", "capex")
+
+
+def _next_day(d: str) -> str:
+    return (date.fromisoformat(d) + timedelta(days=1)).isoformat()
+
+
+def python_ttm_ratios(quarters: list[tuple[int, int, str | None, str]],
+                      values: dict[tuple[int, int], dict[str, float]]
+                      ) -> dict[tuple[int, int, str], float | None]:
+    """Recompute every TTM ratio from the quarter calendar [(fiscal year,
+    quarter, start, end)] and {(fiscal year, quarter): {concept: value}}.
+
+    A window is the quarter and the three before it in the calendar. It counts
+    only when the four are consecutive (fiscal year x 4 + quarter goes up by
+    one each time) and each has a known start, the day after the previous one ends; a flow
+    sums only when all four quarters have it. Balance sheet lines are taken at
+    the window's last quarter end."""
+    qs = sorted(quarters, key=lambda q: q[3])
+    out: dict[tuple[int, int, str], float | None] = {}
+    ttm_by_q: dict[tuple[int, int], dict[str, float | None]] = {}
+    for i, (fy, fq, _, _) in enumerate(qs):
+        window = qs[i - 3:i + 1] if i >= 3 else []
+        ok = len(window) == 4 and all(w[2] is not None for w in window) and all(
+            b[0] * 4 + b[1] - (a[0] * 4 + a[1]) == 1 and b[2] is not None and b[2] == _next_day(a[3])
+            for a, b in zip(window, window[1:]))
+        ttm: dict[str, float | None] = {}
+        for c in TTM_FLOWS:
+            parts = [values.get((w[0], w[1]), {}).get(c) for w in window] if ok else []
+            ttm[c] = sum(parts) if parts and None not in parts else None
+        ttm_by_q[(fy, fq)] = ttm
+        g = values.get((fy, fq), {}).get
+        gp = ttm["gross_profit"]
+        if gp is None and ttm["revenue"] is not None and ttm["cost_of_revenue"] is not None:
+            gp = ttm["revenue"] - ttm["cost_of_revenue"]
+        debt = (g("long_term_debt") + g("short_term_debt")
+                if g("long_term_debt") is not None and g("short_term_debt") is not None else None)
+        fcf = (ttm["operating_cash_flow"] - ttm["capex"]
+               if ttm["operating_cash_flow"] is not None and ttm["capex"] is not None else None)
+        tax_rate = _div(ttm["income_tax"], ttm["pretax_income"])
+        nopat = (ttm["operating_income"] * (1 - tax_rate)
+                 if ttm["operating_income"] is not None and tax_rate is not None else None)
+        invested = (g("equity") + debt - g("cash") if None not in (g("equity"), debt, g("cash"))
+                    else None)
+        prev = ttm_by_q.get((fy - 1, fq), {}).get("revenue")
+        growth = _div(ttm["revenue"], prev)
+        out.update({
+            (fy, fq, "revenue"): ttm["revenue"],
+            (fy, fq, "operating_income"): ttm["operating_income"],
+            (fy, fq, "net_income"): ttm["net_income"],
+            (fy, fq, "free_cash_flow"): fcf,
+            (fy, fq, "gross_margin"): _div(gp, ttm["revenue"]),
+            (fy, fq, "operating_margin"): _div(ttm["operating_income"], ttm["revenue"]),
+            (fy, fq, "net_margin"): _div(ttm["net_income"], ttm["revenue"]),
+            (fy, fq, "fcf_margin"): _div(fcf, ttm["revenue"]),
+            (fy, fq, "roe"): _div(ttm["net_income"], g("equity")),
+            (fy, fq, "roic"): _div(nopat, invested),
+            (fy, fq, "revenue_growth"): growth - 1 if growth is not None else None,
+            (fy, fq, "debt_to_equity"): _div(debt, g("equity")),
+            (fy, fq, "current_ratio"): _div(g("current_assets"), g("current_liabilities")),
+        })
+    return out
+
+
+TTM_USD = ("revenue", "operating_income", "net_income", "free_cash_flow")
+
+
+def reconcile_ttm(con, extract_dir: Path) -> dict:
+    """mart.ratios_ttm against python_ttm_ratios on the quarterly normaliser's output."""
+    checked = matched = both_missing = 0
+    mismatches = []
+    latest_available = 0
+    for ticker in config.COMPANIES:
+        n = normalise_quarters(json.loads(
+            (extract_dir / "sec" / f"companyfacts_{ticker}.json").read_text()), ticker)
+        values: dict[tuple[int, int], dict[str, float]] = {}
+        for f in n.chosen:
+            values.setdefault((f.fiscal_year, f.fiscal_quarter), {})[f.concept] = f.value
+        cal = [(q.fiscal_year, q.fiscal_quarter, q.period_start, q.period_end) for q in n.quarters]
+        expected = python_ttm_ratios(cal, values)
+        rows = con.execute("SELECT fiscal_year, fiscal_quarter, ratio, value FROM mart.ratios_ttm "
+                           "WHERE ticker=?", [ticker]).fetchall()
+        if len(rows) != len(expected):
+            mismatches.append({"ticker": ticker, "problem": f"{len(rows)} rows in SQL, "
+                                                            f"{len(expected)} in Python"})
+        for fy, fq, name, sql_value in rows:
+            py_value = expected.get((fy, fq, name))
+            checked += 1
+            tol = USD_TOL if name in TTM_USD else PCT_TOL
+            if sql_value is None and py_value is None:
+                matched += 1
+                both_missing += 1
+            elif sql_value is not None and py_value is not None and abs(sql_value - py_value) <= tol:
+                matched += 1
+            else:
+                mismatches.append({"ticker": ticker, "fiscal_year": fy, "fiscal_quarter": fq,
+                                   "ratio": name, "sql": sql_value, "python": py_value})
+        if cal:
+            last = max(cal, key=lambda q: q[3])
+            latest_available += expected.get((last[0], last[1], "revenue")) is not None
+    return {"checked": checked, "matched": matched, "both_missing": both_missing,
+            "match_rate": matched / checked if checked else None,
+            "companies_with_latest_ttm_revenue": latest_available,
+            "mismatches": mismatches[:20]}
+
+
+def ttm_summary(con) -> dict:
+    """How far apart the windows a screen compares end: each company's latest
+    fiscal year end against its latest TTM window end (latest quarter end),
+    and how many latest TTM figures are available."""
+    fy = [r[0] for r in con.execute(
+        "SELECT max(period_end) FROM mart.fundamentals_wide GROUP BY ticker").fetchall()]
+    rows = con.execute("SELECT t.ticker, t.period_end, t.contiguous, r.ratio, r.value "
+                       "FROM mart.ttm t JOIN mart.ratios_ttm r USING (ticker, fiscal_year, fiscal_quarter) "
+                       "WHERE t.is_latest").fetchall()
+    ends = {t: e for t, e, _, _, _ in rows}
+    available: dict[str, int] = {}
+    for _, _, _, ratio, value in rows:
+        available[ratio] = available.get(ratio, 0) + (value is not None)
+    q = sorted(ends.values())
+    lo, hi = q[0], q[-1]
+    recent = [e for e in q if (q[-1] - e).days <= 92]
+    return {"companies": len(ends),
+            "fiscal_year_ends": {"earliest": str(min(fy)), "latest": str(max(fy)),
+                                 "span_days": (max(fy) - min(fy)).days,
+                                 "within_92_days_of_latest": sum((max(fy) - e).days <= 92
+                                                                 for e in fy)},
+            "ttm_ends": {"earliest": str(lo), "latest": str(hi), "span_days": (hi - lo).days,
+                         "within_92_days_of_latest": len(recent),
+                         "earlier": sorted(f"{t} {e}" for t, e in ends.items()
+                                           if (hi - e).days > 92)},
+            "latest_available": dict(sorted(available.items())),
+            "quarters": con.execute("SELECT count(*) FROM mart.fundamentals_quarterly").fetchone()[0],
+            # flows only (a balance sheet line has no start date): a derived
+            # short-term debt at a year end is not a derived fourth quarter
+            "derived_fourth_quarters": con.execute(
+                "SELECT count(*) FROM staging.quarterly_fundamentals WHERE fiscal_quarter = 4 "
+                "AND derived AND period_start IS NOT NULL").fetchone()[0],
+            "derived_from_year_to_date": con.execute(
+                "SELECT count(*) FROM staging.quarterly_fundamentals WHERE fiscal_quarter < 4 "
+                "AND derived AND period_start IS NOT NULL").fetchone()[0],
+            "windows": con.execute("SELECT count(*), count(*) FILTER (WHERE contiguous), "
+                                   "count(revenue) FROM mart.ttm").fetchone()}
 
 
 def reconcile(con, extract_dir: Path) -> dict:
@@ -387,6 +536,8 @@ def run(extract_dir: Path = config.EXTRACT_DIR, as_of: date | None = None) -> di
         "companies": len(config.COMPANIES),
         "rows": counts,
         "ratio_reconciliation": reconcile(con, extract_dir),
+        "ttm_ratio_reconciliation": reconcile_ttm(con, extract_dir),
+        "ttm": ttm_summary(con),
         "concept_coverage": coverage(con),
         "derivation_check": derivation_checks(extract_dir),
         "dcf": dcf_summary(con),
@@ -437,6 +588,22 @@ def local_report(r: dict) -> str:
     return "\n".join(lines)
 
 
+def ttm_report(t: dict) -> str:
+    n, contiguous, revenue = t["windows"]
+    a = t["latest_available"]
+    return "\n".join([
+        f"Quarters: {t['quarters']:,} company quarters; {t['derived_fourth_quarters']:,} fourth-quarter "
+        f"figures derived as the year minus three quarters, {t['derived_from_year_to_date']:,} quarters "
+        f"from two year-to-date figures; {contiguous:,} of {n:,} four-quarter windows contiguous, "
+        f"{revenue:,} with TTM revenue",
+        f"  latest fiscal year ends span {t['fiscal_year_ends']['span_days']} days "
+        f"({t['fiscal_year_ends']['earliest']} to {t['fiscal_year_ends']['latest']}), "
+        f"{t['fiscal_year_ends']['within_92_days_of_latest']} within 92 days of the latest; latest TTM "
+        f"windows end {t['ttm_ends']['earliest']} to {t['ttm_ends']['latest']}, "
+        f"{t['ttm_ends']['within_92_days_of_latest']} of {t['companies']} within 92 days of the latest",
+        "  latest TTM available: " + ", ".join(f"{k} {v}" for k, v in a.items())])
+
+
 def freshness_report(f: dict) -> str:
     lines = [f"Freshness on {f['as_of']}:"]
     for t in f["tables"]:
@@ -461,6 +628,11 @@ def report(r: dict) -> str:
         f"Ratio reconciliation: {rec['matched']:,} of {rec['checked']:,} ratio values match an "
         f"independent Python recomputation ({rec['match_rate']:.2%}); "
         f"{rec['both_missing']:,} are missing in both",
+        f"TTM ratio reconciliation: {r['ttm_ratio_reconciliation']['matched']:,} of "
+        f"{r['ttm_ratio_reconciliation']['checked']:,} TTM ratio values match "
+        f"({r['ttm_ratio_reconciliation']['match_rate']:.2%}); "
+        f"{r['ttm_ratio_reconciliation']['both_missing']:,} are missing in both",
+        ttm_report(r["ttm"]),
         f"Concept coverage (latest fiscal year, {cov['companies']} companies): {cov['overall']:.1%} of "
         f"25 concepts ({cov['overall_reported_only']:.1%} without the {cov['derived_values']} derived "
         f"values); {cov['complete_companies']} companies have all 25",
@@ -583,7 +755,7 @@ def main(argv: list[str] | None = None) -> None:
     out.write_text(json.dumps(r, indent=2, default=str) + "\n")
     args.coverage_out.write_text(coverage_markdown(r))
     print(report(r))
-    if r["ratio_reconciliation"]["mismatches"]:
+    if r["ratio_reconciliation"]["mismatches"] or r["ttm_ratio_reconciliation"]["mismatches"]:
         raise SystemExit("ratio reconciliation found mismatches")
 
 

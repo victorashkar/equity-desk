@@ -299,22 +299,24 @@ def test_frozen_scores_are_produced_by_this_code(wh):
 def test_check_command_prints_the_totals_and_exits_1_when_a_score_drops(tmp_path, capsys):
     # The command CI runs, against a copy of the frozen file in which one score
     # (answer accuracy 0.95614, i.e. 327 of 342) has been raised to 1.0 and the
-    # number of checks to 58,791, one more than the suite has. Both must be
+    # number of checks to 88,891, one more than the suite has. Both must be
     # reported as drops and the command must exit 1, which fails the CI step.
     frozen = json.loads(E.SCORES_FILE.read_text())
-    assert frozen["counts"] == {"questions": 516, "checks": 58790, "checks_passed": 58746}
+    assert frozen["counts"] == {"questions": 516, "checks": 88890, "checks_passed": 88846}
     frozen["scores"]["answer_accuracy"] = 1.0
-    frozen["counts"]["checks"] = 58791
+    frozen["counts"]["checks"] = 88891
     raised = tmp_path / "raised.json"
     raised.write_text(json.dumps(frozen))
     with pytest.raises(SystemExit) as e:
         E.main(["--check", "--scores", str(raised)])
     assert e.value.code == 1
     out, err = capsys.readouterr()
-    assert "Financial checks: 58,746 of 58,790 pass (99.93%)" in out
+    assert "Financial checks: 88,846 of 88,890 pass (99.95%)" in out
+    assert "  quarter: 15,866 of 15,866 (100.00%)" in out
+    assert "  ttm_ratio: 14,209 of 14,209 (100.00%)" in out
     assert "Questions: 516 (342 answerable)" in out
     assert "answer_accuracy fell from 100.0000% to 95.6140%" in err
-    assert "number of checks fell from 58791 to 58790" in err
+    assert "number of checks fell from 88891 to 88890" in err
     assert "No score below" not in out
 
 

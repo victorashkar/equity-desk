@@ -35,10 +35,23 @@ def screener_filters() -> html.Div:
     ])
 
 
+def period_choice() -> html.Div:
+    """Latest fiscal year, or trailing twelve months to each latest quarter end."""
+    return html.Div([
+        dbc.RadioItems(id="scr-period", value="fy", inline=True, className="small",
+                       options=[{"label": label, "value": key} for key, label in scr.PERIODS.items()]),
+        html.P("Fiscal years end in different months, up to a year apart; the trailing twelve "
+               "months add each company's latest four quarters (the fourth quarter derived as "
+               "the year minus three 10-Qs). A missing or non-contiguous quarter gives 'not "
+               "available'; the 3-year CAGR has no TTM version.",
+               className="small text-muted mt-1 mb-0"),
+    ])
+
+
 SCREENER_COLUMNS = (
     [{"name": "Ticker", "id": "ticker", "presentation": "markdown"},
      {"name": "Company", "id": "name"}, {"name": "Industry (SIC)", "id": "industry"},
-     {"name": "Year", "id": "fiscal_year"}]
+     {"name": "Period", "id": "fiscal_year"}]
     + [{"name": m.label, "id": m.key} for m in scr.METRICS])
 
 
@@ -74,15 +87,17 @@ def screener_table() -> dash_table.DataTable:
 
 
 def screener_result(con, mins: list, maxs: list, exclude: list | None,
-                    sort_by: list | None) -> tuple[list[dict], str]:
+                    sort_by: list | None, period: str | None = "fy") -> tuple[list[dict], str]:
     """Body of the screener callback: bounds as typed (in the order of
-    scr.METRICS), the drop-missing checkbox and the table's sort_by."""
+    scr.METRICS), the drop-missing checkbox, the table's sort_by and the
+    period (latest fiscal year or trailing twelve months)."""
+    period = period or "fy"
     filters = [scr.Filter(m.key, scr.parse_bound(lo, m.kind), scr.parse_bound(hi, m.kind))
                for m, lo, hi in zip(scr.METRICS, mins, maxs)]
     key, desc = "ticker", False
     if sort_by:
         key, desc = sort_by[0]["column_id"], sort_by[0]["direction"] == "desc"
-    all_rows = scr.universe(con)
+    all_rows = scr.universe(con, period)
     rows = scr.sort_rows(scr.apply_filters(all_rows, filters, bool(exclude)), key, desc)
     active = [f for f in filters if f.active]
     with_gap = sum(any(r.get(f.metric) is None for f in active) for r in rows)
@@ -90,13 +105,18 @@ def screener_result(con, mins: list, maxs: list, exclude: list | None,
     if active:
         summary += (f" pass {len(active)} filter{'s' if len(active) > 1 else ''}; "
                     f"{with_gap} of them lack a value for a filtered metric")
+    if period == "ttm":
+        ends = sorted(r["ttm_end"] for r in all_rows if r.get("ttm_end"))
+        summary += (f"; trailing twelve months to each company's latest quarter end "
+                    f"({ends[0]} to {ends[-1]})" if ends else "")
     return scr.display_rows(rows), summary + ". Click a ticker for its Company view."
 
 
 def screener_view(cov: queries.Coverage) -> html.Div:
     """The Screener tab: filters on the left, the results on the right."""
     return html.Div(id="screener-view", className="ed-view", children=dbc.Row([
-        dbc.Col([html.H6("Filters (latest fiscal year)"), screener_filters()], lg=3),
+        dbc.Col([html.H6("Period"), period_choice(), html.H6("Filters", className="mt-2"),
+                 screener_filters()], lg=3),
         dbc.Col([html.Div(id="scr-count", className="small text-muted mb-2"),
                  screener_table(),
                  html.P("P/E, EV/EBIT and free cash flow yield need a price. "

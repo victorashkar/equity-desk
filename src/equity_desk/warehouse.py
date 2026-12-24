@@ -3,10 +3,12 @@
 Schemas:
   raw      what the sources published, one row per fact, price or yield, and
            the filing passages (library.py)
-  staging  the chosen value per concept and fiscal year (written here), and
-           typed views over the raw tables (dbt staging models)
-  mart     ratios with formula text, the valuation snapshot, data freshness
-           and each figure's revisions between first and latest filing
+  staging  the chosen value per concept and fiscal year, and per concept and
+           fiscal quarter with the quarter calendar (written here), and typed
+           views over the raw tables (dbt staging models)
+  mart     ratios with formula text, trailing twelve-month figures and
+           ratios, the valuation snapshot, data freshness and each figure's
+           revisions between first and latest filing
            (dbt mart models)
 
 Python does the parts that need JSON handling (normalising XBRL); every ratio
@@ -33,6 +35,7 @@ from .fetch import SEC_SUBMISSIONS
 from .library import passage_files, read_passage_file
 from .prices import check_series, load_prices, load_splits
 from .transform import run_models
+from .quarterly import normalise_quarters
 from .xbrl_normalise import normalise
 
 FILING_INDEX = "https://www.sec.gov/Archives/edgar/data/{cik}/{acc_nodash}/{doc}"
@@ -43,12 +46,24 @@ def _manifest(extract_dir: Path) -> dict[str, dict]:
     return {f["file"]: f for f in m["files"]}
 
 
+QUARTER_COLUMNS = ["ticker", "fiscal_year", "fiscal_quarter", "period_start", "period_end",
+                   "year_start"]
+QUARTER_FACT_COLUMNS = ["ticker", "concept", "tag", "fiscal_year", "fiscal_quarter", "period_start",
+                        "period_end", "value", "unit", "accession", "form", "filed", "source_url",
+                        "derived", "formula", "retrieved_at"]
+
+
 def _load_fundamentals(con, extract_dir: Path, manifest: dict) -> None:
     history, chosen, companies, filings, shares = [], [], [], [], []
+    quarters, quarter_facts = [], []
     for ticker, cik in config.COMPANIES.items():
         facts_file = f"sec/companyfacts_{ticker}.json"
         retrieved = manifest[facts_file]["retrieved_at"]
-        n = normalise(json.loads((extract_dir / facts_file).read_text()), ticker)
+        company_facts = json.loads((extract_dir / facts_file).read_text())
+        n = normalise(company_facts, ticker)
+        qn = normalise_quarters(company_facts, ticker)
+        quarters += [q.as_dict() for q in qn.quarters]
+        quarter_facts += [{**f.as_dict(), "retrieved_at": retrieved} for f in qn.chosen]
         for f in n.history:
             history.append({**f.as_dict(), "retrieved_at": retrieved})
         for f in n.chosen:
@@ -70,8 +85,7 @@ def _load_fundamentals(con, extract_dir: Path, manifest: dict) -> None:
                                            doc=fl["primaryDocument"]),
             })
 
-        raw = json.loads((extract_dir / facts_file).read_text())
-        dei = raw["facts"].get("dei", {}).get("EntityCommonStockSharesOutstanding", {})
+        dei = company_facts["facts"].get("dei", {}).get("EntityCommonStockSharesOutstanding", {})
         rows = dei.get("units", {}).get("shares", [])
         if rows:
             latest = max(rows, key=lambda r: (r["end"], r["filed"]))
@@ -89,6 +103,13 @@ def _load_fundamentals(con, extract_dir: Path, manifest: dict) -> None:
     con.execute("CREATE OR REPLACE TABLE raw.filings AS SELECT * FROM filings_df")
     con.register("shares_df", pd.DataFrame(shares))
     con.execute("CREATE OR REPLACE TABLE raw.shares_outstanding AS SELECT * FROM shares_df")
+
+    con.register("quarters_df", pd.DataFrame(quarters, columns=QUARTER_COLUMNS))
+    con.execute("CREATE OR REPLACE TABLE staging.fiscal_quarters AS SELECT * REPLACE ("
+                "CAST(period_start AS DATE) AS period_start, CAST(period_end AS DATE) AS period_end, "
+                "CAST(year_start AS DATE) AS year_start) FROM quarters_df")
+    con.register("quarter_facts_df", pd.DataFrame(quarter_facts, columns=QUARTER_FACT_COLUMNS))
+    con.execute("CREATE OR REPLACE TABLE staging.quarterly_fundamentals AS SELECT * FROM quarter_facts_df")
 
     concept_rows = [{"concept": c.key, "label": c.label, "statement": c.statement,
                      "kind": c.kind, "unit": c.unit, "tags": ", ".join(c.tags),

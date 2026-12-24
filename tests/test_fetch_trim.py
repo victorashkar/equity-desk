@@ -1,4 +1,5 @@
-"""Trimming keeps only annual facts for dictionary tags and parses price feeds."""
+"""Trimming keeps annual facts for dictionary tags, recent 10-Q facts for the
+quarterly concepts, and parses price feeds."""
 
 from equity_desk.fetch import binance_rows, trim_company_facts, trim_submissions, yahoo_rows
 
@@ -8,7 +9,9 @@ def test_trim_keeps_annual_dictionary_facts_only():
         "cik": 1, "entityName": "Toy Co",
         "facts": {
             "us-gaap": {
-                "NetIncomeLoss": {"label": "Net income", "units": {"USD": [
+                # Research and development is not a quarterly concept, so its
+                # 10-Q facts are dropped.
+                "ResearchAndDevelopmentExpense": {"label": "R&D", "units": {"USD": [
                     {"end": "2024-12-31", "val": 10, "form": "10-K"},
                     {"end": "2024-09-30", "val": 7, "form": "10-Q"},
                 ]}},
@@ -21,10 +24,32 @@ def test_trim_keeps_annual_dictionary_facts_only():
     }
     out = trim_company_facts(raw)
     gaap = out["facts"]["us-gaap"]
-    assert list(gaap) == ["NetIncomeLoss"]           # obscure tag dropped, 8-K-only tag dropped
-    assert gaap["NetIncomeLoss"]["units"]["USD"] == [{"end": "2024-12-31", "val": 10, "form": "10-K"}]
+    assert list(gaap) == ["ResearchAndDevelopmentExpense"]   # obscure tag dropped, 8-K-only tag dropped
+    assert gaap["ResearchAndDevelopmentExpense"]["units"]["USD"] == [
+        {"end": "2024-12-31", "val": 10, "form": "10-K"}]
     # Cover-page share counts are kept from any form
     assert out["facts"]["dei"]["EntityCommonStockSharesOutstanding"]["units"]["shares"][0]["val"] == 99
+
+
+def test_trim_keeps_recent_10q_facts_of_the_quarterly_concepts():
+    """10-Q facts are kept for the tags the TTM figures need (revenue here, and
+    a short-term debt derivation input), from 2024 on; older ones are dropped."""
+    raw = {"cik": 1, "entityName": "Toy Co", "facts": {"us-gaap": {
+        "Revenues": {"units": {"USD": [
+            {"start": "2024-07-01", "end": "2024-09-30", "val": 7, "accn": "q3", "form": "10-Q",
+             "filed": "2024-11-01", "fp": "Q3"},
+            {"start": "2023-07-01", "end": "2023-09-30", "val": 6, "accn": "q3-23", "form": "10-Q",
+             "filed": "2023-11-01"},
+            {"start": "2024-07-01", "end": "2024-09-30", "val": 7, "accn": "8k", "form": "8-K",
+             "filed": "2024-10-20"}]}},
+        "CommercialPaper": {"units": {"USD": [
+            {"end": "2024-09-30", "val": 3, "accn": "q3", "form": "10-Q", "filed": "2024-11-01"}]}},
+    }}}
+    gaap = trim_company_facts(raw)["facts"]["us-gaap"]
+    assert gaap["Revenues"]["units"]["USD"] == [
+        {"start": "2024-07-01", "end": "2024-09-30", "val": 7, "accn": "q3", "form": "10-Q",
+         "filed": "2024-11-01"}]
+    assert gaap["CommercialPaper"]["units"]["USD"][0]["accn"] == "q3"
 
 
 def test_trim_drops_unused_fields_and_old_periods_and_keeps_derivation_inputs():

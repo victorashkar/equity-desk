@@ -9,8 +9,9 @@ filings do not contain is shown as "not available", never estimated.
 
 What it does:
 
-- **Screener and Company view**: statements, ratios with their formulas, a
-  price chart with indicators, the five nearest peers by financial profile
+- **Screener and Company view**: statements, ratios with their formulas and
+  a trailing twelve-month (TTM) column built from the 10-Qs, a screener on
+  the latest fiscal year or the TTM, a price chart with indicators, the five nearest peers by financial profile
   (each with the reason), and a DCF at the weighted average cost of capital
   with explained sliders, a sensitivity grid and a football-field chart that
   sets it against peer multiples and the traded price; revised figures are
@@ -24,28 +25,26 @@ What it does:
 - **Watchlists, a Learn tab** with six short lessons worked on stored
   figures, and a dark/light theme.
 
-The ratios, multiples, table ages and revision history are
-dbt-duckdb models in [src/equity_desk/dbt](src/equity_desk/dbt)
-(four staging views and five marts: `fundamentals_wide`, `ratios`,
-`valuation_snapshot`, `freshness`, `revisions`), formulas stored as text,
-checked by 70 dbt schema tests (unique keys, not null, relationships,
-margin ranges, change = latest - first on revisions). Each refresh and
+The ratios, multiples, trailing twelve-month (TTM) figures, table ages
+and revision history are dbt-duckdb models in [src/equity_desk/dbt](src/equity_desk/dbt) (five staging views and eight
+marts: `fundamentals_wide`, `ratios`, `valuation_snapshot`, `freshness`,
+`revisions`, `fundamentals_quarterly`, `ttm`, `ratios_ttm`), formulas
+stored as text, checked by 111 dbt schema tests (unique keys, not null,
+relationships, margin ranges, change = latest - first on revisions, one row
+per fiscal quarter, TTM only over four contiguous quarters). Each refresh and
 Airflow run runs them after building the marts (the `schema_tests` step)
 and stops on a failed test. Two Apache Airflow DAGs keep the data current: weekly for SEC
 fundamentals and filing text, daily for prices and Treasury yields.
 
-An evaluation suite checks every stored figure, ratio and valuation input,
-and the accounting identities where they are tagged, against the original
-SEC files (58,790 checks) and scores the assistant on 516 questions. The
-scores are frozen in [results/eval_scores.json](results/eval_scores.json);
-`python -m equity_desk.evaluation --check` exits 1 if any score or count is
-below that file, and the "Evaluation suite" step of
-[.github/workflows/ci.yml](.github/workflows/ci.yml) runs it on every push
-and pull request.
+An evaluation suite checks every stored figure (yearly and quarterly), ratio (TTM too)
+and valuation input, and the accounting identities where tagged, against the original SEC
+files (88,890 checks) and scores the assistant on 516 questions. The scores are frozen in
+[results/eval_scores.json](results/eval_scores.json); `python -m equity_desk.evaluation
+--check` exits 1 if any score or count is below that file, and the "Evaluation suite" step
+of [.github/workflows/ci.yml](.github/workflows/ci.yml) runs it on every push and pull request.
 
-Research and education only. Not investment advice. The app does not
-forecast prices, does not say what happened after "similar" past moments,
-and does not trade or connect to a broker.
+Research and education only. Not investment advice. The app does not forecast prices,
+does not say what happened after "similar" past moments, and does not trade.
 
 How each number is built, without code, is in
 [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md).
@@ -56,77 +55,74 @@ and code.
 
 ## Problem
 
-A student or junior analyst researching a company usually moves between a
-screener, a spreadsheet DCF, a chart site and the filings themselves, and
-none of them says where a number came from. A screener shows a margin or a
-P/E without the filing, the tag or the formula behind it. Reading the raw SEC data instead is harder than it looks:
+A student or junior analyst researching a company usually moves between a screener, a
+spreadsheet DCF, a chart site and the filings themselves, and none of them says where a
+number came from. A screener shows a margin or a P/E without the filing, the tag or the
+formula behind it. Reading the raw SEC data instead is harder than it looks:
 
-- Companies change tags. 41 of the 100 companies here file revenue under
-  more than one XBRL tag over the years, so reading one fixed tag makes
-  revenue stop in mid-history.
-- Past figures change. Each 10-K repeats earlier years, and 1,577 of 20,199
-  reported figures (7.8%) differ between the first filing and the latest,
-  through stock splits, restatements and corrected errors.
-- Lines are missing. On the latest fiscal year only 83.3% of 25 core
-  concepts are reported or derivable, and only 4 of 100 companies have all
-  25; a gap filled with zero looks like a real figure.
+- Companies change tags. 41 of the 100 companies here file revenue under more than one
+  XBRL tag over the years, so reading one fixed tag makes revenue stop in mid-history.
+- Past figures change. Each 10-K repeats earlier years, and 1,577 of 20,199 reported
+  figures (7.8%) differ between the first filing and the latest, through stock splits,
+  restatements and corrected errors.
+- Lines are missing. On the latest fiscal year only 83.3% of 25 core concepts are reported
+  or derivable, and only 4 of 100 companies have all 25; a gap filled with zero looks like
+  a real figure.
 
-This project answers that with one local tool where every figure keeps its
-tag, accession number and retrieval date, a missing figure reads "not
-available", and every ratio, valuation input and assistant answer is
-checked against the original SEC files.
+This project answers that with one local tool where every figure keeps its tag, accession
+number and retrieval date, a missing figure reads "not available", and every ratio,
+valuation input and assistant answer is checked against the original SEC files.
 
 ## Approach
 
-One rule for each of the three problems, then a check that goes back to the
-SEC files rather than to the app's own output.
+One rule for each of the three problems, then a check that goes back to the SEC files
+rather than to the app's own output.
 
-- Tag changes: a dictionary maps 27 concepts to 54 us-gaap tags in
-  priority order (revenue alone has 6). For each fiscal year the first tag
-  with a value wins and is shown as the figure's source, so revenue
-  continues when a company switches tags.
-- Revised figures: only full-year 10-K facts are used, and when a later
-  10-K reports a different value for a year, the latest filing wins. The
-  earlier value is kept in the history table and the `revisions` mart.
-- Missing lines: 4 concepts (total liabilities, SG&A, short-term debt, the
-  provision for credit losses) may be derived by a stated accounting rule
-  and are marked as derived. Anything else untagged stays empty: a ratio with
-  an empty input is empty, and the screener shows it as "not available"
-  and sorts it last instead of treating it as zero.
-- Formulas in the open: ratios and multiples are SQL (dbt models) that
-  store their formula text next to each value, so the app can show how a
-  figure was built.
-- Independent checks: the evaluation suite rereads the raw 10-K rows and
-  traces all 21,227 stored facts, recomputes all 12,987 ratios and 1,048 DCF
-  inputs from them in separate Python. Every assistant sentence must cite
-  a stored figure or passage, and an answer with a number missing from its
-  sources is rejected.
+- Tag changes: a dictionary maps 27 concepts to 54 us-gaap tags in priority order (revenue
+  alone has 6). For each fiscal year the first tag with a value wins and is shown as the
+  figure's source, so revenue continues when a company switches tags.
+- Revised figures: only full-year 10-K facts are used, and when a later 10-K reports a
+  different value for a year, the latest filing wins. The earlier value is kept in the
+  history table and the `revisions` mart.
+- Recent quarters: 10-Q figures for 16 concepts are normalised by the same two rules; the
+  fourth quarter is the 10-K's year minus the first three (marked as derived), and a TTM
+  figure is the sum of four contiguous quarters or "not available", never three quarters
+  or the fiscal year.
+- Missing lines: 4 concepts (total liabilities, SG&A, short-term debt, the provision for
+  credit losses) may be derived by a stated accounting rule and are marked as derived.
+  Anything else untagged stays empty: a ratio with an empty input is empty, and the
+  screener shows it as "not available" and sorts it last instead of treating it as zero.
+- Formulas in the open: ratios and multiples are SQL (dbt models) that store their formula
+  text next to each value, so the app can show how a figure was built.
+- Independent checks: the evaluation suite rereads the raw 10-K rows and traces all 21,227
+  stored facts, recomputes all 12,987 ratios and 1,073 DCF and market-multiple inputs from them in
+  separate Python. Every assistant sentence must cite a stored figure or passage, and an answer
+  with a number missing from its sources is rejected.
 
-Deliberately left out: price forecasts, buy or sell signals and anything
-that needs an account or a cloud service. The app runs on one machine
-from local DuckDB and SQLite files, and a local AI model is optional.
+Deliberately left out: price forecasts, buy or sell signals and anything that needs an
+account or a cloud service. The app runs on one machine from local DuckDB and SQLite
+files, and a local AI model is optional.
 
 ## What is stored for how many companies
 
-Fundamentals come from SEC filings for all 100 companies; full price histories
-exist for nine symbols, so everything that needs a price exists for five.
+Fundamentals come from SEC filings for all 100 companies; prices for nine symbols (five companies).
 
 | Data or view | Companies or symbols covered |
 |---|---|
 | XBRL fundamentals: statements, ratios, screener growth, margin, return and leverage columns, peers | 100 of 100 companies |
+| Quarterly (10-Q) figures since 2024 and TTM ratios | 100 companies; latest TTM revenue for 99 (Bank of New York Mellon's 10-Qs use no dictionary revenue tag) |
 | Filing text (latest 10-K and 10-Q) in the Library and Ask tabs | 100 of 100 companies in `data/library` (200 filings, 97,203 passages); the fast extract `data/extract/filings` holds the 5 hand-checked ones (10 filings, 3,708 passages) |
 | Daily prices | 9 symbols: 5 companies (AAPL, JNJ, KO, MSFT, WMT), 2 ETFs (QQQ, SPY), 2 crypto pairs (BTCUSDT, ETHUSDT); one year for the 22 nearest peers of the 5 companies, used only for peer multiples |
 | Price chart, valuation snapshot, screener P/E, EV/EBIT and FCF yield, the close in the DCF and the football field's 52-week range | 5 of 100 companies |
 | DCF value per share from the filings (no price needed) | 42 of 100 companies with every default; the others once the missing assumptions are set (without a price, beta is 1 and the debt weight uses book equity) |
 | Valuation backtest | 4 companies (AAPL, KO, MSFT, WMT), 20 cases |
 
-For the other 95 the app says so ("No stored price for NVDA") and
-price-based figures read "not available".
+For the other 95 the app says so ("No stored price for NVDA"); price-based figures read "not available".
 
 ## Screenshots
 
 Headless Chrome captures of the app on the committed files by
-`python scripts/capture_views.py`, `capture_football.py` and `capture_revisions.py`,
+`python scripts/capture_views.py`, `capture_football.py`, `capture_revisions.py` and `capture_ttm.py`,
 with the 97,203 passages in `data/library`; colours come from `assets/tokens.css`.
 
 ![Company view, dark theme: Apple's income statement and ratios for FY2024 to FY2026 with an explain link on every line, the daily price chart with the 50-day average, RSI and MACD panels, the valuation snapshot at the $342.01 close of 2026-12-21, recent filings and the five nearest peers](docs/screenshots/company-dark.png)
@@ -141,6 +137,7 @@ with the 97,203 passages in `data/library`; colours come from `assets/tokens.css
 | Learn | The ROE against ROIC lesson worked on Apple's fiscal 2026 10-K, 3 of 3 checks matching the app | [learn-dark.png](docs/screenshots/learn-dark.png) | [learn-light.png](docs/screenshots/learn-light.png) |
 | Company and Screener on a 375 px phone | Apple's statements with two fiscal years in view and the rest scrolling sideways; the screener's filters stacked above its table, the ticker column held | [company-phone-dark.png](docs/screenshots/company-phone-dark.png), [screener-phone-dark.png](docs/screenshots/screener-phone-dark.png) | [company-phone-light.png](docs/screenshots/company-phone-light.png), [screener-phone-light.png](docs/screenshots/screener-phone-light.png) |
 | DCF football field | Coca-Cola's value per share by method: DCF across the sensitivity grid ($34.75 to $148.25, base $58.00), the low to high of its five nearest peers' EV/Revenue, EV/EBIT, EV/EBITDA and P/E, the 52-week range and the $92.78 close; the EV/EBIT hover names each peer's multiple, and the table bridges each bar from EV to a share (docs/HOW_IT_WORKS.md, sec. 8) | [dcf-football-dark.png](docs/dcf-football-dark.png) | [dcf-football-light.png](docs/dcf-football-light.png) |
+| Trailing twelve months | Coca-Cola's income statement and ratios for FY2023 to FY2025 with a TTM column to 2 Oct 2026 (TTM revenue $51,054m, operating margin 30.0% against 28.7% for FY2025), the table scrolled to it with the line names held; the screener on the TTM of all 100 companies, windows ending 2025-12-31 to 2026-12-03 | [ttm-company-dark.png](docs/ttm-company-dark.png), [ttm-screener-dark.png](docs/ttm-screener-dark.png) | [ttm-company-light.png](docs/ttm-company-light.png), [ttm-screener-light.png](docs/ttm-screener-light.png) |
 | Revision history | Microsoft's last 10 fiscal years with a "rev" marker on each figure a later 10-K changed; FY2017 net income opened: first filed as $21,204m (2017-08-02), $25,489m since the FY2018 10-K restated it for the revenue standard (+20.2%), the step chart and the three 10-Ks with EDGAR links | [revision-history-dark.png](docs/revision-history-dark.png) | [revision-history-light.png](docs/revision-history-light.png) |
 
 ![DCF football field, light theme: Coca-Cola's DCF range, the four peer-multiple ranges (EV/EBITDA a single point on Verizon) and the 52-week range against the $58.00 base DCF and the $92.78 close, with the EV/EBIT hover listing Union Pacific 20.2x, Verizon 11.9x and the three peers without tagged operating income](docs/dcf-football-light.png)
@@ -153,14 +150,15 @@ with the 97,203 passages in `data/library`; colours come from `assets/tokens.css
 2. **Fetch** (`fetch.py`, `ingest.py`, `library.py`): a rate-limited client
    caches every response with its URL and retrieval time; a trimmed extract
    is committed under `data/extract/` ([docs/DATA.md](docs/DATA.md)).
-3. **Normalise** (`concepts.py`, `xbrl_normalise.py`): 25 core concepts and
-   2 bank lines mapped to us-gaap tags in priority order. Only full-year 10-K
-   facts are kept, the latest filing wins and superseded values stay in a
-   history table. Four concepts, such as total liabilities, are derived by
-   stated rules only when untagged, and marked as derived.
+3. **Normalise** (`concepts.py`, `xbrl_normalise.py`, `quarterly.py`): 25
+   core concepts and 2 bank lines mapped to us-gaap tags in priority order;
+   full-year 10-K facts, the latest filing wins and superseded values stay in
+   a history table; four concepts are derived only when untagged. Quarters
+   follow the same rules, the fourth derived as the year minus three 10-Qs.
 4. **Model and check** (`warehouse.py`, `dbt/`, `transform.py`): DuckDB with
-   `raw`, `staging` and `mart` schemas; ratios and multiples are SQL with
-   their formula text, and a NULL input gives a NULL ratio.
+   `raw`, `staging` and `mart` schemas; ratios, multiples and TTM sums (window
+   functions over four contiguous quarters) are SQL with their formula text,
+   and a NULL input gives a NULL ratio.
 5. **Show** (`app.py` wires the tabs; `views/` builds each tab's tables,
    cards and charts): the screener keeps missing values as "not available"
    (sorted last, dropped only on request); the DCF discounts five years of
@@ -213,10 +211,11 @@ flowchart LR
     subgraph Model[Normalise and model]
         CON[concepts<br/>25 core concepts, 2 bank lines,<br/>derivations]
         NORM[xbrl_normalise<br/>one value per concept and year,<br/>latest filing wins]
+        QTR[quarterly<br/>fiscal quarter calendar,<br/>Q4 = year - three 10-Qs]
         PR[prices<br/>gap, jump, split checks]
         WH[warehouse<br/>build schemas, load, compute]
         TR[transform<br/>run dbt model files,<br/>or dbt build]
-        DBT[dbt/<br/>stg_* views, ratios,<br/>valuation_snapshot, freshness,<br/>revisions, 70 schema tests]
+        DBT[dbt/<br/>stg_* views, ratios,<br/>valuation_snapshot, freshness,<br/>revisions, quarterly, ttm,<br/>ratios_ttm, 111 schema tests]
     end
 
     subgraph Analytics[Analytics]
@@ -259,9 +258,10 @@ flowchart LR
     FETCH --> EXT
     FETCH --> LIB
     LIB --> PAS
-    EXT --> NORM & PR
-    CON --> NORM
+    EXT --> NORM & QTR & PR
+    CON --> NORM & QTR
     NORM --> WH
+    QTR --> WH
     PR --> WH
     PAS --> WH
     WH --> TR --> DBT --> DB
@@ -292,7 +292,7 @@ flowchart LR
 
 ## Results
 
-Every number here was produced on 23 December 2026 on commit `4250cb6`
+Every number here was produced on 24 December 2026 on commit `b604ab6`
 with no uncommitted code or data, on an Apple M3 Ultra (28 cores, 96 GB)
 under macOS 26.5.1, Python 3.11.16. Each results file repeats this under
 `"run"`. Counts and scores are the same on any machine (CI recomputes
@@ -309,28 +309,29 @@ them); timings are from this machine only.
 | Measure | Result |
 |---|---|
 | Ratio reconciliation: SQL ratios against an independent Python recomputation from the XBRL facts | 12,987 of 12,987 (100%); 2,899 of them missing in both |
+| TTM reconciliation: SQL TTM figures and ratios at every quarter end against a separate Python recomputation from the quarterly facts | 14,209 of 14,209 (100%); 5,910 of them missing in both |
+| How far apart the screened windows end | latest TTM of 93 of 100 companies within 92 days of the latest (2026-12-03), against 8 of 100 latest fiscal years; 1,478 fourth quarters derived as the year minus three 10-Qs, 781 of 1,093 four-quarter windows contiguous |
 | XBRL concept coverage, latest fiscal year, 25 core concepts, 100 companies | 83.3% (80.4% from reported tags only; 71 values derived); 4 companies have all 25; bank lines: net interest income for 12, provision for credit losses for 15 |
 | Derived total liabilities against the reported figure | within 1% in 693 of 704 company-years |
-| dbt schema tests | 69 of 70 pass; 1 warn-only list of 1 net margin above 100% (CME 2017) for review |
-| Warehouse build from the extract | median 1,133 ms |
-| Freshness | all five source tables 1 day old on 2026-12-23; nothing stale |
-| All queries behind one Company view | median 7.3 ms |
-| One screener refresh on all 100 companies | median 3.6 ms, p95 3.9 ms |
+| dbt schema tests | 110 of 111 pass; 1 warn-only list of 1 net margin above 100% (CME 2017) for review |
+| Warehouse build from the extract | median 1,353 ms |
+| Freshness | all five source tables 2 days old on 2026-12-24; nothing stale |
+| All queries behind one Company view | median 6.2 ms |
+| One screener refresh on all 100 companies | median 3.4 ms, p95 3.8 ms |
 
-The concepts most often missing are gross profit (73 companies), R&D (60)
-and cost of revenue (46), mostly banks, insurers and service companies
-whose statements have no such line; every company's missing concepts are in
-[results/coverage.md](results/coverage.md). The hand-checked tests
-(`tests/test_ratios_handchecked.py`, `tests/test_derivations.py`) compare
-gross margin, ROE and free cash flow for FY2024 of the five fixture
-companies with the 10-K figures, with the arithmetic in the comments.
+The concepts most often missing are gross profit (73 companies), R&D (60) and cost of
+revenue (46), mostly banks, insurers and service companies whose statements have no such
+line (per company in [results/coverage.md](results/coverage.md)). Hand-checked tests
+compare FY2024 gross margin, ROE and free cash flow of the five fixture companies with the
+10-K, and Apple's TTM revenue, free cash flow and ROE with four 10-Q and 10-K figures
+(`tests/test_ttm.py`), with the arithmetic and accessions in the comments.
 
 ### Valuation
 
 | Measure | Result |
 |---|---|
 | DCF with every default taken from the filings or stored prices | 42 of 100 companies (50 before the WACC and working capital) |
-| One DCF slider move (DCF, grid, peer multiples, 52-week range) | median 13.3 ms |
+| One DCF slider move (DCF, grid, peer multiples, 52-week range) | median 12.8 ms |
 | Backtest: default DCF on each past 10-K, only what was public that day, against the close two years later | 20 cases, median absolute gap 47.2%; DCF below the later price in 12 of 20 |
 | The same 20 cases before the WACC (beta 1, no debt, no working capital) | median absolute gap 42.2%; DCF below the later price in 17 of 20 |
 | Market-implied terminal growth inside the sensitivity grid (1.5% to 3.5%) | 4 of 20 cases (6 before the WACC) |
@@ -349,8 +350,8 @@ not fair values, on 20 overlapping windows of four companies.
 | Measure | Result |
 |---|---|
 | Passage search on the committed extract (3,708 passages): right passage in the top 5, 22 hand-labelled queries | 19 of 22 (21 of 22 filtered to the company) |
-| Search latency, committed extract | median 0.92 ms, p95 1.10 ms |
-| Search latency, all 100 companies (97,203 passages) | median 20.3 ms, p95 24.9 ms |
+| Search latency, committed extract | median 0.90 ms, p95 1.07 ms |
+| Search latency, all 100 companies (97,203 passages) | median 20.1 ms, p95 24.4 ms |
 | 40 hand-written questions, no model: figures, refusals, not found | 12 of 12, 10 of 10, 8 of 8 |
 | 40 hand-written questions: passage questions answered from the labelled section | 5 of 10 |
 
@@ -361,10 +362,10 @@ the company and 1,447 also cite the 10-K passage that prints it.
 ### Evaluation suite
 
 `python -m equity_desk.evaluation --check` reruns everything on the
-committed extract (about 4 s) and prints, among other lines:
+committed extract (about 5 s) and prints, among other lines:
 
 ```
-Financial checks: 58,746 of 58,790 pass (99.93%)
+Financial checks: 88,846 of 88,890 pass (99.95%)
 Questions: 516 (342 answerable)
 No score below results/eval_scores.json.
 ```
@@ -405,7 +406,7 @@ pytest                                   # offline, no Ollama needed (the dbt te
 python -m equity_desk.refresh --offline  # build data/equity_desk.duckdb from the extract
 python -m equity_desk.app                # open http://127.0.0.1:8050
 python -m equity_desk.bench              # writes results/benchmark.json
-python -m equity_desk.evaluation --check # 58,790 checks and 516 questions; fails if a score drops
+python -m equity_desk.evaluation --check # 88,890 checks and 516 questions; fails if a score drops
 
 # dbt models and schema tests on the warehouse file
 pip install -e ".[dbt]"
@@ -434,65 +435,64 @@ Planned work is in [docs/ROADMAP.md](docs/ROADMAP.md), the design in
 
 ## Limitations
 
-Every count below is recomputed by `tests/test_readme_limitations.py` from
-the files in `results/` or from the warehouse built on the committed
-extract.
+Every count below is recomputed by `tests/test_readme_limitations.py` from the files in
+`results/` or from the warehouse built on the committed extract.
 
-- Daily prices exist only for the five hand-checked companies, so P/E,
-  EV/EBIT and FCF yield are "not available" for the other 95, and the
-  valuation backtest has 20 cases from four companies, from overlapping
-  two-year windows since December 2021, without dividends and with survivor
-  bias (large companies that did well, chosen today). One year of prices
-  for the 22 nearest peers of those five feeds only the peer multiples; six
-  of the 22 (Mastercard, Simon Property, Alphabet, Meta, Comcast, UPS) have
-  no cover-page share count stored, so they give a P/E only.
-- Beta needs 60 monthly closes, which only the five priced companies have,
-  so the other 95 get beta 1 (every backtest case too). Apple tags no
-  interest expense, so its cost of debt is the Treasury yield + 1.5 points.
-  Book equity weights, used without a price, made the backtest worse
-  (47.2% against 42.2%). Banks have no current assets line, so no working
-  capital default; the card warns for SIC groups 60 to 67.
-- The screener uses each company's latest fiscal year, which is FY2026 for 23
-  companies and FY2025 for 77, so a screen compares years that end up to a
-  year apart. Ratios on negative or tiny equity are shown as computed: nine
-  companies with negative equity have a negative debt to equity, and
+- Daily prices exist only for the five hand-checked companies, so P/E, EV/EBIT and FCF
+  yield are "not available" for the other 95, and the valuation backtest has 20 cases from
+  four companies, from overlapping two-year windows since December 2021, without dividends
+  and with survivor bias (large companies that did well, chosen today). One year of prices
+  for the 22 nearest peers of those five feeds only the peer multiples; six of the 22
+  (Mastercard, Simon Property, Alphabet, Meta, Comcast, UPS) have no cover-page share
+  count stored, so they give a P/E only.
+- Beta needs 60 monthly closes, which only the five priced companies have, so the other 95
+  get beta 1 (every backtest case too). Apple tags no interest expense, so its cost of
+  debt is the Treasury yield + 1.5 points. Book equity weights, used without a price, made
+  the backtest worse (47.2% against 42.2%). Banks have no current assets line, so no
+  working capital default; the card warns for SIC groups 60 to 67.
+- The screener's default period is each company's latest fiscal year, which is FY2026 for
+  23 companies and FY2025 for 77, so a screen compares years that end up to a year apart
+  (the TTM period fixes this for most). Ratios on negative or tiny equity are shown as
+  computed: nine companies with negative equity have a negative debt to equity, and
   AbbVie's FY2025 ROE is 15,367% on average equity of $27.5m.
-- A bank's gross margin is "not available" by design (its revenue is net of
-  interest expense); Citigroup's provision tag covers loans only; Wells Fargo's
-  printed statements (Exhibit 13) were not downloaded, only its SEC JSON.
-- Peers compare only the ratios the dictionary can compute: five banks and
-  brokers and one REIT report 6 to 7 of the 15 ratios and get no peers, and
-  financial companies are compared on fewer ratios than the rest (a median
-  of 9 of the 15 ratios for the 24 finance, insurance and real-estate
-  companies against 13 for the other 76).
-- Annual (10-K) figures only; quarterly data is not loaded.
-- Splits come from the price data only for the five priced companies (one
-  split, Walmart's 3-for-1), otherwise from a whole-number ratio: a 3-for-2
-  split would be among the 1,501 other revisions rather than the 76 split effects.
-- Derived short-term debt matches reported total current debt within 1% in
-  only 53 of 85 company-years, so debt-based ratios are not strictly
-  comparable across companies. Derived total liabilities differ from the
-  reported figure by more than 1% in 11 of 704 checkable company-years.
-- Yahoo's chart endpoint is unofficial and for personal use; Binance data is
-  under Binance's terms. Neither is a licensed market data feed.
-- Indicators and watchlist changes use split-adjusted closes without
-  dividends, from the nine stored price series only. Indicators describe
-  past prices; they are not signals.
-- The filing library holds only the latest 10-K and 10-Q of each company;
-  refreshing all 100 takes `python -m equity_desk.library` (about 90
-  seconds). The search matches words, not meaning, and with the full
-  library the app spends about 9 seconds building the index when it
-  starts.
-- The assistant recognises companies, lines, ratios and years by word lists,
-  and its source check guards numbers and quotations, not meaning. The
-  model mode is untested against a real model here.
-- The evaluation suite's 476 generated questions come from templates, so
-  they measure the assistant on those phrasings and the 40 hand-written
-  ones, not on free-form questions, in the extractive mode only. The gate
-  compares with the frozen scores, so a check that already fails (the 44
-  identities) stays allowed.
-- The Airflow DAGs were run offline only, so a scheduled run with real
-  downloads has not been timed, and the Treasury years fetched stop at 2026.
+- A bank's gross margin is "not available" by design (its revenue is net of interest
+  expense); Citigroup's provision tag covers loans only; Wells Fargo's printed statements
+  (Exhibit 13) were not downloaded, only its SEC JSON.
+- Peers compare only the ratios the dictionary can compute: five banks and brokers and one
+  REIT report 6 to 7 of the 15 ratios and get no peers, and financial companies are
+  compared on fewer ratios than the rest (a median of 9 of the 15 ratios for the 24
+  finance, insurance and real-estate companies against 13 for the other 76).
+- Quarterly figures start in 2024 (to keep the extract small), so TTM windows exist from
+  late 2024 on. The SEC company facts stored for seven companies stop at an earlier 10-Q
+  (Citigroup at its FY2025 10-K; Duke, NextEra, Prologis and Southern in March 2026;
+  Constellation and Williams in June 2026), so their TTM ends more than 92 days before the
+  latest. TTM gross margin exists for 54 companies and TTM operating margin for 75, since
+  many 10-Qs leave those lines untagged; TTM P/E is market cap / TTM net income, as EPS
+  does not add up over quarters.
+- Splits come from the price data only for the five priced companies (one split, Walmart's
+  3-for-1), otherwise from a whole-number ratio: a 3-for-2 split would be among the 1,501
+  other revisions rather than the 76 split effects.
+- Derived short-term debt matches reported total current debt within 1% in only 53 of 85
+  company-years, so debt-based ratios are not strictly comparable across companies.
+  Derived total liabilities differ from the reported figure by more than 1% in 11 of 704
+  checkable company-years.
+- Yahoo's chart endpoint is unofficial and for personal use; Binance data is under
+  Binance's terms. Neither is a licensed market data feed.
+- Indicators and watchlist changes use split-adjusted closes without dividends, from the
+  nine stored price series only. Indicators describe past prices; they are not signals.
+- The filing library holds only the latest 10-K and 10-Q of each company; refreshing all
+  100 takes `python -m equity_desk.library` (about 90 seconds). The search matches words,
+  not meaning, and with the full library the app spends about 9 seconds building the index
+  when it starts.
+- The assistant recognises companies, lines, ratios and years by word lists, and its
+  source check guards numbers and quotations, not meaning. The model mode is untested
+  against a real model here.
+- The evaluation suite's 476 generated questions come from templates, so they measure the
+  assistant on those phrasings and the 40 hand-written ones, not on free-form questions,
+  in the extractive mode only. The gate compares with the frozen scores, so a check that
+  already fails (the 44 identities) stays allowed.
+- The Airflow DAGs were run offline only, so a scheduled run with real downloads has not
+  been timed, and the Treasury years fetched stop at 2026.
 
 ## What I learned
 
@@ -558,13 +558,12 @@ out.
 
 These follow from the limitations above, in the order I would do them:
 
-1. Read each bank's provision for credit losses from its parts by one rule
-   and check it against every bank's printed statement (Citigroup's tag
-   covers loans only).
-2. Store daily prices for all 100 companies, not only the five hand-checked
-   ones, so P/E, EV/EBIT and FCF yield exist across the screener and the
-   valuation backtest has more than 20 cases from four companies.
-3. Load quarterly (10-Q) figures, with the same full-period and
-   latest-filing rules, for trailing twelve-month ratios.
-4. Time a scheduled Airflow run with real downloads, and make the Treasury
-   years list follow the calendar instead of stopping at 2026.
+1. Read each bank's provision for credit losses from its parts by one rule and check it
+   against every bank's printed statement (Citigroup's tag covers loans only).
+2. Store daily prices for all 100 companies, not only the five hand-checked ones, so P/E,
+   EV/EBIT and FCF yield exist across the screener and the valuation backtest has more
+   than 20 cases from four companies.
+3. Keep 10-Q facts from 2021, so TTM growth and margins have three years of quarters,
+   and fall back to each 10-Q's own XBRL file where the SEC company facts stop early.
+4. Time a scheduled Airflow run with real downloads, and make the Treasury years list
+   follow the calendar instead of stopping at 2026.

@@ -7,7 +7,8 @@ Sources (see docs/DATA.md for licences):
   * Binance public market data (daily crypto candles)
 
 Full responses go to data/raw (ignored by git). The extract keeps only what the
-app uses: annual (10-K) facts for the tags in the concept dictionary, a few
+app uses: annual (10-K) facts for the tags in the concept dictionary, recent
+quarterly (10-Q) facts for the concepts trailing twelve-month figures need, a few
 submission fields, and daily price rows. data/extract/manifest.json lists every
 extract file with its source URL and retrieval date.
 
@@ -27,7 +28,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from . import config
-from .concepts import ALL_TAGS
+from .concepts import ALL_TAGS, QUARTERLY_TAGS
 from .ingest import PoliteClient
 
 SEC_FACTS = "https://data.sec.gov/api/xbrl/companyfacts/CIK{cik:010d}.json"
@@ -44,6 +45,7 @@ YAHOO_1Y = "https://query1.finance.yahoo.com/v8/finance/chart/{symbol}?range=1y&
 BINANCE = "https://data-api.binance.vision/api/v3/klines?symbol={symbol}&interval=1d&limit=1000"
 
 ANNUAL_FORMS = {"10-K", "10-K/A", "10-KT"}
+QUARTERLY_FORMS = {"10-Q", "10-Q/A"}
 DEI_TAGS = {"EntityCommonStockSharesOutstanding"}
 # Fields of each fact the pipeline reads. SEC also sends fy, fp and frame, which
 # describe the filing rather than the fact's own period; they are dropped.
@@ -51,6 +53,11 @@ FACT_FIELDS = ("start", "end", "val", "accn", "form", "filed")
 # Ten fiscal years are kept: enough for three-year growth and the planned
 # valuation backtest, and it keeps the committed extract near 10 MB for 100 companies.
 EARLIEST_PERIOD_END = "2016-01-01"
+# 10-Q facts are kept for the tags of the quarterly concepts (concepts.py) from
+# 2024: enough for two trailing twelve-month windows (this one and a year
+# earlier, for TTM growth) and the three quarters each fourth quarter is
+# derived from, at about 3.8 MB for 100 companies.
+EARLIEST_QUARTER_END = "2024-01-01"
 
 LICENCES = {
     "sec": "US government public data, free reuse (SEC fair-access policy: at most 10 requests per second)",
@@ -61,9 +68,20 @@ LICENCES = {
 
 
 # -- trimming ------------------------------------------------------------
+def _keep(f: dict, taxonomy: str, tag: str) -> bool:
+    if taxonomy == "dei":
+        return f.get("end", "") >= EARLIEST_PERIOD_END
+    if f.get("form") in ANNUAL_FORMS:
+        return f.get("end", "") >= EARLIEST_PERIOD_END
+    return (f.get("form") in QUARTERLY_FORMS and tag in QUARTERLY_TAGS
+            and f.get("end", "") >= EARLIEST_QUARTER_END)
+
+
 def trim_company_facts(raw: dict) -> dict:
     """Keep annual-report facts for dictionary tags (and the tags derivations
-    read), in the original JSON shape with only the fields the pipeline uses."""
+    read), and 10-Q facts for the quarterly concepts' tags since
+    EARLIEST_QUARTER_END, in the original JSON shape with only the fields the
+    pipeline uses."""
     out = {"cik": raw["cik"], "entityName": raw["entityName"], "facts": {}}
     for taxonomy, wanted in (("us-gaap", ALL_TAGS), ("dei", DEI_TAGS)):
         kept = {}
@@ -73,8 +91,7 @@ def trim_company_facts(raw: dict) -> dict:
             units = {}
             for unit, facts in body.get("units", {}).items():
                 rows = [{k: f[k] for k in FACT_FIELDS if k in f} for f in facts
-                        if (f.get("form") in ANNUAL_FORMS or taxonomy == "dei")
-                        and f.get("end", "") >= EARLIEST_PERIOD_END]
+                        if _keep(f, taxonomy, tag)]
                 if rows:
                     units[unit] = rows
             if units:

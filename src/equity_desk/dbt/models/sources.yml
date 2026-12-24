@@ -26,5 +26,27 @@ sources:
     tables:
       - name: fundamentals
         description: The chosen value per company, concept and fiscal year (latest filing wins).
+      - name: quarterly_fundamentals
+        description: >
+          The chosen value per company, concept and fiscal quarter (quarterly.py):
+          10-Q quarters, the fourth quarter derived as the fiscal year minus the
+          first three, with the formula and the accession of every input.
+      - name: fiscal_quarters
+        description: Each company's fiscal quarter calendar, from its 10-Q and 10-K periods.
+        data_tests:
+          - unique_combination:
+              arguments:
+                columns: [ticker, fiscal_year, fiscal_quarter]
+          - unique_combination:
+              name: one_quarter_per_company_and_end_date
+              arguments:
+                columns: [ticker, period_end]
+        columns:
+          - name: fiscal_quarter
+            data_tests:
+              - not_null
+              - accepted_values:
+                  arguments:
+                    values: [1, 2, 3, 4]
       - name: concepts
         description: The concept dictionary (25 core concepts and 2 bank lines) with tags, statement and plain-English meaning.

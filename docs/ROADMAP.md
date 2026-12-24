@@ -185,6 +185,22 @@ step adds trading, broker connections or investment advice.
   splits, 1,501 others). Microsoft's FY2017 net income and Walmart's FY2023
   EPS and share count are checked by hand against both 10-Ks, and the
   evaluation suite rebuilds all 20,199 rows from the raw SEC files.
+- After 1.0.0: quarterly figures and trailing twelve months (TTM). The
+  extract keeps 10-Q facts whose quarter ends from 2024 on, re-trimmed from
+  the cache without network; `quarterly.py` builds each company's fiscal
+  quarter calendar, takes three-month figures as reported or as differences
+  of year-to-date figures, and derives the fourth quarter as the fiscal year
+  minus the first three (marked as derived, with the 10-K's accession). dbt
+  marts `fundamentals_quarterly`, `ttm` and `ratios_ttm` sum revenue,
+  operating income, net income and free cash flow over four consecutive
+  quarters with window functions and refuse a TTM value when a quarter is
+  missing or two quarters do not join; balance-sheet ratios use the latest
+  quarter end. 41 new schema tests (111 in all) cover the quarter key and
+  contiguity. The Company view has a TTM column and the screener a TTM
+  period. Apple's TTM revenue is worked by hand from four filings in
+  tests/test_ttm.py; the benchmark recomputes all 14,209 TTM ratio values in
+  separate Python and the evaluation suite traces 15,866 quarterly figures to
+  the raw SEC rows.
 
 ## Planned, in order
 

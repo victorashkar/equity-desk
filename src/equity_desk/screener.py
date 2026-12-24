@@ -1,9 +1,18 @@
-"""Stock screener over the latest fiscal year of every company in the universe.
+"""Stock screener over every company in the universe, on one of two periods.
 
-One row per company: the ratios of its latest fiscal year from mart.ratios and
-the multiples from mart.valuation_snapshot (only companies with a stored price
-have those). A value the filings do not give is None and is shown as
-"not available".
+period="fy" (the default): one row per company with the ratios of its latest
+fiscal year from mart.ratios and the multiples from mart.valuation_snapshot
+(only companies with a stored price have those). Fiscal years end in
+different months, so this compares years that end up to a year apart.
+
+period="ttm": the trailing twelve months to each company's latest quarter
+end (mart.ratios_ttm), so every company is screened on four recent quarters;
+the TTM multiples come from the snapshot's *_ttm columns. A TTM value is
+missing when a quarter is missing or the quarters are not contiguous (it is
+never the latest fiscal year instead), and the 3-year revenue CAGR has no
+TTM version, so it reads "not available" in this mode.
+
+A value the filings do not give is None and is shown as "not available".
 
 Filter rules, kept deliberately simple so they can be checked by hand:
 
@@ -74,6 +83,34 @@ ORDER BY c.ticker
 """
 
 
+PERIODS = {"fy": "Latest fiscal year", "ttm": "Trailing twelve months"}
+NO_TTM_VERSION = ("revenue_cagr_3y",)
+
+# The same columns on the trailing twelve months to each company's latest
+# quarter end. A ratio with no TTM version is NULL.
+TTM_UNIVERSE_SQL = f"""
+WITH latest AS (
+    SELECT ticker, fiscal_year, fiscal_quarter, period_end FROM mart.ttm WHERE is_latest
+),
+r AS (
+    SELECT r.ticker,
+           {", ".join(f"max(r.value) FILTER (WHERE r.ratio = '{k}') AS {k}"
+                      for k in _RATIO_KEYS if k not in NO_TTM_VERSION)}
+    FROM mart.ratios_ttm r JOIN latest l USING (ticker, fiscal_year, fiscal_quarter)
+    GROUP BY r.ticker
+)
+SELECT c.ticker, c.name, c.sic_description AS industry, NULL::INTEGER AS fiscal_year,
+       l.period_end AS ttm_end,
+       {", ".join(("NULL::DOUBLE AS " + k) if k in NO_TTM_VERSION else f"r.{k}" for k in _RATIO_KEYS)},
+       {", ".join(f"v.{k}_ttm AS {k}" for k in _VALUATION_KEYS)}
+FROM raw.companies c
+LEFT JOIN latest l ON l.ticker = c.ticker
+LEFT JOIN r ON r.ticker = c.ticker
+LEFT JOIN mart.valuation_snapshot v ON v.ticker = c.ticker
+ORDER BY c.ticker
+"""
+
+
 @dataclass(frozen=True)
 class Filter:
     metric: str
@@ -85,9 +122,12 @@ class Filter:
         return self.low is not None or self.high is not None
 
 
-def universe(con) -> list[dict]:
-    """One dict per company with raw (unformatted) metric values; None = missing."""
-    cur = con.execute(UNIVERSE_SQL)
+def universe(con, period: str = "fy") -> list[dict]:
+    """One dict per company with raw (unformatted) metric values; None = missing.
+    period is "fy" (latest fiscal year) or "ttm" (trailing twelve months)."""
+    if period not in PERIODS:
+        raise ValueError(f"period must be one of {sorted(PERIODS)}, got {period!r}")
+    cur = con.execute(UNIVERSE_SQL if period == "fy" else TTM_UNIVERSE_SQL)
     cols = [d[0] for d in cur.description]
     return [dict(zip(cols, row)) for row in cur.fetchall()]
 
@@ -138,7 +178,8 @@ def display_rows(rows: list[dict]) -> list[dict]:
     for r in rows:
         d = {"ticker": f"[{r['ticker']}](/?ticker={r['ticker']})", "name": r["name"],
              "industry": r["industry"] or NOT_AVAILABLE,
-             "fiscal_year": f"FY{r['fiscal_year']}" if r["fiscal_year"] else NOT_AVAILABLE}
+             "fiscal_year": (f"FY{r['fiscal_year']}" if r["fiscal_year"] else
+                             f"TTM to {r['ttm_end']}" if r.get("ttm_end") else NOT_AVAILABLE)}
         for m in METRICS:
             d[m.key] = fmt(r.get(m.key), m.kind)
         out.append(d)
@@ -146,6 +187,7 @@ def display_rows(rows: list[dict]) -> list[dict]:
 
 
 def screen(con, filters: list[Filter], exclude_missing: bool = False,
-           sort_by: str = "ticker", descending: bool = False) -> list[dict]:
+           sort_by: str = "ticker", descending: bool = False, period: str = "fy") -> list[dict]:
     """Query the universe, filter and sort: what one screener refresh does."""
-    return sort_rows(apply_filters(universe(con), filters, exclude_missing), sort_by, descending)
+    return sort_rows(apply_filters(universe(con, period), filters, exclude_missing),
+                     sort_by, descending)

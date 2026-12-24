@@ -32,6 +32,21 @@ not the warehouse tables, and compares them with what the warehouse holds.
              valuation.py; for the priced companies, the close, market value,
              enterprise value, P/E, EV/EBIT and FCF yield of the valuation
              snapshot recomputed from the raw price file.
+  quarter    Every quarter of the calendar ends on a date a raw 10-Q period or
+             10-K year ends, and every stored quarterly value
+             (staging.quarterly_fundamentals) is rebuilt from the raw 10-Q and
+             10-K rows: a reported quarter from the latest 10-Q's three-month
+             figure (same accession and value), a quarter derived from two
+             year-to-date figures and a fourth quarter (the 10-K year minus
+             the three quarters, each rebuilt the same way) recomputed, with
+             every input's accession in the formula; no tag higher in the
+             priority order gives the quarter. Balance sheet lines as the
+             latest raw row at the quarter end.
+  ttm_ratio  Every row of mart.ratios_ttm, missing ones included, recomputed
+             in Python (bench.python_ttm_ratios, its own four-quarter window
+             and contiguity rule) from the quarterly values rebuilt from raw;
+             the valuation family adds the snapshot's TTM P/E, EV/EBIT, FCF
+             yield and enterprise value.
   revision   Every row of mart.revisions (each reported figure's first and
              latest value) is rebuilt from the raw facts of its tag and fiscal
              year (10-K rows, full-year flows, balance-sheet dates that end a
@@ -85,10 +100,10 @@ from pathlib import Path
 
 from . import assistant as asst
 from . import config
-from .bench import PCT_TOL, USD_TOL, python_ratios
+from .bench import PCT_TOL, TTM_USD, USD_TOL, python_ratios, python_ttm_ratios
 from .concepts import (CONCEPTS, CONCEPTS_BY_KEY, CORE_CONCEPTS, TEMPORARY_EQUITY,
                        TOTAL_EQUITY_WITH_NCI)
-from .fetch import ANNUAL_FORMS
+from .fetch import ANNUAL_FORMS, QUARTERLY_FORMS
 from .valuation import DEBT_SPREAD, HISTORY_YEARS, SPECS_BY_KEY, STATUTORY_TAX
 
 QUESTIONS_FILE = config.DATA_DIR / "eval_questions.json"
@@ -116,6 +131,18 @@ class RawFacts:
         if not body:
             return []
         return [r for r in body.get("units", {}).get(unit, []) if r.get("form") in ANNUAL_FORMS]
+
+    def all_rows(self, tag: str, unit: str, forms) -> list[dict]:
+        body = self.gaap.get(tag)
+        if not body:
+            return []
+        return [r for r in body.get("units", {}).get(unit, []) if r.get("form") in forms]
+
+    def newest(self, tag: str, unit: str, forms, end: str, start: str | None) -> dict | None:
+        """The latest-filed row of these forms for exactly this period."""
+        rows = [r for r in self.all_rows(tag, unit, forms)
+                if r["end"] == end and r.get("start") == start]
+        return max(rows, key=lambda r: (r["filed"], r["accn"])) if rows else None
 
     def period(self, tag: str, end: str, start: str | None, unit: str = "USD",
                accession: str | None = None) -> list[dict]:
@@ -534,6 +561,201 @@ def valuation_checks(con, values, raw: dict[str, RawFacts], extract_dir: Path) -
     return fam
 
 
+# ============================================================ quarterly checks
+QUARTER_DAYS = (80, 100)
+
+
+def _q_days(start: str, end: str) -> int:
+    return (date.fromisoformat(end) - date.fromisoformat(start)).days + 1
+
+
+def _calendar(con) -> dict[str, list[dict]]:
+    cur = con.execute("SELECT ticker, fiscal_year, fiscal_quarter, CAST(period_start AS VARCHAR), "
+                      "CAST(period_end AS VARCHAR), CAST(year_start AS VARCHAR) "
+                      "FROM staging.fiscal_quarters ORDER BY ticker, period_end")
+    out: dict[str, list[dict]] = {}
+    for t, fy, fq, start, end, ys in cur.fetchall():
+        out.setdefault(t, []).append({"fiscal_year": fy, "fiscal_quarter": fq, "period_start": start,
+                                      "period_end": end, "year_start": ys})
+    return out
+
+
+def raw_quarter(raw: RawFacts, unit: str, tag: str, cal: list[dict], q: dict
+                ) -> tuple[float, list[str], str] | None:
+    """A flow's value for one quarter under one tag, rebuilt from the raw rows:
+    the 10-Q's three-month figure; else year to date minus year to date at the
+    previous quarter end; for a fourth quarter the 10-K year minus the first
+    three quarters. Returns (value, accessions used, how) or None."""
+    same_year = {c["fiscal_quarter"]: c for c in cal if c["year_start"] == q["year_start"]}
+    k = q["fiscal_quarter"]
+    if k == 4:
+        fy = raw.newest(tag, unit, ANNUAL_FORMS, q["period_end"], q["year_start"])
+        parts = [raw_quarter(raw, unit, tag, cal, same_year[j]) if j in same_year else None
+                 for j in (1, 2, 3)]
+        if fy is None or None in parts:
+            return None
+        return (float(fy["val"]) - sum(p[0] for p in parts),
+                [fy["accn"]] + [a for p in parts for a in p[1]], "year minus three quarters")
+    three = [r for r in raw.all_rows(tag, unit, QUARTERLY_FORMS)
+             if r["end"] == q["period_end"] and r.get("start")
+             and QUARTER_DAYS[0] <= _q_days(r["start"], r["end"]) - 1 <= QUARTER_DAYS[1]]
+    if three:
+        r = max(three, key=lambda r: (r["filed"], r["accn"]))
+        return float(r["val"]), [r["accn"]], "reported"
+    prev = same_year.get(k - 1)
+    if k == 1 or prev is None:
+        return None
+    ytd = raw.newest(tag, unit, QUARTERLY_FORMS, q["period_end"], q["year_start"])
+    ytd_prev = raw.newest(tag, unit, QUARTERLY_FORMS, prev["period_end"], q["year_start"])
+    if ytd is None or ytd_prev is None:
+        return None
+    return float(ytd["val"]) - float(ytd_prev["val"]), [ytd["accn"], ytd_prev["accn"]], "year to date"
+
+
+def _quarter_facts(con) -> list[dict]:
+    cur = con.execute("SELECT ticker, concept, tag, fiscal_year, fiscal_quarter, "
+                      "CAST(period_start AS VARCHAR) AS period_start, CAST(period_end AS VARCHAR) "
+                      "AS period_end, value, unit, accession, form, derived, formula "
+                      "FROM staging.quarterly_fundamentals ORDER BY ticker, concept, period_end")
+    cols = [d[0] for d in cur.description]
+    return [dict(zip(cols, r)) for r in cur.fetchall()]
+
+
+def quarter_fact_problem(f: dict, raw: RawFacts, cal: list[dict]) -> tuple[str | None, float | None]:
+    """Why a stored quarterly value does not trace to the raw 10-Q and 10-K
+    rows (None if it does), and the value rebuilt from them."""
+    c = CONCEPTS_BY_KEY[f["concept"]]
+    q = next((x for x in cal if (x["fiscal_year"], x["fiscal_quarter"])
+              == (f["fiscal_year"], f["fiscal_quarter"])), None)
+    if q is None or q["period_end"] != f["period_end"]:
+        return "quarter not in the calendar", None
+    if c.kind == "duration":
+        if f["tag"] not in c.tags:
+            return f"tag {f['tag']} is not in the dictionary for {c.key}", None
+        got = raw_quarter(raw, c.unit, f["tag"], cal, q)
+        if got is None:
+            return f"no raw {f['tag']} figures give this quarter", None
+        value, accs, how = got
+        if (how != "reported") != bool(f["derived"]):
+            return f"stored as {'derived' if f['derived'] else 'reported'}, raw gives it {how}", value
+        if how == "year minus three quarters" and f["accession"] != accs[0]:
+            return f"fourth quarter cites {f['accession']}, the 10-K is {accs[0]}", value
+        if how == "reported" and f["accession"] != accs[0]:
+            return f"a later filing ({accs[0]}) reports this quarter", value
+        if f["derived"] and not all(a in f["formula"] for a in dict.fromkeys(accs)):
+            return "formula does not name every input's accession", value
+        if abs(value - f["value"]) > EXACT_TOL:
+            return f"raw gives {value:,.0f}, stored {f['value']:,.0f}", value
+        for t in c.tags[:c.tags.index(f["tag"])]:
+            if raw_quarter(raw, c.unit, t, cal, q) is not None:
+                return f"{t}, higher in the priority order, gives this quarter", value
+        return None, value
+    forms = QUARTERLY_FORMS | ANNUAL_FORMS
+    if f["derived"]:
+        if any(raw.newest(t, c.unit, forms, f["period_end"], None) for t in c.tags):
+            return "derived although the line is tagged at this date", None
+        got = c.derivation.compute(lambda tag: (
+            float(raw.newest(tag, c.unit, forms, f["period_end"], None)["val"])
+            if raw.newest(tag, c.unit, forms, f["period_end"], None) else None))
+        if got is None:
+            return "derivation inputs not in the raw facts at this date", None
+        if abs(got[0] - f["value"]) > EXACT_TOL:
+            return f"derived value {got[0]:,.0f} recomputed from raw, stored {f['value']:,.0f}", got[0]
+        return None, got[0]
+    row = raw.newest(f["tag"], c.unit, forms, f["period_end"], None)
+    if row is None:
+        return f"no raw {f['tag']} value at {f['period_end']}", None
+    if row["accn"] != f["accession"] or float(row["val"]) != f["value"]:
+        return f"latest raw row is {row['val']:,} in {row['accn']}", float(row["val"])
+    allowed = c.tags + (c.derivation.inputs if c.derivation else ())
+    if f["tag"] not in allowed:
+        return f"tag {f['tag']} is not in the dictionary for {c.key}", None
+    higher = c.tags[:c.tags.index(f["tag"])] if f["tag"] in c.tags else c.tags
+    for t in higher:
+        if raw.newest(t, c.unit, forms, f["period_end"], None):
+            return f"{t}, higher in the priority order, reports this date", None
+    return None, float(row["val"])
+
+
+def quarter_checks(con, raw: dict[str, RawFacts]
+                   ) -> tuple[Family, dict[str, dict[tuple[int, int], dict[str, float]]]]:
+    """Every quarter of the calendar ends on a raw 10-Q period end or a 10-K
+    year end, and every stored quarterly value traces to the raw rows. Returns
+    the family and the values rebuilt from raw, for the TTM ratio checks."""
+    fam = Family("quarter", "concept")
+    cal = _calendar(con)
+    for t, quarters in cal.items():
+        ends = {r["end"] for c in CONCEPTS for tag in c.tags
+                for r in raw[t].all_rows(tag, c.unit, QUARTERLY_FORMS | ANNUAL_FORMS)
+                if r.get("start")}
+        for q in quarters:
+            ok = q["period_end"] in ends
+            fam.add(ok, ticker=t, concept="calendar", fiscal_year=q["fiscal_year"],
+                    fiscal_quarter=q["fiscal_quarter"],
+                    problem=None if ok else "no raw period ends on this date")
+    values: dict[str, dict[tuple[int, int], dict[str, float]]] = {}
+    for f in _quarter_facts(con):
+        problem, value = quarter_fact_problem(f, raw[f["ticker"]], cal.get(f["ticker"], []))
+        fam.add(problem is None, ticker=f["ticker"], concept=f["concept"],
+                fiscal_year=f["fiscal_year"], fiscal_quarter=f["fiscal_quarter"], problem=problem)
+        if value is not None:
+            values.setdefault(f["ticker"], {}).setdefault(
+                (f["fiscal_year"], f["fiscal_quarter"]), {})[f["concept"]] = value
+    return fam, values
+
+
+def ttm_ratio_checks(con, values: dict[str, dict[tuple[int, int], dict[str, float]]]) -> Family:
+    """Every row of mart.ratios_ttm, missing ones included, recomputed with
+    bench.python_ttm_ratios from the quarterly values rebuilt from raw."""
+    fam = Family("ttm_ratio", "ratio")
+    cal = _calendar(con)
+    expected = {t: python_ttm_ratios([(q["fiscal_year"], q["fiscal_quarter"], q["period_start"],
+                                       q["period_end"]) for q in qs], values.get(t, {}))
+                for t, qs in cal.items()}
+    for ticker, fy, fq, name, sql in con.execute(
+            "SELECT ticker, fiscal_year, fiscal_quarter, ratio, value FROM mart.ratios_ttm "
+            "ORDER BY ALL").fetchall():
+        py = expected.get(ticker, {}).get((fy, fq, name))
+        tol = USD_TOL if name in TTM_USD else PCT_TOL
+        ok = (sql is None and py is None) or (
+            sql is not None and py is not None and abs(sql - py) <= tol)
+        fam.add(ok, ticker=ticker, fiscal_year=fy, fiscal_quarter=fq, ratio=name, sql=sql, raw=py)
+    return fam
+
+
+def ttm_valuation_checks(con, fam: Family, values, extract_dir: Path) -> None:
+    """The snapshot's TTM multiples of the priced companies, from the raw close,
+    the raw cover-page shares and the quarterly values rebuilt from raw."""
+    cal = _calendar(con)
+    for t, price, shares, end, ev, pe, ev_ebit, fcf_yield in con.execute(
+            "SELECT ticker, price, shares, CAST(ttm_period_end AS VARCHAR), enterprise_value_ttm, "
+            "pe_ttm, ev_ebit_ttm, fcf_yield_ttm FROM mart.valuation_snapshot ORDER BY ticker"
+    ).fetchall():
+        close, _ = _close(extract_dir / "prices" / f"{t}.csv")
+        qs = cal.get(t, [])
+        last = max(qs, key=lambda q: q["period_end"]) if qs else None
+        exp = python_ttm_ratios([(q["fiscal_year"], q["fiscal_quarter"], q["period_start"],
+                                  q["period_end"]) for q in qs], values.get(t, {}))
+        key = (last["fiscal_year"], last["fiscal_quarter"]) if last else None
+        bal = values.get(t, {}).get(key, {})
+        m = close * shares
+        debt = (bal["long_term_debt"] + bal["short_term_debt"]
+                if bal.get("long_term_debt") is not None and bal.get("short_term_debt") is not None
+                else None)
+        e = m + debt - bal["cash"] if debt is not None and bal.get("cash") is not None else None
+        ni = exp.get((*key, "net_income")) if key else None
+        oi = exp.get((*key, "operating_income")) if key else None
+        fcf = exp.get((*key, "free_cash_flow")) if key else None
+        expect = {"ttm_period_end": (end, last["period_end"] if last else None),
+                  "enterprise_value_ttm": (ev, e),
+                  "pe_ttm": (pe, m / ni if ni else None),
+                  "ev_ebit_ttm": (ev_ebit, e / oi if e is not None and oi else None),
+                  "fcf_yield_ttm": (fcf_yield, fcf / m if fcf is not None else None)}
+        for k, (app, want) in expect.items():
+            ok = app == want if k == "ttm_period_end" else _close_enough(app, want, 1e-6)
+            fam.add(ok, ticker=t, input=k, app=app, raw=want)
+
+
 # ============================================================ revision checks
 SPLIT_TOL = 0.01            # a split ratio must hold within 1%
 MAX_WHOLE_SPLIT = 50        # x 1,000 or / 1,000,000 is a scale error, not a split
@@ -669,11 +891,16 @@ def run_checks(con, extract_dir: Path = config.EXTRACT_DIR) -> dict[str, Family]
     raw = load_raw(extract_dir)
     facts = _facts(con)
     values = traced_values(facts, raw)
+    quarter, q_values = quarter_checks(con, raw)
+    valuation = valuation_checks(con, values, raw, extract_dir)
+    ttm_valuation_checks(con, valuation, q_values, extract_dir)
     return {"fact": fact_checks(facts, raw),
             "ratio": ratio_checks(con, values),
             "identity": identity_checks(facts, raw),
-            "valuation": valuation_checks(con, values, raw, extract_dir),
-            "revision": revision_checks(con, raw, extract_dir)}
+            "valuation": valuation,
+            "revision": revision_checks(con, raw, extract_dir),
+            "quarter": quarter,
+            "ttm_ratio": ttm_ratio_checks(con, q_values)}
 
 
 # ============================================================ question set
@@ -968,7 +1195,8 @@ def run_questions(assistant: asst.Assistant, questions: list[dict]) -> dict:
 # ============================================================ scores and the gate
 GATED = ("faithfulness", "answer_accuracy", "refusal_accuracy", "unanswerable_accuracy",
          "check_pass_rate", "check_pass_rate_fact", "check_pass_rate_ratio",
-         "check_pass_rate_identity", "check_pass_rate_valuation", "check_pass_rate_revision")
+         "check_pass_rate_identity", "check_pass_rate_valuation", "check_pass_rate_revision",
+         "check_pass_rate_quarter", "check_pass_rate_ttm_ratio")
 GATED_COUNTS = ("questions", "checks")
 
 

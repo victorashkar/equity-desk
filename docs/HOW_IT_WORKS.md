@@ -290,6 +290,63 @@ the app to see its formula.
 is then computed as (revenue - cost of sales) / revenue, and the formula shown in
 the app says "gross profit not tagged" so the reader knows.
 
+### Trailing twelve months (TTM)
+
+A fiscal year can be old news. Coca-Cola's latest 10-K covers the year to
+31 December 2025, Apple's the year to 26 September 2026 and Walmart's the
+year to 31 January 2026, so comparing their latest fiscal years compares
+periods that end up to ten months apart. Analysts fix this with the
+**trailing twelve months**: the latest four quarters added up, whatever the
+fiscal calendar. For Coca-Cola that is the twelve months to 2 October 2026,
+for Apple to 26 September 2026, so both describe almost the same recent year.
+
+**Where the quarters come from.** Each quarter a company files a 10-Q with
+the quarter's own three months and, for most lines, the year to date. There is
+no 10-Q for the fourth quarter: the 10-K reports the whole year instead. So:
+
+1. A quarter's figure is the 10-Q's three-month figure. Where the 10-Q gives
+   only the year to date (the cash flow statement usually does), the quarter
+   is the year to date at its end minus the year to date at the end of the
+   previous quarter. It is marked as derived.
+2. The **fourth quarter is the fiscal year minus the first three quarters**,
+   also marked as derived, citing the 10-K and the three 10-Qs.
+3. The same rules as for years apply: the first tag in the dictionary's order
+   that gives a value wins, and when a later 10-Q repeats a quarter (as last
+   year's comparative column), the later filing wins.
+4. A TTM figure is the sum of four quarters **only if all four are there and
+   follow each other with no gap**: each quarter must start the day after the
+   previous one ends. If a quarter is missing, the TTM figure reads "not
+   available"; it is never three quarters, and never the fiscal year instead.
+5. Balance sheet lines (equity, debt, cash) are not added up: a TTM ratio uses
+   their value at the latest quarter end. So TTM return on equity is TTM net
+   income / equity at the latest quarter end, where the yearly ROE divides by
+   the average of two year ends.
+
+**Worked example, Apple, twelve months to 27 June 2026** (revenue, $m):
+
+| Quarter | How | Filing | Revenue |
+|---|---|---|---|
+| Q4 FY2025 (to 27 Sep 2025) | FY2025 416,161 - Q1 124,300 - Q2 95,359 - Q3 94,036 | 10-K 0000320193-26-000026 and the three 10-Qs below | 102,466 |
+| Q1 FY2026 (to 27 Dec 2025) | three-month figure | 10-Q 0000320193-26-000006 | 143,756 |
+| Q2 FY2026 (to 28 Mar 2026) | three-month figure | 10-Q 0000320193-26-000013 | 111,184 |
+| Q3 FY2026 (to 27 Jun 2026) | three-month figure | 10-Q 0000320193-26-000020 | 109,417 |
+| **TTM** | sum of the four | | **466,823** |
+
+A quicker way to check it: last fiscal year plus this year to date minus last
+year to date, 416,161 + 364,357 - 313,695 = 466,823. The same window gives
+free cash flow of 146,724 - 10,041 = $136,683m and, on equity of $107,520m
+at 27 June 2026, a TTM ROE of 128,930 / 107,520 = 119.9%. The test
+`tests/test_ttm.py` redoes these sums from the SEC file and compares them
+with the app. When Apple's latest quarter is its fiscal year end (26
+September 2026), the TTM is exactly fiscal 2026: $478,834m.
+
+The TTM figures are SQL (the dbt models `fundamentals_quarterly`, `ttm` and
+`ratios_ttm`): window functions add each line over the quarter and the three
+before it, count how many of the four report it, and check that the four
+follow each other. The Company view shows a TTM column next to the fiscal
+years (on the balance sheet, the value at the latest quarter end); hover a
+figure to see its four quarters and their accession numbers.
+
 ## 4. Market multiples
 
 These use today's price as well as the filings (section 8 applies the same
@@ -381,6 +438,13 @@ the Year column says which):
 | Valuation | P/E, EV/EBIT, FCF yield |
 
 They are the same numbers the Company view shows, read from the same tables.
+The **Period** switch above the filters changes all of them to the trailing
+twelve months to each company's latest quarter end (section 3), so a screen
+compares the same recent year for nearly every company. In that mode P/E is
+market cap / TTM net income (a quarter's EPS does not add up), EV/EBIT uses
+debt and cash at the latest quarter end, the 3-year CAGR reads "not
+available" (it has no TTM version), and a company with a missing quarter
+reads "not available" rather than falling back to its fiscal year.
 For each figure you can type a minimum, a maximum or both. Percentages are
 typed as percent (15 means 15%), multiples as plain numbers (20 means 20x).
 
@@ -1251,7 +1315,14 @@ segment's sales, goes to the passage search.
 - **Full reconciliation.** The benchmark recomputes every ratio for every year
   of all 100 companies (12,987 values) a second time with separate code and
   compares the two. All 12,987 agree, including the 2,899 that are "not
-  available" in both.
+  available" in both. The same is done for the trailing twelve-month figures
+  and ratios at every quarter end: 14,209 of 14,209 agree, 5,910 of them "not
+  available" in both because a quarter is missing.
+- **TTM tests.** Apple's TTM revenue, free cash flow and ROE are worked out by
+  hand from four 10-Q and 10-K figures (section 3). A test removes one of
+  Apple's 10-Qs from a copy of the data and checks that every TTM figure whose
+  window needs that quarter reads "not available" in the Company view and the
+  screener while the fiscal years stay as they were.
 - **Coverage report.** For each company's latest year the benchmark counts how
   many of the 25 core concepts were found: 83.3% overall, 92.3% for
   manufacturers and 68.2% for banks, insurers and property companies, whose
@@ -1320,7 +1391,7 @@ segment's sales, goes to the passage search.
   2025, while its revenue was read from a tag that covers commissions and
   fees only; reading its net revenue instead (section 2) cleared them.
 
-## 14. The evaluation suite: 58,790 checks and 516 questions
+## 14. The evaluation suite: 88,890 checks and 516 questions
 
 Section 13 lists tests written for one case at a time. The evaluation suite
 (`python -m equity_desk.evaluation`) checks everything at once, and its
@@ -1332,7 +1403,7 @@ with `--freeze`.
 
 To see this for yourself, run `python -m equity_desk.evaluation --check`. It
 takes about 4 seconds and prints, among other lines, "Financial checks:
-58,746 of 58,790 pass" and "Questions: 516", then "No score below
+88,846 of 88,890 pass" and "Questions: 516", then "No score below
 results/eval_scores.json." Those totals are the `counts` at the top of that
 file. The automatic build runs the same command in the step called
 "Evaluation suite" in `.github/workflows/ci.yml`. If any score, or the number
@@ -1394,7 +1465,7 @@ database, and compare.
   These are why total liabilities is derived only when the company does not
   tag it (section 2), and why that derivation is checked against the
   reported figure.
-- **Valuation inputs (1,048 checks, all pass).** For each company the DCF's
+- **Valuation inputs (1,073 checks, all pass).** For each company the DCF's
   starting figures (revenue, debt, cash, cover-page shares) and seven
   default assumptions (growth, margin, tax rate, reinvestment, working
   capital share, cost of debt and debt weight, section 8) are worked out
@@ -1404,7 +1475,9 @@ database, and compare.
   be missing too. The
   10-year Treasury yield is read again from the Treasury file, and for the
   five priced companies the close, market value, enterprise value, P/E,
-  EV/EBIT and free cash flow yield are recomputed from the price file.
+  EV/EBIT and free cash flow yield are recomputed from the price file, and
+  the same three multiples on TTM figures, with the TTM end date, from the
+  twelve months to the latest quarter end, debt and cash at that date.
 - **Revisions (20,199 checks, all pass).** Every row of the revisions table
   (section 2) is rebuilt from the SEC file: all the 10-K rows of that tag
   and fiscal year are collected again, the earliest gives the first value,
@@ -1412,6 +1485,21 @@ database, and compare.
   number of filings. The change and the split rule are worked out again in
   Python from the raw split files of the price data. Every number must match
   exactly; changing one latest value by a single dollar fails the check.
+- **Quarters (15,866 checks, all pass).** Every quarter of every company's
+  calendar must end on a date a 10-Q period or a 10-K year ends, and every
+  quarterly figure is worked out again from the 10-Q and 10-K rows of the
+  SEC file: the three-month figure of the latest 10-Q that reports it, or the
+  difference of two year-to-date figures, or for a fourth quarter the 10-K's
+  year minus the first three quarters (each worked out the same way), with
+  the accession of every input named in its formula, and no tag higher in the
+  dictionary's order giving the same quarter. Adding $1m to Coca-Cola's first
+  quarter of 2026 in the database fails exactly one check.
+- **TTM ratios (14,209 checks, all pass).** Every trailing twelve-month
+  figure and ratio of every quarter end, the "not available" ones included
+  (5,910), is recomputed from those quarterly figures by a separately written
+  Python function with its own rule for four quarters in a row; the
+  valuation checks add the five priced companies' P/E, EV/EBIT, free cash
+  flow yield and enterprise value on the TTM.
 
 ### Part 2: 516 questions for the Ask tab
 
@@ -1691,12 +1779,14 @@ Each chain runs the same steps:
 4. **Compute**: work out the ratios and multiples (sections 3 and 4) and
    how old each kind of data is. These formulas are the dbt files described
    in section 13, not code inside the app.
-5. **Schema tests**: check the tables step 4 just made against the 70 dbt
-   rules of section 13 (one value per company and year, every ticker a known
-   company, gross margin between -100% and 100%, and so on). If a rule
+5. **Schema tests**: check the tables step 4 just made against the 111 dbt
+   rules of section 13 (one value per company and year, one row per company
+   and fiscal quarter, every ticker a known company, gross margin between
+   -100% and 100%, a trailing twelve-month figure only over four contiguous
+   quarters, and so on). If a rule
    fails, for example because a figure was stored in thousands instead of
    dollars, the run stops here, so the search and the freshness report are
-   not refreshed on top of a broken table. On the stored data 56 rules hold
+   not refreshed on top of a broken table. On the stored data 110 rules hold
    and the one flag-only rule lists one net margin above 100% (CME's 2017,
    lifted by a one-off tax benefit).
 6. **Index** (fundamentals only): rebuild the search over the filing text
