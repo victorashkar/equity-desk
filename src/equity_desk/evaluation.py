@@ -447,8 +447,9 @@ def traced_values(facts: list[dict], raw: dict[str, RawFacts]) -> dict[str, dict
 
 
 def ratio_checks(con, values: dict[str, dict[int, dict[str, float]]],
-                 finance: set[str] = frozenset()) -> Family:
+                 finance: set[str] | None = None) -> Family:
     fam = Family("ratio", "ratio")
+    finance = finance_filers() if finance is None else finance
     expected = {t: python_ratios(v, t in finance) for t, v in values.items()}
     for ticker, year, name, sql in con.execute(
             "SELECT ticker, fiscal_year, ratio, value FROM mart.ratios ORDER BY ALL").fetchall():

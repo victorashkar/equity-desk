@@ -26,7 +26,7 @@ def test_counts_reproduce_the_readme_and_the_python_summary(wh):
     s = summarise_extract(ROOT / "data" / "extract" / "sec")
     assert (c["figures"], c["revised"], c["companies"]) == (
         s["concept_years_checked"], s["concept_years_revised"], s["companies_with_revisions"])
-    assert (c["figures"], c["revised"], c["companies"]) == (20_199, 1_577, 92)
+    assert (c["figures"], c["revised"], c["companies"]) == (20_279, 1_577, 93)
     assert f"{c['revised']:,} of {c['figures']:,}" in README
     assert c["stock_split"] + c["other"] == c["revised"]
     sql = {(t, k, y, fv, fa, lv, la) for t, k, y, fv, fa, lv, la in wh.execute(

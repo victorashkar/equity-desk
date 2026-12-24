@@ -20,10 +20,11 @@ def no_network(monkeypatch):
 def test_validate_passes_on_the_committed_extract():
     out = pipeline.validate()
     # 1 ticker map + 100 companies x (facts, submissions) + 13 10-Q XBRL
-    # instances (the fallback for seven companies) + 8 Treasury years
-    # (2019-2026) + 104 price files (100 companies, SPY, QQQ, two crypto pairs)
-    # + 18 split files (one per stock with a split event in its five years) = 344.
-    assert out["manifest_files"] == 1 + 200 + 13 + 8 + 104 + 18
+    # instances (the fallback for seven companies) + 1 file of 10-K extension
+    # tags (Citigroup's other-assets provision) + 8 Treasury years (2019-2026)
+    # + 104 price files (100 companies, SPY, QQQ, two crypto pairs) + 18 split
+    # files (one per stock with a split event in its five years) = 345.
+    assert out["manifest_files"] == 1 + 200 + 13 + 1 + 8 + 104 + 18
     assert out["companies"] == 100
     assert out["treasury_files"] == 8
     assert out["price_symbols"] == 104
@@ -118,12 +119,13 @@ def test_validate_stops_on_an_unreadable_manifest(extract_copy):
 
 
 def test_merge_manifest_replaces_only_its_own_part(extract_copy):
-    """A market run must keep the 214 SEC entries (201 and the 13 10-Q XBRL
-    instance files) and drop the old price and Treasury entries it replaces."""
+    """A market run must keep the 215 SEC entries (201, the 13 10-Q XBRL
+    instance files and Citigroup's 10-K extension file) and drop the old price
+    and Treasury entries it replaces."""
     new = [{"file": "prices/SPY.csv", "url": "u", "retrieved_at": "2026-12-23T23:00:00Z", "licence": "l"}]
     m = merge_manifest(extract_copy, ("prices/", "treasury/"), new)
     names = [f["file"] for f in m["files"]]
-    assert sum(n.startswith("sec/") for n in names) == 214
+    assert sum(n.startswith("sec/") for n in names) == 215
     assert [n for n in names if not n.startswith("sec/")] == ["prices/SPY.csv"]
     assert json.loads((extract_copy / "manifest.json").read_text())["files"] == m["files"]
 
@@ -255,11 +257,11 @@ def test_schema_tests_pass_on_the_extract(tmp_path):
     db = _computed_warehouse(tmp_path)
     out = pipeline.schema_tests(db, "2026-12-22", tmp_path / "dbt")
     assert out["ran"] is True
-    assert (out["tests"], out["pass"], out["warn"], out["fail"], out["error"]) == (125, 124, 1, 0, 0)
+    assert (out["tests"], out["pass"], out["warn"], out["fail"], out["error"]) == (127, 126, 1, 0, 0)
     assert out["failed"] == []
     assert out["warned"] == ["net_margin_above_1_for_review (1 rows)"]
     assert pipeline.format_schema_tests(out).startswith(
-        "dbt schema tests: 125 run, 124 pass, 1 warn, 0 fail, 0 error")
+        "dbt schema tests: 127 run, 126 pass, 1 warn, 0 fail, 0 error")
 
 
 @needs_dbt

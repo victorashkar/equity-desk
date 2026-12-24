@@ -278,10 +278,10 @@ def test_committed_questions_are_what_the_generator_writes(wh):
 
 def test_question_set_shape():
     qs = E.load_all_questions()
-    # 476 generated (216 of them on the 27 statement lines, 16 on the two bank
+    # 500 generated (224 of them on the 28 statement lines, 24 on the three bank
     # lines) and the 40 hand-written ones
-    assert len(qs) == 516
-    assert len({q["id"] for q in qs}) == 516
+    assert len(qs) == 540
+    assert len({q["id"] for q in qs}) == 540
     labels = {}
     for q in qs:
         labels[q["expect"]] = labels.get(q["expect"], 0) + 1
@@ -290,7 +290,7 @@ def test_question_set_shape():
             assert q["value"] and q["ticker"] and q["year"]
         if q["id"].startswith("g-"):
             assert q["source"]
-    assert labels == {"figure": 332, "passage": 10, "refuse": 88, "not_found": 86}
+    assert labels == {"figure": 356, "passage": 10, "refuse": 88, "not_found": 86}
     bank = [q for q in qs if q["id"].startswith("g-fig-")
             and any(k in q["id"] for k in ("net_interest_income", "provision_for_credit_losses"))]
     assert len(bank) == 16
@@ -324,29 +324,30 @@ def test_frozen_scores_are_produced_by_this_code(wh):
 
 def test_check_command_prints_the_totals_and_exits_1_when_a_score_drops(tmp_path, capsys):
     # The command CI runs, against a copy of the frozen file in which one score
-    # (answer accuracy 0.95614, i.e. 327 of 342) has been raised to 1.0 and the
-    # number of checks to 276,888, one more than the suite has. Both must be
+    # (answer accuracy 0.96995, i.e. 355 of 366) has been raised to 1.0 and the
+    # number of checks to 279,273, one more than the suite has. Both must be
     # reported as drops and the command must exit 1, which fails the CI step.
     frozen = json.loads(E.SCORES_FILE.read_text())
-    assert frozen["counts"] == {"questions": 516, "checks": 276887, "checks_passed": 276843}
+    assert frozen["counts"] == {"questions": 540, "checks": 279272, "checks_passed": 279228}
     frozen["scores"]["answer_accuracy"] = 1.0
-    frozen["counts"]["checks"] = 276888
+    frozen["counts"]["checks"] = 279273
     raised = tmp_path / "raised.json"
     raised.write_text(json.dumps(frozen))
     with pytest.raises(SystemExit) as e:
         E.main(["--check", "--scores", str(raised)])
     assert e.value.code == 1
     out, err = capsys.readouterr()
-    assert "Financial checks: 276,843 of 276,887 pass (99.98%)" in out
+    assert "Financial checks: 279,228 of 279,272 pass (99.98%)" in out
     assert "  price: 128,022 of 128,022 (100.00%)" in out
     # 2,297 calendar quarters + 31,177 quarterly values + 13 fallback 10-Qs
     assert "  quarter: 33,487 of 33,487 (100.00%)" in out
     assert "  ttm_ratio: 34,455 of 34,455 (100.00%)" in out
     # 2,297 quarter ends x (whether the eight quarters are contiguous + 8 values)
     assert "  ttm_growth: 20,673 of 20,673 (100.00%)" in out
-    assert "Questions: 516 (342 answerable)" in out
-    assert "answer_accuracy fell from 100.0000% to 95.6140%" in err
-    assert "number of checks fell from 276888 to 276887" in err
+    assert "  provision: 161 of 161 (100.00%)" in out
+    assert "Questions: 540 (366 answerable)" in out
+    assert "answer_accuracy fell from 100.0000% to 96.9945%" in err
+    assert "number of checks fell from 279273 to 279272" in err
     assert "No score below" not in out
 
 
@@ -368,10 +369,10 @@ def test_readme_and_ci_quote_the_frozen_file_and_the_gate():
 
 def test_every_revision_row_traces_to_the_raw_files(wh):
     """The revision family rebuilds each mart.revisions row from the raw facts
-    and split files; all 20,199 hold. A changed latest value is caught."""
+    and split files; all 20,279 hold. A changed latest value is caught."""
     raw = E.load_raw()
     fam = E.revision_checks(wh, raw, config.EXTRACT_DIR)
-    assert (fam.checked, fam.passed) == (20_199, 20_199)
+    assert (fam.checked, fam.passed) == (20_279, 20_279)
     con = wh.cursor()
     con.execute("CREATE TEMP TABLE rev_copy AS SELECT * FROM mart.revisions")
     con.execute("UPDATE rev_copy SET latest_value = latest_value + 1 "

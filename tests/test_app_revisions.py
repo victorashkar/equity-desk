@@ -102,7 +102,7 @@ def test_revisions_tab_lists_splits_apart_from_other_revisions(wh):
     assert splits[0]["why"] == "20-for-1 split (price split check)"
     assert any(r["why"] == "1-for-8 split (whole-number ratio)" for r in splits)   # GE
     assert revisions_summary(queries.revision_counts(wh)).startswith(
-        "1,577 of 20,199 reported figures (7.8%), in 92 companies")
+        "1,577 of 20,279 reported figures (7.8%), in 93 companies")
 
 
 def test_revisions_tab_callback(wh):
