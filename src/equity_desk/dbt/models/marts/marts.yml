@@ -467,3 +467,94 @@ models:
           - accepted_values:
               arguments:
                 values: [unchanged, stock_split, other]
+
+  - name: ratio_percentiles
+    description: >
+      Each company's latest fiscal-year (basis fy) and TTM (basis ttm) ratios
+      ranked within its SIC division and across all companies with
+      PERCENT_RANK (0 = lowest value, 1 = highest), with the number of
+      companies ranked and the median. A missing value, and ROE, debt to
+      equity or ROIC on zero or negative equity or invested capital, are left
+      unranked with the reason.
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [ticker, basis, ratio]
+      - expression_is_true:
+          name: percentile_ranked_exactly_when_no_unranked_reason
+          arguments:
+            expression: "(unranked_reason is null) = (all_rank is not null) and (unranked_reason is null) = (division_rank is not null)"
+      - expression_is_true:
+          name: unranked_rows_have_no_percentile
+          arguments:
+            expression: "unranked_reason is null or (division_percentile is null and all_percentile is null and division_ranked is null and all_ranked is null)"
+      - expression_is_true:
+          name: percentile_needs_two_ranked_companies
+          arguments:
+            expression: "(division_percentile is not null) = (coalesce(division_ranked, 0) >= 2) and (all_percentile is not null) = (coalesce(all_ranked, 0) >= 2)"
+      - expression_is_true:
+          name: percentile_is_rank_minus_1_over_ranked_minus_1
+          arguments:
+            expression: "division_percentile is null or abs(division_percentile - (division_rank - 1.0) / (division_ranked - 1)) < 1e-12"
+      - expression_is_true:
+          name: rank_within_ranked_count
+          arguments:
+            expression: "unranked_reason is not null or (division_rank between 1 and division_ranked and all_rank between 1 and all_ranked and division_ranked <= all_ranked)"
+      - expression_is_true:
+          name: not_ranked_on_negative_equity_or_capital
+          arguments:
+            expression: "unranked_reason is not null or ((ratio not in ('roe', 'debt_to_equity') or equity > 0) and (ratio <> 'roic' or invested_capital > 0))"
+    columns:
+      - name: ticker
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_companies')
+                field: ticker
+      - name: basis
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [fy, ttm]
+      - name: ratio
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [gross_margin, operating_margin, net_margin, roe, roic, revenue_growth,
+                         revenue_cagr_3y, eps_growth, fcf_margin, debt_to_equity, current_ratio,
+                         interest_cover, provision_to_average_loans, nii_to_average_assets,
+                         operating_income_growth, net_income_growth]
+      - name: division
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [A, B, C, D, E, F, G, H, I, J, K]
+      - name: unranked_reason
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [not available, equity zero or negative, invested capital zero or negative]
+      - name: division_percentile
+        data_tests:
+          - accepted_range:
+              arguments: {min_value: 0, max_value: 1}
+      - name: all_percentile
+        data_tests:
+          - accepted_range:
+              arguments: {min_value: 0, max_value: 1}
+      - name: division_ranked
+        data_tests:
+          - ranked_count_matches:
+              arguments:
+                partition_by: [basis, ratio, division]
+      - name: all_ranked
+        data_tests:
+          - ranked_count_matches:
+              arguments:
+                partition_by: [basis, ratio]
+          - accepted_range:
+              arguments: {min_value: 1, max_value: 100}

@@ -28,12 +28,20 @@ Filter rules, kept deliberately simple so they can be checked by hand:
   it (exclude_missing=True), and then only for metrics that have an active
   filter. A missing value is never treated as zero.
 - Sorting puts missing values last in both directions; ties go by ticker.
+
+Percentile filter: one ratio's percentile within the company's SIC division
+(or across all companies) from mart.ratio_percentiles, on the same period
+(latest fiscal year or TTM), as a column "percentile" from 0 to 1 that takes
+a range filter like any metric, typed 0 to 100. A company whose ratio is not
+ranked (missing, on negative equity or capital, or alone in its division)
+has no percentile and follows the missing-value rule above.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
 
+from . import percentiles as pct
 from .queries import NOT_AVAILABLE, fmt
 
 
@@ -135,14 +143,26 @@ class Filter:
         return self.low is not None or self.high is not None
 
 
-def universe(con, period: str = "fy") -> list[dict]:
+PERCENTILE = "percentile"
+
+
+def universe(con, period: str = "fy", percentile_ratio: str | None = None,
+             scope: str = "division") -> list[dict]:
     """One dict per company with raw (unformatted) metric values; None = missing.
-    period is "fy" (latest fiscal year) or "ttm" (trailing twelve months)."""
+    period is "fy" (latest fiscal year) or "ttm" (trailing twelve months).
+    With `percentile_ratio`, each row also has "percentile": that ratio's
+    percentile (0 to 1) within the company's SIC division, or across all
+    companies with scope="all"."""
     if period not in PERIODS:
         raise ValueError(f"period must be one of {sorted(PERIODS)}, got {period!r}")
     cur = con.execute(UNIVERSE_SQL if period == "fy" else TTM_UNIVERSE_SQL)
     cols = [d[0] for d in cur.description]
-    return [dict(zip(cols, row)) for row in cur.fetchall()]
+    rows = [dict(zip(cols, row)) for row in cur.fetchall()]
+    ranks = (pct.percentile_column(con, period, percentile_ratio, scope)
+             if percentile_ratio else {})
+    for r in rows:
+        r[PERCENTILE] = ranks.get(r["ticker"])
+    return rows
 
 
 def passes(row: dict, filters: list[Filter], exclude_missing: bool = False) -> bool:
@@ -195,12 +215,16 @@ def display_rows(rows: list[dict]) -> list[dict]:
                              f"TTM to {r['ttm_end']}" if r.get("ttm_end") else NOT_AVAILABLE)}
         for m in METRICS:
             d[m.key] = fmt(r.get(m.key), m.kind)
+        p = r.get(PERCENTILE)
+        d[PERCENTILE] = NOT_AVAILABLE if p is None else f"{p * 100:.0f}"
         out.append(d)
     return out
 
 
 def screen(con, filters: list[Filter], exclude_missing: bool = False,
-           sort_by: str = "ticker", descending: bool = False, period: str = "fy") -> list[dict]:
-    """Query the universe, filter and sort: what one screener refresh does."""
-    return sort_rows(apply_filters(universe(con, period), filters, exclude_missing),
-                     sort_by, descending)
+           sort_by: str = "ticker", descending: bool = False, period: str = "fy",
+           percentile_ratio: str | None = None, scope: str = "division") -> list[dict]:
+    """Query the universe, filter and sort: what one screener refresh does.
+    A Filter on "percentile" needs `percentile_ratio`."""
+    return sort_rows(apply_filters(universe(con, period, percentile_ratio, scope), filters,
+                                   exclude_missing), sort_by, descending)

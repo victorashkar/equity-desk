@@ -12,6 +12,7 @@ from plotly.subplots import make_subplots
 from .. import compare as cmp
 from .. import indicators as ind
 from .. import peers as pr
+from .. import percentiles as pct
 from .. import queries
 from ..queries import fmt
 from . import theme
@@ -81,20 +82,68 @@ def statement_table(lines: list[queries.Line], years: list[int],
     return dbc.Table([header, html.Tbody(body)], **FIN_TABLE)
 
 
-def ratio_table(rows: list[dict], years: list[int], ttm_header: str | None = None) -> dbc.Table:
+def ratio_table(rows: list[dict], years: list[int], ttm_header: str | None = None,
+                strips: dict[str, pct.Strip] | None = None, name: str = "") -> dbc.Table:
     """Ratios by fiscal year; with `ttm_header`, a last column of TTM ratios
     (balance sheet inputs at the latest quarter end), empty for a ratio with no
-    TTM version."""
+    TTM version; with `strips`, a column placing the company among its SIC
+    division (percentiles.strips), empty for a ratio no company of the
+    division has."""
     header = html.Thead(html.Tr([html.Th("Ratio")] + [html.Th(f"FY{y}", className="text-end")
                                                        for y in years]
-                                + ([_ttm_th(ttm_header)] if ttm_header else [])))
+                                + ([_ttm_th(ttm_header)] if ttm_header else [])
+                                + ([html.Th("In its industry", className="strip-col")]
+                                   if strips is not None else [])))
     body = [html.Tr([html.Td([html.Span(r["label"], title=r["formula"], className="explain"),
                               explain_button("ratio", r["ratio"])])] +
                     [_value_cell(r["values"].get(y, queries.NOT_AVAILABLE)) for y in years] +
                     ([_ttm_cell(r.get("ttm"), r.get("ttm_formula") or
-                                "No TTM version of this ratio")] if ttm_header else []))
+                                "No TTM version of this ratio")] if ttm_header else []) +
+                    ([strip_cell(strips.get(r["ratio"]), name)] if strips is not None else []))
             for r in rows]
     return dbc.Table([header, html.Tbody(body)], **FIN_TABLE)
+
+
+def ratios_panel(con, ticker: str, years: list[int], name: str, basis: str = "fy") -> dbc.Table:
+    """The Company view's ratio table: the fiscal years, the latest TTM and a
+    strip per ratio ranking the latest fiscal year (basis "fy") or TTM."""
+    ttm = queries.latest_ttm(con, ticker)
+    return ratio_table(queries.ratios(con, ticker, years, ttm), years,
+                       ttm.header("ratios") if ttm else None, pct.strips(con, ticker, basis), name)
+
+
+def strip_cell(strip: pct.Strip | None, name: str = "") -> html.Td:
+    """A strip chart in a table cell: every ranked company of the division as
+    a dot placed by its value (lowest left, highest right; a value beyond
+    1.5 interquartile ranges from the middle half is a ring at the end), the
+    median as a tick, this company as a larger accent dot, and its percentile
+    as text.
+    Each dot names its company and value on hover. Colours come from the
+    design tokens through style.css, so the strip follows the theme switch."""
+    if strip is None:
+        return html.Td("", className="strip-col",
+                       title="No company in this division reports this ratio")
+    dots = [html.Span(className="strip-dot" + (" strip-beyond" if strip.beyond(v) else ""),
+                      title=f"{t} {fmt(v, strip.kind)}"
+                      + (" (beyond the strip's end)" if strip.beyond(v) else ""),
+                      style={"left": f"{strip.position(v):.1f}%"})
+            for t, v in strip.others if t != strip.ticker]
+    marks = [html.Span(className="strip-median",
+                       title=f"Median {fmt(strip.median, strip.kind)}",
+                       style={"left": f"{strip.position(strip.median):.1f}%"})] + dots
+    if strip.reason is None:
+        marks.append(html.Span(className="strip-dot strip-self",
+                               title=f"{strip.ticker} {fmt(strip.value, strip.kind)}",
+                               style={"left": f"{strip.position(strip.value):.1f}%"}))
+    return html.Td([html.Div(marks, className="strip", role="img",
+                             **{"aria-label": strip.sentence(name or strip.ticker)}),
+                    html.Div(strip.summary(), className="strip-text"
+                             + (" na-value" if strip.reason or strip.percentile is None else ""))],
+                   className="strip-col", title=strip.sentence(name or strip.ticker))
+
+
+RANK_BASES = [{"label": "rank the latest fiscal year", "value": "fy"},
+              {"label": "rank the TTM", "value": "ttm"}]
 
 
 def _value_cell(value: str) -> html.Td:
@@ -292,6 +341,13 @@ def company_view(companies: list[dict], symbol_options: list[dict]) -> html.Div:
                 dcc.Store(id="revision-open"),
                 html.Div(revision_detail(None, []), id="revision-detail", className="mt-2"),
                 html.H6("Ratios (hover a name for its formula)", className="mt-3"),
+                dbc.RadioItems(id="ratio-rank-basis", value="fy", inline=True,
+                               className="small", options=RANK_BASES),
+                html.P("Each strip is the company's SIC division: one dot per company, "
+                       "lowest value left, highest right (a ring at an end is a value far "
+                       "beyond the rest), the tick the median, this company the larger dot. "
+                       "The percentile is where its value sits (0 lowest, 100 highest), not "
+                       "whether it is good.", className="small text-muted mb-1"),
                 html.Div(id="ratios"),
                 html.Div(explain_result(None, EXPLAIN_HINT), id="explain-result",
                          className="mt-2"),

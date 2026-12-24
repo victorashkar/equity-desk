@@ -6,6 +6,7 @@ import dash_bootstrap_components as dbc
 from dash import dash_table, dcc, html
 
 from .. import queries
+from .. import percentiles as pct
 from .. import screener as scr
 
 
@@ -26,12 +27,42 @@ def screener_filters() -> html.Div:
             dbc.Col(html.Span(UNIT_HINT[m.kind], className="small text-muted"), width=1),
         ], className="g-1 mb-1 align-items-center"))
     blocks = [html.Div([html.H6(g, className="mt-2 mb-1")] + rows) for g, rows in groups.items()]
-    return html.Div(blocks + [
+    return html.Div(blocks + [percentile_filter(),
         dcc.Checklist(id="scr-exclude-missing", inputClassName="me-1", className="small mt-2",
                       options=[{"label": "Drop companies whose value is not available for a "
                                          "filtered metric", "value": "exclude"}], value=[]),
         html.P("Otherwise a missing value never fails a filter: the company stays in the list "
                "and the cell reads 'not available'.", className="small text-muted mt-1"),
+    ])
+
+
+PERCENTILE_OPTIONS = [{"label": label, "value": key} for key, (label, _) in pct.LABELS.items()
+                      if key != "free_cash_flow"]
+
+
+def percentile_filter() -> html.Div:
+    """A range on one ratio's percentile, within the company's SIC division or
+    across all companies, typed 0 to 100 (0 = lowest value, 100 = highest)."""
+    return html.Div([
+        html.H6("Percentile in industry", className="mt-2 mb-1"),
+        dcc.Dropdown(id="scr-pct-ratio", options=PERCENTILE_OPTIONS, value=None,
+                     placeholder="ratio to rank", className="mb-1"),
+        dbc.RadioItems(id="scr-pct-scope", value="division", inline=True, className="small",
+                       options=[{"label": "within SIC division", "value": "division"},
+                                {"label": "across all", "value": "all"}]),
+        dbc.Row([
+            dbc.Col(html.Label("Percentile", className="small"), width=5),
+            dbc.Col(dcc.Input(id="scr-pct-min", type="number", min=0, max=100, debounce=True,
+                              placeholder="min", className="form-control form-control-sm"), width=3),
+            dbc.Col(dcc.Input(id="scr-pct-max", type="number", min=0, max=100, debounce=True,
+                              placeholder="max", className="form-control form-control-sm"), width=3),
+            dbc.Col(html.Span("0-100", className="small text-muted"), width=1),
+        ], className="g-1 mb-1 align-items-center"),
+        html.P("Where the ratio sits among the companies ranked on the same period: 0 is the "
+               "lowest value, 100 the highest, whether high is good or not (a high debt to "
+               "equity has a high percentile). A missing ratio, ROE or debt to equity on "
+               "negative equity, ROIC on negative capital and a company alone in its division "
+               "have no percentile.", className="small text-muted mb-0"),
     ])
 
 
@@ -54,17 +85,18 @@ SCREENER_COLUMNS = (
     [{"name": "Ticker", "id": "ticker", "presentation": "markdown"},
      {"name": "Company", "id": "name"}, {"name": "Industry (SIC)", "id": "industry"},
      {"name": "Period", "id": "fiscal_year"}]
-    + [{"name": m.label, "id": m.key} for m in scr.METRICS])
+    + [{"name": m.label, "id": m.key} for m in scr.METRICS]
+    + [{"name": "Percentile (chosen ratio)", "id": scr.PERCENTILE}])
 
 
 def screener_table() -> dash_table.DataTable:
     """Results table. Sorting is done on the server (sort_action='custom') so
     the numbers, not their formatted text, are compared and 'not available'
     always goes last."""
-    missing_style = [{"if": {"filter_query": f'{{{m.key}}} = "{queries.NOT_AVAILABLE}"',
-                             "column_id": m.key},
+    missing_style = [{"if": {"filter_query": f'{{{key}}} = "{queries.NOT_AVAILABLE}"',
+                             "column_id": key},
                       "fontStyle": "italic", "color": "var(--ed-na)"}
-                     for m in scr.METRICS]
+                     for key in [*(m.key for m in scr.METRICS), scr.PERCENTILE]]
     return dash_table.DataTable(
         id="scr-table", columns=SCREENER_COLUMNS, data=[], sort_action="custom", sort_mode="single",
         sort_by=[], page_size=25, markdown_options={"link_target": "_self"},
@@ -89,17 +121,23 @@ def screener_table() -> dash_table.DataTable:
 
 
 def screener_result(con, mins: list, maxs: list, exclude: list | None,
-                    sort_by: list | None, period: str | None = "fy") -> tuple[list[dict], str]:
+                    sort_by: list | None, period: str | None = "fy",
+                    pct_ratio: str | None = None, pct_scope: str | None = "division",
+                    pct_min=None, pct_max=None) -> tuple[list[dict], str]:
     """Body of the screener callback: bounds as typed (in the order of
-    scr.METRICS), the drop-missing checkbox, the table's sort_by and the
-    period (latest fiscal year or trailing twelve months)."""
+    scr.METRICS), the drop-missing checkbox, the table's sort_by, the
+    period (latest fiscal year or trailing twelve months) and the percentile
+    filter (a ratio, its scope and a 0 to 100 range; no ratio, no filter)."""
     period = period or "fy"
     filters = [scr.Filter(m.key, scr.parse_bound(lo, m.kind), scr.parse_bound(hi, m.kind))
                for m, lo, hi in zip(scr.METRICS, mins, maxs)]
+    if pct_ratio:
+        filters.append(scr.Filter(scr.PERCENTILE, scr.parse_bound(pct_min, "pct"),
+                                  scr.parse_bound(pct_max, "pct")))
     key, desc = "ticker", False
     if sort_by:
         key, desc = sort_by[0]["column_id"], sort_by[0]["direction"] == "desc"
-    all_rows = scr.universe(con, period)
+    all_rows = scr.universe(con, period, pct_ratio or None, pct_scope or "division")
     rows = scr.sort_rows(scr.apply_filters(all_rows, filters, bool(exclude)), key, desc)
     active = [f for f in filters if f.active]
     with_gap = sum(any(r.get(f.metric) is None for f in active) for r in rows)
@@ -107,6 +145,9 @@ def screener_result(con, mins: list, maxs: list, exclude: list | None,
     if active:
         summary += (f" pass {len(active)} filter{'s' if len(active) > 1 else ''}; "
                     f"{with_gap} of them lack a value for a filtered metric")
+    if pct_ratio:
+        summary += (f"; percentile column: {pct.LABELS[pct_ratio][0].lower()} "
+                    f"{pct.SCOPES[pct_scope or 'division']}")
     if period == "ttm":
         ends = sorted(r["ttm_end"] for r in all_rows if r.get("ttm_end"))
         summary += (f"; trailing twelve months to each company's latest quarter end "

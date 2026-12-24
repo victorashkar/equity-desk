@@ -39,7 +39,7 @@ from .views.common import controls_and_result
 from .views.compare import COMPARE_FIGURES, COMPARE_OUTPUTS, compare_panel, compare_view
 from .views.theme import DEFAULT_THEME, theme_name, theme_switch
 from .views.company import (company_data_line, company_meta, company_view, filing_links,
-                            no_price_figure, peers_card, price_figure, ratio_table, snapshot_card,
+                            no_price_figure, peers_card, price_figure, ratios_panel, snapshot_card,
                             statement_table)
 from .views.football import football
 from .views.dcf import DCF_IN, dcf_panel, dcf_surface, overrides_from_sliders, slider_state
@@ -255,9 +255,10 @@ def _screener_callbacks(app: Dash, db) -> None:
                   Input({"type": "scr-min", "metric": ALL}, "value"),
                   Input({"type": "scr-max", "metric": ALL}, "value"),
                   Input("scr-exclude-missing", "value"), Input("scr-table", "sort_by"),
-                  Input("scr-period", "value"))
-    def _screen(mins, maxs, exclude, sort_by, period):
-        return screener_result(db.cursor(), mins, maxs, exclude, sort_by, period)
+                  Input("scr-period", "value"),
+                  *(Input(f"scr-pct-{k}", "value") for k in ("ratio", "scope", "min", "max")))
+    def _screen(mins, maxs, exclude, sort_by, period, *percentile):
+        return screener_result(db.cursor(), mins, maxs, exclude, sort_by, period, *percentile)
 
 
 def _revisions_callbacks(app: Dash, db) -> None:
@@ -297,14 +298,13 @@ def _company_callbacks(app: Dash, db, companies: list[dict], cov: queries.Covera
                 peers_card(peer_model, ticker))
 
     @app.callback(Output("company-meta", "children"), Output("ratios", "children"),
-                  Input("ticker", "value"), Input("statement-years", "value"))
-    def _company_years(ticker, last):
+                  Input("ticker", "value"), Input("statement-years", "value"),
+                  Input("ratio-rank-basis", "value"))
+    def _company_years(ticker, last, basis):
         con = db.cursor()
         years = queries.fiscal_years(con, ticker, last or 3)
-        ttm = queries.latest_ttm(con, ticker)
         return (company_meta(by_ticker[ticker], years),
-                ratio_table(queries.ratios(con, ticker, years, ttm), years,
-                            ttm.header("ratios") if ttm else None))
+                ratios_panel(con, ticker, years, by_ticker[ticker]["name"], basis or "fy"))
 
     @app.callback(Output({"type": "dcf", "key": ALL}, "value"),
                   Output({"type": "dcf-how", "key": ALL}, "children"),

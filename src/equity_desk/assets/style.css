@@ -94,6 +94,26 @@ h6 { font-size: var(--ed-text-md); font-weight: 600; }
 #scr-table .dash-spreadsheet-inner td:first-child a { color: var(--ed-accent); }
 #scr-table .dash-cell p { margin: 0; }   /* the markdown ticker link sits on the row's line */
 
+/* Company view: a strip chart per ratio (views/company.strip_cell). The
+   division's companies are dots on a baseline placed by value, the median a
+   tick, this company a larger accent dot ringed in the surface colour so it
+   stands out where dots overlap. A value beyond Tukey's fences is a ring at
+   the end of the strip. The dots move to a new position with the
+   standard transition when the basis or company changes. */
+.strip-col { min-width: 8.5rem; width: 9rem; }
+.strip { position: relative; height: 1.1rem; margin: 0 var(--ed-space-1);
+  border-bottom: 1px solid var(--ed-border-strong); }
+.strip-dot { position: absolute; bottom: -0.25rem; width: 0.5rem; height: 0.5rem;
+  margin-left: -0.25rem; border-radius: 50%; background: var(--ed-chart-band); opacity: 0.55;
+  transition: left var(--ed-duration) var(--ed-ease); }
+.strip-dot:hover { opacity: 1; }
+.strip-beyond { background: transparent; border: 2px solid var(--ed-chart-band); opacity: 0.8; }
+.strip-self { width: 0.75rem; height: 0.75rem; margin-left: -0.375rem; bottom: -0.375rem;
+  background: var(--ed-accent); opacity: 1; z-index: 2; box-shadow: 0 0 0 2px var(--bs-table-bg); }
+.strip-median { position: absolute; bottom: -0.4rem; width: 2px; height: 0.8rem;
+  margin-left: -1px; background: var(--ed-text); z-index: 1; }
+.strip-text { font-size: var(--ed-text-xs); color: var(--ed-muted); margin-top: var(--ed-space-2); }
+
 /* ------------------------------------------------ explain, library, learn */
 .explain { border-bottom: 1px dotted var(--ed-muted); cursor: help; }
 .explain-btn { border: 0; background: none; padding: 0 0 0 var(--ed-space-1);

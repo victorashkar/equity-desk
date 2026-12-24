@@ -14,7 +14,7 @@ What it does:
   peers (each with the reason), and a DCF at the weighted average cost of capital with explained
   sliders, a sensitivity grid, a football field against peer multiples and the traded price, bear,
   base and bull scenarios from the company's own years and a tornado of each assumption's effect
-  (finance filers get a residual income value on book equity instead); the DCF card lists each line from enterprise value to equity value (debt, operating leases, preferred stock, minority interests, cash and short-term investments) with its tag and accession, and can discount at mid-year; revised figures are marked with their filing history, and a Revisions tab ranks the largest.
+  (finance filers get a residual income value on book equity instead); next to each ratio a strip chart places the company among its SIC division (every company a dot, the median marked) with its percentile, and the screener filters on that percentile; the DCF card lists each line from enterprise value to equity value (debt, operating leases, preferred stock, minority interests, cash and short-term investments) with its tag and accession, and can discount at mid-year; revised figures are marked with their filing history, and a Revisions tab ranks the largest.
 - **Compare**: two to four companies side by side: latest fiscal-year and TTM ratios with formulas, best and worst marked
   (a missing figure is "not available" and never ranked), revenue indexed to the first common year, margin and return
   small multiples on shared axes and each default DCF against its close; the selection is in the address (`/?compare=KO,PM`).
@@ -27,12 +27,9 @@ What it does:
   figures, and a dark/light theme.
 
 The ratios, multiples, trailing twelve-month (TTM) figures, table ages
-and revision history are dbt-duckdb models in [src/equity_desk/dbt](src/equity_desk/dbt) (five staging views and nine
-marts: `fundamentals_wide`, `ratios`, `valuation_snapshot`, `freshness`,
-`revisions`, `fundamentals_quarterly`, `ttm`, `ratios_ttm`, `ttm_growth`), formulas
-stored as text, checked by 138 dbt schema tests (unique keys, not null, relationships,
-margin and bank ratio ranges, change = latest - first on revisions, one row per fiscal quarter, TTM
-only over four contiguous quarters and TTM growth over eight). Each refresh and
+revision history and each ratio's percentile within its industry are dbt-duckdb models in [src/equity_desk/dbt](src/equity_desk/dbt) (five staging views and ten
+marts: `fundamentals_wide`, `ratios`, `valuation_snapshot`, `freshness`, `revisions`, `fundamentals_quarterly`, `ttm`, `ratios_ttm`, `ttm_growth`, `ratio_percentiles`), formulas stored as text, checked by 159 dbt schema tests (unique keys, not null, relationships, margin and bank ratio ranges, change = latest - first on revisions, one row per fiscal quarter, TTM
+only over four contiguous quarters and TTM growth over eight, percentiles from 0 to 1 and the count of companies ranked). Each refresh and
 Airflow run runs them after building the marts (the `schema_tests` step)
 and stops on a failed test. Two Apache Airflow DAGs keep the data current: weekly for SEC
 fundamentals and filing text, daily for prices and Treasury yields.
@@ -223,7 +220,7 @@ flowchart LR
         PR[prices<br/>gap, jump, split checks]
         WH[warehouse<br/>build schemas, load, compute]
         TR[transform<br/>run dbt model files,<br/>or dbt build]
-        DBT[dbt/<br/>stg_* views, ratios,<br/>valuation_snapshot, freshness,<br/>revisions, quarterly, ttm,<br/>ratios_ttm, ttm_growth,<br/>138 schema tests]
+        DBT[dbt/<br/>stg_* views, ratios,<br/>valuation_snapshot, freshness,<br/>revisions, quarterly, ttm,<br/>ratios_ttm, ttm_growth,<br/>ratio_percentiles,<br/>159 schema tests]
     end
 
     subgraph Analytics[Analytics]
@@ -243,6 +240,7 @@ flowchart LR
         WL[watchlist<br/>named lists, 1d / 1m / 1y change]
         TRD[trends<br/>fiscal-year and TTM series,<br/>revenue to FCF bridge]
         CMP[compare<br/>two to four companies: ratios,<br/>best and worst, indexed revenue]
+        PCT[percentiles<br/>rank in SIC division,<br/>strips, screener filter]
     end
 
     subgraph UI[Dash app]
@@ -276,6 +274,7 @@ flowchart LR
     Q --> SCR & APP & TRD
     TRD --> APP
     DB & VAL --> CMP --> APP
+    DB --> PCT --> SCR & APP
     IND & SCR --> APP
     VAL --> SURF & BT
     BRG --> VAL & MULT
@@ -315,7 +314,7 @@ timings are from this machine only.
 | XBRL concept coverage, latest fiscal year, 25 core concepts, 100 companies | 83.3% (80.4% from reported tags only; 71 values derived); 4 companies have all 25; bank lines: net interest income for 12, provision for credit losses for 16, loans for 14 |
 | Derived total liabilities against the reported figure | within 1% in 693 of 704 company-years |
 | Provision for credit losses: the tagged total, else the sum of the tagged parts (loans, lending commitments, held-to-maturity securities, other assets) | FY2025 of the 12 finance filers that report one matches the 10-K (`tests/test_provision_rule.py`; table in docs/HOW_IT_WORKS.md, sec. 2); Citigroup 9,497 + 202 + 12 + 467 = $10,178m, the 467 read from its 10-K's inline XBRL; parts within 1% of a tagged total in 15 of 17 company-years |
-| dbt schema tests | 137 of 138 pass; 1 warn-only list of 1 net margin above 100% (CME 2017) for review |
+| dbt schema tests | 158 of 159 pass; 1 warn-only list of 1 net margin above 100% (CME 2017) for review |
 | Daily prices: every stored row, end date and split event against the raw Yahoo file | 248,999 of 248,999 rows, 102 of 102 end dates, 41 of 41 splits; 7 one-day moves above 40% flagged (AppLovin once, Carvana six times), no gaps |
 | Yahoo download of ten years (range=10y) for 102 series at most 2 requests per second | 102 requests in 50.7 s on 2026-12-24, at most 2 in any one second; the offline rebuild from the cache recorded in fetch_stats.json made 0 requests in 3.9 s and wrote the same files byte for byte |
 | Warehouse build from the extract | median 4,640 ms with ten years of prices (3,188 ms with five) |
