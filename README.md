@@ -14,8 +14,8 @@ What it does:
   latest fiscal year or the TTM (with TTM growth), a price chart with indicators, the five nearest
   peers (each with the reason), and a DCF at the weighted average cost of capital with explained
   sliders, a sensitivity grid, a football field against peer multiples and the traded price, bear,
-  base and bull scenarios from the company's own years and a tornado of each assumption's effect;
-  revised figures are marked with their filing history, and a Revisions tab ranks the largest.
+  base and bull scenarios from the company's own years and a tornado of each assumption's effect
+  (finance filers get a residual income value on book equity instead); revised figures are marked with their filing history, and a Revisions tab ranks the largest.
 - **Compare**: two to four companies side by side: latest fiscal-year and TTM ratios with formulas, best and worst marked
   (a missing figure is "not available" and never ranked), revenue indexed to the first common year, margin and return
   small multiples on shared axes and each default DCF against its close; the selection is in the address (`/?compare=KO,PM`).
@@ -126,8 +126,7 @@ companies.
 
 ## Screenshots
 
-Headless Chrome captures of the app on the committed files by
-`python scripts/capture_views.py`, `capture_compare.py`, `capture_football.py`, `capture_tornado.py`, `capture_revisions.py`, `capture_ttm.py` and `capture_trends.py`,
+Headless Chrome captures of the app on the committed files by `python scripts/capture_views.py`, `capture_compare.py`, `capture_football.py`, `capture_tornado.py`, `capture_revisions.py`, `capture_ttm.py`, `capture_trends.py` and `capture_residual.py`,
 with the 97,203 passages in `data/library`; colours come from `assets/tokens.css`.
 
 ![Company view, dark theme: Apple's income statement and ratios for FY2024 to FY2026 with an explain link on every line, the daily price chart with the 50-day average, RSI and MACD panels, the valuation snapshot at the $342.01 close of 2026-12-21, recent filings and the five nearest peers](docs/screenshots/company-dark.png)
@@ -144,6 +143,7 @@ with the 97,203 passages in `data/library`; colours come from `assets/tokens.css
 | Compare | Coca-Cola, Philip Morris, Merck and J&J from `/?compare=KO,PM,MRK,JNJ`: ratios on FY2025 and each TTM with the best and worst marked (Merck's and J&J's operating margin, ROIC and interest cover "not available" and unranked; Philip Morris's ROE and debt to equity on negative equity shown but not ranked), revenue indexed to FY2016 = 100 (Merck 163.3, Philip Morris 152.3, J&J 131.0, Coca-Cola 114.5 in FY2025), margins and returns on shared axes, and the default DCF against the close ($58.00 against $92.78 for Coca-Cola, $233.95 against $183.87 for Philip Morris); on a 375 px phone the table becomes one card per company | [compare-dark.png](docs/compare-dark.png), [compare-phone-dark.png](docs/compare-phone-dark.png) | [compare-light.png](docs/compare-light.png), [compare-phone-light.png](docs/compare-phone-light.png) |
 | DCF football field | Coca-Cola's value per share by method: DCF across the sensitivity grid ($34.75 to $148.25, base $58.00), the low to high of its five nearest peers' EV/Revenue, EV/EBIT, EV/EBITDA and P/E, the 52-week range and the $92.78 close; the EV/EBIT hover names each peer's multiple, and the table bridges each bar from EV to a share (docs/HOW_IT_WORKS.md, sec. 8) | [dcf-football-dark.png](docs/dcf-football-dark.png) | [dcf-football-light.png](docs/dcf-football-light.png) |
 | DCF scenarios and tornado | Coca-Cola's bear, base and bull cases from its own FY2016 to FY2025 10-K figures (25th, 50th and 75th percentile of 9 growth rates and 10 margins: $30.48, $58.35 and $81.19 against the $92.78 close) and the tornado of its ten assumptions around the $58.00 base, beta on top (0.04 to 0.44 moves the value from $81.98 to $44.08), with the hover on that bar (docs/WORKED_EXAMPLE.md, steps 10 and 11) | [dcf-tornado-dark.png](docs/dcf-tornado-dark.png) | [dcf-tornado-light.png](docs/dcf-tornado-light.png) |
+| Residual income (banks and insurers) | JPMorgan Chase, SIC 6021, gets this card in place of the DCF: the four sliders on their FY2025 defaults (ROE 14.07%, the median of nine years; payout 27.18%; cost of equity 10.23%; fade 20%) with a plain explanation of each, five years of book equity and residual income, $179.34 a share or 1.31x book against the $308.99 close (2.26x), and the cost of equity by ROE grid centred on the base case (docs/WORKED_EXAMPLE.md, step 12) | [residual-income-dark.png](docs/residual-income-dark.png), [residual-income-phone-dark.png](docs/residual-income-phone-dark.png) | [residual-income-light.png](docs/residual-income-light.png), [residual-income-phone-light.png](docs/residual-income-phone-light.png) |
 | Trailing twelve months | Coca-Cola's income statement and ratios for FY2023 to FY2025 with a TTM column to 2 Oct 2026 (TTM revenue $51,054m, operating margin 30.0% against 28.7% for FY2025), the table scrolled to it with the line names held; the screener on the TTM of all 100 companies with TTM revenue, operating income and net income growth, windows ending 2026-09-26 to 2026-12-03 | [ttm-company-dark.png](docs/ttm-company-dark.png), [ttm-screener-dark.png](docs/ttm-screener-dark.png) | [ttm-company-light.png](docs/ttm-company-light.png), [ttm-screener-light.png](docs/ttm-screener-light.png) |
 | Revision history | Microsoft's last 10 fiscal years with a "rev" marker on each figure a later 10-K changed; FY2017 net income opened: first filed as $21,204m (2017-08-02), $25,489m since the FY2018 10-K restated it for the revenue standard (+20.2%), the step chart and the three 10-Ks with EDGAR links | [revision-history-dark.png](docs/revision-history-dark.png) | [revision-history-light.png](docs/revision-history-light.png) |
 | Trends and bridge | Coca-Cola's revenue, operating income and free cash flow for FY2016 to FY2025 with the TTM to 2 Oct 2026 hatched last ($51,054m revenue), gross, operating and net margin on one axis, and the FY2025 bridge from revenue $47,941m to free cash flow $5,296m (R&D a gap marked "not available"; the dark capture shows the hover of the derived $1,261m step with its tags and accession); the same card on a 375 px phone (docs/HOW_IT_WORKS.md, sec. 3) | [trends-dark.png](docs/trends-dark.png), [trends-phone-dark.png](docs/trends-phone-dark.png) | [trends-light.png](docs/trends-light.png), [trends-phone-light.png](docs/trends-phone-light.png) |
@@ -232,7 +232,7 @@ flowchart LR
         Q[queries<br/>read-only queries, formatting]
         SCR[screener<br/>filters, missing kept, sort last]
         IND[indicators<br/>SMA, EMA, RSI, MACD, Bollinger]
-        VAL[valuation<br/>DCF at the WACC, sensitivity grid,<br/>scenarios, tornado]
+        VAL[valuation<br/>DCF at the WACC, sensitivity grid,<br/>scenarios, tornado;<br/>residual income for banks]
         MULT[multiples<br/>peer EV/Revenue, EV/EBIT,<br/>EV/EBITDA, P/E; football field]
         SURF[surface<br/>3D value surfaces,<br/>implied growth and margin]
         BT[backtest<br/>DCF on past 10-Ks vs<br/>price two years later]
@@ -294,7 +294,7 @@ flowchart LR
 
 ## Results
 
-Every number here was produced on 24 December 2026 on commit `4dd1c59` with no uncommitted code or
+Every number here was produced on 24 December 2026 on commit `af59572` with no uncommitted code or
 data, on an Apple M3 Ultra (28 cores, 96 GB) under macOS 26.5.1, Python 3.11.16. Each results file
 repeats this under `"run"`. Counts and scores are the same on any machine (CI recomputes them);
 timings are from this machine only.
@@ -318,10 +318,10 @@ timings are from this machine only.
 | dbt schema tests | 126 of 127 pass; 1 warn-only list of 1 net margin above 100% (CME 2017) for review |
 | Daily prices: every stored row, end date and split event against the raw Yahoo file | 248,999 of 248,999 rows, 102 of 102 end dates, 41 of 41 splits; 7 one-day moves above 40% flagged (AppLovin once, Carvana six times), no gaps |
 | Yahoo download of ten years (range=10y) for 102 series at most 2 requests per second | 102 requests in 50.7 s on 2026-12-24, at most 2 in any one second; the offline rebuild from the cache recorded in fetch_stats.json made 0 requests in 3.9 s and wrote the same files byte for byte |
-| Warehouse build from the extract | median 4,461 ms with ten years of prices (3,188 ms with five) |
+| Warehouse build from the extract | median 4,382 ms with ten years of prices (3,188 ms with five) |
 | Freshness | all five source tables 2 days old on 2026-12-24; nothing stale |
-| All queries behind one Company view | median 8.0 ms |
-| One screener refresh on all 100 companies | median 3.6 ms, p95 3.9 ms |
+| All queries behind one Company view | median 7.9 ms |
+| One screener refresh on all 100 companies | median 3.5 ms, p95 3.9 ms |
 
 The concepts most often missing are gross profit (73 companies), R&D (60) and cost of
 revenue (46), mostly banks, insurers and service companies whose statements have no such
@@ -338,7 +338,8 @@ growth with eight (`test_ttm_growth.py`) and Duke's TTM through the XBRL-file fa
 | Companies with a P/E, EV/EBIT and FCF yield in the screener (latest fiscal year) | 97, 52 and 75 of 100 (5, 4 and 5 with prices for five companies) |
 | Companies whose WACC beta is regressed on 60 monthly returns on SPY | 99 of 100 (5 before); median 1.00, 0.14 to 3.64, AMD and Carvana kept at the slider's 2.5 |
 | DCF with every default taken from the filings or stored prices | 50 of 100 companies (42 with prices for five) |
-| One DCF slider move (DCF, grid, scenarios, tornado, peer multiples, 52-week range) | median 18.6 ms with ten years of prices (16.7 ms with five) |
+| Residual income for the 24 finance filers (SIC 60 to 67), defaults from the filings | 20 of 24 get a value; grid centre equals the base case for 20 of 20; value below the close for 19 of 20 (JPMorgan $179.34, 1.31x book, against $308.99, 2.26x) |
+| One DCF slider move (DCF, grid, scenarios, tornado, peer multiples, 52-week range) | median 18.3 ms with ten years of prices (16.7 ms with five) |
 | Bear, base and bull scenarios (at least 5 filed growth rates and margins); tornado centred on the base DCF | 50 of the 50 companies with a full default DCF; 50 of 50; largest swing beta for 17, equity risk premium 15, operating margin 14, reinvestment rate 4 |
 | Backtest: default DCF on each past 10-K, only what was public that day, against the close two years later | 318 cases from 53 companies filed 2017 to 2024, median absolute gap 50.6%; DCF below the later price in 210 of 318 (with five years of prices: 217 cases filed from December 2019, 64.6%) |
 | The same 318 cases before the WACC (beta 1, no debt, no working capital) | median absolute gap 53.2%; DCF below the later price in 238 of 318 (five years: 55.9% on 217) |
@@ -353,8 +354,8 @@ Apple's defaults give $143.33 (WACC 10.24%) against a $342.01 close, Coca-Cola's
 | Measure | Result |
 |---|---|
 | Passage search on the committed extract (3,708 passages): right passage in the top 5, 22 hand-labelled queries | 19 of 22 (21 of 22 filtered to the company) |
-| Search latency, committed extract | median 0.93 ms, p95 1.15 ms |
-| Search latency, all 100 companies (97,203 passages) | median 19.9 ms, p95 24.4 ms |
+| Search latency, committed extract | median 0.90 ms, p95 1.07 ms |
+| Search latency, all 100 companies (97,203 passages) | median 20.0 ms, p95 24.6 ms |
 | 40 hand-written questions, no model: figures, refusals, not found | 12 of 12, 10 of 10, 8 of 8 |
 | 40 hand-written questions: passage questions answered from the labelled section | 5 of 10 |
 
@@ -437,67 +438,66 @@ Planned work is in [docs/ROADMAP.md](docs/ROADMAP.md), the design in [docs/DESIG
 Every count below is recomputed by `tests/test_readme_limitations.py` from the files in
 `results/` or from the warehouse built on the committed extract.
 
-- Prices start in December 2016, so the backtest has 318 cases from 53 companies (217 with
-  five years; the other 47 companies lack a line the default DCF needs), on overlapping
-  two-year windows, without dividends, with survivor bias. All 102 Yahoo series were fetched
-  on 2026-12-24 keeping the end of the files they replaced: the five fixture companies and the ETFs end on 2026-12-21, the other 95 on 2026-12-23.
-- 15 companies (among them Alphabet, Meta, Visa, Mastercard and Berkshire Hathaway, most
-  with two share classes) have no cover-page share count: a P/E but no EV/EBIT or FCF yield.
-- Yahoo restates closes for spin-offs (GE, RTX, Merck, IBM, AT&T, S&P Global, Comcast) and
-  stock dividends as fractional splits; the app uses the same ratio, an approximation for a
-  spin-off (S&P Global's FY2025 EPS is divided by 1.057).
-- Beta needs 60 monthly closes: Constellation Energy has 59 and gets beta 1, as do 181 of the
-  318 backtest cases (every 10-K filed before 2021-12-13, and 4 of Uber and Constellation).
-  With five years of prices every case had beta 1 and the WACC made the backtest worse
-  (64.6% against 55.9%); now it makes it better overall (50.6% against 53.2% before it), as
-  the 137 cases with a regressed beta are about level (58.7% against 58.4%). Apple
-  tags no interest expense (cost of debt = Treasury + 1.5 points); banks have no working
-  capital default, and the card warns for SIC groups 60 to 67.
-- The screener's default period is each company's latest fiscal year, which is FY2026 for
-  23 companies and FY2025 for 77, so a screen compares years that end up to a year apart
-  (the TTM period fixes this for most). Ratios on negative or tiny equity are shown as
-  computed: nine companies with negative equity have a negative debt to equity, and
-  AbbVie's FY2025 ROE is 15,367% on average equity of $27.5m.
-- A bank's gross margin is "not available" by design; Wells Fargo's and BNY's printed
-  statements (Exhibit 13) were not downloaded. Citigroup's provision for 2019 to 2022 is
-  "not available" (its other-assets part is read from the latest 10-K only), and its 2016
-  to 2018 tagged total includes $101m (2018) of policyholder benefits.
-- No filer tags average interest-earning assets, so the second bank ratio is net interest
-  income over average total assets, not the banks' net interest margin (Citigroup 2025:
-  2.39% against 2.47% printed). Wells Fargo and American Express tag no loans total.
-- Peers compare only the ratios the dictionary can compute: Interactive Brokers and
-  Welltower report 7 of the 17 ratios and get no peers, and financial companies are
-  compared on fewer ratios than the rest (a median of 10 of the 17 ratios for the 24
-  finance, insurance and real-estate companies against 13 for the other 76).
-- TTM growth starts in late 2022 (2023 for September years like Apple's and BlackRock's
-  new CIK) and is "not available" on a year-earlier loss. Seven companies' 13 latest 10-Qs
-  come from each filing's XBRL file, as the SEC company facts stop early (whole-registrant
-  figures only). TTM gross and operating margin exist for 54 and 75 companies (many 10-Qs
-  leave them untagged); TTM P/E is market cap / TTM net income (EPS does not add up).
-- Splits come from the price data (41 events in 25 companies since December 2016),
-  otherwise from a whole-number ratio: a 3-for-2 split before December 2016 would be among
-  the 1,499 other revisions rather than the 78 split effects.
+- Prices start in December 2016, so the backtest has 318 cases from 53 companies (217 with five
+  years; the other 47 companies lack a line the default DCF needs), on overlapping two-year windows,
+  without dividends, with survivor bias. All 102 Yahoo series were fetched on 2026-12-24 keeping the
+  end of the files they replaced: the five fixture companies and the ETFs end on 2026-12-21, the
+  other 95 on 2026-12-23.
+- 15 companies (among them Alphabet, Meta, Visa, Mastercard and Berkshire Hathaway, most with two
+  share classes) have no cover-page share count: a P/E but no EV/EBIT or FCF yield.
+- Yahoo restates closes for spin-offs (GE, RTX, Merck, IBM, AT&T, S&P Global, Comcast) and stock
+  dividends as fractional splits; the app uses the same ratio, an approximation for a spin-off (S&P
+  Global's FY2025 EPS is divided by 1.057).
+- Beta needs 60 monthly closes: Constellation Energy has 59 and gets beta 1, as do 181 of the 318
+  backtest cases (every 10-K filed before 2021-12-13, and 4 of Uber and Constellation). With five
+  years of prices every case had beta 1 and the WACC made the backtest worse (64.6% against 55.9%);
+  now it makes it better overall (50.6% against 53.2% before it), as the 137 cases with a regressed
+  beta are about level (58.7% against 58.4%). Apple tags no interest expense (cost of debt =
+  Treasury + 1.5 points).
+- Residual income (SIC 60 to 67): 20 of 24 valued (4 lack one cover-page share count); payout counts
+  dividends, not buybacks; equity includes preferred; REIT payout held at 100%.
+- The screener's default period is each company's latest fiscal year, which is FY2026 for 23
+  companies and FY2025 for 77, so a screen compares years that end up to a year apart (the TTM
+  period fixes this for most). Ratios on negative or tiny equity are shown as computed: nine
+  companies with negative equity have a negative debt to equity, and AbbVie's FY2025 ROE is 15,367%
+  on average equity of $27.5m.
+- A bank's gross margin is "not available" by design; Wells Fargo's and BNY's printed statements
+  (Exhibit 13) were not downloaded. Citigroup's provision for 2019 to 2022 is "not available" (its
+  other-assets part is read from the latest 10-K only), and its 2016 to 2018 tagged total includes
+  $101m (2018) of policyholder benefits.
+- No filer tags average interest-earning assets, so the second bank ratio is net interest income
+  over average total assets, not the banks' net interest margin (Citigroup 2025: 2.39% against 2.47%
+  printed). Wells Fargo and American Express tag no loans total.
+- Peers compare only the ratios the dictionary can compute: Interactive Brokers and Welltower report
+  7 of the 17 ratios and get no peers, and financial companies are compared on fewer ratios than the
+  rest (a median of 10 of the 17 ratios for the 24 finance, insurance and real-estate companies
+  against 13 for the other 76).
+- TTM growth starts in late 2022 (2023 for September years like Apple's and BlackRock's new CIK) and
+  is "not available" on a year-earlier loss. Seven companies' 13 latest 10-Qs come from each
+  filing's XBRL file, as the SEC company facts stop early (whole-registrant figures only). TTM gross
+  and operating margin exist for 54 and 75 companies (many 10-Qs leave them untagged); TTM P/E is
+  market cap / TTM net income (EPS does not add up).
+- Splits come from the price data (41 events in 25 companies since December 2016), otherwise from a
+  whole-number ratio: a 3-for-2 split before December 2016 would be among the 1,499 other revisions
+  rather than the 78 split effects.
 - Derived short-term debt matches reported total current debt within 1% in only 53 of 85
-  company-years, so debt-based ratios are not strictly comparable across companies.
-  Derived total liabilities differ from the reported figure by more than 1% in 11 of 704
-  checkable company-years.
-- Yahoo's chart endpoint is unofficial and for personal use; Binance data is under
-  Binance's terms. Neither is a licensed market data feed.
-- Indicators and watchlist changes use split-adjusted closes without dividends, from the
-  104 stored price series only. Indicators describe past prices; they are not signals.
-- The filing library holds only the latest 10-K and 10-Q of each company; refreshing all
-  100 takes `python -m equity_desk.library` (about 90 seconds). The search matches words,
-  not meaning, and with the full library the app spends about 9 seconds building the index
-  when it starts.
-- The assistant recognises companies, lines, ratios and years by word lists, and its
-  source check guards numbers and quotations, not meaning. The model mode is untested
-  against a real model here.
-- The evaluation suite's 500 generated questions come from templates, so they measure the
-  assistant on those phrasings and the 40 hand-written ones, not on free-form questions,
-  in the extractive mode only. The gate compares with the frozen scores, so a check that
-  already fails (the 44 identities) stays allowed.
-- The Airflow DAGs were run offline only, so a scheduled run with real downloads has not
-  been timed, and the Treasury years fetched stop at 2026.
+  company-years, so debt-based ratios are not strictly comparable across companies. Derived total
+  liabilities differ from the reported figure by more than 1% in 11 of 704 checkable company-years.
+- Yahoo's chart endpoint is unofficial and for personal use; Binance data is under Binance's terms.
+  Neither is a licensed market data feed.
+- Indicators and watchlist changes use split-adjusted closes without dividends, from the 104 stored
+  price series only. Indicators describe past prices; they are not signals.
+- The filing library holds only the latest 10-K and 10-Q of each company; refreshing all 100 takes
+  `python -m equity_desk.library` (about 90 seconds). The search matches words, not meaning, and
+  with the full library the app spends about 9 seconds building the index when it starts.
+- The assistant recognises companies, lines, ratios and years by word lists, and its source check
+  guards numbers and quotations, not meaning. The model mode is untested against a real model here.
+- The evaluation suite's 500 generated questions come from templates, so they measure the assistant
+  on those phrasings and the 40 hand-written ones, not on free-form questions, in the extractive
+  mode only. The gate compares with the frozen scores, so a check that already fails (the 44
+  identities) stays allowed.
+- The Airflow DAGs were run offline only, so a scheduled run with real downloads has not been timed,
+  and the Treasury years fetched stop at 2026.
 
 ## What I learned
 

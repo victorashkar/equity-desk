@@ -1,5 +1,6 @@
 """Company view: statements, ratios, valuation snapshot, trends and the revenue
-to free cash flow bridge, nearest peers and the price chart with indicators."""
+to free cash flow bridge, nearest peers, the price chart with indicators and
+the DCF card (residual income card for finance filers)."""
 
 from __future__ import annotations
 
@@ -17,6 +18,7 @@ from . import theme
 from .common import FIN_TABLE, company_options, definition_list, none_figure
 from .dcf import dcf_card
 from .learn import EXPLAIN_HINT, explain_result
+from .residual import ri_card
 from .revisions import revision_detail, revision_marker
 from .trends import trends_card
 
@@ -311,5 +313,8 @@ def company_view(companies: list[dict], symbol_options: list[dict]) -> html.Div:
         ]),
         trends_card(),
         html.Div(id="peers", className="mt-3"),
-        dcf_card(),
+        # A finance filer (SIC 60 to 67) gets the residual income card instead
+        # of the DCF card (views/residual.card_styles).
+        html.Div(dcf_card(), id="dcf-card-box"),
+        html.Div(ri_card(), id="ri-card-box", style={"display": "none"}),
     ])

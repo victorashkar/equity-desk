@@ -296,6 +296,20 @@ step adds trading, broker connections or investment advice.
   (37). tests/test_backtest.py works Synopsys's FY2021 beta by hand from 61
   month-end closes in tests/fixtures/beta_snps_fy2021.csv, and the price
   family of the evaluation suite also checks each series' end date.
+- After 1.0.0 (issue #90): banks, insurers and the other finance filers
+  (SIC 60 to 67, 24 of the 100) are valued by residual income instead of a
+  free cash flow DCF: book equity plus the present value of (ROE - cost of
+  equity) x opening book equity for five years and a terminal value whose
+  spread fades by a stated 20% a year. ROE defaults to the median of the
+  stored years, the payout to dividends over net income for three years and
+  the cost of equity to the Treasury yield plus beta times 5%, each with a
+  slider and an explanation; a cost of equity by ROE grid is centred on the
+  base case and the implied price-to-book is shown against the close's. A
+  toy bank matches B x (ROE - g) / (r - g) exactly, JPMorgan's FY2025 is
+  worked by hand in docs/WORKED_EXAMPLE.md step 12 ($179.34 a share, 1.31x
+  book, against $308.99) and checked against the SEC file, and the
+  benchmark counts 20 of the 24 finance filers with a value (the other four
+  have no single cover-page share count).
 
 ## Planned, in order
 

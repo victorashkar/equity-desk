@@ -27,6 +27,10 @@
    tornado is centred on the base case, which assumption tops each tornado,
    and the time of one slider move (recompute the DCF, the grid, the
    scenarios, the tornado and the peer check).
+   Residual income: for how many finance filers (SIC 60 to 67) the residual
+   income model gets a value from its defaults, the reason for each that does
+   not, a check that its sensitivity grid centre equals the base case, and
+   each value per share and implied price-to-book against the close.
 7. Filing library (library.py, search.py): how often the section split
    found the key items across every fetched filing (from the committed
    library_summary.json), hit rate and mean reciprocal rank of the TF-IDF
@@ -555,6 +559,37 @@ def dcf_summary(con, rounds: int = 200) -> dict:
             "slider_recompute": _ms_stats(times)}
 
 
+def residual_income_summary(con) -> dict:
+    """The residual income model on every finance filer's defaults."""
+    valued, not_valued, grid_ok = {}, {}, 0
+    finance = 0
+    for t in config.COMPANIES:
+        i = val.company_inputs(con, t)
+        if not i.is_financial:
+            continue
+        finance += 1
+        gaps = list(i.ri_missing) + [f"{s.label.lower()}: {i.ri_defaults[s.key].how}"
+                                     for s in val.RI_SPECS if i.ri_defaults[s.key].value is None]
+        a = i.ri_assumptions()
+        if gaps or a is None:
+            not_valued[t] = gaps
+            continue
+        r = val.residual_income(i.book_equity, i.shares, a)
+        grid_ok += val.ri_sensitivity(i.book_equity, i.shares, a).centre == r.per_share
+        row = {"sic": i.sic, "per_share": round(r.per_share, 2),
+               "book_per_share": round(r.book_per_share, 2), "implied_pb": round(r.implied_pb, 4),
+               "roe": round(a.roe, 4), "payout_ratio": round(a.payout_ratio, 4),
+               "cost_of_equity": round(a.cost_of_equity, 4)}
+        if i.price is not None:
+            row.update(close=round(i.price, 2), close_date=i.price_date,
+                       market_pb=round(i.price / r.book_per_share, 4),
+                       gap=round(r.per_share / i.price - 1, 4))
+        valued[t] = row
+    below = sum(v["per_share"] < v["close"] for v in valued.values() if "close" in v)
+    return {"finance_filers": finance, "valued": len(valued), "grid_centre_equals_base": grid_ok,
+            "value_below_close": below, "not_valued": not_valued, "values": valued}
+
+
 def market_coverage(con) -> dict:
     """How far the stored prices reach: companies with a close, the screener's
     counts of companies with a P/E, EV/EBIT and FCF yield (latest fiscal year
@@ -695,6 +730,7 @@ def run(extract_dir: Path = config.EXTRACT_DIR, as_of: date | None = None) -> di
         "concept_coverage": coverage(con),
         "derivation_check": derivation_checks(extract_dir),
         "dcf": dcf_summary(con),
+        "residual_income": residual_income_summary(con),
         "market": market_coverage(con),
         "valuation_backtest": backtest.run(con, extract_dir),
         "library": library_summary(con, extract_dir),
@@ -843,6 +879,17 @@ def report(r: dict) -> str:
     for t, v in d["priced"].items():
         lines.append(f"  {t}: default DCF ${v['dcf_per_share']:,.2f} against close ${v['close']:,.2f} "
                      f"on {v['close_date']} ({v['gap']:+.1%}), terminal value {v['terminal_share']:.0%} of EV")
+    ri = r["residual_income"]
+    lines.append(f"Residual income value from the defaults: {ri['valued']} of {ri['finance_filers']} "
+                 f"finance filers (SIC 60 to 67); grid centre equals the base case for "
+                 f"{ri['grid_centre_equals_base']} of {ri['valued']}; value below the close for "
+                 f"{ri['value_below_close']}")
+    for t, why in ri["not_valued"].items():
+        lines.append(f"  {t} not available: " + "; ".join(why))
+    for t, v in ri["values"].items():
+        lines.append(f"  {t}: ${v['per_share']:,.2f} a share, implied P/B {v['implied_pb']:.2f}x"
+                     + (f" against close ${v['close']:,.2f} (P/B {v['market_pb']:.2f}x)"
+                        if "close" in v else ""))
     lines.append(market_report(r["market"]))
     lines.append(backtest.report(r["valuation_backtest"]))
     lines.append(library_report(r["library"]))

@@ -180,7 +180,7 @@ def test_dcf_panel_explains_why_it_cannot_run(wh):
     googl = _text(dcf_panel(val.company_inputs(wh, "GOOGL"), {}))
     assert "lacks shares outstanding" in googl
     jpm = _text(dcf_panel(val.company_inputs(wh, "JPM"), {}))
-    assert "does not suit it" in jpm
+    assert "does not suit it" in jpm and "residual income instead" in jpm
 
 
 def test_peers_card_lists_peers_with_reasons(wh):

@@ -1,7 +1,7 @@
 {
   "run": {
     "command": "python -m equity_desk.evaluation --freeze",
-    "started_at": "2026-12-24T11:09:58-08:00",
+    "started_at": "2026-12-24T12:28:16-08:00",
     "machine": {
       "os": "macOS 26.5.1",
       "arch": "arm64",
@@ -17,7 +17,7 @@
       "scikit-learn": "1.9.1",
       "networkx": "3.6.1"
     },
-    "commit": "4dd1c59ce92c",
+    "commit": "af59572b82b9",
     "uncommitted_code_or_data": false
   },
   "extract_retrieved": "2026-12-22",

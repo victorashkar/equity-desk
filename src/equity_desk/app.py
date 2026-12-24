@@ -5,7 +5,8 @@ tab are built in views/ (one module per tab, see views/__init__.py):
 - Company: statements, ratios, snapshot, chart with indicators, trends and a
   revenue to free cash flow bridge, nearest peers with reasons, and a DCF
   with sliders, sensitivity grid, football field of value by method, bear,
-  base and bull scenarios, a tornado and a 3D value surface.
+  base and bull scenarios, a tornado and a 3D value surface; for banks,
+  insurers and other finance filers a residual income card instead.
 - Compare: two to four companies side by side, the selection in the URL.
 - Revisions: the largest changes between a figure's first and latest 10-K,
   splits apart; each revised figure in the Company view opens its history.
@@ -45,6 +46,7 @@ from .views.dcf import dcf_panel, dcf_surface, overrides_from_sliders, slider_st
 from .views.learn import EXPLAIN_HINT, explain_result, learn_content, learn_controls
 from .views.library import library_controls, library_filing_list, library_results
 from .views.revisions import revision_detail, revisions_result, revisions_summary, revisions_view
+from .views.residual import card_styles, overrides_from_ri_sliders, ri_panel, ri_slider_state
 from .views.scenarios import dcf_scenarios
 from .views.screener import screener_result, screener_view
 from .views.trends import TREND_FIGURES, trends_panel
@@ -315,6 +317,22 @@ def _company_callbacks(app: Dash, db, companies: list[dict], cov: queries.Covera
                   Input({"type": "dcf", "key": ALL}, "value"))
     def _dcf(ticker, values):
         return dcf_panel(val.company_inputs(db.cursor(), ticker), overrides_from_sliders(values))
+
+    @app.callback(Output("dcf-card-box", "style"), Output("ri-card-box", "style"),
+                  Output({"type": "ri", "key": ALL}, "value"),
+                  Output({"type": "ri-how", "key": ALL}, "children"),
+                  Input("ticker", "value"))
+    def _ri_defaults(ticker):
+        # A finance filer swaps the DCF card for the residual income card,
+        # whose sliders reset to that company's defaults.
+        inputs = val.company_inputs(db.cursor(), ticker)
+        return (*card_styles(inputs), *ri_slider_state(inputs))
+
+    @app.callback(Output("ri-result", "children"), Input("ticker", "value"),
+                  Input({"type": "ri", "key": ALL}, "value"))
+    def _ri(ticker, values):
+        inputs = val.company_inputs(db.cursor(), ticker)
+        return ri_panel(inputs, overrides_from_ri_sliders(values, inputs))
 
     @app.callback(Output("dcf-football", "figure"), Output("dcf-football-detail", "children"),
                   Input("ticker", "value"), Input({"type": "dcf", "key": ALL}, "value"),

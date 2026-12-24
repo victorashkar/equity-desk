@@ -1,7 +1,7 @@
 {
   "run": {
     "command": "python -m equity_desk.bench",
-    "started_at": "2026-12-24T11:08:22-08:00",
+    "started_at": "2026-12-24T12:26:43-08:00",
     "machine": {
       "os": "macOS 26.5.1",
       "arch": "arm64",
@@ -17,7 +17,7 @@
       "scikit-learn": "1.9.1",
       "networkx": "3.6.1"
     },
-    "commit": "4dd1c59ce92c",
+    "commit": "af59572b82b9",
     "uncommitted_code_or_data": false
   },
   "extract_retrieved": "2026-12-24",
@@ -3080,9 +3080,293 @@
       "reinvestment_rate": 4
     },
     "slider_recompute": {
-      "p50_ms": 18.56,
-      "p95_ms": 19.89,
+      "p50_ms": 18.27,
+      "p95_ms": 19.58,
       "n": 200
+    }
+  },
+  "residual_income": {
+    "finance_filers": 24,
+    "valued": 20,
+    "grid_centre_equals_base": 20,
+    "value_below_close": 19,
+    "not_valued": {
+      "BRK-B": [
+        "shares outstanding: no cover-page share count is stored",
+        "payout ratio: not available: the filings do not tag dividends paid in FY2023-FY2025; set a payout ratio to run the model"
+      ],
+      "IBKR": [
+        "shares outstanding: no cover-page share count is stored"
+      ],
+      "CME": [
+        "shares outstanding: no cover-page share count is stored"
+      ],
+      "SPG": [
+        "shares outstanding: no cover-page share count is stored",
+        "payout ratio: not available: the filings do not tag dividends paid in FY2023-FY2025; set a payout ratio to run the model"
+      ]
+    },
+    "values": {
+      "JPM": {
+        "sic": "6021",
+        "per_share": 179.34,
+        "book_per_share": 136.48,
+        "implied_pb": 1.3141,
+        "roe": 0.1407,
+        "payout_ratio": 0.2718,
+        "cost_of_equity": 0.1023,
+        "close": 308.99,
+        "close_date": "2026-12-23",
+        "market_pb": 2.264,
+        "gap": -0.4196
+      },
+      "BAC": {
+        "sic": "6021",
+        "per_share": 41.28,
+        "book_per_share": 43.95,
+        "implied_pb": 0.9392,
+        "roe": 0.1013,
+        "payout_ratio": 0.336,
+        "cost_of_equity": 0.1104,
+        "close": 46.89,
+        "close_date": "2026-12-23",
+        "market_pb": 1.067,
+        "gap": -0.1197
+      },
+      "UNH": {
+        "sic": "6324",
+        "per_share": 315.44,
+        "book_per_share": 111.7,
+        "implied_pb": 2.8239,
+        "roe": 0.2399,
+        "payout_ratio": 0.4547,
+        "cost_of_equity": 0.076,
+        "close": 346.31,
+        "close_date": "2026-12-23",
+        "market_pb": 3.1002,
+        "gap": -0.0891
+      },
+      "MS": {
+        "sic": "6211",
+        "per_share": 71.42,
+        "book_per_share": 71.42,
+        "implied_pb": 1.0001,
+        "roe": 0.1118,
+        "payout_ratio": 0.4701,
+        "cost_of_equity": 0.1118,
+        "close": 167.72,
+        "close_date": "2026-12-23",
+        "market_pb": 2.3484,
+        "gap": -0.5742
+      },
+      "GS": {
+        "sic": "6211",
+        "per_share": 394.54,
+        "book_per_share": 433.28,
+        "implied_pb": 0.9106,
+        "roe": 0.1016,
+        "payout_ratio": 0.3494,
+        "cost_of_equity": 0.1153,
+        "close": 815.61,
+        "close_date": "2026-12-23",
+        "market_pb": 1.8824,
+        "gap": -0.5163
+      },
+      "WFC": {
+        "sic": "6021",
+        "per_share": 65.46,
+        "book_per_share": 60.34,
+        "implied_pb": 1.0849,
+        "roe": 0.1081,
+        "payout_ratio": 0.2551,
+        "cost_of_equity": 0.097,
+        "close": 79.41,
+        "close_date": "2026-12-23",
+        "market_pb": 1.3161,
+        "gap": -0.1757
+      },
+      "AXP": {
+        "sic": "6199",
+        "per_share": 279.26,
+        "book_per_share": 49.92,
+        "implied_pb": 5.5941,
+        "roe": 0.3205,
+        "payout_ratio": 0.2062,
+        "cost_of_equity": 0.1034,
+        "close": 302.54,
+        "close_date": "2026-12-23",
+        "market_pb": 6.0605,
+        "gap": -0.077
+      },
+      "WELL": {
+        "sic": "6798",
+        "per_share": 39.66,
+        "book_per_share": 57.43,
+        "implied_pb": 0.6905,
+        "roe": 0.0339,
+        "payout_ratio": 1.0,
+        "cost_of_equity": 0.0879,
+        "close": 262.81,
+        "close_date": "2026-12-23",
+        "market_pb": 4.5764,
+        "gap": -0.8491
+      },
+      "C": {
+        "sic": "6021",
+        "per_share": 91.19,
+        "book_per_share": 121.36,
+        "implied_pb": 0.7514,
+        "roe": 0.068,
+        "payout_ratio": 0.4358,
+        "cost_of_equity": 0.1092,
+        "close": 111.48,
+        "close_date": "2026-12-23",
+        "market_pb": 0.9186,
+        "gap": -0.182
+      },
+      "BLK": {
+        "sic": "6211",
+        "per_share": 417.09,
+        "book_per_share": 360.74,
+        "implied_pb": 1.1562,
+        "roe": 0.1425,
+        "payout_ratio": 0.5169,
+        "cost_of_equity": 0.1185,
+        "close": 1129.72,
+        "close_date": "2026-12-23",
+        "market_pb": 3.1317,
+        "gap": -0.6308
+      },
+      "SCHW": {
+        "sic": "6211",
+        "per_share": 40.45,
+        "book_per_share": 28.64,
+        "implied_pb": 1.4125,
+        "roe": 0.1347,
+        "payout_ratio": 0.3464,
+        "cost_of_equity": 0.0856,
+        "close": 95.33,
+        "close_date": "2026-12-23",
+        "market_pb": 3.3291,
+        "gap": -0.5757
+      },
+      "BX": {
+        "sic": "6282",
+        "per_share": 21.6,
+        "book_per_share": 11.54,
+        "implied_pb": 1.8722,
+        "roe": 0.3062,
+        "payout_ratio": 1.0,
+        "cost_of_equity": 0.1275,
+        "close": 113.54,
+        "close_date": "2026-12-23",
+        "market_pb": 9.8415,
+        "gap": -0.8098
+      },
+      "PGR": {
+        "sic": "6331",
+        "per_share": 318.43,
+        "book_per_share": 52.34,
+        "implied_pb": 6.0841,
+        "roe": 0.2601,
+        "payout_ratio": 0.1595,
+        "cost_of_equity": 0.0596,
+        "close": 227.47,
+        "close_date": "2026-12-23",
+        "market_pb": 4.3461,
+        "gap": 0.3999
+      },
+      "PLD": {
+        "sic": "6798",
+        "per_share": 44.49,
+        "book_per_share": 57.05,
+        "implied_pb": 0.7798,
+        "roe": 0.07,
+        "payout_ratio": 1.0,
+        "cost_of_equity": 0.1125,
+        "close": 131.7,
+        "close_date": "2026-12-23",
+        "market_pb": 2.3084,
+        "gap": -0.6622
+      },
+      "EQIX": {
+        "sic": "6798",
+        "per_share": 115.28,
+        "book_per_share": 143.01,
+        "implied_pb": 0.8061,
+        "roe": 0.0627,
+        "payout_ratio": 1.0,
+        "cost_of_equity": 0.0979,
+        "close": 1061.93,
+        "close_date": "2026-12-23",
+        "market_pb": 7.4257,
+        "gap": -0.8914
+      },
+      "COF": {
+        "sic": "6021",
+        "per_share": 166.08,
+        "book_per_share": 188.88,
+        "implied_pb": 0.8793,
+        "roe": 0.0883,
+        "payout_ratio": 0.2795,
+        "cost_of_equity": 0.1062,
+        "close": 170.83,
+        "close_date": "2026-12-23",
+        "market_pb": 0.9044,
+        "gap": -0.0278
+      },
+      "MRSH": {
+        "sic": "6411",
+        "per_share": 128.43,
+        "book_per_share": 32.21,
+        "implied_pb": 3.9877,
+        "roe": 0.2776,
+        "payout_ratio": 0.3766,
+        "cost_of_equity": 0.0745,
+        "close": 211.73,
+        "close_date": "2026-12-23",
+        "market_pb": 6.574,
+        "gap": -0.3934
+      },
+      "ICE": {
+        "sic": "6200",
+        "per_share": 60.7,
+        "book_per_share": 51.74,
+        "implied_pb": 1.1732,
+        "roe": 0.1137,
+        "payout_ratio": 0.3673,
+        "cost_of_equity": 0.0908,
+        "close": 180.26,
+        "close_date": "2026-12-23",
+        "market_pb": 3.484,
+        "gap": -0.6633
+      },
+      "BNY": {
+        "sic": "6022",
+        "per_share": 66.89,
+        "book_per_share": 65.85,
+        "implied_pb": 1.0158,
+        "roe": 0.1022,
+        "payout_ratio": 0.3032,
+        "cost_of_equity": 0.1,
+        "close": 141.28,
+        "close_date": "2026-12-23",
+        "market_pb": 2.1454,
+        "gap": -0.5265
+      },
+      "AMT": {
+        "sic": "6798",
+        "per_share": 20.11,
+        "book_per_share": 7.88,
+        "implied_pb": 2.5533,
+        "roe": 0.3633,
+        "payout_ratio": 1.0,
+        "cost_of_equity": 0.09,
+        "close": 201.18,
+        "close_date": "2026-12-23",
+        "market_pb": 25.5441,
+        "gap": -0.9
+      }
     }
   },
   "market": {
@@ -21248,7 +21532,7 @@
       "passages": 3708,
       "vocabulary": 109785,
       "load_s": 0.009,
-      "index_build_s": 0.312,
+      "index_build_s": 0.297,
       "retrieval": {
         "queries": 22,
         "k": 5,
@@ -21313,9 +21597,9 @@
       },
       "latency": {
         "searches": 440,
-        "median_ms": 0.93,
-        "p95_ms": 1.15,
-        "max_ms": 1.39
+        "median_ms": 0.9,
+        "p95_ms": 1.07,
+        "max_ms": 1.35
       }
     },
     "universe": {
@@ -21394,11 +21678,11 @@
       "p-msft-copilot"
     ],
     "latency_ms": {
-      "median": 1.21,
-      "p95": 3.07,
-      "max": 8.5
+      "median": 1.26,
+      "p95": 3.2,
+      "max": 8.16
     },
-    "setup_s": 0.316
+    "setup_s": 0.302
   },
   "peers": {
     "companies": 100,
@@ -21558,8 +21842,8 @@
         "in_group": 59
       }
     },
-    "fit_ms": 24.9,
-    "graph_build_ms": 4.1
+    "fit_ms": 47.5,
+    "graph_build_ms": 3.8
   },
   "freshness": {
     "as_of": "2026-12-24",
@@ -21781,18 +22065,18 @@
   },
   "speed": {
     "warehouse_build": {
-      "p50_ms": 4460.84,
-      "p95_ms": 4520.23,
+      "p50_ms": 4382.06,
+      "p95_ms": 4443.92,
       "n": 5
     },
     "company_view_queries": {
-      "p50_ms": 7.96,
-      "p95_ms": 8.59,
+      "p50_ms": 7.89,
+      "p95_ms": 8.66,
       "n": 100
     },
     "screener_refresh": {
-      "p50_ms": 3.6,
-      "p95_ms": 3.93,
+      "p50_ms": 3.53,
+      "p95_ms": 3.85,
       "n": 200,
       "universe": 100,
       "result_sizes": {

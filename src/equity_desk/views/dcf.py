@@ -95,7 +95,8 @@ def dcf_panel(inputs: val.Inputs, overrides: dict[str, float | None]) -> html.Di
         parts.append(dbc.Alert(
             f"SIC {inputs.sic} is a bank, insurer or other financial company. A free cash flow "
             "DCF does not suit it: borrowing and lending are its business, so debt is not "
-            "financing and capex says little. Read the result with that in mind.",
+            "financing and capex says little. The Company view values it by residual income "
+            "instead.",
             color="warning", className="small py-2"))
     if inputs.risk_free is None:
         parts.append(html.P("No 10-year Treasury yield is stored, so there is no discount rate.",
