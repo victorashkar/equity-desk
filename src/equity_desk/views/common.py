@@ -1,4 +1,5 @@
-"""Shared by several tabs: number formats, the empty figure and the theme."""
+"""Shared by several tabs: number formats, layout helpers and the empty figure.
+The theme itself is in theme.py."""
 
 from __future__ import annotations
 
@@ -7,6 +8,7 @@ import plotly.graph_objects as go
 from dash import html
 
 from .. import queries
+from . import theme
 
 
 def pct(x: float | None, digits: int = 1) -> str:
@@ -24,6 +26,12 @@ def definition_list(items: list[tuple[str, str]], className: str, **kwargs) -> h
                    className=className, **kwargs)
 
 
+# Every financial table: small, hoverable, and inside a scrolling wrapper
+# (Bootstrap's table-responsive) so on a phone it scrolls sideways with its
+# first column held in place (style.css).
+FIN_TABLE = dict(size="sm", hover=True, responsive=True, className="fin-table")
+
+
 def company_options(companies: list[dict]) -> list[dict]:
     """Dropdown options 'TICKER  Name' for every stored company."""
     return [{"label": f"{c['ticker']}  {c['name']}", "value": c["ticker"]} for c in companies]
@@ -32,39 +40,15 @@ def company_options(companies: list[dict]) -> list[dict]:
 def controls_and_result(view_id: str, controls, result_id: str, controls_width: int) -> html.Div:
     """A tab laid out as its controls on the left and, on the right, the
     element a callback fills (Watchlist, Library, Ask and Learn)."""
-    return html.Div(id=view_id, children=dbc.Row([
+    return html.Div(id=view_id, className="ed-view", children=dbc.Row([
         dbc.Col(controls, lg=controls_width),
         dbc.Col(html.Div(id=result_id), lg=12 - controls_width),
     ]))
 
 
-def none_figure(dark: bool) -> go.Figure:
+def none_figure(dark: bool, ground: str = "surface") -> go.Figure:
+    """An empty figure in the theme's colours, for a chart that cannot be drawn."""
     fig = go.Figure()
-    fig.update_layout(template="plotly_dark" if dark else "plotly_white", height=80,
-                      paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
+    fig.update_layout(template=theme.plotly_template(theme.figure_theme(dark), ground), height=80,
                       margin=dict(l=0, r=0, t=0, b=0), xaxis_visible=False, yaxis_visible=False)
     return fig
-
-
-# ---------------------------------------------------------------- theme
-
-# One switch sets both halves of the look: Bootstrap's colour mode (the
-# data-bs-theme attribute on <html>, set in the browser by a clientside
-# callback) and the Plotly template of every figure (set on the server).
-THEMES = {
-    "dark": {"bootstrap": "dark", "plotly": "plotly_dark", "navbar": ("dark", True)},
-    "light": {"bootstrap": "light", "plotly": "plotly_white", "navbar": ("light", False)},
-}
-DEFAULT_THEME = "dark"
-
-
-def theme_name(light: bool | None) -> str:
-    return "light" if light else "dark"
-
-
-def theme_switch() -> dbc.Switch:
-    # persistence_type="local" keeps the choice in the browser's localStorage,
-    # so the app opens in the theme the user picked last time.
-    return dbc.Switch(id="theme-light", label="Light theme", value=DEFAULT_THEME == "light",
-                      persistence=True, persistence_type="local",
-                      className="mb-0 small text-nowrap", labelClassName="text-body-secondary")

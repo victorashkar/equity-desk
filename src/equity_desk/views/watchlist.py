@@ -9,10 +9,9 @@ from dash import dcc, html
 
 from .. import queries
 from .. import watchlist as wl
-from .common import DEFAULT_THEME, THEMES
-
-
-SPARK_UP, SPARK_DOWN = "#26a69a", "#ef5350"   # the candlestick colours of the main chart
+from . import theme as th
+from .common import FIN_TABLE
+from .theme import DEFAULT_THEME
 
 
 def _signed_pct(x: float) -> str:
@@ -29,20 +28,20 @@ def sparkline(q: wl.Quote, theme: str = DEFAULT_THEME) -> go.Figure:
     when it is down (the signed 1-year change next to it says the same in text)."""
     ch = q.changes["1y"]
     first = ch.base_close if ch else q.spark_closes[0]
-    colour = SPARK_UP if q.last_close >= first else SPARK_DOWN
+    # The positive and negative tokens, as the candlesticks of the main chart.
+    colour = th.colour(theme, "positive" if q.last_close >= first else "negative")
     fig = go.Figure(go.Scatter(
         x=q.spark_dates, y=q.spark_closes, mode="lines", line=dict(color=colour, width=1.5),
         hovertemplate="%{x|%Y-%m-%d}: %{y:,.2f}<extra></extra>", name=q.symbol))
-    fig.update_layout(template=THEMES[theme]["plotly"], height=36, width=150,
+    fig.update_layout(template=th.plotly_template(theme), height=36, width=150,
                       margin=dict(l=0, r=0, t=2, b=2), showlegend=False,
-                      paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
                       xaxis=dict(visible=False), yaxis=dict(visible=False))
     return fig
 
 
 def _change_cell(ch: wl.Change | None, asset_class: str) -> html.Td:
     if ch is None:
-        return html.Td(queries.NOT_AVAILABLE, className="text-end text-muted fst-italic",
+        return html.Td(queries.NOT_AVAILABLE, className="text-end na-value",
                        title="The stored history does not reach back this far.")
     tone = "text-success" if ch.pct > 0 else "text-danger" if ch.pct < 0 else ""
     return html.Td(_signed_pct(ch.pct), className=f"text-end {tone}",
@@ -71,7 +70,7 @@ def watchlist_table(con, store: wl.WatchlistStore, name: str | None,
                                     color="secondary", outline=True, className="py-0"))
         if q is None:
             rows.append(html.Tr([html.Td(s), html.Td("not stored", colSpan=6,
-                                                     className="text-muted fst-italic"), remove]))
+                                                     className="na-value"), remove]))
             continue
         label = html.Span(s, title=names.get(s, s), className="fw-semibold")
         rows.append(html.Tr([
@@ -87,8 +86,8 @@ def watchlist_table(con, store: wl.WatchlistStore, name: str | None,
         ]))
     header = html.Thead(html.Tr([html.Th(h, className="text-end" if 2 <= i <= 5 else None)
                                  for i, h in enumerate(WATCHLIST_HEADERS)]))
-    return dbc.Table([header, html.Tbody(rows)], size="sm", hover=True,
-                     className="fin-table watchlist align-middle", id="wl-entries")
+    return dbc.Table([header, html.Tbody(rows)],
+                     **{**FIN_TABLE, "className": "fin-table watchlist align-middle"}, id="wl-entries")
 
 
 def watchlist_action(store: wl.WatchlistStore, trigger, selected: str | None,

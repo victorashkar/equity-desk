@@ -1,0 +1,98 @@
+/* equity-desk design tokens.
+
+   This file is the only place a colour is written. style.css styles the page
+   with var(--ed-...) only, and views/theme.py reads this file to build the
+   Plotly templates, so the page and its charts cannot drift apart.
+   tests/test_design_tokens.py checks both, and computes the WCAG contrast of
+   every text colour on both surfaces from the values below.
+
+   Colours are 6-digit hex (8-digit where a colour is see-through) so Python
+   and the browser read them the same way. Sizes are rem, durations ms. */
+
+:root {
+  /* Type scale (1rem = 16px). Charts use the same steps, in px. */
+  --ed-font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --ed-text-xs: 0.75rem;     /* 12px: chart ticks, badges */
+  --ed-text-sm: 0.8125rem;   /* 13px: tables, chart labels */
+  --ed-text-md: 0.875rem;    /* 14px: notes, controls */
+  --ed-text-base: 1rem;      /* 16px: body */
+  --ed-text-lg: 1.125rem;    /* 18px: card titles */
+  --ed-text-xl: 1.375rem;    /* 22px: brand */
+
+  /* Spacing steps. */
+  --ed-space-1: 0.25rem;
+  --ed-space-2: 0.5rem;
+  --ed-space-3: 0.75rem;
+  --ed-space-4: 1rem;
+  --ed-space-5: 1.5rem;
+  --ed-space-6: 2rem;
+
+  /* Radii. */
+  --ed-radius-sm: 0.25rem;
+  --ed-radius-md: 0.5rem;
+  --ed-radius-lg: 0.75rem;
+
+  /* Motion. Switched off under prefers-reduced-motion in style.css. */
+  --ed-duration-fast: 120ms;
+  --ed-duration: 200ms;
+  --ed-ease: cubic-bezier(0.2, 0, 0, 1);
+}
+
+[data-bs-theme="dark"] {
+  --ed-surface: #0f1419;         /* page */
+  --ed-raised: #161e27;          /* cards, navbar, menus, table headers */
+  --ed-border: #243140;
+  --ed-border-strong: #3a4b5e;   /* hovered card, focused control */
+  --ed-text: #d6dde6;
+  --ed-muted: #8b9bab;           /* notes, labels */
+  --ed-accent: #5aa9ff;          /* links, primary buttons, selected tab */
+  --ed-on-accent: #0f1419;       /* text on accent, positive and negative fills */
+  --ed-positive: #26a69a;        /* up moves, passed checks */
+  --ed-negative: #f0605d;        /* down moves, failed checks */
+  --ed-na: #97a3b0;              /* 'not available' cells */
+  --ed-hover: #5aa9ff1f;         /* row and option hover, 12% accent */
+  --ed-shadow: #00000080;
+
+  /* Charts. */
+  --ed-chart-grid: #1f2a36;
+  --ed-chart-1: #f0a202;         /* 50-day SMA */
+  --ed-chart-2: #a98be0;         /* RSI */
+  --ed-chart-3: #5aa9ff;         /* MACD line */
+  --ed-chart-4: #ff8a3d;         /* MACD signal */
+  --ed-chart-band: #8b9bab;      /* Bollinger bands, RSI levels */
+  --ed-chart-plane: #9e9e9e;     /* DCF price plane */
+  --ed-chart-implied: #eb6834;   /* where the DCF value equals the price */
+  --ed-chart-marker: #eb6834;    /* current sliders on the DCF surface */
+  --ed-scale-low: #cce3fd;       /* DCF surface, low to high value */
+  --ed-scale-mid: #338ced;
+  --ed-scale-high: #0e3d7e;
+}
+
+[data-bs-theme="light"] {
+  --ed-surface: #ffffff;
+  --ed-raised: #f5f7f9;
+  --ed-border: #d5dbe1;
+  --ed-border-strong: #a9b4bf;
+  --ed-text: #1f2328;
+  --ed-muted: #59636e;
+  --ed-accent: #0b5cba;
+  --ed-on-accent: #ffffff;
+  --ed-positive: #18794e;
+  --ed-negative: #c62828;
+  --ed-na: #5f6973;
+  --ed-hover: #0b5cba14;         /* 8% accent */
+  --ed-shadow: #1f232829;
+
+  --ed-chart-grid: #e6eaee;
+  --ed-chart-1: #c27c00;
+  --ed-chart-2: #6f4bb8;
+  --ed-chart-3: #0b5cba;
+  --ed-chart-4: #e0640f;
+  --ed-chart-band: #7d8893;
+  --ed-chart-plane: #9e9e9e;
+  --ed-chart-implied: #eb6834;
+  --ed-chart-marker: #1f2328;
+  --ed-scale-low: #cce3fd;
+  --ed-scale-mid: #338ced;
+  --ed-scale-high: #0e3d7e;
+}

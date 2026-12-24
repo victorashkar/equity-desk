@@ -45,7 +45,8 @@ def test_readme_and_how_it_works_describe_no_accounts():
 def test_no_graph_tab_playback_or_vendored_3d_library(wh):
     assert importlib.util.find_spec("equity_desk.graph_view") is None
     assets = SRC / "assets"
-    assert sorted(p.name for p in assets.iterdir()) == ["style.css"]
+    # Two stylesheets: the design tokens and the styles built on them.
+    assert sorted(p.name for p in assets.iterdir()) == ["style.css", "tokens.css"]
     app = create_app(wh, llm=None)
     tabs = next(c for c in app.layout._traverse() if getattr(c, "id", None) == "main-tab")
     assert "graph" not in [t.tab_id for t in tabs.children]

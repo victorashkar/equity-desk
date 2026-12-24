@@ -38,7 +38,8 @@ from . import search as srch
 from . import valuation as val
 from . import watchlist as wl
 from .views.ask import ask_controls, ask_result
-from .views.common import DEFAULT_THEME, THEMES, controls_and_result, theme_name, theme_switch
+from .views.common import controls_and_result
+from .views.theme import DEFAULT_THEME, theme_name, theme_switch
 from .views.company import (company_data_line, company_meta, company_view, filing_links,
                             no_price_figure, peers_card, price_figure, ratio_table, snapshot_card,
                             statement_table)
@@ -61,6 +62,8 @@ def footer(con) -> html.Footer:
                        className="mt-4 pt-3 border-top")
 
 
+VIEWPORT = {"name": "viewport", "content": "width=device-width, initial-scale=1"}
+
 # Tab id and label, in the order of the tab bar.
 TABS = [("screener", "Screener"), ("company", "Company"), ("watchlist", "Watchlist"),
         ("library", "Library"), ("ask", "Ask"), ("learn", "Learn")]
@@ -70,15 +73,16 @@ def layout(con, companies: list[dict], cov: queries.Coverage, symbol_options: li
            ask_mode: str) -> html.Div:
     """The navbar with the theme switch, the tab bar, one view per tab (only
     the active one is shown) and the footer."""
-    navbar = THEMES[DEFAULT_THEME]["navbar"]
     return html.Div([
+        # The navbar takes its colours from the design tokens (style.css), so
+        # it follows the theme without a colour prop of its own.
         dbc.Navbar(dbc.Container([
             html.Div([dbc.NavbarBrand("equity-desk", className="fw-bold"),
-                      html.Span("research terminal over SEC filings", className="text-muted small")],
+                      html.Span("research terminal over SEC filings",
+                                className="text-muted small d-none d-sm-inline")],
                      className="d-flex align-items-center"),
             theme_switch(),
-        ], fluid=True), id="navbar", color=navbar[0], dark=navbar[1],
-            className="mb-3 border-bottom"),
+        ], fluid=True), id="navbar", color=None, className="mb-3 border-bottom ed-navbar"),
         dcc.Store(id="wl-version", data={"n": 0, "show": None}),
         dcc.Location(id="url", refresh=False),
         dbc.Container([
@@ -102,12 +106,15 @@ def create_app(db: duckdb.DuckDBPyConnection, watchlists: wl.WatchlistStore | No
     in `watchlists`, by default the SQLite file at config.WATCHLIST_DB. The Ask tab uses a
     local Ollama model when one is running (llm="auto"), else none."""
     con = db.cursor()
+    # The viewport tag makes a phone lay the page out at its own width (375 px)
+    # instead of shrinking a desktop-width page.
     app = Dash(__name__, external_stylesheets=[dbc.themes.BOOTSTRAP],
-               assets_folder=str(Path(__file__).parent / "assets"), title="equity-desk")
+               assets_folder=str(Path(__file__).parent / "assets"), title="equity-desk",
+               meta_tags=[VIEWPORT])
     # Start in the default theme before the switch's remembered value is read,
     # so a dark-theme user does not see a white flash on load.
     app.index_string = app.index_string.replace(
-        "<html>", f'<html data-bs-theme="{THEMES[DEFAULT_THEME]["bootstrap"]}">')
+        "<html>", f'<html data-bs-theme="{DEFAULT_THEME}">')
     companies = queries.companies(con)
     cov = queries.coverage(con)
     symbol_options = [{"label": f"{s} ({cls})", "value": s} for s, cls in queries.symbols(con)]
@@ -145,17 +152,14 @@ def _navigation_callbacks(app: Dash, known: set[str]) -> None:
     def _switch_view(tab):
         return tuple(None if v == tab else {"display": "none"} for v in views)
 
-    # Bootstrap colour mode on <html>; runs in the browser, so no round trip.
+    # Bootstrap colour mode on <html>, which also picks the token block of
+    # tokens.css; runs in the browser, so no round trip.
     clientside_callback(
         """function(light) {
             document.documentElement.setAttribute('data-bs-theme', light ? 'light' : 'dark');
             return window.dash_clientside.no_update;
         }""",
         Output("theme-light", "id"), Input("theme-light", "value"))
-
-    @app.callback(Output("navbar", "color"), Output("navbar", "dark"), Input("theme-light", "value"))
-    def _navbar(light):
-        return THEMES[theme_name(light)]["navbar"]
 
 
 def _watchlist_callbacks(app: Dash, db, store: wl.WatchlistStore, company_names: dict) -> None:

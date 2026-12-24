@@ -1,0 +1,304 @@
+"""The design system: one token file, the charts on the same values, readable
+text in both themes, and no motion for users who ask for none.
+
+The tokens are parsed here with this file's own regular expressions, not with
+views/theme.py, so a parsing slip in theme.py cannot hide itself.
+"""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+import pytest
+
+from equity_desk import queries
+from equity_desk import surface as sf
+from equity_desk import valuation as val
+from equity_desk import watchlist as wl
+from equity_desk.views import theme
+from equity_desk.views.common import none_figure
+from equity_desk.views.company import price_figure
+from equity_desk.views.dcf import surface_figure
+from equity_desk.views.watchlist import sparkline
+
+SRC = Path(__file__).resolve().parents[1] / "src" / "equity_desk"
+ASSETS = SRC / "assets"
+TOKENS = (ASSETS / "tokens.css").read_text(encoding="utf-8")
+STYLE = (ASSETS / "style.css").read_text(encoding="utf-8")
+
+COLOURS = ("surface", "raised", "border", "border-strong", "text", "muted", "accent",
+           "on-accent", "positive", "negative", "na", "hover", "shadow",
+           "chart-grid", "chart-1", "chart-2", "chart-3", "chart-4", "chart-band",
+           "chart-plane", "chart-implied", "chart-marker", "scale-low", "scale-mid", "scale-high")
+TEXT_COLOURS = ("text", "muted", "accent", "positive", "negative", "na")
+SURFACES = ("surface", "raised")
+
+
+def strip_comments(css: str) -> str:
+    return re.sub(r"/\*.*?\*/", "", css, flags=re.S)
+
+
+def block(css: str, selector: str) -> dict[str, str]:
+    """The --ed-* declarations of the one rule with this selector."""
+    m = re.search(re.escape(selector) + r"\s*\{([^}]*)\}", strip_comments(css))
+    assert m, selector
+    return {k: v.strip() for k, v in re.findall(r"--ed-([\w-]+)\s*:\s*([^;]+);", m.group(1))}
+
+
+ROOT_TOKENS = block(TOKENS, ":root")
+THEME_TOKENS = {t: block(TOKENS, f'[data-bs-theme="{t}"]') for t in ("dark", "light")}
+
+
+# ---------------------------------------------------------------- the token file
+
+def test_both_themes_define_the_same_colour_tokens():
+    for name, toks in THEME_TOKENS.items():
+        assert sorted(toks) == sorted(COLOURS), name
+        for k, v in toks.items():
+            assert re.fullmatch(r"#[0-9a-f]{6}([0-9a-f]{2})?", v), (name, k, v)
+    for step in ("text-xs", "text-sm", "text-md", "text-base", "text-lg", "text-xl",
+                 "space-1", "space-6", "radius-sm", "radius-md", "radius-lg",
+                 "duration-fast", "duration", "ease", "font-sans"):
+        assert step in ROOT_TOKENS, step
+
+
+def test_theme_module_reads_the_same_values():
+    assert theme.tokens()["dark"] == THEME_TOKENS["dark"]
+    assert theme.tokens()["light"] == THEME_TOKENS["light"]
+    assert theme.tokens()["root"] == ROOT_TOKENS
+
+
+COLOUR_LITERAL = re.compile(
+    r"#[0-9a-fA-F]{6}(?:[0-9a-fA-F]{2})?\b|#[0-9a-fA-F]{3}\b|\b(?:rgba?|hsla?)\(\s*\d"
+    r"|[\"'](?:gray|grey|white|black|red|green|blue|orange|purple|transparent)[\"']")
+
+
+def test_the_token_file_is_the_only_place_a_colour_is_written():
+    offenders = []
+    for path in sorted(SRC.rglob("*")):
+        if path.suffix not in (".py", ".css") or path.name == "tokens.css" or "dbt" in path.parts:
+            continue
+        text = path.read_text(encoding="utf-8")
+        if path.suffix == ".css":
+            text = strip_comments(text)
+        for m in COLOUR_LITERAL.finditer(text):
+            line = text.count("\n", 0, m.start()) + 1
+            offenders.append(f"{path.relative_to(SRC)}:{line}: {m.group(0)}")
+    assert offenders == []
+
+
+def test_the_pattern_catches_the_colours_it_should():
+    # The scan above would be empty for a bad pattern too; check it on the
+    # kinds of colour the old stylesheet and views wrote.
+    for s in ('"#26a69a"', "background: #0f1419;", '"rgba(150,150,150,0.8)"', "rgb(17,17,17)",
+              'color="gray"', "#fff;"):
+        assert COLOUR_LITERAL.search(s), s
+    for s in ('color="secondary"', "var(--ed-muted)", 'f"rgba({r},{g},{b},{alpha})"', "S#1"):
+        assert not COLOUR_LITERAL.search(s), s
+
+
+def test_every_token_used_is_defined():
+    used = set(re.findall(r"var\(--ed-([\w-]+)\)", STYLE))
+    for path in SRC.rglob("*.py"):
+        used |= set(re.findall(r"var\(--ed-([\w-]+)\)", path.read_text(encoding="utf-8")))
+    defined = set(ROOT_TOKENS) | set(COLOURS)
+    assert used and sorted(used - defined) == []
+
+
+# ---------------------------------------------------------------- charts on the page's colours
+
+@pytest.mark.parametrize("name", ["dark", "light"])
+def test_plotly_templates_use_the_token_values(name):
+    t = THEME_TOKENS[name]
+    for ground in ("surface", "raised"):
+        lay = theme.plotly_template(name, ground).layout
+        assert lay.paper_bgcolor == lay.plot_bgcolor == t[ground]
+        assert lay.scene.xaxis.backgroundcolor == t[ground]
+    tpl = theme.plotly_template(name)
+    lay = tpl.layout
+    assert lay.font.color == t["text"]
+    assert lay.font.size == 13                    # --ed-text-sm 0.8125rem x 16 px
+    assert lay.font.family == ROOT_TOKENS["font-sans"]
+    assert list(lay.colorway) == [t["chart-1"], t["chart-2"], t["chart-3"], t["chart-4"]]
+    assert lay.xaxis.gridcolor == lay.yaxis.gridcolor == t["chart-grid"]
+    assert lay.xaxis.linecolor == t["border"]
+    assert lay.xaxis.tickfont.color == t["muted"] and lay.xaxis.tickfont.size == 12
+    assert lay.hoverlabel.bgcolor == t["raised"] and lay.hoverlabel.font.color == t["text"]
+    assert lay.annotationdefaults.font.color == t["muted"]
+    candle = tpl.data.candlestick[0]
+    assert candle.increasing.line.color == t["positive"]
+    assert candle.decreasing.line.color == t["negative"]
+    assert [c[1] for c in lay.colorscale.sequential] == [t["scale-low"], t["scale-mid"],
+                                                         t["scale-high"]]
+
+
+def _colours(obj) -> set[str]:
+    """Every colour string anywhere in a figure's JSON."""
+    found: set[str] = set()
+    if isinstance(obj, dict):
+        for v in obj.values():
+            found |= _colours(v)
+    elif isinstance(obj, (list, tuple)):
+        for v in obj:
+            found |= _colours(v)
+    elif isinstance(obj, str) and (obj.startswith("#") or obj.startswith("rgb")):
+        found.add(obj)
+    return found
+
+
+def _allowed(name: str) -> set[str]:
+    t = THEME_TOKENS[name]
+    # A token colour, or a token made see-through (theme.rgba, the Bollinger fill).
+    see_through = set()
+    for v in t.values():
+        r, g, b = (int(v[i:i + 2], 16) for i in (1, 3, 5))
+        see_through.add(f"rgba({r},{g},{b},0.12)")
+    return set(t.values()) | see_through
+
+
+@pytest.mark.parametrize("name", ["dark", "light"])
+def test_every_colour_in_the_figures_comes_from_the_tokens(wh, name):
+    dark = name == "dark"
+    figs = {
+        "price": price_figure(queries.price_history(wh, "AAPL"), "AAPL", dark=dark,
+                              show=["sma", "bollinger", "rsi", "macd"]),
+        "sparkline": sparkline(wl.quote(wh, "BTCUSDT"), name),
+        "none": none_figure(dark),
+    }
+    inputs = val.company_inputs(wh, "AAPL")
+    a = inputs.assumptions({})
+    figs["surface"] = surface_figure(sf.build("rate_growth", inputs.base, a, inputs.price),
+                                     inputs.price_date, dark=dark)
+    allowed = _allowed(name)
+    for key, fig in figs.items():
+        used = _colours(fig.to_plotly_json())
+        assert used, key
+        assert sorted(used - allowed) == [], key
+    # The DCF surface sits in a card, the others on the page.
+    t = THEME_TOKENS[name]
+    assert figs["surface"].layout.template.layout.paper_bgcolor == t["raised"]
+    assert figs["price"].layout.template.layout.paper_bgcolor == t["surface"]
+    assert figs["none"].layout.template.layout.paper_bgcolor == t["surface"]
+
+
+# ---------------------------------------------------------------- contrast
+#
+# WCAG 2 contrast ratio. Each sRGB channel c (0-255) is scaled to c/255 and
+# made linear: c/12.92 if c/255 <= 0.04045, else ((c/255 + 0.055) / 1.055)^2.4.
+# Relative luminance L = 0.2126 R + 0.7152 G + 0.0722 B. The ratio of two
+# colours is (L_lighter + 0.05) / (L_darker + 0.05); body text needs 4.5:1.
+#
+# Worked by hand: dark-theme muted text #8b9bab on the page surface #0f1419.
+#   #8b9bab = (139, 155, 171) -> 0.5451, 0.6078, 0.6706
+#     -> linear 0.25818, 0.32778, 0.40724
+#     L = 0.2126 x 0.25818 + 0.7152 x 0.32778 + 0.0722 x 0.40724
+#       = 0.05489 + 0.23443 + 0.02940 = 0.31872
+#   #0f1419 = (15, 20, 25) -> 0.0588, 0.0784, 0.0980
+#     -> linear 0.00478, 0.00700, 0.00972
+#     L = 0.00102 + 0.00501 + 0.00070 = 0.00672
+#   ratio = (0.31872 + 0.05) / (0.00672 + 0.05) = 0.36872 / 0.05672 = 6.50
+
+
+def linear(c: int) -> float:
+    s = c / 255
+    return s / 12.92 if s <= 0.04045 else ((s + 0.055) / 1.055) ** 2.4
+
+
+def luminance(hex_colour: str) -> float:
+    r, g, b = (int(hex_colour[i:i + 2], 16) for i in (1, 3, 5))
+    return 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b)
+
+
+def contrast(a: str, b: str) -> float:
+    hi, lo = sorted((luminance(a), luminance(b)), reverse=True)
+    return (hi + 0.05) / (lo + 0.05)
+
+
+def test_contrast_formula_on_the_hand_worked_pair_and_the_extremes():
+    assert luminance("#8b9bab") == pytest.approx(0.31872, abs=5e-6)
+    assert luminance("#0f1419") == pytest.approx(0.00672, abs=5e-6)
+    assert contrast("#8b9bab", "#0f1419") == pytest.approx(6.50, abs=0.005)
+    assert contrast("#000000", "#ffffff") == pytest.approx(21.0)
+    assert contrast("#777777", "#777777") == 1.0
+
+
+@pytest.mark.parametrize("name", ["dark", "light"])
+def test_every_text_colour_is_readable_on_both_surfaces(name):
+    t = THEME_TOKENS[name]
+    pairs = [(fg, bg) for fg in TEXT_COLOURS for bg in SURFACES]
+    # Text on a filled button or badge: primary button, success and failure badges.
+    pairs += [("on-accent", "accent"), ("on-accent", "positive"), ("on-accent", "negative")]
+    ratios = {(fg, bg): contrast(t[fg], t[bg]) for fg, bg in pairs}
+    low = {p: round(r, 2) for p, r in ratios.items() if r < 4.5}
+    assert low == {}
+    assert len(ratios) == 15
+
+
+# ---------------------------------------------------------------- motion
+
+def _rules(css: str) -> list[tuple[str, str]]:
+    """(selector, body) of every innermost rule, with the @media wrapper kept
+    in front of the selector."""
+    css = strip_comments(css)
+    out, i = [], 0
+    for m in re.finditer(r"@media([^{]*)\{((?:[^{}]*\{[^{}]*\})*)\s*\}", css):
+        out += [(f"@media{m.group(1).strip()} {s.strip()}", b)
+                for s, b in re.findall(r"([^{}]+)\{([^{}]*)\}", m.group(2))]
+        i = m.end()
+    rest = re.sub(r"@media[^{]*\{(?:[^{}]*\{[^{}]*\})*\s*\}", "", css)
+    rest = re.sub(r"@keyframes[^{]*\{(?:[^{}]*\{[^{}]*\})*\s*\}", "", rest)
+    out += [(s.strip(), b) for s, b in re.findall(r"([^{}]+)\{([^{}]*)\}", rest)]
+    return out
+
+
+def test_reduced_motion_switches_off_every_transition_and_animation():
+    rules = _rules(STYLE)
+    moving = [(s, b) for s, b in rules if not s.startswith("@media")
+              and re.search(r"(^|;|\s)(transition|animation)\s*:", b)]
+    # The theme change, tab change, card hover and explain panel all move.
+    selectors = " ".join(s for s, _ in moving)
+    for part in (".card", ".ed-view", ".explain-panel", "body"):
+        assert part in selectors, part
+    for _, body in moving:                       # durations come from the tokens
+        assert not re.search(r"\d+m?s\b", body), body
+    reduced = [(s, b) for s, b in rules if s.startswith("@media(prefers-reduced-motion: reduce)")]
+    assert reduced, "no reduced-motion rule"
+    sel, body = reduced[0]
+    assert {x.strip() for x in sel.split(")", 1)[1].split(",")} == {"*", "*::before", "*::after"}
+    decl = {k.strip(): v.strip() for k, v in re.findall(r"([\w-]+)\s*:\s*([^;]+);", body)}
+    assert decl["transition"] == "none !important"
+    assert decl["animation"] == "none !important"
+    # No motion hides elsewhere: none in tokens.css, and none in a media query
+    # other than the reduced-motion one.
+    assert not [r for r in _rules(TOKENS) if re.search(r"(transition|animation)\s*:", r[1])]
+    assert not [s for s, b in rules if s.startswith("@media") and "reduced-motion" not in s
+                and re.search(r"(transition|animation)\s*:", b)]
+
+
+def test_motion_rule_parser_on_a_small_example():
+    css = ("a { transition: color 1s; }\n@media (max-width: 10px) { b { color: x; } }\n"
+           "@keyframes k { from { opacity: 0; } }\n"
+           "@media (prefers-reduced-motion: reduce) { *, *::before { transition: none !important; } }")
+    rules = _rules(css)
+    assert ("a", " transition: color 1s; ") in rules
+    assert any(s.startswith("@media(max-width: 10px) b") for s, _ in rules)
+    assert any(s.startswith("@media(prefers-reduced-motion: reduce) *") for s, _ in rules)
+    assert not any("from" in s for s, _ in rules)
+
+
+# ---------------------------------------------------------------- responsive
+
+def test_tables_scroll_sideways_with_a_sticky_first_column(wh):
+    from equity_desk.app import create_app
+    from test_app import _find
+    from equity_desk.views.company import ratio_table, statement_table
+    years = queries.fiscal_years(wh, "AAPL")
+    for table in (statement_table(queries.statement(wh, "AAPL", "income", years), years),
+                  ratio_table(queries.ratios(wh, "AAPL", years), years)):
+        assert table.responsive is True and "fin-table" in table.className
+    assert re.search(r"\.fin-table th:first-child,\s*\.fin-table td:first-child\s*\{[^}]*"
+                     r"position:\s*sticky;\s*left:\s*0", STYLE)
+    assert re.search(r"#scr-table [^{]*td:first-child\s*\{[^}]*position:\s*sticky", STYLE)
+    assert _find(create_app(wh).layout, "scr-table").style_table == {"overflowX": "auto"}
+    assert re.search(r"\.nav-tabs\s*\{[^}]*overflow-x:\s*auto", STYLE)

@@ -48,18 +48,20 @@ def screener_table() -> dash_table.DataTable:
     always goes last."""
     missing_style = [{"if": {"filter_query": f'{{{m.key}}} = "{queries.NOT_AVAILABLE}"',
                              "column_id": m.key},
-                      "fontStyle": "italic", "color": "var(--bs-secondary-color)"}
+                      "fontStyle": "italic", "color": "var(--ed-na)"}
                      for m in scr.METRICS]
     return dash_table.DataTable(
         id="scr-table", columns=SCREENER_COLUMNS, data=[], sort_action="custom", sort_mode="single",
         sort_by=[], page_size=25, markdown_options={"link_target": "_self"},
+        # Scrolls sideways on a narrow screen; style.css holds the ticker column.
         style_table={"overflowX": "auto"},
-        # Bootstrap's colour-mode variables, so the table follows the theme switch.
-        style_header={"backgroundColor": "var(--bs-tertiary-bg)", "color": "var(--bs-body-color)",
+        # The design tokens (tokens.css), so the table follows the theme switch.
+        style_header={"backgroundColor": "var(--ed-raised)", "color": "var(--ed-text)",
                       "fontWeight": "600", "whiteSpace": "normal", "height": "auto"},
-        style_cell={"backgroundColor": "var(--bs-body-bg)", "color": "var(--bs-body-color)",
-                    "border": "1px solid var(--bs-border-color)",
-                    "fontSize": "0.8rem", "padding": "0.2rem 0.4rem", "textAlign": "right",
+        style_cell={"backgroundColor": "var(--ed-surface)", "color": "var(--ed-text)",
+                    "border": "1px solid var(--ed-border)",
+                    "fontSize": "var(--ed-text-sm)", "padding": "var(--ed-space-1) var(--ed-space-2)",
+                    "textAlign": "right", "fontFamily": "var(--ed-font-sans)",
                     "fontVariantNumeric": "tabular-nums"},
         style_cell_conditional=[{"if": {"column_id": c}, "textAlign": "left"}
                                 for c in ("ticker", "name", "industry")]
@@ -93,7 +95,7 @@ def screener_result(con, mins: list, maxs: list, exclude: list | None,
 
 def screener_view(cov: queries.Coverage) -> html.Div:
     """The Screener tab: filters on the left, the results on the right."""
-    return html.Div(id="screener-view", children=dbc.Row([
+    return html.Div(id="screener-view", className="ed-view", children=dbc.Row([
         dbc.Col([html.H6("Filters (latest fiscal year)"), screener_filters()], lg=3),
         dbc.Col([html.Div(id="scr-count", className="small text-muted mb-2"),
                  screener_table(),

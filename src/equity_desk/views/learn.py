@@ -9,7 +9,7 @@ from dash import dcc, html
 from .. import assistant as asst
 from .. import learn, queries
 from .ask import check_and_notes, source_item
-from .common import company_options
+from .common import FIN_TABLE, company_options
 
 
 def explain_result(ans: asst.Answer | None, hint: str = "") -> html.Div:
@@ -27,7 +27,8 @@ def explain_result(ans: asst.Answer | None, hint: str = "") -> html.Div:
     if ans.sources:
         parts += [html.H6("Sources", className="mt-3 small fw-bold"),
                   html.Ul([source_item(x) for x in ans.sources], className="small ps-3 explain-sources")]
-    return html.Div(parts)
+    # explain-panel opens with a short fade and slide (style.css).
+    return html.Div(parts, className="explain-panel")
 
 
 EXPLAIN_HINT = "Press 'explain' next to a line or ratio for what it means and where the number comes from."
@@ -71,9 +72,8 @@ def learn_content(ls: learn.Lesson) -> html.Div:
                          html.Td(st.shown, className="text-end fw-semibold"),
                          html.Td("; ".join(st.sources) or "computed above",
                                  className="small text-muted learn-source")]) for st in ex.steps]
-        parts.append(html.Div(dbc.Table([head, html.Tbody(rows)], size="sm", hover=True,
-                                        className="fin-table learn-steps", id="learn-steps"),
-                              className="table-responsive"))
+        parts.append(dbc.Table([head, html.Tbody(rows)],
+                               **{**FIN_TABLE, "className": "fin-table learn-steps"}, id="learn-steps"))
         ok = sum(c.ok for c in ex.checks)
         parts.append(html.Div([
             dbc.Badge(f"{ok} of {len(ex.checks)} checks match the app", color="success" if ok == len(ex.checks)
@@ -88,5 +88,6 @@ def learn_content(ls: learn.Lesson) -> html.Div:
     gl_rows = [html.Tr([html.Td(t), html.Td(m, className="small text-wrap"),
                         html.Td(w, className="small text-muted text-wrap")]) for t, m, w in ls.glossary]
     parts += [html.H6("Terms", className="mt-3"),
-              dbc.Table([gl_head, html.Tbody(gl_rows)], size="sm", className="fin-table learn-glossary")]
+              dbc.Table([gl_head, html.Tbody(gl_rows)],
+                        **{**FIN_TABLE, "hover": False, "className": "fin-table learn-glossary"})]
     return html.Div(parts, id="learn-lesson-body")
