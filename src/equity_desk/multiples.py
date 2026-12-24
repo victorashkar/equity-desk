@@ -1,0 +1,338 @@
+"""Peer multiples: what the company would be worth per share if it traded at the
+multiples of its five nearest peers (peers.py), and the football-field ranges
+the DCF card draws.
+
+Four multiples, each the peer's market value over one of its own figures:
+
+    EV/Revenue  = enterprise value / revenue
+    EV/EBIT     = enterprise value / operating income
+    EV/EBITDA   = enterprise value / EBITDA, where EBITDA is derived here as
+                  operating income + depreciation and amortization (it is not
+                  a line the filings tag)
+    P/E         = close / diluted EPS
+
+    market value     = close x cover-page shares outstanding
+    enterprise value = market value + long-term debt + short-term debt - cash
+
+The peer's figures come from its latest 10-K, its close from the last trading
+day on or before the company's own close (or the latest stored close when the
+company has no price), so every multiple is measured on the same day.
+
+For each multiple the peers' values are sorted and the low, median and high
+are applied to the company's own figure. An enterprise multiple gives an
+enterprise value, and the bridge to a value per share is the DCF's:
+
+    implied EV        = peer multiple x company figure
+    equity value      = implied EV - (long-term + short-term debt) + cash
+    value per share   = equity value / cover-page shares outstanding
+
+P/E is an equity multiple: peer P/E x the company's diluted EPS is already a
+value per share, with no debt or cash step.
+
+A multiple of a loss means nothing: a peer whose figure is missing, zero or
+negative is left out of the range and named with the reason, and when the
+company's own figure is missing or not positive the method is shown as 'not
+meaningful' with the reason, never plotted. Nothing is estimated or filled in.
+"""
+
+from __future__ import annotations
+
+import statistics
+from dataclasses import dataclass, field
+from datetime import timedelta
+
+NOT_MEANINGFUL = "not meaningful"
+NOT_AVAILABLE = "not available"
+
+
+@dataclass(frozen=True)
+class Method:
+    key: str
+    label: str
+    figure: str            # attribute of Financials the multiple divides by
+    figure_label: str
+    enterprise: bool       # True: EV multiple, bridged to equity; False: P/E
+
+
+METHODS = [
+    Method("ev_revenue", "EV/Revenue", "revenue", "revenue", True),
+    Method("ev_ebit", "EV/EBIT", "operating_income", "operating income (EBIT)", True),
+    Method("ev_ebitda", "EV/EBITDA", "ebitda",
+           "EBITDA (derived: operating income + depreciation and amortization)", True),
+    Method("pe", "P/E", "eps_diluted", "diluted EPS", False),
+]
+BY_KEY = {m.key: m for m in METHODS}
+
+
+@dataclass(frozen=True)
+class Financials:
+    """One company's latest fiscal year, cover-page shares and close."""
+    ticker: str
+    fiscal_year: int | None = None
+    revenue: float | None = None
+    operating_income: float | None = None
+    depreciation: float | None = None
+    eps_diluted: float | None = None
+    long_term_debt: float | None = None
+    short_term_debt: float | None = None
+    cash: float | None = None
+    shares: float | None = None
+    shares_as_of: str | None = None
+    price: float | None = None
+    price_date: str | None = None
+
+    @property
+    def ebitda(self) -> float | None:
+        if self.operating_income is None or self.depreciation is None:
+            return None
+        return self.operating_income + self.depreciation
+
+    @property
+    def total_debt(self) -> float | None:
+        if self.long_term_debt is None or self.short_term_debt is None:
+            return None
+        return self.long_term_debt + self.short_term_debt
+
+    @property
+    def market_value(self) -> float | None:
+        if self.price is None or self.shares is None:
+            return None
+        return self.price * self.shares
+
+    @property
+    def enterprise_value(self) -> float | None:
+        if self.market_value is None or self.total_debt is None or self.cash is None:
+            return None
+        return self.market_value + self.total_debt - self.cash
+
+
+def _missing_figure(f: Financials, m: Method) -> str:
+    if m.figure == "ebitda":
+        gone = [n for n, v in (("operating income", f.operating_income),
+                               ("depreciation and amortization", f.depreciation)) if v is None]
+        return " and ".join(gone) + " not tagged in the latest 10-K"
+    return f"{m.figure_label} not tagged in the latest 10-K"
+
+
+@dataclass(frozen=True)
+class PeerMultiple:
+    ticker: str
+    value: float | None      # the multiple, or None with the reason
+    reason: str = ""
+
+
+def peer_multiple(f: Financials, m: Method) -> PeerMultiple:
+    """The peer's multiple, or None and why it is left out."""
+    if f.price is None:
+        return PeerMultiple(f.ticker, None, "no stored close")
+    figure = getattr(f, m.figure)
+    if figure is None:
+        return PeerMultiple(f.ticker, None, _missing_figure(f, m))
+    if figure <= 0:
+        return PeerMultiple(f.ticker, None, f"{NOT_MEANINGFUL}: {m.figure_label} is not positive")
+    if not m.enterprise:
+        return PeerMultiple(f.ticker, f.price / figure)
+    if f.shares is None:
+        return PeerMultiple(f.ticker, None, "no cover-page share count, so no market value")
+    if f.total_debt is None or f.cash is None:
+        return PeerMultiple(f.ticker, None, "debt or cash not tagged, so no enterprise value")
+    if f.enterprise_value <= 0:
+        return PeerMultiple(f.ticker, None, f"{NOT_MEANINGFUL}: enterprise value is not positive")
+    return PeerMultiple(f.ticker, f.enterprise_value / figure)
+
+
+@dataclass(frozen=True)
+class Point:
+    """One multiple applied to the company: the bridge from EV to a share."""
+    multiple: float
+    enterprise_value: float | None   # None for P/E
+    equity_value: float | None       # None for P/E
+    per_share: float
+
+
+@dataclass
+class Bar:
+    method: Method
+    status: str                      # "ok", NOT_MEANINGFUL or NOT_AVAILABLE
+    reason: str = ""
+    company_figure: float | None = None
+    peers: list[PeerMultiple] = field(default_factory=list)
+    low: Point | None = None
+    median: Point | None = None
+    high: Point | None = None
+    short: str = ""                  # the reason in a few words, for the chart
+
+    @property
+    def used(self) -> list[PeerMultiple]:
+        return [p for p in self.peers if p.value is not None]
+
+    @property
+    def plotted(self) -> bool:
+        return self.status == "ok"
+
+
+def apply(company: Financials, m: Method, multiple: float) -> Point:
+    figure = getattr(company, m.figure)
+    if not m.enterprise:
+        return Point(multiple, None, None, multiple * figure)
+    ev = multiple * figure
+    equity = ev - company.total_debt + company.cash
+    return Point(multiple, ev, equity, equity / company.shares)
+
+
+def implied_bar(company: Financials, peers: list[Financials], m: Method) -> Bar:
+    """One method: the peers' multiples and their low, median and high applied
+    to the company, or the reason there is no bar."""
+    pm = [peer_multiple(p, m) for p in peers]
+    figure = getattr(company, m.figure)
+    if figure is None:
+        return Bar(m, NOT_MEANINGFUL, f"the company's {_missing_figure(company, m)}, so there is "
+                   "nothing to apply a multiple to", None, pm,
+                   short=f"{m.figure_label.split(' (')[0]} not tagged")
+    if figure <= 0:
+        what = "a loss" if m.figure == "eps_diluted" else f"negative {m.figure_label}"
+        return Bar(m, NOT_MEANINGFUL, f"the company's {m.figure_label} is {figure:,.2f} "
+                   f"{'a share' if m.figure == 'eps_diluted' else 'USD'}: a multiple of {what} "
+                   "is not a value", figure, pm,
+                   short=f"{m.figure_label.split(' (')[0]} {'is a loss' if m.figure == 'eps_diluted' else 'below zero'}")
+    if m.enterprise and (company.total_debt is None or company.cash is None
+                         or company.shares is None):
+        return Bar(m, NOT_AVAILABLE, "the company's debt, cash or cover-page share count is "
+                   "missing, so an enterprise value cannot be turned into a value per share",
+                   figure, pm, short="no debt, cash or share count")
+    values = sorted(p.value for p in pm if p.value is not None)
+    if not values:
+        return Bar(m, NOT_AVAILABLE, f"none of the {len(peers)} peers has a usable {m.label}",
+                   figure, pm, short="no peer multiple")
+    return Bar(m, "ok", "", figure, pm, apply(company, m, values[0]),
+               apply(company, m, statistics.median(values)), apply(company, m, values[-1]))
+
+
+def implied_values(company: Financials, peers: list[Financials]) -> list[Bar]:
+    return [implied_bar(company, peers, m) for m in METHODS]
+
+
+# ---------------------------------------------------------------- warehouse
+
+_FIN_SQL = """
+SELECT fiscal_year, revenue, operating_income, depreciation, eps_diluted,
+       long_term_debt, short_term_debt, cash
+FROM mart.fundamentals_wide WHERE ticker = ? ORDER BY fiscal_year DESC LIMIT 1
+"""
+# Stocks with a full history (raw.prices) and the peers' one year (raw.peer_prices).
+_CLOSES_SQL = """
+SELECT date, close, high, low FROM raw.prices WHERE symbol = ? AND asset_class = 'stock'
+UNION ALL
+SELECT date, close, high, low FROM raw.peer_prices WHERE symbol = ?
+  AND NOT EXISTS (SELECT 1 FROM raw.prices WHERE symbol = ? AND asset_class = 'stock')
+"""
+
+
+def _close_on_or_before(con, ticker: str, as_of: str | None) -> tuple[float, str] | None:
+    sql = f"SELECT arg_max(close, date), max(date) FROM ({_CLOSES_SQL})"
+    args = [ticker, ticker, ticker]
+    if as_of is not None:
+        sql += " WHERE date <= CAST(? AS DATE)"
+        args.append(as_of)
+    got = con.execute(sql, args).fetchone()
+    return None if not got or got[0] is None else (got[0], str(got[1]))
+
+
+def financials(con, ticker: str, as_of: str | None = None) -> Financials:
+    row = con.execute(_FIN_SQL, [ticker]).fetchone()
+    shares = con.execute("SELECT shares, as_of FROM raw.shares_outstanding WHERE ticker = ?",
+                         [ticker]).fetchone()
+    close = _close_on_or_before(con, ticker, as_of)
+    keys = ("fiscal_year", "revenue", "operating_income", "depreciation", "eps_diluted",
+            "long_term_debt", "short_term_debt", "cash")
+    return Financials(ticker, **(dict(zip(keys, row)) if row else {}),
+                      shares=shares[0] if shares else None,
+                      shares_as_of=str(shares[1]) if shares else None,
+                      price=close[0] if close else None, price_date=close[1] if close else None)
+
+
+@dataclass
+class Valuation:
+    company: Financials
+    peers: list[Financials]
+    bars: list[Bar]
+    as_of: str | None                 # the day every close is taken on or before
+
+
+def market_date(con) -> str | None:
+    """The last stored close of the market fund (SPY): the as-of day for a
+    company with no price of its own."""
+    d = con.execute("SELECT max(date) FROM raw.prices WHERE symbol = 'SPY'").fetchone()[0]
+    return None if d is None else str(d)
+
+
+def value(con, ticker: str, peer_tickers: list[str]) -> Valuation:
+    """The company valued on its peers' multiples, all closes on one day."""
+    own = _close_on_or_before(con, ticker, None)
+    as_of = own[1] if own else market_date(con)
+    company = financials(con, ticker, as_of)
+    peers = [financials(con, t, as_of) for t in peer_tickers]
+    return Valuation(company, peers, implied_values(company, peers), as_of)
+
+
+def traded_range(con, ticker: str, weeks: int = 52) -> tuple[float, float, str, str] | None:
+    """Lowest low and highest high over the `weeks` weeks to the latest stored
+    day (the 52-week range), with the first and last day used."""
+    last = con.execute("SELECT max(date) FROM raw.prices WHERE symbol = ? AND asset_class = 'stock'",
+                       [ticker]).fetchone()[0]
+    if last is None:
+        return None
+    start = last - timedelta(weeks=weeks) + timedelta(days=1)
+    lo, hi, first = con.execute(
+        "SELECT min(low), max(high), min(date) FROM raw.prices WHERE symbol = ? "
+        "AND asset_class = 'stock' AND date BETWEEN ? AND ?", [ticker, start, last]).fetchone()
+    return lo, hi, str(first), str(last)
+
+
+# ---------------------------------------------------------------- football field
+
+@dataclass(frozen=True)
+class Range:
+    """One row of the football field."""
+    label: str
+    kind: str                         # "dcf", "multiple", "traded"
+    low: float | None
+    high: float | None
+    mid: float | None = None          # base DCF or peer median
+    reason: str = ""                  # why there is no bar
+    detail: str = ""                  # hover text
+
+
+def dcf_range(grid_values: list[list[float | None]], base: float) -> Range:
+    cells = [v for row in grid_values for v in row if v is not None]
+    return Range("DCF (sensitivity grid)", "dcf", min(cells), max(cells), base,
+                 detail=f"{len(cells)} WACC and terminal growth pairs of the sensitivity grid; "
+                        f"base case ${base:,.2f}")
+
+
+def _x(v: float) -> str:
+    return f"{v:,.1f}x"
+
+
+def multiple_range(bar: Bar) -> Range:
+    m = bar.method
+    if not bar.plotted:
+        return Range(m.label, "multiple", None, None, reason=f"{bar.status}: {bar.short}",
+                     detail=f"{bar.status}: {bar.reason}")
+    lines = [f"{p.ticker} {_x(p.value)}" if p.value is not None else f"{p.ticker}: {p.reason}"
+             for p in bar.peers]
+    return Range(m.label, "multiple", bar.low.per_share, bar.high.per_share, bar.median.per_share,
+                 detail=f"Peers' {m.label}:<br>" + "<br>".join(lines)
+                        + f"<br>Low {_x(bar.low.multiple)}, median {_x(bar.median.multiple)}, "
+                          f"high {_x(bar.high.multiple)}")
+
+
+def football_field(bars: list[Bar], dcf: Range | None, traded: tuple | None) -> list[Range]:
+    """Rows top to bottom: DCF, the four multiples, the 52-week traded range."""
+    rows = [dcf] if dcf is not None else []
+    rows += [multiple_range(b) for b in bars]
+    if traded is not None:
+        lo, hi, first, last = traded
+        rows.append(Range("52-week traded range", "traded", lo, hi,
+                          detail=f"Lowest low and highest high, {first} to {last}"))
+    return rows

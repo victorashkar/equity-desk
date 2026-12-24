@@ -77,6 +77,7 @@ from . import peers as pr
 from . import library as lib
 from . import search as srch
 from . import screener as scr
+from . import multiples as mu
 from . import valuation as val
 from .pipeline import MAX_AGE_DAYS
 from .concepts import CONCEPTS, CORE_CONCEPTS
@@ -301,13 +302,15 @@ def dcf_summary(con, rounds: int = 200) -> dict:
                          "debt_weight": round(a.debt_weight, 4),
                          "terminal_share": round(r.terminal_share, 4)}
     times = []
+    model = pr.load(con)
     for n in range(rounds):
         i = inputs[complete[n % len(complete)]]
         t0 = time.perf_counter()
         a = i.assumptions({"operating_margin": 0.20 + 0.001 * (n % 50)})
         val.dcf(i.base, a)
         val.sensitivity(i.base, a)
-        val.peer_check(con, i)
+        mu.value(con, i.ticker, [p.ticker for p in model.peers.get(i.ticker, [])])
+        mu.traded_range(con, i.ticker)
         times.append(time.perf_counter() - t0)
     return {"companies": len(inputs), "complete_defaults": len(complete),
             "financial_among_complete": sum(inputs[t].is_financial for t in complete),
@@ -489,7 +492,7 @@ def report(r: dict) -> str:
         f"companies ({d['financial_among_complete']} of them financial); grid centre equals the "
         f"base case for {d['grid_centre_equals_base']} of {d['complete_defaults']}",
         "  missing for the others: " + ", ".join(f"{k} {v}" for k, v in d["missing"].items()),
-        f"  one slider move (DCF, grid, peer check): median {d['slider_recompute']['p50_ms']} ms, "
+        f"  one slider move (DCF, grid, peer multiples): median {d['slider_recompute']['p50_ms']} ms, "
         f"p95 {d['slider_recompute']['p95_ms']} ms (n={d['slider_recompute']['n']})",
     ]
     for t, v in d["priced"].items():

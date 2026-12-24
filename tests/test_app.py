@@ -153,32 +153,32 @@ def test_sliders_reset_to_company_defaults_and_recompute(wh):
     assert hows[1].startswith("Default 32.2%: operating income $414,329m / revenue $1,286,030m")
     assert hows[5].startswith("Default 1.06: 60 monthly returns of AAPL on SPY")
     # The WACC line spells out each part.
-    wacc = _find(dcf_panel(inputs, {}, wh), "dcf-wacc")
+    wacc = _find(dcf_panel(inputs, {}), "dcf-wacc")
     assert wacc.children == (
         "Cost of equity = 10-year Treasury 5.02% (par yield, 2026-12-21) + beta 1.06 x equity "
         "risk premium 5.00% = 10.32%. Cost of debt after tax = 6.52% x (1 - tax 16.99%) = 5.41%. "
         "Discount rate (WACC) = equity 98.41% x 10.32% + debt 1.59% x 5.41% = 10.24%.")
     base = val.dcf(inputs.base, inputs.assumptions())
-    panel = _find(dcf_panel(inputs, {}, wh), "dcf-summary")
+    panel = _find(dcf_panel(inputs, {}), "dcf-summary")
     assert f"${base.per_share:,.2f}" in _text(panel)
     # The grid's centre cell shows the same value as the summary.
-    grid = _find(dcf_panel(inputs, {}, wh), "dcf-grid")
+    grid = _find(dcf_panel(inputs, {}), "dcf-grid")
     centre = grid.children[1].children[2].children[3]
     assert centre.children == f"${base.per_share:,.2f}" and "fw-bold" in centre.className
     # Moving the margin slider to 40% changes the value to the DCF at 40%.
     moved = val.dcf(inputs.base, inputs.assumptions({"operating_margin": 0.40}))
     assert moved.per_share > base.per_share
-    assert f"${moved.per_share:,.2f}" in _text(dcf_panel(inputs, {"operating_margin": 0.40}, wh))
+    assert f"${moved.per_share:,.2f}" in _text(dcf_panel(inputs, {"operating_margin": 0.40}))
 
 
 def test_dcf_panel_explains_why_it_cannot_run(wh):
     from equity_desk import valuation as val
     from equity_desk.views.dcf import dcf_panel
-    jnj = _text(dcf_panel(val.company_inputs(wh, "JNJ"), {}, wh))
+    jnj = _text(dcf_panel(val.company_inputs(wh, "JNJ"), {}))
     assert "Set operating margin, reinvestment rate with the slider" in jnj
-    googl = _text(dcf_panel(val.company_inputs(wh, "GOOGL"), {}, wh))
+    googl = _text(dcf_panel(val.company_inputs(wh, "GOOGL"), {}))
     assert "lacks shares outstanding" in googl
-    jpm = _text(dcf_panel(val.company_inputs(wh, "JPM"), {}, wh))
+    jpm = _text(dcf_panel(val.company_inputs(wh, "JPM"), {}))
     assert "does not suit it" in jpm
 
 

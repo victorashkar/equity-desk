@@ -161,17 +161,14 @@ come from one token file, `assets/tokens.css` (docs/HOW_IT_WORKS.md, sec. 10).
 4. **Model and check** (`warehouse.py`, `dbt/`, `transform.py`): DuckDB with
    `raw`, `staging` and `mart` schemas; ratios and multiples are SQL with
    their formula text, and a NULL input gives a NULL ratio.
-5. **Show** (`app.py` lays out the tabs and wires their callbacks; each
-   tab's tables, cards and charts are built in `views/`, one module per
-   tab): the screener keeps missing values as "not
-   available" (they sort last and are dropped only on request); the DCF
-   discounts five years of free cash flow, net of capex and working
-   capital, at a WACC (beta regressed on SPY, cost of debt from interest
-   expense), with defaults from the filings and prices and a 3D view of the
-   value against the close (`surface.py`).
-6. **Backtest** (`backtest.py`): the default DCF on each past 10-K, using
-   only what was public on the filing date, against the close two years
-   later.
+5. **Show** (`app.py` wires the tabs; `views/` builds each tab's tables,
+   cards and charts): the screener keeps missing values as "not available"
+   (sorted last, dropped only on request); the DCF discounts five years of
+   free cash flow at a WACC, with defaults from the filings and prices, a
+   3D view against the close (`surface.py`) and a football field of value
+   by method beside peer multiples (`multiples.py`).
+6. **Backtest** (`backtest.py`): the default DCF on each past 10-K, with
+   only what was public on the filing date, against the close 2 years later.
 7. **Search and answer** (`search.py`, `assistant.py`): TF-IDF over the
    passages; the assistant cites every sentence and a check rejects any
    number or quotation not in its sources.
@@ -226,7 +223,8 @@ flowchart LR
         Q[queries<br/>read-only queries, formatting]
         SCR[screener<br/>filters, missing kept, sort last]
         IND[indicators<br/>SMA, EMA, RSI, MACD, Bollinger]
-        VAL[valuation<br/>DCF, sensitivity grid,<br/>peer multiples]
+        VAL[valuation<br/>DCF at the WACC,<br/>sensitivity grid]
+        MULT[multiples<br/>peer EV/Revenue, EV/EBIT,<br/>EV/EBITDA, P/E; football field]
         SURF[surface<br/>3D value surfaces,<br/>implied growth and margin]
         BT[backtest<br/>DCF on past 10-Ks vs<br/>price two years later]
         SRCH[search<br/>TF-IDF cosine ranking]
@@ -268,18 +266,18 @@ flowchart LR
     PAS --> WH
     WH --> TR --> DBT --> DB
     WH --> DB
-    DB --> Q & VAL & PEER & LEARN & SRCH & ASK
+    DB --> Q & VAL & MULT & PEER & LEARN & SRCH & ASK
     Q --> SCR & APP
     IND --> APP
     SCR --> APP
     VAL --> SURF & BT
-    VAL & SURF --> APP
+    VAL & SURF & MULT --> APP
     SRCH --> ASK
     OLL -.-> ASK
     ASK --> LEARN
     ASK --> APP
     SRCH --> APP
-    PEER --> APP
+    PEER --> APP & MULT
     LEARN --> APP
     VIEWS --> APP
     WL <--> WLDB
@@ -444,7 +442,10 @@ extract.
   EV/EBIT and FCF yield are "not available" for the other 95, and the
   valuation backtest has 20 cases from four companies, from overlapping
   two-year windows since December 2021, without dividends and with survivor
-  bias (large companies that did well, chosen today).
+  bias (large companies that did well, chosen today). One year of prices
+  for the 22 nearest peers of those five feeds only the peer multiples; six
+  of the 22 (Mastercard, Simon Property, Alphabet, Meta, Comcast, UPS) have
+  no cover-page share count stored, so they give a P/E only.
 - Beta needs 60 monthly closes, which only the five priced companies have,
   so the other 95 get beta 1 (every backtest case too). Apple tags no
   interest expense, so its cost of debt is the Treasury yield + 1.5 points.
