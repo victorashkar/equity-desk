@@ -2,7 +2,8 @@
 
 from equity_desk import queries
 from equity_desk import search as srch
-from equity_desk.app import create_app, library_filing_list, library_results
+from equity_desk.app import create_app
+from equity_desk.views.library import library_filing_list, library_results
 
 from test_app import _find
 

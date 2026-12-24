@@ -3,7 +3,8 @@ model's mode shown when a model is passed in."""
 
 from equity_desk import assistant as asst
 from equity_desk import search as srch
-from equity_desk.app import ask_result, create_app
+from equity_desk.app import create_app
+from equity_desk.views.ask import ask_result
 
 from test_app import _find
 from test_app_library import _text
