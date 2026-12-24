@@ -1,5 +1,5 @@
 from equity_desk import config
-from equity_desk.bench import coverage, python_ratios, reconcile
+from equity_desk.bench import coverage, python_ratios, reconcile, reconcile_ttm, ttm_summary
 
 
 def test_every_sql_ratio_matches_independent_python(wh):
@@ -7,6 +7,28 @@ def test_every_sql_ratio_matches_independent_python(wh):
     assert r["checked"] > 1000
     assert r["mismatches"] == []
     assert r["match_rate"] == 1.0
+
+
+def test_every_sql_ttm_ratio_matches_independent_python(wh):
+    r = reconcile_ttm(wh, config.EXTRACT_DIR)
+    assert r["checked"] > 10000 and r["both_missing"] > 0
+    assert r["mismatches"] == []
+    assert r["match_rate"] == 1.0
+    # Bank of New York Mellon's 10-Qs use none of the dictionary's revenue tags
+    # (its 10-Ks use Revenues), so its latest TTM revenue is not available;
+    # the other 99 have one.
+    assert r["companies_with_latest_ttm_revenue"] == 99
+    assert wh.execute("SELECT revenue FROM mart.ttm WHERE ticker='BNY' AND is_latest").fetchone() \
+        == (None,)
+
+
+def test_ttm_summary_counts_windows_and_derived_quarters(wh):
+    t = ttm_summary(wh)
+    assert t["companies"] == 100
+    n, contiguous, with_revenue = t["windows"]
+    assert n == t["quarters"] and with_revenue <= contiguous <= n
+    assert t["latest_available"]["revenue"] == 99
+    assert t["derived_fourth_quarters"] > 0 and t["derived_from_year_to_date"] > 0
 
 
 def test_python_ratios_on_a_hand_example():
@@ -113,6 +135,10 @@ def test_committed_benchmark_matches_this_codes_counts(wh):
     assert (r["ratio_reconciliation"]["checked"], r["ratio_reconciliation"]["matched"],
             r["ratio_reconciliation"]["both_missing"]) == (rec["checked"], rec["matched"],
                                                            rec["both_missing"])
+    ttm = reconcile_ttm(wh, config.EXTRACT_DIR)
+    assert {k: r["ttm_ratio_reconciliation"][k] for k in ("checked", "matched", "both_missing")} \
+        == {k: ttm[k] for k in ("checked", "matched", "both_missing")}
+    assert r["ttm"] == json.loads(json.dumps(ttm_summary(wh), default=str))
     c = coverage(wh)
     assert r["concept_coverage"]["overall"] == c["overall"]
     assert r["concept_coverage"]["per_company"] == c["per_company"]
