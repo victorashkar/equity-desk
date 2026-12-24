@@ -146,3 +146,12 @@ def test_peers_without_a_cover_page_share_count(wh):
     assert gone == ["MA", "SPG", "GOOGL", "META", "CMCSA", "UPS"]
     assert f"for the {len(config.PEER_PRICE_STOCKS)} nearest peers of those five" in LIMITS
     assert "six of the 22 (Mastercard, Simon Property, Alphabet, Meta, Comcast, UPS)" in LIMITS
+
+
+def test_revision_limitation_counts(wh):
+    from equity_desk import queries
+    c = queries.revision_counts(wh)
+    splits = wh.execute("SELECT count(*), list(symbol) FROM raw.stock_splits").fetchone()
+    assert splits == (1, ["WMT"])
+    assert "(one split, Walmart's 3-for-1)" in LIMITS
+    assert f"the {c['other']:,} other revisions rather than the {c['stock_split']} split effects" in LIMITS
