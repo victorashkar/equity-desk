@@ -1151,8 +1151,8 @@ filed history, what would a share be worth?
 - With fewer than 5 growth rates or 5 margins the table says "not available"
   and how many years there are: a quartile of three numbers means little.
   BlackRock has four stored fiscal years, so three growth rates, and gets no
-  scenarios. Of the 50 companies with a full default DCF, the benchmark
-  counts how many have enough years (README, Results).
+  scenarios. All 50 companies with a full default DCF have enough years
+  (the benchmark counts them; README, Results).
 
 Growth and margin are taken separately, so the bear case pairs a weak growth
 year with a weak margin year even if they were different years. That makes
@@ -1229,8 +1229,12 @@ and on Coca-Cola's 61 month-end closes, stored as a test fixture and
 recomputed by hand (0.028425 / 0.119418 = 0.238). The grid centre is checked
 against the base case for every company with a full default DCF (42 of 42),
 and Apple's defaults are checked against the figures above. One slider move
-(DCF, grid, the four peer multiples and the 52-week range) takes a median
-13.3 ms; reading the five peers' figures and closes is most of it.
+(DCF, grid, scenarios, tornado, the four peer multiples and the 52-week
+range) takes a median 16.7 ms, against 16.4 ms before the scenarios and the
+tornado; reading the five peers' figures and closes is most of it. Every
+tornado of the 50 companies with a full default DCF is centred on its base
+DCF; beta tops 17 of them, the equity risk premium 15, the operating margin
+14 and the reinvestment rate 4.
 
 ## 9. Testing the DCF against what happened later
 
@@ -2242,7 +2246,7 @@ trust:
   peers in the same industry) depend only on the data and the code. Anyone
   who runs the command on the same commit gets the same number, and the
   automated tests on GitHub recompute most of them on every change.
-- **Timings** (3.6 ms for a screener refresh, 16.4 ms for a DCF slider
+- **Timings** (3.6 ms for a screener refresh, 16.7 ms for a DCF slider
   move) depend on the computer. On a slower laptop they will be larger.
   Re-running on the same machine moved them by a few percent: the screener
   refresh was 3.9 ms in an earlier run, then 3.5 ms, 3.6 ms and 3.6 ms.

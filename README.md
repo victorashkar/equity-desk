@@ -289,7 +289,7 @@ flowchart LR
 
 ## Results
 
-Every number here was produced on 24 December 2026 on commit `98ae435`
+Every number here was produced on 24 December 2026 on commit `907c74a`
 with no uncommitted code or data, on an Apple M3 Ultra (28 cores, 96 GB)
 under macOS 26.5.1, Python 3.11.16. Each results file repeats this under
 `"run"`. Counts and scores are the same on any machine (CI recomputes
@@ -314,9 +314,9 @@ them); timings are from this machine only.
 | dbt schema tests | 126 of 127 pass; 1 warn-only list of 1 net margin above 100% (CME 2017) for review |
 | Daily prices: every stored row and split event against the raw Yahoo file | 127,892 of 127,892 rows, 28 of 28 splits; 6 one-day moves above 40% flagged (AppLovin once, Carvana five times), no gaps |
 | Yahoo download: 95 new series at most 2 requests per second, 7 from the cache | 95 requests in 47.3 s, at most 2 in any one second |
-| Warehouse build from the extract | median 3,168 ms (2,649 ms with quarters from 2024) |
+| Warehouse build from the extract | median 3,188 ms (2,649 ms with quarters from 2024) |
 | Freshness | all five source tables 2 days old on 2026-12-24; nothing stale |
-| All queries behind one Company view | median 7.5 ms |
+| All queries behind one Company view | median 7.8 ms |
 | One screener refresh on all 100 companies | median 3.6 ms, p95 4.0 ms |
 
 The concepts most often missing are gross profit (73 companies), R&D (60) and cost of
@@ -334,7 +334,8 @@ growth with eight (`test_ttm_growth.py`) and Duke's TTM through the XBRL-file fa
 | Companies with a P/E, EV/EBIT and FCF yield in the screener (latest fiscal year) | 97, 52 and 75 of 100 (5, 4 and 5 with prices for five companies) |
 | Companies whose WACC beta is regressed on 60 monthly returns on SPY | 99 of 100 (5 before); median 1.00, 0.14 to 3.64, AMD and Carvana kept at the slider's 2.5 |
 | DCF with every default taken from the filings or stored prices | 50 of 100 companies (42 with prices for five) |
-| One DCF slider move (DCF, grid, peer multiples, 52-week range) | median 16.4 ms |
+| One DCF slider move (DCF, grid, scenarios, tornado, peer multiples, 52-week range) | median 16.7 ms (16.4 ms before the scenarios and tornado) |
+| Bear, base and bull scenarios (at least 5 filed growth rates and margins); tornado centred on the base DCF | 50 of the 50 companies with a full default DCF; 50 of 50; largest swing beta for 17, equity risk premium 15, operating margin 14, reinvestment rate 4 |
 | Backtest: default DCF on each past 10-K, only what was public that day, against the close two years later | 217 cases from 53 companies, median absolute gap 64.6%; DCF below the later price in 132 of 217 |
 | The same 217 cases before the WACC (beta 1, no debt, no working capital) | median absolute gap 55.9%; DCF below the later price in 161 of 217 |
 | Market-implied terminal growth inside the sensitivity grid (1.5% to 3.5%) | 37 of 217 cases (17%); the later price lies within the grid's 25 values in 97 |
@@ -347,8 +348,8 @@ Apple's defaults give $143.33 (WACC 10.24%) against a $342.01 close, Coca-Cola's
 | Measure | Result |
 |---|---|
 | Passage search on the committed extract (3,708 passages): right passage in the top 5, 22 hand-labelled queries | 19 of 22 (21 of 22 filtered to the company) |
-| Search latency, committed extract | median 0.94 ms, p95 1.12 ms |
-| Search latency, all 100 companies (97,203 passages) | median 20.3 ms, p95 24.8 ms |
+| Search latency, committed extract | median 0.89 ms, p95 1.06 ms |
+| Search latency, all 100 companies (97,203 passages) | median 20.8 ms, p95 25.6 ms |
 | 40 hand-written questions, no model: figures, refusals, not found | 12 of 12, 10 of 10, 8 of 8 |
 | 40 hand-written questions: passage questions answered from the labelled section | 5 of 10 |
 
