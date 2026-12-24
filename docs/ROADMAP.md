@@ -310,6 +310,21 @@ step adds trading, broker connections or investment advice.
   book, against $308.99) and checked against the SEC file, and the
   benchmark counts 20 of the 24 finance filers with a value (the other four
   have no single cover-page share count).
+- After 1.0.0 (issue #91): one bridge from enterprise value to equity value
+  (`bridge.py`) in the DCF, the football field and the `valuation_snapshot`
+  mart: equity = EV - debt - preferred stock - minority interests
+  (redeemable too) + cash and short-term investments. Operating lease
+  liabilities are listed but deducted only in a lease-adjusted EV/EBITDA,
+  (EV + lease liability) / (EBITDA + operating lease cost), when a company
+  tags both, because operating income is already after the lease cost under
+  ASC 842. Six non-core concepts, one derived (current plus noncurrent
+  lease liability); the DCF card lists each line with its tag and accession
+  or "not available", and an optional mid-year switch discounts year t at
+  t - 0.5. tests/test_bridge.py checks a toy company line by line and the
+  (1 + r)^0.5 factor against closed forms, and Walmart's and Coca-Cola's
+  bridges against their FY2026 and FY2025 10-K balance sheets; the
+  evaluation suite traces every bridge input to the raw SEC rows and the
+  benchmark counts 8 of 50 default DCF values moving by more than 5%.
 
 ## Planned, in order
 

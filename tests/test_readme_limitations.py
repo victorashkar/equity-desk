@@ -142,7 +142,8 @@ def test_wacc_limitation(wh):
                for c in bt["case_list"])
     assert (f"now it makes it better overall ({bt['median_abs_gap']:.1%} against "
             f"{bt['median_abs_gap_previous']:.1%} before it)") in LIMITS
-    assert (f"the {reg['cases']} cases with a regressed beta are about level "
+    assert reg["median_abs_gap"] < reg["median_abs_gap_previous"]
+    assert (f"the {reg['cases']} cases with a regressed beta are slightly better "
             f"({reg['median_abs_gap']:.1%} against {reg['median_abs_gap_previous']:.1%})") in LIMITS
     # With five years of prices (results of commit 907c74a): 217 cases, all beta 1,
     # 64.6% with the WACC against 55.9% before it.

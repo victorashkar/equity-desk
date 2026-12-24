@@ -45,6 +45,13 @@ def test_benchmark_numbers_in_the_readme_match_results_benchmark_json():
     bt = b["valuation_backtest"]
     assert f"median absolute gap {bt['median_abs_gap']:.1%}" in RESULTS
     assert f"{bt['inside_grid']} of {bt['cases']} cases" in RESULTS
+    br = b["bridge"]
+    d, m = br["dcf"], br["multiples"]
+    assert (f"DCF {d['changed']} of {d['compared']} ({', '.join(d['tickers'])}); peer-median value "
+            f"per share on EV/Revenue {m['ev_revenue']['changed']} of {m['ev_revenue']['compared']}, "
+            f"EV/EBIT {m['ev_ebit']['changed']} of {m['ev_ebit']['compared']}, EV/EBITDA "
+            f"{m['ev_ebitda']['changed']} of {m['ev_ebitda']['compared']}; mid-year discounting adds "
+            f"a median {br['mid_year_uplift_median']:.2%} to the DCF") in RESULTS
     p = b["peers"]
     assert f"{p['same_sic2']} of {p['peer_slots']} ({p['same_sic2_share']:.1%})" in RESULTS
     lat = b["library"]["committed_extract"]["latency"]
