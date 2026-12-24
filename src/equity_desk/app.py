@@ -2,11 +2,11 @@
 tab are built in views/ (one module per tab, see views/__init__.py):
 
 - Screener: range filters over the latest fiscal year of every company.
-- Company: statements, ratios, valuation snapshot, chart with indicators, the
-  nearest peers by financial profile with the reason for each, and a DCF with
-  assumption sliders, sensitivity grid, a football field of value per share by
-  method (DCF, peer multiples, 52-week range) and a 3D value surface with
-  the price drawn as a plane (surface.py).
+- Company: statements, ratios, valuation snapshot, chart with indicators,
+  trends and a revenue to free cash flow bridge (trends.py), nearest peers
+  with the reason for each, and a DCF with sliders, sensitivity grid, a
+  football field of value per share by method (DCF, peer multiples, 52-week
+  range) and a 3D value surface with the price as a plane (surface.py).
 - Revisions: the largest changes between a figure's first and latest 10-K
   across all companies, stock-split effects apart from other revisions; in
   the Company view each revised figure has a marker that opens its history.
@@ -53,6 +53,7 @@ from .views.learn import EXPLAIN_HINT, explain_result, learn_content, learn_cont
 from .views.library import library_controls, library_filing_list, library_results
 from .views.revisions import revision_detail, revisions_result, revisions_summary, revisions_view
 from .views.screener import screener_result, screener_view
+from .views.trends import TREND_FIGURES, trends_panel
 from .views.watchlist import watchlist_action, watchlist_controls, watchlist_table
 
 NOTICE = ("Research and education only. Not investment advice. Figures come from SEC filings "
@@ -350,6 +351,14 @@ def _company_callbacks(app: Dash, db, companies: list[dict], cov: queries.Covera
         if not isinstance(trig, dict) or not any(t["value"] for t in ctx.triggered):
             raise PreventUpdate
         return explain_result(learn.explain(db.cursor(), assistant, trig["kind"], trig["key"], ticker))
+
+    @app.callback(*[Output(i, "figure") for i in TREND_FIGURES], Output("trends-note", "children"),
+                  Output("bridge-period", "options"), Output("bridge-period", "value"),
+                  Output("bridge", "figure"), Output("bridge-check", "children"), Input("ticker", "value"),
+                  Input("theme-light", "value"), Input("bridge-period", "value"))
+    def _trends(ticker, light, period):
+        return trends_panel(db.cursor(), ticker, period, theme_name(light) == "dark",
+                            ctx.triggered_id == "ticker")
 
     @app.callback(Output("chart", "figure"), Input("symbol", "value"),
                   Input("indicators", "value"), Input("theme-light", "value"), Input("ticker", "value"))

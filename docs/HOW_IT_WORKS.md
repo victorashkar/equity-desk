@@ -512,6 +512,77 @@ quarters span about two years (700 to 760 days), that nothing is filled in
 when they do not join, and that each growth equals the formula above. The
 screener's TTM period shows revenue, operating income and net income growth.
 
+### Trends and the bridge: how to read them
+
+The tables give one number per cell. The Trends card in the Company view
+draws the same stored numbers so a trend or a leak shows at a glance.
+
+**The small multiples.** Three bar charts, side by side on a wide screen and
+one above the other on a phone: revenue, operating income and free cash flow
+(operating cash flow minus capital expenditure) for every fiscal year stored.
+Each chart has its own scale, because operating income is a fraction of
+revenue and would be a flat line on revenue's scale; compare the shapes, not
+the bar heights across charts. When the trailing twelve months end after the
+latest fiscal year, they are a last, hatched bar after a dotted rule: it is a
+different kind of period (four quarters added up), not another fiscal year.
+For Apple the latest quarter ends on the last day of fiscal 2026, so the TTM
+equals that year and is not drawn twice.
+
+**The margins.** Gross, operating and net margin as three lines on one
+percent axis: the gap between the gross and the operating line is what
+running the business costs per dollar of sales; the gap between operating
+and net is interest, other items and tax. Coca-Cola's net margin drops to
+3.4% in 2017 while the operating line hardly moves, so the dip came from
+below operating income; the 2017 bridge shows where: income tax of $5,607m
+on pretax income of $6,890m.
+
+**The bridge (waterfall).** One year at a time, read top to bottom. A blue bar
+from zero is a figure as stored: revenue, gross profit, operating income,
+pretax income, net income, operating cash flow and free cash flow. Between
+two blue bars, floating bars show what moves you from one to the next: red
+takes money away, green adds it, and each starts where the previous one
+ended. The steps are the lines the company tags (cost of revenue, R&D, SG&A,
+income tax, capital expenditure), plus one hatched step for whatever those
+lines do not explain, worked out as the difference so the bars always land
+exactly on the next stored figure. Its hover gives the subtraction.
+
+**Worked example, Coca-Cola FY2025** ($m, 10-K 0001628280-26-010047):
+
+| Bar | Figure | Where it comes from |
+|---|---|---|
+| Revenue | 47,941 | `Revenues`, as filed |
+| Cost of revenue | -18,397 | `CostOfGoodsAndServicesSold` |
+| Gross profit | 29,544 | `GrossProfit` |
+| R&D | not available | Coca-Cola has no R&D line: a gap, not a zero |
+| SG&A | -14,521 | `SellingGeneralAndAdministrativeExpense` |
+| Other items to operating income (hatched) | -1,261 | 13,762 - 29,544 + 14,521; the 10-K prints "other operating charges" of 1,261 |
+| Operating income | 13,762 | `OperatingIncomeLoss` |
+| Non-operating items (hatched) | +2,236 | 15,998 - 13,762: interest income, equity income and other income less interest expense |
+| Pretax income | 15,998 | as filed |
+| Income tax | -2,861 | `IncomeTaxExpenseBenefit` |
+| Noncontrolling interests and other (hatched) | -30 | 13,107 - 15,998 + 2,861; the 10-K prints 30 for noncontrolling interests |
+| Net income | 13,107 | `NetIncomeLoss` (attributable to shareowners) |
+| Non-cash items and working capital (hatched) | -5,699 | 7,408 - 13,107 |
+| Operating cash flow | 7,408 | as filed |
+| Capital expenditure | -2,112 | `PaymentsToAcquirePropertyPlantAndEquipment` |
+| Free cash flow | 5,296 | 7,408 - 2,112, derived |
+
+Revenue 47,941 plus all the steps (-42,645) is 5,296, the free cash flow,
+and the line under the chart says so. Two things stand out that the table of
+figures hides: of every dollar of sales 11 cents reach free cash flow, and
+operating cash flow (7,408) is well below net income (13,107), as in 2024,
+while in every stored year from 2016 to 2023 it was above.
+
+If a total is missing (J&J tags no operating income), its row says "not
+available" and the hatched step runs from the last figure that exists to the
+next one, named "Other items, gross profit to pretax income" so it is clear
+what it spans. Hover any bar or point for its XBRL tag, the accession number
+of the filing and whether it is derived; a TTM figure lists its four
+quarters. `tests/test_trends.py` checks every bar and point against the marts
+for Apple and Coca-Cola, finds each hand-typed figure in the filing text, and
+checks for every company and year that the steps add up to the last bar
+within $1.
+
 ## 4. Market multiples
 
 These use today's price as well as the filings (section 8 applies the same

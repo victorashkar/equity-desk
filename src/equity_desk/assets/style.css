@@ -172,3 +172,10 @@ body, .ed-navbar, .card, .card-header, .nav-tabs .nav-link, .fin-table td, .fin-
 /* The TTM column of the Company view's statement and ratio tables: set off
    from the fiscal years by a rule, since it covers a different window. */
 .fin-table .ttm-col { border-left: 1px solid var(--ed-border); }
+
+/* Trends card: the title above a chart whose legend sits at its top. */
+.trend-title {
+  font-size: var(--ed-text-md);
+  color: var(--ed-text);
+  padding: var(--ed-space-1) var(--ed-space-2) 0;
+}

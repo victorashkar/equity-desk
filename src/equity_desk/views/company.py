@@ -1,5 +1,5 @@
-"""Company view: statements, ratios, valuation snapshot, nearest peers and the
-price chart with indicators."""
+"""Company view: statements, ratios, valuation snapshot, trends and the revenue
+to free cash flow bridge, nearest peers and the price chart with indicators."""
 
 from __future__ import annotations
 
@@ -17,6 +17,7 @@ from .common import FIN_TABLE, company_options, definition_list, none_figure
 from .dcf import dcf_card
 from .learn import EXPLAIN_HINT, explain_result
 from .revisions import revision_detail, revision_marker
+from .trends import trends_card
 
 
 YEAR_CHOICES = (3, 5, 10)
@@ -261,7 +262,8 @@ def price_figure(rows: list[tuple], symbol: str, dark: bool = True,
 
 def company_view(companies: list[dict], symbol_options: list[dict]) -> html.Div:
     """The Company tab: statements and ratios on the left, the price chart and
-    valuation snapshot on the right, then the nearest peers and the DCF card."""
+    valuation snapshot on the right, then the trends and bridge, the nearest
+    peers and the DCF card."""
     return html.Div(id="company-view", className="ed-view", children=[
         dbc.Row([
             dbc.Col(dcc.Dropdown(id="ticker", clearable=False, value=companies[0]["ticker"],
@@ -301,6 +303,7 @@ def company_view(companies: list[dict], symbol_options: list[dict]) -> html.Div:
                 ], className="mt-2"),
             ], lg=7),
         ]),
+        trends_card(),
         html.Div(id="peers", className="mt-3"),
         dcf_card(),
     ])

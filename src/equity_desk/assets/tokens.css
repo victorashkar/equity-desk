@@ -63,6 +63,9 @@
   --ed-chart-plane: #9e9e9e;     /* DCF price plane */
   --ed-chart-implied: #eb6834;   /* where the DCF value equals the price */
   --ed-chart-marker: #eb6834;    /* current sliders on the DCF surface */
+  --ed-chart-gross: #338ced;     /* Trends: gross, operating and net margin lines */
+  --ed-chart-operating: #e76624;
+  --ed-chart-net: #00a888;
   --ed-scale-low: #cce3fd;       /* DCF surface, low to high value */
   --ed-scale-mid: #338ced;
   --ed-scale-high: #0e3d7e;
@@ -92,6 +95,9 @@
   --ed-chart-plane: #9e9e9e;
   --ed-chart-implied: #eb6834;
   --ed-chart-marker: #1f2328;
+  --ed-chart-gross: #0b5cba;
+  --ed-chart-operating: #e0640f;
+  --ed-chart-net: #00866b;
   --ed-scale-low: #cce3fd;
   --ed-scale-mid: #338ced;
   --ed-scale-high: #0e3d7e;
