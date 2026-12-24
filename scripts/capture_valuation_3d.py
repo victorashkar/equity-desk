@@ -1,9 +1,9 @@
 """Drive the running app in headless Chrome and save the DCF card's 3D view.
 
 Opens Apple in the Company view, moves the equity risk premium slider from
-5% to 2% with the keyboard (12 steps of 0.25 point), and saves the discount
-rate by terminal growth surface and then the revenue growth by margin surface
-under docs/, printing the note under each.
+5% to 2% with the keyboard (12 steps of 0.25 point), and saves the WACC by
+terminal growth surface and then the revenue growth by margin surface under
+docs/, printing the note under each.
 
     pip install -e ".[shots]"
     python scripts/capture_valuation_3d.py          # needs Google Chrome
@@ -71,12 +71,13 @@ def main() -> int:
         for _ in range(12):
             page.key("ArrowLeft", 37)
             time.sleep(0.15)
-        page.wait(f"{NOTE}.includes('7.02%')", "the surface at a 7.02% discount rate", 30)
+        # Apple's WACC at a 2% premium: 98.41% x (5.02% + 1.06 x 2%) + 1.59% x 5.41% = 7.11%.
+        page.wait(f"{NOTE}.includes('7.11%')", "the surface at a 7.11% WACC", 30)
         time.sleep(2)
         for view, path in SHOTS.items():
             page.js(f"[...document.querySelectorAll('#dcf-surface-view input')]"
                     f".find(i => i.value === {json.dumps(view)}).click()")
-            label = {"rate_growth": "discount rate", "growth_margin": "revenue growth"}[view]
+            label = {"rate_growth": "WACC", "growth_margin": "revenue growth"}[view]
             page.wait(f"{NOTE}.includes('current {label}')", f"the {view} view", 30)
             time.sleep(2)
             page.js("document.getElementById('dcf-surface').scrollIntoView()")

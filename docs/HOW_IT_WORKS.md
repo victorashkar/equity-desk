@@ -372,7 +372,7 @@ later is worth less than money now, because money now could sit in a
 Treasury bond and earn interest. So each future year's cash is shrunk
 ("discounted") by the return an investor could demand instead.
 
-The DCF card sits at the bottom of the Company view. On the left are six
+The DCF card sits at the bottom of the Company view. On the left are ten
 sliders, one per assumption; hover a name for its meaning, and the grey line
 under each slider says how the company's default was worked out. Every move of
 a slider recomputes the whole card at once.
@@ -384,38 +384,97 @@ fiscal year's revenue:
 |---|---|
 | Revenue | last year's revenue x (1 + revenue growth) |
 | After-tax operating profit (NOPAT) | revenue x operating margin x (1 - tax rate) |
-| Reinvestment | NOPAT x reinvestment rate |
-| Free cash flow (FCF) | NOPAT - reinvestment |
+| Capex beyond depreciation | NOPAT x reinvestment rate |
+| Increase in working capital | working capital share x (revenue - last year's revenue) |
+| Free cash flow (FCF) | NOPAT - capex beyond depreciation - increase in working capital |
 
 "Free" cash flow is what is left for the people who financed the company,
 lenders and shareholders, after the business has paid its costs and taxes and
 put money back into itself to grow.
 
-**Step 2: the discount rate.** Discount rate = the 10-year US Treasury yield
-on the latest stored day (from the Treasury's daily yield curve file) + an
-equity risk premium. The Treasury yield is what a safe investment pays; the
-premium is the extra return investors want for owning risky shares. It cannot
-be read from any filing, so the default is a round 5% and you can move it.
-This is the return investors want from a company of average risk, and it is
-used to discount the cash flow of the whole firm. A full model would blend in
-the cheaper cost of the company's debt and adjust for how risky the company
-is compared with the market (its "beta"); this one keeps it simple and says
-so.
+A business puts money back in two ways. One is equipment and buildings:
+capital spending beyond what depreciation already charges. The other is
+**working capital**: a shop that sells more must hold more stock and wait
+for more customers to pay, while its suppliers wait longer to be paid by it.
+Non-cash working capital is
 
-**Step 3: present values.** Each year's FCF is divided by (1 + discount
-rate) to the power of the year: year 1 once, year 5 five times. Cash is
-assumed to arrive at the end of each year.
+    (current assets - cash) - (current liabilities - short-term debt)
+
+Cash and borrowing are left out because they are how the business is
+financed, which step 5 counts. The card assumes working capital stays the
+same share of revenue as over the last three years, so each extra dollar of
+sales ties up that share of a dollar. The share can be negative: Apple's
+suppliers and customers finance more than its stock and receivables tie up
+(-6.70% of revenue over FY2024-FY2026), so for Apple growth releases cash
+instead.
+
+**Step 2: the discount rate, a weighted average cost of capital (WACC).**
+Free cash flow is paid to two groups who want different returns, so the
+discount rate is the average of what each wants, weighted by how much
+money each has put in:
+
+    WACC = equity weight x cost of equity + debt weight x cost of debt x (1 - tax rate)
+
+Think of a house bought with 80% savings and a 20% mortgage. If your savings
+could earn 8% elsewhere and the mortgage costs 5%, the money in the house
+costs you 0.8 x 8% + 0.2 x 5% = 7.4% a year; the house has to earn that to
+be worth it. A company is the same, with three twists:
+
+- **Cost of equity** = 10-year Treasury yield + beta x equity risk premium.
+  The Treasury yield (from the Treasury's daily yield curve file) is what a
+  safe investment pays. The equity risk premium is the extra return
+  investors want for holding the whole stock market; it cannot be read from
+  any filing, so the default is a round 5% and you can move it. **Beta**
+  scales that premium to the company: it is how much the share price has
+  moved with the market. The app takes the last close of each month,
+  computes 60 monthly returns of the stock and of SPY (a fund that holds the
+  S&P 500), and divides their covariance by the variance of SPY's returns:
+  the slope of the line through the points, what a spreadsheet's SLOPE gives.
+  Apple's beta is 1.06 (it moves with the market), Coca-Cola's 0.24 (it
+  barely does), so investors ask Coca-Cola's shareholders for less. Only the
+  five companies with stored prices have the closes; for the other 95 the
+  default is 1, average market risk, and the line under the slider says so.
+- **Cost of debt** = interest expense / average total debt over the last two
+  balance sheets: the interest rate the company actually paid. When a
+  company does not tag its interest expense (Apple, since FY2026), the
+  default is the Treasury yield + 1.5 points, a stated round spread, not a
+  figure from the filings. Interest is paid before tax, so each dollar of it
+  saves tax: the WACC uses the cost of debt x (1 - tax rate).
+- **Weights**: debt / (debt + equity), with debt from the latest balance
+  sheet and equity at its market value, the close times the shares
+  outstanding, because that is what the shareholders' stake is worth today.
+  Without a stored price the app uses book equity and says so. Book equity
+  can be far below market value (buybacks reduce it), and when it is
+  negative there is no default debt weight at all: the slider starts empty.
+
+For Apple: cost of equity 5.02% + 1.06 x 5% = 10.32%; cost of debt 6.52% x
+(1 - 16.99%) = 5.41%; debt weight $80,111m / ($80,111m + $4,970,152m) =
+1.59%; WACC = 98.41% x 10.32% + 1.59% x 5.41% = 10.24%. Apple has so little
+debt next to its market value that its WACC is almost its cost of equity.
+Coca-Cola's is 5.88% (docs/WORKED_EXAMPLE.md step 5).
+
+Before the WACC the app discounted every company at Treasury + 5% (10.02%
+here), the cost of equity of a company of average risk with no debt. That
+missed both what makes one company riskier than another and the cheaper,
+tax-deductible debt.
+
+**Step 3: present values.** Each year's FCF is divided by (1 + WACC) to the
+power of the year: year 1 once, year 5 five times. Cash is assumed to arrive
+at the end of each year.
 
 **Step 4: the terminal value.** The company does not stop after five years.
-From year 6 on, FCF is assumed to grow at the terminal growth rate forever.
-The value of a cash flow growing for ever at a steady rate is
+From year 6 on, revenue and free cash flow are assumed to grow at the
+terminal growth rate forever. The value of a cash flow growing for ever at a
+steady rate is
 
-    terminal value = FCF in year 6 / (discount rate - terminal growth)
+    terminal value = FCF in year 6 / (WACC - terminal growth)
 
-where FCF in year 6 = FCF in year 5 x (1 + terminal growth). This is only
-defined when the discount rate is above the terminal growth rate; otherwise
-the card says it is not computed. The terminal value is worth something at
-the end of year 5, so it is discounted five years like the year-5 cash flow.
+where FCF in year 6 = NOPAT in year 5 x (1 + terminal growth) x (1 -
+reinvestment rate) - working capital share x revenue in year 5 x terminal
+growth: working capital grows with revenue at the terminal rate too. This is
+only defined when the WACC is above the terminal growth rate; otherwise the
+card says it is not computed. The terminal value is worth something at the
+end of year 5, so it is discounted five years like the year-5 cash flow.
 It usually makes up most of the value, and the card shows that share.
 
 **Step 5: from the business to one share.**
@@ -435,18 +494,23 @@ cover page of the latest 10-K or 10-Q, as in the valuation snapshot.
 | Operating margin | Total operating income / total revenue over the last three fiscal years |
 | Tax rate | Income tax / income before tax in the latest year; the 21% US federal rate if the company made a pre-tax loss |
 | Reinvestment rate | (Capital expenditure - depreciation) / NOPAT over the last three years. If depreciation is not tagged: 1 - free cash flow / NOPAT, the share of profit that did not come out as cash |
+| Working capital share | Total non-cash working capital / total revenue over the last three years; 0% when the reinvestment rate uses 1 - free cash flow / NOPAT, which already holds working capital |
+| Beta | Slope of 60 monthly returns of the stock on SPY from the stored closes; 1 when they are not stored |
 | Equity risk premium | 5% (a common round assumption, not from the filings) |
+| Cost of debt | Interest expense / average total debt of the last two balance sheets; Treasury + 1.5 points when interest expense is not tagged |
+| Debt weight | Debt / (debt + close x shares); debt / (debt + book equity) when no price is stored |
 | Terminal growth | 2.5%, about the long-run nominal growth of the economy |
 
-Three years are used for margin and reinvestment so that one unusual year does
-not set the whole valuation. A default outside a slider's range is set to the
-nearest end, and the line under the slider says so. If the filings lack a line
-a default needs, there is no default: Johnson & Johnson reports no operating
-income, so its operating margin slider starts empty and the card asks you to
-set one. Nothing is guessed for you. The same holds for the starting figures:
-if the latest balance sheet has no debt or cash line, or there is no cover-page
-share count, the DCF is "not available" and the card says which figure is
-missing.
+Three years are used for margin, reinvestment and working capital so that
+one unusual year does not set the whole valuation. A default outside a
+slider's range is set to the nearest end, and the line under the slider says
+so. If the filings lack a line a default needs, there is no default: Johnson
+& Johnson reports no operating income, so its operating margin slider starts
+empty and the card asks you to set one, and banks report no current assets,
+so their working capital slider starts empty. Nothing is guessed for you.
+The same holds for the starting figures: if the latest balance sheet has no
+debt or cash line, or there is no cover-page share count, the DCF is "not
+available" and the card says which figure is missing.
 
 **Worked example, Apple** (FY2026 base year, USD millions, defaults):
 
@@ -457,40 +521,47 @@ missing.
 - Reinvestment 0%: over the three years Apple's depreciation was $5,363m
   more than its capital spending, a rate of -1.6%, which the slider shows as
   its minimum, 0%.
-- Discount rate 5.02% (10-year Treasury on 21 December 2026) + 5% = 10.02%;
-  terminal growth 2.5%.
+- Working capital share -6.70% = -$86,208m / $1,286,030m over FY2024-FY2026.
+- WACC 10.24% (step 2); terminal growth 2.5%.
 
 | | Year 1 | Year 2 | Year 3 | Year 4 | Year 5 |
 |---|---|---|---|---|---|
 | Revenue | 515,711 | 555,427 | 598,202 | 644,272 | 693,889 |
-| NOPAT = FCF | 137,913 | 148,534 | 159,973 | 172,293 | 185,562 |
-| Discount factor | 0.9089 | 0.8261 | 0.7509 | 0.6825 | 0.6204 |
-| Present value | 125,353 | 122,711 | 120,125 | 117,593 | 115,115 |
+| NOPAT | 137,913 | 148,534 | 159,973 | 172,293 | 185,562 |
+| Increase in working capital | -2,472 | -2,662 | -2,867 | -3,088 | -3,326 |
+| Free cash flow | 140,385 | 151,197 | 162,841 | 175,382 | 188,888 |
+| Discount factor | 0.9071 | 0.8229 | 0.7464 | 0.6771 | 0.6142 |
+| Present value | 127,345 | 124,413 | 121,548 | 118,750 | 116,015 |
 
-Present value of years 1-5: $600,897m. Terminal value: 185,562 x 1.025 /
-(10.02% - 2.5%) = $2,529,274m, worth $1,569,053m today (72% of the total).
-Enterprise value $2,169,950m, minus debt $80,111m plus cash $36,305m gives
-equity of $2,126,144m, or **$146.31** for each of the 14,532m shares. Apple
-closed at $342.01 that day.
+Free cash flow is above NOPAT because growth releases working capital.
+Present value of years 1-5: $608,072m. Year 6 cash flow: 185,562 x 1.025 +
+6.70% x 693,889 x 2.5% = $191,364m; terminal value 191,364 / (10.24% - 2.5%)
+= $2,472,508m, worth $1,518,616m today (71% of the total). Enterprise value
+$2,126,688m, minus debt $80,111m plus cash $36,305m gives equity of
+$2,082,882m, or **$143.33** for each of the 14,532m shares. Apple closed at
+$342.01 that day.
 
 How to read the gap: the market price implies much more optimistic
 assumptions than these defaults. With the equity risk premium at 3% instead
-of 5% (a discount rate of 8.02%) the value rises to $201.88, and at 2% to
-$248.15. Apple's 7.7% growth with no reinvestment is itself generous: growth
+of 5% (a WACC of 8.15%) the value rises to $198.65, and at 2% (7.11%) to
+$245.11. Apple's 7.7% growth with no reinvestment is itself generous: growth
 usually has to be paid for. Where the reinvestment rate is above zero the
 card shows the "implied return on new investment" (growth / reinvestment
 rate); if that number is far above what the company earns on its capital
 today (its ROIC), the assumptions do not fit together.
 
-Across the 100 companies, the filings give every default for 50; for the
-others the most common gaps are no reinvestment rate (33, mostly no
-operating income or tax line), no operating income (25: banks, insurers and
-some drug and industrial companies), no short-term debt line (18) and no
-cover-page share count (15; Alphabet, for example, reports its share classes
-separately). For the four priced companies with a full default DCF it comes
-out 44% to 85% below the 21 December 2026 close (Apple $146.31 vs $342.01,
-Microsoft $257.34 vs $458.76, Coca-Cola $21.34 vs $92.78, Walmart $18.09 vs
-$121.66). The defaults are a mechanical starting point, not a fair value.
+Across the 100 companies, the filings and prices give every default for 42
+(50 before the WACC and working capital were added); for the others the
+most common gaps are no debt weight and no reinvestment rate (33 each: no
+debt line, or negative book equity and no price; no operating income or
+tax line), no working capital share and no operating margin (25 each:
+banks, insurers and some drug and industrial companies), no short-term debt
+line (18), no cost of debt (17) and no cover-page share count (15;
+Alphabet, for example, reports its share classes separately). For the four
+priced companies with a full default DCF it comes out 37% to 74% below the
+21 December 2026 close (Apple $143.33 vs $342.01, Microsoft $248.20 vs
+$458.76, Coca-Cola $58.00 vs $92.78, Walmart $32.12 vs $121.66). The
+defaults are a mechanical starting point, not a fair value.
 
 **Banks and insurers.** For a bank, borrowing and lending is the business
 itself, so "debt" is not financing and capital spending says little about
@@ -498,13 +569,15 @@ reinvestment. The card shows a warning for any company in SIC groups 60 to 67
 (finance, insurance and real estate).
 
 **The sensitivity grid.** The two inputs that move a DCF most are the
-discount rate and the terminal growth rate. The grid shows the value per
-share for the discount rate 1 and 0.5 points below and above the base case
-(rows) and terminal growth 1 and 0.5 points below and above (columns). The
-bold centre cell is the base case itself, so it always equals the value
-above. For Apple's defaults the grid runs from $117.97 (11.02% and 1.5%) to
-$194.93 (9.02% and 3.5%). A cell where the discount rate is not above
-terminal growth reads "rate <= growth".
+WACC and the terminal growth rate. The grid shows the value per share for
+the WACC 1 and 0.5 points below and above the base case (rows) and terminal
+growth 1 and 0.5 points below and above (columns). The bold centre cell is
+the base case itself, so it always equals the value above. For Apple's
+defaults the grid runs from $116.14 (11.24% and 1.5%) to $189.24 (9.24% and
+3.5%). A cell where the WACC is not above terminal growth reads "rate <=
+growth". Moving the WACC in the grid moves the discount rate as a whole;
+to see where a change comes from, move beta, the premium, the cost of debt
+or the debt weight with their sliders instead.
 
 **The 3D view: what the price needs.** The grid answers "what is the share
 worth if I change these two assumptions?". The 3D view under it turns the
@@ -513,13 +586,13 @@ costs?". It draws the value per share as a surface over two assumptions at a
 time, with the other four held where the sliders are, and the latest close as
 a flat grey plane at that height:
 
-- **Discount rate by terminal growth.** The same calculation as the grid on a
-  finer mesh: every quarter point from 2 points below to 2 points above the
-  slider discount rate (17 rates) and from 1.5 points below to 1.5 points
-  above the slider terminal growth (13 growths). The grid's 25 cells are
-  points of this mesh, and a test checks that the surface has exactly the
-  grid's value at each of them, for the toy company and for all 50 companies
-  with a full default DCF.
+- **WACC by terminal growth.** The same calculation as the grid on a finer
+  mesh: every quarter point from 2 points below to 2 points above the WACC
+  the sliders give (17 rates) and from 1.5 points below to 1.5 points above
+  the slider terminal growth (13 growths). The grid's 25 cells are points of
+  this mesh, and a test checks that the surface has exactly the grid's value
+  at each of them, for the toy company and for all 42 companies with a full
+  default DCF.
 - **Revenue growth by operating margin.** Every whole point from 10 below to
   10 above the slider growth and margin (21 by 21), kept inside the slider
   ranges. Each point is the full DCF at that growth and margin, and a test
@@ -535,20 +608,23 @@ slider and the whole view is recomputed around it.
 The line is not found by searching the mesh. Both crossings have a short
 formula:
 
-- For a given discount rate only the terminal value depends on terminal
-  growth. The price fixes the firm's value (price x shares + debt - cash),
-  the first five years are worth what they are worth, so the terminal value
-  needed today is the difference, and the growth that gives it is
-  g = (needed terminal value today x r - year-5 cash flow today) /
-  (needed terminal value today + year-5 cash flow today). This is the same
-  formula as the backtest's market-implied growth in section 9.
+- For a given WACC only the terminal value depends on terminal growth. The
+  price fixes the firm's value (price x shares + debt - cash), the first
+  five years are worth what they are worth, so the terminal value needed is
+  the difference, and one line of algebra gives the growth that produces it.
+  Without working capital it is g = (needed terminal value today x r -
+  year-5 cash flow today) / (needed terminal value today + year-5 cash flow
+  today); with it the year-6 cash flow has a part that does not grow with
+  (1 + g), and the formula gains one term (backtest.py writes it out). This
+  is the same formula as the backtest's market-implied growth in section 9.
 - Every year's free cash flow is revenue x margin x (1 - tax) x (1 -
-  reinvestment), so for a given growth the firm's value is simply the margin
-  times the value it would have at a 100% margin. The margin the price needs
-  is the firm value the price implies divided by that 100%-margin value.
+  reinvestment) less the working capital, which does not depend on the
+  margin. So the firm's value is a straight line in the margin: its value
+  at a 0% margin plus the margin times the difference between its values at
+  100% and at 0%. The margin the price needs is read off that line.
 
-Checked by hand on the toy company (10% growth, 20% margin, 10% discount
-rate, 2% terminal growth, $139.75 a share): at a price of $200 the firm must
+Checked by hand on the toy company (10% growth, 20% margin, no working
+capital, 10% discount rate, 2% terminal growth, $139.75 a share): at a price of $200 the firm must
 be worth 2,000 + 300 - 100 = 2,200; years 1-5 are worth 450, so the
 terminal value must be worth 1,750 today, and with the year-5 cash flow worth
 90 today, g = (1,750 x 0.10 - 90) / (1,750 + 90) = 85 / 1,840 = 4.62%. At 20%
@@ -556,45 +632,50 @@ margin the firm is worth 1,597.5, so at 100% it would be worth 7,987.5, and
 the margin the $200 price needs is 2,200 / 7,987.5 = 27.54%. The tests check
 both numbers and that the DCF at them gives exactly $200.
 
-**Apple on the defaults** (close $342.01 on 21 December 2026, DCF $146.31).
-The discount rate surface runs from $102.55 to $265.27 a share, so the whole
-surface lies under the price plane: none of its 221 points reaches the price.
-At the 10.02% discount rate the price would need terminal growth of 7.22%, far
-above long-run growth of the economy. The growth and margin surface (growth
--2.3% to 17.7%, margin 22.2% to 42.2%) also stays under the plane, and at
-7.7% growth the price would need an operating margin of 74.4%, against the
-32.2% Apple earned over FY2024-FY2026. By hand: the price needs a firm worth
-$342.01 x 14,532m shares + $80,111m debt - $36,305m cash = $5,013,895m; at
-a 32.22% margin the DCF firm is worth $2,169,950m, so the margin must be
-32.22% x 5,013,895 / 2,169,950 = 74.4%.
+**Apple on the defaults** (close $342.01 on 21 December 2026, DCF $143.33).
+The WACC surface runs from $101.25 to $254.03 a share, so the whole surface
+lies under the price plane: none of its 221 points reaches the price. At the
+10.24% WACC the price would need terminal growth of 7.41%, far above
+long-run growth of the economy. The growth and margin surface (growth -2.3%
+to 17.7%, margin 22.2% to 42.2%) also stays under the plane, and at 7.7%
+growth the price would need an operating margin of 76.4%, against the 32.2%
+Apple earned over FY2024-FY2026. By hand: the price needs a firm worth
+$342.01 x 14,532m shares + $80,111m debt - $36,305m cash = $5,013,958m. At
+a 0% margin the firm is still worth $19,935m (the cash its suppliers finance
+as revenue grows) and at 100% $6,559,055m, so the margin must be (5,013,958
+- 19,935) / (6,559,055 - 19,935) = 76.4%.
 
-Move the equity risk premium to 2% (a 7.02% discount rate) and the picture
-changes: the surface runs from $143.89 to $1,063.67, 50 of its 221 points
-(22.6%) are worth at least the price, and at 7.02% the price needs terminal
-growth of 3.87%. On the growth and margin surface 73 of 441 points (16.6%)
-reach the price; at 7.7% growth it needs a 44.3% margin. The two pictures are
+Move the equity risk premium to 2% (a 7.11% WACC) and the picture changes:
+the surface runs from $143.19 to $985.32, 47 of its 221 points (21.3%) are
+worth at least the price, and at 7.11% the price needs terminal growth of
+3.94%. On the growth and margin surface 69 of 441 points (15.6%) reach the
+price; at 7.7% growth it needs a 44.9% margin. The two pictures are
 [docs/dcf-surface-rate-growth.png](dcf-surface-rate-growth.png) and
 [docs/dcf-surface-growth-margin.png](dcf-surface-growth-margin.png), taken
 from the app by `python scripts/capture_valuation_3d.py`, which moves the real
 slider.
 
-For the other priced companies on their defaults the story is the same: at
-the 10.02% discount rate Microsoft's price needs 6.18% terminal growth or an
-81.3% margin (it earned 45.8%), Coca-Cola's 8.22% or 85.2% (24.9%), and
-Walmart's 8.95% or 23.7% (4.2%). Only one of Microsoft's 221 rate and growth
-points reaches its price: 8.02% and 4%, the corner of the surface. Read this
-as "the market prices in a lower discount rate, faster growth for longer, or
-both, than these mechanical defaults", not as "the shares are too dear". The
-DCF here leaves out much that the market sees, from share buybacks to the
-value of the brand.
+For the other priced companies on their defaults: at its 10.28% WACC
+Microsoft's price needs 6.48% terminal growth or an 84.2% margin (it earned
+45.8%), Walmart's at 7.41% needs 6.10% or 15.2% (4.2%), and Coca-Cola's at
+5.88% needs 3.76% or 38.1% (24.9%). Coca-Cola is the one company whose
+surface reaches its price on the defaults (52 of 221 points), because its
+low beta puts its WACC 4.1 points below the old Treasury + 5%. Read this as
+"the market prices in a lower discount rate, faster growth for longer, or
+both, than these mechanical defaults", not as "the shares are too dear".
+The DCF here leaves out much that the market sees, from share buybacks to
+the value of the brand.
 
-Steep is normal. Near the corner where the discount rate comes close to
-terminal growth the value shoots up, because the terminal value divides by
-their difference. On the defaults the lowest rate shown (8.02%) stays 4
-points above the highest growth (4%); with a 2% premium the gap is only 1.02
-points, which is where Apple's $1,063.67 comes from. A point where the rate
-is not above growth is left empty. Computing a surface takes a median 0.84 ms (rates and growths) and
-2.2 ms (growth and margin) for Apple, and about 10 ms with the chart.
+Steep is normal. Near the corner where the WACC comes close to terminal
+growth the value shoots up, because the terminal value divides by their
+difference. On Apple's defaults the lowest rate shown (8.24%) stays 4.24
+points above the highest growth (4%); with a 2% premium the gap is only 1.11
+points, which is where Apple's $985.32 comes from. Coca-Cola's 5.88% WACC
+puts its lowest rate (3.88%) a hair below 4% growth, so that corner is empty
+and its surface reaches $1,598.58 next to it. A point where the rate is not
+above growth is left empty. Computing a surface takes a median 1.0 ms (rates
+and growths) and 3.0 ms (growth and margin) for Apple, and about 6 ms with
+the chart.
 
 **The peer-multiples cross-check.** A second, quicker way to value a company
 is to ask what similar companies cost. The card takes the median P/E and
@@ -618,10 +699,21 @@ value today is 90 x 1.02 / 0.08 = 1,147.5; less debt 300 plus cash 100 over
 10 shares gives exactly 139.75 per share, and the code agrees. Two more toy
 cases reduce to textbook formulas (cash flow growing at one rate for ever:
 value = next year's cash flow / (rate - growth); no growth: cash flow /
-rate). The grid centre is checked against the base case for every company
-with a full default DCF (50 of 50), and Apple's defaults are checked against
-the figures above. One slider move (DCF, grid and peer check) takes a median
-1.5 ms.
+rate). A second toy firm has a WACC that can be worked on paper: Treasury
+4% + beta 1.2 x premium 5% = 10% cost of equity, an 8% cost of debt at 25%
+tax = 6% after tax, a 25% debt weight, so WACC = 75% x 10% + 25% x 6% = 9%.
+Its revenue of 1,000 grows 4% for ever with a 20% margin, 25% reinvestment
+and working capital of 15% of revenue: year 1 NOPAT is 1,040 x 20% x 75% =
+156, capex beyond depreciation 39, more working capital 15% x 40 = 6, so
+free cash flow is 111, growing 4% a year, and the firm is worth 111 / (9% -
+4%) = 2,220, or 202 a share; the code agrees to the last digit. Beta is
+checked twice: on made-up monthly returns built to give exactly 1.5
+(covariance 382.5 over variance 255, in hundredths of a percent squared),
+and on Coca-Cola's 61 month-end closes, stored as a test fixture and
+recomputed by hand (0.028425 / 0.119418 = 0.238). The grid centre is checked
+against the base case for every company with a full default DCF (42 of 42),
+and Apple's defaults are checked against the figures above. One slider move
+(DCF, grid and peer check) takes a median 1.5 ms.
 
 ## 9. Testing the DCF against what happened later
 
@@ -637,8 +729,15 @@ throws away every XBRL fact filed after that 10-K's filing date and rebuilds
 the company's history from what is left. Each figure then has the value first
 reported. The 10-year Treasury yield is the one published on the filing date
 (the stored Treasury files go back to 2019 for this), and the share count is
-the one on the 10-K's own cover page. Then the same DCF code as the card runs
-with every default.
+the one on the 10-K's own cover page. Beta uses only the monthly closes
+stored up to the filing date, and the debt weight the close on the filing
+date. Then the same DCF code as the card runs with every default.
+
+Two consequences follow from the stored prices starting on 22 December
+2021. No filing has 60 months of closes before it, so beta is 1 in every
+case, with that reason. And the eight 10-Ks filed before that day have no
+close, so their debt weight uses book equity, as the card does for a
+company without a price.
 
 **Which cases.** Stored daily prices start on 22 December 2021 and end on 21
 December 2026, and only the five fixture companies have them. A 10-K counts
@@ -661,47 +760,72 @@ counts from before the split are multiplied by 3.
    3.5%), the grid "contained" the later price on the growth axis.
 
 **Worked example: Apple's FY2022 10-K, filed 28 October 2022.** The 10-year
-yield that day was 4.02%, so the discount rate was 9.02%. The defaults from
-the filings then: revenue growth 14.87% a year ((394,328 / 260,174)^(1/3) - 1,
-FY2019 to FY2022, in $m), operating margin 28.48%, tax rate 16.20%,
-reinvestment 0% (Apple's capex was below depreciation). With 15,908,118,000
-shares on the cover page, debt $120,069m and cash $23,646m, the DCF gave
-$149.40 per share. Apple closed at $233.40 on 28 October 2024: a gap of -36.0%.
+yield that day was 4.02%. The defaults from the filings then: revenue growth
+14.87% a year ((394,328 / 260,174)^(1/3) - 1, FY2019 to FY2022, in $m),
+operating margin 28.48%, tax rate 16.20%, reinvestment 0% (Apple's capex was
+below depreciation), working capital -1.64% of revenue. The WACC as known
+that day: beta 1 (only 10 monthly returns stored by then), so a cost of
+equity of 4.02% + 5% = 9.02%; cost of debt $2,931m interest / average debt
+$122,394m = 2.39%, or 2.01% after 16.20% tax; debt weight $120,069m /
+($120,069m + 15,908m shares x $155.74 close = $2,477,530m) = 4.62%; WACC =
+95.38% x 9.02% + 4.62% x 2.01% = 8.70%. With debt $120,069m and cash
+$23,646m, the DCF gave $158.47 per share ($149.40 before the WACC). Apple
+closed at $233.40 on 28 October 2024: a gap of -32.1% (-36.0% before).
 
 For the implied growth: at $233.40 the shares are worth $3,712,955m. Add debt,
-subtract cash and subtract the $551,890m that years 1 to 5 are worth today,
-then undo five years of discounting (divide by 0.6493): the price needs a
-terminal value of $5,016,648m at the end of year 5. The terminal value is
-year-5 cash flow ($188,197m) x (1 + g) / (9.02% - g). Solving for g:
+subtract cash and subtract the $561,988m that years 1 to 5 are worth today,
+then undo five years of discounting (divide by 0.6591): the price needs a
+terminal value of $4,927,183m at the end of year 5. The year-6 cash flow is
+the year-5 cash flow before working capital, $188,197m, times (1 + g), less
+working capital of -1.64% x year-5 revenue ($-12,965m) times g; the terminal
+value is that over (8.70% - g). Solving for g:
 
-    g = (5,016,648 x 0.0902 - 188,197) / (5,016,648 + 188,197) = 5.08%
+    g = (4,927,183 x 0.0870 - 188,197) / (4,927,183 + 188,197 + 12,965) = 4.68%
 
-5.08% is above the grid's 3.5%, so this case is outside the grid. Even the
-grid's most generous cell (8.02% and 3.5%) gives only $213.83.
+4.68% is above the grid's 3.5%, so this case is outside the grid. Even the
+grid's most generous cell (7.70% and 3.5%) gives only $232.20, 52 cents
+short of the price.
 
 **What came out** (from `python -m equity_desk.bench`; `python -m equity_desk.backtest`
-prints all 20 cases):
+prints all 20 cases), with the same cases before the WACC (Treasury + 5%, no
+debt, no working capital) for comparison:
 
-| Filed in | Cases | 10-year yield | Median gap, either way | Implied growth inside the grid |
-|---|---|---|---|---|
-| 2020 | 4 | 0.55% to 1.38% | 15.7% | 3 |
-| 2021 | 4 | 1.28% to 1.74% | 9.0% | 3 |
-| 2022 | 4 | 1.94% to 4.02% | 31.8% | 0 |
-| 2023 | 4 | 3.39% to 4.57% | 57.3% | 0 |
-| 2024 | 4 | 4.15% to 4.37% | 62.7% | 0 |
-| All | 20 | | 42.2% | 6 (30%) |
+| Filed in | Cases | 10-year yield | WACC | Median gap, either way | Before the WACC | Implied growth inside the grid |
+|---|---|---|---|---|---|---|
+| 2020 | 4 | 0.55% to 1.38% | 3.26% to 4.92% | 103.2% | 15.7% | 0 |
+| 2021 | 4 | 1.28% to 1.74% | 3.48% to 5.42% | 40.9% | 9.0% | 2 |
+| 2022 | 4 | 1.94% to 4.02% | 6.39% to 8.70% | 25.9% | 31.8% | 2 |
+| 2023 | 4 | 3.39% to 4.57% | 7.89% to 9.31% | 53.5% | 57.3% | 0 |
+| 2024 | 4 | 4.15% to 4.37% | 8.42% to 9.22% | 61.2% | 62.7% | 0 |
+| All | 20 | | | 47.2% | 42.2% | 4 (20%; 6 before) |
 
-The default DCF was below the later price in 17 of 20 cases. For the 10-Ks
-filed in 2020 and 2021, when the 10-year yield was below 1.8%, the default
-discount rate was 5.6% to 6.7% and the DCF of Apple, Microsoft and Walmart
-landed between 3.2% and 22.9% away from the later price. For those filed in
-2023 and 2024 the yield was 3.4% to 4.6%, the same rule gave a discount rate
-of 8.4% to 9.6%, the DCF fell, and the later prices were higher still: the
-market was discounting these companies at a lower rate, or expecting more
-growth than the last three years showed, than the defaults assume.
-Coca-Cola's DCF was far below its later price in every year (implied
-terminal growth 4.1% to 6.2%), which suggests the market used a lower
-discount rate for a company that steady than a 5% premium gives.
+The WACC made the median gap worse, from 42.2% to 47.2%, and the split by
+how the debt weight was set shows where:
+
+| Debt weight from | Cases | Debt weight | WACC | Median gap | Before the WACC |
+|---|---|---|---|---|---|
+| Market value of equity on the filing date | 12 | 1.6% to 13.8% | 6.39% to 9.31% | 47.2% | 50.9% |
+| Book equity (no close stored yet) | 8 | 29.1% to 68.9% | 3.26% to 5.42% | 54.3% | 9.2% |
+
+Where a close existed, the WACC moved the DCF a little closer to the later
+price in each filing year. The eight early filings went badly wrong. Apple,
+Coca-Cola, Microsoft and Walmart buy back shares, which lowers book equity
+far below market value (Apple's FY2021 book equity was half its debt), so
+book weights gave debt 29% to 69% of the money. At 2020 and 2021 yields that
+debt cost 2.2% to 4.5% before tax, so the WACC fell to 3.3% to 5.4%, close
+to the 2.5% terminal growth, and the terminal value ballooned: Apple's FY2021
+DCF was $791.49 against $168.22 two years later. Treasury + 5% had,
+by luck of low yields, given rates of 5.6% to 6.7% and landed a median 9.2%
+from the later price. The lesson: a WACC needs market weights, and book
+weights for a company that buys back shares are not a safe stand-in. With
+closes from before December 2021 every case could use market weights; those
+closes are not stored here.
+
+The default DCF was below the later price in 12 of 20 cases (17 before). For
+the 2023 and 2024 filings, with yields of 3.4% to 4.6%, the WACC was 7.9% to
+9.3%, the DCF fell, and the later prices were higher still: the market was
+discounting these companies at a lower rate, or expecting more growth than
+the last three years showed, than the defaults assume.
 
 **How to read it.** Twenty cases from four large, successful companies, with
 two-year windows that overlap, is a small sample: it describes how these
@@ -1096,7 +1220,7 @@ segment's sales, goes to the passage search.
   2025, while its revenue was read from a tag that covers commissions and
   fees only; reading its net revenue instead (section 2) cleared them.
 
-## 14. The evaluation suite: 38,286 checks and 516 questions
+## 14. The evaluation suite: 38,591 checks and 516 questions
 
 Section 13 lists tests written for one case at a time. The evaluation suite
 (`python -m equity_desk.evaluation`) checks everything at once, and its
@@ -1108,7 +1232,7 @@ with `--freeze`.
 
 To see this for yourself, run `python -m equity_desk.evaluation --check`. It
 takes about 4 seconds and prints, among other lines, "Financial checks:
-38,242 of 38,286 pass" and "Questions: 516", then "No score below
+38,547 of 38,591 pass" and "Questions: 516", then "No score below
 results/eval_scores.json." Those totals are the `counts` at the top of that
 file. The automatic build runs the same command in the step called
 "Evaluation suite" in `.github/workflows/ci.yml`. If any score, or the number
@@ -1170,11 +1294,14 @@ database, and compare.
   These are why total liabilities is derived only when the company does not
   tag it (section 2), and why that derivation is checked against the
   reported figure.
-- **Valuation inputs (743 checks, all pass).** For each company the DCF's
-  starting figures (revenue, debt, cash, cover-page shares) and its four
-  default assumptions (growth, margin, tax rate, reinvestment, section 8)
-  are worked out again from the SEC file with separately written rules; where
-  a figure is missing, the DCF must name exactly the missing ones. The
+- **Valuation inputs (1,048 checks, all pass).** For each company the DCF's
+  starting figures (revenue, debt, cash, cover-page shares) and seven
+  default assumptions (growth, margin, tax rate, reinvestment, working
+  capital share, cost of debt and debt weight, section 8) are worked out
+  again from the SEC file with separately written rules, and for the five
+  priced companies the beta from the raw price files; where a figure is
+  missing, the DCF must name exactly the missing ones and the default must
+  be missing too. The
   10-year Treasury yield is read again from the Treasury file, and for the
   five priced companies the close, market value, enterprise value, P/E,
   EV/EBIT and free cash flow yield are recomputed from the price file.
@@ -1396,7 +1523,8 @@ result with the figure the app shows elsewhere: the ratio table, the
 valuation snapshot, the DCF card and the chart indicators. A badge says how
 many agree ("3 of 3 checks match the app"). `python -m equity_desk.learn
 --check` does this for every lesson and every company; on the stored data all
-815 comparisons agree, over 303 worked examples. When an input is missing
+833 comparisons agree, over 295 worked examples (the DCF lesson also
+works the WACC and checks it against the card's). When an input is missing
 (Johnson & Johnson tags no operating income, so it has no ROIC), the lesson
 says which line is missing and shows no example. It never fills the gap.
 
@@ -1517,11 +1645,11 @@ Two kinds of number come out of these runs, and they deserve different
 trust:
 
 - **Counts and scores** (12,987 of 12,987 ratios agree, 83.3% coverage, a
-  median gap of 42.2% in the backtest, 331 of 331 faithful answers, 16.8% of
+  median gap of 47.2% in the backtest, 331 of 331 faithful answers, 16.8% of
   peers in the same industry) depend only on the data and the code. Anyone
   who runs the command on the same commit gets the same number, and the
   automated tests on GitHub recompute most of them on every change.
-- **Timings** (3.6 ms for a screener refresh, 1.5 ms for a DCF slider
+- **Timings** (3.5 ms for a screener refresh, 1.5 ms for a DCF slider
   move) depend on the computer. On a slower laptop they will be larger.
   Re-running on the same machine moved them by a few percent: the screener
   refresh was 3.9 ms in an earlier run and 3.6 ms in this one.
