@@ -638,11 +638,46 @@ def lesson_multiples(con, ticker: str) -> Lesson:
     price, shares = snap["price"], snap["shares"]
     price_cite = f"close of {ticker} on {snap['price_date']}"
     eps = f[("eps_diluted", y)]
-    pe = price / eps.value
+    # The stored closes are restated for every later split; a figure filed
+    # before a split is put on the same basis (worked out here from the split
+    # events, apart from the SQL).
+    splits = [(str(d), r) for d, r in con.execute(
+        "SELECT date, ratio FROM raw.stock_splits WHERE symbol = ? ORDER BY date", [ticker]).fetchall()]
+    eps_filed = str(con.execute("SELECT filed FROM staging.fundamentals WHERE ticker = ? AND "
+                                "concept = 'eps_diluted' AND fiscal_year = ?",
+                                [ticker, y]).fetchone()[0])[:10]
+
+    def since(after: str) -> tuple[float, list[str]]:
+        k, cites = 1.0, []
+        for d, r in splits:
+            if d > after:
+                k *= r
+                cites.append(f"{r:.4g}-for-1 split of {ticker} on {d} (Yahoo chart)")
+        return k, cites
+
+    eps_value = eps.value
+    k, cites = since(eps_filed)
+    if cites:
+        eps_value = eps.value / k
+        ex.steps.append(Step("Diluted EPS on the close's share basis",
+                             "diluted EPS / split ratios after the 10-K was filed",
+                             f"{show(eps.value, 'usd_per_share')} / {k:.4g} = "
+                             f"{show(eps_value, 'usd_per_share')}",
+                             eps_value, "usd_per_share", [eps.cite] + cites))
+    pe = price / eps_value
     ex.steps.append(Step("P/E", "close / diluted EPS",
-                         f"{show(price, 'price')} / {show(eps.value, 'usd_per_share')} = {show(pe, 'x')}",
+                         f"{show(price, 'price')} / {show(eps_value, 'usd_per_share')} = {show(pe, 'x')}",
                          pe, "x", [price_cite, eps.cite]))
     ex.checks.append(Check("P/E in mart.valuation_snapshot", pe, snap["pe"]))
+    k, cites = since(str(snap["shares_as_of"])[:10])
+    if cites:
+        adjusted = shares * k
+        ex.steps.append(Step("Shares on the close's basis",
+                             "cover-page shares x split ratios after the cover-page date",
+                             f"{show(shares, 'shares')} x {k:.4g} = {show(adjusted, 'shares')}",
+                             adjusted, "shares",
+                             [f"cover-page shares as of {snap['shares_as_of']}"] + cites))
+        shares = adjusted
     mcap = price * shares
     ex.steps.append(Step("Market cap", "close x shares outstanding",
                          f"{show(price, 'price')} x {show(shares, 'shares')} = {show(mcap, 'usd')}",

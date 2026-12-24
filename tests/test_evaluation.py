@@ -205,13 +205,39 @@ def test_ten_year_yield_read_from_the_raw_csv():
 
 
 def test_valuation_inputs_match_the_raw_files(wh):
-    fam = E.valuation_checks(wh, E.traced_values(E._facts(wh), E.load_raw()), E.load_raw(),
-                             config.EXTRACT_DIR)
+    facts = E._facts(wh)
+    fam = E.valuation_checks(wh, E.traced_values(facts, E.load_raw()), E.load_raw(),
+                             config.EXTRACT_DIR, facts)
     assert fam.failures == []
-    # 5 priced companies x 7 snapshot figures
+    # 100 priced companies x 9 snapshot figures (close, its date, the two
+    # split factors, market cap, EV, P/E, EV/EBIT, FCF yield)
     assert sum(v[0] for k, v in fam.groups.items()
-               if k in ("close", "close_date", "market_cap", "enterprise_value", "pe", "ev_ebit",
-                        "fcf_yield")) == 35
+               if k in ("close", "close_date", "shares_split_factor", "eps_split_factor", "market_cap",
+                        "enterprise_value", "pe", "ev_ebit", "fcf_yield")) == 900
+    # and a beta for each, recomputed from the raw price files
+    assert fam.groups["beta"] == [100, 100]
+
+
+def test_every_stored_price_traces_to_its_raw_file(wh, tmp_path):
+    """The price family: 127,892 daily rows of the 100 companies, SPY and QQQ,
+    102 source URLs and 28 split events, all from the raw files. A changed
+    close is caught."""
+    fam = E.price_checks(wh, config.EXTRACT_DIR)
+    assert (fam.checked, fam.passed) == (128_022, 128_022)
+    assert fam.groups == {"daily row": [127_892, 127_892], "source": [102, 102], "split": [28, 28]}
+    con = wh.cursor()
+    con.execute("CREATE TEMP TABLE prices_copy AS SELECT * FROM raw.prices")
+    con.execute("UPDATE prices_copy SET close = close + 0.01 "
+                "WHERE symbol = 'NVDA' AND date = DATE '2026-12-23'")
+
+    class Swapped:
+        def execute(self, sql, *a):
+            return con.execute(sql.replace("raw.prices", "prices_copy"), *a)
+
+    bad = E.price_checks(Swapped(), config.EXTRACT_DIR)
+    assert bad.checked - bad.passed == 1
+    assert bad.failures == [{"item": "daily row", "symbol": "NVDA", "date": "2026-12-23",
+                             "problem": "close"}]
 
 
 # -- questions --------------------------------------------------------------
@@ -299,24 +325,25 @@ def test_frozen_scores_are_produced_by_this_code(wh):
 def test_check_command_prints_the_totals_and_exits_1_when_a_score_drops(tmp_path, capsys):
     # The command CI runs, against a copy of the frozen file in which one score
     # (answer accuracy 0.95614, i.e. 327 of 342) has been raised to 1.0 and the
-    # number of checks to 88,891, one more than the suite has. Both must be
+    # number of checks to 218,348, one more than the suite has. Both must be
     # reported as drops and the command must exit 1, which fails the CI step.
     frozen = json.loads(E.SCORES_FILE.read_text())
-    assert frozen["counts"] == {"questions": 516, "checks": 88890, "checks_passed": 88846}
+    assert frozen["counts"] == {"questions": 516, "checks": 218347, "checks_passed": 218303}
     frozen["scores"]["answer_accuracy"] = 1.0
-    frozen["counts"]["checks"] = 88891
+    frozen["counts"]["checks"] = 218348
     raised = tmp_path / "raised.json"
     raised.write_text(json.dumps(frozen))
     with pytest.raises(SystemExit) as e:
         E.main(["--check", "--scores", str(raised)])
     assert e.value.code == 1
     out, err = capsys.readouterr()
-    assert "Financial checks: 88,846 of 88,890 pass (99.95%)" in out
+    assert "Financial checks: 218,303 of 218,347 pass (99.98%)" in out
+    assert "  price: 128,022 of 128,022 (100.00%)" in out
     assert "  quarter: 15,866 of 15,866 (100.00%)" in out
     assert "  ttm_ratio: 14,209 of 14,209 (100.00%)" in out
     assert "Questions: 516 (342 answerable)" in out
     assert "answer_accuracy fell from 100.0000% to 95.6140%" in err
-    assert "number of checks fell from 88891 to 88890" in err
+    assert "number of checks fell from 218348 to 218347" in err
     assert "No score below" not in out
 
 

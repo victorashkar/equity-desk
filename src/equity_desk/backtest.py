@@ -64,7 +64,7 @@ from pathlib import Path
 from . import config
 from . import valuation as val
 from .fetch import ANNUAL_FORMS
-from .prices import load_splits
+from .prices import load_splits, split_factor
 from .xbrl_normalise import normalise
 
 HORIZON_YEARS = 2
@@ -135,15 +135,6 @@ def shares_on(company_facts: dict, as_of: str) -> tuple[float, str] | None:
         return None
     r = max(rows, key=lambda r: (r["filed"], r["end"]))
     return float(r["val"]), r["end"]
-
-
-def split_factor(splits: list[dict], after: str) -> float:
-    """Product of the split ratios dated after `after` (a 3-for-1 split gives 3)."""
-    f = 1.0
-    for s in splits:
-        if s["date"] > after:
-            f *= s["numerator"] / s["denominator"]
-    return f
 
 
 def two_years_later(d: str) -> date:
@@ -254,6 +245,12 @@ def run_company(company_facts: dict, ticker: str, closes: list[tuple[str, float]
         base = val.Base(last["revenue"], last["long_term_debt"] + last["short_term_debt"],
                         last["cash"], sh[0] * factor)
         a = val.Assumptions(risk_free=rf[0], **{s.key: defaults[s.key].value for s in val.SPECS})
+        if a.discount_rate <= a.terminal_growth:
+            # A perpetuity growing as fast as its discount rate has no finite value.
+            skipped.append({"ticker": ticker, "fiscal_year": fy, "filed": filed, "reasons": [
+                f"WACC {a.discount_rate:.2%} is not above terminal growth {a.terminal_growth:.2%}, "
+                "so the DCF has no finite value"]})
+            continue
         res = val.dcf(base, a)
         # The method before the WACC, on the same inputs, for comparison.
         prev = val.dcf(base, replace(a, beta=1.0, debt_weight=0.0, working_capital_rate=0.0))

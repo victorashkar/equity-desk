@@ -236,14 +236,6 @@ def _validate(extract_dir: Path) -> dict:
         for issue in check_series(df, load_splits(symbol, extract_dir)):
             warnings[issue.kind] = warnings.get(issue.kind, 0) + 1
 
-    for symbol in config.PEER_PRICE_STOCKS:
-        if f"prices/peers/{symbol}.csv" not in listed:
-            errors.append(f"prices/peers/{symbol}.csv is not in the manifest")
-            continue
-        df = _check_prices(f"peers/{symbol}", extract_dir, errors)
-        if df is not None:
-            rows += len(df)
-
     treasury = sorted(n for n in listed if n.startswith("treasury/"))
     if not treasury:
         errors.append("no Treasury yield curve file in the manifest")

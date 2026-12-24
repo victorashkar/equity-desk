@@ -20,17 +20,19 @@ def no_network(monkeypatch):
 def test_validate_passes_on_the_committed_extract():
     out = pipeline.validate()
     # 1 ticker map + 100 companies x (facts, submissions) + 8 Treasury years
-    # (2019-2026) + 9 price files + Walmart's split file + 22 peer price files
-    # (one year each, config.PEER_PRICE_STOCKS) = 241.
-    assert out["manifest_files"] == 1 + 200 + 8 + 9 + 1 + 22
+    # (2019-2026) + 104 price files (100 companies, SPY, QQQ, two crypto pairs)
+    # + 18 split files (one per stock with a split event in its five years) = 331.
+    assert out["manifest_files"] == 1 + 200 + 8 + 104 + 18
     assert out["companies"] == 100
     assert out["treasury_files"] == 8
-    assert out["price_symbols"] == 9
-    # 10,776 rows of the nine full histories + 5,521 rows of the peers' year.
-    assert out["price_rows"] == 10_776 + 5_521
-    # The only price warning is Walmart's 3-for-1 split of 2024-02-26, which the
-    # stored closes already reflect; no gap or jump is flagged.
-    assert out["price_warnings"] == {"split": 1}
+    assert out["price_symbols"] == 104
+    # 102 Yahoo series (1,254 rows each for the seven fetched on 2026-12-22,
+    # 127,892 in all) + 999 closed daily candles per crypto pair.
+    assert out["price_rows"] == 127_892 + 2 * 999
+    # 28 split events (the stored closes already reflect every one) and six
+    # one-day moves above 40% that no split explains (AppLovin once, Carvana
+    # five times in 2022-2023); no gap is flagged.
+    assert out["price_warnings"] == {"split": 28, "jump": 6}
     assert out["latest_close"]["AAPL"] == "2026-12-21"
 
 
@@ -139,7 +141,7 @@ def test_steps_in_order_on_the_extract(tmp_path, no_network):
     pipeline.validate()
     loaded = pipeline.load(db, use_library=False)
     assert loaded["tables"]["raw.companies"] == 100
-    assert loaded["tables"]["raw.prices"] == 10_776
+    assert loaded["tables"]["raw.prices"] == 129_890
     assert loaded["tables"]["raw.filing_passages"] == 3_708   # the five committed companies
     computed = pipeline.compute(db, "2026-12-22")
     assert computed["as_of"] == "2026-12-22" and computed["ratio_rows"] > 0

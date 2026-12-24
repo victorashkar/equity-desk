@@ -47,8 +47,9 @@ def test_layout_and_callbacks_build(wh):
     assert fig.data[0].type == "candlestick" and len(fig.data[0].x) == 999
 
 
-def test_company_without_prices_still_shows_statements(wh):
-    # Alphabet is in the universe but prices are stored only for the five fixture companies.
+def test_company_without_prices_still_shows_statements(wh_unpriced):
+    # Alphabet's price file is removed in this warehouse (conftest.UNPRICED).
+    wh = wh_unpriced
     assert queries.valuation_snapshot(wh, "GOOGL") is None
     assert "No price" in str(snapshot_card(None).children)
     years = queries.fiscal_years(wh, "GOOGL")

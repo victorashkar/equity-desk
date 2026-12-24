@@ -13,6 +13,9 @@ submission fields, and daily price rows. data/extract/manifest.json lists every
 extract file with its source URL and retrieval date.
 
 Run:  python -m equity_desk.fetch
+      python -m equity_desk.fetch --prices   only the Yahoo prices of every universe
+                                             company, SPY and QQQ (cache first)
+      python -m equity_desk.fetch --prices --offline   the same from the cache only
       python -m equity_desk.fetch --retrim   re-trim the company facts from the
                                              data/raw cache, no network
 """
@@ -29,7 +32,7 @@ from pathlib import Path
 
 from . import config
 from .concepts import ALL_TAGS, QUARTERLY_TAGS
-from .ingest import PoliteClient
+from .ingest import FetchError, PoliteClient
 
 SEC_FACTS = "https://data.sec.gov/api/xbrl/companyfacts/CIK{cik:010d}.json"
 SEC_SUBMISSIONS = "https://data.sec.gov/submissions/CIK{cik:010d}.json"
@@ -40,8 +43,10 @@ TREASURY = (
     "&field_tdr_date_value={year}&page&_format=csv"
 )
 YAHOO = "https://query1.finance.yahoo.com/v8/finance/chart/{symbol}?range=5y&interval=1d&events=split"
-# One year is enough for the latest close a peer multiple needs.
-YAHOO_1Y = "https://query1.finance.yahoo.com/v8/finance/chart/{symbol}?range=1y&interval=1d"
+# Yahoo publishes no rate limit for its chart endpoint. The fetch keeps to at
+# most 2 requests per second (one every 0.5 s), the same pace as the Treasury
+# and Binance downloads, so the 100 companies and two funds take about a minute.
+YAHOO_PER_SECOND = 2
 BINANCE = "https://data-api.binance.vision/api/v3/klines?symbol={symbol}&interval=1d&limit=1000"
 
 ANNUAL_FORMS = {"10-K", "10-K/A", "10-KT"}
@@ -127,14 +132,29 @@ def trim_submissions(raw: dict, max_filings: int = 40) -> dict:
     }
 
 
-def yahoo_rows(raw: dict) -> tuple[list[dict], list[dict]]:
-    """Daily rows and split events from a Yahoo chart response."""
+def _epoch(iso: str) -> int:
+    return int(datetime.strptime(iso, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc).timestamp())
+
+
+def yahoo_rows(raw: dict, retrieved_at: str | None = None) -> tuple[list[dict], list[dict]]:
+    """Daily rows and split events from a Yahoo chart response.
+
+    A response taken while a session is under way carries a row for that day
+    whose "close" is the last trade so far. When `retrieved_at` (the cache's
+    retrieval time) falls before the end of the regular session Yahoo names in
+    meta.currentTradingPeriod, rows dated from that session's start are left
+    out, as the open Binance candle is."""
     result = raw["chart"]["result"][0]
     ts = result.get("timestamp", [])
+    regular = result.get("meta", {}).get("currentTradingPeriod", {}).get("regular")
+    cutoff = (regular["start"] if retrieved_at and regular and _epoch(retrieved_at) < regular["end"]
+              else None)
     quote = result["indicators"]["quote"][0]
     adj = result["indicators"].get("adjclose", [{}])[0].get("adjclose", [None] * len(ts))
     rows = []
     for i, t in enumerate(ts):
+        if cutoff is not None and t >= cutoff:
+            continue  # the session was still open when the response was taken
         if quote["close"][i] is None:
             continue  # Yahoo leaves holes for halted days; we do not fill them
         rows.append({
@@ -268,26 +288,85 @@ def _fetch_fundamentals(sec: PoliteClient, extract_dir: Path, use_cache: bool) -
     return entries, stats
 
 
+def _yahoo_client(raw_dir: Path, offline: bool = False) -> PoliteClient:
+    """The Yahoo client: YAHOO_PER_SECOND at most, the same cache as the other
+    market sources. Offline it reads only the cache and fails on a missing file."""
+    return PoliteClient(raw_dir / "other", "Mozilla/5.0 (equity-desk research script)",
+                        max_per_second=YAHOO_PER_SECOND, retries=0 if offline else 3,
+                        session=_NoNetwork() if offline else None)
+
+
+def yahoo_symbols() -> list[str]:
+    """Every stock in the universe (fixture companies first) and the two funds."""
+    return config.PRICE_STOCKS + config.ETFS
+
+
+def _fetch_yahoo(client: PoliteClient, extract_dir: Path, symbols: list[str],
+                 use_cache: bool) -> tuple[list[dict], dict]:
+    """Five years of daily prices per symbol to prices/{symbol}.csv, split events
+    to prices/{symbol}_splits.json, and the gap, jump and split checks of
+    prices.py counted on each series (they flag, they never change a row)."""
+    import pandas as pd
+
+    from .prices import asset_class, check_series
+
+    entries: list[dict] = []
+    issues: dict[str, int] = {"gap": 0, "jump": 0, "split": 0}
+    split_list, cached, rows_written = [], 0, 0
+    first = last = None
+    started = time.perf_counter()
+    for symbol in symbols:
+        url = YAHOO.format(symbol=symbol)
+        got = client.get(url, use_cache)
+        cached += got.from_cache
+        rows, splits = yahoo_rows(got.json(), got.retrieved_at)
+        if not rows:
+            raise FetchError(f"GET {url}: the response has no daily rows")
+        p = extract_dir / "prices" / f"{symbol}.csv"
+        _write_csv(p, rows)
+        entries.append(_entry(extract_dir, p, url, got.retrieved_at, "yahoo"))
+        sp = extract_dir / "prices" / f"{symbol}_splits.json"
+        if splits:
+            _write_json(sp, splits)
+            entries.append(_entry(extract_dir, sp, url, got.retrieved_at, "yahoo"))
+            split_list += [f"{symbol} {s['numerator'] / s['denominator']:g}-for-1 on {s['date']}"
+                           for s in splits]
+        elif sp.exists():
+            sp.unlink()
+        df = pd.DataFrame(rows)
+        df["date"] = pd.to_datetime(df["date"])
+        df.insert(0, "symbol", symbol)
+        df["asset_class"] = asset_class(symbol)
+        for issue in check_series(df, splits):
+            issues[issue.kind] += 1
+        rows_written += len(rows)
+        first = min(first or rows[0]["date"], rows[0]["date"])
+        last = max(last or rows[-1]["date"], rows[-1]["date"])
+    stats = {
+        "symbols": len(symbols),
+        "from_cache": cached,
+        "network_requests": client.network_calls,
+        "seconds": round(time.perf_counter() - started, 1),
+        "max_requests_per_second": YAHOO_PER_SECOND,
+        "max_requests_in_any_second": client.max_requests_in_any_second(),
+        "rows": rows_written,
+        "first_date": first,
+        "last_date": last,
+        "issues": issues,
+        "splits": split_list,
+    }
+    return entries, stats
+
+
 def _fetch_market(other: PoliteClient, extract_dir: Path, treasury_years: tuple[int, ...],
-                  use_cache: bool) -> list[dict]:
+                  use_cache: bool, yahoo: PoliteClient) -> tuple[list[dict], dict]:
     entries: list[dict] = []
     for year in treasury_years:
         p, url, retrieved_at = _fetch_treasury_year(other, year, extract_dir, use_cache)
         entries.append(_entry(extract_dir, p, url, retrieved_at, "treasury"))
 
-    for symbol in config.PRICE_STOCKS + config.ETFS:
-        url = YAHOO.format(symbol=symbol)
-        got = other.get(url, use_cache)
-        rows, splits = yahoo_rows(got.json())
-        p = extract_dir / "prices" / f"{symbol}.csv"
-        _write_csv(p, rows)
-        entries.append(_entry(extract_dir, p, url, got.retrieved_at, "yahoo"))
-        if splits:
-            sp = extract_dir / "prices" / f"{symbol}_splits.json"
-            _write_json(sp, splits)
-            entries.append(_entry(extract_dir, sp, url, got.retrieved_at, "yahoo"))
-
-    entries += _fetch_peer_prices(other, extract_dir, use_cache)
+    yahoo_entries, stats = _fetch_yahoo(yahoo, extract_dir, yahoo_symbols(), use_cache)
+    entries += yahoo_entries
 
     for symbol in config.CRYPTO:
         url = BINANCE.format(symbol=symbol)
@@ -295,26 +374,27 @@ def _fetch_market(other: PoliteClient, extract_dir: Path, treasury_years: tuple[
         p = extract_dir / "prices" / f"{symbol}.csv"
         _write_csv(p, binance_rows(got.json()))
         entries.append(_entry(extract_dir, p, url, got.retrieved_at, "binance"))
-    return entries
+    return entries, stats
 
 
-def _fetch_peer_prices(other: PoliteClient, extract_dir: Path, use_cache: bool) -> list[dict]:
-    """One year of daily prices for config.PEER_PRICE_STOCKS, in prices/peers/."""
-    entries = []
-    for symbol in config.PEER_PRICE_STOCKS:
-        url = YAHOO_1Y.format(symbol=symbol)
-        got = other.get(url, use_cache)
-        rows, _ = yahoo_rows(got.json())
-        p = extract_dir / "prices" / "peers" / f"{symbol}.csv"
-        _write_csv(p, rows)
-        entries.append(_entry(extract_dir, p, url, got.retrieved_at, "yahoo"))
-    return entries
+def _update_stats(extract_dir: Path, key: str, stats: dict) -> None:
+    """Write one part's download figures to fetch_stats.json, keeping the others."""
+    path = extract_dir / "fetch_stats.json"
+    old = json.loads(path.read_text()) if path.exists() else {}
+    _write_json(path, {**old, key: stats})
 
 
-def fetch_peer_prices(extract_dir: Path = config.EXTRACT_DIR, raw_dir: Path = config.RAW_DIR,
-                      refresh: bool = False) -> dict:
-    """Fetch only the peers' prices and update their manifest entries."""
-    entries = _fetch_peer_prices(_other_client(raw_dir), extract_dir, not refresh)
+def fetch_prices(extract_dir: Path = config.EXTRACT_DIR, raw_dir: Path = config.RAW_DIR,
+                 refresh: bool = False, offline: bool = False,
+                 client: PoliteClient | None = None) -> dict:
+    """Fetch only the Yahoo stock and ETF prices (every universe company, SPY and
+    QQQ), update their manifest entries and the "yahoo" part of fetch_stats.json.
+    Offline, every response must already be in the data/raw cache."""
+    client = client or _yahoo_client(raw_dir, offline)
+    entries, stats = _fetch_yahoo(client, extract_dir, yahoo_symbols(), not refresh)
+    _update_stats(extract_dir, "yahoo", stats)
+    # prices/peers/ held one year of prices for 22 peers before every company
+    # had its own five years; those entries go.
     return merge_manifest(extract_dir, ("prices/peers/",), entries)
 
 
@@ -326,11 +406,13 @@ def _write_manifest(extract_dir: Path, entries: list[dict]) -> dict:
 
 
 def merge_manifest(extract_dir: Path, prefixes: tuple[str, ...], entries: list[dict]) -> dict:
-    """Replace the manifest entries under `prefixes` with `entries` and keep the
-    rest, so a prices run does not drop the SEC files and the other way round."""
+    """Replace the manifest entries under `prefixes`, and any entry for a file
+    in `entries`, with `entries` and keep the rest, so a prices run does not
+    drop the SEC files and the other way round."""
     path = extract_dir / "manifest.json"
     old = json.loads(path.read_text())["files"] if path.exists() else []
-    kept = [f for f in old if not f["file"].startswith(prefixes)]
+    new = {e["file"] for e in entries}
+    kept = [f for f in old if not f["file"].startswith(prefixes) and f["file"] not in new]
     return _write_manifest(extract_dir, kept + entries)
 
 
@@ -339,7 +421,7 @@ def fetch_fundamentals(extract_dir: Path = config.EXTRACT_DIR, raw_dir: Path = c
     """The weekly part: SEC ticker map, company facts and submissions."""
     sec = PoliteClient(raw_dir / "sec", config.SEC_USER_AGENT, max_per_second=8)
     entries, stats = _fetch_fundamentals(sec, extract_dir, not refresh)
-    _write_json(extract_dir / "fetch_stats.json", {"sec": stats})
+    _update_stats(extract_dir, "sec", stats)
     return merge_manifest(extract_dir, FUNDAMENTALS_PREFIXES, entries)
 
 
@@ -369,7 +451,9 @@ def retrim_company_facts(extract_dir: Path = config.EXTRACT_DIR,
 def fetch_market(extract_dir: Path = config.EXTRACT_DIR, raw_dir: Path = config.RAW_DIR,
                  treasury_years: tuple[int, ...] = TREASURY_YEARS, refresh: bool = False) -> dict:
     """The daily part: Treasury yield curves, stock, ETF and crypto prices."""
-    entries = _fetch_market(_other_client(raw_dir), extract_dir, treasury_years, not refresh)
+    entries, stats = _fetch_market(_other_client(raw_dir), extract_dir, treasury_years, not refresh,
+                                   _yahoo_client(raw_dir))
+    _update_stats(extract_dir, "yahoo", stats)
     return merge_manifest(extract_dir, MARKET_PREFIXES, entries)
 
 
@@ -379,9 +463,10 @@ def fetch_all(extract_dir: Path = config.EXTRACT_DIR, raw_dir: Path = config.RAW
     sec = PoliteClient(raw_dir / "sec", config.SEC_USER_AGENT, max_per_second=8)
     use_cache = not refresh
     entries, stats = _fetch_fundamentals(sec, extract_dir, use_cache)
-    entries += _fetch_market(_other_client(raw_dir), extract_dir, treasury_years, use_cache)
-    _write_json(extract_dir / "fetch_stats.json", {"sec": stats})
-    return _write_manifest(extract_dir, entries)
+    market, yahoo = _fetch_market(_other_client(raw_dir), extract_dir, treasury_years, use_cache,
+                                  _yahoo_client(raw_dir))
+    _write_json(extract_dir / "fetch_stats.json", {"sec": stats, "yahoo": yahoo})
+    return _write_manifest(extract_dir, entries + market)
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -392,13 +477,20 @@ def main(argv: list[str] | None = None) -> None:
                     help="fetch only the Treasury yield curves and update their manifest entries")
     ap.add_argument("--retrim", action="store_true",
                     help="re-trim the company facts from the data/raw cache without network")
-    ap.add_argument("--peer-prices", action="store_true",
-                    help="fetch only the peers' prices (config.PEER_PRICE_STOCKS)")
+    ap.add_argument("--prices", action="store_true",
+                    help="fetch only the Yahoo stock and ETF prices (every universe company, SPY, QQQ)")
+    ap.add_argument("--offline", action="store_true",
+                    help="with --prices: read every response from the data/raw cache, no network")
     args = ap.parse_args(argv)
-    if args.peer_prices:
-        fetch_peer_prices(refresh=args.refresh)
-        print(f"wrote {len(config.PEER_PRICE_STOCKS)} peer price files to "
-              f"{config.EXTRACT_DIR / 'prices' / 'peers'}")
+    if args.prices:
+        fetch_prices(refresh=args.refresh, offline=args.offline)
+        y = json.loads((config.EXTRACT_DIR / "fetch_stats.json").read_text())["yahoo"]
+        print(f"Yahoo: {y['symbols']} symbols, {y['rows']:,} daily rows {y['first_date']} to "
+              f"{y['last_date']}; {y['from_cache']} from the cache, {y['network_requests']} network "
+              f"requests in {y['seconds']} s, at most {y['max_requests_in_any_second']} in any one "
+              f"second (limit {y['max_requests_per_second']})")
+        print(f"  checks: {y['issues']['gap']} gaps, {y['issues']['jump']} jumps, "
+              f"{y['issues']['split']} splits ({'; '.join(y['splits']) or 'none'})")
         return
     if args.retrim:
         done = retrim_company_facts()

@@ -41,6 +41,8 @@ import statistics
 from dataclasses import dataclass, field
 from datetime import timedelta
 
+from .prices import split_factor, stored_splits
+
 NOT_MEANINGFUL = "not meaningful"
 NOT_AVAILABLE = "not available"
 
@@ -219,33 +221,38 @@ SELECT fiscal_year, revenue, operating_income, depreciation, eps_diluted,
        long_term_debt, short_term_debt, cash
 FROM mart.fundamentals_wide WHERE ticker = ? ORDER BY fiscal_year DESC LIMIT 1
 """
-# Stocks with a full history (raw.prices) and the peers' one year (raw.peer_prices).
-_CLOSES_SQL = """
-SELECT date, close, high, low FROM raw.prices WHERE symbol = ? AND asset_class = 'stock'
-UNION ALL
-SELECT date, close, high, low FROM raw.peer_prices WHERE symbol = ?
-  AND NOT EXISTS (SELECT 1 FROM raw.prices WHERE symbol = ? AND asset_class = 'stock')
-"""
-
-
 def _close_on_or_before(con, ticker: str, as_of: str | None) -> tuple[float, str] | None:
-    sql = f"SELECT arg_max(close, date), max(date) FROM ({_CLOSES_SQL})"
-    args = [ticker, ticker, ticker]
+    sql = ("SELECT arg_max(close, date), max(date) FROM raw.prices "
+           "WHERE symbol = ? AND asset_class = 'stock'")
+    args = [ticker]
     if as_of is not None:
-        sql += " WHERE date <= CAST(? AS DATE)"
+        sql += " AND date <= CAST(? AS DATE)"
         args.append(as_of)
     got = con.execute(sql, args).fetchone()
     return None if not got or got[0] is None else (got[0], str(got[1]))
 
 
 def financials(con, ticker: str, as_of: str | None = None) -> Financials:
+    """The latest fiscal year, cover-page shares and close. The stored closes are
+    restated for every later split, so the share count and the diluted EPS are
+    put on their basis: shares x the split ratios after the cover-page date,
+    EPS / the split ratios after the 10-K's filing date (prices.split_factor)."""
     row = con.execute(_FIN_SQL, [ticker]).fetchone()
     shares = con.execute("SELECT shares, as_of FROM raw.shares_outstanding WHERE ticker = ?",
                          [ticker]).fetchone()
     close = _close_on_or_before(con, ticker, as_of)
     keys = ("fiscal_year", "revenue", "operating_income", "depreciation", "eps_diluted",
             "long_term_debt", "short_term_debt", "cash")
-    return Financials(ticker, **(dict(zip(keys, row)) if row else {}),
+    fin = dict(zip(keys, row)) if row else {}
+    splits = stored_splits(con, ticker)
+    if splits and fin.get("eps_diluted") is not None:
+        filed = con.execute("SELECT CAST(filed AS VARCHAR) FROM staging.fundamentals WHERE ticker = ? "
+                            "AND concept = 'eps_diluted' AND fiscal_year = ?",
+                            [ticker, fin["fiscal_year"]]).fetchone()[0]
+        fin["eps_diluted"] /= split_factor(splits, filed[:10])
+    if shares and splits:
+        shares = (shares[0] * split_factor(splits, str(shares[1])), shares[1])
+    return Financials(ticker, **fin,
                       shares=shares[0] if shares else None,
                       shares_as_of=str(shares[1]) if shares else None,
                       price=close[0] if close else None, price_date=close[1] if close else None)

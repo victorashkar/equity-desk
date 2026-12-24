@@ -93,10 +93,13 @@ def test_revisions_tab_lists_splits_apart_from_other_revisions(wh):
     assert [o["value"] for o in kinds.options] == ["stock_split", "other"]
     assert [o["value"] for o in _find(layout, "statement-years").options] == [3, 5, 10]
     splits = revision_rows(queries.largest_revisions(wh, "stock_split"))
-    assert len(splits) == 76
+    # 78: Southern Copper's FY2024 diluted shares and EPS, restated for its
+    # stock dividends (Yahoo records them as splits), are among them.
+    assert len(splits) == 78
     # Largest relative change first: Amazon's FY2020 share count, 510m -> 10,198m (20-for-1).
     assert splits[0]["ticker"] == "[AMZN](/?ticker=AMZN)"
-    assert splits[0]["why"] == "20-for-1 split (whole-number ratio)"
+    # Amazon's 20-for-1 split of 2022-06-06 is in its own stored prices now.
+    assert splits[0]["why"] == "20-for-1 split (price split check)"
     assert any(r["why"] == "1-for-8 split (whole-number ratio)" for r in splits)   # GE
     assert revisions_summary(queries.revision_counts(wh)).startswith(
         "1,577 of 20,199 reported figures (7.8%), in 92 companies")
@@ -110,9 +113,9 @@ def test_revisions_tab_callback(wh):
                          {"id": "rev-summary", "property": "children"}],
               [{"id": "rev-kind", "property": "value", "value": "other"}], ["rev-kind.value"])
     resp = r.get_json()["response"]
-    assert len(resp["rev-table"]["data"]) == 1_501
-    assert resp["rev-count"]["children"] == "1,501 other revisions."
-    assert "76 are stock-split effects" in resp["rev-summary"]["children"]
+    assert len(resp["rev-table"]["data"]) == 1_499
+    assert resp["rev-count"]["children"] == "1,499 other revisions."
+    assert "78 are stock-split effects" in resp["rev-summary"]["children"]
 
 
 @pytest.mark.parametrize("light", [False, True])

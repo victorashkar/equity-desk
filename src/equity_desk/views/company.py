@@ -148,12 +148,18 @@ def snapshot_card(snap: dict | None, cov: queries.Coverage | None = None) -> dbc
             text += " " + cov.price_sentence()
         return dbc.Card([dbc.CardHeader("Valuation snapshot"),
                          dbc.CardBody(text, className="small", id="snapshot-none")])
+    shares = f"{fmt(snap['shares'], 'shares')} (cover page, {snap['shares_as_of']})"
+    if snap.get("shares_split_factor", 1.0) != 1.0:
+        shares += f", x {snap['shares_split_factor']:.4g} for the splits since"
+    eps = f"FY{snap['fiscal_year']} diluted EPS"
+    if snap.get("eps_split_factor", 1.0) != 1.0:
+        eps += f" / {snap['eps_split_factor']:.4g} for the splits since the 10-K"
     items = [
         ("Close", f"${snap['price']:.2f} on {snap['price_date']}"),
-        ("Shares outstanding", f"{fmt(snap['shares'], 'shares')} (cover page, {snap['shares_as_of']})"),
+        ("Shares outstanding", shares),
         ("Market cap", fmt(snap["market_cap"], "usd")),
         ("Enterprise value", fmt(snap["enterprise_value"], "usd")),
-        (f"P/E (FY{snap['fiscal_year']} diluted EPS)", fmt(snap["pe"], "x")),
+        (f"P/E ({eps})", fmt(snap["pe"], "x")),
         (f"EV / EBIT (FY{snap['fiscal_year']})", fmt(snap["ev_ebit"], "x")),
         ("Free cash flow yield", fmt(snap["fcf_yield"], "pct")),
     ]
@@ -177,7 +183,7 @@ def company_data_line(ticker: str, cov: queries.Coverage, text_filings: int) -> 
     """What is stored for one company. Every company has XBRL fundamentals;
     prices and filing text exist only for some, and the line says which."""
     price = ("daily prices stored" if ticker in cov.priced else
-             f"no stored prices (only {len(cov.priced)} of the {cov.companies} companies have them), "
+             f"no stored prices ({len(cov.priced)} of the {cov.companies} companies have them), "
              "so the chart, valuation snapshot and price in the DCF "
              "are not available")
     text = (f"filing text of {text_filings} filing{'s' if text_filings != 1 else ''} in the Library"

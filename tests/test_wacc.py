@@ -118,8 +118,9 @@ def test_coca_cola_beta_by_hand_from_61_month_end_closes(wh):
                      "variance 0.002024 = 0.24")
 
 
-def test_companies_without_stored_closes_get_beta_one_with_the_reason(wh):
-    d = val.company_inputs(wh, "NVDA").defaults["beta"]
+def test_companies_without_stored_closes_get_beta_one_with_the_reason(wh_unpriced):
+    # NVDA's price file is removed in this warehouse (conftest.UNPRICED).
+    d = val.company_inputs(wh_unpriced, "NVDA").defaults["beta"]
     assert d.value == 1.0
     assert d.how == "1, average market risk: no stored monthly closes of NVDA and SPY to estimate it from"
 

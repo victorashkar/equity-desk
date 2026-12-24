@@ -4,6 +4,7 @@ from datetime import date
 
 import pytest
 
+from equity_desk import config
 from equity_desk import watchlist as wl
 from equity_desk.app import create_app
 from equity_desk.views.theme import colour, theme_name
@@ -69,7 +70,8 @@ def test_watchlist_tab_and_controls_in_layout(wh):
                 "wl-add", "wl-table"):
         assert _find(layout, id_) is not None, id_
     symbols = [o["value"] for o in _find(layout, "wl-symbol").options]
-    assert sorted(symbols) == sorted(PRICED)          # stocks, ETFs and crypto pairs
+    # every stock of the universe, the two ETFs and the two crypto pairs
+    assert sorted(symbols) == sorted(list(config.COMPANIES) + ["SPY", "QQQ", "BTCUSDT", "ETHUSDT"])
 
 
 def test_actions_through_the_app(store):
