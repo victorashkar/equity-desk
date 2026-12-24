@@ -22,8 +22,11 @@
 5. DCF: for how many companies the filings give every default assumption and
    every base figure, what is missing for the rest, a check on every company
    that the sensitivity grid centre equals the base case, the default value per
-   share against the latest close where a price is stored, and the time of one
-   slider move (recompute the DCF, the grid and the peer check).
+   share against the latest close where a price is stored, for how many the
+   bear, base and bull scenarios have enough filed years, a check that every
+   tornado is centred on the base case, which assumption tops each tornado,
+   and the time of one slider move (recompute the DCF, the grid, the
+   scenarios, the tornado and the peer check).
 7. Filing library (library.py, search.py): how often the section split
    found the key items across every fetched filing (from the committed
    library_summary.json), hit rate and mean reciprocal rank of the TF-IDF
@@ -503,6 +506,7 @@ def screener_speed(con, rounds: int = 200) -> dict:
 def dcf_summary(con, rounds: int = 200) -> dict:
     """Run the default DCF for every company; time one slider move."""
     complete, missing, grid_ok, priced = [], {}, 0, {}
+    scen, tornado_ok, top = {"available": 0, "not_available": []}, 0, {}
     inputs = {t: val.company_inputs(con, t) for t in config.COMPANIES}
     for t, i in inputs.items():
         gaps = list(i.missing_base) + [k for k, d in i.defaults.items() if d.value is None]
@@ -514,6 +518,14 @@ def dcf_summary(con, rounds: int = 200) -> dict:
         complete.append(t)
         r = val.dcf(i.base, a)
         grid_ok += val.sensitivity(i.base, a).centre == r.per_share
+        s = val.scenarios(i.history, i.base, a, i.price)
+        if s.available:
+            scen["available"] += 1
+        else:
+            scen["not_available"].append(t)
+        tor = val.tornado(i.base, a)
+        tornado_ok += tor.base_value == r.per_share
+        top[tor.bars[0].key] = top.get(tor.bars[0].key, 0) + 1
         if i.price is not None:
             priced[t] = {"dcf_per_share": round(r.per_share, 2), "close": round(i.price, 2),
                          "close_date": i.price_date, "gap": round(r.per_share / i.price - 1, 4),
@@ -529,6 +541,8 @@ def dcf_summary(con, rounds: int = 200) -> dict:
         a = i.assumptions({"operating_margin": 0.20 + 0.001 * (n % 50)})
         val.dcf(i.base, a)
         val.sensitivity(i.base, a)
+        val.scenarios(i.history, i.base, a, i.price)
+        val.tornado(i.base, a)
         mu.value(con, i.ticker, [p.ticker for p in model.peers.get(i.ticker, [])])
         mu.traded_range(con, i.ticker)
         times.append(time.perf_counter() - t0)
@@ -536,6 +550,8 @@ def dcf_summary(con, rounds: int = 200) -> dict:
             "financial_among_complete": sum(inputs[t].is_financial for t in complete),
             "missing": dict(sorted(missing.items(), key=lambda kv: -kv[1])),
             "grid_centre_equals_base": grid_ok, "priced": priced,
+            "scenarios": scen, "tornado_centre_equals_base": tornado_ok,
+            "tornado_top_assumption": dict(sorted(top.items(), key=lambda kv: -kv[1])),
             "slider_recompute": _ms_stats(times)}
 
 
@@ -817,7 +833,11 @@ def report(r: dict) -> str:
         f"companies ({d['financial_among_complete']} of them financial); grid centre equals the "
         f"base case for {d['grid_centre_equals_base']} of {d['complete_defaults']}",
         "  missing for the others: " + ", ".join(f"{k} {v}" for k, v in d["missing"].items()),
-        f"  one slider move (DCF, grid, peer multiples): median {d['slider_recompute']['p50_ms']} ms, "
+        f"  scenarios from the company's own years for {d['scenarios']['available']} of "
+        f"{d['complete_defaults']}; tornado centre equals the base case for "
+        f"{d['tornado_centre_equals_base']}; largest swing: "
+        + ", ".join(f"{k} {v}" for k, v in d["tornado_top_assumption"].items()),
+        f"  one slider move (DCF, grid, scenarios, tornado, peer multiples): median {d['slider_recompute']['p50_ms']} ms, "
         f"p95 {d['slider_recompute']['p95_ms']} ms (n={d['slider_recompute']['n']})",
     ]
     for t, v in d["priced"].items():

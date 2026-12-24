@@ -21,6 +21,7 @@ from equity_desk.views import theme
 from equity_desk.views.common import none_figure
 from equity_desk.views.company import price_figure
 from equity_desk.views.dcf import surface_figure
+from equity_desk.views.scenarios import tornado_figure
 from equity_desk.views.trends import bridge_figure, flow_figure, margin_figure
 from equity_desk.views.watchlist import sparkline
 
@@ -173,6 +174,7 @@ def test_every_colour_in_the_figures_comes_from_the_tokens(wh, name):
     a = inputs.assumptions({})
     figs["surface"] = surface_figure(sf.build("rate_growth", inputs.base, a, inputs.price),
                                      inputs.price_date, dark=dark)
+    figs["tornado"] = tornado_figure(val.tornado(inputs.base, a), dark=dark)
     # The Trends card: Coca-Cola has a TTM point, J&J a missing operating income.
     for ticker in ("KO", "JNJ"):
         t = tr.trends(wh, ticker)
@@ -191,6 +193,8 @@ def test_every_colour_in_the_figures_comes_from_the_tokens(wh, name):
     assert figs["price"].layout.template.layout.paper_bgcolor == t["surface"]
     assert figs["none"].layout.template.layout.paper_bgcolor == t["surface"]
     assert figs["bridge KO"].layout.template.layout.paper_bgcolor == t["raised"]
+    assert figs["tornado"].layout.template.layout.paper_bgcolor == t["raised"]
+    assert [d.marker.color for d in figs["tornado"].data] == [t["chart-3"], t["chart-4"]]
 
 
 # ---------------------------------------------------------------- contrast

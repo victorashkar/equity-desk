@@ -1,6 +1,7 @@
 """DCF card: assumption sliders, the result panel with its sensitivity grid,
-the football field of value by method (football.py), and the 3D value surface with the price drawn as a plane
-(surface.py)."""
+the football field of value by method (football.py), the bear, base and bull
+scenarios and the tornado (scenarios.py), and the 3D value surface with the
+price drawn as a plane (surface.py)."""
 
 from __future__ import annotations
 
@@ -277,7 +278,20 @@ def dcf_card() -> dbc.Card:
                    "for the peers and their multiples.", className="small text-muted mb-1"),
             dcc.Graph(id="dcf-football", config={"displaylogo": False}),
             html.Div(id="dcf-football-detail", className="small"),
-        ])), dbc.Row(dbc.Col([
+        ])), dbc.Row([
+            dbc.Col([
+                html.H6("Scenarios from the company's own years", className="mt-3"),
+                html.P("Bear, base and bull take revenue growth and operating margin at the "
+                       "25th, 50th and 75th percentile of the company's filed years; every "
+                       "other assumption stays at the sliders.", className="small text-muted mb-1"),
+                html.Div(id="dcf-scenarios-box"),
+            ], lg=5),
+            dbc.Col([
+                html.H6("Tornado: which assumption moves the value most", className="mt-3"),
+                dcc.Graph(id="dcf-tornado", config={"displaylogo": False}),
+                html.P(id="dcf-tornado-note", className="small"),
+            ], lg=7),
+        ]), dbc.Row(dbc.Col([
             html.H6("3D view: value per share against the price", className="mt-3"),
             dbc.RadioItems(id="dcf-surface-view", options=SURFACE_VIEWS,
                            value="rate_growth", inline=True, className="small"),

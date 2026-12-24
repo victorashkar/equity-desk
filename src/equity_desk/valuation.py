@@ -1,6 +1,7 @@
 """Valuation: a five-year free cash flow DCF discounted at a weighted average
-cost of capital (WACC) and a WACC by terminal growth sensitivity grid. The
-peer multiples are in multiples.py.
+cost of capital (WACC), a WACC by terminal growth sensitivity grid, bear,
+base and bull scenarios from the company's own filed years and a tornado of
+each assumption's effect on value. The peer multiples are in multiples.py.
 
 The DCF, step by step (year t = 1..5 after the latest fiscal year, year 0):
 
@@ -44,7 +45,7 @@ stored; the line under each slider says when one was used.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from .prices import split_factor, stored_splits
 
@@ -262,6 +263,167 @@ def sensitivity(base: Base, a: Assumptions, rate_steps=RATE_STEPS,
     return Grid(rates, growths, values)
 
 
+# ---------------------------------------------------------------- scenarios from the company's own history
+#
+# Bear, base and bull take revenue growth and operating margin from the
+# company's own filed years: the 25th, 50th and 75th percentile of its yearly
+# revenue growth (revenue / last year's revenue - 1, for each pair of
+# consecutive stored fiscal years) and of its yearly operating margin
+# (operating income / revenue), each over every stored year that has the
+# lines. Every other assumption stays at the slider. A percentile is the
+# straight-line one of a spreadsheet's PERCENTILE.INC: sort the n values,
+# go to position (n - 1) x p counted from 0, and interpolate between the two
+# values either side. Fewer than SCENARIO_MIN_YEARS values of either and the
+# scenarios are not available: a quartile of three numbers says little.
+
+SCENARIOS = (("Bear", 0.25), ("Base", 0.50), ("Bull", 0.75))
+SCENARIO_MIN_YEARS = 5
+
+
+def percentile(values: list[float], p: float) -> float:
+    """Straight-line percentile, as PERCENTILE.INC and numpy's default."""
+    xs = sorted(values)
+    pos = (len(xs) - 1) * p
+    lo = int(pos)
+    hi = min(lo + 1, len(xs) - 1)
+    return xs[lo] + (xs[hi] - xs[lo]) * (pos - lo)
+
+
+@dataclass(frozen=True)
+class History:
+    """Yearly revenue growth and operating margin from the stored fiscal
+    years, as (fiscal year, value), oldest first."""
+    growth: list[tuple[int, float]]
+    margin: list[tuple[int, float]]
+
+
+def filed_history(rows: list[dict]) -> History:
+    """Growth for each fiscal year whose year before is stored, both with a
+    positive revenue; margin for each fiscal year with operating income and a
+    positive revenue. Nothing is filled in."""
+    by_year = {r["fiscal_year"]: r for r in rows}
+    growth, margin = [], []
+    for fy in sorted(by_year):
+        r, prev = by_year[fy], by_year.get(fy - 1)
+        rev = r.get("revenue")
+        if rev and rev > 0 and prev and prev.get("revenue") and prev["revenue"] > 0:
+            growth.append((fy, rev / prev["revenue"] - 1))
+        if rev and rev > 0 and r.get("operating_income") is not None:
+            margin.append((fy, r["operating_income"] / rev))
+    return History(growth, margin)
+
+
+@dataclass(frozen=True)
+class Scenario:
+    name: str
+    percentile: float
+    revenue_growth: float
+    operating_margin: float
+    per_share: float | None          # None when the WACC does not exceed terminal growth
+    gap: float | None                # value / close - 1; None without a close or a value
+
+
+@dataclass(frozen=True)
+class Scenarios:
+    available: bool
+    reason: str                      # the rule and sample, or why not available
+    growth_years: list[int]
+    margin_years: list[int]
+    rows: list[Scenario]
+
+
+def scenarios(history: History | None, base: Base, a: Assumptions,
+              price: float | None = None) -> Scenarios:
+    """Bear, base and bull DCFs: growth and margin at the 25th, 50th and 75th
+    percentile of the company's own years, everything else at `a`."""
+    h = history or History([], [])
+    gy, my = [y for y, _ in h.growth], [y for y, _ in h.margin]
+    if len(h.growth) < SCENARIO_MIN_YEARS or len(h.margin) < SCENARIO_MIN_YEARS:
+        return Scenarios(False, f"not available: {len(h.growth)} yearly growth rates and "
+                                f"{len(h.margin)} operating margins are stored, at least "
+                                f"{SCENARIO_MIN_YEARS} of each are needed", gy, my, [])
+    rows = []
+    for name, p in SCENARIOS:
+        g = percentile([v for _, v in h.growth], p)
+        m = percentile([v for _, v in h.margin], p)
+        s = replace(a, revenue_growth=g, operating_margin=m)
+        v = dcf(base, s).per_share if s.discount_rate > s.terminal_growth else None
+        gap = v / price - 1 if v is not None and price else None
+        rows.append(Scenario(name, p, g, m, v, gap))
+    how = (f"25th, 50th and 75th percentile of {len(h.growth)} yearly revenue growth rates "
+           f"({_span(gy)}) and {len(h.margin)} operating margins ({_span(my)}); the other "
+           "assumptions at the sliders")
+    return Scenarios(True, how, gy, my, rows)
+
+
+# ---------------------------------------------------------------- tornado: one assumption at a time
+#
+# Each assumption moves by a stated step either side of its slider value
+# (kept within the slider's range) while the other nine stay at the sliders.
+# The steps are round amounts of a size an analyst would argue about; they
+# are not equally likely moves, so a long bar means "this input is worth
+# getting right", not "this input is the most uncertain".
+
+TORNADO_STEPS = {
+    "revenue_growth": 0.02,         # +-2 points
+    "operating_margin": 0.02,       # +-2 points
+    "tax_rate": 0.02,               # +-2 points
+    "reinvestment_rate": 0.05,      # +-5 points
+    "working_capital_rate": 0.02,   # +-2 points
+    "beta": 0.20,                   # +-0.2
+    "equity_risk_premium": 0.01,    # +-1 point
+    "cost_of_debt": 0.01,           # +-1 point
+    "debt_weight": 0.05,            # +-5 points
+    "terminal_growth": 0.005,       # +-0.5 point
+}
+
+
+@dataclass(frozen=True)
+class Bar:
+    key: str
+    label: str
+    low_input: float
+    high_input: float
+    low_value: float | None          # value per share with the input at low_input
+    high_value: float | None
+    reason: str = ""                 # why a value is missing
+
+    @property
+    def swing(self) -> float | None:
+        if self.low_value is None or self.high_value is None:
+            return None
+        return abs(self.high_value - self.low_value)
+
+
+@dataclass(frozen=True)
+class Tornado:
+    base_value: float
+    bars: list[Bar]                  # largest swing first; bars missing a value last
+
+
+def tornado(base: Base, a: Assumptions, steps: dict[str, float] | None = None) -> Tornado:
+    """One-at-a-time sensitivity of value per share to each of the ten
+    assumptions, sorted by the size of the swing."""
+    steps = steps or TORNADO_STEPS
+    base_value = dcf(base, a).per_share
+    bars = []
+    for s in SPECS:
+        x = getattr(a, s.key)
+        lo, hi = _clip(x - steps[s.key], s), _clip(x + steps[s.key], s)
+        vals, why = [], []
+        for v, end in ((lo, "low"), (hi, "high")):
+            moved = replace(a, **{s.key: v})
+            if moved.discount_rate > moved.terminal_growth:
+                vals.append(dcf(base, moved).per_share)
+            else:
+                vals.append(None)
+                why.append(f"at the {end} end the WACC {moved.discount_rate:.2%} is not above "
+                           f"terminal growth {moved.terminal_growth:.2%}")
+        bars.append(Bar(s.key, s.label, lo, hi, vals[0], vals[1], "; ".join(why)))
+    bars.sort(key=lambda b: (b.swing is None, -(b.swing or 0.0)))
+    return Tornado(base_value, bars)
+
+
 # ---------------------------------------------------------------- beta from stored closes
 
 def month_end_closes(closes) -> dict[str, float]:
@@ -351,6 +513,9 @@ class Inputs:
     # Splits after the cover-page date (prices.split_factor): the share count
     # above is the cover-page count times this, on the basis of the stored close.
     shares_split_factor: float = 1.0
+    # Yearly revenue growth and operating margin of every stored fiscal year,
+    # for the bear, base and bull scenarios.
+    history: History | None = None
 
     @property
     def is_financial(self) -> bool:
@@ -668,4 +833,4 @@ def company_inputs(con, ticker: str) -> Inputs:
                   price=price_value, price_date=price_date,
                   risk_free=rf[0] if rf else None, risk_free_date=rf[1] if rf else None,
                   defaults=defaults_from_filings(rows, market), beta_fit=beta,
-                  shares_split_factor=factor)
+                  shares_split_factor=factor, history=filed_history(rows))

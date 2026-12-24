@@ -79,6 +79,9 @@ def test_dcf_summary_runs_every_company(wh):
     # J&J has no operating income line, so its DCF needs the user's margin.
     assert "JNJ" not in d["priced"] and "AAPL" in d["priced"]
     assert d["missing"]["operating_margin"] >= 1 and d["slider_recompute"]["n"] == 5
+    assert d["tornado_centre_equals_base"] == d["complete_defaults"]
+    assert d["scenarios"]["available"] + len(d["scenarios"]["not_available"]) == d["complete_defaults"]
+    assert sum(d["tornado_top_assumption"].values()) == d["complete_defaults"]
 
 
 def test_benchmark_reports_the_assistant_section(wh):
