@@ -278,9 +278,11 @@ def ttm_summary(con) -> dict:
                                            if (hi - e).days > 92)},
             "latest_available": dict(sorted(available.items())),
             "quarters": con.execute("SELECT count(*) FROM mart.fundamentals_quarterly").fetchone()[0],
+            # flows only (a balance sheet line has no start date): a derived
+            # short-term debt at a year end is not a derived fourth quarter
             "derived_fourth_quarters": con.execute(
                 "SELECT count(*) FROM staging.quarterly_fundamentals WHERE fiscal_quarter = 4 "
-                "AND derived").fetchone()[0],
+                "AND derived AND period_start IS NOT NULL").fetchone()[0],
             "derived_from_year_to_date": con.execute(
                 "SELECT count(*) FROM staging.quarterly_fundamentals WHERE fiscal_quarter < 4 "
                 "AND derived AND period_start IS NOT NULL").fetchone()[0],
