@@ -5,7 +5,8 @@ Schemas:
            the filing passages (library.py)
   staging  the chosen value per concept and fiscal year (written here), and
            typed views over the raw tables (dbt staging models)
-  mart     ratios with formula text, the valuation snapshot and data freshness
+  mart     ratios with formula text, the valuation snapshot, data freshness
+           and each figure's revisions between first and latest filing
            (dbt mart models)
 
 Python does the parts that need JSON handling (normalising XBRL); every ratio
@@ -129,6 +130,18 @@ def _load_prices(con, extract_dir: Path, manifest: dict) -> None:
                 "SELECT symbol, CAST(date AS DATE) AS date, CAST(high AS DOUBLE) AS high, "
                 "CAST(low AS DOUBLE) AS low, CAST(close AS DOUBLE) AS close, "
                 "source_url, retrieved_at FROM peer_prices_df")
+    # The split events the price checks use, one row each, so the revisions
+    # mart can tell a split-restated share count from other revisions.
+    splits = [{"symbol": symbol, "date": s["date"], "ratio": s["numerator"] / s["denominator"],
+               "source_url": manifest[f"prices/{symbol}.csv"]["url"],
+               "retrieved_at": manifest[f"prices/{symbol}.csv"]["retrieved_at"]}
+              for symbol in config.PRICE_STOCKS + config.ETFS + config.CRYPTO
+              for s in load_splits(symbol, extract_dir)]
+    con.register("splits_df", pd.DataFrame(
+        splits, columns=["symbol", "date", "ratio", "source_url", "retrieved_at"]))
+    con.execute("CREATE OR REPLACE TABLE raw.stock_splits AS "
+                "SELECT symbol, CAST(date AS DATE) AS date, CAST(ratio AS DOUBLE) AS ratio, "
+                "source_url, retrieved_at FROM splits_df")
     issues_df = pd.DataFrame(issues, columns=["symbol", "date", "kind", "detail"])
     con.register("issues_df", issues_df)
     con.execute("CREATE OR REPLACE TABLE raw.price_issues AS SELECT * FROM issues_df")

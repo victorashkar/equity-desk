@@ -19,7 +19,7 @@ step adds trading, broker connections or investment advice.
   SEC rate limit, three derived concepts with a check against reported figures,
   and coverage per company, concept and SIC division in the benchmark.
 - Step 2 below: the staging and mart SQL is a dbt-duckdb project with 57
-  schema tests (keys, relationships, accepted ranges on margins) run by
+  (now 70) schema tests (keys, relationships, accepted ranges on margins) run by
   `dbt build` in CI; the Python build runs the same model files.
 - Step 3 below: an indicators module (SMA, EMA, Wilder RSI, 12/26/9 MACD,
   20-day 2-sigma Bollinger) tested against hand-worked examples, and chart
@@ -174,6 +174,17 @@ step adds trading, broker connections or investment advice.
   the 22 nearest peers of the five priced companies is stored apart from
   the full price histories. Coca-Cola's EV/EBIT range ($29.76 to $56.31, on
   Union Pacific and Verizon) is worked by hand in WORKED_EXAMPLE.md step 9.
+- After 1.0.0 (README "Next steps" item 5): revision history. A dbt mart,
+  `revisions`, holds each reported figure's first-filed and latest value
+  under the same tag, both accession numbers, the number of 10-Ks and the
+  change, and separates stock-split effects (diluted EPS and share count
+  moved by a split in the price data or a whole-number ratio from 2 to 50)
+  from other revisions; 13 schema tests, 70 in all. The Company view marks
+  each revised figure and opens a step chart and the list of filings with
+  EDGAR links; a Revisions tab ranks all 1,577 revised figures of 20,199 (76
+  splits, 1,501 others). Microsoft's FY2017 net income and Walmart's FY2023
+  EPS and share count are checked by hand against both 10-Ks, and the
+  evaluation suite rebuilds all 20,199 rows from the raw SEC files.
 
 ## Planned, in order
 

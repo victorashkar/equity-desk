@@ -186,6 +186,69 @@ Amazon's 20-for-1 split in 2022, its FY2021 diluted share count went from
 That is why the latest filing wins: all years of a series are then on the
 same basis.
 
+**Seeing when and why a figure changed.** Using the latest number is right
+for comparing years, but a reader should still be able to see that a number
+was changed and by which filing. A table called `revisions` (a dbt model,
+`src/equity_desk/dbt/models/marts/revisions.sql`) does this from the history
+table. For each company, line and fiscal year it holds:
+
+- the first value filed and the 10-K that filed it (accession number and
+  date), under the same XBRL tag as the value used today;
+- the latest value and its 10-K;
+- how many 10-Ks reported that figure (usually three, since a 10-K repeats
+  two earlier years);
+- the change, latest minus first, in dollars (or shares) and in percent;
+- what kind of change it is: unchanged, a stock split, or another revision.
+
+A **stock split** gives every shareholder more shares, so a company restates
+its earlier share counts and earnings per share to stay comparable: after a
+3-for-1 split each old share count is multiplied by 3 and each old EPS divided
+by 3. Nothing about the business changed. A change counts as a split only on
+the two per-share lines (diluted EPS and the diluted share count), and only
+when the ratio between the two values is one of:
+
+1. a split the price data records (the price feed lists split dates; here,
+   Walmart's 3-for-1 of February 2024), dated between the two filings;
+2. a whole number from 2 to 50, or one over it for a reverse split (GE's
+   1-for-8 in 2021 turned 8,724m shares into 1,091m). The limit of 50 keeps
+   out typing errors: McDonald's FY2021 share count of 751,800,000 was later
+   tagged as 751.8, a factor of a million, which is an error, not a split;
+3. for EPS only, the same year's share-count split, when the gap is just the
+   rounding of two numbers printed to the cent. NVIDIA's FY2023 EPS of $1.74
+   became $0.17 after its 10-for-1 split: 1.74 / 10 = 0.174, printed as 0.17,
+   which is 10.24 times smaller rather than exactly 10.
+
+Every other change is an **other revision**: a restatement for a new
+accounting rule, a business moved to discontinued operations, a corrected
+mistake. Two examples, both checked by hand against the printed 10-Ks in
+`tests/test_revisions.py`:
+
+| | First filed | Latest | Change | Kind |
+|---|---|---|---|---|
+| Microsoft FY2017 net income | $21,204m, FY2017 10-K (0001564590-17-014900), page 49 | $25,489m, FY2019 10-K (0001564590-19-027952), page 51 | +$4,285m (+20.2%) | other: Microsoft adopted the new revenue standard in its FY2018 10-K "using the full retrospective method, which required us to restate each prior reporting period presented" |
+| Walmart FY2023 diluted EPS | $4.27, FY2023 10-K (0000104169-23-000020), page 54 | $1.42, FY2025 10-K (0000104169-25-000021), page 53 | -$2.85 (-66.7%) | stock split, 3-for-1 (4.27 / 3 = 1.4233, printed 1.42) |
+| Walmart FY2023 diluted shares | 2,734m, same 10-K, page 54 | 8,202m, same 10-K, page 53 | +5,468m (+200%) | stock split, 3-for-1 (2,734 x 3 = 8,202) |
+
+Across the 100 companies, 1,577 of the 20,199 reported figures changed: 76
+are split effects and 1,501 other revisions. The dbt build checks the table
+with 13 rules, among them one row per company, line and year, a known ticker
+for every row, and change = latest - first on every row.
+
+In the app:
+
+- **Company view.** A revised figure in the statements has a small marker
+  after it: "split" for a split, "rev" for anything else. Hovering it gives
+  the first and latest value and both filings; pressing it opens a step
+  chart of the value at each filing date (the line stays flat until a filing
+  changes it) and a table of every 10-K that reported it, each linked to the
+  filing on EDGAR. Revisions mostly hit older years (a 10-K restates the
+  years it repeats), so the statements can show the last 3, 5 or 10 years;
+  Microsoft's FY2017 net income is marked once 10 years are shown.
+- **Revisions tab.** Every revised figure of every company, largest
+  percentage change first, with a switch between split effects and other
+  revisions, so the biggest restatements in the universe are one click
+  away. A ticker opens that company.
+
 If no acceptable tag exists and no derivation applies, the concept is
 **missing** for that year. It shows
 as "not available". It is never guessed, averaged or set to zero. Example:
@@ -750,7 +813,7 @@ recomputed by hand (0.028425 / 0.119418 = 0.238). The grid centre is checked
 against the base case for every company with a full default DCF (42 of 42),
 and Apple's defaults are checked against the figures above. One slider move
 (DCF, grid, the four peer multiples and the 52-week range) takes a median
-13.2 ms; reading the five peers' figures and closes is most of it.
+13.3 ms; reading the five peers' figures and closes is most of it.
 
 ## 9. Testing the DCF against what happened later
 
@@ -1228,7 +1291,7 @@ segment's sales, goes to the passage search.
 - **Automatic sanity checks on every table (dbt).** The ratio and valuation
   formulas are kept in one place, as small SQL files managed by a tool called
   dbt. Next to each table is a list of rules the data must obey, and every
-  build checks all 57 of them (56 must hold; one only raises a flag, see
+  build checks all 70 of them (69 must hold; one only raises a flag, see
   below), and so does every scheduled refresh, right after the tables are
   rebuilt (section 17). Some are bookkeeping: each company has exactly
   one value per line item and year, every ticker in the ratio table is a
@@ -1257,7 +1320,7 @@ segment's sales, goes to the passage search.
   2025, while its revenue was read from a tag that covers commissions and
   fees only; reading its net revenue instead (section 2) cleared them.
 
-## 14. The evaluation suite: 38,591 checks and 516 questions
+## 14. The evaluation suite: 58,790 checks and 516 questions
 
 Section 13 lists tests written for one case at a time. The evaluation suite
 (`python -m equity_desk.evaluation`) checks everything at once, and its
@@ -1269,7 +1332,7 @@ with `--freeze`.
 
 To see this for yourself, run `python -m equity_desk.evaluation --check`. It
 takes about 4 seconds and prints, among other lines, "Financial checks:
-38,547 of 38,591 pass" and "Questions: 516", then "No score below
+58,746 of 58,790 pass" and "Questions: 516", then "No score below
 results/eval_scores.json." Those totals are the `counts` at the top of that
 file. The automatic build runs the same command in the step called
 "Evaluation suite" in `.github/workflows/ci.yml`. If any score, or the number
@@ -1342,6 +1405,13 @@ database, and compare.
   10-year Treasury yield is read again from the Treasury file, and for the
   five priced companies the close, market value, enterprise value, P/E,
   EV/EBIT and free cash flow yield are recomputed from the price file.
+- **Revisions (20,199 checks, all pass).** Every row of the revisions table
+  (section 2) is rebuilt from the SEC file: all the 10-K rows of that tag
+  and fiscal year are collected again, the earliest gives the first value,
+  accession and date, the newest the latest value, and their count the
+  number of filings. The change and the split rule are worked out again in
+  Python from the raw split files of the price data. Every number must match
+  exactly; changing one latest value by a single dollar fails the check.
 
 ### Part 2: 516 questions for the Ask tab
 
@@ -1621,7 +1691,7 @@ Each chain runs the same steps:
 4. **Compute**: work out the ratios and multiples (sections 3 and 4) and
    how old each kind of data is. These formulas are the dbt files described
    in section 13, not code inside the app.
-5. **Schema tests**: check the tables step 4 just made against the 57 dbt
+5. **Schema tests**: check the tables step 4 just made against the 70 dbt
    rules of section 13 (one value per company and year, every ticker a known
    company, gross margin between -100% and 100%, and so on). If a rule
    fails, for example because a figure was stored in thousands instead of
@@ -1686,7 +1756,7 @@ trust:
   peers in the same industry) depend only on the data and the code. Anyone
   who runs the command on the same commit gets the same number, and the
   automated tests on GitHub recompute most of them on every change.
-- **Timings** (3.6 ms for a screener refresh, 13.2 ms for a DCF slider
+- **Timings** (3.6 ms for a screener refresh, 13.3 ms for a DCF slider
   move) depend on the computer. On a slower laptop they will be larger.
   Re-running on the same machine moved them by a few percent: the screener
   refresh was 3.9 ms in an earlier run, then 3.5 ms and 3.6 ms.

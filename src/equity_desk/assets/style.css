@@ -112,6 +112,19 @@ h6 { font-size: var(--ed-text-md); font-weight: 600; }
 .learn-steps th:nth-child(5) { width: 25%; }
 .learn-steps td { white-space: normal; }
 
+/* ------------------------------------------------ revision markers and history */
+/* A revised figure's marker: a small outlined tag after the value, accent for
+   a restatement, muted for a stock split, both labelled in text. */
+.rev-marker { margin-left: var(--ed-space-1); padding: 0 var(--ed-space-1);
+  border: 1px solid var(--ed-accent); border-radius: var(--ed-radius-sm);
+  background: none; color: var(--ed-accent); font-size: var(--ed-text-xs);
+  line-height: 1.3; cursor: pointer; vertical-align: baseline; }
+.rev-marker.rev-split { border-color: var(--ed-muted); color: var(--ed-muted); }
+.rev-marker:hover, .rev-marker:focus-visible { background: var(--ed-hover); }
+.revision-filings td:nth-child(3) { overflow-wrap: anywhere; }
+#rev-table .dash-cell p { margin: 0; }
+#rev-table .dash-spreadsheet-inner td:first-child a { color: var(--ed-accent); }
+
 /* ------------------------------------------------ DCF sliders */
 .dcf-sliders .dash-slider-container, .dcf-sliders .rc-slider,
 .dcf-sliders > div > div { width: 100%; }

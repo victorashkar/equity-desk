@@ -80,7 +80,7 @@ def test_no_similar_past_cases_or_win_rates(wh):
     app = create_app(wh, llm=None)
     tabs = next(c for c in app.layout._traverse() if getattr(c, "id", None) == "main-tab")
     assert [t.tab_id for t in tabs.children] == [
-        "screener", "company", "watchlist", "library", "ask", "learn"]
+        "screener", "company", "revisions", "watchlist", "library", "ask", "learn"]
     ids = _ids(app.layout)
     assert not [i for i in ids if i.startswith("mem-") or i in ("memory-view", "ask-save")]
     assert "mem-" not in " ".join(app.callback_map)

@@ -182,3 +182,79 @@ def library_filings(con, ticker: str | None) -> list[dict]:
         {where}
         ORDER BY f.filing_date DESC, f.ticker""", [ticker] if ticker else [])
     return [dict(zip([c[0] for c in cur.description], r)) for r in cur.fetchall()]
+
+
+# ------------------------------------------------------------ revisions
+EDGAR_INDEX = "https://www.sec.gov/Archives/edgar/data/{cik}/{acc_nodash}/{accession}-index.htm"
+UNIT_KIND = {"USD": "usd", "USD/shares": "usd_per_share", "shares": "shares"}
+REVISION_KINDS = {"stock_split": "Stock-split effects", "other": "Other revisions"}
+
+
+def revisions(con, ticker: str, years: list[int]) -> dict[tuple[str, int], dict]:
+    """The revised figures of one company in the years shown, by (concept,
+    fiscal year), from mart.revisions. A figure that no later 10-K changed is
+    not in the result."""
+    cur = con.execute("SELECT * FROM mart.revisions WHERE ticker=? AND revised "
+                      "AND fiscal_year IN (SELECT unnest(?))", [ticker, years])
+    cols = [d[0] for d in cur.description]
+    rows = [dict(zip(cols, r)) for r in cur.fetchall()]
+    return {(r["concept"], r["fiscal_year"]): r for r in rows}
+
+
+def revision(con, ticker: str, concept: str, fiscal_year: int) -> dict | None:
+    """One row of mart.revisions, with the line's label."""
+    cur = con.execute("SELECT r.*, c.label FROM mart.revisions r JOIN staging.concepts c "
+                      "USING (concept) WHERE r.ticker=? AND r.concept=? AND r.fiscal_year=?",
+                      [ticker, concept, fiscal_year])
+    row = cur.fetchone()
+    return None if row is None else dict(zip([d[0] for d in cur.description], row))
+
+
+def revision_filings(con, ticker: str, concept: str, fiscal_year: int, tag: str) -> list[dict]:
+    """Every 10-K that reported this figure under this tag, oldest first, with
+    the value it printed and a link: the filing's document when the stored
+    submissions list has it, otherwise its EDGAR index page."""
+    cur = con.execute("""
+        SELECT x.accession, x.form, x.filed, x.value, x.period_end, f.url, c.cik
+        FROM (SELECT DISTINCT ticker, accession, form, filed, value, period_end
+              FROM raw.xbrl_facts WHERE ticker=? AND concept=? AND fiscal_year=? AND tag=?) x
+        JOIN raw.companies c USING (ticker)
+        LEFT JOIN raw.filings f ON f.accession = x.accession AND f.ticker = x.ticker
+        ORDER BY x.filed, x.accession""", [ticker, concept, fiscal_year, tag])
+    out = []
+    for acc, form, filed, value, end, url, cik in cur.fetchall():
+        out.append({"accession": acc, "form": form, "filed": filed, "value": value,
+                    "period_end": end,
+                    "url": url or EDGAR_INDEX.format(cik=cik, acc_nodash=acc.replace("-", ""),
+                                                     accession=acc)})
+    return out
+
+
+def revision_counts(con) -> dict:
+    """How many reported figures there are and how many a later 10-K changed,
+    in all and by kind."""
+    total, revised, companies, split, other = con.execute("""
+        SELECT count(*), count(*) FILTER (WHERE revised),
+               count(DISTINCT ticker) FILTER (WHERE revised),
+               count(*) FILTER (WHERE revision_kind = 'stock_split'),
+               count(*) FILTER (WHERE revision_kind = 'other')
+        FROM mart.revisions""").fetchone()
+    return {"figures": total, "revised": revised, "companies": companies,
+            "stock_split": split, "other": other}
+
+
+def largest_revisions(con, kind: str, limit: int | None = None) -> list[dict]:
+    """Revised figures of one kind across every company, the largest relative
+    change first (a change from zero, with no percentage, goes last)."""
+    if kind not in REVISION_KINDS:
+        raise ValueError(f"kind must be one of {sorted(REVISION_KINDS)}, got {kind!r}")
+    cur = con.execute(f"""
+        SELECT r.*, c.label, co.name
+        FROM mart.revisions r JOIN staging.concepts c USING (concept)
+        JOIN raw.companies co USING (ticker)
+        WHERE r.revision_kind = ?
+        ORDER BY abs(r.change_pct) DESC NULLS LAST, abs(r.change_amount) DESC,
+                 r.ticker, r.concept, r.fiscal_year
+        {'LIMIT ' + str(int(limit)) if limit else ''}""", [kind])
+    cols = [d[0] for d in cur.description]
+    return [dict(zip(cols, r)) for r in cur.fetchall()]

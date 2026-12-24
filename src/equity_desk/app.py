@@ -7,6 +7,9 @@ tab are built in views/ (one module per tab, see views/__init__.py):
   assumption sliders, sensitivity grid, a football field of value per share by
   method (DCF, peer multiples, 52-week range) and a 3D value surface with
   the price drawn as a plane (surface.py).
+- Revisions: the largest changes between a figure's first and latest 10-K
+  across all companies, stock-split effects apart from other revisions; in
+  the Company view each revised figure has a marker that opens its history.
 - Watchlist: named lists of stocks, ETFs and crypto with their changes and a
   sparkline.
 - Library: 10-K and 10-Q filings with their dates and links, and a TF-IDF
@@ -48,6 +51,7 @@ from .views.football import football
 from .views.dcf import dcf_panel, dcf_surface, overrides_from_sliders, slider_state
 from .views.learn import EXPLAIN_HINT, explain_result, learn_content, learn_controls
 from .views.library import library_controls, library_filing_list, library_results
+from .views.revisions import revision_detail, revisions_result, revisions_summary, revisions_view
 from .views.screener import screener_result, screener_view
 from .views.watchlist import watchlist_action, watchlist_controls, watchlist_table
 
@@ -67,7 +71,8 @@ def footer(con) -> html.Footer:
 VIEWPORT = {"name": "viewport", "content": "width=device-width, initial-scale=1"}
 
 # Tab id and label, in the order of the tab bar.
-TABS = [("screener", "Screener"), ("company", "Company"), ("watchlist", "Watchlist"),
+TABS = [("screener", "Screener"), ("company", "Company"), ("revisions", "Revisions"),
+        ("watchlist", "Watchlist"),
         ("library", "Library"), ("ask", "Ask"), ("learn", "Learn")]
 
 
@@ -91,6 +96,7 @@ def layout(con, companies: list[dict], cov: queries.Coverage, symbol_options: li
             dbc.Tabs([dbc.Tab(label=label, tab_id=key) for key, label in TABS],
                      id="main-tab", active_tab="screener", className="mb-3"),
             screener_view(cov),
+            revisions_view(),
             controls_and_result("watchlist-view", watchlist_controls(symbol_options), "wl-table", 3),
             controls_and_result("library-view", library_controls(companies), "lib-results", 4),
             controls_and_result("ask-view", ask_controls(companies, ask_mode), "ask-result", 4),
@@ -133,6 +139,7 @@ def create_app(db: duckdb.DuckDBPyConnection, watchlists: wl.WatchlistStore | No
     _watchlist_callbacks(app, db, store, {c["ticker"]: c["name"] for c in companies})
     _library_and_ask_callbacks(app, db, passage_index, assistant)
     _screener_callbacks(app, db)
+    _revisions_callbacks(app, db)
     _company_callbacks(app, db, companies, cov, peer_model, {o["value"] for o in symbol_options},
                        assistant)
     _learn_callbacks(app, db, assistant)
@@ -224,6 +231,16 @@ def _screener_callbacks(app: Dash, db) -> None:
         return screener_result(db.cursor(), mins, maxs, exclude, sort_by)
 
 
+def _revisions_callbacks(app: Dash, db) -> None:
+    summary = revisions_summary(queries.revision_counts(db.cursor()))
+
+    @app.callback(Output("rev-table", "data"), Output("rev-count", "children"),
+                  Output("rev-summary", "children"), Input("rev-kind", "value"))
+    def _revisions(kind):
+        rows, count = revisions_result(db.cursor(), kind)
+        return rows, count, summary
+
+
 def _company_callbacks(app: Dash, db, companies: list[dict], cov: queries.Coverage,
                        peer_model: pr.PeerModel, priced: set[str],
                        assistant: asst.Assistant) -> None:
@@ -242,17 +259,21 @@ def _company_callbacks(app: Dash, db, companies: list[dict], cov: queries.Covera
     def _company_data(ticker):
         return company_data_line(ticker, cov, queries.has_filing_text(db.cursor(), ticker))
 
-    @app.callback(Output("company-meta", "children"), Output("snapshot", "children"),
-                  Output("ratios", "children"), Output("filings", "children"),
+    @app.callback(Output("snapshot", "children"), Output("filings", "children"),
                   Output("peers", "children"), Input("ticker", "value"))
     def _company(ticker):
         con = db.cursor()
-        years = queries.fiscal_years(con, ticker)
-        return (company_meta(by_ticker[ticker], years),
-                snapshot_card(queries.valuation_snapshot(con, ticker), cov),
-                ratio_table(queries.ratios(con, ticker, years), years),
+        return (snapshot_card(queries.valuation_snapshot(con, ticker), cov),
                 filing_links(queries.filings(con, ticker)),
                 peers_card(peer_model, ticker))
+
+    @app.callback(Output("company-meta", "children"), Output("ratios", "children"),
+                  Input("ticker", "value"), Input("statement-years", "value"))
+    def _company_years(ticker, last):
+        con = db.cursor()
+        years = queries.fiscal_years(con, ticker, last or 3)
+        return (company_meta(by_ticker[ticker], years),
+                ratio_table(queries.ratios(con, ticker, years), years))
 
     @app.callback(Output({"type": "dcf", "key": ALL}, "value"),
                   Output({"type": "dcf-how", "key": ALL}, "children"),
@@ -283,11 +304,34 @@ def _company_callbacks(app: Dash, db, companies: list[dict], cov: queries.Covera
                            view, dark=theme_name(light) == "dark")
 
     @app.callback(Output("statement", "children"), Input("ticker", "value"),
-                  Input("statement-tab", "active_tab"))
-    def _statement(ticker, tab):
+                  Input("statement-tab", "active_tab"), Input("statement-years", "value"))
+    def _statement(ticker, tab, last):
         con = db.cursor()
-        years = queries.fiscal_years(con, ticker)
-        return statement_table(queries.statement(con, ticker, tab, years), years)
+        years = queries.fiscal_years(con, ticker, last or 3)
+        return statement_table(queries.statement(con, ticker, tab, years), years,
+                               queries.revisions(con, ticker, years))
+
+    @app.callback(Output("revision-detail", "children"), Output("revision-open", "data"),
+                  Input({"type": "revision", "concept": ALL, "year": ALL}, "n_clicks"),
+                  Input("ticker", "value"), Input("theme-light", "value"),
+                  State("revision-open", "data"), prevent_initial_call=True)
+    def _revision(clicks, ticker, light, opened):
+        # As with explain: a new company clears the panel and a redrawn table's
+        # markers (n_clicks 0) do nothing; a click opens that figure's history,
+        # and the theme switch redraws an open one in the new colours.
+        prop = [t["prop_id"] for t in ctx.triggered]
+        if "ticker.value" in prop:
+            return revision_detail(None, []), None
+        trig = ctx.triggered_id
+        if isinstance(trig, dict) and any(t["value"] for t in ctx.triggered):
+            opened = {"concept": trig["concept"], "year": trig["year"]}
+        elif not ("theme-light.value" in prop and opened):
+            raise PreventUpdate
+        con = db.cursor()
+        row = queries.revision(con, ticker, opened["concept"], opened["year"])
+        filings = queries.revision_filings(con, ticker, opened["concept"], opened["year"],
+                                           row["tag"])
+        return revision_detail(row, filings, dark=theme_name(light) == "dark"), opened
 
     @app.callback(Output("explain-result", "children"),
                   Input({"type": "explain", "kind": ALL, "key": ALL}, "n_clicks"),

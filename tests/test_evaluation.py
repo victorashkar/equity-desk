@@ -299,22 +299,22 @@ def test_frozen_scores_are_produced_by_this_code(wh):
 def test_check_command_prints_the_totals_and_exits_1_when_a_score_drops(tmp_path, capsys):
     # The command CI runs, against a copy of the frozen file in which one score
     # (answer accuracy 0.95614, i.e. 327 of 342) has been raised to 1.0 and the
-    # number of checks to 38,592, one more than the suite has. Both must be
+    # number of checks to 58,791, one more than the suite has. Both must be
     # reported as drops and the command must exit 1, which fails the CI step.
     frozen = json.loads(E.SCORES_FILE.read_text())
-    assert frozen["counts"] == {"questions": 516, "checks": 38591, "checks_passed": 38547}
+    assert frozen["counts"] == {"questions": 516, "checks": 58790, "checks_passed": 58746}
     frozen["scores"]["answer_accuracy"] = 1.0
-    frozen["counts"]["checks"] = 38592
+    frozen["counts"]["checks"] = 58791
     raised = tmp_path / "raised.json"
     raised.write_text(json.dumps(frozen))
     with pytest.raises(SystemExit) as e:
         E.main(["--check", "--scores", str(raised)])
     assert e.value.code == 1
     out, err = capsys.readouterr()
-    assert "Financial checks: 38,547 of 38,591 pass (99.89%)" in out
+    assert "Financial checks: 58,746 of 58,790 pass (99.93%)" in out
     assert "Questions: 516 (342 answerable)" in out
     assert "answer_accuracy fell from 100.0000% to 95.6140%" in err
-    assert "number of checks fell from 38592 to 38591" in err
+    assert "number of checks fell from 58791 to 58790" in err
     assert "No score below" not in out
 
 
@@ -332,3 +332,37 @@ def test_readme_and_ci_quote_the_frozen_file_and_the_gate():
     ci = (config.ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
     assert "push:" in ci and "pull_request:" in ci
     assert "run: python -m equity_desk.evaluation --check --out eval-ci.json" in ci
+
+
+def test_every_revision_row_traces_to_the_raw_files(wh):
+    """The revision family rebuilds each mart.revisions row from the raw facts
+    and split files; all 20,199 hold. A changed latest value is caught."""
+    raw = E.load_raw()
+    fam = E.revision_checks(wh, raw, config.EXTRACT_DIR)
+    assert (fam.checked, fam.passed) == (20_199, 20_199)
+    con = wh.cursor()
+    con.execute("CREATE TEMP TABLE rev_copy AS SELECT * FROM mart.revisions")
+    con.execute("UPDATE rev_copy SET latest_value = latest_value + 1 "
+                "WHERE ticker='MSFT' AND concept='net_income' AND fiscal_year=2017")
+
+    class Swapped:
+        def execute(self, sql, *a):
+            return con.execute(sql.replace("mart.revisions", "rev_copy"), *a)
+
+    bad = E.revision_checks(Swapped(), raw, config.EXTRACT_DIR)
+    assert bad.checked - bad.passed == 1
+    assert bad.failures[0]["concept"] == "net_income"
+    assert "latest_value: mart 25489000001.0, raw 25489000000.0" in bad.failures[0]["problem"]
+
+
+@pytest.mark.parametrize("concept,first,latest,filed,want", [
+    # Walmart's 3-for-1 split on 2024-02-26 lies between the two filings.
+    ("shares_diluted", 2_734e6, 8_202e6, ("2023-03-17", "2025-03-14"), (3.0, "price split check")),
+    ("eps_diluted", 11.89, 2.97, ("2019-10-31", "2021-10-29"), (4.0, "whole-number ratio")),
+    ("shares_diluted", 8_724e6, 1_091e6, ("2020-02-24", "2022-02-11"), (0.125, "whole-number ratio")),
+    ("shares_diluted", 751_800_000, 751.8, ("2022-02-24", "2024-02-22"), None),   # scale error
+    ("revenue", 100.0, 300.0, ("2020-01-01", "2022-01-01"), None),               # not per share
+])
+def test_split_match(concept, first, latest, filed, want):
+    splits = [("2024-02-26", 3.0)] if want and want[1] == "price split check" else []
+    assert E.split_match(concept, first, latest, *filed, splits) == want

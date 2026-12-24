@@ -1,7 +1,7 @@
 {
   "run": {
     "command": "python -m equity_desk.bench",
-    "started_at": "2026-12-23T22:22:14-08:00",
+    "started_at": "2026-12-23T23:24:51-08:00",
     "machine": {
       "os": "macOS 26.5.1",
       "arch": "arm64",
@@ -17,7 +17,7 @@
       "scikit-learn": "1.9.1",
       "networkx": "3.6.1"
     },
-    "commit": "e10972efdcb1",
+    "commit": "4250cb6eed4e",
     "uncommitted_code_or_data": false
   },
   "extract_retrieved": "2026-12-22",
@@ -2484,8 +2484,8 @@
       }
     },
     "slider_recompute": {
-      "p50_ms": 13.25,
-      "p95_ms": 14.92,
+      "p50_ms": 13.31,
+      "p95_ms": 14.23,
       "n": 200
     }
   },
@@ -3420,8 +3420,8 @@
       "documents": 10,
       "passages": 3708,
       "vocabulary": 109785,
-      "load_s": 0.008,
-      "index_build_s": 0.298,
+      "load_s": 0.009,
+      "index_build_s": 0.296,
       "retrieval": {
         "queries": 22,
         "k": 5,
@@ -3486,9 +3486,9 @@
       },
       "latency": {
         "searches": 440,
-        "median_ms": 0.9,
-        "p95_ms": 1.08,
-        "max_ms": 1.2
+        "median_ms": 0.92,
+        "p95_ms": 1.1,
+        "max_ms": 1.26
       }
     },
     "universe": {
@@ -3567,9 +3567,9 @@
       "p-msft-copilot"
     ],
     "latency_ms": {
-      "median": 1.26,
-      "p95": 3.05,
-      "max": 7.4
+      "median": 1.22,
+      "p95": 3.06,
+      "max": 7.99
     },
     "setup_s": 0.304
   },
@@ -3703,8 +3703,8 @@
         "in_group": 59
       }
     },
-    "fit_ms": 23.8,
-    "graph_build_ms": 4.0
+    "fit_ms": 24.9,
+    "graph_build_ms": 3.8
   },
   "freshness": {
     "as_of": "2026-12-23",
@@ -3772,18 +3772,18 @@
   },
   "speed": {
     "warehouse_build": {
-      "p50_ms": 1088.28,
-      "p95_ms": 1151.73,
+      "p50_ms": 1132.63,
+      "p95_ms": 1164.08,
       "n": 5
     },
     "company_view_queries": {
-      "p50_ms": 7.88,
-      "p95_ms": 8.73,
+      "p50_ms": 7.34,
+      "p95_ms": 8.41,
       "n": 100
     },
     "screener_refresh": {
-      "p50_ms": 3.64,
-      "p95_ms": 3.97,
+      "p50_ms": 3.56,
+      "p95_ms": 3.9,
       "n": 200,
       "universe": 100,
       "result_sizes": {
