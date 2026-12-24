@@ -9,15 +9,19 @@ Sources (see docs/DATA.md for licences):
 Full responses go to data/raw (ignored by git). The extract keeps only what the
 app uses: annual (10-K) facts for the tags in the concept dictionary, recent
 quarterly (10-Q) facts for the concepts trailing twelve-month figures need, a few
-submission fields, and daily price rows. data/extract/manifest.json lists every
+submission fields, and daily price rows. Where a company's facts stop at an
+earlier 10-Q, the later 10-Qs' own XBRL instances are read from EDGAR Archives
+(xbrl_instance.py) and trimmed the same way. data/extract/manifest.json lists every
 extract file with its source URL and retrieval date.
 
 Run:  python -m equity_desk.fetch
       python -m equity_desk.fetch --prices   only the Yahoo prices of every universe
                                              company, SPY and QQQ (cache first)
       python -m equity_desk.fetch --prices --offline   the same from the cache only
-      python -m equity_desk.fetch --retrim   re-trim the company facts from the
-                                             data/raw cache, no network
+      python -m equity_desk.fetch --retrim   re-trim the company facts and 10-Q
+                                             instances from the data/raw cache, no network
+      python -m equity_desk.fetch --instances  only the 10-Q XBRL instances where the
+                                             company facts stop early (cache first)
 """
 
 from __future__ import annotations
@@ -33,6 +37,7 @@ from pathlib import Path
 from . import config
 from .concepts import ALL_TAGS, QUARTERLY_TAGS
 from .ingest import FetchError, PoliteClient
+from . import xbrl_instance
 
 SEC_FACTS = "https://data.sec.gov/api/xbrl/companyfacts/CIK{cik:010d}.json"
 SEC_SUBMISSIONS = "https://data.sec.gov/submissions/CIK{cik:010d}.json"
@@ -289,6 +294,57 @@ def _fetch_fundamentals(sec: PoliteClient, extract_dir: Path, use_cache: bool) -
     return entries, stats
 
 
+def _fetch_instances(sec: PoliteClient, extract_dir: Path, use_cache: bool,
+                     tickers=None) -> tuple[list[dict], dict]:
+    """The fallback of xbrl_instance.py: for each company, the 10-Qs filed
+    after the latest filing its company facts hold, read from each filing's
+    own XBRL instance in EDGAR Archives and written to
+    sec/xbrl10q_<ticker>_<accession>.json. Reads the companyfacts and
+    submissions files already in the extract; files of a company that no
+    longer needs them are removed."""
+    entries: list[dict] = []
+    filings: list[str] = []
+    for ticker in tickers or config.COMPANIES:
+        cik = config.COMPANIES[ticker]
+        sub_path = extract_dir / "sec" / f"submissions_{ticker}.json"
+        if not sub_path.exists():
+            continue                 # no filing list to compare with (a re-trim of a new company)
+        facts = json.loads((extract_dir / "sec" / f"companyfacts_{ticker}.json").read_text())
+        subs = json.loads(sub_path.read_text())
+        wanted = set()
+        for f in xbrl_instance.missing_10qs(facts, subs, EARLIEST_QUARTER_END):
+            acc = f["accessionNumber"]
+            index = sec.get(xbrl_instance.archive_url(cik, acc, "index.json"), use_cache).json()
+            name = xbrl_instance.instance_name(index, f["primaryDocument"])
+            if name is None:
+                continue
+            url = xbrl_instance.archive_url(cik, acc, name)
+            got = sec.get(url, use_cache)
+            rows = xbrl_instance.parse_instance(got.body, cik, QUARTERLY_TAGS, acc, f["form"],
+                                                f["filingDate"])
+            p = extract_dir / xbrl_instance.extract_file(ticker, acc)
+            _write_json(p, {"cik": cik, "ticker": ticker, "accession": acc, "form": f["form"],
+                            "filed": f["filingDate"], "report_date": f["reportDate"],
+                            "source_url": url, "facts": rows})
+            entries.append(_entry(extract_dir, p, url, got.retrieved_at, "sec"))
+            wanted.add(p.name)
+            filings.append(f"{ticker} {acc} ({f['reportDate']})")
+        for old in xbrl_instance.instance_files(extract_dir, ticker):
+            if old.name not in wanted:
+                old.unlink()
+    return entries, {"filings": filings}
+
+
+def fetch_instances(extract_dir: Path = config.EXTRACT_DIR, raw_dir: Path = config.RAW_DIR,
+                    refresh: bool = False, offline: bool = False) -> dict:
+    """Only the 10-Q instance fallback; its manifest entries are replaced."""
+    sec = PoliteClient(raw_dir / "sec", config.SEC_USER_AGENT, max_per_second=8,
+                       retries=0 if offline else 3, session=_NoNetwork() if offline else None)
+    entries, stats = _fetch_instances(sec, extract_dir, not refresh)
+    _update_stats(extract_dir, "sec_instances", {**stats, "network_requests": sec.network_calls})
+    return merge_manifest(extract_dir, ("sec/" + xbrl_instance.FILE_PREFIX,), entries)
+
+
 def _yahoo_client(raw_dir: Path, offline: bool = False) -> PoliteClient:
     """The Yahoo client: YAHOO_PER_SECOND at most, the same cache as the other
     market sources. Offline it reads only the cache and fails on a missing file."""
@@ -422,8 +478,10 @@ def fetch_fundamentals(extract_dir: Path = config.EXTRACT_DIR, raw_dir: Path = c
     """The weekly part: SEC ticker map, company facts and submissions."""
     sec = PoliteClient(raw_dir / "sec", config.SEC_USER_AGENT, max_per_second=8)
     entries, stats = _fetch_fundamentals(sec, extract_dir, not refresh)
+    more, inst = _fetch_instances(sec, extract_dir, not refresh)
     _update_stats(extract_dir, "sec", stats)
-    return merge_manifest(extract_dir, FUNDAMENTALS_PREFIXES, entries)
+    _update_stats(extract_dir, "sec_instances", inst)
+    return merge_manifest(extract_dir, FUNDAMENTALS_PREFIXES, entries + more)
 
 
 class _NoNetwork:
@@ -436,16 +494,19 @@ class _NoNetwork:
 def retrim_company_facts(extract_dir: Path = config.EXTRACT_DIR,
                          raw_dir: Path = config.RAW_DIR) -> list[str]:
     """Write every companyfacts_*.json of the extract again from the full
-    responses cached in data/raw, with the dictionary's current tags. Nothing
-    is downloaded (a missing cache file is an error), and the manifest, the
-    submissions and fetch_stats.json are left as they are: the source files
-    and their retrieval dates do not change, only what is kept from them."""
+    responses cached in data/raw, with the dictionary's current tags, then the
+    10-Q instance files the same way. Nothing is downloaded (a missing cache
+    file is an error); the submissions are left as they are, and the manifest
+    changes only by the instance files: the source files and their retrieval
+    dates do not change, only what is kept from them."""
     sec = PoliteClient(raw_dir / "sec", config.SEC_USER_AGENT, retries=0, session=_NoNetwork())
     written = []
     for ticker, cik in config.COMPANIES.items():
         got = sec.get(SEC_FACTS.format(cik=cik), use_cache=True)
         _write_json(extract_dir / "sec" / f"companyfacts_{ticker}.json", trim_company_facts(got.json()))
         written.append(ticker)
+    entries, _ = _fetch_instances(sec, extract_dir, use_cache=True)
+    merge_manifest(extract_dir, ("sec/" + xbrl_instance.FILE_PREFIX,), entries)
     return written
 
 
@@ -464,9 +525,12 @@ def fetch_all(extract_dir: Path = config.EXTRACT_DIR, raw_dir: Path = config.RAW
     sec = PoliteClient(raw_dir / "sec", config.SEC_USER_AGENT, max_per_second=8)
     use_cache = not refresh
     entries, stats = _fetch_fundamentals(sec, extract_dir, use_cache)
+    more, inst = _fetch_instances(sec, extract_dir, use_cache)
+    entries += more
     market, yahoo = _fetch_market(_other_client(raw_dir), extract_dir, treasury_years, use_cache,
                                   _yahoo_client(raw_dir))
-    _write_json(extract_dir / "fetch_stats.json", {"sec": stats, "yahoo": yahoo})
+    _write_json(extract_dir / "fetch_stats.json", {"sec": stats, "sec_instances": inst,
+                                                   "yahoo": yahoo})
     return _write_manifest(extract_dir, entries + market)
 
 
@@ -480,8 +544,11 @@ def main(argv: list[str] | None = None) -> None:
                     help="re-trim the company facts from the data/raw cache without network")
     ap.add_argument("--prices", action="store_true",
                     help="fetch only the Yahoo stock and ETF prices (every universe company, SPY, QQQ)")
+    ap.add_argument("--instances", action="store_true",
+                    help="fetch only the 10-Q XBRL instances where the company facts stop early")
     ap.add_argument("--offline", action="store_true",
-                    help="with --prices: read every response from the data/raw cache, no network")
+                    help="with --prices or --instances: read every response from the data/raw "
+                         "cache, no network")
     args = ap.parse_args(argv)
     if args.prices:
         fetch_prices(refresh=args.refresh, offline=args.offline)
@@ -492,6 +559,12 @@ def main(argv: list[str] | None = None) -> None:
               f"second (limit {y['max_requests_per_second']})")
         print(f"  checks: {y['issues']['gap']} gaps, {y['issues']['jump']} jumps, "
               f"{y['issues']['split']} splits ({'; '.join(y['splits']) or 'none'})")
+        return
+    if args.instances:
+        fetch_instances(refresh=args.refresh, offline=args.offline)
+        s = json.loads((config.EXTRACT_DIR / "fetch_stats.json").read_text())["sec_instances"]
+        print(f"10-Q XBRL instances: {len(s['filings'])} filings ({'; '.join(s['filings']) or 'none'}), "
+              f"{s['network_requests']} network requests")
         return
     if args.retrim:
         done = retrim_company_facts()

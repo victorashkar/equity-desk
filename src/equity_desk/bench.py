@@ -89,6 +89,7 @@ from .concepts import CONCEPTS, CORE_CONCEPTS
 from .universe import DIVISION_NAMES, read_universe
 from .warehouse import build
 from .quarterly import normalise_quarters
+from .xbrl_instance import load_company_facts
 from .xbrl_normalise import derivation_check, normalise
 
 PCT_TOL = 1e-4
@@ -221,8 +222,7 @@ def reconcile_ttm(con, extract_dir: Path) -> dict:
     mismatches = []
     latest_available = 0
     for ticker in config.COMPANIES:
-        n = normalise_quarters(json.loads(
-            (extract_dir / "sec" / f"companyfacts_{ticker}.json").read_text()), ticker)
+        n = normalise_quarters(load_company_facts(extract_dir, ticker), ticker)
         values: dict[tuple[int, int], dict[str, float]] = {}
         for f in n.chosen:
             values.setdefault((f.fiscal_year, f.fiscal_quarter), {})[f.concept] = f.value

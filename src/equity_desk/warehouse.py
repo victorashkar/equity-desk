@@ -36,6 +36,7 @@ from .library import passage_files, read_passage_file
 from .prices import check_series, load_prices, load_splits
 from .transform import run_models
 from .quarterly import normalise_quarters
+from .xbrl_instance import load_company_facts
 from .xbrl_normalise import normalise
 
 FILING_INDEX = "https://www.sec.gov/Archives/edgar/data/{cik}/{acc_nodash}/{doc}"
@@ -56,14 +57,18 @@ QUARTER_FACT_COLUMNS = ["ticker", "concept", "tag", "fiscal_year", "fiscal_quart
 def _load_fundamentals(con, extract_dir: Path, manifest: dict) -> None:
     history, chosen, companies, filings, shares = [], [], [], [], []
     quarters, quarter_facts = [], []
+    # A quarterly value read from a 10-Q's own XBRL instance keeps that
+    # file's retrieval date; every other one the company facts'.
+    retrieved_by_url = {f["url"]: f["retrieved_at"] for f in manifest.values()}
     for ticker, cik in config.COMPANIES.items():
         facts_file = f"sec/companyfacts_{ticker}.json"
         retrieved = manifest[facts_file]["retrieved_at"]
         company_facts = json.loads((extract_dir / facts_file).read_text())
         n = normalise(company_facts, ticker)
-        qn = normalise_quarters(company_facts, ticker)
+        qn = normalise_quarters(load_company_facts(extract_dir, ticker), ticker)
         quarters += [q.as_dict() for q in qn.quarters]
-        quarter_facts += [{**f.as_dict(), "retrieved_at": retrieved} for f in qn.chosen]
+        quarter_facts += [{**f.as_dict(), "retrieved_at": retrieved_by_url.get(f.source_url, retrieved)}
+                          for f in qn.chosen]
         for f in n.history:
             history.append({**f.as_dict(), "retrieved_at": retrieved})
         for f in n.chosen:
