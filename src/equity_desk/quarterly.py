@@ -39,6 +39,10 @@ Every value keeps its tag, the accession of the filing it comes from (for a
 fourth quarter the 10-K, for a quarter derived from two year-to-date figures
 the later 10-Q) and, for a derived value, its formula with the accession of
 every input.
+
+The rows may include those read from a 10-Q's own XBRL instance where the
+company facts stop early (xbrl_instance.merge); such a row carries the
+instance URL in "src", and a value taken from it keeps that URL as its source.
 """
 
 from __future__ import annotations
@@ -213,7 +217,8 @@ def _flow_by_tag(facts: dict, concept: Concept, tag: str, quarters: list[Quarter
         start = src[0]["start"] if formula is None else q.period_start
         return QuarterFact(ticker, concept.key, tag, q.fiscal_year, q.fiscal_quarter,
                            start, q.period_end, value, concept.unit, last["accn"],
-                           last["form"], last["filed"], url, formula is not None, formula)
+                           last["form"], last["filed"], last.get("src", url),
+                           formula is not None, formula)
 
     for ys, qs in by_year.items():
         got: dict[int, tuple[float, list[dict]]] = {}
@@ -265,7 +270,7 @@ def _balance_by_tag(facts: dict, concept: Concept, tags, quarters: list[Quarter]
                 continue
             out[(tag, q.fiscal_year, q.fiscal_quarter)] = QuarterFact(
                 ticker, concept.key, tag, q.fiscal_year, q.fiscal_quarter, None, end,
-                float(r["val"]), concept.unit, r["accn"], r["form"], r["filed"], url)
+                float(r["val"]), concept.unit, r["accn"], r["form"], r["filed"], r.get("src", url))
     return out
 
 
@@ -309,13 +314,14 @@ def normalise_quarters(company_facts: dict, ticker: str) -> QuarterlyNormalised:
 
 
 if __name__ == "__main__":   # python -m equity_desk.quarterly TICKER
-    import json
     import sys
     from pathlib import Path
 
+    from .xbrl_instance import load_company_facts
+
     ticker = sys.argv[1] if len(sys.argv) > 1 else "AAPL"
-    sec = Path(__file__).resolve().parents[2] / "data" / "extract" / "sec"
-    n = normalise_quarters(json.loads((sec / f"companyfacts_{ticker}.json").read_text()), ticker)
+    extract = Path(__file__).resolve().parents[2] / "data" / "extract"
+    n = normalise_quarters(load_company_facts(extract, ticker), ticker)
     for q in n.quarters:
         print(q.fiscal_year, f"Q{q.fiscal_quarter}", q.period_start, q.period_end)
     for f in n.chosen:

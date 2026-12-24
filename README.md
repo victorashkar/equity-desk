@@ -11,7 +11,7 @@ What it does:
 
 - **Screener and Company view**: statements, ratios with their formulas and
   a trailing twelve-month (TTM) column built from the 10-Qs, a screener on
-  the latest fiscal year or the TTM, a price chart with indicators, the five nearest peers by financial profile
+  the latest fiscal year or the TTM (with year-over-year TTM growth), a price chart with indicators, the five nearest peers by financial profile
   (each with the reason), and a DCF at the weighted average cost of capital
   with explained sliders, a sensitivity grid and a football-field chart that
   sets it against peer multiples and the traded price; revised figures are
@@ -26,19 +26,19 @@ What it does:
   figures, and a dark/light theme.
 
 The ratios, multiples, trailing twelve-month (TTM) figures, table ages
-and revision history are dbt-duckdb models in [src/equity_desk/dbt](src/equity_desk/dbt) (five staging views and eight
+and revision history are dbt-duckdb models in [src/equity_desk/dbt](src/equity_desk/dbt) (five staging views and nine
 marts: `fundamentals_wide`, `ratios`, `valuation_snapshot`, `freshness`,
-`revisions`, `fundamentals_quarterly`, `ttm`, `ratios_ttm`), formulas
-stored as text, checked by 111 dbt schema tests (unique keys, not null,
-relationships, margin ranges, change = latest - first on revisions, one row
-per fiscal quarter, TTM only over four contiguous quarters). Each refresh and
+`revisions`, `fundamentals_quarterly`, `ttm`, `ratios_ttm`, `ttm_growth`), formulas
+stored as text, checked by 125 dbt schema tests (unique keys, not null, relationships,
+margin ranges, change = latest - first on revisions, one row per fiscal quarter, TTM
+only over four contiguous quarters and TTM growth over eight). Each refresh and
 Airflow run runs them after building the marts (the `schema_tests` step)
 and stops on a failed test. Two Apache Airflow DAGs keep the data current: weekly for SEC
 fundamentals and filing text, daily for prices and Treasury yields.
 
 An evaluation suite checks every stored figure (yearly and quarterly), ratio (TTM too),
 valuation input and daily price, and the accounting identities where tagged, against the
-original SEC and Yahoo files (218,347 checks) and scores the assistant on 516 questions. The scores are frozen in
+original SEC and Yahoo files (276,887 checks) and scores the assistant on 516 questions. The scores are frozen in
 [results/eval_scores.json](results/eval_scores.json); `python -m equity_desk.evaluation
 --check` exits 1 if any score or count is below that file, and the "Evaluation suite" step
 of [.github/workflows/ci.yml](.github/workflows/ci.yml) runs it on every push and pull request.
@@ -84,10 +84,9 @@ rather than to the app's own output.
 - Revised figures: only full-year 10-K facts are used, and when a later 10-K reports a
   different value for a year, the latest filing wins. The earlier value is kept in the
   history table and the `revisions` mart.
-- Recent quarters: 10-Q figures for 16 concepts are normalised by the same two rules; the
-  fourth quarter is the 10-K's year minus the first three (marked as derived), and a TTM
-  figure is the sum of four contiguous quarters or "not available", never three quarters
-  or the fiscal year.
+- Recent quarters: 10-Q figures for 16 concepts since 2021 follow the same two rules; Q4 is
+  the year minus three 10-Qs (derived); a TTM figure needs four contiguous quarters and
+  TTM growth eight, otherwise "not available", never three quarters or the fiscal year.
 - Missing lines: 4 concepts (total liabilities, SG&A, short-term debt, the provision for
   credit losses) may be derived by a stated accounting rule and are marked as derived.
   Anything else untagged stays empty: a ratio with an empty input is empty, and the
@@ -112,7 +111,7 @@ companies.
 | Data or view | Companies or symbols covered |
 |---|---|
 | XBRL fundamentals: statements, ratios, screener growth, margin, return and leverage columns, peers | 100 of 100 companies |
-| Quarterly (10-Q) figures since 2024 and TTM ratios | 100 companies; latest TTM revenue for 99 (Bank of New York Mellon's 10-Qs use no dictionary revenue tag) |
+| Quarterly (10-Q) figures since 2021, TTM ratios and TTM growth | 100 companies (13 later 10-Qs of 7 read from their own XBRL files); latest TTM revenue and its growth for 99 (Bank of New York Mellon's 10-Qs use no dictionary revenue tag), operating income growth for 71, net income growth for 96 |
 | Filing text (latest 10-K and 10-Q) in the Library and Ask tabs | 100 of 100 companies in `data/library` (200 filings, 97,203 passages); the fast extract `data/extract/filings` holds the 5 hand-checked ones (10 filings, 3,708 passages) |
 | Daily prices | 104 symbols: all 100 companies (five years from December 2021, 28 split events), 2 ETFs (QQQ, SPY), 2 crypto pairs (BTCUSDT, ETHUSDT) |
 | Price chart, valuation snapshot, the close in the DCF and the football field's 52-week range | 100 of 100 companies |
@@ -132,14 +131,14 @@ with the 97,203 passages in `data/library`; colours come from `assets/tokens.css
 | View | What the capture shows | Dark | Light |
 |---|---|---|---|
 | Company | Apple's statements and ratios, price chart with indicators, valuation snapshot, nearest peers | [company-dark.png](docs/screenshots/company-dark.png) | [company-light.png](docs/screenshots/company-light.png) |
-| Screener | All 100 companies on the latest fiscal year with no filter set, first page of 25 rows | [screener-dark.png](docs/screenshots/screener-dark.png) | [screener-light.png](docs/screenshots/screener-light.png) |
+| Screener | All 100 companies on the latest fiscal year with no filter set, first page of 25 rows (the two TTM-only growth columns read "not available") | [screener-dark.png](docs/screenshots/screener-dark.png) | [screener-light.png](docs/screenshots/screener-light.png) |
 | Watchlist | AAPL, MSFT, KO, SPY, QQQ, BTCUSDT and ETHUSDT with 1-day, 1-month and 1-year change | [watchlist-dark.png](docs/screenshots/watchlist-dark.png) | [watchlist-light.png](docs/screenshots/watchlist-light.png) |
 | Library | The search "talc litigation": the 10 best of 97,203 passages, each with its filing, item and accession number | [library-dark.png](docs/screenshots/library-dark.png) | [library-light.png](docs/screenshots/library-light.png) |
 | Ask | "Compare the operating margin of Microsoft and Coca-Cola": two cited sentences (46.8% and 28.7%) and the passed source check | [ask-dark.png](docs/screenshots/ask-dark.png) | [ask-light.png](docs/screenshots/ask-light.png) |
 | Learn | The ROE against ROIC lesson worked on Apple's fiscal 2026 10-K, 3 of 3 checks matching the app | [learn-dark.png](docs/screenshots/learn-dark.png) | [learn-light.png](docs/screenshots/learn-light.png) |
 | Company and Screener on a 375 px phone | Apple's statements with two fiscal years in view and the rest scrolling sideways; the screener's filters stacked above its table, the ticker column held | [company-phone-dark.png](docs/screenshots/company-phone-dark.png), [screener-phone-dark.png](docs/screenshots/screener-phone-dark.png) | [company-phone-light.png](docs/screenshots/company-phone-light.png), [screener-phone-light.png](docs/screenshots/screener-phone-light.png) |
 | DCF football field | Coca-Cola's value per share by method: DCF across the sensitivity grid ($34.75 to $148.25, base $58.00), the low to high of its five nearest peers' EV/Revenue, EV/EBIT, EV/EBITDA and P/E, the 52-week range and the $92.78 close; the EV/EBIT hover names each peer's multiple, and the table bridges each bar from EV to a share (docs/HOW_IT_WORKS.md, sec. 8) | [dcf-football-dark.png](docs/dcf-football-dark.png) | [dcf-football-light.png](docs/dcf-football-light.png) |
-| Trailing twelve months | Coca-Cola's income statement and ratios for FY2023 to FY2025 with a TTM column to 2 Oct 2026 (TTM revenue $51,054m, operating margin 30.0% against 28.7% for FY2025), the table scrolled to it with the line names held; the screener on the TTM of all 100 companies, windows ending 2025-12-31 to 2026-12-03 | [ttm-company-dark.png](docs/ttm-company-dark.png), [ttm-screener-dark.png](docs/ttm-screener-dark.png) | [ttm-company-light.png](docs/ttm-company-light.png), [ttm-screener-light.png](docs/ttm-screener-light.png) |
+| Trailing twelve months | Coca-Cola's income statement and ratios for FY2023 to FY2025 with a TTM column to 2 Oct 2026 (TTM revenue $51,054m, operating margin 30.0% against 28.7% for FY2025), the table scrolled to it with the line names held; the screener on the TTM of all 100 companies with TTM revenue, operating income and net income growth, windows ending 2026-09-26 to 2026-12-03 | [ttm-company-dark.png](docs/ttm-company-dark.png), [ttm-screener-dark.png](docs/ttm-screener-dark.png) | [ttm-company-light.png](docs/ttm-company-light.png), [ttm-screener-light.png](docs/ttm-screener-light.png) |
 | Revision history | Microsoft's last 10 fiscal years with a "rev" marker on each figure a later 10-K changed; FY2017 net income opened: first filed as $21,204m (2017-08-02), $25,489m since the FY2018 10-K restated it for the revenue standard (+20.2%), the step chart and the three 10-Ks with EDGAR links | [revision-history-dark.png](docs/revision-history-dark.png) | [revision-history-light.png](docs/revision-history-light.png) |
 
 ![DCF football field, light theme: Coca-Cola's DCF range, the four peer-multiple ranges (EV/EBITDA a single point on Verizon) and the 52-week range against the $58.00 base DCF and the $92.78 close, with the EV/EBIT hover listing Union Pacific 20.2x, Verizon 11.9x and the three peers without tagged operating income](docs/dcf-football-light.png)
@@ -156,10 +155,11 @@ with the 97,203 passages in `data/library`; colours come from `assets/tokens.css
    core concepts and 2 bank lines mapped to us-gaap tags in priority order;
    full-year 10-K facts, the latest filing wins and superseded values stay in
    a history table; four concepts are derived only when untagged. Quarters
-   follow the same rules, the fourth derived as the year minus three 10-Qs.
+   from 2021 follow the same rules (Q4 = year minus three 10-Qs;
+   `xbrl_instance.py` fills 10-Qs the company facts lack).
 4. **Model and check** (`warehouse.py`, `dbt/`, `transform.py`): DuckDB with
-   `raw`, `staging` and `mart` schemas; ratios, multiples and TTM sums (window
-   functions over four contiguous quarters) are SQL with their formula text,
+   `raw`, `staging` and `mart` schemas; ratios, multiples, TTM sums and growth
+   (window functions over four and eight quarters) are SQL with their formula text,
    and a NULL input gives a NULL ratio.
 5. **Show** (`app.py` wires the tabs; `views/` builds each tab's tables,
    cards and charts): the screener keeps missing values as "not available"
@@ -182,7 +182,7 @@ with the 97,203 passages in `data/library`; colours come from `assets/tokens.css
 flowchart LR
     subgraph Sources[Public sources]
         SEC[SEC EDGAR<br/>company facts, submissions,<br/>ticker map]
-        ARC[EDGAR Archives<br/>10-K and 10-Q HTML]
+        ARC[EDGAR Archives<br/>10-K and 10-Q HTML,<br/>10-Q XBRL instances]
         TSY[US Treasury<br/>yield curve CSV]
         YF[Yahoo chart endpoint<br/>stocks and ETFs]
         BN[Binance public API<br/>crypto candles]
@@ -214,10 +214,11 @@ flowchart LR
         CON[concepts<br/>25 core concepts, 2 bank lines,<br/>derivations]
         NORM[xbrl_normalise<br/>one value per concept and year,<br/>latest filing wins]
         QTR[quarterly<br/>fiscal quarter calendar,<br/>Q4 = year - three 10-Qs]
+        XI[xbrl_instance<br/>10-Q XBRL file where<br/>company facts stop early]
         PR[prices<br/>gap, jump, split checks]
         WH[warehouse<br/>build schemas, load, compute]
         TR[transform<br/>run dbt model files,<br/>or dbt build]
-        DBT[dbt/<br/>stg_* views, ratios,<br/>valuation_snapshot, freshness,<br/>revisions, quarterly, ttm,<br/>ratios_ttm, 111 schema tests]
+        DBT[dbt/<br/>stg_* views, ratios,<br/>valuation_snapshot, freshness,<br/>revisions, quarterly, ttm,<br/>ratios_ttm, ttm_growth,<br/>125 schema tests]
     end
 
     subgraph Analytics[Analytics]
@@ -262,6 +263,7 @@ flowchart LR
     LIB --> PAS
     EXT --> NORM & QTR & PR
     CON --> NORM & QTR
+    EXT --> XI --> QTR
     NORM --> WH
     QTR --> WH
     PR --> WH
@@ -294,7 +296,7 @@ flowchart LR
 
 ## Results
 
-Every number here was produced on 24 December 2026 on commit `3b8e035`
+Every number here was produced on 24 December 2026 on commit `d15ed95`
 with no uncommitted code or data, on an Apple M3 Ultra (28 cores, 96 GB)
 under macOS 26.5.1, Python 3.11.16. Each results file repeats this under
 `"run"`. Counts and scores are the same on any machine (CI recomputes
@@ -311,24 +313,25 @@ them); timings are from this machine only.
 | Measure | Result |
 |---|---|
 | Ratio reconciliation: SQL ratios against an independent Python recomputation from the XBRL facts | 12,987 of 12,987 (100%); 2,899 of them missing in both |
-| TTM reconciliation: SQL TTM figures and ratios at every quarter end against a separate Python recomputation from the quarterly facts | 14,209 of 14,209 (100%); 5,910 of them missing in both |
-| How far apart the screened windows end | latest TTM of 93 of 100 companies within 92 days of the latest (2026-12-03), against 8 of 100 latest fiscal years; 1,478 fourth quarters derived as the year minus three 10-Qs, 781 of 1,093 four-quarter windows contiguous |
+| TTM reconciliation: SQL TTM figures, ratios and growth at every quarter end against a separate Python recomputation from the quarterly facts | 34,455 of 34,455 (100%); 10,670 of them missing in both |
+| How far apart the screened windows end | latest TTM of 100 of 100 companies within 92 days of the latest (2026-12-03; 93 before the XBRL-file fallback), against 8 of 100 latest fiscal years; 3,658 fourth quarters derived as the year minus three 10-Qs, 1,985 of 2,297 four-quarter windows contiguous, 1,585 eight-quarter ones (revenue growth at 1,550 quarter ends from 2022-10-01) |
 | XBRL concept coverage, latest fiscal year, 25 core concepts, 100 companies | 83.3% (80.4% from reported tags only; 71 values derived); 4 companies have all 25; bank lines: net interest income for 12, provision for credit losses for 15 |
 | Derived total liabilities against the reported figure | within 1% in 693 of 704 company-years |
-| dbt schema tests | 110 of 111 pass; 1 warn-only list of 1 net margin above 100% (CME 2017) for review |
+| dbt schema tests | 124 of 125 pass; 1 warn-only list of 1 net margin above 100% (CME 2017) for review |
 | Daily prices: every stored row and split event against the raw Yahoo file | 127,892 of 127,892 rows, 28 of 28 splits; 6 one-day moves above 40% flagged (AppLovin once, Carvana five times), no gaps |
 | Yahoo download: 95 new series at most 2 requests per second, 7 from the cache | 95 requests in 47.3 s, at most 2 in any one second |
-| Warehouse build from the extract | median 2,649 ms |
+| Warehouse build from the extract | median 3,097 ms (2,649 ms with quarters from 2024) |
 | Freshness | all five source tables 2 days old on 2026-12-24; nothing stale |
-| All queries behind one Company view | median 7.5 ms |
-| One screener refresh on all 100 companies | median 3.5 ms, p95 3.9 ms |
+| All queries behind one Company view | median 8.0 ms |
+| One screener refresh on all 100 companies | median 3.7 ms, p95 4.0 ms |
 
 The concepts most often missing are gross profit (73 companies), R&D (60) and cost of
 revenue (46), mostly banks, insurers and service companies whose statements have no such
 line (per company in [results/coverage.md](results/coverage.md)). Hand-checked tests
 compare FY2024 gross margin, ROE and free cash flow of the five fixture companies with the
-10-K, and Apple's TTM revenue, free cash flow and ROE with four 10-Q and 10-K figures
-(`tests/test_ttm.py`), with the arithmetic and accessions in the comments.
+10-K, Apple's TTM with four 10-Q and 10-K figures (`tests/test_ttm.py`), Coca-Cola's TTM
+growth with eight (`test_ttm_growth.py`) and Duke's TTM through the XBRL-file fallback
+(`test_xbrl_instance.py`), with the arithmetic and accessions in the comments.
 
 ### Valuation
 
@@ -350,8 +353,8 @@ Apple's defaults give $143.33 (WACC 10.24%) against a $342.01 close, Coca-Cola's
 | Measure | Result |
 |---|---|
 | Passage search on the committed extract (3,708 passages): right passage in the top 5, 22 hand-labelled queries | 19 of 22 (21 of 22 filtered to the company) |
-| Search latency, committed extract | median 0.89 ms, p95 1.07 ms |
-| Search latency, all 100 companies (97,203 passages) | median 19.8 ms, p95 24.1 ms |
+| Search latency, committed extract | median 0.91 ms, p95 1.07 ms |
+| Search latency, all 100 companies (97,203 passages) | median 20.7 ms, p95 25.2 ms |
 | 40 hand-written questions, no model: figures, refusals, not found | 12 of 12, 10 of 10, 8 of 8 |
 | 40 hand-written questions: passage questions answered from the labelled section | 5 of 10 |
 
@@ -364,7 +367,7 @@ Explanations of the 27 lines and 13 ratios for each of the 100 companies (4,000)
 committed extract (about 5 s) and prints, among other lines:
 
 ```
-Financial checks: 218,303 of 218,347 pass (99.98%)
+Financial checks: 276,843 of 276,887 pass (99.98%)
 Questions: 516 (342 answerable)
 No score below results/eval_scores.json.
 ```
@@ -405,7 +408,7 @@ pytest                                   # offline, no Ollama needed (the dbt te
 python -m equity_desk.refresh --offline  # build data/equity_desk.duckdb from the extract
 python -m equity_desk.app                # open http://127.0.0.1:8050
 python -m equity_desk.bench              # writes results/benchmark.json
-python -m equity_desk.evaluation --check # 218,347 checks and 516 questions; fails if a score drops
+python -m equity_desk.evaluation --check # 276,887 checks and 516 questions; fails if a score drops
 
 # dbt models and schema tests on the warehouse file
 pip install -e ".[dbt]"
@@ -416,6 +419,7 @@ EQUITY_DESK_DB=data/equity_desk.duckdb dbt build \
 export SEC_USER_AGENT="Your Name your.email@example.com"
 python -m equity_desk.refresh
 python -m equity_desk.fetch --prices     # Yahoo prices only, cache first, 2 requests/s (--offline: cache only)
+python -m equity_desk.fetch --instances  # only the 10-Q XBRL files where the company facts stop early
 python -m equity_desk.library            # latest 10-K and 10-Q text of all 100 companies
 
 # Screenshots (needs Google Chrome)
@@ -464,13 +468,11 @@ Every count below is recomputed by `tests/test_readme_limitations.py` from the f
   REIT report 6 to 7 of the 15 ratios and get no peers, and financial companies are
   compared on fewer ratios than the rest (a median of 9 of the 15 ratios for the 24
   finance, insurance and real-estate companies against 13 for the other 76).
-- Quarterly figures start in 2024 (to keep the extract small), so TTM windows exist from
-  late 2024 on. The SEC company facts stored for seven companies stop at an earlier 10-Q
-  (Citigroup at its FY2025 10-K; Duke, NextEra, Prologis and Southern in March 2026;
-  Constellation and Williams in June 2026), so their TTM ends more than 92 days before the
-  latest. TTM gross margin exists for 54 companies and TTM operating margin for 75, since
-  many 10-Qs leave those lines untagged; TTM P/E is market cap / TTM net income, as EPS
-  does not add up over quarters.
+- TTM growth starts in late 2022 (2023 for September years like Apple's and BlackRock's
+  new CIK) and is "not available" on a year-earlier loss. Seven companies' 13 latest 10-Qs
+  come from each filing's XBRL file, as the SEC company facts stop early (whole-registrant
+  figures only). TTM gross and operating margin exist for 54 and 75 companies (many 10-Qs
+  leave them untagged); TTM P/E is market cap / TTM net income (EPS does not add up).
 - Splits come from the price data (28 events in 18 companies since December 2021),
   otherwise from a whole-number ratio: a 3-for-2 split before December 2021 would be among
   the 1,499 other revisions rather than the 78 split effects.
@@ -564,7 +566,5 @@ These follow from the limitations above, in the order I would do them:
    against every bank's printed statement (Citigroup's tag covers loans only).
 2. Fetch ten years of prices instead of five, so the backtest's betas come from 60 monthly
    returns before each filing date and its filings from 2017 to 2019 get market weights.
-3. Keep 10-Q facts from 2021, so TTM growth and margins have three years of quarters,
-   and fall back to each 10-Q's own XBRL file where the SEC company facts stop early.
-4. Time a scheduled Airflow run with real downloads, and make the Treasury years list
+3. Time a scheduled Airflow run with real downloads, and make the Treasury years list
    follow the calendar instead of stopping at 2026.

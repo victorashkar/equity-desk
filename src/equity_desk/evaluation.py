@@ -2,8 +2,9 @@
 and a question set for the cited assistant, with frozen scores.
 
 Part 1, financial checks. Each check reads the committed raw files
-(data/extract/sec/companyfacts_*.json, prices/*.csv, treasury/*.csv) directly,
-not the warehouse tables, and compares them with what the warehouse holds.
+(data/extract/sec/companyfacts_*.json, the 10-Q XBRL instance rows
+sec/xbrl10q_*.json, prices/*.csv, treasury/*.csv) directly, not the warehouse
+tables, and compares them with what the warehouse holds.
 
   fact       Every stored value (staging.fundamentals) is found in the raw
              company facts: same tag, period, accession and value, in a 10-K;
@@ -44,12 +45,22 @@ not the warehouse tables, and compares them with what the warehouse holds.
              the three quarters, each rebuilt the same way) recomputed, with
              every input's accession in the formula; no tag higher in the
              priority order gives the quarter. Balance sheet lines as the
-             latest raw row at the quarter end.
+             latest raw row at the quarter end. Every value names the file it
+             came from: the 10-Q's XBRL instance URL when its accession is one
+             the fallback read, else the company facts URL. Each fallback file
+             is checked against the submissions list: a 10-Q with the same
+             filing and report date, filed after the latest filing in the
+             company facts, its URL the _htm.xml instance in that accession's
+             EDGAR folder, and every row carrying that accession.
   ttm_ratio  Every row of mart.ratios_ttm, missing ones included, recomputed
              in Python (bench.python_ttm_ratios, its own four-quarter window
              and contiguity rule) from the quarterly values rebuilt from raw;
              the valuation family adds the snapshot's TTM P/E, EV/EBIT, FCF
              yield and enterprise value.
+  ttm_growth Every row of mart.ttm_growth, missing values included: whether
+             the eight quarters are contiguous, the three year-earlier TTM
+             figures, the three growths and the two margins, recomputed by
+             bench.python_ttm_growth from the quarterly values rebuilt from raw.
   price      Every stored Yahoo row of the 100 companies, SPY and QQQ
              (raw.prices) against the raw price file the manifest names:
              same date, open, high, low, close, split-adjusted close and
@@ -111,10 +122,11 @@ from pathlib import Path
 
 from . import assistant as asst
 from . import config
-from .bench import PCT_TOL, TTM_USD, USD_TOL, python_ratios, python_ttm_ratios
+from .bench import (PCT_TOL, TTM_USD, USD_TOL, python_ratios, python_ttm_growth,
+                    python_ttm_ratios)
 from .concepts import (CONCEPTS, CONCEPTS_BY_KEY, CORE_CONCEPTS, TEMPORARY_EQUITY,
                        TOTAL_EQUITY_WITH_NCI)
-from .fetch import ANNUAL_FORMS, QUARTERLY_FORMS
+from .fetch import ANNUAL_FORMS, EARLIEST_QUARTER_END, QUARTERLY_FORMS, SEC_FACTS
 from .valuation import DEBT_SPREAD, HISTORY_YEARS, SPECS_BY_KEY, STATUTORY_TAX
 
 QUESTIONS_FILE = config.DATA_DIR / "eval_questions.json"
@@ -131,11 +143,34 @@ MIN_YEAR_DAYS, MAX_YEAR_DAYS = 350, 380
 class RawFacts:
     """One company's raw annual-report facts, by tag and unit."""
 
-    def __init__(self, company_facts: dict) -> None:
-        self.gaap = company_facts.get("facts", {}).get("us-gaap", {})
+    def __init__(self, company_facts: dict, instances: list[dict] = ()) -> None:
+        self.cik = int(company_facts.get("cik", 0))
+        self.facts_url = SEC_FACTS.format(cik=self.cik)
+        gaap = company_facts.get("facts", {}).get("us-gaap", {})
+        # The latest filing the company facts hold, before any 10-Q instance
+        # rows are added (the fallback reads only 10-Qs filed after it).
+        self.facts_last_filed = max((r["filed"] for b in gaap.values()
+                                     for rows in b.get("units", {}).values() for r in rows),
+                                    default="")
+        # Rows read from 10-Q XBRL instances join the company facts rows under
+        # the same tag and unit; each instance's URL is kept by accession.
+        self.instances = {i["accession"]: i for i in instances}
+        if instances:
+            gaap = {t: {"units": {u: list(rows) for u, rows in b.get("units", {}).items()}}
+                    for t, b in gaap.items()}
+            for inst in instances:
+                for tag, units in inst["facts"].items():
+                    for unit, rows in units.items():
+                        gaap.setdefault(tag, {"units": {}})["units"].setdefault(unit, []).extend(rows)
+        self.gaap = gaap
         dei = company_facts.get("facts", {}).get("dei", {})
         self.cover_shares = dei.get("EntityCommonStockSharesOutstanding", {}) \
             .get("units", {}).get("shares", [])
+
+    def source_url(self, accession: str) -> str:
+        """The file a quarterly value of this filing must name."""
+        inst = self.instances.get(accession)
+        return inst["source_url"] if inst else self.facts_url
 
     def rows(self, tag: str, unit: str = "USD") -> list[dict]:
         body = self.gaap.get(tag)
@@ -169,7 +204,9 @@ class RawFacts:
 
 
 def load_raw(extract_dir: Path = config.EXTRACT_DIR) -> dict[str, RawFacts]:
-    return {t: RawFacts(json.loads((extract_dir / "sec" / f"companyfacts_{t}.json").read_text()))
+    sec = extract_dir / "sec"
+    return {t: RawFacts(json.loads((sec / f"companyfacts_{t}.json").read_text()),
+                        [json.loads(p.read_text()) for p in sorted(sec.glob(f"xbrl10q_{t}_*.json"))])
             for t in config.COMPANIES}
 
 
@@ -727,7 +764,7 @@ def raw_quarter(raw: RawFacts, unit: str, tag: str, cal: list[dict], q: dict
 def _quarter_facts(con) -> list[dict]:
     cur = con.execute("SELECT ticker, concept, tag, fiscal_year, fiscal_quarter, "
                       "CAST(period_start AS VARCHAR) AS period_start, CAST(period_end AS VARCHAR) "
-                      "AS period_end, value, unit, accession, form, derived, formula "
+                      "AS period_end, value, unit, accession, form, derived, formula, source_url "
                       "FROM staging.quarterly_fundamentals ORDER BY ticker, concept, period_end")
     cols = [d[0] for d in cur.description]
     return [dict(zip(cols, r)) for r in cur.fetchall()]
@@ -741,6 +778,8 @@ def quarter_fact_problem(f: dict, raw: RawFacts, cal: list[dict]) -> tuple[str |
               == (f["fiscal_year"], f["fiscal_quarter"])), None)
     if q is None or q["period_end"] != f["period_end"]:
         return "quarter not in the calendar", None
+    if f.get("source_url", raw.source_url(f["accession"])) != raw.source_url(f["accession"]):
+        return f"names {f['source_url']}, its filing's file is {raw.source_url(f['accession'])}", None
     if c.kind == "duration":
         if f["tag"] not in c.tags:
             return f"tag {f['tag']} is not in the dictionary for {c.key}", None
@@ -789,13 +828,43 @@ def quarter_fact_problem(f: dict, raw: RawFacts, cal: list[dict]) -> tuple[str |
     return None, float(row["val"])
 
 
-def quarter_checks(con, raw: dict[str, RawFacts]
+def fallback_problem(inst: dict, raw: RawFacts, submissions: dict) -> str | None:
+    """Why a 10-Q XBRL instance file is not one the fallback should have read
+    (None if it is): see xbrl_instance.py, rules 1 and 2."""
+    acc = inst["accession"]
+    filing = next((f for f in submissions.get("filings", []) if f["accessionNumber"] == acc), None)
+    if filing is None or filing["form"] != "10-Q":
+        return "not a 10-Q in the submissions list"
+    if (filing["filingDate"], filing["reportDate"]) != (inst["filed"], inst["report_date"]):
+        return "filing or report date differs from the submissions list"
+    if inst["filed"] <= raw.facts_last_filed:
+        return f"filed {inst['filed']}, not after the company facts' latest filing"
+    if inst["report_date"] < EARLIEST_QUARTER_END:
+        return "quarter ends before the kept window"
+    folder = (f"https://www.sec.gov/Archives/edgar/data/{raw.cik}/{acc.replace('-', '')}/")
+    if not (inst["source_url"].startswith(folder) and inst["source_url"].endswith("_htm.xml")):
+        return f"{inst['source_url']} is not the XBRL instance in the filing's folder"
+    if any(r["accn"] != acc or r["filed"] != inst["filed"] for units in inst["facts"].values()
+           for rows in units.values() for r in rows):
+        return "a row carries another accession or filing date"
+    return None
+
+
+def quarter_checks(con, raw: dict[str, RawFacts], extract_dir: Path = config.EXTRACT_DIR
                    ) -> tuple[Family, dict[str, dict[tuple[int, int], dict[str, float]]]]:
     """Every quarter of the calendar ends on a raw 10-Q period end or a 10-K
     year end, and every stored quarterly value traces to the raw rows. Returns
     the family and the values rebuilt from raw, for the TTM ratio checks."""
     fam = Family("quarter", "concept")
     cal = _calendar(con)
+    for t, r in raw.items():
+        if not r.instances:
+            continue
+        subs = json.loads((extract_dir / "sec" / f"submissions_{t}.json").read_text())
+        for acc, inst in r.instances.items():
+            problem = fallback_problem(inst, r, subs)
+            fam.add(problem is None, ticker=t, concept="fallback_filing", accession=acc,
+                    problem=problem)
     for t, quarters in cal.items():
         ends = {r["end"] for c in CONCEPTS for tag in c.tags
                 for r in raw[t].all_rows(tag, c.unit, QUARTERLY_FORMS | ANNUAL_FORMS)
@@ -832,6 +901,35 @@ def ttm_ratio_checks(con, values: dict[str, dict[tuple[int, int], dict[str, floa
         ok = (sql is None and py is None) or (
             sql is not None and py is not None and abs(sql - py) <= tol)
         fam.add(ok, ticker=ticker, fiscal_year=fy, fiscal_quarter=fq, ratio=name, sql=sql, raw=py)
+    return fam
+
+
+GROWTH_COLUMNS = ("revenue_year_before", "operating_income_year_before", "net_income_year_before",
+                  "revenue_growth", "operating_income_growth", "net_income_growth",
+                  "operating_margin", "net_margin")
+
+
+def ttm_growth_checks(con, values: dict[str, dict[tuple[int, int], dict[str, float]]]) -> Family:
+    """Every row of mart.ttm_growth, missing values included, against
+    bench.python_ttm_growth on the quarterly values rebuilt from raw."""
+    fam = Family("ttm_growth", "column")
+    cal = _calendar(con)
+    expected = {t: python_ttm_growth([(q["fiscal_year"], q["fiscal_quarter"], q["period_start"],
+                                       q["period_end"]) for q in qs], values.get(t, {}))
+                for t, qs in cal.items()}
+    cur = con.execute(f"SELECT ticker, fiscal_year, fiscal_quarter, eight_contiguous, "
+                      f"{', '.join(GROWTH_COLUMNS)} FROM mart.ttm_growth ORDER BY ALL")
+    for ticker, fy, fq, eight, *got in cur.fetchall():
+        exp = expected.get(ticker, {}).get((fy, fq))
+        fam.add(exp is not None and exp["eight_contiguous"] == eight, ticker=ticker,
+                fiscal_year=fy, fiscal_quarter=fq, column="eight_contiguous", sql=eight,
+                raw=exp and exp["eight_contiguous"])
+        for name, sql in zip(GROWTH_COLUMNS, got):
+            py = exp.get(name) if exp else None
+            tol = USD_TOL if name.endswith("_year_before") else PCT_TOL
+            ok = (sql is None and py is None) or (
+                sql is not None and py is not None and abs(sql - py) <= tol)
+            fam.add(ok, ticker=ticker, fiscal_year=fy, fiscal_quarter=fq, column=name, sql=sql, raw=py)
     return fam
 
 
@@ -1014,7 +1112,7 @@ def run_checks(con, extract_dir: Path = config.EXTRACT_DIR) -> dict[str, Family]
     raw = load_raw(extract_dir)
     facts = _facts(con)
     values = traced_values(facts, raw)
-    quarter, q_values = quarter_checks(con, raw)
+    quarter, q_values = quarter_checks(con, raw, extract_dir)
     valuation = valuation_checks(con, values, raw, extract_dir, facts)
     ttm_valuation_checks(con, valuation, q_values, extract_dir, raw)
     return {"fact": fact_checks(facts, raw),
@@ -1024,6 +1122,7 @@ def run_checks(con, extract_dir: Path = config.EXTRACT_DIR) -> dict[str, Family]
             "revision": revision_checks(con, raw, extract_dir),
             "quarter": quarter,
             "ttm_ratio": ttm_ratio_checks(con, q_values),
+            "ttm_growth": ttm_growth_checks(con, q_values),
             "price": price_checks(con, extract_dir)}
 
 
@@ -1320,7 +1419,8 @@ def run_questions(assistant: asst.Assistant, questions: list[dict]) -> dict:
 GATED = ("faithfulness", "answer_accuracy", "refusal_accuracy", "unanswerable_accuracy",
          "check_pass_rate", "check_pass_rate_fact", "check_pass_rate_ratio",
          "check_pass_rate_identity", "check_pass_rate_valuation", "check_pass_rate_revision",
-         "check_pass_rate_quarter", "check_pass_rate_ttm_ratio", "check_pass_rate_price")
+         "check_pass_rate_quarter", "check_pass_rate_ttm_ratio", "check_pass_rate_ttm_growth",
+         "check_pass_rate_price")
 GATED_COUNTS = ("questions", "checks")
 
 

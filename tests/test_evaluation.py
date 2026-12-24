@@ -325,25 +325,28 @@ def test_frozen_scores_are_produced_by_this_code(wh):
 def test_check_command_prints_the_totals_and_exits_1_when_a_score_drops(tmp_path, capsys):
     # The command CI runs, against a copy of the frozen file in which one score
     # (answer accuracy 0.95614, i.e. 327 of 342) has been raised to 1.0 and the
-    # number of checks to 218,348, one more than the suite has. Both must be
+    # number of checks to 276,888, one more than the suite has. Both must be
     # reported as drops and the command must exit 1, which fails the CI step.
     frozen = json.loads(E.SCORES_FILE.read_text())
-    assert frozen["counts"] == {"questions": 516, "checks": 218347, "checks_passed": 218303}
+    assert frozen["counts"] == {"questions": 516, "checks": 276887, "checks_passed": 276843}
     frozen["scores"]["answer_accuracy"] = 1.0
-    frozen["counts"]["checks"] = 218348
+    frozen["counts"]["checks"] = 276888
     raised = tmp_path / "raised.json"
     raised.write_text(json.dumps(frozen))
     with pytest.raises(SystemExit) as e:
         E.main(["--check", "--scores", str(raised)])
     assert e.value.code == 1
     out, err = capsys.readouterr()
-    assert "Financial checks: 218,303 of 218,347 pass (99.98%)" in out
+    assert "Financial checks: 276,843 of 276,887 pass (99.98%)" in out
     assert "  price: 128,022 of 128,022 (100.00%)" in out
-    assert "  quarter: 15,866 of 15,866 (100.00%)" in out
-    assert "  ttm_ratio: 14,209 of 14,209 (100.00%)" in out
+    # 2,297 calendar quarters + 31,177 quarterly values + 13 fallback 10-Qs
+    assert "  quarter: 33,487 of 33,487 (100.00%)" in out
+    assert "  ttm_ratio: 34,455 of 34,455 (100.00%)" in out
+    # 2,297 quarter ends x (whether the eight quarters are contiguous + 8 values)
+    assert "  ttm_growth: 20,673 of 20,673 (100.00%)" in out
     assert "Questions: 516 (342 answerable)" in out
     assert "answer_accuracy fell from 100.0000% to 95.6140%" in err
-    assert "number of checks fell from 218348 to 218347" in err
+    assert "number of checks fell from 276888 to 276887" in err
     assert "No score below" not in out
 
 

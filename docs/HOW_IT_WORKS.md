@@ -74,7 +74,7 @@ revenue appears in the FY2023 10-K, again as last year's column in the FY2024
 10-K, and again in FY2025. Quarterly figures sit next to annual ones. equity-desk
 applies five plain rules:
 
-1. **Annual reports only.** Facts from 10-Q quarterly reports are ignored for now.
+1. **Annual reports only.** Facts from 10-Q quarterly reports are left out of the yearly table (they feed the trailing twelve months of section 3).
 2. **Full years only.** A revenue or cash-flow figure must cover 350 to 380 days.
    (Some companies use 52- or 53-week years, so a year is 364 or 371 days.)
    Balance-sheet figures must be measured on a year-end date.
@@ -356,6 +356,79 @@ follow each other. The Company view shows a TTM column next to the fiscal
 years (on the balance sheet, the value at the latest quarter end); hover a
 figure to see its four quarters and their accession numbers.
 
+**How far back.** Quarters are kept from those ending in 2021. The first
+fourth quarter that can be worked out is therefore fiscal 2021's, so TTM
+figures start in late 2021 and TTM growth (below) in late 2022: three years
+of growth history. A company whose fiscal year starts in the autumn, such as
+Apple, had its first quarter of fiscal 2021 end in 2020, so its history
+starts a year later.
+
+**When the SEC's summary file stops early.** The quarters come from the
+SEC's "company facts" file, one summary per company of every number its
+filings tagged. For seven companies (Citigroup, Duke Energy, NextEra,
+Prologis, Southern, Constellation and Williams) that summary stopped at an
+earlier 10-Q although EDGAR held their later ones; Duke's ended with March
+2026, so its TTM was six months behind everyone else's. For those filings
+the app reads the 10-Q's own XBRL file (the machine-readable copy of the
+report that EDGAR publishes next to it) instead:
+
+1. It lists the company's 10-Qs filed after the newest filing in the summary.
+2. In each filing's EDGAR folder it opens the XBRL file and keeps only
+   figures about the company as a whole. A utility holding company such as
+   Duke reports its subsidiaries in the same file, marked as such; those
+   are left out, as are business-segment figures.
+3. Each figure keeps the 10-Q's accession number and the address of the file
+   it came from, and from there the rules above apply unchanged.
+
+Thirteen 10-Qs were read this way. Duke's revenue for the quarter to
+30 September 2026, $9,101m, comes from 10-Q 0001326160-26-000051, and its
+TTM revenue to that date is 7,773 + 8,995 + 7,428 + 9,101 = $33,297m
+(`tests/test_xbrl_instance.py` works it from the files). Every company's
+latest TTM now ends within 92 days of the latest one.
+
+### TTM growth and the margin history
+
+Growth on the TTM compares the twelve months to a quarter end with the twelve
+months to the same point a year earlier: **TTM revenue / TTM revenue a year
+earlier - 1**, and the same for operating income and net income. That needs
+eight quarters, and all eight must be there and follow each other: the
+current window, the window a year earlier, and no gap where they meet. If any
+quarter is missing, growth reads "not available". Growth from a loss (or from
+zero) to a profit is not a meaningful percentage, so it reads "not available"
+too.
+
+**Worked example, Coca-Cola, twelve months to 2 October 2026** ($m):
+
+| | Revenue | Operating income | Net income |
+|---|---|---|---|
+| Q4 2024 = FY2024 - Q1 to Q3 2024 | 47,061 - 35,517 = 11,544 | 9,992 - 7,283 = 2,709 | 10,631 - 8,436 = 2,195 |
+| Q1 2025 | 11,129 | 3,659 | 3,330 |
+| Q2 2025 | 12,535 | 4,280 | 3,810 |
+| Q3 2025 | 12,455 | 3,982 | 3,696 |
+| **TTM to 26 Sep 2025** | **47,663** | **14,630** | **13,031** |
+| Q4 2025 = FY2025 - Q1 to Q3 2025 | 47,941 - 36,119 = 11,822 | 13,762 - 11,921 = 1,841 | 13,107 - 10,836 = 2,271 |
+| Q1 2026 | 12,472 | 4,359 | 3,924 |
+| Q2 2026 | 13,380 | 4,672 | 4,425 |
+| Q3 2026 | 13,380 | 4,465 | 4,009 |
+| **TTM to 2 Oct 2026** | **51,054** | **15,337** | **14,629** |
+| **Growth** | 51,054 / 47,663 - 1 = **7.1%** | 15,337 / 14,630 - 1 = **4.8%** | 14,629 / 13,031 - 1 = **12.3%** |
+
+The fiscal-year figures come from the FY2025 10-K (0001628280-26-010047), the
+quarters from the 10-Qs 0001628280-26-028802, -050503 and -067844 (which also
+repeat the 2025 quarters) and, for 2024, 0000021344-25-000029, -000061 and
+0001628280-25-046054; `tests/test_ttm_growth.py` redoes every line. The
+operating margin was 15,337 / 51,054 = 30.0% against 14,630 / 47,663 = 30.7%
+a year earlier: sales grew faster than operating profit.
+
+The dbt model `ttm_growth` does this with a window function that looks four
+quarters back from each quarter end and checks that the eight quarters join
+up; it also keeps the TTM operating and net margin at every quarter end, so a
+company's rows read as its margin history. Fourteen schema tests check that
+the year-earlier window is exactly four quarters back, that the eight
+quarters span about two years (700 to 760 days), that nothing is filled in
+when they do not join, and that each growth equals the formula above. The
+screener's TTM period shows revenue, operating income and net income growth.
+
 ## 4. Market multiples
 
 These use today's price as well as the filings (section 8 applies the same
@@ -452,7 +525,7 @@ the Year column says which):
 
 | Group | Figures |
 |---|---|
-| Growth | Revenue growth, revenue CAGR over 3 years |
+| Growth | Revenue growth, revenue CAGR over 3 years, operating and net income growth (TTM only) |
 | Profitability | Gross, operating and net margin, ROE, ROIC |
 | Leverage | Debt to equity |
 | Valuation | P/E, EV/EBIT, FCF yield |
@@ -463,8 +536,11 @@ twelve months to each company's latest quarter end (section 3), so a screen
 compares the same recent year for nearly every company. In that mode P/E is
 market cap / TTM net income (a quarter's EPS does not add up), EV/EBIT uses
 debt and cash at the latest quarter end, the 3-year CAGR reads "not
-available" (it has no TTM version), and a company with a missing quarter
-reads "not available" rather than falling back to its fiscal year.
+available" (it has no TTM version), revenue growth compares with the TTM a
+year earlier, and a company with a missing quarter reads "not available"
+rather than falling back to its fiscal year. Two growth columns,
+operating income and net income growth, exist on the TTM only and read
+"not available" on the fiscal year.
 For each figure you can type a minimum, a maximum or both. Percentages are
 typed as percent (15 means 15%), multiples as plain numbers (20 means 20x).
 
@@ -1368,10 +1444,11 @@ segment's sales, goes to the passage search.
   of all 100 companies (12,987 values) a second time with separate code and
   compares the two. All 12,987 agree, including the 2,899 that are "not
   available" in both. The same is done for the trailing twelve-month figures
-  and ratios at every quarter end: 14,209 of 14,209 agree, 5,910 of them "not
-  available" in both because a quarter is missing.
+  and ratios, growth included, at every quarter end: 34,455 of 34,455 agree,
+  10,670 of them "not available" in both because a quarter is missing.
 - **TTM tests.** Apple's TTM revenue, free cash flow and ROE are worked out by
-  hand from four 10-Q and 10-K figures (section 3). A test removes one of
+  hand from four 10-Q and 10-K figures, Coca-Cola's TTM growth from eight
+  quarters and Duke's TTM through its 10-Q XBRL files (section 3). A test removes one of
   Apple's 10-Qs from a copy of the data and checks that every TTM figure whose
   window needs that quarter reads "not available" in the Company view and the
   screener while the fiscal years stay as they were.
@@ -1443,7 +1520,7 @@ segment's sales, goes to the passage search.
   2025, while its revenue was read from a tag that covers commissions and
   fees only; reading its net revenue instead (section 2) cleared them.
 
-## 14. The evaluation suite: 218,347 checks and 516 questions
+## 14. The evaluation suite: 276,887 checks and 516 questions
 
 Section 13 lists tests written for one case at a time. The evaluation suite
 (`python -m equity_desk.evaluation`) checks everything at once, and its
@@ -1455,7 +1532,7 @@ with `--freeze`.
 
 To see this for yourself, run `python -m equity_desk.evaluation --check`. It
 takes about 5 seconds and prints, among other lines, "Financial checks:
-218,303 of 218,347 pass" and "Questions: 516", then "No score below
+276,843 of 276,887 pass" and "Questions: 516", then "No score below
 results/eval_scores.json." Those totals are the `counts` at the top of that
 file. The automatic build runs the same command in the step called
 "Evaluation suite" in `.github/workflows/ci.yml`. If any score, or the number
@@ -1550,7 +1627,7 @@ database, and compare.
   number of filings. The change and the split rule are worked out again in
   Python from the raw split files of the price data. Every number must match
   exactly; changing one latest value by a single dollar fails the check.
-- **Quarters (15,866 checks, all pass).** Every quarter of every company's
+- **Quarters (33,487 checks, all pass).** Every quarter of every company's
   calendar must end on a date a 10-Q period or a 10-K year ends, and every
   quarterly figure is worked out again from the 10-Q and 10-K rows of the
   SEC file: the three-month figure of the latest 10-Q that reports it, or the
@@ -1558,13 +1635,20 @@ database, and compare.
   year minus the first three quarters (each worked out the same way), with
   the accession of every input named in its formula, and no tag higher in the
   dictionary's order giving the same quarter. Adding $1m to Coca-Cola's first
-  quarter of 2026 in the database fails exactly one check.
-- **TTM ratios (14,209 checks, all pass).** Every trailing twelve-month
+  quarter of 2026 in the database fails exactly one check. A figure read from
+  a 10-Q's own XBRL file must name that file, and each of the 13 such files
+  must be a 10-Q in the company's filing list, filed after the newest filing
+  in the SEC's summary file, with every figure carrying its accession.
+- **TTM ratios (34,455 checks, all pass).** Every trailing twelve-month
   figure and ratio of every quarter end, the "not available" ones included
-  (5,910), is recomputed from those quarterly figures by a separately written
+  (10,670), is recomputed from those quarterly figures by a separately written
   Python function with its own rule for four quarters in a row; the
   valuation checks add every company's P/E, EV/EBIT, free cash flow yield
   and enterprise value on the TTM.
+- **TTM growth (20,673 checks, all pass).** For every quarter end: whether
+  the eight quarters join up, the three year-earlier TTM figures, the three
+  growths and the two margins, recomputed by a separate Python function from
+  the quarterly figures worked out from the SEC files.
 
 ### Part 2: 516 questions for the Ask tab
 
@@ -1844,14 +1928,14 @@ Each chain runs the same steps:
 4. **Compute**: work out the ratios and multiples (sections 3 and 4) and
    how old each kind of data is. These formulas are the dbt files described
    in section 13, not code inside the app.
-5. **Schema tests**: check the tables step 4 just made against the 111 dbt
+5. **Schema tests**: check the tables step 4 just made against the 125 dbt
    rules of section 13 (one value per company and year, one row per company
    and fiscal quarter, every ticker a known company, gross margin between
    -100% and 100%, a trailing twelve-month figure only over four contiguous
-   quarters, and so on). If a rule
+   quarters, TTM growth only over eight, and so on). If a rule
    fails, for example because a figure was stored in thousands instead of
    dollars, the run stops here, so the search and the freshness report are
-   not refreshed on top of a broken table. On the stored data 110 rules hold
+   not refreshed on top of a broken table. On the stored data 124 rules hold
    and the one flag-only rule lists one net margin above 100% (CME's 2017,
    lifted by a one-off tax benefit).
 6. **Index** (fundamentals only): rebuild the search over the filing text

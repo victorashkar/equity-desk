@@ -112,12 +112,13 @@ models:
           name: quarter_ends_after_it_starts
           arguments:
             expression: "period_start is null or period_end > period_start"
-      # 12 or 13 weeks, up to 16 for a fourth quarter (Costco's year is
-      # 12-12-12-16 weeks, so its derived fourth quarter covers 112 days).
+      # 12 or 13 weeks, up to 17 for a fourth quarter (Costco's year is
+      # 12-12-12-16 weeks, so its derived fourth quarter covers 112 days, and
+      # 119 in its 53-week fiscal 2023).
       - expression_is_true:
-          name: quarter_covers_80_to_115_days
+          name: quarter_covers_80_to_120_days
           arguments:
-            expression: "period_start is null or period_end - period_start + 1 between 80 and 115"
+            expression: "period_start is null or period_end - period_start + 1 between 80 and 120"
     columns:
       - name: ticker
         data_tests:
@@ -198,7 +199,8 @@ models:
               arguments:
                 values: [revenue, operating_income, net_income, free_cash_flow, gross_margin,
                          operating_margin, net_margin, fcf_margin, roe, roic, revenue_growth,
-                         debt_to_equity, current_ratio]
+                         operating_income_growth, net_income_growth, debt_to_equity,
+                         current_ratio]
       - name: formula
         data_tests: [not_null]
       - name: value
@@ -216,6 +218,90 @@ models:
               name: ttm_net_margin_between_minus_5_and_5
               arguments: {min_value: -5, max_value: 5}
               config: {where: "ratio = 'net_margin'"}
+
+  - name: ttm_growth
+    description: >
+      Year-over-year TTM revenue, operating income and net income growth and
+      the TTM operating and net margin at every quarter end, from the TTM to
+      that quarter end and the TTM four quarters earlier (lag over the
+      company's quarters). NULL unless all eight quarters are contiguous; a
+      growth is also NULL when the year-earlier TTM is zero or negative.
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [ticker, fiscal_year, fiscal_quarter]
+      - keys_exist_in:
+          name: ttm_growth_rows_are_ttm_rows
+          arguments:
+            columns: [ticker, fiscal_year, fiscal_quarter]
+            to: ref('ttm')
+      # Contiguity: the year-earlier window is exactly four quarters back and
+      # the eight quarters run without a gap for two years (two 52-week years
+      # are 728 days, two 53-week years 742; calendar quarters 730 or 731).
+      - expression_is_true:
+          name: ttm_growth_year_before_is_four_quarters_back
+          arguments:
+            expression: "not eight_contiguous or quarter_index - quarter_index_year_before = 4"
+      - expression_is_true:
+          name: ttm_growth_eight_quarters_cover_700_to_760_days
+          arguments:
+            expression: "not eight_contiguous or eight_quarters_days between 700 and 760"
+      - expression_is_true:
+          name: ttm_growth_year_before_window_ends_a_year_earlier
+          arguments:
+            expression: "not eight_contiguous or period_end - period_end_year_before between 350 and 380"
+      - expression_is_true:
+          name: ttm_growth_null_unless_eight_contiguous_quarters
+          arguments:
+            expression: >
+              eight_contiguous or (revenue_year_before is null and operating_income_year_before is null
+              and net_income_year_before is null and revenue_growth is null
+              and operating_income_growth is null and net_income_growth is null)
+      - expression_is_true:
+          name: ttm_growth_only_on_contiguous_ttm_rows
+          arguments:
+            expression: "not eight_contiguous or (select t.contiguous from {{ ref('ttm') }} t where t.ticker = ttm_growth.ticker and t.quarter_index = ttm_growth.quarter_index)"
+      # The growth formula, recomputed from the stored TTM figures.
+      - expression_is_true:
+          name: revenue_growth_is_ttm_over_ttm_a_year_earlier_minus_1
+          arguments:
+            expression: >
+              (revenue_growth is null and (revenue is null or revenue_year_before is null
+                                           or revenue_year_before <= 0))
+              or abs(revenue_growth - (revenue / revenue_year_before - 1)) < 1e-12
+      - expression_is_true:
+          name: operating_income_growth_is_ttm_over_ttm_a_year_earlier_minus_1
+          arguments:
+            expression: >
+              (operating_income_growth is null and (operating_income is null
+                 or operating_income_year_before is null or operating_income_year_before <= 0))
+              or abs(operating_income_growth - (operating_income / operating_income_year_before - 1)) < 1e-12
+      - expression_is_true:
+          name: net_income_growth_is_ttm_over_ttm_a_year_earlier_minus_1
+          arguments:
+            expression: >
+              (net_income_growth is null and (net_income is null
+                 or net_income_year_before is null or net_income_year_before <= 0))
+              or abs(net_income_growth - (net_income / net_income_year_before - 1)) < 1e-12
+      - expression_is_true:
+          name: year_before_figures_are_the_ttm_four_quarters_earlier
+          arguments:
+            expression: >
+              not eight_contiguous or (select t.revenue is not distinct from ttm_growth.revenue_year_before
+                and t.net_income is not distinct from ttm_growth.net_income_year_before
+                and t.operating_income is not distinct from ttm_growth.operating_income_year_before
+                from {{ ref('ttm') }} t where t.ticker = ttm_growth.ticker
+                and t.quarter_index = ttm_growth.quarter_index_year_before)
+    columns:
+      - name: ticker
+        data_tests: [not_null]
+      - name: eight_contiguous
+        data_tests: [not_null]
+      - name: operating_margin
+        data_tests:
+          - accepted_range:
+              name: ttm_growth_operating_margin_between_minus_5_and_1
+              arguments: {min_value: -5, max_value: 1}
 
   - name: valuation_snapshot
     description: Market multiples on the latest stored close against the latest fiscal year.

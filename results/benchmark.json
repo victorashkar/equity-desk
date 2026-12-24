@@ -1,7 +1,7 @@
 {
   "run": {
     "command": "python -m equity_desk.bench",
-    "started_at": "2026-12-24T02:36:21-08:00",
+    "started_at": "2026-12-24T04:04:25-08:00",
     "machine": {
       "os": "macOS 26.5.1",
       "arch": "arm64",
@@ -17,7 +17,7 @@
       "scikit-learn": "1.9.1",
       "networkx": "3.6.1"
     },
-    "commit": "3b8e035d84b2",
+    "commit": "d15ed95c9802",
     "uncommitted_code_or_data": false
   },
   "extract_retrieved": "2026-12-22",
@@ -36,9 +36,9 @@
     "mismatches": []
   },
   "ttm_ratio_reconciliation": {
-    "checked": 14209,
-    "matched": 14209,
-    "both_missing": 5910,
+    "checked": 34455,
+    "matched": 34455,
+    "both_missing": 10670,
     "match_rate": 1.0,
     "companies_with_latest_ttm_revenue": 99,
     "mismatches": []
@@ -52,19 +52,11 @@
       "within_92_days_of_latest": 8
     },
     "ttm_ends": {
-      "earliest": "2025-12-31",
+      "earliest": "2026-09-26",
       "latest": "2026-12-03",
-      "span_days": 337,
-      "within_92_days_of_latest": 93,
-      "earlier": [
-        "C 2025-12-31",
-        "CEG 2026-06-30",
-        "DUK 2026-03-31",
-        "NEE 2026-03-31",
-        "PLD 2026-03-31",
-        "SO 2026-03-31",
-        "WMB 2026-06-30"
-      ]
+      "span_days": 68,
+      "within_92_days_of_latest": 100,
+      "earlier": []
     },
     "latest_available": {
       "current_ratio": 82,
@@ -73,22 +65,33 @@
       "free_cash_flow": 83,
       "gross_margin": 54,
       "net_income": 99,
+      "net_income_growth": 96,
       "net_margin": 98,
       "operating_income": 75,
+      "operating_income_growth": 71,
       "operating_margin": 75,
       "revenue": 99,
       "revenue_growth": 99,
       "roe": 99,
       "roic": 55
     },
-    "quarters": 1093,
-    "derived_fourth_quarters": 1478,
-    "derived_from_year_to_date": 979,
+    "quarters": 2297,
+    "derived_fourth_quarters": 3658,
+    "derived_from_year_to_date": 2017,
     "windows": [
-      1093,
-      781,
-      753
-    ]
+      2297,
+      1985,
+      1946
+    ],
+    "growth": {
+      "eight_contiguous": 1585,
+      "revenue_growth": 1550,
+      "operating_income_growth": 1070,
+      "net_income_growth": 1432,
+      "first_revenue_growth": "2022-10-01",
+      "companies_with_revenue_growth": 99
+    },
+    "first_quarter_end": "2021-01-02"
   },
   "concept_coverage": {
     "companies": 100,
@@ -3046,7 +3049,7 @@
     },
     "slider_recompute": {
       "p50_ms": 16.26,
-      "p95_ms": 17.93,
+      "p95_ms": 18.21,
       "n": 200
     }
   },
@@ -14954,8 +14957,8 @@
       "documents": 10,
       "passages": 3708,
       "vocabulary": 109785,
-      "load_s": 0.008,
-      "index_build_s": 0.296,
+      "load_s": 0.009,
+      "index_build_s": 0.305,
       "retrieval": {
         "queries": 22,
         "k": 5,
@@ -15020,9 +15023,9 @@
       },
       "latency": {
         "searches": 440,
-        "median_ms": 0.89,
+        "median_ms": 0.91,
         "p95_ms": 1.07,
-        "max_ms": 1.24
+        "max_ms": 1.29
       }
     },
     "universe": {
@@ -15101,11 +15104,11 @@
       "p-msft-copilot"
     ],
     "latency_ms": {
-      "median": 1.21,
-      "p95": 3.02,
-      "max": 7.49
+      "median": 1.2,
+      "p95": 3.2,
+      "max": 7.42
     },
-    "setup_s": 0.3
+    "setup_s": 0.311
   },
   "peers": {
     "companies": 100,
@@ -15237,8 +15240,8 @@
         "in_group": 59
       }
     },
-    "fit_ms": 46.1,
-    "graph_build_ms": 3.7
+    "fit_ms": 23.7,
+    "graph_build_ms": 3.9
   },
   "freshness": {
     "as_of": "2026-12-24",
@@ -15447,18 +15450,18 @@
   },
   "speed": {
     "warehouse_build": {
-      "p50_ms": 2649.44,
-      "p95_ms": 2691.15,
+      "p50_ms": 3096.54,
+      "p95_ms": 3128.7,
       "n": 5
     },
     "company_view_queries": {
-      "p50_ms": 7.51,
-      "p95_ms": 8.56,
+      "p50_ms": 7.95,
+      "p95_ms": 9.33,
       "n": 100
     },
     "screener_refresh": {
-      "p50_ms": 3.52,
-      "p95_ms": 3.85,
+      "p50_ms": 3.68,
+      "p95_ms": 3.99,
       "n": 200,
       "universe": 100,
       "result_sizes": {
@@ -15466,12 +15469,12 @@
         "operating margin >= 20%, by ROIC; keep missing": 70,
         "revenue growth 5% to 30% and debt to equity <= 1, by 3y CAGR; keep missing": 49,
         "ROE >= 15%, net margin >= 10%, P/E 0 to 30, by FCF yield; keep missing": 31,
-        "all eleven metrics bounded, by EV/EBIT; keep missing": 100,
+        "all eleven fiscal-year metrics bounded, by EV/EBIT; keep missing": 100,
         "no filter, by ticker; drop missing": 100,
         "operating margin >= 20%, by ROIC; drop missing": 45,
         "revenue growth 5% to 30% and debt to equity <= 1, by 3y CAGR; drop missing": 31,
         "ROE >= 15%, net margin >= 10%, P/E 0 to 30, by FCF yield; drop missing": 28,
-        "all eleven metrics bounded, by EV/EBIT; drop missing": 32
+        "all eleven fiscal-year metrics bounded, by EV/EBIT; drop missing": 32
       }
     }
   }

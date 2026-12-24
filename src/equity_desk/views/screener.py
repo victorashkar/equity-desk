@@ -42,8 +42,10 @@ def period_choice() -> html.Div:
                        options=[{"label": label, "value": key} for key, label in scr.PERIODS.items()]),
         html.P("Fiscal years end in different months, up to a year apart; the trailing twelve "
                "months add each company's latest four quarters (the fourth quarter derived as "
-               "the year minus three 10-Qs). A missing or non-contiguous quarter gives 'not "
-               "available'; the 3-year CAGR has no TTM version.",
+               "the year minus three 10-Qs). TTM growth compares with the TTM four quarters "
+               "earlier, so it needs eight contiguous quarters and a positive figure a year "
+               "earlier. A missing or non-contiguous quarter gives 'not available'; the 3-year "
+               "CAGR has no TTM version, and operating and net income growth are TTM only.",
                className="small text-muted mt-1 mb-0"),
     ])
 

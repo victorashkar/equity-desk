@@ -1,7 +1,7 @@
 {
   "run": {
     "command": "python -m equity_desk.evaluation --freeze",
-    "started_at": "2026-12-24T02:36:48-08:00",
+    "started_at": "2026-12-24T04:05:48-08:00",
     "machine": {
       "os": "macOS 26.5.1",
       "arch": "arm64",
@@ -17,7 +17,7 @@
       "scikit-learn": "1.9.1",
       "networkx": "3.6.1"
     },
-    "commit": "3b8e035d84b2",
+    "commit": "d15ed95c9802",
     "uncommitted_code_or_data": false
   },
   "extract_retrieved": "2026-12-22",
@@ -26,7 +26,7 @@
     "answer_accuracy": 0.95614,
     "refusal_accuracy": 0.863636,
     "unanswerable_accuracy": 0.988372,
-    "check_pass_rate": 0.999798,
+    "check_pass_rate": 0.999841,
     "check_pass_rate_fact": 1.0,
     "check_pass_rate_ratio": 1.0,
     "check_pass_rate_identity": 0.986783,
@@ -34,12 +34,13 @@
     "check_pass_rate_revision": 1.0,
     "check_pass_rate_quarter": 1.0,
     "check_pass_rate_ttm_ratio": 1.0,
+    "check_pass_rate_ttm_growth": 1.0,
     "check_pass_rate_price": 1.0
   },
   "counts": {
     "questions": 516,
-    "checks": 218347,
-    "checks_passed": 218303
+    "checks": 276887,
+    "checks_passed": 276843
   },
   "checks": {
     "fact": {
@@ -884,137 +885,193 @@
       "failures": []
     },
     "quarter": {
-      "checked": 15866,
-      "passed": 15866,
+      "checked": 33487,
+      "passed": 33487,
       "pass_rate": 1.0,
       "by_concept": {
         "calendar": {
-          "checked": 1093,
-          "passed": 1093
+          "checked": 2297,
+          "passed": 2297
         },
         "capex": {
-          "checked": 928,
-          "passed": 928
+          "checked": 1993,
+          "passed": 1993
         },
         "cash": {
-          "checked": 1093,
-          "passed": 1093
+          "checked": 2297,
+          "passed": 2297
         },
         "cost_of_revenue": {
-          "checked": 600,
-          "passed": 600
+          "checked": 1263,
+          "passed": 1263
         },
         "current_assets": {
-          "checked": 900,
-          "passed": 900
+          "checked": 1890,
+          "passed": 1890
         },
         "current_liabilities": {
-          "checked": 900,
-          "passed": 900
+          "checked": 1890,
+          "passed": 1890
         },
         "equity": {
-          "checked": 1093,
-          "passed": 1093
+          "checked": 2294,
+          "passed": 2294
+        },
+        "fallback_filing": {
+          "checked": 13,
+          "passed": 13
         },
         "gross_profit": {
-          "checked": 296,
-          "passed": 296
+          "checked": 620,
+          "passed": 620
         },
         "income_tax": {
-          "checked": 1066,
-          "passed": 1066
+          "checked": 2246,
+          "passed": 2246
         },
         "long_term_debt": {
-          "checked": 920,
-          "passed": 920
+          "checked": 1955,
+          "passed": 1955
         },
         "net_income": {
-          "checked": 1070,
-          "passed": 1070
+          "checked": 2262,
+          "passed": 2262
         },
         "operating_cash_flow": {
-          "checked": 1069,
-          "passed": 1069
+          "checked": 2273,
+          "passed": 2273
         },
         "operating_income": {
-          "checked": 810,
-          "passed": 810
+          "checked": 1703,
+          "passed": 1703
         },
         "pretax_income": {
-          "checked": 1002,
-          "passed": 1002
+          "checked": 2122,
+          "passed": 2122
         },
         "revenue": {
-          "checked": 1070,
-          "passed": 1070
+          "checked": 2262,
+          "passed": 2262
         },
         "short_term_debt": {
-          "checked": 865,
-          "passed": 865
+          "checked": 1816,
+          "passed": 1816
         },
         "total_assets": {
-          "checked": 1091,
-          "passed": 1091
+          "checked": 2291,
+          "passed": 2291
         }
       },
       "failures": []
     },
     "ttm_ratio": {
-      "checked": 14209,
-      "passed": 14209,
+      "checked": 34455,
+      "passed": 34455,
       "pass_rate": 1.0,
       "by_ratio": {
         "current_ratio": {
-          "checked": 1093,
-          "passed": 1093
+          "checked": 2297,
+          "passed": 2297
         },
         "debt_to_equity": {
-          "checked": 1093,
-          "passed": 1093
+          "checked": 2297,
+          "passed": 2297
         },
         "fcf_margin": {
-          "checked": 1093,
-          "passed": 1093
+          "checked": 2297,
+          "passed": 2297
         },
         "free_cash_flow": {
-          "checked": 1093,
-          "passed": 1093
+          "checked": 2297,
+          "passed": 2297
         },
         "gross_margin": {
-          "checked": 1093,
-          "passed": 1093
+          "checked": 2297,
+          "passed": 2297
         },
         "net_income": {
-          "checked": 1093,
-          "passed": 1093
+          "checked": 2297,
+          "passed": 2297
+        },
+        "net_income_growth": {
+          "checked": 2297,
+          "passed": 2297
         },
         "net_margin": {
-          "checked": 1093,
-          "passed": 1093
+          "checked": 2297,
+          "passed": 2297
         },
         "operating_income": {
-          "checked": 1093,
-          "passed": 1093
+          "checked": 2297,
+          "passed": 2297
+        },
+        "operating_income_growth": {
+          "checked": 2297,
+          "passed": 2297
         },
         "operating_margin": {
-          "checked": 1093,
-          "passed": 1093
+          "checked": 2297,
+          "passed": 2297
         },
         "revenue": {
-          "checked": 1093,
-          "passed": 1093
+          "checked": 2297,
+          "passed": 2297
         },
         "revenue_growth": {
-          "checked": 1093,
-          "passed": 1093
+          "checked": 2297,
+          "passed": 2297
         },
         "roe": {
-          "checked": 1093,
-          "passed": 1093
+          "checked": 2297,
+          "passed": 2297
         },
         "roic": {
-          "checked": 1093,
-          "passed": 1093
+          "checked": 2297,
+          "passed": 2297
+        }
+      },
+      "failures": []
+    },
+    "ttm_growth": {
+      "checked": 20673,
+      "passed": 20673,
+      "pass_rate": 1.0,
+      "by_column": {
+        "eight_contiguous": {
+          "checked": 2297,
+          "passed": 2297
+        },
+        "net_income_growth": {
+          "checked": 2297,
+          "passed": 2297
+        },
+        "net_income_year_before": {
+          "checked": 2297,
+          "passed": 2297
+        },
+        "net_margin": {
+          "checked": 2297,
+          "passed": 2297
+        },
+        "operating_income_growth": {
+          "checked": 2297,
+          "passed": 2297
+        },
+        "operating_income_year_before": {
+          "checked": 2297,
+          "passed": 2297
+        },
+        "operating_margin": {
+          "checked": 2297,
+          "passed": 2297
+        },
+        "revenue_growth": {
+          "checked": 2297,
+          "passed": 2297
+        },
+        "revenue_year_before": {
+          "checked": 2297,
+          "passed": 2297
         }
       },
       "failures": []

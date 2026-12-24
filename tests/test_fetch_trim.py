@@ -33,13 +33,16 @@ def test_trim_keeps_annual_dictionary_facts_only():
 
 def test_trim_keeps_recent_10q_facts_of_the_quarterly_concepts():
     """10-Q facts are kept for the tags the TTM figures need (revenue here, and
-    a short-term debt derivation input), from 2024 on; older ones are dropped."""
+    a short-term debt derivation input), for quarters ending from 2021 on;
+    older ones are dropped."""
     raw = {"cik": 1, "entityName": "Toy Co", "facts": {"us-gaap": {
         "Revenues": {"units": {"USD": [
             {"start": "2024-07-01", "end": "2024-09-30", "val": 7, "accn": "q3", "form": "10-Q",
              "filed": "2024-11-01", "fp": "Q3"},
-            {"start": "2023-07-01", "end": "2023-09-30", "val": 6, "accn": "q3-23", "form": "10-Q",
-             "filed": "2023-11-01"},
+            {"start": "2021-01-01", "end": "2021-03-31", "val": 5, "accn": "q1-21", "form": "10-Q",
+             "filed": "2021-05-01"},
+            {"start": "2020-07-01", "end": "2020-09-30", "val": 6, "accn": "q3-20", "form": "10-Q",
+             "filed": "2020-11-01"},
             {"start": "2024-07-01", "end": "2024-09-30", "val": 7, "accn": "8k", "form": "8-K",
              "filed": "2024-10-20"}]}},
         "CommercialPaper": {"units": {"USD": [
@@ -48,7 +51,9 @@ def test_trim_keeps_recent_10q_facts_of_the_quarterly_concepts():
     gaap = trim_company_facts(raw)["facts"]["us-gaap"]
     assert gaap["Revenues"]["units"]["USD"] == [
         {"start": "2024-07-01", "end": "2024-09-30", "val": 7, "accn": "q3", "form": "10-Q",
-         "filed": "2024-11-01"}]
+         "filed": "2024-11-01"},
+        {"start": "2021-01-01", "end": "2021-03-31", "val": 5, "accn": "q1-21", "form": "10-Q",
+         "filed": "2021-05-01"}]
     assert gaap["CommercialPaper"]["units"]["USD"][0]["accn"] == "q3"
 
 
