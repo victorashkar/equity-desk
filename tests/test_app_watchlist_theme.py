@@ -6,7 +6,7 @@ import pytest
 
 from equity_desk import watchlist as wl
 from equity_desk.app import create_app
-from equity_desk.views.common import THEMES, theme_name
+from equity_desk.views.theme import colour, theme_name
 from equity_desk.views.company import price_figure
 from equity_desk.views.watchlist import sparkline, watchlist_action, watchlist_table
 from equity_desk import queries
@@ -28,29 +28,36 @@ def test_theme_switch_is_remembered_in_the_browser(wh):
     assert switch.persistence is True and switch.persistence_type == "local"
     assert switch.value is False                      # dark by default
     assert theme_name(False) == "dark" and theme_name(True) == "light"
-    assert THEMES["light"]["plotly"] == "plotly_white" and THEMES["dark"]["plotly"] == "plotly_dark"
 
 
 def test_page_starts_in_dark_mode_before_the_switch_is_read(wh):
     app = create_app(wh)
     assert '<html data-bs-theme="dark">' in app.index_string
+    # The navbar has no colour of its own: style.css paints it from the tokens.
     nav = _find(app.layout, "navbar")
-    assert (nav.color, nav.dark) == ("dark", True)
+    assert nav.color is None and "ed-navbar" in nav.className
+
+
+def test_page_has_a_viewport_tag_for_phones(wh):
+    app = create_app(wh)
+    assert {"name": "viewport", "content": "width=device-width, initial-scale=1"} in app.config.meta_tags
 
 
 def test_theme_switches_the_plotly_template(wh):
+    # The figures sit on the page, so their background is the page surface of
+    # the theme (tokens.css: #0f1419 dark, #ffffff light).
     rows = queries.price_history(wh, "QQQ")
-    assert price_figure(rows, "QQQ", dark=True).layout.template.layout.paper_bgcolor == "rgb(17,17,17)"
-    assert price_figure(rows, "QQQ", dark=False).layout.template.layout.paper_bgcolor == "white"
+    assert price_figure(rows, "QQQ", dark=True).layout.template.layout.paper_bgcolor == "#0f1419"
+    assert price_figure(rows, "QQQ", dark=False).layout.template.layout.paper_bgcolor == "#ffffff"
     q = wl.quote(wh, "QQQ")
-    assert sparkline(q, "light").layout.template.layout.paper_bgcolor == "white"
-    assert sparkline(q, "dark").layout.template.layout.paper_bgcolor == "rgb(17,17,17)"
+    assert sparkline(q, "light").layout.template.layout.paper_bgcolor == "#ffffff"
+    assert sparkline(q, "dark").layout.template.layout.paper_bgcolor == "#0f1419"
 
 
 def test_screener_table_reads_the_theme_variables(wh):
     table = _find(create_app(wh).layout, "scr-table")
-    assert table.style_cell["backgroundColor"] == "var(--bs-body-bg)"
-    assert table.style_header["color"] == "var(--bs-body-color)"
+    assert table.style_cell["backgroundColor"] == "var(--ed-surface)"
+    assert table.style_header["color"] == "var(--ed-text)"
 
 
 # ---------------------------------------------------------------- watchlist tab
@@ -109,8 +116,9 @@ def test_table_shows_close_changes_and_sparkline(wh, store):
     assert "text-danger" in btc.children[5].className
     # Sparkline: one year of closes, green when up, red when down.
     spark = apple.children[6].children.figure
-    assert spark.data[0].line.color == "#26a69a" and spark.data[0].x[0] == date(2025, 12, 22)
-    assert btc.children[6].children.figure.data[0].line.color == "#ef5350"
+    assert spark.data[0].line.color == colour("dark", "positive") == "#26a69a"
+    assert spark.data[0].x[0] == date(2025, 12, 22)
+    assert btc.children[6].children.figure.data[0].line.color == colour("dark", "negative")
     # Each row has its own Remove button.
     assert apple.children[7].children.id == {"type": "wl-remove", "symbol": "AAPL"}
 

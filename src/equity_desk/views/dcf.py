@@ -12,7 +12,8 @@ from .. import queries
 from .. import surface as sf
 from .. import valuation as val
 from ..queries import fmt
-from .common import definition_list, none_figure, pct, per_share
+from . import theme
+from .common import FIN_TABLE, definition_list, none_figure, pct, per_share
 
 
 def dcf_sliders() -> html.Div:
@@ -28,7 +29,7 @@ def dcf_sliders() -> html.Div:
                        tooltip={"placement": "bottom", "always_visible": True}),
             html.Div(id={"type": "dcf-how", "key": s.key}, className="small text-muted mb-2"),
         ]))
-    return html.Div(rows)
+    return html.Div(rows, className="dcf-sliders")
 
 
 def slider_state(inputs: val.Inputs) -> tuple[list, list]:
@@ -53,7 +54,7 @@ def _grid_table(grid: val.Grid) -> dbc.Table:
             cls = "text-end" + (" fw-bold table-active" if (i, j) == (mid_r, mid_g) else "")
             cells.append(html.Td(per_share(v) if v is not None else "rate <= growth", className=cls))
         body.append(html.Tr(cells))
-    return dbc.Table([header, html.Tbody(body)], size="sm", className="fin-table", id="dcf-grid")
+    return dbc.Table([header, html.Tbody(body)], **{**FIN_TABLE, "hover": False}, id="dcf-grid")
 
 
 def _peer_block(pc: val.PeerCheck) -> html.Div:
@@ -114,7 +115,7 @@ def dcf_panel(inputs: val.Inputs, overrides: dict[str, float | None], con=None) 
              ("Reinvestment", "reinvestment"), ("Free cash flow", "fcf"), ("Present value", "pv")]
     body = [html.Tr([html.Td(label)] + [html.Td(f"{getattr(y, k) / 1e6:,.0f}", className="text-end")
                                         for y in r.years]) for label, k in lines]
-    parts.append(dbc.Table([head, html.Tbody(body)], size="sm", className="fin-table"))
+    parts.append(dbc.Table([head, html.Tbody(body)], **{**FIN_TABLE, "hover": False}))
     b = inputs.base
     summary = [
         ("Present value of years 1-5", fmt(r.pv_fcf, "usd")),
@@ -149,10 +150,9 @@ SURFACE_VIEWS = [
     {"label": "Discount rate x terminal growth", "value": "rate_growth"},
     {"label": "Revenue growth x operating margin", "value": "growth_margin"},
 ]
-# Sequential blue (light = low value, dark = high), a neutral grey price plane
-# and one contrasting orange for where the price cuts the surface.
-SURFACE_SCALE = [[0.0, "#cce3fd"], [0.5, "#338ced"], [1.0, "#0e3d7e"]]
-PLANE_COLOUR, IMPLIED_COLOUR = "#9e9e9e", "#eb6834"
+# Colours come from the design tokens (theme.py): a sequential blue scale
+# (light = low value, dark = high), a neutral grey price plane and one
+# contrasting orange for where the price cuts the surface.
 
 
 def surface_figure(s: sf.Surface, price_date: str | None = None, dark: bool = True) -> go.Figure:
@@ -161,15 +161,17 @@ def surface_figure(s: sf.Surface, price_date: str | None = None, dark: bool = Tr
     pct = lambda xs: [round(x * 100, 4) for x in xs]   # noqa: E731
     x, y = pct(s.ys), pct(s.xs)
     xl, yl = s.y_label, s.x_label
+    name = theme.figure_theme(dark)
+    t = theme.theme_tokens(name)
     fig = go.Figure()
     fig.add_trace(go.Surface(
-        x=x, y=y, z=s.values, colorscale=SURFACE_SCALE, name="DCF value per share",
+        x=x, y=y, z=s.values, colorscale=theme.scale(name), name="DCF value per share",
         colorbar=dict(title="Value per share ($)", thickness=12, len=0.7),
         hovertemplate=f"{yl} %{{y:.2f}}%<br>{xl} %{{x:.2f}}%<br>Value $%{{z:,.2f}}<extra></extra>"))
     if s.price is not None:
         fig.add_trace(go.Surface(
             x=x, y=y, z=[[s.price] * len(x) for _ in y], name="Price plane", showlegend=True,
-            colorscale=[[0, PLANE_COLOUR], [1, PLANE_COLOUR]], showscale=False, opacity=0.35,
+            colorscale=[[0, t["chart-plane"]], [1, t["chart-plane"]]], showscale=False, opacity=0.35,
             hovertemplate=f"Close ${s.price:,.2f}" + (f" on {price_date}" if price_date else "")
                           + "<extra></extra>"))
         lo, hi = min(s.ys), max(s.ys)
@@ -177,18 +179,19 @@ def surface_figure(s: sf.Surface, price_date: str | None = None, dark: bool = Tr
         if pts:
             fig.add_trace(go.Scatter3d(
                 x=[p[0] * 100 for p in pts], y=[p[1] * 100 for p in pts], z=[s.price] * len(pts),
-                mode="lines", line=dict(color=IMPLIED_COLOUR, width=6),
+                mode="lines", line=dict(color=t["chart-implied"], width=6),
                 name="Value = price",
                 hovertemplate=f"{yl} %{{y:.2f}}%<br>{xl} %{{x:.2f}}%<br>Value = price<extra></extra>"))
     fig.add_trace(go.Scatter3d(
         x=[s.base_y * 100], y=[s.base_x * 100], z=[s.base_value], mode="markers",
-        marker=dict(size=6, color=IMPLIED_COLOUR if dark else "#000000", symbol="diamond"),
+        marker=dict(size=6, color=t["chart-marker"], symbol="diamond"),
         name="Current sliders",
         hovertemplate=f"Current sliders<br>{yl} %{{y:.2f}}%<br>{xl} %{{x:.2f}}%<br>"
                       "Value $%{z:,.2f}<extra></extra>"))
     fig.update_layout(
-        template="plotly_dark" if dark else "plotly_white", height=520,
-        margin=dict(l=0, r=0, t=10, b=0), paper_bgcolor="rgba(0,0,0,0)",
+        # The figure sits in the DCF card, so its ground is the raised surface.
+        template=theme.plotly_template(name, "raised"), height=520,
+        margin=dict(l=0, r=0, t=10, b=0),
         legend=dict(orientation="h", y=1.02, x=0),
         scene=dict(xaxis_title=f"{xl} (%)", yaxis_title=f"{yl} (%)",
                    zaxis_title="Value per share ($)", camera=dict(eye=dict(x=1.6, y=-1.6, z=0.9))))
@@ -232,9 +235,9 @@ def dcf_surface(inputs: val.Inputs, overrides: dict[str, float | None], view: st
     """The 3D view for the current sliders, or an empty figure and the reason."""
     a = inputs.assumptions(overrides)
     if inputs.base is None or a is None:
-        return none_figure(dark), "The 3D view appears once the DCF above can run."
+        return none_figure(dark, "raised"), "The 3D view appears once the DCF above can run."
     if a.discount_rate <= a.terminal_growth:
-        return none_figure(dark), "Not computed: the discount rate must be above terminal growth."
+        return none_figure(dark, "raised"), "Not computed: the discount rate must be above terminal growth."
     s = sf.build(view, inputs.base, a, inputs.price)
     return surface_figure(s, inputs.price_date, dark), surface_note(s, inputs.price_date)
 

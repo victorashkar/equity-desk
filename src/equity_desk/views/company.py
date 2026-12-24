@@ -12,7 +12,8 @@ from .. import indicators as ind
 from .. import peers as pr
 from .. import queries
 from ..queries import fmt
-from .common import company_options, definition_list, none_figure
+from . import theme
+from .common import FIN_TABLE, company_options, definition_list, none_figure
 from .dcf import dcf_card
 from .learn import EXPLAIN_HINT, explain_result
 
@@ -37,9 +38,9 @@ def statement_table(lines: list[queries.Line], years: list[int]) -> dbc.Table:
         for y in years:
             missing = line.values[y] == queries.NOT_AVAILABLE
             cells.append(html.Td(line.values[y], title=f"Source: {line.sources[y]}",
-                                 className="text-end" + (" text-muted fst-italic" if missing else "")))
+                                 className="text-end" + (" na-value" if missing else "")))
         body.append(html.Tr(cells))
-    return dbc.Table([header, html.Tbody(body)], size="sm", hover=True, className="fin-table")
+    return dbc.Table([header, html.Tbody(body)], **FIN_TABLE)
 
 
 def ratio_table(rows: list[dict], years: list[int]) -> dbc.Table:
@@ -47,9 +48,14 @@ def ratio_table(rows: list[dict], years: list[int]) -> dbc.Table:
                                                        for y in years]))
     body = [html.Tr([html.Td([html.Span(r["label"], title=r["formula"], className="explain"),
                               explain_button("ratio", r["ratio"])])] +
-                    [html.Td(r["values"].get(y, queries.NOT_AVAILABLE), className="text-end")
-                     for y in years]) for r in rows]
-    return dbc.Table([header, html.Tbody(body)], size="sm", hover=True, className="fin-table")
+                    [_value_cell(r["values"].get(y, queries.NOT_AVAILABLE)) for y in years])
+            for r in rows]
+    return dbc.Table([header, html.Tbody(body)], **FIN_TABLE)
+
+
+def _value_cell(value: str) -> html.Td:
+    return html.Td(value, className="text-end" + (" na-value" if value == queries.NOT_AVAILABLE
+                                                  else ""))
 
 
 _SIC_RELATION_TEXT = {"sic4": "same SIC code", "sic2": "same SIC major group", None: "different"}
@@ -90,8 +96,8 @@ def peers_card(model: pr.PeerModel, ticker: str) -> dbc.Card:
                      html.Td(f"{r['similarity']:.2f}", className="text-end"),
                      html.Td(", ".join(r["top_ratios"]))], title=r["reason"])
             for r in rows]
-    return dbc.Card([header, dbc.CardBody(dbc.Table([head, html.Tbody(body)], size="sm", hover=True,
-                                                    className="fin-table mb-0"))])
+    return dbc.Card([header, dbc.CardBody(dbc.Table([head, html.Tbody(body)],
+                                                    **{**FIN_TABLE, "className": "fin-table mb-0"}))])
 
 
 def snapshot_card(snap: dict | None, cov: queries.Coverage | None = None) -> dbc.Card:
@@ -154,6 +160,7 @@ def price_figure(rows: list[tuple], symbol: str, dark: bool = True,
     """Candlestick chart with optional overlays (SMA, Bollinger) on the price
     panel and one panel each below it for RSI and MACD."""
     show = set(show or ())
+    t = theme.theme_tokens(theme.figure_theme(dark))
     panels = [p for p in ("rsi", "macd") if p in show]
     n_rows = 1 + len(panels)
     height = PRICE_HEIGHT + PANEL_HEIGHT * len(panels)
@@ -168,47 +175,48 @@ def price_figure(rows: list[tuple], symbol: str, dark: bool = True,
         fig.add_trace(go.Candlestick(x=d, open=o, high=h, low=lo, close=c, name=symbol), row=1, col=1)
         if "bollinger" in show:
             b = ind.bollinger(c)
-            band = dict(color="rgba(150,150,150,0.8)", width=1)
+            band = dict(color=t["chart-band"], width=1)
             fig.add_trace(go.Scatter(x=d, y=b.upper, name="Upper band", line=band), row=1, col=1)
             fig.add_trace(go.Scatter(x=d, y=b.lower, name="Lower band", line=band, fill="tonexty",
-                                     fillcolor="rgba(150,150,150,0.10)"), row=1, col=1)
+                                     fillcolor=theme.rgba(t["chart-band"], 0.12)), row=1, col=1)
             fig.add_trace(go.Scatter(x=d, y=b.middle, name=f"SMA {ind.BOLLINGER_PERIOD}",
-                                     line=dict(color="rgba(150,150,150,0.8)", width=1, dash="dot")),
+                                     line=dict(color=t["chart-band"], width=1, dash="dot")),
                           row=1, col=1)
         if "sma" in show:
             fig.add_trace(go.Scatter(x=d, y=ind.sma(c, ind.SMA_OVERLAY), name=f"SMA {ind.SMA_OVERLAY}",
-                                     line=dict(color="#f0a202", width=1.5)), row=1, col=1)
+                                     line=dict(color=t["chart-1"], width=1.5)), row=1, col=1)
         for r, panel in enumerate(panels, start=2):
             if panel == "rsi":
                 fig.add_trace(go.Scatter(x=d, y=ind.rsi(c), name=f"RSI {ind.RSI_PERIOD}",
-                                         line=dict(color="#7e57c2", width=1.5)), row=r, col=1)
+                                         line=dict(color=t["chart-2"], width=1.5)), row=r, col=1)
                 for level in (ind.RSI_OVERSOLD, ind.RSI_OVERBOUGHT):
-                    fig.add_hline(y=level, line=dict(color="gray", width=1, dash="dash"), row=r, col=1)
+                    fig.add_hline(y=level, line=dict(color=t["chart-band"], width=1, dash="dash"), row=r, col=1)
                 fig.update_yaxes(range=[0, 100], tickvals=[ind.RSI_OVERSOLD, 50, ind.RSI_OVERBOUGHT],
                                  row=r, col=1)
             else:
                 m = ind.macd(c)
-                colors = ["#26a69a" if v is not None and v >= 0 else "#ef5350" for v in m.histogram]
+                colors = [t["positive"] if v is not None and v >= 0 else t["negative"] for v in m.histogram]
                 fig.add_trace(go.Bar(x=d, y=m.histogram, name="Histogram", marker_color=colors),
                               row=r, col=1)
                 fig.add_trace(go.Scatter(x=d, y=m.macd, name="MACD",
-                                         line=dict(color="#2962ff", width=1.5)), row=r, col=1)
+                                         line=dict(color=t["chart-3"], width=1.5)), row=r, col=1)
                 fig.add_trace(go.Scatter(x=d, y=m.signal, name="Signal",
-                                         line=dict(color="#ff6d00", width=1.5)), row=r, col=1)
+                                         line=dict(color=t["chart-4"], width=1.5)), row=r, col=1)
     fig.update_xaxes(rangeslider_visible=False)
     fig.update_layout(
-        template="plotly_dark" if dark else "plotly_white",
+        template=theme.plotly_template(theme.figure_theme(dark)),
         margin=dict(l=40, r=10, t=30, b=30), height=height, showlegend=False,
-        paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)", hovermode="x unified",
+        hovermode="x unified",
     )
-    fig.update_annotations(x=0.01, xanchor="left", font_size=13)
+    fig.update_annotations(x=0.01, xanchor="left", font_size=theme.px(t["text-sm"]),
+                           font_color=t["muted"])
     return fig
 
 
 def company_view(companies: list[dict], symbol_options: list[dict]) -> html.Div:
     """The Company tab: statements and ratios on the left, the price chart and
     valuation snapshot on the right, then the nearest peers and the DCF card."""
-    return html.Div(id="company-view", children=[
+    return html.Div(id="company-view", className="ed-view", children=[
         dbc.Row([
             dbc.Col(dcc.Dropdown(id="ticker", clearable=False, value=companies[0]["ticker"],
                                  options=company_options(companies)), md=4),

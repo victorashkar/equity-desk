@@ -32,6 +32,7 @@ data-pipeline; UI: single-page-visualization; stack: Python 3.11, Apache Airflow
 - airflow_dag: weekly fundamentals refresh, daily prices refresh, with a data-freshness report
 - app: Dash tabs for Screener, Company (statements, valuation, chart), Watchlist, Peers graph and Ask
 - views: the builders of each tab's tables, cards and figures, one module per tab, so app.py only lays the tabs out and wires the callbacks
+- design system: `src/equity_desk/assets/tokens.css` is the token file and the only place a colour is written (surface, raised surface, border, text, muted, accent, positive, negative, not available and chart colours for dark and light, plus type scale, spacing, radii and motion). `assets/style.css` styles the page from its variables and `views/theme.py` parses it into the Plotly templates; every tab works at 375, 768 and 1280 px, and transitions are off under prefers-reduced-motion
 - docs: HOW_IT_WORKS.md for a business student, a methods note per ratio, and a not-investment-advice notice
 
 ## Results to measure

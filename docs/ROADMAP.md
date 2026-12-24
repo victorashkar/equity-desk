@@ -133,6 +133,14 @@ step adds trading, broker connections or investment advice.
   ($21.34 a share), and tests/test_worked_example.py checks each input
   against the SEC file and each printed figure against the code.
 
+- After 1.0.0: the ad hoc stylesheet is replaced by a design system. One
+  token file (`assets/tokens.css`) holds every colour of both themes with a
+  type scale, spacing, radii and motion; the page and the Plotly templates
+  (`views/theme.py`) are built from it; every tab works at 375, 768 and
+  1280 px; transitions are switched off under prefers-reduced-motion; tests
+  check the template colours, the WCAG contrast of every text and surface
+  pair and the reduced-motion rule, and phone screenshots are committed.
+
 ## Planned, in order
 
 1. (done) **Expand the universe to about 100 large US filers and measure concept coverage**  

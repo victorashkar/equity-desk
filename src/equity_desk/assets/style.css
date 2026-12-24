@@ -1,40 +1,157 @@
-/* Dark research-terminal look on top of Bootstrap 5.3 colour modes. The theme
-   switch sets data-bs-theme on <html>; light mode is plain Bootstrap. Setting
-   the variables (not only colours) lets the screener table, which reads them,
-   follow the switch. */
-[data-bs-theme="dark"] {
-  --bs-body-bg: #0f1419; --bs-body-color: #d6dde6; --bs-tertiary-bg: #131a21;
-  --bs-border-color: #243140; --bs-secondary-color: #8b9bab;
-  background: #0f1419; color: #d6dde6; }
-[data-bs-theme="dark"] .navbar { background: #131a21; }
-[data-bs-theme="dark"] .card { background: #151d25; border-color: #243140; }
-.fin-table td, .fin-table th { font-variant-numeric: tabular-nums; padding: 0.2rem 0.4rem; }
-[data-bs-theme="dark"] .fin-table { --bs-table-bg: transparent; }
-.explain { border-bottom: 1px dotted #6c7a89; cursor: help; }
-.snapshot dt { font-weight: 500; font-size: 0.8rem; color: #8b9bab; }
-.snapshot dd { font-variant-numeric: tabular-nums; margin-bottom: 0.4rem; }
-[data-bs-theme="dark"] .Select-control, [data-bs-theme="dark"] .Select-menu-outer {
-  background: #151d25 !important; color: #d6dde6; border-color: #243140; }
-[data-bs-theme="dark"] .Select-value-label { color: #d6dde6 !important; }
-.fin-table { font-size: 0.85rem; }
-.fin-table td { white-space: nowrap; }
-/* Dash 4 dropdowns: keep the selected value readable on the dark background. */
-[data-bs-theme="dark"] .dash-dropdown, [data-bs-theme="dark"] .dash-dropdown * {
-  --Dash-Fill-Inverse-Strong: #151d25; color: #d6dde6; }
-[data-bs-theme="dark"] .dash-dropdown { background: #151d25; border: 1px solid #243140; border-radius: 4px; }
+/* The page's styles, built only from the design tokens in tokens.css (no
+   colour is written here). The theme switch sets data-bs-theme on <html>,
+   which picks the dark or light token block; Bootstrap 5.3 and the Dash
+   components are pointed at the same tokens below, so every part of the page
+   follows one switch. Layout is mobile first: the tables scroll sideways
+   with their first column held, and the columns stack below 992 px. */
+
+/* ------------------------------------------------ Bootstrap and Dash, on the tokens */
+[data-bs-theme] {
+  --bs-body-bg: var(--ed-surface);
+  --bs-body-color: var(--ed-text);
+  --bs-emphasis-color: var(--ed-text);
+  --bs-heading-color: var(--ed-text);
+  --bs-secondary-color: var(--ed-muted);
+  --bs-secondary-bg: var(--ed-raised);
+  --bs-tertiary-bg: var(--ed-raised);
+  --bs-border-color: var(--ed-border);
+  --bs-link-color: var(--ed-accent);
+  --bs-link-hover-color: var(--ed-accent);
+  --bs-body-font-family: var(--ed-font-sans);
+  --bs-border-radius: var(--ed-radius-md);
+  --bs-border-radius-sm: var(--ed-radius-sm);
+  --bs-border-radius-lg: var(--ed-radius-lg);
+  /* Dash 4 dropdowns, checklists and sliders. */
+  --Dash-Fill-Inverse-Strong: var(--ed-raised);
+  --Dash-Fill-Interactive-Strong: var(--ed-accent);
+  --Dash-Fill-Interactive-Weak: var(--ed-hover);
+  --Dash-Fill-Primary-Hover: var(--ed-hover);
+  --Dash-Fill-Primary-Active: var(--ed-hover);
+  --Dash-Text-Primary: var(--ed-text);
+  --Dash-Text-Strong: var(--ed-text);
+  --Dash-Text-Weak: var(--ed-muted);
+  --Dash-Text-Disabled: var(--ed-muted);
+  --Dash-Stroke-Strong: var(--ed-border-strong);
+  --Dash-Stroke-Weak: var(--ed-border);
+  --Dash-Shading-Weak: var(--ed-shadow);
+  --Dash-Shading-Strong: var(--ed-shadow);
+}
+body { background: var(--ed-surface); color: var(--ed-text); font-size: var(--ed-text-base); }
+a { color: var(--ed-accent); }
+h5 { font-size: var(--ed-text-lg); }
+h6 { font-size: var(--ed-text-md); font-weight: 600; }
+.small, small { font-size: var(--ed-text-md); }
+.text-muted, .text-body-secondary { color: var(--ed-muted) !important; }
+.text-success { color: var(--ed-positive) !important; }
+.text-danger { color: var(--ed-negative) !important; }
+.na-value { color: var(--ed-na) !important; font-style: italic; }
+.badge { font-size: var(--ed-text-xs); font-weight: 600; }
+.badge.bg-success { background: var(--ed-positive) !important; color: var(--ed-on-accent); }
+.badge.bg-danger { background: var(--ed-negative) !important; color: var(--ed-on-accent); }
+.btn-primary {
+  --bs-btn-bg: var(--ed-accent); --bs-btn-border-color: var(--ed-accent);
+  --bs-btn-color: var(--ed-on-accent); --bs-btn-hover-color: var(--ed-on-accent);
+  --bs-btn-hover-bg: var(--ed-accent); --bs-btn-hover-border-color: var(--ed-text);
+  --bs-btn-active-bg: var(--ed-accent); --bs-btn-active-color: var(--ed-on-accent);
+}
+.form-control, .form-select { background-color: var(--ed-surface); border-color: var(--ed-border); }
+.dash-dropdown { background: var(--ed-raised); border: 1px solid var(--ed-border);
+  border-radius: var(--ed-radius-sm); color: var(--ed-text); }
+
+/* ------------------------------------------------ navbar, tabs, cards */
+.ed-navbar { background: var(--ed-raised); }
+.ed-navbar .container-fluid { justify-content: space-between; flex-wrap: nowrap;
+  gap: var(--ed-space-2); }
+.ed-navbar .navbar-brand { font-size: var(--ed-text-xl); color: var(--ed-text); }
+/* Six tabs do not fit a phone's width: the bar scrolls instead of wrapping. */
+.nav-tabs { flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; }
+.nav-tabs .nav-link { white-space: nowrap; color: var(--ed-muted); }
+.nav-tabs .nav-link.active { color: var(--ed-accent); background: var(--ed-surface);
+  border-color: var(--ed-border) var(--ed-border) var(--ed-surface); }
+.card { background: var(--ed-raised); border-color: var(--ed-border);
+  border-radius: var(--ed-radius-lg); }
+.card-header { background: var(--ed-raised); border-color: var(--ed-border);
+  font-size: var(--ed-text-md); font-weight: 600; }
+
+/* ------------------------------------------------ tables */
+.fin-table { font-size: var(--ed-text-sm); --bs-table-bg: var(--ed-surface);
+  --bs-table-color: var(--ed-text); --bs-table-hover-bg: var(--ed-hover);
+  --bs-table-hover-color: var(--ed-text); --bs-table-active-bg: var(--ed-hover);
+  --bs-table-border-color: var(--ed-border); margin-bottom: var(--ed-space-2); }
+.fin-table td, .fin-table th { font-variant-numeric: tabular-nums;
+  padding: var(--ed-space-1) var(--ed-space-2); white-space: nowrap; }
+/* Sticky first column: the row's name stays in view while the years scroll.
+   It needs a solid background, the colour of what the table sits on. */
+.table-responsive { -webkit-overflow-scrolling: touch; }
+.card .fin-table { --bs-table-bg: var(--ed-raised); }
+.fin-table th:first-child, .fin-table td:first-child { position: sticky; left: 0; z-index: 1;
+  background-color: var(--bs-table-bg); }
 .watchlist td { vertical-align: middle; }
-.navbar .container-fluid { justify-content: space-between; }
+/* The screener's DataTable: hold the ticker column the same way. */
+#scr-table .dash-spreadsheet-inner th:first-child,
+#scr-table .dash-spreadsheet-inner td:first-child { position: sticky; left: 0; z-index: 2;
+  box-shadow: inset -1px 0 0 var(--ed-border); }
+#scr-table .dash-spreadsheet-inner td:first-child a { color: var(--ed-accent); }
+#scr-table .dash-cell p { margin: 0; }   /* the markdown ticker link sits on the row's line */
+
+/* ------------------------------------------------ explain, library, learn */
+.explain { border-bottom: 1px dotted var(--ed-muted); cursor: help; }
+.explain-btn { border: 0; background: none; padding: 0 0 0 var(--ed-space-1);
+  font-size: var(--ed-text-xs); color: var(--ed-accent); text-decoration: underline dotted;
+  cursor: pointer; }
+.explain-sources, .learn-source { overflow-wrap: anywhere; }
+.snapshot dt { font-weight: 500; font-size: var(--ed-text-sm); color: var(--ed-muted); }
+.snapshot dd { font-variant-numeric: tabular-nums; margin-bottom: var(--ed-space-2); }
 /* Library tab: keep the line breaks of a passage (table rows, headings). */
 .passage-text { white-space: pre-line; }
 .library-filings { max-height: 28rem; overflow-y: auto; }
-/* Learn tab and the 'explain' action on statement lines and ratios. */
-.explain-btn { border: 0; background: none; padding: 0 0 0 0.35rem; font-size: 0.7rem;
-  color: var(--bs-link-color); text-decoration: underline dotted; cursor: pointer; }
 .learn-glossary td.text-wrap { white-space: normal; }
-.learn-steps { table-layout: fixed; width: 100%; }
+.learn-steps { table-layout: fixed; width: 100%; min-width: 40rem; }
 .learn-steps th:nth-child(1) { width: 16%; } .learn-steps th:nth-child(2) { width: 20%; }
 .learn-steps th:nth-child(3) { width: 30%; } .learn-steps th:nth-child(4) { width: 9%; }
 .learn-steps th:nth-child(5) { width: 25%; }
 .learn-steps td { white-space: normal; }
-.learn-source { overflow-wrap: anywhere; }
-.explain-sources { overflow-wrap: anywhere; }
+
+/* ------------------------------------------------ DCF sliders */
+.dcf-sliders .dash-slider-container, .dcf-sliders .rc-slider,
+.dcf-sliders > div > div { width: 100%; }
+.dcf-sliders > div { margin-bottom: var(--ed-space-3); }
+
+/* ------------------------------------------------ phone and tablet */
+@media (max-width: 767.98px) {
+  .container-fluid { padding-left: var(--ed-space-3); padding-right: var(--ed-space-3); }
+  .ed-navbar .form-check-label { font-size: var(--ed-text-sm); }
+  .card-body { padding: var(--ed-space-3); }
+  /* The row names wrap so at least two years fit beside them. */
+  .fin-table th:first-child, .fin-table td:first-child { white-space: normal;
+    min-width: 8rem; max-width: 10rem; }
+  /* Charts keep a usable height but never overflow the screen sideways. */
+  .js-plotly-plot, .dash-graph { max-width: 100%; }
+}
+
+/* ------------------------------------------------ motion
+   Short and functional: the theme change fades colours, a tab fades in, a
+   card lifts its border on hover and the explain panel slides open. All of
+   it is switched off under prefers-reduced-motion (last rule in this file). */
+body, .ed-navbar, .card, .card-header, .nav-tabs .nav-link, .fin-table td, .fin-table th,
+.form-control, .dash-dropdown, .btn {
+  transition: background-color var(--ed-duration) var(--ed-ease),
+              color var(--ed-duration) var(--ed-ease),
+              border-color var(--ed-duration) var(--ed-ease),
+              box-shadow var(--ed-duration-fast) var(--ed-ease);
+}
+.ed-view { animation: ed-fade-in var(--ed-duration) var(--ed-ease); }
+.card:hover { border-color: var(--ed-border-strong);
+  box-shadow: 0 var(--ed-space-1) var(--ed-space-3) var(--ed-shadow); }
+.explain-panel { animation: ed-open var(--ed-duration) var(--ed-ease); }
+@keyframes ed-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes ed-open { from { opacity: 0; transform: translateY(calc(-1 * var(--ed-space-2))); }
+  to { opacity: 1; transform: none; } }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    transition: none !important;
+    animation: none !important;
+    scroll-behavior: auto !important;
+  }
+}

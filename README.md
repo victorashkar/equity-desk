@@ -125,11 +125,10 @@ available".
 
 ## Screenshots
 
-Headless Chrome captures of the app running on the committed files
-(retrieved 2026-12-22), taken by `python scripts/capture_views.py` in both
-themes with a temporary watchlist and the assistant's extractive mode. The
-Library picture searches the committed filing text in `data/library` (the
-latest 10-K and 10-Q of all 100 companies, 97,203 passages).
+Headless Chrome captures of the app on the committed files (retrieved
+2026-12-22) by `python scripts/capture_views.py`, with a temporary watchlist,
+the extractive assistant and the 97,203 passages in `data/library`. Colours
+come from one token file, `assets/tokens.css` (docs/HOW_IT_WORKS.md, sec. 10).
 
 ![Company view, dark theme: Apple's income statement and ratios for FY2024 to FY2026 with an explain link on every line, the daily price chart with the 50-day average, RSI and MACD panels, the valuation snapshot at the $342.01 close of 2026-12-21, recent filings and the five nearest peers](docs/screenshots/company-dark.png)
 
@@ -141,6 +140,7 @@ latest 10-K and 10-Q of all 100 companies, 97,203 passages).
 | Library | The search "talc litigation": the 10 best of 97,203 passages, each with its filing, item and accession number | [library-dark.png](docs/screenshots/library-dark.png) | [library-light.png](docs/screenshots/library-light.png) |
 | Ask | "Compare the operating margin of Microsoft and Coca-Cola": two cited sentences (46.8% and 28.7%) and the passed source check | [ask-dark.png](docs/screenshots/ask-dark.png) | [ask-light.png](docs/screenshots/ask-light.png) |
 | Learn | The ROE against ROIC lesson worked on Apple's fiscal 2026 10-K, 3 of 3 checks matching the app | [learn-dark.png](docs/screenshots/learn-dark.png) | [learn-light.png](docs/screenshots/learn-light.png) |
+| Company and Screener on a 375 px phone | Apple's statements with two fiscal years in view and the rest scrolling sideways; the screener's filters stacked above its table, the ticker column held | [company-phone-dark.png](docs/screenshots/company-phone-dark.png), [screener-phone-dark.png](docs/screenshots/screener-phone-dark.png) | [company-phone-light.png](docs/screenshots/company-phone-light.png), [screener-phone-light.png](docs/screenshots/screener-phone-light.png) |
 
 ## How it works
 

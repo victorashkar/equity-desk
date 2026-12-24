@@ -1,5 +1,7 @@
 """Capture the Company, Screener, Watchlist, Library, Ask and Learn views
-in the dark and the light theme, as docs/screenshots/<view>-<theme>.png.
+in the dark and the light theme, as docs/screenshots/<view>-<theme>.png, and
+the Company and Screener views on a 375 px wide phone screen as
+docs/screenshots/<view>-phone-<theme>.png.
 
 Each view is opened in headless Chrome on the running app, filled through its
 own controls (a search in the Library, a question in the Ask tab, a lesson in
@@ -13,6 +15,11 @@ The app runs on a temporary watchlist file, with the
 assistant in its extractive mode, so the pictures do not depend on a local
 model or on the user's own lists. The watchlist in the pictures is
 created with the app's WatchlistStore before the app starts.
+
+Before the pictures, every view is opened at 375, 768 and 1280 px and the
+page's own width is measured: a wide table must scroll inside its frame, not
+push the page sideways. The run prints each width and stops with exit code 1
+if any view is wider than the screen.
 """
 
 from __future__ import annotations
@@ -34,6 +41,11 @@ OUT = ROOT / "docs" / "screenshots"
 WIDTH = 1440
 MAX_HEIGHT = 1700          # long pages are cut here so every picture stays readable
 THEMES = ("dark", "light")
+# Phone captures: an iPhone-sized screen (375 CSS px) at 2 device pixels per
+# CSS pixel, so the PNG is 750 px wide; the page is cut after 1400 CSS px.
+PHONE_WIDTH, PHONE_SCALE, PHONE_MAX_HEIGHT = 375, 2, 1400
+PHONE_VIEWS = ("company", "screener")
+CHECK_WIDTHS = (375, 768, 1280)
 WATCHLIST = "Core and crypto"
 WATCHLIST_SYMBOLS = ["AAPL", "MSFT", "KO", "SPY", "QQQ", "BTCUSDT", "ETHUSDT"]
 LIBRARY_QUERY = "talc litigation"
@@ -70,17 +82,34 @@ def shot_path(view: View, theme: str) -> Path:
     return OUT / f"{view.key}-{theme}.png"
 
 
-def capture(page: "Page", path: Path) -> tuple[int, int]:
-    height = min(int(page.js("document.documentElement.scrollHeight")), MAX_HEIGHT)
-    page.call("Emulation.setDeviceMetricsOverride", width=WIDTH, height=height,
-              deviceScaleFactor=1, mobile=False)
-    time.sleep(1.0)
+def phone_path(view: View, theme: str) -> Path:
+    return OUT / f"{view.key}-phone-{theme}.png"
+
+
+def set_width(page: "Page", width: int, height: int = 900, scale: int = 1) -> None:
+    page.call("Emulation.setDeviceMetricsOverride", width=width, height=height,
+              deviceScaleFactor=scale, mobile=width < 768)
+    time.sleep(1.2)    # the charts redraw at the new width
+
+
+def capture(page: "Page", path: Path, width: int = WIDTH, max_height: int = MAX_HEIGHT,
+            scale: int = 1) -> tuple[int, int]:
+    set_width(page, width, scale=scale)
+    page.js("window.scrollTo(0, 0)")
+    height = min(int(page.js("document.documentElement.scrollHeight")), max_height)
+    set_width(page, width, height, scale)
     data = page.call("Page.captureScreenshot", format="png",
-                     clip={"x": 0, "y": 0, "width": WIDTH, "height": height, "scale": 1})["data"]
+                     clip={"x": 0, "y": 0, "width": width, "height": height, "scale": 1})["data"]
     path.write_bytes(base64.b64decode(data))
-    page.call("Emulation.setDeviceMetricsOverride", width=WIDTH, height=900,
-              deviceScaleFactor=1, mobile=False)
-    return WIDTH, height
+    set_width(page, WIDTH)
+    return width * scale, height * scale
+
+
+def page_width(page: "Page", width: int) -> int:
+    """The page's own width at a screen width (more than the screen means the
+    page scrolls sideways as a whole)."""
+    set_width(page, width)
+    return int(page.js("Math.max(document.documentElement.scrollWidth, document.body.scrollWidth)"))
 
 
 def set_theme(page: "Page", theme: str) -> None:
@@ -156,22 +185,33 @@ def main() -> int:
         target = next(t for t in json.loads(urllib.request.urlopen(
             f"http://127.0.0.1:{cdp_port}/json").read()) if t["type"] == "page")
         page = Page(target["webSocketDebuggerUrl"])
-        page.call("Emulation.setDeviceMetricsOverride", width=WIDTH, height=900,
-                  deviceScaleFactor=1, mobile=False)
+        set_width(page, WIDTH)
         page.call("Page.navigate", url=url)
         page.wait("document.getElementById('scr-table') !== null", "the app", 60)
+        too_wide = []
         for view in VIEWS:
             tab(page, view.tab)
             fill(page, view)
             page.wait(view.ready, f"the {view.tab} view", 90)
+            widths = {w: page_width(page, w) for w in CHECK_WIDTHS}
+            too_wide += [(view.key, w, pw) for w, pw in widths.items() if pw > w]
+            print(f"{view.tab}: page width " + ", ".join(
+                f"{pw} px on a {w} px screen" for w, pw in widths.items()))
+            set_width(page, WIDTH)
             for theme in THEMES:
                 set_theme(page, theme)
                 time.sleep(1.5)
-                page.js("window.scrollTo(0, 0)")
                 w, h = capture(page, shot_path(view, theme))
                 print(f"wrote {shot_path(view, theme).relative_to(ROOT)} ({w}x{h}): "
                       f"{summary(page, view)}")
+                if view.key in PHONE_VIEWS:
+                    w, h = capture(page, phone_path(view, theme), PHONE_WIDTH, PHONE_MAX_HEIGHT,
+                                   PHONE_SCALE)
+                    print(f"wrote {phone_path(view, theme).relative_to(ROOT)} ({w}x{h})")
             set_theme(page, "dark")
+        if too_wide:
+            print(f"wider than the screen: {too_wide}", file=sys.stderr)
+            return 1
         return 0
     finally:
         browser.terminate()
