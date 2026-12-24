@@ -39,6 +39,8 @@ TREASURY = (
     "&field_tdr_date_value={year}&page&_format=csv"
 )
 YAHOO = "https://query1.finance.yahoo.com/v8/finance/chart/{symbol}?range=5y&interval=1d&events=split"
+# One year is enough for the latest close a peer multiple needs.
+YAHOO_1Y = "https://query1.finance.yahoo.com/v8/finance/chart/{symbol}?range=1y&interval=1d"
 BINANCE = "https://data-api.binance.vision/api/v3/klines?symbol={symbol}&interval=1d&limit=1000"
 
 ANNUAL_FORMS = {"10-K", "10-K/A", "10-KT"}
@@ -268,6 +270,8 @@ def _fetch_market(other: PoliteClient, extract_dir: Path, treasury_years: tuple[
             _write_json(sp, splits)
             entries.append(_entry(extract_dir, sp, url, got.retrieved_at, "yahoo"))
 
+    entries += _fetch_peer_prices(other, extract_dir, use_cache)
+
     for symbol in config.CRYPTO:
         url = BINANCE.format(symbol=symbol)
         got = other.get(url, use_cache)
@@ -275,6 +279,26 @@ def _fetch_market(other: PoliteClient, extract_dir: Path, treasury_years: tuple[
         _write_csv(p, binance_rows(got.json()))
         entries.append(_entry(extract_dir, p, url, got.retrieved_at, "binance"))
     return entries
+
+
+def _fetch_peer_prices(other: PoliteClient, extract_dir: Path, use_cache: bool) -> list[dict]:
+    """One year of daily prices for config.PEER_PRICE_STOCKS, in prices/peers/."""
+    entries = []
+    for symbol in config.PEER_PRICE_STOCKS:
+        url = YAHOO_1Y.format(symbol=symbol)
+        got = other.get(url, use_cache)
+        rows, _ = yahoo_rows(got.json())
+        p = extract_dir / "prices" / "peers" / f"{symbol}.csv"
+        _write_csv(p, rows)
+        entries.append(_entry(extract_dir, p, url, got.retrieved_at, "yahoo"))
+    return entries
+
+
+def fetch_peer_prices(extract_dir: Path = config.EXTRACT_DIR, raw_dir: Path = config.RAW_DIR,
+                      refresh: bool = False) -> dict:
+    """Fetch only the peers' prices and update their manifest entries."""
+    entries = _fetch_peer_prices(_other_client(raw_dir), extract_dir, not refresh)
+    return merge_manifest(extract_dir, ("prices/peers/",), entries)
 
 
 def _write_manifest(extract_dir: Path, entries: list[dict]) -> dict:
@@ -351,7 +375,14 @@ def main(argv: list[str] | None = None) -> None:
                     help="fetch only the Treasury yield curves and update their manifest entries")
     ap.add_argument("--retrim", action="store_true",
                     help="re-trim the company facts from the data/raw cache without network")
+    ap.add_argument("--peer-prices", action="store_true",
+                    help="fetch only the peers' prices (config.PEER_PRICE_STOCKS)")
     args = ap.parse_args(argv)
+    if args.peer_prices:
+        fetch_peer_prices(refresh=args.refresh)
+        print(f"wrote {len(config.PEER_PRICE_STOCKS)} peer price files to "
+              f"{config.EXTRACT_DIR / 'prices' / 'peers'}")
+        return
     if args.retrim:
         done = retrim_company_facts()
         print(f"re-trimmed {len(done)} company facts files from {config.RAW_DIR / 'sec'}, no network")

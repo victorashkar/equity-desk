@@ -163,6 +163,17 @@ step adds trading, broker connections or investment advice.
   fixture of 61 month-end closes. The backtest's median absolute gap went
   from 42.2% to 47.2%, because the eight filings without a stored close
   weigh debt against book equity.
+- After 1.0.0: the DCF card's one-line peer median is replaced by a
+  football field. `multiples.py` values the company at the low, median and
+  high EV/Revenue, EV/EBIT, EV/EBITDA (operating income + depreciation,
+  derived) and P/E of its five nearest peers, bridging each enterprise value
+  to a value per share; a missing or negative figure reads "not meaningful"
+  with the reason and is not plotted. The chart sets those bars beside the
+  DCF across its sensitivity grid and the 52-week traded range, with the
+  base DCF and the close as lines, in both themes. One year of prices for
+  the 22 nearest peers of the five priced companies is stored apart from
+  the full price histories. Coca-Cola's EV/EBIT range ($29.76 to $56.31, on
+  Union Pacific and Verizon) is worked by hand in WORKED_EXAMPLE.md step 9.
 
 ## Planned, in order
 

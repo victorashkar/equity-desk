@@ -1,5 +1,5 @@
-"""DCF card: assumption sliders, the result panel with its sensitivity grid
-and peer check, and the 3D value surface with the price drawn as a plane
+"""DCF card: assumption sliders, the result panel with its sensitivity grid,
+the football field of value by method (football.py), and the 3D value surface with the price drawn as a plane
 (surface.py)."""
 
 from __future__ import annotations
@@ -60,21 +60,6 @@ def _grid_table(grid: val.Grid) -> dbc.Table:
     return dbc.Table([header, html.Tbody(body)], **{**FIN_TABLE, "hover": False}, id="dcf-grid")
 
 
-def _peer_block(pc: val.PeerCheck) -> html.Div:
-    if not pc.peers:
-        return html.P("No other company has a stored price, so there is no peer check.",
-                      className="small text-muted")
-    peers = ", ".join(f"{p['ticker']} (P/E {fmt(p['pe'], 'x')}, EV/EBIT {fmt(p['ev_ebit'], 'x')})"
-                      for p in pc.peers)
-    items = [
-        ("Peers", f"{peers}. Basis: {pc.basis}."),
-        ("Median P/E x own diluted EPS", f"{fmt(pc.median_pe, 'x')} -> {per_share(pc.value_from_pe)}"),
-        ("Median EV/EBIT x own operating income, less net debt, per share",
-         f"{fmt(pc.median_ev_ebit, 'x')} -> {per_share(pc.value_from_ev_ebit)}"),
-    ]
-    return definition_list(items, "snapshot mb-0")
-
-
 def _value(inputs: val.Inputs, overrides: dict[str, float | None], key: str) -> float | None:
     v = overrides.get(key)
     return v if v is not None else inputs.defaults[key].value
@@ -101,7 +86,7 @@ def wacc_text(inputs: val.Inputs, overrides: dict[str, float | None]) -> str:
             f"{pct((1 - w) * ke + w * kd, 2)}.")
 
 
-def dcf_panel(inputs: val.Inputs, overrides: dict[str, float | None], con=None) -> html.Div:
+def dcf_panel(inputs: val.Inputs, overrides: dict[str, float | None]) -> html.Div:
     """Everything right of the sliders, recomputed on every slider move.
     `overrides` are fractions keyed by assumption (None = use the default)."""
     parts = []
@@ -166,9 +151,6 @@ def dcf_panel(inputs: val.Inputs, overrides: dict[str, float | None], con=None) 
     parts.append(definition_list(summary, "snapshot", id="dcf-summary"))
     parts.append(html.H6("Sensitivity: value per share", className="mt-2"))
     parts.append(_grid_table(val.sensitivity(inputs.base, a)))
-    if con is not None:
-        parts.append(html.H6("Peer multiples cross-check", className="mt-2"))
-        parts.append(_peer_block(val.peer_check(con, inputs)))
     return html.Div(parts)
 
 
@@ -288,6 +270,14 @@ def dcf_card() -> dbc.Card:
             dbc.Col(dcf_sliders(), lg=4),
             dbc.Col(html.Div(id="dcf-result"), lg=8),
         ]), dbc.Row(dbc.Col([
+            html.H6("Football field: value per share by method", className="mt-3"),
+            html.P("The DCF across its sensitivity grid, the company's own figures at the low, "
+                   "median and high multiple of its five nearest peers, and the price range of "
+                   "the last 52 weeks, against the base DCF and the latest close. Hover a bar "
+                   "for the peers and their multiples.", className="small text-muted mb-1"),
+            dcc.Graph(id="dcf-football", config={"displaylogo": False}),
+            html.Div(id="dcf-football-detail", className="small"),
+        ])), dbc.Row(dbc.Col([
             html.H6("3D view: value per share against the price", className="mt-3"),
             dbc.RadioItems(id="dcf-surface-view", options=SURFACE_VIEWS,
                            value="rate_growth", inline=True, className="small"),

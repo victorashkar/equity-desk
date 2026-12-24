@@ -72,7 +72,7 @@ def test_dcf_callback_gives_the_same_panel_as_the_builder(wh):
                     for s, v in zip(val.SPECS, values)]]})
     got = r.get_json()["response"]["dcf-result"]["children"]
     want = dcf_panel(val.company_inputs(wh, "KO"),
-                     {s.key: (0.07 if s.key == "revenue_growth" else None) for s in val.SPECS}, wh)
+                     {s.key: (0.07 if s.key == "revenue_growth" else None) for s in val.SPECS})
     assert json.loads(json.dumps(want.to_plotly_json(), default=lambda c: c.to_plotly_json())) == got
 
 

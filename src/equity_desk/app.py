@@ -4,7 +4,8 @@ tab are built in views/ (one module per tab, see views/__init__.py):
 - Screener: range filters over the latest fiscal year of every company.
 - Company: statements, ratios, valuation snapshot, chart with indicators, the
   nearest peers by financial profile with the reason for each, and a DCF with
-  assumption sliders, sensitivity grid, peer check and a 3D value surface with
+  assumption sliders, sensitivity grid, a football field of value per share by
+  method (DCF, peer multiples, 52-week range) and a 3D value surface with
   the price drawn as a plane (surface.py).
 - Watchlist: named lists of stocks, ETFs and crypto with their changes and a
   sparkline.
@@ -43,6 +44,7 @@ from .views.theme import DEFAULT_THEME, theme_name, theme_switch
 from .views.company import (company_data_line, company_meta, company_view, filing_links,
                             no_price_figure, peers_card, price_figure, ratio_table, snapshot_card,
                             statement_table)
+from .views.football import football
 from .views.dcf import dcf_panel, dcf_surface, overrides_from_sliders, slider_state
 from .views.learn import EXPLAIN_HINT, explain_result, learn_content, learn_controls
 from .views.library import library_controls, library_filing_list, library_results
@@ -262,8 +264,16 @@ def _company_callbacks(app: Dash, db, companies: list[dict], cov: queries.Covera
     @app.callback(Output("dcf-result", "children"), Input("ticker", "value"),
                   Input({"type": "dcf", "key": ALL}, "value"))
     def _dcf(ticker, values):
+        return dcf_panel(val.company_inputs(db.cursor(), ticker), overrides_from_sliders(values))
+
+    @app.callback(Output("dcf-football", "figure"), Output("dcf-football-detail", "children"),
+                  Input("ticker", "value"), Input({"type": "dcf", "key": ALL}, "value"),
+                  Input("theme-light", "value"))
+    def _dcf_football(ticker, values, light):
         con = db.cursor()
-        return dcf_panel(val.company_inputs(con, ticker), overrides_from_sliders(values), con)
+        return football(con, val.company_inputs(con, ticker), overrides_from_sliders(values),
+                        [p.ticker for p in peer_model.peers.get(ticker, [])],
+                        dark=theme_name(light) == "dark")
 
     @app.callback(Output("dcf-surface", "figure"), Output("dcf-surface-note", "children"),
                   Input("ticker", "value"), Input({"type": "dcf", "key": ALL}, "value"),

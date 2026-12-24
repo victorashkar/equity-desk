@@ -1,6 +1,6 @@
 """Valuation: a five-year free cash flow DCF discounted at a weighted average
-cost of capital (WACC), a WACC by terminal growth sensitivity grid, and a
-peer-multiples cross-check.
+cost of capital (WACC) and a WACC by terminal growth sensitivity grid. The
+peer multiples are in multiples.py.
 
 The DCF, step by step (year t = 1..5 after the latest fiscal year, year 0):
 
@@ -44,7 +44,6 @@ stored; the line under each slider says when one was used.
 
 from __future__ import annotations
 
-import statistics
 from dataclasses import dataclass, field
 
 YEARS = 5
@@ -659,50 +658,3 @@ def company_inputs(con, ticker: str) -> Inputs:
                   price=price_value, price_date=price_date,
                   risk_free=rf[0] if rf else None, risk_free_date=rf[1] if rf else None,
                   defaults=defaults_from_filings(rows, market), beta_fit=beta)
-
-
-# ---------------------------------------------------------------- peer multiples
-
-@dataclass(frozen=True)
-class PeerCheck:
-    peers: list[dict]                  # ticker, name, sic, pe, ev_ebit
-    basis: str                         # which peers and why
-    median_pe: float | None
-    median_ev_ebit: float | None
-    value_from_pe: float | None        # per share
-    value_from_ev_ebit: float | None   # per share
-
-
-def _median_positive(xs) -> float | None:
-    xs = [x for x in xs if x is not None and x > 0]
-    return statistics.median(xs) if xs else None
-
-
-def peer_check(con, inputs: Inputs) -> PeerCheck:
-    """Apply the median P/E and EV/EBIT of priced peers to this company's own
-    diluted EPS and operating income. Peers are companies with a stored price in
-    the same 2-digit SIC group; if there are none, all other priced companies,
-    and the basis says they are not industry peers. Negative multiples (losses)
-    are left out of the medians."""
-    cur = con.execute("SELECT v.ticker, c.name, c.sic, v.pe, v.ev_ebit FROM mart.valuation_snapshot v "
-                      "JOIN raw.companies c USING (ticker) WHERE v.ticker <> ? ORDER BY v.ticker",
-                      [inputs.ticker])
-    priced = [dict(zip(("ticker", "name", "sic", "pe", "ev_ebit"), r)) for r in cur.fetchall()]
-    same = [p for p in priced if (p["sic"] or "")[:2] == (inputs.sic or "")[:2]]
-    if same:
-        peers, basis = same, f"priced companies in SIC group {inputs.sic[:2]} (same industry group)"
-    else:
-        peers = priced
-        basis = (f"no other priced company shares SIC group {(inputs.sic or '')[:2]}, so all "
-                 f"{len(priced)} other priced companies are used; they are not industry peers")
-    med_pe = _median_positive(p["pe"] for p in peers)
-    med_ev = _median_positive(p["ev_ebit"] for p in peers)
-    own = con.execute("SELECT eps_diluted, operating_income FROM mart.fundamentals_wide "
-                      "WHERE ticker = ? ORDER BY fiscal_year DESC LIMIT 1", [inputs.ticker]).fetchone()
-    eps, ebit = own if own else (None, None)
-    v_pe = med_pe * eps if med_pe is not None and eps is not None and eps > 0 else None
-    v_ev = None
-    if med_ev is not None and ebit is not None and ebit > 0 and inputs.base is not None:
-        v_ev = (med_ev * ebit - inputs.base.total_debt + inputs.base.cash) / inputs.base.shares
-    return PeerCheck(peers, basis, med_pe, med_ev, v_pe, v_ev)
-

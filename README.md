@@ -11,8 +11,9 @@ What it does:
 
 - **Screener and Company view**: statements, ratios with their formulas, a
   price chart with indicators, the five nearest peers by financial profile
-  (each with the reason), and a DCF discounted at the weighted average cost
-  of capital, with explained assumption sliders and a sensitivity grid.
+  (each with the reason), and a DCF at the weighted average cost of capital
+  with explained sliders, a sensitivity grid and a football-field chart that
+  sets it against peer multiples and the traded price.
 - **Library and Ask**: the latest 10-K and 10-Q of each company, split into
   items and passages and searchable. The Ask tab answers only from the
   stored figures and passages; every sentence cites its source, an answer
@@ -106,30 +107,26 @@ from local DuckDB and SQLite files, and a local AI model is optional.
 
 ## What is stored for how many companies
 
-Fundamentals come from SEC filings for all 100 companies; daily prices are
-stored only for nine symbols, so everything that needs a price exists for
-five companies.
+Fundamentals come from SEC filings for all 100 companies; full price histories
+exist for nine symbols, so everything that needs a price exists for five.
 
 | Data or view | Companies or symbols covered |
 |---|---|
 | XBRL fundamentals: statements, ratios, screener growth, margin, return and leverage columns, peers | 100 of 100 companies |
 | Filing text (latest 10-K and 10-Q) in the Library and Ask tabs | 100 of 100 companies in `data/library` (200 filings, 97,203 passages); the fast extract `data/extract/filings` holds the 5 hand-checked ones (10 filings, 3,708 passages) |
-| Daily prices | 9 symbols: 5 companies (AAPL, JNJ, KO, MSFT, WMT), 2 ETFs (QQQ, SPY), 2 crypto pairs (BTCUSDT, ETHUSDT) |
-| Price chart, valuation snapshot, screener P/E, EV/EBIT and FCF yield, the close in the DCF | 5 of 100 companies |
+| Daily prices | 9 symbols: 5 companies (AAPL, JNJ, KO, MSFT, WMT), 2 ETFs (QQQ, SPY), 2 crypto pairs (BTCUSDT, ETHUSDT); one year for the 22 nearest peers of the 5 companies, used only for peer multiples |
+| Price chart, valuation snapshot, screener P/E, EV/EBIT and FCF yield, the close in the DCF and the football field's 52-week range | 5 of 100 companies |
 | DCF value per share from the filings (no price needed) | 42 of 100 companies with every default; the others once the missing assumptions are set (without a price, beta is 1 and the debt weight uses book equity) |
 | Valuation backtest | 4 companies (AAPL, KO, MSFT, WMT), 20 cases |
 
-For the other 95 companies the app says so: the Company view has a line
-"Stored for NVDA: XBRL fundamentals; no stored prices ...", the chart reads
-"No stored price for NVDA", and the price-based figures read "not
-available".
+For the other 95 the app says so ("No stored price for NVDA") and
+price-based figures read "not available".
 
 ## Screenshots
 
-Headless Chrome captures of the app on the committed files (retrieved
-2026-12-22) by `python scripts/capture_views.py`, with a temporary watchlist,
-the extractive assistant and the 97,203 passages in `data/library`. Colours
-come from one token file, `assets/tokens.css` (docs/HOW_IT_WORKS.md, sec. 10).
+Headless Chrome captures of the app on the committed files by
+`python scripts/capture_views.py` and `scripts/capture_football.py`, with the
+97,203 passages in `data/library`; colours come from `assets/tokens.css`.
 
 ![Company view, dark theme: Apple's income statement and ratios for FY2024 to FY2026 with an explain link on every line, the daily price chart with the 50-day average, RSI and MACD panels, the valuation snapshot at the $342.01 close of 2026-12-21, recent filings and the five nearest peers](docs/screenshots/company-dark.png)
 
@@ -142,6 +139,9 @@ come from one token file, `assets/tokens.css` (docs/HOW_IT_WORKS.md, sec. 10).
 | Ask | "Compare the operating margin of Microsoft and Coca-Cola": two cited sentences (46.8% and 28.7%) and the passed source check | [ask-dark.png](docs/screenshots/ask-dark.png) | [ask-light.png](docs/screenshots/ask-light.png) |
 | Learn | The ROE against ROIC lesson worked on Apple's fiscal 2026 10-K, 3 of 3 checks matching the app | [learn-dark.png](docs/screenshots/learn-dark.png) | [learn-light.png](docs/screenshots/learn-light.png) |
 | Company and Screener on a 375 px phone | Apple's statements with two fiscal years in view and the rest scrolling sideways; the screener's filters stacked above its table, the ticker column held | [company-phone-dark.png](docs/screenshots/company-phone-dark.png), [screener-phone-dark.png](docs/screenshots/screener-phone-dark.png) | [company-phone-light.png](docs/screenshots/company-phone-light.png), [screener-phone-light.png](docs/screenshots/screener-phone-light.png) |
+| DCF football field | Coca-Cola's value per share by method: DCF across the sensitivity grid ($34.75 to $148.25, base $58.00), the low to high of its five nearest peers' EV/Revenue, EV/EBIT, EV/EBITDA and P/E, the 52-week range and the $92.78 close; the EV/EBIT hover names each peer's multiple, and the table bridges each bar from EV to a share (docs/HOW_IT_WORKS.md, sec. 8) | [dcf-football-dark.png](docs/dcf-football-dark.png) | [dcf-football-light.png](docs/dcf-football-light.png) |
+
+![DCF football field, light theme: Coca-Cola's DCF range, the four peer-multiple ranges (EV/EBITDA a single point on Verizon) and the 52-week range against the $58.00 base DCF and the $92.78 close, with the EV/EBIT hover listing Union Pacific 20.2x, Verizon 11.9x and the three peers without tagged operating income](docs/dcf-football-light.png)
 
 ## How it works
 
@@ -161,17 +161,14 @@ come from one token file, `assets/tokens.css` (docs/HOW_IT_WORKS.md, sec. 10).
 4. **Model and check** (`warehouse.py`, `dbt/`, `transform.py`): DuckDB with
    `raw`, `staging` and `mart` schemas; ratios and multiples are SQL with
    their formula text, and a NULL input gives a NULL ratio.
-5. **Show** (`app.py` lays out the tabs and wires their callbacks; each
-   tab's tables, cards and charts are built in `views/`, one module per
-   tab): the screener keeps missing values as "not
-   available" (they sort last and are dropped only on request); the DCF
-   discounts five years of free cash flow, net of capex and working
-   capital, at a WACC (beta regressed on SPY, cost of debt from interest
-   expense), with defaults from the filings and prices and a 3D view of the
-   value against the close (`surface.py`).
-6. **Backtest** (`backtest.py`): the default DCF on each past 10-K, using
-   only what was public on the filing date, against the close two years
-   later.
+5. **Show** (`app.py` wires the tabs; `views/` builds each tab's tables,
+   cards and charts): the screener keeps missing values as "not available"
+   (sorted last, dropped only on request); the DCF discounts five years of
+   free cash flow at a WACC, with defaults from the filings and prices, a
+   3D view against the close (`surface.py`) and a football field of value
+   by method beside peer multiples (`multiples.py`).
+6. **Backtest** (`backtest.py`): the default DCF on each past 10-K, with
+   only what was public on the filing date, against the close 2 years later.
 7. **Search and answer** (`search.py`, `assistant.py`): TF-IDF over the
    passages; the assistant cites every sentence and a check rejects any
    number or quotation not in its sources.
@@ -226,7 +223,8 @@ flowchart LR
         Q[queries<br/>read-only queries, formatting]
         SCR[screener<br/>filters, missing kept, sort last]
         IND[indicators<br/>SMA, EMA, RSI, MACD, Bollinger]
-        VAL[valuation<br/>DCF, sensitivity grid,<br/>peer multiples]
+        VAL[valuation<br/>DCF at the WACC,<br/>sensitivity grid]
+        MULT[multiples<br/>peer EV/Revenue, EV/EBIT,<br/>EV/EBITDA, P/E; football field]
         SURF[surface<br/>3D value surfaces,<br/>implied growth and margin]
         BT[backtest<br/>DCF on past 10-Ks vs<br/>price two years later]
         SRCH[search<br/>TF-IDF cosine ranking]
@@ -268,18 +266,18 @@ flowchart LR
     PAS --> WH
     WH --> TR --> DBT --> DB
     WH --> DB
-    DB --> Q & VAL & PEER & LEARN & SRCH & ASK
+    DB --> Q & VAL & MULT & PEER & LEARN & SRCH & ASK
     Q --> SCR & APP
     IND --> APP
     SCR --> APP
     VAL --> SURF & BT
-    VAL & SURF --> APP
+    VAL & SURF & MULT --> APP
     SRCH --> ASK
     OLL -.-> ASK
     ASK --> LEARN
     ASK --> APP
     SRCH --> APP
-    PEER --> APP
+    PEER --> APP & MULT
     LEARN --> APP
     VIEWS --> APP
     WL <--> WLDB
@@ -294,7 +292,7 @@ flowchart LR
 
 ## Results
 
-Every number here was produced on 23 December 2026 on commit `19755f9`
+Every number here was produced on 23 December 2026 on commit `e10972e`
 with no uncommitted code or data, on an Apple M3 Ultra (28 cores, 96 GB)
 under macOS 26.5.1, Python 3.11.16. Each results file repeats this under
 `"run"`. Counts and scores are the same on any machine (CI recomputes
@@ -314,10 +312,10 @@ them); timings are from this machine only.
 | XBRL concept coverage, latest fiscal year, 25 core concepts, 100 companies | 83.3% (80.4% from reported tags only; 71 values derived); 4 companies have all 25; bank lines: net interest income for 12, provision for credit losses for 15 |
 | Derived total liabilities against the reported figure | within 1% in 693 of 704 company-years |
 | dbt schema tests | 56 of 57 pass; 1 warn-only list of 1 net margin above 100% (CME 2017) for review |
-| Warehouse build from the extract | median 1,070 ms |
+| Warehouse build from the extract | median 1,088 ms |
 | Freshness | all five source tables 1 day old on 2026-12-23; nothing stale |
-| All queries behind one Company view | median 6.8 ms |
-| One screener refresh on all 100 companies | median 3.5 ms, p95 3.9 ms |
+| All queries behind one Company view | median 7.9 ms |
+| One screener refresh on all 100 companies | median 3.6 ms, p95 4.0 ms |
 
 The concepts most often missing are gross profit (73 companies), R&D (60)
 and cost of revenue (46), mostly banks, insurers and service companies
@@ -332,7 +330,7 @@ companies with the 10-K figures, with the arithmetic in the comments.
 | Measure | Result |
 |---|---|
 | DCF with every default taken from the filings or stored prices | 42 of 100 companies (50 before the WACC and working capital) |
-| One DCF slider move (DCF, grid, peer check) | median 1.5 ms |
+| One DCF slider move (DCF, grid, peer multiples, 52-week range) | median 13.2 ms |
 | Backtest: default DCF on each past 10-K, only what was public that day, against the close two years later | 20 cases, median absolute gap 47.2%; DCF below the later price in 12 of 20 |
 | The same 20 cases before the WACC (beta 1, no debt, no working capital) | median absolute gap 42.2%; DCF below the later price in 17 of 20 |
 | Market-implied terminal growth inside the sensitivity grid (1.5% to 3.5%) | 4 of 20 cases (6 before the WACC) |
@@ -351,8 +349,8 @@ not fair values, on 20 overlapping windows of four companies.
 | Measure | Result |
 |---|---|
 | Passage search on the committed extract (3,708 passages): right passage in the top 5, 22 hand-labelled queries | 19 of 22 (21 of 22 filtered to the company) |
-| Search latency, committed extract | median 0.90 ms, p95 1.05 ms |
-| Search latency, all 100 companies (97,203 passages) | median 20.7 ms, p95 25.4 ms |
+| Search latency, committed extract | median 0.90 ms, p95 1.08 ms |
+| Search latency, all 100 companies (97,203 passages) | median 20.2 ms, p95 24.7 ms |
 | 40 hand-written questions, no model: figures, refusals, not found | 12 of 12, 10 of 10, 8 of 8 |
 | 40 hand-written questions: passage questions answered from the labelled section | 5 of 10 |
 
@@ -444,7 +442,10 @@ extract.
   EV/EBIT and FCF yield are "not available" for the other 95, and the
   valuation backtest has 20 cases from four companies, from overlapping
   two-year windows since December 2021, without dividends and with survivor
-  bias (large companies that did well, chosen today).
+  bias (large companies that did well, chosen today). One year of prices
+  for the 22 nearest peers of those five feeds only the peer multiples; six
+  of the 22 (Mastercard, Simon Property, Alphabet, Meta, Comcast, UPS) have
+  no cover-page share count stored, so they give a P/E only.
 - Beta needs 60 monthly closes, which only the five priced companies have,
   so the other 95 get beta 1 (every backtest case too). Apple tags no
   interest expense, so its cost of debt is the Treasury yield + 1.5 points.

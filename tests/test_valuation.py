@@ -252,32 +252,3 @@ def test_missing_operating_income_gives_no_default_until_the_user_sets_one(wh):
 def test_financial_companies_are_flagged(wh):
     assert val.company_inputs(wh, "JPM").is_financial
     assert not val.company_inputs(wh, "AAPL").is_financial
-
-
-def test_peer_check_uses_the_same_industry_group_when_priced(wh):
-    # Alphabet (SIC 7370) and Microsoft (7372) share group 73; Microsoft is the
-    # only priced company there, so its multiples are the medians.
-    i = val.company_inputs(wh, "GOOGL")
-    pc = val.peer_check(wh, i)
-    assert [p["ticker"] for p in pc.peers] == ["MSFT"] and "same industry group" in pc.basis
-    msft = wh.execute("SELECT pe, ev_ebit FROM mart.valuation_snapshot WHERE ticker='MSFT'").fetchone()
-    eps = wh.execute("SELECT eps_diluted FROM mart.fundamentals_wide WHERE ticker='GOOGL' "
-                     "ORDER BY fiscal_year DESC LIMIT 1").fetchone()[0]
-    assert pc.median_pe == msft[0] and pc.value_from_pe == pytest.approx(msft[0] * eps)
-
-
-def test_peer_check_falls_back_to_all_priced_companies_and_says_so(wh):
-    i = val.company_inputs(wh, "AAPL")
-    pc = val.peer_check(wh, i)
-    assert [p["ticker"] for p in pc.peers] == ["JNJ", "KO", "MSFT", "WMT"]
-    assert "not industry peers" in pc.basis
-    # Median of four P/Es is the mean of the middle two.
-    pes = sorted(p["pe"] for p in pc.peers)
-    assert pc.median_pe == pytest.approx((pes[1] + pes[2]) / 2)
-    # J&J has no operating income, so no EV/EBIT: median of the other three.
-    evs = sorted(p["ev_ebit"] for p in pc.peers if p["ev_ebit"] is not None)
-    assert len(evs) == 3 and pc.median_ev_ebit == evs[1]
-    b = i.base
-    ebit = wh.execute("SELECT operating_income FROM mart.fundamentals_wide WHERE ticker='AAPL' "
-                      "AND fiscal_year=2026").fetchone()[0]
-    assert pc.value_from_ev_ebit == pytest.approx((evs[1] * ebit - b.total_debt + b.cash) / b.shares)

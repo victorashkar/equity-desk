@@ -137,3 +137,12 @@ def test_wacc_limitation(wh):
         "interest expense not tagged")
     # banks have no current assets line, so no working capital default
     assert val.company_inputs(wh, "JPM").defaults["working_capital_rate"].value is None
+
+
+def test_peers_without_a_cover_page_share_count(wh):
+    from equity_desk import config
+    gone = [t for t in config.PEER_PRICE_STOCKS
+            if not wh.execute("SELECT 1 FROM raw.shares_outstanding WHERE ticker = ?", [t]).fetchone()]
+    assert gone == ["MA", "SPG", "GOOGL", "META", "CMCSA", "UPS"]
+    assert f"for the {len(config.PEER_PRICE_STOCKS)} nearest peers of those five" in LIMITS
+    assert "six of the 22 (Mastercard, Simon Property, Alphabet, Meta, Comcast, UPS)" in LIMITS

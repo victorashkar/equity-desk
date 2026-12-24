@@ -68,9 +68,9 @@ def test_snapshot_and_chart_without_price(wh):
 def test_dcf_without_price_says_close_not_available(wh):
     inputs = val.company_inputs(wh, "NVDA")
     assert inputs.price is None and inputs.base is not None
-    html_text = str(dcf_panel(inputs, {}, None))
+    html_text = str(dcf_panel(inputs, {}))
     assert "no stored price for this company, so the DCF value is not compared with a price" in html_text
-    priced = str(dcf_panel(val.company_inputs(wh, "AAPL"), {}, None))
+    priced = str(dcf_panel(val.company_inputs(wh, "AAPL"), {}))
     assert "Close on 2026-12-21" in priced and "no stored price" not in priced
 
 
