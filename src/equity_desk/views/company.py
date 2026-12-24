@@ -16,8 +16,10 @@ from . import theme
 from .common import FIN_TABLE, company_options, definition_list, none_figure
 from .dcf import dcf_card
 from .learn import EXPLAIN_HINT, explain_result
+from .revisions import revision_detail, revision_marker
 
 
+YEAR_CHOICES = (3, 5, 10)
 STATEMENTS = [("income", "Income statement"), ("balance", "Balance sheet"),
               ("cashflow", "Cash flow"), ("per_share", "Per share")]
 
@@ -28,7 +30,11 @@ def explain_button(kind: str, key: str) -> html.Button:
                        n_clicks=0, className="explain-btn", title="Explain this figure, with sources")
 
 
-def statement_table(lines: list[queries.Line], years: list[int]) -> dbc.Table:
+def statement_table(lines: list[queries.Line], years: list[int],
+                    revised: dict[tuple[str, int], dict] | None = None) -> dbc.Table:
+    """The statement's lines by fiscal year. A figure a later 10-K changed
+    (queries.revisions) gets a marker that opens its revision history."""
+    revised = revised or {}
     header = html.Thead(html.Tr([html.Th("Line item")] + [html.Th(f"FY{y}", className="text-end")
                                                            for y in years]))
     body = []
@@ -37,7 +43,9 @@ def statement_table(lines: list[queries.Line], years: list[int]) -> dbc.Table:
                           explain_button("concept", line.concept)])]
         for y in years:
             missing = line.values[y] == queries.NOT_AVAILABLE
-            cells.append(html.Td(line.values[y], title=f"Source: {line.sources[y]}",
+            rev = revised.get((line.concept, y))
+            content = [line.values[y], revision_marker(rev)] if rev else line.values[y]
+            cells.append(html.Td(content, title=f"Source: {line.sources[y]}",
                                  className="text-end" + (" na-value" if missing else "")))
         body.append(html.Tr(cells))
     return dbc.Table([header, html.Tbody(body)], **FIN_TABLE)
@@ -227,7 +235,14 @@ def company_view(companies: list[dict], symbol_options: list[dict]) -> html.Div:
             dbc.Col([
                 dbc.Tabs([dbc.Tab(label=label, tab_id=key) for key, label in STATEMENTS],
                          id="statement-tab", active_tab="income"),
+                # Later 10-Ks mostly revise older years, so more years show more
+                # revision markers.
+                dbc.RadioItems(id="statement-years", value=3, inline=True,
+                               className="small mt-2", options=[
+                                   {"label": f"last {n} years", "value": n} for n in YEAR_CHOICES]),
                 html.Div(id="statement", className="mt-2"),
+                dcc.Store(id="revision-open"),
+                html.Div(revision_detail(None, []), id="revision-detail", className="mt-2"),
                 html.H6("Ratios (hover a name for its formula)", className="mt-3"),
                 html.Div(id="ratios"),
                 html.Div(explain_result(None, EXPLAIN_HINT), id="explain-result",
