@@ -1127,6 +1127,86 @@ company's (Union Pacific's $282.65 and Verizon's $50.18 of 21 December
 2026 here); a peer drops out of a bar only for a missing or negative figure
 or a missing share count.
 
+**Scenarios: what a weak, typical or strong year of its own would mean.**
+The defaults use the last three years, which may be unusually good or bad.
+The scenario table under the football field asks instead: if the next five
+years looked like a weak, a typical or a strong year from this company's own
+filed history, what would a share be worth?
+
+- For every stored fiscal year the app works out two numbers from the
+  filing: revenue growth (this year's revenue over last year's, minus 1)
+  and operating margin (operating income over revenue). A year without the
+  previous year, or without one of the lines, is left out, never guessed.
+- **Bear** takes the 25th percentile of each: the growth and the margin that
+  a quarter of the company's years fell below. **Base** takes the median
+  (half above, half below) and **bull** the 75th percentile.
+- A percentile is computed the way a spreadsheet's PERCENTILE.INC does:
+  sort the years, go to position (number of years - 1) x 25% (counting from
+  0), and if that falls between two years, take the point on the straight
+  line between them. Nine growth rates put the 25th percentile at position
+  2, exactly the third-lowest year.
+- Every other assumption (tax, reinvestment, the WACC and so on) stays at the
+  slider. The table shows each scenario's growth and margin, the value per
+  share and how far that is from the latest close.
+- With fewer than 5 growth rates or 5 margins the table says "not available"
+  and how many years there are: a quartile of three numbers means little.
+  BlackRock has four stored fiscal years, so three growth rates, and gets no
+  scenarios. Of the 50 companies with a full default DCF, the benchmark
+  counts how many have enough years (README, Results).
+
+Growth and margin are taken separately, so the bear case pairs a weak growth
+year with a weak margin year even if they were different years. That makes
+it a deliberately unkind case, not a forecast. Coca-Cola's history includes
+2017 and 2018, when it sold its company-owned bottlers and revenue fell much
+more than profit; its bear case (-5.28% growth, 22.24% margin) values a
+share at $30.48, its base case at $58.34 and its bull case at $81.19
+against a $92.78 close. [WORKED_EXAMPLE.md](WORKED_EXAMPLE.md), step 10,
+works this out from the ten 10-K figures.
+
+**The tornado: which assumption matters most here.** Beside the scenarios
+the card draws a tornado chart. It answers a simple question: if I am a
+little wrong about one input, how much does the value change?
+
+- Each of the ten assumptions is moved down and up by a stated step while
+  the other nine stay at the sliders: revenue growth, operating margin, tax
+  rate and working capital by 2 percentage points, the reinvestment rate and
+  the debt weight by 5 points, the equity risk premium and the cost of debt
+  by 1 point, terminal growth by half a point and beta by 0.2. A step that
+  would leave the slider's range stops at its end (a debt weight of 0% cannot
+  go lower).
+- Each row is two bars that start at the base DCF value: a blue one to the
+  value with the input at its low end and an orange one to the value at its
+  high end. The row's label gives both inputs, so the colours are not the
+  only way to read it.
+- Rows are sorted by the swing, the distance between the two values, so the
+  assumption that matters most is at the top and the shape looks like a
+  tornado. If the WACC would fall to or below terminal growth at one end,
+  that end has no value and the row says why; it goes to the bottom.
+- The table and the chart are redrawn on every slider move, so moving one
+  assumption shows how the importance of the others changes.
+
+The steps are round amounts an analyst might argue about, not equally likely
+moves: a 2-point change in margin is a small change for a software company
+and a big one for a grocer. So a long bar means "this input is worth getting
+right", not "this input is the most uncertain". For Coca-Cola on the
+defaults, beta tops the chart: 0.04 to 0.44 moves the value from $81.98 to
+$44.08, because its low beta of 0.24 puts the WACC only 3.38 points above
+terminal growth, where every change in the rate is magnified. Terminal growth
+is second and the sales forecast only third. The debt weight raises the
+value as it goes up because the model keeps the cost of equity and of debt
+fixed as the weight changes; in practice more debt makes both dearer.
+WORKED_EXAMPLE.md, step 11, checks two rows by hand: the terminal growth row
+equals two cells of the sensitivity grid, and the beta row equals steps 6
+and 7 rerun at a 6.78% WACC.
+
+A test checks every tornado bar of a toy company whose value has a closed
+form: revenue 1,000, margin 20%, tax 25%, no growth, nothing reinvested, all
+equity at 9%, so free cash flow is 150 a year for ever and a share is worth
+150 / 9% / 100 = $16.67. A margin of 18% gives 135 / 9% / 100 = $15.00 and
+22% gives $18.33; a beta of 0.8 makes the WACC 8% and the value $18.75; with
+no debt the cost of debt changes nothing. All twenty ends agree with the
+formulas, and every bar starts at the base DCF.
+
 **How it is checked.** A test values a toy company by hand: revenue 1,000
 growing 10% a year, margin 20%, tax 25%, reinvestment 40%, discount rate 10%,
 terminal growth 2%. Because growth equals the discount rate, every year's

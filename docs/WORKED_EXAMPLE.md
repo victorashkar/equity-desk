@@ -2,8 +2,9 @@
 
 This page follows one company from the numbers in its annual report to every
 figure equity-desk shows for it: the ratios, the market multiples, the
-weighted average cost of capital (WACC), the default DCF value per share and
-the EV/EBIT range of the football field. You need only a calculator (or a spreadsheet)
+weighted average cost of capital (WACC), the default DCF value per share,
+the EV/EBIT range of the football field, the bear, base and bull scenarios
+and the tornado. You need only a calculator (or a spreadsheet)
 and the filing. [HOW_IT_WORKS.md](HOW_IT_WORKS.md) explains the method in
 general; this page is the same method applied once, with nothing left out.
 
@@ -318,6 +319,110 @@ whole range sits below the $92.78 close and around the $58.00 DCF: at 31.6x
 either peer. Two peers make a thin range; the chart shows it as computed
 and the hover says which peers are missing and why.
 
+## Step 10. Bear, base and bull from Coca-Cola's own years
+
+The defaults of step 4 use the last three years. The scenarios ask a wider
+question: what if the next five years look like a weak, a typical or a
+strong year from Coca-Cola's own filed history? The rule (HOW_IT_WORKS
+section 8) takes revenue growth and operating margin at the 25th, 50th and
+75th percentile of every stored fiscal year and keeps the other eight
+assumptions at the sliders (here the defaults of step 4).
+
+The stored years run from fiscal 2016 to 2025. Fiscal 2016 to 2022 each come
+from the latest 10-K that still shows them (`Revenues` and
+`OperatingIncomeLoss`, period ending 31 December):
+
+| Fiscal year | 10-K accession | Revenue | Operating income | Growth on the year before | Operating margin |
+|---|---|---|---|---|---|
+| 2016 | `0000021344-19-000014` | 41,863 | 8,657 | | 20.68% |
+| 2017 | `0000021344-20-000006` | 36,212 | 7,755 | -13.50% | 21.42% |
+| 2018 | `0000021344-21-000008` | 34,300 | 9,152 | -5.28% | 26.68% |
+| 2019 | `0000021344-22-000009` | 37,266 | 10,086 | 8.65% | 27.06% |
+| 2020 | `0000021344-23-000011` | 33,014 | 8,997 | -11.41% | 27.25% |
+| 2021 | `0000021344-24-000009` | 38,655 | 10,308 | 17.09% | 26.67% |
+| 2022 | `0000021344-25-000011` | 43,004 | 10,909 | 11.25% | 25.37% |
+| 2023 | `0001628280-26-010047` | 45,754 | 11,311 | 6.39% | 24.72% |
+| 2024 | `0001628280-26-010047` | 47,061 | 9,992 | 2.86% | 21.23% |
+| 2025 | `0001628280-26-010047` | 47,941 | 13,762 | 1.87% | 28.71% |
+
+Growth is revenue over the year before, minus 1 (2017: 36,212 / 41,863 - 1
+= -13.50%); the margin is operating income over revenue (2016: 8,657 /
+41,863 = 20.68%). That gives 9 growth rates and 10 margins, both at least
+the 5 the rule needs.
+
+A percentile here is the spreadsheet's PERCENTILE.INC: sort the values,
+count positions from 0, go to position (n - 1) x p and draw a straight line
+between the two values either side.
+
+    growth, sorted (n = 9):  -13.50  -11.41  -5.28  1.87  2.86  6.39  8.65  11.25  17.09
+      25th: position 8 x 0.25 = 2  -> -5.28%   (2018)
+      50th: position 8 x 0.50 = 4  ->  2.86%   (2024)
+      75th: position 8 x 0.75 = 6  ->  8.65%   (2019)
+
+    margin, sorted (n = 10): 20.68  21.23  21.42  24.72  25.37  26.67  26.68  27.06  27.25  28.71
+      25th: position 9 x 0.25 = 2.25 -> 21.42 + 0.25 x (24.72 - 21.42) = 22.24%
+      50th: position 9 x 0.50 = 4.5  -> 25.37 + 0.5 x (26.67 - 25.37)  = 26.02%
+      75th: position 9 x 0.75 = 6.75 -> 26.68 + 0.75 x (27.06 - 26.68) = 26.97%
+
+(With full precision the margins are 22.2420%, 26.0170% and 26.9692%.)
+Each pair then goes through steps 6 and 7 with every other input unchanged:
+
+| Scenario | Revenue growth | Operating margin | Value per share | Gap to the $92.78 close |
+|---|---|---|---|---|
+| Bear (25th) | -5.28% | 22.24% | $30.48 | -67.1% |
+| Base (50th) | 2.86% | 26.02% | $58.34 | -37.1% |
+| Bull (75th) | 8.65% | 26.97% | $81.19 | -12.5% |
+
+(The card shows the base case as $58.35: its sliders hold each default to
+four decimals, beta 0.238 rather than 0.23803, and this case is sensitive
+enough to move by a cent.)
+
+The median year gives almost the same value as the default ($58.34 against
+$58.00): lower growth than the three-year 3.69% but a higher margin. The
+bear case is weak because three of the nine years shrank: 2017 and 2018
+are the years Coca-Cola sold its company-owned bottlers to franchisees,
+which cut revenue more than profit, and 2020 is the pandemic year. A
+refranchising is not a weak year in the usual sense, so read the bear case
+as "the history includes years like these", not as a forecast. Even the
+bull case stays below the close.
+
+## Step 11. The tornado: which assumption matters most here
+
+The tornado moves one assumption at a time by a stated step either side of
+its slider value, kept inside the slider's range, and reruns steps 5 to 7
+with the other nine unchanged. Sorted by the swing, the gap between the two
+values:
+
+| Assumption | Low input | High input | Value at low | Value at high | Swing |
+|---|---|---|---|---|---|
+| Beta (+-0.2) | 0.04 | 0.44 | $81.98 | $44.08 | $37.90 |
+| Terminal growth (+-0.5 point) | 2.00% | 3.00% | $50.45 | $68.17 | $17.72 |
+| Revenue growth (+-2 points) | 1.69% | 5.69% | $52.19 | $64.26 | $12.07 |
+| Operating margin (+-2 points) | 22.91% | 26.91% | $52.71 | $63.29 | $10.58 |
+| Equity risk premium (+-1 point) | 4.00% | 6.00% | $62.48 | $54.06 | $8.42 |
+| Reinvestment rate (+-5 points) | 4.64% | 14.64% | $61.65 | $54.36 | $7.29 |
+| Debt weight (+-5 points) | 5.23% | 15.23% | $55.01 | $61.29 | $6.28 |
+| Cost of debt (+-1 point) | 2.67% | 4.67% | $59.69 | $56.39 | $3.30 |
+| Tax rate (+-2 points) | 15.88% | 19.88% | $59.46 | $56.54 | $2.91 |
+| Working capital (+-2 points) | -5.38% | -1.38% | $58.19 | $57.82 | $0.37 |
+
+Two checks by hand. The terminal growth row is the middle row of the grid
+in step 8 (WACC 5.88%): $50.45 at 2.0% and $68.17 at 3.0%. And the beta row:
+at beta 0.44 the cost of equity is 5.02% + 0.44 x 5% = 7.21% (to two
+decimals), the WACC 89.77% x 7.21% + 10.23% x 3.02% = 6.78%, and steps 6 and
+7 at that rate give $44.08.
+
+Every bar starts at the base DCF of $58.00. For Coca-Cola the discount rate
+matters most: beta alone swings the value by $37.90, more than the bear to
+bull range of growth and margin together ($50.71). A beta of 0.24 is
+unusually low, and 0.2 either side is a large move in relative terms; that is
+why the first thing to question in this DCF is the beta, not the sales
+forecast. The debt weight row rises with more debt only because the model
+keeps the cost of debt and the cost of equity fixed as the weight changes;
+in practice more debt makes both dearer. The steps are round amounts, not
+equally likely moves, so a long bar means "worth getting right", not "most
+uncertain".
+
 ## Where to see the same figures in the app
 
 Build the warehouse with `python -m equity_desk.refresh --offline`, run
@@ -326,4 +431,5 @@ statements and ratios show steps 1 and 2 with each line's tag and accession
 number, the valuation snapshot shows step 3, and the DCF card at the bottom
 starts on the defaults of step 4, spells out the WACC of step 5 above its
 table, shows the grid of step 8 and, under it, the football field with the
-EV/EBIT row of step 9 in its bridge table.
+EV/EBIT row of step 9 in its bridge table, then the scenario table of step
+10 and the tornado of step 11 next to it.

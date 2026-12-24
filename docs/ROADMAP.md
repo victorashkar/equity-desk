@@ -259,6 +259,17 @@ step adds trading, broker connections or investment advice.
   tests/test_trends.py checks Apple's and Coca-Cola's bars against the marts
   and their 10-K and 10-Q text, and every company's bridge for every period
   adds up within $1; screenshots at 1280 and 375 px in both themes.
+- After 1.0.0 (issue #81): bear, base and bull DCF scenarios and a tornado
+  chart. `valuation.scenarios` takes revenue growth and operating margin at
+  the 25th, 50th and 75th percentile (PERCENTILE.INC) of every stored fiscal
+  year's growth and margin, at least 5 of each, and values each with the
+  DCF at the other slider values; `valuation.tornado` moves each of the ten
+  assumptions by a stated step either side of its slider (kept in range)
+  and sorts the rows by swing. The DCF card shows both next to each other,
+  redrawn on every slider move, in both themes. tests/test_scenarios.py
+  checks all twenty tornado ends of a toy company against closed forms and
+  the too-few-years case; Coca-Cola's rule is worked by hand from ten 10-K
+  figures in docs/WORKED_EXAMPLE.md, steps 10 and 11.
 
 ## Planned, in order
 

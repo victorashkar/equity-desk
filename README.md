@@ -9,14 +9,13 @@ filings do not contain is shown as "not available", never estimated.
 
 What it does:
 
-- **Screener and Company view**: statements, ratios with their formulas and a trailing
-  twelve-month (TTM) column built from the 10-Qs, trend charts of revenue, operating income,
-  free cash flow and margins with a revenue to free cash flow bridge, a screener on the latest
-  fiscal year or the TTM (with year-over-year TTM growth), a price chart with indicators, the
-  five nearest peers by financial profile (each with the reason), and a DCF at the weighted
-  average cost of capital with explained sliders, a sensitivity grid and a football-field chart
-  against peer multiples and the traded price; revised figures are marked with their filing
-  history, and a Revisions tab ranks the largest.
+- **Screener and Company view**: statements, ratios with their formulas and a trailing twelve-month
+  (TTM) column from the 10-Qs, trend charts with a revenue to free cash flow bridge, a screener on the
+  latest fiscal year or the TTM (with TTM growth), a price chart with indicators, the five nearest
+  peers (each with the reason), and a DCF at the weighted average cost of capital with explained
+  sliders, a sensitivity grid, a football field against peer multiples and the traded price, bear,
+  base and bull scenarios from the company's own years and a tornado of each assumption's effect;
+  revised figures are marked with their filing history, and a Revisions tab ranks the largest.
 - **Library and Ask**: the latest 10-K and 10-Q of each company, split into
   items and passages and searchable. The Ask tab answers only from the
   stored figures and passages; every sentence cites its source, an answer
@@ -126,7 +125,7 @@ companies.
 ## Screenshots
 
 Headless Chrome captures of the app on the committed files by
-`python scripts/capture_views.py`, `capture_football.py`, `capture_revisions.py`, `capture_ttm.py` and `capture_trends.py`,
+`python scripts/capture_views.py`, `capture_football.py`, `capture_tornado.py`, `capture_revisions.py`, `capture_ttm.py` and `capture_trends.py`,
 with the 97,203 passages in `data/library`; colours come from `assets/tokens.css`.
 
 ![Company view, dark theme: Apple's income statement and ratios for FY2024 to FY2026 with an explain link on every line, the daily price chart with the 50-day average, RSI and MACD panels, the valuation snapshot at the $342.01 close of 2026-12-21, recent filings and the five nearest peers](docs/screenshots/company-dark.png)
@@ -141,6 +140,7 @@ with the 97,203 passages in `data/library`; colours come from `assets/tokens.css
 | Learn | The ROE against ROIC lesson worked on Apple's fiscal 2026 10-K, 3 of 3 checks matching the app | [learn-dark.png](docs/screenshots/learn-dark.png) | [learn-light.png](docs/screenshots/learn-light.png) |
 | Company and Screener on a 375 px phone | Apple's statements with two fiscal years in view and the rest scrolling sideways; the screener's filters stacked above its table, the ticker column held | [company-phone-dark.png](docs/screenshots/company-phone-dark.png), [screener-phone-dark.png](docs/screenshots/screener-phone-dark.png) | [company-phone-light.png](docs/screenshots/company-phone-light.png), [screener-phone-light.png](docs/screenshots/screener-phone-light.png) |
 | DCF football field | Coca-Cola's value per share by method: DCF across the sensitivity grid ($34.75 to $148.25, base $58.00), the low to high of its five nearest peers' EV/Revenue, EV/EBIT, EV/EBITDA and P/E, the 52-week range and the $92.78 close; the EV/EBIT hover names each peer's multiple, and the table bridges each bar from EV to a share (docs/HOW_IT_WORKS.md, sec. 8) | [dcf-football-dark.png](docs/dcf-football-dark.png) | [dcf-football-light.png](docs/dcf-football-light.png) |
+| DCF scenarios and tornado | Coca-Cola's bear, base and bull cases from its own FY2016 to FY2025 10-K figures (25th, 50th and 75th percentile of 9 growth rates and 10 margins: $30.48, $58.35 and $81.19 against the $92.78 close) and the tornado of its ten assumptions around the $58.00 base, beta on top (0.04 to 0.44 moves the value from $81.98 to $44.08), with the hover on that bar (docs/WORKED_EXAMPLE.md, steps 10 and 11) | [dcf-tornado-dark.png](docs/dcf-tornado-dark.png) | [dcf-tornado-light.png](docs/dcf-tornado-light.png) |
 | Trailing twelve months | Coca-Cola's income statement and ratios for FY2023 to FY2025 with a TTM column to 2 Oct 2026 (TTM revenue $51,054m, operating margin 30.0% against 28.7% for FY2025), the table scrolled to it with the line names held; the screener on the TTM of all 100 companies with TTM revenue, operating income and net income growth, windows ending 2026-09-26 to 2026-12-03 | [ttm-company-dark.png](docs/ttm-company-dark.png), [ttm-screener-dark.png](docs/ttm-screener-dark.png) | [ttm-company-light.png](docs/ttm-company-light.png), [ttm-screener-light.png](docs/ttm-screener-light.png) |
 | Revision history | Microsoft's last 10 fiscal years with a "rev" marker on each figure a later 10-K changed; FY2017 net income opened: first filed as $21,204m (2017-08-02), $25,489m since the FY2018 10-K restated it for the revenue standard (+20.2%), the step chart and the three 10-Ks with EDGAR links | [revision-history-dark.png](docs/revision-history-dark.png) | [revision-history-light.png](docs/revision-history-light.png) |
 | Trends and bridge | Coca-Cola's revenue, operating income and free cash flow for FY2016 to FY2025 with the TTM to 2 Oct 2026 hatched last ($51,054m revenue), gross, operating and net margin on one axis, and the FY2025 bridge from revenue $47,941m to free cash flow $5,296m (R&D a gap marked "not available"; the dark capture shows the hover of the derived $1,261m step with its tags and accession); the same card on a 375 px phone (docs/HOW_IT_WORKS.md, sec. 3) | [trends-dark.png](docs/trends-dark.png), [trends-phone-dark.png](docs/trends-phone-dark.png) | [trends-light.png](docs/trends-light.png), [trends-phone-light.png](docs/trends-phone-light.png) |
@@ -169,9 +169,8 @@ with the 97,203 passages in `data/library`; colours come from `assets/tokens.css
 5. **Show** (`app.py` wires the tabs; `views/` builds each tab's tables,
    cards and charts): the screener keeps missing values as "not available"
    (sorted last, dropped only on request); the DCF discounts five years of
-   free cash flow at a WACC, with defaults from the filings and prices, a
-   3D view against the close (`surface.py`) and a football field of value
-   by method beside peer multiples (`multiples.py`).
+   free cash flow at a WACC, with defaults from the filings and prices, a 3D view against the
+   close (`surface.py`), a football field beside peer multiples (`multiples.py`), scenarios and a tornado.
 6. **Backtest** (`backtest.py`): the default DCF on each past 10-K, with
    only what was public on the filing date, against the close 2 years later.
 7. **Search and answer** (`search.py`, `assistant.py`): TF-IDF over the
@@ -230,7 +229,7 @@ flowchart LR
         Q[queries<br/>read-only queries, formatting]
         SCR[screener<br/>filters, missing kept, sort last]
         IND[indicators<br/>SMA, EMA, RSI, MACD, Bollinger]
-        VAL[valuation<br/>DCF at the WACC,<br/>sensitivity grid]
+        VAL[valuation<br/>DCF at the WACC, sensitivity grid,<br/>scenarios, tornado]
         MULT[multiples<br/>peer EV/Revenue, EV/EBIT,<br/>EV/EBITDA, P/E; football field]
         SURF[surface<br/>3D value surfaces,<br/>implied growth and margin]
         BT[backtest<br/>DCF on past 10-Ks vs<br/>price two years later]
