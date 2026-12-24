@@ -8,5 +8,6 @@ select
     unit,
     tag,
     accession,
+    cast(filed as date)            as filed,
     derived
 from {{ source('normalised', 'fundamentals') }}

@@ -64,9 +64,10 @@ def test_screener_speed_reports_latency_on_the_full_universe(wh):
     assert r["universe"] == 100 and r["n"] == 10 and r["p50_ms"] > 0
     sizes = r["result_sizes"]
     assert sizes["no filter, by ticker; keep missing"] == 100
-    # Every metric present: only companies with a stored price can qualify, and
-    # J&J has no operating income, so no EV/EBIT: AAPL, KO, MSFT, WMT.
-    assert sizes["all eleven metrics bounded, by EV/EBIT; drop missing"] == 4
+    # Every metric present: every company has a stored price now, so what
+    # keeps a company out is a figure its filings lack (J&J has no operating
+    # income, so no EV/EBIT; banks have no gross margin).
+    assert sizes["all eleven metrics bounded, by EV/EBIT; drop missing"] == 32
 
 
 def test_dcf_summary_runs_every_company(wh):
@@ -94,16 +95,19 @@ def test_freshness_ages_every_table_against_the_refresh_limits(wh):
 
     from equity_desk.bench import freshness
 
-    # Every table of the committed extract was retrieved on 2026-12-22. Eight
-    # days later, 30 December, prices and yields (limit 4 days) are stale, while
-    # the SEC tables (limit 8 days) are exactly at their limit and not stale.
+    # A table's age runs from its oldest file. Every table of the committed
+    # extract has files retrieved on 2026-12-22 (95 of the price files are from
+    # 2026-12-24). Eight days later, 30 December, prices and yields (limit 4
+    # days) are stale, while the SEC tables (limit 8 days) are exactly at their
+    # limit and not stale.
     f = freshness(wh, date(2026, 12, 30))
     ages = {t["table"]: (t["age_days"], t["max_age_days"], t["stale"]) for t in f["tables"]}
     assert ages == {"raw.companies": (8, 8, False), "raw.filing_passages": (8, 8, False),
                     "raw.prices": (8, 4, True), "raw.treasury_yields": (8, 4, True),
                     "raw.xbrl_facts": (8, 8, False)}
     assert f["stale"] == ["raw.prices", "raw.treasury_yields"]
-    assert f["latest_close"]["AAPL"] == "2026-12-21" and len(f["latest_close"]) == 9
+    assert f["latest_close"]["AAPL"] == "2026-12-21" and len(f["latest_close"]) == 104
+    assert f["latest_close"]["NVDA"] == "2026-12-23"
     # On the retrieval day itself nothing is stale.
     assert freshness(wh, date(2026, 12, 22))["stale"] == []
 
@@ -142,3 +146,25 @@ def test_committed_benchmark_matches_this_codes_counts(wh):
     c = coverage(wh)
     assert r["concept_coverage"]["overall"] == c["overall"]
     assert r["concept_coverage"]["per_company"] == c["per_company"]
+
+
+def test_market_coverage_counts_what_the_prices_reach(wh):
+    from equity_desk.bench import market_coverage, market_report
+
+    m = market_coverage(wh)
+    assert (m["companies"], m["priced_companies"]) == (100, 100)
+    # The seven series fetched on 2026-12-22 end on 2026-12-21 (AAPL, JNJ, KO,
+    # MSFT, WMT, QQQ, SPY); the 95 fetched on 2026-12-24 end on 2026-12-23.
+    assert m["close_dates"] == {"2026-12-21": 7, "2026-12-23": 95}
+    # A P/E needs diluted EPS; EV/EBIT a cover-page share count, both debt
+    # lines, cash and operating income; FCF yield a share count, operating
+    # cash flow and capex. Before every company had a price: 5, 4 and 5.
+    assert m["screener_with_value"] == {"fy": {"pe": 97, "ev_ebit": 52, "fcf_yield": 75},
+                                        "ttm": {"pe": 84, "ev_ebit": 50, "fcf_yield": 71}}
+    # Constellation Energy trades from 2022-01-19, one monthly return short of 60.
+    assert m["beta_regressed"] == 99 and list(m["beta_one"]) == ["CEG"]
+    assert "only 59 monthly returns of CEG" in m["beta_one"]["CEG"]
+    assert [c["ticker"] for c in m["beta_clipped"]] == ["AMD", "CVNA"]   # above 2.5
+    assert m["price_issues"] == {"jump": 6, "split": 28}
+    assert [a["ticker"] for a in m["split_adjusted_snapshot"]] == ["BKNG", "CRWD", "CVNA", "SCCO", "SPGI"]
+    assert "P/E for 97, EV/EBIT for 52, FCF yield for 75" in market_report(m)

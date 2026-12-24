@@ -43,8 +43,11 @@ def test_universe_and_screener_years():
 
 def test_backtest_cases_and_companies():
     bt = BENCH["valuation_backtest"]
-    assert f"{bt['cases']} cases from four companies" in LIMITS
-    assert len(bt["companies"]) == 4
+    assert f"{bt['cases']} cases from {len(bt['companies'])} companies" in LIMITS
+    assert f"the other {100 - len(bt['companies'])} companies lack a line" in LIMITS
+    # the two close dates of the committed price files
+    assert BENCH["market"]["close_dates"] == {"2026-12-21": 7, "2026-12-23": 95}
+    assert "end on 2026-12-21, the other 95 on 2026-12-24 and end on 2026-12-23" in LIMITS
 
 
 def test_derivation_checks():
@@ -66,9 +69,9 @@ def test_peer_counts():
 
 
 def test_watchlist_series():
-    # data/extract/prices holds nine CSV files: five stocks, two ETFs, two crypto pairs
-    assert len(BENCH["freshness"]["latest_close"]) == 9
-    assert "nine stored price series" in LIMITS
+    # data/extract/prices holds 104 CSV files: 100 stocks, two ETFs, two crypto pairs
+    assert len(BENCH["freshness"]["latest_close"]) == 104
+    assert "104 stored price series" in LIMITS
 
 
 def test_library_timings():
@@ -124,14 +127,19 @@ def test_financial_companies_report_fewer_ratios(wh):
 def test_wacc_limitation(wh):
     from equity_desk import valuation as val
     bt = BENCH["valuation_backtest"]
-    assert (f"backtest worse ({bt['median_abs_gap']:.1%} against "
-            f"{bt['median_abs_gap_previous']:.1%})") in LIMITS
-    # beta 1 in every backtest case; the five priced companies have their own
+    assert (f"backtest worse overall ({bt['median_abs_gap']:.1%} against "
+            f"{bt['median_abs_gap_previous']:.1%} before it)") in LIMITS
+    book = bt["by_weights"]["book"]
+    assert (f"made the {book['cases']} early filings worse ({book['median_abs_gap']:.1%} "
+            f"against {book['median_abs_gap_previous']:.1%})") in LIMITS
+    # beta 1 in every backtest case (closes start in December 2021)
     assert all(c["assumptions"]["beta"] == 1.0 for c in bt["case_list"])
-    assert "only the five priced companies have, so the other 95 get beta 1" in LIMITS
-    regressed = [t for (t,) in wh.execute("SELECT ticker FROM raw.companies").fetchall()
-                 if val.company_inputs(wh, t).defaults["beta"].how[:2] == "60"]
-    assert len(regressed) == 5
+    assert "every backtest case does too" in LIMITS
+    # every company but Constellation Energy has 60 monthly returns
+    one = [t for (t,) in wh.execute("SELECT ticker FROM raw.companies").fetchall()
+           if val.company_inputs(wh, t).beta_fit is None
+           or val.company_inputs(wh, t).beta_fit.value is None]
+    assert one == ["CEG"] and "Constellation Energy has 59 and gets beta 1" in LIMITS
     # Apple's latest 10-K tags no interest expense, so the stated fallback
     assert val.company_inputs(wh, "AAPL").defaults["cost_of_debt"].how.startswith(
         "interest expense not tagged")
@@ -139,19 +147,31 @@ def test_wacc_limitation(wh):
     assert val.company_inputs(wh, "JPM").defaults["working_capital_rate"].value is None
 
 
-def test_peers_without_a_cover_page_share_count(wh):
-    from equity_desk import config
-    gone = [t for t in config.PEER_PRICE_STOCKS
-            if not wh.execute("SELECT 1 FROM raw.shares_outstanding WHERE ticker = ?", [t]).fetchone()]
-    assert gone == ["MA", "SPG", "GOOGL", "META", "CMCSA", "UPS"]
-    assert f"for the {len(config.PEER_PRICE_STOCKS)} nearest peers of those five" in LIMITS
-    assert "six of the 22 (Mastercard, Simon Property, Alphabet, Meta, Comcast, UPS)" in LIMITS
+def test_companies_without_a_cover_page_share_count(wh):
+    gone = [t for (t,) in wh.execute(
+        "SELECT ticker FROM raw.companies WHERE ticker NOT IN "
+        "(SELECT ticker FROM raw.shares_outstanding) ORDER BY ticker").fetchall()]
+    assert len(gone) == 15 and {"GOOGL", "META", "V", "MA", "BRK-B"} <= set(gone)
+    assert f"{len(gone)} companies (among them Alphabet, Meta, Visa, Mastercard and Berkshire" in LIMITS
+    snap = {t: (pe, ev) for t, pe, ev in wh.execute(
+        "SELECT ticker, pe, ev_ebit FROM mart.valuation_snapshot").fetchall()}
+    assert snap["META"][0] is not None and snap["META"][1] is None
+
+
+def test_fractional_splits_are_spin_offs_and_stock_dividends(wh):
+    rows = wh.execute("SELECT symbol, CAST(date AS VARCHAR), ratio FROM raw.stock_splits "
+                      "WHERE ratio <> round(ratio) ORDER BY symbol, date").fetchall()
+    assert sorted({s for s, _, _ in rows}) == ["CMCSA", "GE", "SCCO", "SPGI", "T"]
+    assert [d for s, d, _ in rows if s == "GE"] == ["2023-01-04", "2024-04-02"]
+    assert "(S&P Global's FY2025 EPS is divided by 1.057)" in LIMITS
+    assert wh.execute("SELECT eps_split_factor FROM mart.valuation_snapshot WHERE ticker = 'SPGI'"
+                      ).fetchone()[0] == 1.057
 
 
 def test_revision_limitation_counts(wh):
     from equity_desk import queries
     c = queries.revision_counts(wh)
-    splits = wh.execute("SELECT count(*), list(symbol) FROM raw.stock_splits").fetchone()
-    assert splits == (1, ["WMT"])
-    assert "(one split, Walmart's 3-for-1)" in LIMITS
+    splits = wh.execute("SELECT count(*), count(DISTINCT symbol) FROM raw.stock_splits").fetchone()
+    assert splits == (28, 18)
+    assert "(28 events in 18 companies since December 2021)" in LIMITS
     assert f"the {c['other']:,} other revisions rather than the {c['stock_split']} split effects" in LIMITS

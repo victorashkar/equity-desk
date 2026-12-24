@@ -189,5 +189,6 @@ def test_bitcoin_changes_use_calendar_days(wh):
     assert len(q.spark_closes) == 366
 
 
-def test_unknown_symbol_has_no_quote(wh):
-    assert wl.quote(wh, "GOOGL") is None
+def test_unknown_symbol_has_no_quote(wh, wh_unpriced):
+    assert wl.quote(wh, "NOSUCH") is None
+    assert wl.quote(wh_unpriced, "GOOGL") is None

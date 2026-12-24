@@ -116,7 +116,7 @@ def test_split_rule_on_known_cases(wh, ticker, concept, year, kind, ratio, basis
 
 def test_counts_by_kind_and_every_split_is_a_per_share_line(wh):
     c = queries.revision_counts(wh)
-    assert (c["stock_split"], c["other"]) == (76, 1_501)
+    assert (c["stock_split"], c["other"]) == (78, 1_499)
     concepts = {k for (k,) in wh.execute(
         "SELECT DISTINCT concept FROM mart.revisions WHERE revision_kind='stock_split'").fetchall()}
     assert concepts == {"eps_diluted", "shares_diluted"}
@@ -124,7 +124,7 @@ def test_counts_by_kind_and_every_split_is_a_per_share_line(wh):
 
 def test_largest_revisions_sorted_by_relative_change(wh):
     other = queries.largest_revisions(wh, "other")
-    assert len(other) == 1_501
+    assert len(other) == 1_499
     pcts = [abs(r["change_pct"]) for r in other if r["change_pct"] is not None]
     assert pcts == sorted(pcts, reverse=True)
     splits = queries.largest_revisions(wh, "stock_split", limit=5)

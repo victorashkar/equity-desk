@@ -18,6 +18,35 @@ def wh():
     con.close()
 
 
+# Every company in the universe has a stored price. To test what a company
+# without one looks like, this warehouse is built from a copy of the extract
+# with these companies' price files (and their manifest entries) removed.
+UNPRICED = ("GOOGL", "NVDA")
+
+
+def extract_without_prices(dst: Path, tickers=UNPRICED) -> Path:
+    import json
+    shutil.copytree(config.EXTRACT_DIR, dst)
+    for t in tickers:
+        for p in (dst / "prices").glob(f"{t}[._]*"):
+            p.unlink()
+    path = dst / "manifest.json"
+    m = json.loads(path.read_text())
+    m["files"] = [f for f in m["files"]
+                  if not any(f["file"] in (f"prices/{t}.csv", f"prices/{t}_splits.json") for t in tickers)]
+    path.write_text(json.dumps(m))
+    return dst
+
+
+@pytest.fixture(scope="session")
+def wh_unpriced(tmp_path_factory):
+    """In-memory warehouse in which GOOGL and NVDA have no stored price."""
+    extract = extract_without_prices(tmp_path_factory.mktemp("unpriced") / "extract")
+    con = build(":memory:", extract, today=FIXED_TODAY)
+    yield con
+    con.close()
+
+
 @pytest.fixture
 def extract_copy(tmp_path) -> Path:
     """A writable copy of the extract, for tests that remove facts."""

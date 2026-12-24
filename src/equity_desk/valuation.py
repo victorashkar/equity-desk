@@ -46,6 +46,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+from .prices import split_factor, stored_splits
+
 YEARS = 5
 DEFAULT_ERP = 0.05
 DEFAULT_TERMINAL_GROWTH = 0.025
@@ -346,6 +348,9 @@ class Inputs:
     risk_free_date: str | None
     defaults: dict[str, Default] = field(default_factory=dict)
     beta_fit: Beta | None = None     # the regression behind the beta default, if one ran
+    # Splits after the cover-page date (prices.split_factor): the share count
+    # above is the cover-page count times this, on the basis of the stored close.
+    shares_split_factor: float = 1.0
 
     @property
     def is_financial(self) -> bool:
@@ -640,6 +645,11 @@ def company_inputs(con, ticker: str) -> Inputs:
                         "WHERE symbol = ? AND asset_class = 'stock'", [ticker]).fetchone()
     rf = risk_free_rate(con)
     last = rows[-1] if rows else {}
+    # The stored closes are restated for every later split, so a cover-page
+    # count dated before a split is put on their basis.
+    factor = split_factor(stored_splits(con, ticker), str(shares[1])) if shares else 1.0
+    if shares:
+        shares = (shares[0] * factor, shares[1])
     needed = {"revenue": last.get("revenue"), "long_term_debt": last.get("long_term_debt"),
               "short_term_debt": last.get("short_term_debt"), "cash": last.get("cash"),
               "shares_outstanding": shares[0] if shares else None}
@@ -657,4 +667,5 @@ def company_inputs(con, ticker: str) -> Inputs:
                   shares_as_of=shares[1] if shares else None,
                   price=price_value, price_date=price_date,
                   risk_free=rf[0] if rf else None, risk_free_date=rf[1] if rf else None,
-                  defaults=defaults_from_filings(rows, market), beta_fit=beta)
+                  defaults=defaults_from_filings(rows, market), beta_fit=beta,
+                  shares_split_factor=factor)

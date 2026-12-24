@@ -54,6 +54,26 @@ def load_splits(symbol: str, extract_dir: Path = config.EXTRACT_DIR) -> list[dic
     return json.loads(p.read_text()) if p.exists() else []
 
 
+def split_factor(splits: list[dict], after: str) -> float:
+    """Product of the split ratios dated after `after` (a 3-for-1 split gives 3).
+
+    Yahoo restates every stored close for every later split, so a share count
+    or EPS dated before a split is multiplied (EPS divided) by this factor to
+    be on the same basis as the close."""
+    f = 1.0
+    for s in splits:
+        if s["date"] > after:
+            f *= s["numerator"] / s["denominator"]
+    return f
+
+
+def stored_splits(con, symbol: str) -> list[dict]:
+    """The split events of one symbol in the warehouse (raw.stock_splits), in
+    the shape of the split files (ratio as numerator, denominator 1)."""
+    return [{"date": str(d), "numerator": r, "denominator": 1.0} for d, r in con.execute(
+        "SELECT date, ratio FROM raw.stock_splits WHERE symbol = ? ORDER BY date", [symbol]).fetchall()]
+
+
 def check_series(df: pd.DataFrame, splits: list[dict] | None = None) -> list[Issue]:
     """Return gap, jump and split issues for one symbol's daily rows."""
     if df.empty:

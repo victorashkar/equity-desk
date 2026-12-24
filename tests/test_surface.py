@@ -56,7 +56,7 @@ def test_rate_growth_surface_contains_the_sensitivity_grid_on_every_full_dcf(wh)
         _assert_grid_inside(s, val.sensitivity(i.base, a))
         assert s.base_value == val.dcf(i.base, a).per_share
         checked += 1
-    assert checked == 42
+    assert checked == 50
 
 
 def test_empty_cells_where_rate_does_not_exceed_growth():

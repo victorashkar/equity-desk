@@ -209,6 +209,7 @@ class Coverage:
     with_text: int                      # companies whose filing text is loaded
     text_filings: int
     passages: int
+    unpriced: tuple[str, ...] = ()      # companies without stored daily prices
 
     @property
     def symbols(self) -> int:
@@ -216,8 +217,14 @@ class Coverage:
 
     def price_sentence(self) -> str:
         others = ", ".join(f"{s} ({c})" for s, c in self.other_symbols)
-        return (f"Daily prices are stored for {len(self.priced)} of the {self.companies} companies "
-                f"({', '.join(self.priced)})" + (f" and for {others}" if others else "") + ".")
+        n = len(self.priced)
+        if n == self.companies:
+            who = f"all {n} companies"
+        elif len(self.unpriced) < n:
+            who = f"{n} of the {self.companies} companies (all but {', '.join(self.unpriced)})"
+        else:
+            who = f"{n} of the {self.companies} companies ({', '.join(self.priced)})"
+        return f"Daily prices are stored for {who}" + (f" and for {others}" if others else "") + "."
 
 
 def coverage(con) -> Coverage:
@@ -230,6 +237,9 @@ def coverage(con) -> Coverage:
     return Coverage(
         companies=con.execute("SELECT count(*) FROM raw.companies").fetchone()[0],
         priced=tuple(r[0] for r in priced), other_symbols=tuple((s, c) for s, c in others),
+        unpriced=tuple(r[0] for r in con.execute(
+            "SELECT ticker FROM raw.companies WHERE ticker NOT IN (SELECT symbol FROM raw.prices) "
+            "ORDER BY 1").fetchall()),
         with_text=text[0], text_filings=text[1], passages=int(text[2]))
 
 

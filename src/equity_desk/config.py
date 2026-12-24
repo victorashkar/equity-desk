@@ -30,7 +30,7 @@ def _load_universe() -> dict[str, int]:
 COMPANIES: dict[str, int] = _load_universe()
 
 # Five large US filers from different industries, hand-checked against their
-# 10-Ks in the tests (docs/DESIGN.md). Daily prices are fetched for these.
+# 10-Ks in the tests (docs/DESIGN.md).
 FIXTURE_COMPANIES = {
     "AAPL": 320193,   # Apple Inc., computers and phones
     "MSFT": 789019,   # Microsoft Corp., software
@@ -38,21 +38,11 @@ FIXTURE_COMPANIES = {
     "JNJ": 200406,    # Johnson & Johnson, pharmaceuticals and medical devices
     "WMT": 104169,    # Walmart Inc., retail
 }
-PRICE_STOCKS = list(FIXTURE_COMPANIES)
-
-# The five nearest peers by financial profile (peers.py) of each priced company
-# that has no full price history of its own. One year of daily prices is fetched
-# for them, only so the football-field chart (multiples.py) can value the
-# priced companies on their peers' multiples; they are kept in their own table
-# (raw.peer_prices) and change no other figure. tests/test_multiples.py checks
-# that this list still holds the current nearest peers.
-PEER_PRICE_STOCKS = [
-    "MRK", "UNP", "IBM", "VZ",                 # peers of KO (and JNJ)
-    "MA", "NFLX", "TJX", "HD", "SPG",          # peers of AAPL
-    "GOOGL", "META", "MU", "PLD", "NEM",       # peers of MSFT
-    "PG", "SPGI", "CMCSA", "TMO",              # peers of JNJ
-    "CVS", "UPS", "PWR", "COST",               # peers of WMT
-]
+# Five years of daily prices are fetched for every company in the universe
+# (fetch.py), the fixture companies first. They feed the multiples of the
+# valuation snapshot and the screener, the beta regression on SPY, the peer
+# multiples and the valuation backtest.
+PRICE_STOCKS = list(FIXTURE_COMPANIES) + [t for t in COMPANIES if t not in FIXTURE_COMPANIES]
 
 # Exchange-traded funds and crypto pairs shown next to the stocks.
 ETFS = ["SPY", "QQQ"]

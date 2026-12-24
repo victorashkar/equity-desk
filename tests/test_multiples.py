@@ -155,7 +155,11 @@ def test_traded_range_is_the_lowest_low_and_highest_high_of_52_weeks(wh):
     want = wh.execute("SELECT min(low), max(high) FROM raw.prices WHERE symbol = 'KO' "
                       "AND date > DATE '2026-12-21' - INTERVAL 52 WEEK").fetchone()
     assert (lo, hi) == want and last == "2026-12-21" and first >= "2025-12-23"
-    assert mu.traded_range(wh, "NVDA") is None
+
+
+
+def test_traded_range_without_a_price_is_none(wh_unpriced):
+    assert mu.traded_range(wh_unpriced, "NVDA") is None
 
 
 def test_dcf_row_spans_the_sensitivity_grid():
@@ -163,12 +167,19 @@ def test_dcf_row_spans_the_sensitivity_grid():
     assert (r.low, r.mid, r.high) == (8.0, 11.0, 15.0) and "5 WACC" in r.detail
 
 
-def test_peer_price_list_holds_the_nearest_peers_of_every_priced_company(wh):
+def test_every_peer_has_its_own_stored_prices(wh):
+    """Every company in the universe has five years of prices, so every peer's
+    multiple is measured on its own close (the separate one-year peer files
+    are gone)."""
     model = pr.load(wh)
-    wanted = {p.ticker for t in config.PRICE_STOCKS for p in model.peers[t]} - set(config.PRICE_STOCKS)
-    assert wanted == set(config.PEER_PRICE_STOCKS)
-    n = wh.execute("SELECT count(DISTINCT symbol) FROM raw.peer_prices").fetchone()[0]
-    assert n == len(config.PEER_PRICE_STOCKS)
+    peers = {p.ticker for t in config.COMPANIES for p in model.peers.get(t, [])}
+    priced = {s for (s,) in wh.execute(
+        "SELECT DISTINCT symbol FROM raw.prices WHERE asset_class = 'stock'").fetchall()}
+    assert peers and peers <= priced
+    assert priced == set(config.COMPANIES)
+    tables = {t for (t,) in wh.execute("SELECT table_name FROM duckdb_tables() "
+                                       "WHERE schema_name = 'raw'").fetchall()}
+    assert "peer_prices" not in tables
 
 
 def test_how_it_works_quotes_coca_colas_football_field(wh):

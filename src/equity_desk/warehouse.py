@@ -120,7 +120,12 @@ def _load_fundamentals(con, extract_dir: Path, manifest: dict) -> None:
 
 def _load_prices(con, extract_dir: Path, manifest: dict) -> None:
     frames, issues = [], []
-    for symbol in config.PRICE_STOCKS + config.ETFS + config.CRYPTO:
+    # A symbol whose price file is not in the manifest has no stored price: its
+    # multiples read "not available" and its beta defaults to 1. (The pipeline's
+    # validation step stops a scheduled run before that, pipeline.validate.)
+    symbols = [s for s in config.PRICE_STOCKS + config.ETFS + config.CRYPTO
+               if f"prices/{s}.csv" in manifest]
+    for symbol in symbols:
         df = load_prices(symbol, extract_dir)
         info = manifest[f"prices/{symbol}.csv"]
         df["source_url"] = info["url"]
@@ -131,33 +136,12 @@ def _load_prices(con, extract_dir: Path, manifest: dict) -> None:
     con.execute("CREATE OR REPLACE TABLE raw.prices AS "
                 "SELECT symbol, asset_class, CAST(date AS DATE) AS date, open, high, low, close, "
                 "adj_close, volume, source_url, retrieved_at FROM prices_df")
-    # The peers' prices (fetch.py, config.PEER_PRICE_STOCKS) sit in a table of
-    # their own: they feed only the peer multiples (multiples.py).
-    peer_frames = []
-    for symbol in config.PEER_PRICE_STOCKS:
-        name = f"prices/peers/{symbol}.csv"
-        if name not in manifest:
-            continue
-        df = pd.read_csv(extract_dir / name, parse_dates=["date"])
-        df.insert(0, "symbol", symbol)
-        df["source_url"] = manifest[name]["url"]
-        df["retrieved_at"] = manifest[name]["retrieved_at"]
-        peer_frames.append(df)
-    peer_df = (pd.concat(peer_frames, ignore_index=True) if peer_frames else
-               pd.DataFrame(columns=["symbol", "date", "high", "low", "close", "source_url",
-                                     "retrieved_at"]))
-    con.register("peer_prices_df", peer_df)
-    con.execute("CREATE OR REPLACE TABLE raw.peer_prices AS "
-                "SELECT symbol, CAST(date AS DATE) AS date, CAST(high AS DOUBLE) AS high, "
-                "CAST(low AS DOUBLE) AS low, CAST(close AS DOUBLE) AS close, "
-                "source_url, retrieved_at FROM peer_prices_df")
     # The split events the price checks use, one row each, so the revisions
     # mart can tell a split-restated share count from other revisions.
     splits = [{"symbol": symbol, "date": s["date"], "ratio": s["numerator"] / s["denominator"],
                "source_url": manifest[f"prices/{symbol}.csv"]["url"],
                "retrieved_at": manifest[f"prices/{symbol}.csv"]["retrieved_at"]}
-              for symbol in config.PRICE_STOCKS + config.ETFS + config.CRYPTO
-              for s in load_splits(symbol, extract_dir)]
+              for symbol in symbols for s in load_splits(symbol, extract_dir)]
     con.register("splits_df", pd.DataFrame(
         splits, columns=["symbol", "date", "ratio", "source_url", "retrieved_at"]))
     con.execute("CREATE OR REPLACE TABLE raw.stock_splits AS "

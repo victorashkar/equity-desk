@@ -403,7 +403,7 @@ def test_peer_inputs_are_the_filed_values(wh, ticker):
     cover = [f["val"] for f in facts["dei"]["EntityCommonStockSharesOutstanding"]["units"]["shares"]
              if f["accn"] == ten_q]
     assert cover == [shares]
-    got = wh.execute("SELECT arg_max(close, date), max(date) FROM raw.peer_prices WHERE symbol = ? "
+    got = wh.execute("SELECT arg_max(close, date), max(date) FROM raw.prices WHERE symbol = ? "
                      "AND date <= DATE '2026-12-21'", [ticker]).fetchone()
     assert round(got[0], 2) == close and str(got[1]) == "2026-12-21"
 

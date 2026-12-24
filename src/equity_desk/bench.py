@@ -29,6 +29,9 @@
    library_summary.json), hit rate and mean reciprocal rank of the TF-IDF
    search on the hand-labelled queries in data/retrieval_queries.json, and
    the index build time and search latency on the committed passages.
+   Market coverage: how many companies have a close, a P/E, EV/EBIT and
+   FCF yield in the screener (latest fiscal year and TTM), and a beta
+   regressed on SPY, with the reason for each beta of 1.
 6. Valuation backtest (backtest.py): the default DCF on each past 10-K of the
    companies with stored prices, using only what was public on the filing
    date, against the close two years later: median absolute gap, the share of
@@ -468,6 +471,73 @@ def dcf_summary(con, rounds: int = 200) -> dict:
             "slider_recompute": _ms_stats(times)}
 
 
+def market_coverage(con) -> dict:
+    """How far the stored prices reach: companies with a close, the screener's
+    counts of companies with a P/E, EV/EBIT and FCF yield (latest fiscal year
+    and TTM), the companies whose WACC beta is regressed on 60 monthly returns
+    on SPY (and why the others get 1), and the split factors the snapshot uses."""
+    cos = list(config.COMPANIES)
+    priced = {s for (s,) in con.execute(
+        "SELECT DISTINCT symbol FROM raw.prices WHERE asset_class = 'stock'").fetchall()}
+    screener = {}
+    for period in ("fy", "ttm"):
+        rows = scr.universe(con, period)
+        screener[period] = {k: sum(r[k] is not None for r in rows) for k in ("pe", "ev_ebit", "fcf_yield")}
+    regressed, clipped, beta_one = [], [], {}
+    for t in cos:
+        i = val.company_inputs(con, t)
+        b = i.beta_fit
+        if b is not None and b.value is not None:
+            regressed.append(t)
+            if i.defaults["beta"].value != b.value:
+                clipped.append({"ticker": t, "regressed": round(b.value, 4),
+                                "used": i.defaults["beta"].value})
+        else:
+            beta_one[t] = i.defaults["beta"].how
+    betas = sorted(val.company_inputs(con, t).beta_fit.value for t in regressed)
+    adjusted = [{"ticker": t, "shares_split_factor": round(sk, 6), "eps_split_factor": round(ek, 6)}
+                for t, sk, ek in con.execute(
+                    "SELECT ticker, shares_split_factor, eps_split_factor FROM mart.valuation_snapshot "
+                    "WHERE shares_split_factor <> 1 OR eps_split_factor <> 1 ORDER BY ticker").fetchall()]
+    issues = dict(con.execute("SELECT kind, count(*) FROM raw.price_issues GROUP BY kind "
+                              "ORDER BY kind").fetchall())
+    return {
+        "companies": len(cos),
+        "priced_companies": len(priced & set(cos)),
+        "close_dates": dict(con.execute(
+            "SELECT CAST(d AS VARCHAR), count(*) FROM (SELECT symbol, max(date) AS d FROM raw.prices "
+            "WHERE asset_class IN ('stock', 'etf') GROUP BY symbol) GROUP BY d ORDER BY d").fetchall()),
+        "screener_with_value": screener,
+        "beta_regressed": len(regressed),
+        "beta_median": round(statistics.median(betas), 4) if betas else None,
+        "beta_range": [round(betas[0], 4), round(betas[-1], 4)] if betas else None,
+        "beta_clipped": clipped,
+        "beta_one": beta_one,
+        "price_issues": issues,
+        "split_adjusted_snapshot": adjusted,
+    }
+
+
+def market_report(m: dict) -> str:
+    fy, ttm = m["screener_with_value"]["fy"], m["screener_with_value"]["ttm"]
+    lines = [
+        f"Prices: {m['priced_companies']} of {m['companies']} companies have a stored close "
+        f"(latest close: " + ", ".join(f"{d} for {n}" for d, n in m["close_dates"].items()) + ")",
+        f"  screener, latest fiscal year: P/E for {fy['pe']}, EV/EBIT for {fy['ev_ebit']}, "
+        f"FCF yield for {fy['fcf_yield']}; TTM: P/E for {ttm['pe']}, EV/EBIT for {ttm['ev_ebit']}, "
+        f"FCF yield for {ttm['fcf_yield']}",
+        f"  WACC beta regressed on 60 monthly returns on SPY for {m['beta_regressed']} companies "
+        f"(median {m['beta_median']}, {m['beta_range'][0]} to {m['beta_range'][1]}; "
+        f"{len(m['beta_clipped'])} kept within the slider range); beta 1 for "
+        f"{len(m['beta_one'])}: " + ", ".join(m["beta_one"]),
+        "  price checks: " + ", ".join(f"{k} {v}" for k, v in m["price_issues"].items()),
+        "  snapshot figures put on the closes' split basis: " + ", ".join(
+            f"{a['ticker']} (shares x {a['shares_split_factor']:g}, EPS / {a['eps_split_factor']:g})"
+            for a in m["split_adjusted_snapshot"]),
+    ]
+    return "\n".join(lines)
+
+
 def speed(extract_dir: Path, builds: int = 5, query_rounds: int = 100) -> dict:
     build_times = []
     con = None
@@ -541,6 +611,7 @@ def run(extract_dir: Path = config.EXTRACT_DIR, as_of: date | None = None) -> di
         "concept_coverage": coverage(con),
         "derivation_check": derivation_checks(extract_dir),
         "dcf": dcf_summary(con),
+        "market": market_coverage(con),
         "valuation_backtest": backtest.run(con, extract_dir),
         "library": library_summary(con, extract_dir),
         "assistant": asst.measure(con),
@@ -549,7 +620,10 @@ def run(extract_dir: Path = config.EXTRACT_DIR, as_of: date | None = None) -> di
     }
     stats = extract_dir / "fetch_stats.json"
     if stats.exists():
-        result["sec_fetch"] = json.loads(stats.read_text())["sec"]
+        fetched = json.loads(stats.read_text())
+        result["sec_fetch"] = fetched["sec"]
+        if "yahoo" in fetched:
+            result["price_fetch"] = fetched["yahoo"]
     con.close()
     result["speed"] = speed(extract_dir)
     return result
@@ -623,6 +697,13 @@ def report(r: dict) -> str:
         f = r["sec_fetch"]
         lines.append(f"SEC fetch: {f['documents']} documents, {f['network_requests']} network requests "
                      f"in {f['seconds']} s, at most {f['max_requests_in_any_second']} in any one second")
+    if "price_fetch" in r:
+        f = r["price_fetch"]
+        lines.append(f"Yahoo price fetch: {f['symbols']} symbols, {f['rows']:,} daily rows "
+                     f"{f['first_date']} to {f['last_date']}; {f['from_cache']} from the cache, "
+                     f"{f['network_requests']} network requests in {f['seconds']} s, at most "
+                     f"{f['max_requests_in_any_second']} in any one second "
+                     f"(limit {f['max_requests_per_second']})")
     lines += [
         "",
         f"Ratio reconciliation: {rec['matched']:,} of {rec['checked']:,} ratio values match an "
@@ -670,6 +751,7 @@ def report(r: dict) -> str:
     for t, v in d["priced"].items():
         lines.append(f"  {t}: default DCF ${v['dcf_per_share']:,.2f} against close ${v['close']:,.2f} "
                      f"on {v['close_date']} ({v['gap']:+.1%}), terminal value {v['terminal_share']:.0%} of EV")
+    lines.append(market_report(r["market"]))
     lines.append(backtest.report(r["valuation_backtest"]))
     lines.append(library_report(r["library"]))
     lines.append(asst.report(r["assistant"]))

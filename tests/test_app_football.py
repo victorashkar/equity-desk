@@ -73,7 +73,11 @@ def test_bars_run_from_low_to_high_value_per_share(client):
     assert (round(low, 2), round(high, 2)) == (29.76, 56.31)    # test_multiples.py, by hand
 
 
-def test_company_without_a_price_has_no_close_line(client):
-    fig, detail = _football(client, "NVDA", True)
+def test_company_without_a_price_has_no_close_line(wh_unpriced):
+    # NVDA's price file is removed in this warehouse (conftest.UNPRICED).
+    app = create_app(wh_unpriced, llm=None)
+    c = app.server.test_client()
+    c.get("/")
+    fig, detail = _football(c, "NVDA", True)
     assert not [tr for tr in fig["data"] if tr.get("name") == "Traded price"]
     assert "No stored price for this company" in str(detail)

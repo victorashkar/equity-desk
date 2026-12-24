@@ -22,6 +22,6 @@ def test_offline_refresh_builds_without_network(tmp_path, monkeypatch):
         assert schema["reason"].startswith("dbt-duckdb is not installed")
     tables = {name: rows for name, rows, _ in out["freshness"]}
     assert tables["raw.companies"] == 100
-    assert tables["raw.prices"] == 10_776
+    assert tables["raw.prices"] == 129_890
     assert out["report"]["stale"] == []
     assert (tmp_path / "wh.duckdb").exists()

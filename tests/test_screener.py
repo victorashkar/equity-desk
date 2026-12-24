@@ -116,19 +116,28 @@ def test_universe_has_one_row_per_company_on_its_latest_year(wh):
         assert aapl[key] == pytest.approx(expected)
     # EV/EBIT 31.7x as worked out by hand in docs/HOW_IT_WORKS.md.
     assert aapl["ev_ebit"] == pytest.approx(31.72, abs=0.01)
-    # J&J has no operating income line; Alphabet has no stored price.
+    # J&J has no operating income line. Alphabet has a price and EPS, so a
+    # P/E, but no single cover-page share count (two share classes), so no
+    # market cap, EV/EBIT or FCF yield.
     assert rows["JNJ"]["operating_margin"] is None and rows["JNJ"]["ev_ebit"] is None
     assert rows["JNJ"]["pe"] is not None
-    assert rows["GOOGL"]["pe"] is None and rows["GOOGL"]["revenue_growth"] is not None
+    assert rows["GOOGL"]["pe"] is not None and rows["GOOGL"]["ev_ebit"] is None
+    assert rows["GOOGL"]["fcf_yield"] is None and rows["GOOGL"]["revenue_growth"] is not None
 
 
 def test_valuation_filter_with_and_without_missing(wh):
     rows = scr.universe(wh)
     f = [scr.Filter("pe", 0, 30)]
-    # Prices are stored for five companies; P/E in [0, 30]: JNJ 23.1, MSFT 25.6.
-    assert tickers(scr.apply_filters(rows, f, exclude_missing=True)) == ["JNJ", "MSFT"]
+    # Every company has a price; 97 have a P/E (Airbnb, Berkshire Hathaway and
+    # Visa have no diluted EPS for their latest year). 49 are in [0, 30], among
+    # them JNJ 23.1 and MSFT 25.6, and Booking 22.8 on EPS restated for its
+    # 25-for-1 split; AAPL 38.1, KO 30.5 and WMT 44.6 are among the 48 outside.
+    passed = tickers(scr.apply_filters(rows, f, exclude_missing=True))
+    assert len(passed) == 49 and {"JNJ", "MSFT", "BKNG"} <= set(passed)
+    assert not {"AAPL", "KO", "WMT"} & set(passed)
     kept = scr.apply_filters(rows, f)
-    assert len(kept) == 100 - 3      # AAPL 38.1, KO 30.5 and WMT 44.6 fail; 95 have no price
+    assert len(kept) == 49 + 3       # the three without a P/E stay, as 'not available'
+    assert {"ABNB", "BRK-B", "V"} <= set(tickers(kept))
 
 
 def test_screener_callback_body(wh):
@@ -145,3 +154,15 @@ def test_screener_callback_body(wh):
     data2, summary2 = screener_result(wh, mins, maxs, [], None)
     assert len(data2) > len(data)
     assert any(d["operating_margin"] == "not available" for d in data2)
+
+
+def test_price_note_names_what_the_market_columns_need(wh, wh_unpriced):
+    from equity_desk import queries
+    from equity_desk.views.screener import price_note
+
+    note = price_note(queries.coverage(wh))
+    assert "Daily prices are stored for all 100 companies" in note
+    assert "For the other" not in note           # no "other 0 companies"
+    assert "cover-page share count" in note and "split basis" in note
+    note = price_note(queries.coverage(wh_unpriced))
+    assert note.endswith("For the other 2 companies these three columns read 'not available'.")

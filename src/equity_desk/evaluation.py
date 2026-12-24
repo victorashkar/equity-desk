@@ -29,9 +29,12 @@ not the warehouse tables, and compares them with what the warehouse holds.
   valuation  For every company, the DCF's starting figures (revenue, debt,
              cash, cover-page shares), the 10-year Treasury yield and the four
              default assumptions recomputed from the raw facts by the rules in
-             valuation.py; for the priced companies, the close, market value,
+             valuation.py, and the beta from the raw price files; for the
+             priced companies, the close, the split factors, market value,
              enterprise value, P/E, EV/EBIT and FCF yield of the valuation
-             snapshot recomputed from the raw price file.
+             snapshot recomputed from the raw price file, the raw split file
+             (a cover-page count or EPS filed before a split is put on the
+             closes' basis) and the raw facts.
   quarter    Every quarter of the calendar ends on a date a raw 10-Q period or
              10-K year ends, and every stored quarterly value
              (staging.quarterly_fundamentals) is rebuilt from the raw 10-Q and
@@ -47,6 +50,14 @@ not the warehouse tables, and compares them with what the warehouse holds.
              and contiguity rule) from the quarterly values rebuilt from raw;
              the valuation family adds the snapshot's TTM P/E, EV/EBIT, FCF
              yield and enterprise value.
+  price      Every stored Yahoo row of the 100 companies, SPY and QQQ
+             (raw.prices) against the raw price file the manifest names:
+             same date, open, high, low, close, split-adjusted close and
+             volume, the manifest's URL and retrieval time, nothing extra
+             or missing; every stored split event against the raw split
+             file. (The raw files are the CSVs fetch.py writes from each
+             Yahoo response; tests/test_fetch_prices.py compares them with
+             the cached responses where data/raw is present.)
   revision   Every row of mart.revisions (each reported figure's first and
              latest value) is rebuilt from the raw facts of its tag and fiscal
              year (10-K rows, full-year flows, balance-sheet dates that end a
@@ -497,9 +508,40 @@ def _close_enough(a, b, abs_tol: float) -> bool:
     return abs(a - b) <= max(abs_tol, REL_TOL * abs(b))
 
 
-def valuation_checks(con, values, raw: dict[str, RawFacts], extract_dir: Path) -> Family:
+def split_since(splits: list[tuple[str, float]], after: str) -> float:
+    """Product of the raw split ratios dated after `after` (written again here)."""
+    k = 1.0
+    for day, ratio in splits:
+        if day > after:
+            k *= ratio
+    return k
+
+
+def raw_cover_shares(raw: RawFacts, splits: list[tuple[str, float]]) -> tuple[float, str, float] | None:
+    """(latest cover-page count, its date, split factor since) from the raw file;
+    the count on the basis of the stored closes is the first times the third."""
+    cover = raw.cover_shares
+    if not cover:
+        return None
+    top = max(cover, key=lambda r: (r["end"], r["filed"]))
+    return float(top["val"]), top["end"], split_since(splits, top["end"])
+
+
+def raw_eps_filed(facts: list[dict], raw: RawFacts, ticker: str, year: int) -> str | None:
+    """Filing date, in the raw file, of the row behind the stored diluted EPS."""
+    f = next((f for f in facts if f["ticker"] == ticker and f["fiscal_year"] == year
+              and f["concept"] == "eps_diluted"), None)
+    if f is None:
+        return None
+    rows = raw.period(f["tag"], f["period_end"], f["period_start"], "USD/shares", f["accession"])
+    return max(r["filed"] for r in rows) if rows else None
+
+
+def valuation_checks(con, values, raw: dict[str, RawFacts], extract_dir: Path,
+                     facts: list[dict] | None = None) -> Family:
     from . import valuation as val
     fam = Family("valuation", "input")
+    splits = raw_splits(extract_dir)
     rf, rf_date = raw_ten_year(extract_dir)
     got = val.risk_free_rate(con)
     fam.add(got == (rf, rf_date), input="risk_free", app=got, raw=(rf, rf_date))
@@ -508,8 +550,10 @@ def valuation_checks(con, values, raw: dict[str, RawFacts], extract_dir: Path) -
         fy = max(years) if years else None
         last = years.get(fy, {})
         inp = val.company_inputs(con, ticker)
-        cover = raw[ticker].cover_shares
-        shares = float(max(cover, key=lambda r: (r["end"], r["filed"]))["val"]) if cover else None
+        # The cover-page count, times the splits since its date: the stored
+        # closes are restated for every later split.
+        cov = raw_cover_shares(raw[ticker], splits.get(ticker, []))
+        shares = cov[0] * cov[2] if cov else None
         lt, st = last.get("long_term_debt"), last.get("short_term_debt")
         raw_missing = [k for k, x in (("revenue", last.get("revenue")), ("long_term_debt", lt),
                                       ("short_term_debt", st), ("cash", last.get("cash")),
@@ -534,30 +578,98 @@ def valuation_checks(con, values, raw: dict[str, RawFacts], extract_dir: Path) -
                     app=inp.defaults[k].value, raw=mine.get(k))
         spy_file = extract_dir / "prices" / f"{val.MARKET_SYMBOL}.csv"
         if close is not None and spy_file.exists():
-            beta = raw_beta(price_file, spy_file)
+            # Fewer than 60 monthly returns (a company listed since): beta 1;
+            # otherwise the slope, kept within the slider range.
+            b = raw_beta(price_file, spy_file)
+            beta = val.DEFAULT_BETA if b is None else _clip(b, "beta")
             fam.add(_close_enough(inp.defaults["beta"].value, beta, 1e-12), ticker=ticker,
-                    input="beta", app=inp.defaults["beta"].value, raw=beta)
-    # valuation snapshot of the priced companies
-    cur = con.execute("SELECT ticker, price, price_date, market_cap, enterprise_value, pe, ev_ebit, "
-                      "fcf_yield FROM mart.valuation_snapshot ORDER BY ticker")
-    for t, price, pdate, mcap, ev, pe, ev_ebit, fcf_yield in cur.fetchall():
+                    input="beta", app=inp.defaults["beta"].value, raw=beta, regressed=b)
+    # valuation snapshot of the priced companies: every market-multiple input
+    # from the raw price file, the raw company facts and the raw split file
+    cur = con.execute("SELECT ticker, fiscal_year, price, price_date, shares_split_factor, market_cap, "
+                      "enterprise_value, eps_split_factor, pe, ev_ebit, fcf_yield "
+                      "FROM mart.valuation_snapshot ORDER BY ticker")
+    for (t, fy, price, pdate, sfac, mcap, ev, efac, pe, ev_ebit,
+         fcf_yield) in cur.fetchall():
         close, cdate = _close(extract_dir / "prices" / f"{t}.csv")
-        last = values[t][max(values[t])]
-        cover = raw[t].cover_shares
-        shares = float(max(cover, key=lambda r: (r["end"], r["filed"]))["val"])
-        m = close * shares
-        debt = last["long_term_debt"] + last["short_term_debt"]
-        e = m + debt - last["cash"]
+        last = values.get(t, {}).get(fy, {})
+        sp = splits.get(t, [])
+        cov = raw_cover_shares(raw[t], sp)
+        m = close * cov[0] * cov[2] if cov else None
+        lt, st, cash = last.get("long_term_debt"), last.get("short_term_debt"), last.get("cash")
+        e = m + lt + st - cash if None not in (m, lt, st, cash) else None
         oi, eps = last.get("operating_income"), last.get("eps_diluted")
-        fcf = last["operating_cash_flow"] - last["capex"]
+        filed = raw_eps_filed(facts or [], raw[t], t, fy) if eps is not None else None
+        ek = split_since(sp, filed) if filed else 1.0
+        ocf, capex = last.get("operating_cash_flow"), last.get("capex")
+        fcf = ocf - capex if ocf is not None and capex is not None else None
         expect = {"close": (price, close), "close_date": (str(pdate), cdate),
+                  "shares_split_factor": (sfac, cov[2] if cov else 1.0),
                   "market_cap": (mcap, m), "enterprise_value": (ev, e),
-                  "pe": (pe, close / eps if eps else None),
-                  "ev_ebit": (ev_ebit, e / oi if oi else None),
-                  "fcf_yield": (fcf_yield, fcf / m)}
+                  "eps_split_factor": (efac, ek),
+                  "pe": (pe, close / (eps / ek) if eps else None),
+                  "ev_ebit": (ev_ebit, e / oi if e is not None and oi else None),
+                  "fcf_yield": (fcf_yield, fcf / m if fcf is not None and m else None)}
         for k, (app, want) in expect.items():
             ok = app == want if k == "close_date" else _close_enough(app, want, 1e-6)
             fam.add(ok, ticker=t, input=k, app=app, raw=want)
+    return fam
+
+
+# ============================================================ price checks
+PRICE_FIELDS = ("open", "high", "low", "close", "adj_close", "volume")
+
+
+def _num(x: str) -> float | None:
+    return float(x) if x not in ("", None) else None
+
+
+def price_checks(con, extract_dir: Path) -> Family:
+    """Every stored Yahoo row (raw.prices: the 100 companies, SPY and QQQ) is
+    the row of the same date in the raw price file the manifest names, with the
+    same open, high, low, close, split-adjusted close and volume and the
+    manifest's URL and retrieval time; no stored row lacks a raw row and no raw
+    row is missing from the warehouse; the URL is the five-year Yahoo chart
+    query of that symbol; and every stored split event (raw.stock_splits) is
+    the one in the raw split file of the same response."""
+    from .fetch import YAHOO
+    fam = Family("price", "item")
+    manifest = {f["file"]: f for f in json.loads((extract_dir / "manifest.json").read_text())["files"]}
+    for symbol in config.PRICE_STOCKS + config.ETFS:
+        name = f"prices/{symbol}.csv"
+        info = manifest.get(name)
+        cur = con.execute("SELECT CAST(date AS VARCHAR), open, high, low, close, adj_close, volume, "
+                          "source_url, retrieved_at FROM raw.prices WHERE symbol = ?", [symbol])
+        stored = {r[0]: r[1:] for r in cur.fetchall()}
+        if info is None:
+            fam.add(not stored, item="source", symbol=symbol,
+                    problem="stored rows but no price file in the manifest" if stored else None)
+            continue
+        fam.add(info["url"] == YAHOO.format(symbol=symbol), item="source", symbol=symbol,
+                app=info["url"], raw=YAHOO.format(symbol=symbol))
+        with (extract_dir / name).open() as fh:
+            for r in csv.DictReader(fh):
+                got = stored.pop(r["date"], None)
+                if got is None:
+                    fam.add(False, item="daily row", symbol=symbol, date=r["date"],
+                            problem="raw row not in raw.prices")
+                    continue
+                want = tuple(_num(r[k]) for k in PRICE_FIELDS) + (info["url"], info["retrieved_at"])
+                bad = [k for k, a, b in zip(PRICE_FIELDS + ("source_url", "retrieved_at"), got, want)
+                       if a != b]
+                fam.add(not bad, item="daily row", symbol=symbol, date=r["date"],
+                        problem=", ".join(bad) or None)
+        for d in stored:
+            fam.add(False, item="daily row", symbol=symbol, date=d, problem="stored row not in the raw file")
+    raw_split = {(sym, d): r for sym, rows in raw_splits(extract_dir).items() for d, r in rows}
+    for sym, d, ratio, url in con.execute(
+            "SELECT symbol, CAST(date AS VARCHAR), ratio, source_url FROM raw.stock_splits "
+            "ORDER BY symbol, date").fetchall():
+        want = raw_split.pop((sym, d), None)
+        fam.add(want == ratio and url == manifest[f"prices/{sym}.csv"]["url"], item="split",
+                symbol=sym, date=d, app=ratio, raw=want)
+    for sym, d in raw_split:
+        fam.add(False, item="split", symbol=sym, date=d, problem="raw split not in raw.stock_splits")
     return fam
 
 
@@ -723,34 +835,39 @@ def ttm_ratio_checks(con, values: dict[str, dict[tuple[int, int], dict[str, floa
     return fam
 
 
-def ttm_valuation_checks(con, fam: Family, values, extract_dir: Path) -> None:
+def ttm_valuation_checks(con, fam: Family, values, extract_dir: Path,
+                         raw_facts: dict[str, RawFacts] | None = None) -> None:
     """The snapshot's TTM multiples of the priced companies, from the raw close,
     the raw cover-page shares and the quarterly values rebuilt from raw."""
     cal = _calendar(con)
-    for t, price, shares, end, ev, pe, ev_ebit, fcf_yield in con.execute(
-            "SELECT ticker, price, shares, CAST(ttm_period_end AS VARCHAR), enterprise_value_ttm, "
+    raw_facts = raw_facts or load_raw(extract_dir)
+    splits = raw_splits(extract_dir)
+    for t, price, end, ev, pe, ev_ebit, fcf_yield in con.execute(
+            "SELECT ticker, price, CAST(ttm_period_end AS VARCHAR), enterprise_value_ttm, "
             "pe_ttm, ev_ebit_ttm, fcf_yield_ttm FROM mart.valuation_snapshot ORDER BY ticker"
     ).fetchall():
         close, _ = _close(extract_dir / "prices" / f"{t}.csv")
+        cov = raw_cover_shares(raw_facts[t], splits.get(t, []))
         qs = cal.get(t, [])
         last = max(qs, key=lambda q: q["period_end"]) if qs else None
         exp = python_ttm_ratios([(q["fiscal_year"], q["fiscal_quarter"], q["period_start"],
                                   q["period_end"]) for q in qs], values.get(t, {}))
         key = (last["fiscal_year"], last["fiscal_quarter"]) if last else None
         bal = values.get(t, {}).get(key, {})
-        m = close * shares
+        m = close * cov[0] * cov[2] if cov else None
         debt = (bal["long_term_debt"] + bal["short_term_debt"]
                 if bal.get("long_term_debt") is not None and bal.get("short_term_debt") is not None
                 else None)
-        e = m + debt - bal["cash"] if debt is not None and bal.get("cash") is not None else None
+        e = (m + debt - bal["cash"] if m is not None and debt is not None
+             and bal.get("cash") is not None else None)
         ni = exp.get((*key, "net_income")) if key else None
         oi = exp.get((*key, "operating_income")) if key else None
         fcf = exp.get((*key, "free_cash_flow")) if key else None
         expect = {"ttm_period_end": (end, last["period_end"] if last else None),
                   "enterprise_value_ttm": (ev, e),
-                  "pe_ttm": (pe, m / ni if ni else None),
+                  "pe_ttm": (pe, m / ni if m is not None and ni else None),
                   "ev_ebit_ttm": (ev_ebit, e / oi if e is not None and oi else None),
-                  "fcf_yield_ttm": (fcf_yield, fcf / m if fcf is not None else None)}
+                  "fcf_yield_ttm": (fcf_yield, fcf / m if fcf is not None and m else None)}
         for k, (app, want) in expect.items():
             ok = app == want if k == "ttm_period_end" else _close_enough(app, want, 1e-6)
             fam.add(ok, ticker=t, input=k, app=app, raw=want)
@@ -878,8 +995,14 @@ def revision_checks(con, raw: dict[str, RawFacts], extract_dir: Path) -> Family:
                 "revision_kind": kind, "split_ratio": e["match"][0] if e["match"] else None,
                 "split_basis": e["match"][1] if e["match"] else None}
         # Values are the filed numbers themselves and the change one subtraction,
-        # so they must agree exactly; the percent change to 1e-12.
-        problems = [f"{k}: mart {row[k]!r}, raw {v!r}" for k, v in want.items() if row[k] != v]
+        # so they must agree exactly; the percent change, and a split ratio that
+        # is a product of several fractional ratios (Southern Copper's stock
+        # dividends), to 1e-12.
+        def same(k, v):
+            if k == "split_ratio" and row[k] is not None and v is not None:
+                return abs(row[k] - v) <= 1e-12 * abs(v)
+            return row[k] == v
+        problems = [f"{k}: mart {row[k]!r}, raw {v!r}" for k, v in want.items() if not same(k, v)]
         if (row["change_pct"] is None) != (e["change_pct"] is None) or (
                 e["change_pct"] is not None and abs(row["change_pct"] - e["change_pct"]) > 1e-12):
             problems.append(f"change_pct: mart {row['change_pct']!r}, raw {e['change_pct']!r}")
@@ -892,15 +1015,16 @@ def run_checks(con, extract_dir: Path = config.EXTRACT_DIR) -> dict[str, Family]
     facts = _facts(con)
     values = traced_values(facts, raw)
     quarter, q_values = quarter_checks(con, raw)
-    valuation = valuation_checks(con, values, raw, extract_dir)
-    ttm_valuation_checks(con, valuation, q_values, extract_dir)
+    valuation = valuation_checks(con, values, raw, extract_dir, facts)
+    ttm_valuation_checks(con, valuation, q_values, extract_dir, raw)
     return {"fact": fact_checks(facts, raw),
             "ratio": ratio_checks(con, values),
             "identity": identity_checks(facts, raw),
             "valuation": valuation,
             "revision": revision_checks(con, raw, extract_dir),
             "quarter": quarter,
-            "ttm_ratio": ttm_ratio_checks(con, q_values)}
+            "ttm_ratio": ttm_ratio_checks(con, q_values),
+            "price": price_checks(con, extract_dir)}
 
 
 # ============================================================ question set
@@ -1196,7 +1320,7 @@ def run_questions(assistant: asst.Assistant, questions: list[dict]) -> dict:
 GATED = ("faithfulness", "answer_accuracy", "refusal_accuracy", "unanswerable_accuracy",
          "check_pass_rate", "check_pass_rate_fact", "check_pass_rate_ratio",
          "check_pass_rate_identity", "check_pass_rate_valuation", "check_pass_rate_revision",
-         "check_pass_rate_quarter", "check_pass_rate_ttm_ratio")
+         "check_pass_rate_quarter", "check_pass_rate_ttm_ratio", "check_pass_rate_price")
 GATED_COUNTS = ("questions", "checks")
 
 

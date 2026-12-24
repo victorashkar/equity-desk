@@ -112,6 +112,19 @@ def screener_result(con, mins: list, maxs: list, exclude: list | None,
     return scr.display_rows(rows), summary + ". Click a ticker for its Company view."
 
 
+def price_note(cov: queries.Coverage) -> str:
+    """What the three market columns need, and who lacks a price."""
+    text = ("P/E needs a close and diluted EPS; EV/EBIT and free cash flow yield also need a "
+            "cover-page share count (market cap), and a company that lacks one of these reads "
+            "'not available'. A diluted EPS or share count filed before a later split is put on "
+            "the close's split basis. " + cov.price_sentence())
+    unpriced = cov.companies - len(cov.priced)
+    if unpriced:
+        text += (f" For the other {unpriced} {'company' if unpriced == 1 else 'companies'} "
+                 "these three columns read 'not available'.")
+    return text
+
+
 def screener_view(cov: queries.Coverage) -> html.Div:
     """The Screener tab: filters on the left, the results on the right."""
     return html.Div(id="screener-view", className="ed-view", children=dbc.Row([
@@ -119,9 +132,6 @@ def screener_view(cov: queries.Coverage) -> html.Div:
                  screener_filters()], lg=3),
         dbc.Col([html.Div(id="scr-count", className="small text-muted mb-2"),
                  screener_table(),
-                 html.P("P/E, EV/EBIT and free cash flow yield need a price. "
-                        + cov.price_sentence() + " For the other "
-                        f"{cov.companies - len(cov.priced)} companies these three "
-                        "columns read 'not available'.",
-                        className="small text-muted mt-2", id="scr-price-note")], lg=9),
+                 html.P(price_note(cov), className="small text-muted mt-2", id="scr-price-note")],
+                lg=9),
     ]))
