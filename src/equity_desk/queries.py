@@ -22,7 +22,13 @@ RATIO_LABELS = {
     "debt_to_equity": ("Debt to equity", "x"),
     "current_ratio": ("Current ratio", "x"),
     "interest_cover": ("Interest cover", "x"),
+    "provision_to_average_loans": ("Provision to average loans", "pct"),
+    "nii_to_average_assets": ("Net interest income to average assets", "pct"),
 }
+# Ratios of bank lines, computed only for finance, insurance and real-estate
+# filers; like a bank line, they are left out of a Company view where none of
+# the years shown has a value.
+BANK_RATIOS = ("provision_to_average_loans", "nii_to_average_assets")
 
 
 def fmt(value: float | None, kind: str) -> str:
@@ -178,7 +184,8 @@ def ratios(con, ticker: str, years: list[int], ttm: Ttm | None = None) -> list[d
         if ttm is not None and name in ttm.formulas:
             entry["ttm"] = fmt(ttm.ratios[name], kind)
             entry["ttm_formula"] = ttm.formulas[name]
-    return [by_ratio[k] for k in RATIO_LABELS if k in by_ratio]
+    return [by_ratio[k] for k in RATIO_LABELS if k in by_ratio
+            and not (k in BANK_RATIOS and all(v == NOT_AVAILABLE for v in by_ratio[k]["values"].values()))]
 
 
 def valuation_snapshot(con, ticker: str) -> dict | None:

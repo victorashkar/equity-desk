@@ -26,6 +26,7 @@ SELECT
     max(value) FILTER (WHERE concept = 'cash')                         AS cash,
     max(value) FILTER (WHERE concept = 'current_assets')               AS current_assets,
     max(value) FILTER (WHERE concept = 'total_assets')                 AS total_assets,
+    max(value) FILTER (WHERE concept = 'loans')                        AS loans,
     max(value) FILTER (WHERE concept = 'current_liabilities')          AS current_liabilities,
     max(value) FILTER (WHERE concept = 'total_liabilities')            AS total_liabilities,
     max(value) FILTER (WHERE concept = 'long_term_debt')               AS long_term_debt,

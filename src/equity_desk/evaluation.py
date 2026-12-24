@@ -1305,8 +1305,8 @@ REFUSE_TEMPLATES = [
     "What revenue does {co} expect for fiscal {y1}?",
     "How much will {co} pay in dividends in {y1}?",
 ]
-PER_CONCEPT = 8       # 27 lines (25 core, 2 bank) -> 216 statement-line questions
-PER_RATIO = 8         # 13 ratios   -> 104 ratio questions
+PER_CONCEPT = 8       # 28 lines (25 core, 3 bank) -> 224 statement-line questions
+PER_RATIO = 8         # 15 ratios   -> 120 ratio questions
 MISSING_QUESTIONS = 39
 EARLY_YEAR_QUESTIONS = 20
 OTHER_QUESTIONS = 19

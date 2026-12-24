@@ -1,8 +1,11 @@
 """Peer similarity on standardised ratio vectors, and the company knowledge graph.
 
-Each company is described by 15 ratios from its latest fiscal year (the same
+Each company is described by 17 ratios from its latest fiscal year (the same
 year the screener shows): four margins, two returns, two growth rates, four
-balance sheet ratios and three business-model ratios. Dollar amounts are left
+balance sheet ratios, three business-model ratios and two bank ratios
+(provision to average loans and net interest income to average assets, which
+only finance, insurance and real-estate filers have; for them they replace
+the gross margin and current ratio a bank's statements do not have). Dollar amounts are left
 out on purpose, so a small and a large company with the same economics look
 alike.
 
@@ -84,9 +87,14 @@ FEATURES: list[Feature] = [
     Feature("asset_turnover", "Asset turnover", "Business model", "Revenue / Total assets"),
     Feature("capex_intensity", "Capex intensity", "Business model", "Capex / Revenue"),
     Feature("rnd_intensity", "R&D intensity", "Business model", "Research and development / Revenue"),
+    Feature("provision_to_average_loans", "Provision to average loans", "Bank",
+            "Provision for credit losses / average loans"),
+    Feature("nii_to_average_assets", "Net interest income to assets", "Bank",
+            "Net interest income / average total assets"),
 ]
 BY_KEY = {f.key: f for f in FEATURES}
-_MART_RATIOS = [f.key for f in FEATURES[:10]] + ["interest_cover"]
+_MART_RATIOS = [f.key for f in FEATURES[:10]] + ["interest_cover", "provision_to_average_loans",
+                                                  "nii_to_average_assets"]
 
 # Latest fiscal year per company, as in the screener. The three business-model
 # ratios and liabilities to assets come from the fundamentals of that year.
@@ -118,7 +126,7 @@ def _div(a, b):
 
 
 def company_rows(con) -> list[dict]:
-    """One dict per company: identity, latest fiscal year and the 15 ratios (None = missing)."""
+    """One dict per company: identity, latest fiscal year and the 17 ratios (None = missing)."""
     cur = con.execute(_SQL)
     cols = [d[0] for d in cur.description]
     out = []

@@ -269,3 +269,43 @@ def test_parse_inline_reads_scale_sign_dash_and_skips_dimensions():
         ("2024-12-31", -119_000_000), ("2025-12-31", 1_467_000_000)]
     assert out["c:Zero"]["USD"][0]["val"] == 0
     assert "c:Ignored" not in out
+
+
+# ------------------------------------------------------------ the two bank ratios
+def ratio(wh, ticker, name, year=2025):
+    return wh.execute("SELECT value, formula FROM mart.ratios WHERE ticker=? AND fiscal_year=? "
+                      "AND ratio=?", [ticker, year, name]).fetchone()
+
+
+def test_citigroup_bank_ratios_by_hand(wh):
+    # Loans, net of unearned income, balance sheet page 136: 752,230 (2025)
+    # and 694,488 (2024); total assets 2,657,202 and 2,352,945; net interest
+    # income, page 134: 59,792.
+    #   provision to average loans = 10,178 / ((752,230 + 694,488) / 2)
+    #                              = 10,178 / 723,359 = 1.4070%
+    #   net interest income to average assets = 59,792 / ((2,657,202 + 2,352,945) / 2)
+    #                              = 59,792 / 2,505,073.5 = 2.3868%
+    p, formula = ratio(wh, "C", "provision_to_average_loans")
+    assert p == pytest.approx(10_178 / ((752_230 + 694_488) / 2), abs=1e-12)
+    assert round(p * 100, 4) == 1.4070 and "average(Loans" in formula
+    n, formula = ratio(wh, "C", "nii_to_average_assets")
+    assert n == pytest.approx(59_792 / ((2_657_202 + 2_352_945) / 2), abs=1e-12)
+    assert round(n * 100, 4) == 2.3868 and formula.startswith("InterestIncomeExpenseNet / average(Assets")
+    # Citigroup's net interest margin is printed as 2.47% (taxable equivalent,
+    # page 104 average balances: interest-earning assets 2,426,751). No filer
+    # tags average interest-earning assets, so the ratio divides by all
+    # assets and comes out lower: 59,792 / 2,426,751 = 2.464%, against 2.387%.
+    assert 59_792 / 2_426_751 > n
+
+
+def test_bank_ratios_stay_empty_outside_finance(wh):
+    # Caterpillar tags a credit loss provision and notes receivable, Philip
+    # Morris a net interest line, but neither is a lender.
+    for ticker in ("CAT", "PM"):
+        rows = wh.execute("SELECT count(value) FROM mart.ratios WHERE ticker=? AND ratio IN "
+                          "('provision_to_average_loans', 'nii_to_average_assets')", [ticker]).fetchone()
+        assert rows == (0,)
+    names = [r["ratio"] for r in queries.ratios(wh, "AAPL", [2024, 2025, 2026])]
+    assert "provision_to_average_loans" not in names
+    names = [r["ratio"] for r in queries.ratios(wh, "C", [2023, 2024, 2025])]
+    assert names[-2:] == ["provision_to_average_loans", "nii_to_average_assets"]
