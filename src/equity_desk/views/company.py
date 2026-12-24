@@ -30,13 +30,37 @@ def explain_button(kind: str, key: str) -> html.Button:
                        n_clicks=0, className="explain-btn", title="Explain this figure, with sources")
 
 
+NO_TTM = "No TTM figure for this line: quarterly figures are loaded for revenue, costs, " \
+         "operating and net income, tax, cash flow, capex and the balance sheet lines ratios use."
+
+
+def _ttm_cell(value: str | None, source: str | None) -> html.Td:
+    """The TTM column's cell: the figure with its quarters as the tooltip,
+    'not available' with the reason, or empty for a line with no TTM version."""
+    if value is None:
+        return html.Td("", title=NO_TTM, className="text-end ttm-col")
+    missing = value == queries.NOT_AVAILABLE
+    return html.Td(value, title=source or "", className="text-end ttm-col"
+                   + (" na-value" if missing else ""))
+
+
+def _ttm_th(header: str) -> html.Th:
+    """'TTM to 2026-10-02' as 'TTM' over 'to 2026-10-02', so the column stays narrow."""
+    head, _, date = header.rpartition(" ")
+    return html.Th([head, html.Br(), date] if head else header, className="text-end ttm-col")
+
+
 def statement_table(lines: list[queries.Line], years: list[int],
-                    revised: dict[tuple[str, int], dict] | None = None) -> dbc.Table:
+                    revised: dict[tuple[str, int], dict] | None = None,
+                    ttm_header: str | None = None) -> dbc.Table:
     """The statement's lines by fiscal year. A figure a later 10-K changed
-    (queries.revisions) gets a marker that opens its revision history."""
+    (queries.revisions) gets a marker that opens its revision history. With
+    `ttm_header`, a last column holds each line's trailing twelve months (or,
+    on the balance sheet, its value at the latest quarter end)."""
     revised = revised or {}
     header = html.Thead(html.Tr([html.Th("Line item")] + [html.Th(f"FY{y}", className="text-end")
-                                                           for y in years]))
+                                                           for y in years]
+                                + ([_ttm_th(ttm_header)] if ttm_header else [])))
     body = []
     for line in lines:
         cells = [html.Td([html.Span(line.label, title=line.explain, className="explain"),
@@ -47,16 +71,24 @@ def statement_table(lines: list[queries.Line], years: list[int],
             content = [line.values[y], revision_marker(rev)] if rev else line.values[y]
             cells.append(html.Td(content, title=f"Source: {line.sources[y]}",
                                  className="text-end" + (" na-value" if missing else "")))
+        if ttm_header:
+            cells.append(_ttm_cell(line.ttm, line.ttm_source))
         body.append(html.Tr(cells))
     return dbc.Table([header, html.Tbody(body)], **FIN_TABLE)
 
 
-def ratio_table(rows: list[dict], years: list[int]) -> dbc.Table:
+def ratio_table(rows: list[dict], years: list[int], ttm_header: str | None = None) -> dbc.Table:
+    """Ratios by fiscal year; with `ttm_header`, a last column of TTM ratios
+    (balance sheet inputs at the latest quarter end), empty for a ratio with no
+    TTM version."""
     header = html.Thead(html.Tr([html.Th("Ratio")] + [html.Th(f"FY{y}", className="text-end")
-                                                       for y in years]))
+                                                       for y in years]
+                                + ([_ttm_th(ttm_header)] if ttm_header else [])))
     body = [html.Tr([html.Td([html.Span(r["label"], title=r["formula"], className="explain"),
                               explain_button("ratio", r["ratio"])])] +
-                    [_value_cell(r["values"].get(y, queries.NOT_AVAILABLE)) for y in years])
+                    [_value_cell(r["values"].get(y, queries.NOT_AVAILABLE)) for y in years] +
+                    ([_ttm_cell(r.get("ttm"), r.get("ttm_formula") or
+                                "No TTM version of this ratio")] if ttm_header else []))
             for r in rows]
     return dbc.Table([header, html.Tbody(body)], **FIN_TABLE)
 

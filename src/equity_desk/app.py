@@ -226,9 +226,10 @@ def _screener_callbacks(app: Dash, db) -> None:
     @app.callback(Output("scr-table", "data"), Output("scr-count", "children"),
                   Input({"type": "scr-min", "metric": ALL}, "value"),
                   Input({"type": "scr-max", "metric": ALL}, "value"),
-                  Input("scr-exclude-missing", "value"), Input("scr-table", "sort_by"))
-    def _screen(mins, maxs, exclude, sort_by):
-        return screener_result(db.cursor(), mins, maxs, exclude, sort_by)
+                  Input("scr-exclude-missing", "value"), Input("scr-table", "sort_by"),
+                  Input("scr-period", "value"))
+    def _screen(mins, maxs, exclude, sort_by, period):
+        return screener_result(db.cursor(), mins, maxs, exclude, sort_by, period)
 
 
 def _revisions_callbacks(app: Dash, db) -> None:
@@ -272,8 +273,10 @@ def _company_callbacks(app: Dash, db, companies: list[dict], cov: queries.Covera
     def _company_years(ticker, last):
         con = db.cursor()
         years = queries.fiscal_years(con, ticker, last or 3)
+        ttm = queries.latest_ttm(con, ticker)
         return (company_meta(by_ticker[ticker], years),
-                ratio_table(queries.ratios(con, ticker, years), years))
+                ratio_table(queries.ratios(con, ticker, years, ttm), years,
+                            ttm.header("ratios") if ttm else None))
 
     @app.callback(Output({"type": "dcf", "key": ALL}, "value"),
                   Output({"type": "dcf-how", "key": ALL}, "children"),
@@ -308,8 +311,10 @@ def _company_callbacks(app: Dash, db, companies: list[dict], cov: queries.Covera
     def _statement(ticker, tab, last):
         con = db.cursor()
         years = queries.fiscal_years(con, ticker, last or 3)
-        return statement_table(queries.statement(con, ticker, tab, years), years,
-                               queries.revisions(con, ticker, years))
+        ttm = queries.latest_ttm(con, ticker) if tab != "per_share" else None
+        return statement_table(queries.statement(con, ticker, tab, years, ttm), years,
+                               queries.revisions(con, ticker, years),
+                               ttm.header(tab) if ttm else None)
 
     @app.callback(Output("revision-detail", "children"), Output("revision-open", "data"),
                   Input({"type": "revision", "concept": ALL, "year": ALL}, "n_clicks"),

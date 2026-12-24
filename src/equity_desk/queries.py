@@ -49,6 +49,8 @@ class Line:
     explain: str
     values: dict[int, str]          # fiscal year -> formatted value
     sources: dict[int, str]         # fiscal year -> "Tag, accession"
+    ttm: str | None = None          # TTM (flows) or latest quarter end (balances); None: no TTM figure
+    ttm_source: str | None = None   # the four quarters and their accessions, or why not available
 
 
 def companies(con: duckdb.DuckDBPyConnection) -> list[dict]:
@@ -62,10 +64,14 @@ def fiscal_years(con, ticker: str, last: int = 3) -> list[int]:
     return sorted(r[0] for r in rows)
 
 
-def statement(con, ticker: str, statement_name: str, years: list[int]) -> list[Line]:
+def statement(con, ticker: str, statement_name: str, years: list[int],
+              ttm: "Ttm | None" = None) -> list[Line]:
     """The statement's lines for the years shown. A core line the filings do
     not report reads "not available"; a bank line (net interest income,
-    provision for credit losses) is left out when none of the years has it."""
+    provision for credit losses) is left out when none of the years has it.
+    With `ttm` (latest_ttm), each quarterly concept also gets its trailing
+    twelve-month figure, or its value at the latest quarter end for a balance
+    sheet line."""
     concepts = con.execute(
         "SELECT concept, label, explain, unit, core FROM staging.concepts WHERE statement=? "
         "ORDER BY position", [statement_name]).fetchall()
@@ -83,11 +89,83 @@ def statement(con, ticker: str, statement_name: str, years: list[int]) -> list[L
             got = by_key.get((concept, y))
             values[y] = fmt(got[0] if got else None, kind)
             sources[y] = f"{got[1]}, {got[2]}" if got else "no matching XBRL tag"
-        out.append(Line(concept, label, explain, values, sources))
+        t_value = t_source = None
+        if ttm is not None and concept in ttm.values:
+            t_value = fmt(ttm.values[concept], kind)
+            t_source = ttm.sources[concept]
+        out.append(Line(concept, label, explain, values, sources, t_value, t_source))
     return out
 
 
-def ratios(con, ticker: str, years: list[int]) -> list[dict]:
+TTM_FLOWS = ("revenue", "cost_of_revenue", "gross_profit", "operating_income", "pretax_income",
+             "income_tax", "net_income", "operating_cash_flow", "capex")
+TTM_BALANCES = ("cash", "current_assets", "total_assets", "current_liabilities", "long_term_debt",
+                "short_term_debt", "equity")
+
+
+@dataclass(frozen=True)
+class Ttm:
+    """A company's trailing twelve months to its latest quarter end (mart.ttm)."""
+    period_end: str
+    window_start: str | None
+    contiguous: bool
+    values: dict[str, float | None]      # concept -> TTM flow, or balance at period_end
+    sources: dict[str, str]              # concept -> quarters and accessions, or why missing
+    ratios: dict[str, float | None]      # ratio -> TTM value (mart.ratios_ttm)
+    formulas: dict[str, str]
+
+    def header(self, statement_name: str) -> str:
+        return (f"At {self.period_end}" if statement_name == "balance"
+                else f"TTM to {self.period_end}")
+
+
+def latest_ttm(con, ticker: str) -> Ttm | None:
+    """The TTM to the company's latest quarter end, with each figure's
+    quarters and accessions. A flow is None ("not available") when a quarter
+    is missing or the four quarters are not contiguous; the reason is in its
+    source text. None when no quarter is stored."""
+    cur = con.execute("SELECT * FROM mart.ttm WHERE ticker=? AND is_latest", [ticker])
+    row = cur.fetchone()
+    if row is None:
+        return None
+    t = dict(zip([d[0] for d in cur.description], row))
+    quarters = con.execute(
+        "SELECT fiscal_year, fiscal_quarter FROM mart.fundamentals_quarterly WHERE ticker=? "
+        "AND period_end <= ? ORDER BY period_end DESC LIMIT 4", [ticker, t["period_end"]]).fetchall()
+    facts = con.execute(
+        "SELECT concept, fiscal_year, fiscal_quarter, accession, derived, formula "
+        "FROM staging.quarterly_fundamentals WHERE ticker=?", [ticker]).fetchall()
+    by = {(c, y, q): (a, d, f) for c, y, q, a, d, f in facts}
+    values, sources = {}, {}
+    for c in TTM_FLOWS:
+        values[c] = t[c]
+        if not t["contiguous"]:
+            sources[c] = ("not available: the four quarters to this date are not all stored "
+                          "or not contiguous")
+            continue
+        parts = []
+        for y, q in reversed(quarters):
+            got = by.get((c, y, q))
+            parts.append(f"FY{y} Q{q} " + ("missing" if got is None else
+                                           f"{'derived: ' + got[2] if got[1] else got[0]}"))
+        sources[c] = ("sum of four quarters: " if t[c] is not None
+                      else "not available, a quarter does not report it: ") + "; ".join(parts)
+    end_year, end_q = quarters[0] if quarters else (None, None)
+    for c in TTM_BALANCES:
+        values[c] = t[c]
+        got = by.get((c, end_year, end_q))
+        sources[c] = (f"at {t['period_end']}: " + (got[2] if got[1] else got[0])) if got \
+            else f"not reported at {t['period_end']}"
+    rows = con.execute("SELECT ratio, value, formula FROM mart.ratios_ttm WHERE ticker=? "
+                       "AND period_end=?", [ticker, t["period_end"]]).fetchall()
+    return Ttm(str(t["period_end"]), str(t["window_start"]) if t["window_start"] else None,
+               bool(t["contiguous"]), values, sources,
+               {r: v for r, v, _ in rows}, {r: f for r, _, f in rows})
+
+
+def ratios(con, ticker: str, years: list[int], ttm: Ttm | None = None) -> list[dict]:
+    """Each ratio's formatted values by fiscal year; with `ttm`, also its TTM
+    value ("ttm", None for a ratio with no TTM version) and TTM formula."""
     rows = con.execute("SELECT ratio, fiscal_year, value, formula FROM mart.ratios "
                        "WHERE ticker=? AND fiscal_year IN (SELECT unnest(?))",
                        [ticker, years]).fetchall()
@@ -95,8 +173,11 @@ def ratios(con, ticker: str, years: list[int]) -> list[dict]:
     for name, year, value, formula in rows:
         label, kind = RATIO_LABELS[name]
         entry = by_ratio.setdefault(name, {"ratio": name, "label": label, "formula": formula,
-                                           "values": {}})
+                                           "values": {}, "ttm": None, "ttm_formula": None})
         entry["values"][year] = fmt(value, kind)
+        if ttm is not None and name in ttm.formulas:
+            entry["ttm"] = fmt(ttm.ratios[name], kind)
+            entry["ttm_formula"] = ttm.formulas[name]
     return [by_ratio[k] for k in RATIO_LABELS if k in by_ratio]
 
 
