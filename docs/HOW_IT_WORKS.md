@@ -683,9 +683,25 @@ is never the only clue. Hover a change to see the old price it was compared
 with, or the sparkline to see a date and price.
 
 The **light theme** switch in the top bar changes the whole page: the page
-colours (Bootstrap's colour mode) and the charts (Plotly's light or dark
-template) change together. The browser remembers the choice, so the app
-opens in the same theme next time.
+colours and the charts change together. The browser remembers the choice, so
+the app opens in the same theme next time.
+
+Both themes come from one file, `src/equity_desk/assets/tokens.css`, which
+lists each colour once per theme under a name that says what it is for:
+the page background ("surface"), cards ("raised"), text, muted text, links
+("accent"), up and down moves ("positive", "negative") and "not available".
+The page reads those names, and the charts are drawn from the same file, so
+the chart background is exactly the page background and a rising candle is
+the same green as a rising watchlist change. Text has to stay readable: the
+tests compute each text colour's contrast with its background by the WCAG
+formula (21:1 is black on white, 1:1 is no difference) and require at least
+4.5:1, the usual minimum for body text; the weakest pair is 5.03:1 (the
+light theme's green on a card). The app also works on a phone: columns
+stack, wide tables scroll sideways with the row names held in place, and if
+your device asks for reduced motion the small fades and slides are switched
+off. `python scripts/capture_views.py` opens every tab at 375, 768 and 1280
+px wide and measures the page: in the run that made the README pictures no
+tab was wider than its screen.
 
 ## 11. The filing library: reading and searching the filings themselves
 

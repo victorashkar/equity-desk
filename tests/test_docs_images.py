@@ -86,6 +86,23 @@ def test_every_view_in_both_themes_is_committed_and_shown():
             assert rel in README, f"{rel} is not referenced in the README"
 
 
+def test_company_and_screener_are_captured_on_a_phone_in_both_themes():
+    # 375 CSS px at 2 device pixels per CSS pixel; the page is cut at 1400 CSS px.
+    assert capture_views.PHONE_VIEWS == ("company", "screener")
+    assert capture_views.CHECK_WIDTHS == (375, 768, 1280)
+    for view in capture_views.VIEWS:
+        if view.key not in capture_views.PHONE_VIEWS:
+            continue
+        for theme in capture_views.THEMES:
+            path = capture_views.phone_path(view, theme)
+            rel = path.relative_to(ROOT).as_posix()
+            assert path.exists(), rel
+            w, h = png_size(path)
+            assert w == capture_views.PHONE_WIDTH * capture_views.PHONE_SCALE == 750, (rel, w)
+            assert h <= capture_views.PHONE_MAX_HEIGHT * capture_views.PHONE_SCALE, (rel, h)
+            assert rel in README, f"{rel} is not referenced in the README"
+
+
 def test_every_image_the_readme_points_to_exists():
     refs = set(re.findall(r"\((docs/[^)\s]+\.(?:png|gif))\)", README))
     assert refs, "no images referenced"

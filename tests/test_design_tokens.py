@@ -302,3 +302,13 @@ def test_tables_scroll_sideways_with_a_sticky_first_column(wh):
     assert re.search(r"#scr-table [^{]*td:first-child\s*\{[^}]*position:\s*sticky", STYLE)
     assert _find(create_app(wh).layout, "scr-table").style_table == {"overflowX": "auto"}
     assert re.search(r"\.nav-tabs\s*\{[^}]*overflow-x:\s*auto", STYLE)
+
+
+def test_lowest_contrast_is_the_one_the_docs_state():
+    pairs = [(fg, bg) for fg in TEXT_COLOURS for bg in SURFACES]
+    pairs += [("on-accent", "accent"), ("on-accent", "positive"), ("on-accent", "negative")]
+    lowest = min((contrast(t[fg], t[bg]), name, fg, bg)
+                 for name, t in THEME_TOKENS.items() for fg, bg in pairs)
+    assert (round(lowest[0], 2),) + lowest[1:] == (5.03, "light", "positive", "raised")
+    how = (SRC.parents[1] / "docs" / "HOW_IT_WORKS.md").read_text(encoding="utf-8")
+    assert "the weakest pair is 5.03:1" in how
