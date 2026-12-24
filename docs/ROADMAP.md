@@ -245,6 +245,20 @@ step adds trading, broker connections or investment advice.
   assets, since no filer tags average interest-earning assets) join the
   ratios mart with two range tests (127 in all). With 17 ratios, 22 of the
   24 finance filers get peers instead of 18.
+- After 1.0.0 (issue #80): a Trends card in the Company view. `trends.py`
+  reads every stored fiscal year and the latest TTM (drawn last, hatched,
+  only when it ends after the latest fiscal year) into small multiples of
+  revenue, operating income and free cash flow and the three margins on one
+  axis, and builds a waterfall for any year or the TTM from revenue through
+  gross profit, operating income, pretax income, net income and operating
+  cash flow to free cash flow: the totals are the stored figures, the steps
+  the tagged lines between them plus one derived step that closes the gap.
+  Every bar and point shows its tag, accession and whether it is derived; a
+  missing figure is a gap labelled "not available". Colours are design
+  tokens (three new margin tokens, checked for colour-blind separation).
+  tests/test_trends.py checks Apple's and Coca-Cola's bars against the marts
+  and their 10-K and 10-Q text, and every company's bridge for every period
+  adds up within $1; screenshots at 1280 and 375 px in both themes.
 
 ## Planned, in order
 

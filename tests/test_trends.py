@@ -386,3 +386,18 @@ def test_the_panel_opens_on_the_latest_year_and_keeps_a_chosen_period(wh):
     assert trends_panel(wh, "AAPL", "TTM", True, False)[-3] == "FY2026"
     assert trends_panel(wh, "AAPL", "FY2024", True, True)[-3] == "FY2026"
 
+
+def test_how_it_works_reads_the_bridge_with_the_app_figures(wh):
+    from pathlib import Path
+    doc = (Path(__file__).resolve().parents[1] / "docs" / "HOW_IT_WORKS.md").read_text()
+    section = doc[doc.index("### Trends and the bridge: how to read them"):
+                  doc.index("## 4. Market multiples")]
+    b = tr.bridge(wh, "KO", "FY2025")
+    for s in b.steps:
+        if s.end is None:
+            continue
+        v = round(s.point.value / M)
+        text = f"{v:,}" if s.kind == "total" or v < 0 else f"+{v:,}"
+        assert f"| {text} |" in section, (s.point.label, text)
+    steps = round(sum(s.point.value for s in b.placed() if s.kind == "step") / M)
+    assert f"Revenue 47,941 plus all the steps ({steps:,}) is 5,296" in section
