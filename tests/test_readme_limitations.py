@@ -57,8 +57,11 @@ def test_derivation_checks():
 
 def test_peer_counts():
     p = BENCH["peers"]
-    # 93 of 100 get five peers; the other seven are "six banks and brokers and one REIT"
-    assert p["companies"] - p["companies_with_k_peers"] == 6 + 1
+    # 94 of 100 get five peers; the other six are "five banks and brokers and one REIT"
+    # (Goldman Sachs reports 8 ratios, enough, since its net revenue is read)
+    assert p["companies"] - p["companies_with_k_peers"] == 5 + 1
+    assert sorted(p["companies_with_no_peers"]) == ["BAC", "IBKR", "JPM", "MS", "WELL", "WFC"]
+    assert "five banks and brokers and one REIT" in LIMITS
     assert f"report {p['ratios_reported']['min']} to {p['min_shared'] - 1} of the {p['ratios']} ratios" in LIMITS
 
 

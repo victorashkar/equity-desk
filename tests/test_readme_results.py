@@ -43,8 +43,11 @@ def test_benchmark_numbers_in_the_readme_match_results_benchmark_json():
     lat = b["library"]["committed_extract"]["latency"]
     assert f"median {lat['median_ms']:.2f} ms, p95 {lat['p95_ms']:.2f} ms" in RESULTS
     f = b["freshness"]
-    assert f["stale"] == [] and all(t["age_days"] == 0 for t in f["tables"])
-    assert f"0 days old on {f['as_of']}" in RESULTS
+    # The extract was retrieved on 2026-12-22; the age is measured on the run day.
+    ages = {t["age_days"] for t in f["tables"]}
+    assert f["stale"] == [] and len(ages) == 1
+    age = ages.pop()
+    assert f"{age} day{'' if age == 1 else 's'} old on {f['as_of']}" in RESULTS
 
 
 def test_full_library_and_evaluation_numbers_match_their_files():

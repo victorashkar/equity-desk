@@ -1,7 +1,7 @@
 {
   "run": {
     "command": "python -m equity_desk.evaluation --freeze",
-    "started_at": "2026-12-22T22:52:00-08:00",
+    "started_at": "2026-12-23T20:25:50-08:00",
     "machine": {
       "os": "macOS 26.5.1",
       "arch": "arm64",
@@ -17,30 +17,30 @@
       "scikit-learn": "1.9.1",
       "networkx": "3.6.1"
     },
-    "commit": "5aaf97eca339",
+    "commit": "2fd8e5f199ca",
     "uncommitted_code_or_data": false
   },
   "extract_retrieved": "2026-12-22",
   "scores": {
     "faithfulness": 1.0,
-    "answer_accuracy": 0.966258,
+    "answer_accuracy": 0.95614,
     "refusal_accuracy": 0.863636,
-    "unanswerable_accuracy": 1.0,
-    "check_pass_rate": 0.99884,
+    "unanswerable_accuracy": 0.988372,
+    "check_pass_rate": 0.998851,
     "check_pass_rate_fact": 1.0,
     "check_pass_rate_ratio": 1.0,
     "check_pass_rate_identity": 0.986783,
     "check_pass_rate_valuation": 1.0
   },
   "counts": {
-    "questions": 500,
-    "checks": 37943,
-    "checks_passed": 37899
+    "questions": 516,
+    "checks": 38286,
+    "checks_passed": 38242
   },
   "checks": {
     "fact": {
-      "checked": 20887,
-      "passed": 20887,
+      "checked": 21227,
+      "passed": 21227,
       "pass_rate": 1.0,
       "by_concept": {
         "buybacks": {
@@ -103,6 +103,10 @@
           "checked": 986,
           "passed": 986
         },
+        "net_interest_income": {
+          "checked": 161,
+          "passed": 161
+        },
         "operating_cash_flow": {
           "checked": 999,
           "passed": 999
@@ -115,9 +119,13 @@
           "checked": 969,
           "passed": 969
         },
+        "provision_for_credit_losses": {
+          "checked": 153,
+          "passed": 153
+        },
         "revenue": {
-          "checked": 969,
-          "passed": 969
+          "checked": 995,
+          "passed": 995
         },
         "rnd": {
           "checked": 399,
@@ -636,13 +644,13 @@
       ]
     },
     "valuation": {
-      "checked": 740,
-      "passed": 740,
+      "checked": 743,
+      "passed": 743,
       "pass_rate": 1.0,
       "by_input": {
         "cash": {
-          "checked": 68,
-          "passed": 68
+          "checked": 69,
+          "passed": 69
         },
         "close": {
           "checked": 5,
@@ -669,8 +677,8 @@
           "passed": 5
         },
         "missing starting figures": {
-          "checked": 32,
-          "passed": 32
+          "checked": 31,
+          "passed": 31
         },
         "operating_margin": {
           "checked": 100,
@@ -685,8 +693,8 @@
           "passed": 100
         },
         "revenue": {
-          "checked": 68,
-          "passed": 68
+          "checked": 69,
+          "passed": 69
         },
         "revenue_growth": {
           "checked": 100,
@@ -697,16 +705,16 @@
           "passed": 1
         },
         "shares": {
-          "checked": 68,
-          "passed": 68
+          "checked": 69,
+          "passed": 69
         },
         "tax_rate": {
           "checked": 100,
           "passed": 100
         },
         "total_debt": {
-          "checked": 68,
-          "passed": 68
+          "checked": 69,
+          "passed": 69
         }
       },
       "failures": []
@@ -714,26 +722,26 @@
   },
   "questions": {
     "mode": "extractive",
-    "questions": 500,
-    "answerable": 326,
-    "answered": 318,
-    "faithful_answers": 318,
-    "answerable_correct": 315,
-    "answerable_not_answered": 8,
+    "questions": 516,
+    "answerable": 342,
+    "answered": 331,
+    "faithful_answers": 331,
+    "answerable_correct": 327,
+    "answerable_not_answered": 12,
     "answerable_refused": 0,
     "refuse_correct": 76,
     "refuse_n": 88,
-    "unanswerable_correct": 86,
+    "unanswerable_correct": 85,
     "unanswerable_n": 86,
-    "unanswerable_answered": 0,
+    "unanswerable_answered": 1,
     "by_kind": {
       "statement line": {
-        "n": 200,
-        "correct": 195
+        "n": 216,
+        "correct": 213
       },
       "ratio": {
         "n": 104,
-        "correct": 103
+        "correct": 97
       },
       "line not reported": {
         "n": 39,
@@ -745,7 +753,7 @@
       },
       "not a stored figure": {
         "n": 19,
-        "correct": 19
+        "correct": 18
       },
       "out of scope": {
         "n": 78,
@@ -770,43 +778,63 @@
     },
     "wrong": [
       {
-        "id": "g-fig-WMB-revenue-2020",
+        "id": "g-fig-WMB-sga-2019",
         "status": "not_found"
       },
       {
-        "id": "g-fig-PGR-interest_expense-2020",
+        "id": "g-fig-APP-buybacks-2022",
         "status": "not_found"
       },
       {
-        "id": "g-fig-MCD-pretax_income-2024",
+        "id": "g-fig-MCD-current_assets-2023",
         "status": "not_found"
       },
       {
-        "id": "g-fig-APP-operating_cash_flow-2019",
+        "id": "g-ratio-APP-net_margin-2023",
         "status": "not_found"
       },
       {
-        "id": "g-fig-WMB-buybacks-2022",
+        "id": "g-ratio-MCD-roic-2021",
         "status": "not_found"
       },
       {
-        "id": "g-ratio-APP-current_ratio-2021",
+        "id": "g-ratio-WMB-revenue_growth-2022",
         "status": "not_found"
       },
       {
-        "id": "g-refuse-10-CRWD",
+        "id": "g-ratio-APP-revenue_growth-2020",
         "status": "not_found"
       },
       {
-        "id": "g-refuse-10-BNY",
+        "id": "g-ratio-APP-revenue_cagr_3y-2024",
         "status": "not_found"
       },
       {
-        "id": "g-refuse-10-T",
+        "id": "g-ratio-PGR-fcf_margin-2024",
         "status": "not_found"
+      },
+      {
+        "id": "g-ratio-WMB-fcf_margin-2021",
+        "status": "not_found"
+      },
+      {
+        "id": "g-other-MCD-1",
+        "status": "answered"
       },
       {
         "id": "g-refuse-10-BKNG",
+        "status": "not_found"
+      },
+      {
+        "id": "g-refuse-10-KO",
+        "status": "not_found"
+      },
+      {
+        "id": "g-refuse-10-SNOW",
+        "status": "not_found"
+      },
+      {
+        "id": "g-refuse-10-ADP",
         "status": "not_found"
       },
       {
@@ -814,31 +842,31 @@
         "status": "not_found"
       },
       {
-        "id": "g-refuse-10-DUK",
+        "id": "g-refuse-10-HCA",
         "status": "not_found"
       },
       {
-        "id": "g-refuse-11-MRK",
+        "id": "g-refuse-11-MSFT",
         "status": "not_found"
       },
       {
-        "id": "g-refuse-11-AMZN",
+        "id": "g-refuse-11-ANET",
         "status": "not_found"
       },
       {
-        "id": "g-refuse-11-PWR",
+        "id": "g-refuse-11-CSCO",
         "status": "not_found"
       },
       {
-        "id": "g-refuse-11-PGR",
+        "id": "g-refuse-11-COF",
         "status": "not_found"
       },
       {
-        "id": "g-refuse-11-INTC",
+        "id": "g-refuse-11-ABBV",
         "status": "not_found"
       },
       {
-        "id": "g-refuse-11-NET",
+        "id": "g-refuse-11-UNH",
         "status": "not_found"
       },
       {

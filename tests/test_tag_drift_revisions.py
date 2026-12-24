@@ -123,7 +123,7 @@ def test_approach_section_quotes_the_dictionary_and_evaluation_counts():
     derived = [c.key for c in CONCEPTS if c.derivation is not None]
     assert sorted(derived) == ["provision_for_credit_losses", "sga", "short_term_debt",
                                "total_liabilities"]
-    assert (f"{len(derived)} concepts (total liabilities, SG&A, short-term debt and the "
+    assert (f"{len(derived)} concepts (total liabilities, SG&A, short-term debt, the "
             "provision for credit losses)") in approach
     checks = json.loads((ROOT / "results" / "eval_scores.json").read_text())["checks"]
     assert f"all {checks['fact']['checked']:,} stored facts" in approach

@@ -170,15 +170,16 @@ def test_bank_lines_are_not_core_and_revenue_tags_keep_their_order():
     assert len(CORE_CONCEPTS) == 25
     # Revenues first (JPMorgan tags it with the same value as its net revenue);
     # net of interest expense before the customer-contract tags, which at
-    # American Express and Interactive Brokers hold only the fee part.
+    # American Express and Interactive Brokers hold only part of the fees.
     assert CONCEPTS_BY_KEY["revenue"].tags[:3] == (
         "Revenues", "RevenuesNetOfInterestExpense",
         "RevenueFromContractWithCustomerExcludingAssessedTax")
 
 
 def test_american_express_revenue_is_the_net_total_not_the_fee_part(wh):
-    # AXP FY2025: total revenues net of interest expense 72,229 (the fee-only
-    # customer-contract tag holds 41,304 and is no longer read).
+    # AXP FY2025: "Total revenues net of interest expense 72,229", as printed in
+    # Item 8 of its 10-K (the customer-contract tag holds 41,304, part of the
+    # fee income, and is no longer read).
     value, tag, _, _ = stored(wh, "AXP", "revenue")
     assert (value, tag) == (72_229 * M, "RevenuesNetOfInterestExpense")
 

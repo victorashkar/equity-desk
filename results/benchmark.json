@@ -1,7 +1,7 @@
 {
   "run": {
     "command": "python -m equity_desk.bench",
-    "started_at": "2026-12-22T22:51:46-08:00",
+    "started_at": "2026-12-23T20:24:21-08:00",
     "machine": {
       "os": "macOS 26.5.1",
       "arch": "arm64",
@@ -17,28 +17,70 @@
       "scikit-learn": "1.9.1",
       "networkx": "3.6.1"
     },
-    "commit": "5aaf97eca339",
+    "commit": "2fd8e5f199ca",
     "uncommitted_code_or_data": false
   },
   "extract_retrieved": "2026-12-22",
   "companies": 100,
   "rows": {
-    "fundamentals": 20887,
-    "xbrl_facts": 58094,
+    "fundamentals": 21227,
+    "xbrl_facts": 59029,
     "price_rows": 10776,
     "ratio_rows": 12987
   },
   "ratio_reconciliation": {
     "checked": 12987,
     "matched": 12987,
-    "both_missing": 2979,
+    "both_missing": 2899,
     "match_rate": 1.0,
     "mismatches": []
   },
   "concept_coverage": {
     "companies": 100,
-    "overall": 0.8316,
-    "overall_reported_only": 0.8032,
+    "concepts": 25,
+    "overall": 0.8328,
+    "bank_lines": {
+      "net_interest_income": {
+        "companies": 12,
+        "finance_division": 11,
+        "in": [
+          "AMD",
+          "AXP",
+          "BAC",
+          "BNY",
+          "C",
+          "COF",
+          "GS",
+          "IBKR",
+          "JPM",
+          "MS",
+          "SCHW",
+          "WFC"
+        ]
+      },
+      "provision_for_credit_losses": {
+        "companies": 15,
+        "finance_division": 11,
+        "in": [
+          "AXP",
+          "BAC",
+          "BNY",
+          "BRK-B",
+          "C",
+          "CAT",
+          "COF",
+          "CSCO",
+          "GS",
+          "JPM",
+          "MS",
+          "SNPS",
+          "TMUS",
+          "WELL",
+          "WFC"
+        ]
+      }
+    },
+    "overall_reported_only": 0.8044,
     "derived_values": 71,
     "complete_companies": 4,
     "per_division": {
@@ -87,9 +129,9 @@
       "H": {
         "name": "Finance, insurance and real estate",
         "companies": 24,
-        "found": 406,
+        "found": 409,
         "of": 600,
-        "coverage": 0.6766666666666666
+        "coverage": 0.6816666666666666
       },
       "I": {
         "name": "Services",
@@ -101,13 +143,9 @@
     },
     "per_concept": {
       "revenue": {
-        "found": 97,
+        "found": 100,
         "derived": 0,
-        "missing_in": [
-          "GS",
-          "MS",
-          "WFC"
-        ]
+        "missing_in": []
       },
       "cost_of_revenue": {
         "found": 54,
@@ -677,7 +715,8 @@
         "of": 25,
         "missing": [
           "interest_expense"
-        ]
+        ],
+        "bank_lines": []
       },
       "ABBV": {
         "fiscal_year": 2025,
@@ -691,7 +730,8 @@
         "missing": [
           "gross_profit",
           "depreciation"
-        ]
+        ],
+        "bank_lines": []
       },
       "ABNB": {
         "fiscal_year": 2025,
@@ -708,7 +748,8 @@
           "eps_diluted",
           "capex",
           "dividends_paid"
-        ]
+        ],
+        "bank_lines": []
       },
       "ADP": {
         "fiscal_year": 2026,
@@ -720,7 +761,8 @@
           "gross_profit",
           "operating_income",
           "capex"
-        ]
+        ],
+        "bank_lines": []
       },
       "AMD": {
         "fiscal_year": 2025,
@@ -734,6 +776,9 @@
         "missing": [
           "depreciation",
           "dividends_paid"
+        ],
+        "bank_lines": [
+          "net_interest_income"
         ]
       },
       "AMGN": {
@@ -747,7 +792,8 @@
         "of": 25,
         "missing": [
           "gross_profit"
-        ]
+        ],
+        "bank_lines": []
       },
       "AMT": {
         "fiscal_year": 2025,
@@ -759,7 +805,8 @@
           "cost_of_revenue",
           "gross_profit",
           "rnd"
-        ]
+        ],
+        "bank_lines": []
       },
       "AMZN": {
         "fiscal_year": 2025,
@@ -776,7 +823,8 @@
           "sga",
           "dividends_paid",
           "buybacks"
-        ]
+        ],
+        "bank_lines": []
       },
       "ANET": {
         "fiscal_year": 2025,
@@ -791,7 +839,8 @@
           "dividends_paid",
           "long_term_debt",
           "short_term_debt"
-        ]
+        ],
+        "bank_lines": []
       },
       "APP": {
         "fiscal_year": 2025,
@@ -806,7 +855,8 @@
           "capex",
           "dividends_paid",
           "short_term_debt"
-        ]
+        ],
+        "bank_lines": []
       },
       "AVGO": {
         "fiscal_year": 2026,
@@ -816,7 +866,8 @@
         "of": 25,
         "missing": [
           "depreciation"
-        ]
+        ],
+        "bank_lines": []
       },
       "AXP": {
         "fiscal_year": 2025,
@@ -833,6 +884,10 @@
           "interest_expense",
           "current_assets",
           "current_liabilities"
+        ],
+        "bank_lines": [
+          "net_interest_income",
+          "provision_for_credit_losses"
         ]
       },
       "BAC": {
@@ -853,6 +908,10 @@
           "capex",
           "current_assets",
           "current_liabilities"
+        ],
+        "bank_lines": [
+          "net_interest_income",
+          "provision_for_credit_losses"
         ]
       },
       "BKNG": {
@@ -867,7 +926,8 @@
           "rnd",
           "sga",
           "net_income"
-        ]
+        ],
+        "bank_lines": []
       },
       "BLK": {
         "fiscal_year": 2025,
@@ -885,7 +945,8 @@
           "current_assets",
           "current_liabilities",
           "short_term_debt"
-        ]
+        ],
+        "bank_lines": []
       },
       "BNY": {
         "fiscal_year": 2025,
@@ -902,6 +963,10 @@
           "interest_expense",
           "current_assets",
           "current_liabilities"
+        ],
+        "bank_lines": [
+          "net_interest_income",
+          "provision_for_credit_losses"
         ]
       },
       "BRK-B": {
@@ -924,6 +989,9 @@
           "current_liabilities",
           "long_term_debt",
           "short_term_debt"
+        ],
+        "bank_lines": [
+          "provision_for_credit_losses"
         ]
       },
       "BX": {
@@ -943,7 +1011,8 @@
           "current_assets",
           "current_liabilities",
           "short_term_debt"
-        ]
+        ],
+        "bank_lines": []
       },
       "C": {
         "fiscal_year": 2025,
@@ -960,6 +1029,10 @@
           "interest_expense",
           "current_assets",
           "current_liabilities"
+        ],
+        "bank_lines": [
+          "net_interest_income",
+          "provision_for_credit_losses"
         ]
       },
       "CAT": {
@@ -971,6 +1044,9 @@
         "missing": [
           "gross_profit",
           "interest_expense"
+        ],
+        "bank_lines": [
+          "provision_for_credit_losses"
         ]
       },
       "CDNS": {
@@ -989,7 +1065,8 @@
           "dividends_paid",
           "long_term_debt",
           "short_term_debt"
-        ]
+        ],
+        "bank_lines": []
       },
       "CEG": {
         "fiscal_year": 2025,
@@ -1004,7 +1081,8 @@
           "gross_profit",
           "rnd",
           "sga"
-        ]
+        ],
+        "bank_lines": []
       },
       "CMCSA": {
         "fiscal_year": 2025,
@@ -1019,7 +1097,8 @@
           "gross_profit",
           "rnd",
           "sga"
-        ]
+        ],
+        "bank_lines": []
       },
       "CME": {
         "fiscal_year": 2025,
@@ -1034,7 +1113,8 @@
           "sga",
           "buybacks",
           "long_term_debt"
-        ]
+        ],
+        "bank_lines": []
       },
       "COF": {
         "fiscal_year": 2025,
@@ -1051,6 +1131,10 @@
           "interest_expense",
           "current_assets",
           "current_liabilities"
+        ],
+        "bank_lines": [
+          "net_interest_income",
+          "provision_for_credit_losses"
         ]
       },
       "COST": {
@@ -1062,7 +1146,8 @@
         "missing": [
           "gross_profit",
           "rnd"
-        ]
+        ],
+        "bank_lines": []
       },
       "CRM": {
         "fiscal_year": 2026,
@@ -1072,7 +1157,8 @@
           "sga"
         ],
         "of": 25,
-        "missing": []
+        "missing": [],
+        "bank_lines": []
       },
       "CRWD": {
         "fiscal_year": 2026,
@@ -1087,7 +1173,8 @@
           "dividends_paid",
           "buybacks",
           "short_term_debt"
-        ]
+        ],
+        "bank_lines": []
       },
       "CSCO": {
         "fiscal_year": 2026,
@@ -1097,7 +1184,10 @@
           "sga"
         ],
         "of": 25,
-        "missing": []
+        "missing": [],
+        "bank_lines": [
+          "provision_for_credit_losses"
+        ]
       },
       "CSX": {
         "fiscal_year": 2025,
@@ -1110,7 +1200,8 @@
           "gross_profit",
           "rnd",
           "sga"
-        ]
+        ],
+        "bank_lines": []
       },
       "CVNA": {
         "fiscal_year": 2025,
@@ -1124,7 +1215,8 @@
           "depreciation",
           "dividends_paid",
           "buybacks"
-        ]
+        ],
+        "bank_lines": []
       },
       "CVS": {
         "fiscal_year": 2025,
@@ -1138,7 +1230,8 @@
           "gross_profit",
           "rnd",
           "sga"
-        ]
+        ],
+        "bank_lines": []
       },
       "CVX": {
         "fiscal_year": 2025,
@@ -1149,7 +1242,8 @@
         "missing": [
           "gross_profit",
           "operating_income"
-        ]
+        ],
+        "bank_lines": []
       },
       "DIS": {
         "fiscal_year": 2026,
@@ -1163,7 +1257,8 @@
           "cost_of_revenue",
           "gross_profit",
           "rnd"
-        ]
+        ],
+        "bank_lines": []
       },
       "DUK": {
         "fiscal_year": 2025,
@@ -1180,7 +1275,8 @@
           "rnd",
           "sga",
           "buybacks"
-        ]
+        ],
+        "bank_lines": []
       },
       "EQIX": {
         "fiscal_year": 2025,
@@ -1195,7 +1291,8 @@
           "rnd",
           "buybacks",
           "long_term_debt"
-        ]
+        ],
+        "bank_lines": []
       },
       "GE": {
         "fiscal_year": 2025,
@@ -1208,7 +1305,8 @@
           "gross_profit",
           "operating_income",
           "interest_expense"
-        ]
+        ],
+        "bank_lines": []
       },
       "GOOGL": {
         "fiscal_year": 2025,
@@ -1222,16 +1320,16 @@
         "missing": [
           "gross_profit",
           "depreciation"
-        ]
+        ],
+        "bank_lines": []
       },
       "GS": {
         "fiscal_year": 2025,
         "division": "H",
-        "found": 15,
+        "found": 16,
         "derived": [],
         "of": 25,
         "missing": [
-          "revenue",
           "cost_of_revenue",
           "gross_profit",
           "rnd",
@@ -1241,6 +1339,10 @@
           "current_liabilities",
           "long_term_debt",
           "short_term_debt"
+        ],
+        "bank_lines": [
+          "net_interest_income",
+          "provision_for_credit_losses"
         ]
       },
       "HCA": {
@@ -1257,7 +1359,8 @@
           "rnd",
           "sga",
           "operating_income"
-        ]
+        ],
+        "bank_lines": []
       },
       "HD": {
         "fiscal_year": 2026,
@@ -1269,7 +1372,8 @@
         "of": 25,
         "missing": [
           "rnd"
-        ]
+        ],
+        "bank_lines": []
       },
       "IBKR": {
         "fiscal_year": 2025,
@@ -1288,6 +1392,9 @@
           "current_assets",
           "current_liabilities",
           "long_term_debt"
+        ],
+        "bank_lines": [
+          "net_interest_income"
         ]
       },
       "IBM": {
@@ -1302,7 +1409,8 @@
           "operating_income",
           "depreciation",
           "buybacks"
-        ]
+        ],
+        "bank_lines": []
       },
       "ICE": {
         "fiscal_year": 2025,
@@ -1316,7 +1424,8 @@
           "cost_of_revenue",
           "gross_profit",
           "rnd"
-        ]
+        ],
+        "bank_lines": []
       },
       "INTC": {
         "fiscal_year": 2025,
@@ -1329,7 +1438,8 @@
         "missing": [
           "depreciation",
           "buybacks"
-        ]
+        ],
+        "bank_lines": []
       },
       "JNJ": {
         "fiscal_year": 2025,
@@ -1339,7 +1449,8 @@
         "of": 25,
         "missing": [
           "operating_income"
-        ]
+        ],
+        "bank_lines": []
       },
       "JPM": {
         "fiscal_year": 2025,
@@ -1358,6 +1469,10 @@
           "current_assets",
           "current_liabilities",
           "long_term_debt"
+        ],
+        "bank_lines": [
+          "net_interest_income",
+          "provision_for_credit_losses"
         ]
       },
       "KO": {
@@ -1371,7 +1486,8 @@
         "of": 25,
         "missing": [
           "rnd"
-        ]
+        ],
+        "bank_lines": []
       },
       "LLY": {
         "fiscal_year": 2025,
@@ -1385,7 +1501,8 @@
           "gross_profit",
           "operating_income",
           "capex"
-        ]
+        ],
+        "bank_lines": []
       },
       "LOW": {
         "fiscal_year": 2026,
@@ -1396,7 +1513,8 @@
         "missing": [
           "rnd",
           "interest_expense"
-        ]
+        ],
+        "bank_lines": []
       },
       "MA": {
         "fiscal_year": 2025,
@@ -1409,7 +1527,8 @@
           "gross_profit",
           "rnd",
           "sga"
-        ]
+        ],
+        "bank_lines": []
       },
       "MAR": {
         "fiscal_year": 2025,
@@ -1425,7 +1544,8 @@
           "rnd",
           "sga",
           "depreciation"
-        ]
+        ],
+        "bank_lines": []
       },
       "MCD": {
         "fiscal_year": 2025,
@@ -1440,7 +1560,8 @@
           "cost_of_revenue",
           "gross_profit",
           "rnd"
-        ]
+        ],
+        "bank_lines": []
       },
       "MCK": {
         "fiscal_year": 2026,
@@ -1452,7 +1573,8 @@
         "of": 25,
         "missing": [
           "rnd"
-        ]
+        ],
+        "bank_lines": []
       },
       "META": {
         "fiscal_year": 2025,
@@ -1465,7 +1587,8 @@
         "missing": [
           "gross_profit",
           "short_term_debt"
-        ]
+        ],
+        "bank_lines": []
       },
       "MRK": {
         "fiscal_year": 2025,
@@ -1479,7 +1602,8 @@
           "gross_profit",
           "operating_income",
           "depreciation"
-        ]
+        ],
+        "bank_lines": []
       },
       "MRSH": {
         "fiscal_year": 2025,
@@ -1494,16 +1618,16 @@
           "gross_profit",
           "rnd",
           "sga"
-        ]
+        ],
+        "bank_lines": []
       },
       "MS": {
         "fiscal_year": 2025,
         "division": "H",
-        "found": 13,
+        "found": 14,
         "derived": [],
         "of": 25,
         "missing": [
-          "revenue",
           "cost_of_revenue",
           "gross_profit",
           "rnd",
@@ -1515,6 +1639,10 @@
           "current_assets",
           "current_liabilities",
           "short_term_debt"
+        ],
+        "bank_lines": [
+          "net_interest_income",
+          "provision_for_credit_losses"
         ]
       },
       "MSFT": {
@@ -1527,7 +1655,8 @@
         "of": 25,
         "missing": [
           "depreciation"
-        ]
+        ],
+        "bank_lines": []
       },
       "MU": {
         "fiscal_year": 2026,
@@ -1535,7 +1664,8 @@
         "found": 25,
         "derived": [],
         "of": 25,
-        "missing": []
+        "missing": [],
+        "bank_lines": []
       },
       "NEE": {
         "fiscal_year": 2025,
@@ -1553,7 +1683,8 @@
           "interest_expense",
           "capex",
           "buybacks"
-        ]
+        ],
+        "bank_lines": []
       },
       "NEM": {
         "fiscal_year": 2025,
@@ -1566,7 +1697,8 @@
           "sga",
           "operating_income",
           "interest_expense"
-        ]
+        ],
+        "bank_lines": []
       },
       "NET": {
         "fiscal_year": 2025,
@@ -1580,7 +1712,8 @@
           "dividends_paid",
           "long_term_debt",
           "short_term_debt"
-        ]
+        ],
+        "bank_lines": []
       },
       "NFLX": {
         "fiscal_year": 2025,
@@ -1593,7 +1726,8 @@
         "missing": [
           "gross_profit",
           "dividends_paid"
-        ]
+        ],
+        "bank_lines": []
       },
       "NVDA": {
         "fiscal_year": 2026,
@@ -1601,7 +1735,8 @@
         "found": 25,
         "derived": [],
         "of": 25,
-        "missing": []
+        "missing": [],
+        "bank_lines": []
       },
       "ORCL": {
         "fiscal_year": 2026,
@@ -1617,7 +1752,8 @@
           "gross_profit",
           "depreciation",
           "long_term_debt"
-        ]
+        ],
+        "bank_lines": []
       },
       "PANW": {
         "fiscal_year": 2026,
@@ -1631,7 +1767,8 @@
           "dividends_paid",
           "long_term_debt",
           "short_term_debt"
-        ]
+        ],
+        "bank_lines": []
       },
       "PG": {
         "fiscal_year": 2026,
@@ -1641,7 +1778,8 @@
         "of": 25,
         "missing": [
           "gross_profit"
-        ]
+        ],
+        "bank_lines": []
       },
       "PGR": {
         "fiscal_year": 2025,
@@ -1660,7 +1798,8 @@
           "current_assets",
           "current_liabilities",
           "long_term_debt"
-        ]
+        ],
+        "bank_lines": []
       },
       "PLD": {
         "fiscal_year": 2025,
@@ -1678,7 +1817,8 @@
           "current_assets",
           "current_liabilities",
           "short_term_debt"
-        ]
+        ],
+        "bank_lines": []
       },
       "PLTR": {
         "fiscal_year": 2025,
@@ -1693,7 +1833,8 @@
           "dividends_paid",
           "long_term_debt",
           "short_term_debt"
-        ]
+        ],
+        "bank_lines": []
       },
       "PM": {
         "fiscal_year": 2025,
@@ -1706,7 +1847,8 @@
         "missing": [
           "sga",
           "buybacks"
-        ]
+        ],
+        "bank_lines": []
       },
       "PWR": {
         "fiscal_year": 2025,
@@ -1717,7 +1859,8 @@
         "missing": [
           "rnd",
           "depreciation"
-        ]
+        ],
+        "bank_lines": []
       },
       "RCL": {
         "fiscal_year": 2025,
@@ -1728,7 +1871,8 @@
         "missing": [
           "gross_profit",
           "rnd"
-        ]
+        ],
+        "bank_lines": []
       },
       "RTX": {
         "fiscal_year": 2025,
@@ -1742,7 +1886,8 @@
           "cost_of_revenue",
           "gross_profit",
           "interest_expense"
-        ]
+        ],
+        "bank_lines": []
       },
       "SBUX": {
         "fiscal_year": 2026,
@@ -1755,7 +1900,8 @@
           "gross_profit",
           "rnd",
           "sga"
-        ]
+        ],
+        "bank_lines": []
       },
       "SCCO": {
         "fiscal_year": 2025,
@@ -1771,7 +1917,8 @@
           "interest_expense",
           "buybacks",
           "short_term_debt"
-        ]
+        ],
+        "bank_lines": []
       },
       "SCHW": {
         "fiscal_year": 2025,
@@ -1791,6 +1938,9 @@
           "depreciation",
           "current_assets",
           "current_liabilities"
+        ],
+        "bank_lines": [
+          "net_interest_income"
         ]
       },
       "SNOW": {
@@ -1805,7 +1955,8 @@
           "dividends_paid",
           "long_term_debt",
           "short_term_debt"
-        ]
+        ],
+        "bank_lines": []
       },
       "SNPS": {
         "fiscal_year": 2026,
@@ -1817,6 +1968,9 @@
         "of": 25,
         "missing": [
           "dividends_paid"
+        ],
+        "bank_lines": [
+          "provision_for_credit_losses"
         ]
       },
       "SO": {
@@ -1833,7 +1987,8 @@
           "rnd",
           "sga",
           "buybacks"
-        ]
+        ],
+        "bank_lines": []
       },
       "SPG": {
         "fiscal_year": 2025,
@@ -1851,7 +2006,8 @@
           "current_assets",
           "current_liabilities",
           "short_term_debt"
-        ]
+        ],
+        "bank_lines": []
       },
       "SPGI": {
         "fiscal_year": 2025,
@@ -1862,7 +2018,8 @@
         "missing": [
           "gross_profit",
           "rnd"
-        ]
+        ],
+        "bank_lines": []
       },
       "T": {
         "fiscal_year": 2025,
@@ -1876,7 +2033,8 @@
           "cost_of_revenue",
           "gross_profit",
           "rnd"
-        ]
+        ],
+        "bank_lines": []
       },
       "TJX": {
         "fiscal_year": 2026,
@@ -1890,7 +2048,8 @@
           "gross_profit",
           "rnd",
           "operating_income"
-        ]
+        ],
+        "bank_lines": []
       },
       "TMO": {
         "fiscal_year": 2025,
@@ -1904,7 +2063,8 @@
           "cost_of_revenue",
           "gross_profit",
           "depreciation"
-        ]
+        ],
+        "bank_lines": []
       },
       "TMUS": {
         "fiscal_year": 2025,
@@ -1919,6 +2079,9 @@
           "gross_profit",
           "rnd",
           "interest_expense"
+        ],
+        "bank_lines": [
+          "provision_for_credit_losses"
         ]
       },
       "TSLA": {
@@ -1931,7 +2094,8 @@
           "depreciation",
           "dividends_paid",
           "buybacks"
-        ]
+        ],
+        "bank_lines": []
       },
       "TXN": {
         "fiscal_year": 2025,
@@ -1943,7 +2107,8 @@
         "of": 25,
         "missing": [
           "depreciation"
-        ]
+        ],
+        "bank_lines": []
       },
       "UBER": {
         "fiscal_year": 2025,
@@ -1957,7 +2122,8 @@
         "missing": [
           "gross_profit",
           "dividends_paid"
-        ]
+        ],
+        "bank_lines": []
       },
       "UNH": {
         "fiscal_year": 2025,
@@ -1968,7 +2134,8 @@
         "missing": [
           "gross_profit",
           "rnd"
-        ]
+        ],
+        "bank_lines": []
       },
       "UNP": {
         "fiscal_year": 2025,
@@ -1984,7 +2151,8 @@
           "rnd",
           "sga",
           "depreciation"
-        ]
+        ],
+        "bank_lines": []
       },
       "UPS": {
         "fiscal_year": 2025,
@@ -1999,7 +2167,8 @@
           "gross_profit",
           "rnd",
           "sga"
-        ]
+        ],
+        "bank_lines": []
       },
       "V": {
         "fiscal_year": 2026,
@@ -2014,7 +2183,8 @@
           "sga",
           "eps_diluted",
           "shares_diluted"
-        ]
+        ],
+        "bank_lines": []
       },
       "VZ": {
         "fiscal_year": 2025,
@@ -2030,7 +2200,8 @@
           "rnd",
           "capex",
           "buybacks"
-        ]
+        ],
+        "bank_lines": []
       },
       "WELL": {
         "fiscal_year": 2025,
@@ -2049,16 +2220,18 @@
           "current_assets",
           "current_liabilities",
           "short_term_debt"
+        ],
+        "bank_lines": [
+          "provision_for_credit_losses"
         ]
       },
       "WFC": {
         "fiscal_year": 2025,
         "division": "H",
-        "found": 15,
+        "found": 16,
         "derived": [],
         "of": 25,
         "missing": [
-          "revenue",
           "cost_of_revenue",
           "gross_profit",
           "rnd",
@@ -2068,6 +2241,10 @@
           "capex",
           "current_assets",
           "current_liabilities"
+        ],
+        "bank_lines": [
+          "net_interest_income",
+          "provision_for_credit_losses"
         ]
       },
       "WM": {
@@ -2081,7 +2258,8 @@
           "rnd",
           "interest_expense",
           "buybacks"
-        ]
+        ],
+        "bank_lines": []
       },
       "WMB": {
         "fiscal_year": 2025,
@@ -2097,7 +2275,8 @@
           "gross_profit",
           "rnd",
           "sga"
-        ]
+        ],
+        "bank_lines": []
       },
       "WMT": {
         "fiscal_year": 2026,
@@ -2111,11 +2290,51 @@
         "missing": [
           "gross_profit",
           "rnd"
-        ]
+        ],
+        "bank_lines": []
       }
     }
   },
   "derivation_check": {
+    "provision_for_credit_losses": {
+      "company_years": 17,
+      "companies": 4,
+      "within_1pct": 7,
+      "within_half_million": 2,
+      "share_within_1pct": 0.4117647058823529,
+      "largest_gaps": [
+        {
+          "ticker": "C",
+          "fiscal_year": 2021,
+          "reported": -3103000000.0,
+          "derived": -3891000000.0
+        },
+        {
+          "ticker": "BAC",
+          "fiscal_year": 2021,
+          "reported": -4173000000.0,
+          "derived": -4594000000.0
+        },
+        {
+          "ticker": "BAC",
+          "fiscal_year": 2020,
+          "reported": 10565000000.0,
+          "derived": 11320000000.0
+        },
+        {
+          "ticker": "C",
+          "fiscal_year": 2022,
+          "reported": 4745000000.0,
+          "derived": 5036000000.0
+        },
+        {
+          "ticker": "C",
+          "fiscal_year": 2023,
+          "reported": 7786000000.0,
+          "derived": 7361000000.0
+        }
+      ]
+    },
     "sga": {
       "company_years": 4,
       "companies": 1,
@@ -2212,9 +2431,7 @@
       "operating_margin": 25,
       "short_term_debt": 18,
       "shares_outstanding": 15,
-      "long_term_debt": 14,
-      "revenue": 3,
-      "revenue_growth": 3
+      "long_term_debt": 14
     },
     "grid_centre_equals_base": 50,
     "priced": {
@@ -2252,8 +2469,8 @@
       }
     },
     "slider_recompute": {
-      "p50_ms": 1.52,
-      "p95_ms": 1.84,
+      "p50_ms": 1.51,
+      "p95_ms": 1.81,
       "n": 200
     }
   },
@@ -2951,8 +3168,8 @@
       "documents": 10,
       "passages": 3708,
       "vocabulary": 109785,
-      "load_s": 0.009,
-      "index_build_s": 0.318,
+      "load_s": 0.008,
+      "index_build_s": 0.292,
       "retrieval": {
         "queries": 22,
         "k": 5,
@@ -3018,8 +3235,8 @@
       "latency": {
         "searches": 440,
         "median_ms": 0.93,
-        "p95_ms": 1.09,
-        "max_ms": 1.34
+        "p95_ms": 1.12,
+        "max_ms": 1.35
       }
     },
     "universe": {
@@ -3098,11 +3315,11 @@
       "p-msft-copilot"
     ],
     "latency_ms": {
-      "median": 1.32,
-      "p95": 3.42,
-      "max": 7.45
+      "median": 1.25,
+      "p95": 3.25,
+      "max": 7.58
     },
-    "setup_s": 0.341
+    "setup_s": 0.309
   },
   "peers": {
     "companies": 100,
@@ -3110,27 +3327,26 @@
     "min_shared": 8,
     "k": 5,
     "ratios_reported": {
-      "min": 2,
+      "min": 6,
       "median": 13.0,
       "max": 15
     },
-    "companies_with_k_peers": 93,
+    "companies_with_k_peers": 94,
     "companies_with_no_peers": [
       "BAC",
-      "GS",
       "IBKR",
       "JPM",
       "MS",
       "WELL",
       "WFC"
     ],
-    "peer_slots": 465,
-    "same_sic2": 80,
-    "same_sic2_share": 0.172,
-    "same_sic4": 36,
+    "peer_slots": 470,
+    "same_sic2": 79,
+    "same_sic2_share": 0.1681,
+    "same_sic4": 35,
     "random_baseline_share": 0.0608,
-    "ceiling_share": 0.6129,
-    "lift_over_random": 2.83,
+    "ceiling_share": 0.6277,
+    "lift_over_random": 2.77,
     "label_shuffle": {
       "permutations": 1000,
       "seed": 11,
@@ -3162,9 +3378,9 @@
       "E": {
         "name": "Transportation, communications and utilities",
         "companies": 15,
-        "hits": 28,
+        "hits": 27,
         "slots": 75,
-        "share": 0.3733
+        "share": 0.36
       },
       "F": {
         "name": "Wholesale trade",
@@ -3184,8 +3400,8 @@
         "name": "Finance, insurance and real estate",
         "companies": 24,
         "hits": 8,
-        "slots": 85,
-        "share": 0.0941
+        "slots": 90,
+        "share": 0.0889
       },
       "I": {
         "name": "Services",
@@ -3195,21 +3411,21 @@
         "share": 0.2727
       }
     },
-    "median_top1_similarity": 0.8636,
+    "median_top1_similarity": 0.8614,
     "min_shared_sweep": {
       "4": {
-        "companies_with_peers": 97,
-        "same_sic2_share": 0.1753,
-        "random_baseline_share": 0.058
+        "companies_with_peers": 100,
+        "same_sic2_share": 0.184,
+        "random_baseline_share": 0.0582
       },
       "6": {
-        "companies_with_peers": 97,
-        "same_sic2_share": 0.1753,
-        "random_baseline_share": 0.058
+        "companies_with_peers": 100,
+        "same_sic2_share": 0.184,
+        "random_baseline_share": 0.0582
       },
       "8": {
-        "companies_with_peers": 93,
-        "same_sic2_share": 0.172,
+        "companies_with_peers": 94,
+        "same_sic2_share": 0.1681,
         "random_baseline_share": 0.0608
       },
       "10": {
@@ -3219,7 +3435,7 @@
       },
       "12": {
         "companies_with_peers": 70,
-        "same_sic2_share": 0.1857,
+        "same_sic2_share": 0.1914,
         "random_baseline_share": 0.083
       }
     },
@@ -3231,21 +3447,21 @@
       },
       "edges": {
         "in_industry": 100,
-        "peer": 310,
+        "peer": 312,
         "in_group": 59
       }
     },
-    "fit_ms": 26.0,
-    "graph_build_ms": 3.8
+    "fit_ms": 23.5,
+    "graph_build_ms": 3.6
   },
   "freshness": {
-    "as_of": "2026-12-22",
+    "as_of": "2026-12-23",
     "tables": [
       {
         "table": "raw.companies",
         "rows": 100,
         "retrieved_at": "2026-12-22T11:19:27Z",
-        "age_days": 0,
+        "age_days": 1,
         "max_age_days": 8,
         "stale": false
       },
@@ -3253,7 +3469,7 @@
         "table": "raw.filing_passages",
         "rows": 3708,
         "retrieved_at": "2026-12-22T18:23:44Z",
-        "age_days": 0,
+        "age_days": 1,
         "max_age_days": 8,
         "stale": false
       },
@@ -3261,7 +3477,7 @@
         "table": "raw.prices",
         "rows": 10776,
         "retrieved_at": "2026-12-22T10:12:20Z",
-        "age_days": 0,
+        "age_days": 1,
         "max_age_days": 4,
         "stale": false
       },
@@ -3269,15 +3485,15 @@
         "table": "raw.treasury_yields",
         "rows": 25419,
         "retrieved_at": "2026-12-22T16:10:15Z",
-        "age_days": 0,
+        "age_days": 1,
         "max_age_days": 4,
         "stale": false
       },
       {
         "table": "raw.xbrl_facts",
-        "rows": 58094,
+        "rows": 59029,
         "retrieved_at": "2026-12-22T11:19:27Z",
-        "age_days": 0,
+        "age_days": 1,
         "max_age_days": 8,
         "stale": false
       }
@@ -3304,18 +3520,18 @@
   },
   "speed": {
     "warehouse_build": {
-      "p50_ms": 1087.29,
-      "p95_ms": 1110.99,
+      "p50_ms": 1114.87,
+      "p95_ms": 1136.75,
       "n": 5
     },
     "company_view_queries": {
-      "p50_ms": 6.95,
-      "p95_ms": 8.29,
+      "p50_ms": 7.32,
+      "p95_ms": 8.83,
       "n": 100
     },
     "screener_refresh": {
-      "p50_ms": 3.63,
-      "p95_ms": 4.13,
+      "p50_ms": 3.6,
+      "p95_ms": 4.0,
       "n": 200,
       "universe": 100,
       "result_sizes": {

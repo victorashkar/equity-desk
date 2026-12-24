@@ -154,7 +154,7 @@ CONCEPTS: tuple[Concept, ...] = (
     # Income statement
     # RevenuesNetOfInterestExpense comes before the customer-contract tags:
     # American Express and Interactive Brokers tag both, and there the
-    # customer-contract figure is only the fee part of revenue.
+    # customer-contract figure is only part of their fee income.
     Concept("revenue", "Revenue", "income", "duration", "USD",
             ("Revenues", "RevenuesNetOfInterestExpense",
              "RevenueFromContractWithCustomerExcludingAssessedTax",
