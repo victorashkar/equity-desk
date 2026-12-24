@@ -265,3 +265,19 @@ def test_measure_on_the_real_universe(wh):
     assert m["graph"]["edges"]["in_industry"] == 100
     # the shuffle uses a fixed seed, so it is repeatable
     assert pr.measure(wh, permutations=50)["label_shuffle"] == m["label_shuffle"]
+
+
+def test_bank_ratios_give_the_banks_peers(wh):
+    # On the 15 ratios the model had before the two bank ratios, a finance
+    # filer reported a median of 9 and six had too few to be compared; with
+    # provision to average loans and net interest income to average assets
+    # four of them (the big banks) get five peers, mostly other finance filers.
+    rows = pr.company_rows(wh)
+    before = pr.finance_coverage(rows, features=[f for f in pr.FEATURES
+                                                 if f.key not in pr.BANK_FEATURES])
+    after = pr.finance_coverage(rows)
+    assert (before["ratios"], after["ratios"]) == (15, 17)
+    assert before["with_no_peers"] == ["BAC", "IBKR", "JPM", "MS", "WELL", "WFC"]
+    assert after["with_no_peers"] == ["IBKR", "WELL"]
+    assert (before["median_ratios_reported"], after["median_ratios_reported"]) == (9, 10)
+    assert after["finance_peers"] / after["peer_slots"] > before["finance_peers"] / before["peer_slots"]
