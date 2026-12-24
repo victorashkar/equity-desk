@@ -20,7 +20,7 @@ version heading when that version is released.
 - The validate step now stops the run with a list of errors, instead of a raw pandas or file error that hides the other problems, when a price file is empty or garbled, a price cell is text such as `175.6x`, or a Treasury file in the manifest is missing; an infinite close is now rejected like a close at or below zero. ([#62])
 - Split app.py (1,256 lines) into a views package with one module per tab plus shared builders, and `create_app` into a layout and one callback group per tab; app.py is now 327 lines and the tabs behave as before. ([#63])
 - Add docs/WORKED_EXAMPLE.md, linked from the README: Coca-Cola's fiscal 2025 10-K worked by hand from the filed figures to 12 ratios, the market multiples (EV/EBIT 31.6x), the default DCF assumptions, five years of free cash flow, a value of $21.34 a share and the sensitivity grid. A test checks each input against the SEC file, redoes each step without the project's code and checks every printed figure against the app. ([#64])
-- Give the page and the charts one design system: every colour of the dark and light themes, a type scale, spacing, radii and transition times are written once in `assets/tokens.css`, and the price chart, sparklines, DCF surface and empty charts now use the page's colours instead of Plotly's own dark and light templates. Every tab works on a 375 px phone (stacked columns, tables that scroll sideways with the first column held, a scrolling tab bar), theme and tab changes, card hover and the explain panel have short transitions that are off when the device asks for reduced motion, and the README shows the Company and Screener tabs on a phone in both themes.
+- Give the page and the charts one design system: every colour of the dark and light themes, a type scale, spacing, radii and transition times are written once in `assets/tokens.css`, and the price chart, sparklines, DCF surface and empty charts now use the page's colours instead of Plotly's own dark and light templates. Every tab works on a 375 px phone (stacked columns, tables that scroll sideways with the first column held, a scrolling tab bar), theme and tab changes, card hover and the explain panel have short transitions that are off when the device asks for reduced motion, and the README shows the Company and Screener tabs on a phone in both themes. ([#71])
 
 ## [1.0.0] - 2026-12-23
 
@@ -101,3 +101,4 @@ The foundation, built before the pull requests above, on five hand-checked compa
 [#62]: https://github.com/victorashkar/equity-desk/pull/62
 [#63]: https://github.com/victorashkar/equity-desk/pull/63
 [#64]: https://github.com/victorashkar/equity-desk/pull/64
+[#71]: https://github.com/victorashkar/equity-desk/pull/71
