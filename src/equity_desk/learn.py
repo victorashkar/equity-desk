@@ -478,14 +478,17 @@ def lesson_dcf(con, ticker: str) -> Lesson:
         "with each future dollar worth less today. Here the next five years of free cash flow "
         "come from revenue growth, operating margin, tax and reinvestment; after year five the "
         "cash flow grows at a constant terminal growth rate forever.",
-        "The discount rate is the 10-year Treasury yield plus an equity risk premium. A dollar in "
-        "year t is worth 1 / (1 + rate)^t today. The enterprise value is the sum of those present "
-        "values; subtracting debt and adding cash gives the value of the shares.",
+        "Free cash flow belongs to lenders and shareholders together, so it is discounted at the "
+        "weighted average cost of capital (WACC): the return shareholders ask for (10-year "
+        "Treasury yield + beta x equity risk premium) and the after-tax interest rate lenders "
+        "charge, weighted by how much each provides. A dollar in year t is worth "
+        "1 / (1 + WACC)^t today. The enterprise value is the sum of those present values; "
+        "subtracting debt and adding cash gives the value of the shares.",
     ]
     glossary = [(s.label, s.explain, "DCF assumption (valuation.py)") for s in val.SPECS]
     lesson = Lesson("dcf", "The DCF, one step at a time", intro, glossary, None, takeaways=[
         "The terminal value is usually most of the answer, which is why the sensitivity grid "
-        "and 3D view in the Company tab vary the discount rate and terminal growth.",
+        "and 3D view in the Company tab vary the WACC and terminal growth.",
         "A DCF is only as good as its assumptions; the defaults are the company's own recent "
         "history, not a forecast."])
     inputs = val.company_inputs(con, ticker)
@@ -496,25 +499,40 @@ def lesson_dcf(con, ticker: str) -> Lesson:
         lesson.missing = ("No default DCF for this company: missing " + ", ".join(why) +
                           ". Set the assumptions in the Company tab to run it.")
         return lesson
-    if a.discount_rate <= a.terminal_growth:
-        lesson.missing = "The discount rate is not above terminal growth on the defaults."
+    if a.wacc <= a.terminal_growth:
+        lesson.missing = "The WACC is not above terminal growth on the defaults."
         return lesson
     b = inputs.base
     y = inputs.fiscal_year
     f = facts(con, ticker, [y])
     ex = Example(ticker, _company(con, ticker), f"defaults from {_period(con, ticker, y)}")
-    r, g, g_t = a.discount_rate, a.revenue_growth, a.terminal_growth
-    ex.steps.append(Step("Discount rate", "10-year Treasury yield + equity risk premium",
-                         f"{show(a.risk_free, 'pct2')} + {show(a.equity_risk_premium, 'pct2')} = "
-                         f"{show(r, 'pct2')}", r, "pct",
-                         [f"10-year Treasury par yield on {inputs.risk_free_date}"]))
-    revenue, pv_sum, fcf5, df5 = b.revenue, 0.0, 0.0, 0.0
+    g, g_t = a.revenue_growth, a.terminal_growth
+    w = a.working_capital_rate
+    # Worked here from the inputs and checked against valuation.Assumptions.wacc below.
+    ke = a.risk_free + a.beta * a.equity_risk_premium
+    kd = a.cost_of_debt * (1 - a.tax_rate)
+    r = (1 - a.debt_weight) * ke + a.debt_weight * kd
+    ex.steps.append(Step("Cost of equity", "10-year Treasury yield + beta x equity risk premium",
+                         f"{show(a.risk_free, 'pct2')} + {a.beta:.2f} x "
+                         f"{show(a.equity_risk_premium, 'pct2')} = {show(ke, 'pct2')}", ke, "pct",
+                         [f"10-year Treasury par yield on {inputs.risk_free_date}",
+                          f"beta: {inputs.defaults['beta'].how}"]))
+    ex.steps.append(Step("Cost of debt after tax", "pre-tax cost of debt x (1 - tax rate)",
+                         f"{show(a.cost_of_debt, 'pct2')} x (1 - {show(a.tax_rate, 'pct2')}) = "
+                         f"{show(kd, 'pct2')}", kd, "pct",
+                         [f"cost of debt: {inputs.defaults['cost_of_debt'].how}"]))
+    ex.steps.append(Step("Discount rate (WACC)",
+                         "(1 - debt weight) x cost of equity + debt weight x cost of debt after tax",
+                         f"{show(1 - a.debt_weight, 'pct2')} x {show(ke, 'pct2')} + "
+                         f"{show(a.debt_weight, 'pct2')} x {show(kd, 'pct2')} = {show(r, 'pct2')}",
+                         r, "pct", [f"debt weight: {inputs.defaults['debt_weight'].how}"]))
+    revenue, pv_sum, fcf5, df5, nopat5 = b.revenue, 0.0, 0.0, 0.0, 0.0
     rev_cite = [f[("revenue", y)].cite] if ("revenue", y) in f else []
     for t in range(1, val.YEARS + 1):
         prev = revenue
         revenue = prev * (1 + g)
         nopat = revenue * a.operating_margin * (1 - a.tax_rate)
-        fcf = nopat * (1 - a.reinvestment_rate)
+        fcf = nopat * (1 - a.reinvestment_rate) - w * (revenue - prev)
         df = 1 / (1 + r) ** t
         pv_sum += fcf * df
         if t in (1, val.YEARS):
@@ -522,22 +540,32 @@ def lesson_dcf(con, ticker: str) -> Lesson:
                                  f"{show(prev, 'usd')} x (1 + {show(g, 'pct2')}) = {show(revenue, 'usd')}",
                                  revenue, "usd", rev_cite if t == 1 else []))
             ex.steps.append(Step(f"Year {t} free cash flow",
-                                 "revenue x margin x (1 - tax) x (1 - reinvestment)",
+                                 "revenue x margin x (1 - tax) x (1 - reinvestment) - "
+                                 "working capital share x revenue increase",
                                  f"{show(revenue, 'usd')} x {show(a.operating_margin, 'pct2')} x "
                                  f"(1 - {show(a.tax_rate, 'pct2')}) x (1 - {show(a.reinvestment_rate, 'pct2')})"
+                                 f" - {show(w, 'pct2')} x ({show(revenue, 'usd')} - {show(prev, 'usd')})"
                                  f" = {show(fcf, 'usd')}", fcf, "usd"))
-            ex.steps.append(Step(f"Year {t} present value", f"FCF / (1 + rate)^{t}",
+            ex.steps.append(Step(f"Year {t} present value", f"FCF / (1 + WACC)^{t}",
                                  f"{show(fcf, 'usd')} / (1 + {show(r, 'pct2')})^{t} = "
                                  f"{show(fcf * df, 'usd')}", fcf * df, "usd"))
-        fcf5, df5 = fcf, df
+        fcf5, df5, nopat5 = fcf, df, nopat
     ex.steps.append(Step("Present value of years 1-5", "sum of the five present values",
                          f"= {show(pv_sum, 'usd')}", pv_sum, "usd"))
-    tv = fcf5 * (1 + g_t) / (r - g_t)
-    ex.steps.append(Step("Terminal value (end of year 5)", "FCF year 5 x (1 + g) / (rate - g)",
-                         f"{show(fcf5, 'usd')} x (1 + {show(g_t, 'pct2')}) / ({show(r, 'pct2')} - "
+    fcf6 = nopat5 * (1 + g_t) * (1 - a.reinvestment_rate) - w * revenue * g_t
+    ex.steps.append(Step("Year 6 free cash flow",
+                         "NOPAT year 5 x (1 + g) x (1 - reinvestment) - working capital share x "
+                         "revenue year 5 x g",
+                         f"{show(nopat5, 'usd')} x (1 + {show(g_t, 'pct2')}) x (1 - "
+                         f"{show(a.reinvestment_rate, 'pct2')}) - {show(w, 'pct2')} x "
+                         f"{show(revenue, 'usd')} x {show(g_t, 'pct2')} = {show(fcf6, 'usd')}",
+                         fcf6, "usd"))
+    tv = fcf6 / (r - g_t)
+    ex.steps.append(Step("Terminal value (end of year 5)", "FCF year 6 / (WACC - g)",
+                         f"{show(fcf6, 'usd')} / ({show(r, 'pct2')} - "
                          f"{show(g_t, 'pct2')}) = {show(tv, 'usd')}", tv, "usd"))
     pv_tv = tv * df5
-    ex.steps.append(Step("Present value of the terminal value", "terminal value / (1 + rate)^5",
+    ex.steps.append(Step("Present value of the terminal value", "terminal value / (1 + WACC)^5",
                          f"{show(tv, 'usd')} / (1 + {show(r, 'pct2')})^5 = {show(pv_tv, 'usd')}",
                          pv_tv, "usd"))
     ev = pv_sum + pv_tv
@@ -554,6 +582,7 @@ def lesson_dcf(con, ticker: str) -> Lesson:
                          f"{show(per_share, 'price')}", per_share, "price",
                          [f"cover-page shares outstanding as of {inputs.shares_as_of}"]))
     result = val.dcf(b, a)
+    ex.checks.append(Check("WACC from valuation.Assumptions", r, a.wacc))
     ex.checks.append(Check("Enterprise value from valuation.dcf", ev, result.enterprise_value))
     ex.checks.append(Check("Value per share from valuation.dcf", per_share, result.per_share))
     ex.checks.append(Check("Centre of the sensitivity grid", per_share, val.sensitivity(b, a).centre))

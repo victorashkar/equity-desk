@@ -12,8 +12,13 @@ For every company with stored daily prices and every fiscal year:
    filing date, and the share count is the latest cover-page count filed on
    or before it (the one on the 10-K itself).
 3. The DCF runs with every default assumption from valuation.py, exactly as
-   the Company view would have shown it on the filing date. A case whose
-   defaults or base figures are incomplete is skipped, with the reason.
+   the Company view would have shown it on the filing date: the beta comes
+   from the monthly closes of the stock and SPY stored up to the filing date
+   (1 when fewer than 60 monthly returns are stored by then, which is every
+   case here, as the closes start in December 2021), and the debt weight
+   uses the close on the filing date (book equity when no close within a week
+   before it is stored). A case whose defaults or base figures are incomplete
+   is skipped, with the reason.
 4. The later price is the last stored close on or before the date two years
    after filing. A case is kept only if such a close exists within a week of
    that date. Stored closes are adjusted for every later split, so the share
@@ -24,19 +29,23 @@ For each case the backtest reports:
   gap = DCF value per share / later price - 1      (negative: DCF below price)
 
 and the market-implied terminal growth: the terminal growth rate that, at the
-same discount rate and the same five forecast years, makes the DCF equal to
-the later price. Because only the terminal value depends on terminal growth,
-it has a closed form. The equity value the price implies is
-price x shares, so the terminal value the price needs is
+same WACC and the same five forecast years, makes the DCF equal to the later
+price. Because only the terminal value depends on terminal growth, it has a
+closed form. The equity value the price implies is price x shares, so the
+terminal value the price needs is
 
   TV* = (price x shares + debt - cash - PV of years 1-5) x (1 + r)^5
 
-and TV* = FCF_5 x (1 + g) / (r - g) solves to
+With C = NOPAT_5 x (1 - reinvestment rate) and W = working capital share x
+revenue_5, year 6 cash flow is C x (1 + g) - W x g, and TV* = that / (r - g)
+solves to
 
-  g* = (TV* x r - FCF_5) / (TV* + FCF_5)
+  g* = (TV* x r - C) / (TV* + C - W)
 
-When TV* <= 0 (the price is below the five forecast years plus net cash) or
-FCF_5 <= 0, no terminal growth gives the price and g* is None. The case is
+which is (TV* x r - FCF_5) / (TV* + FCF_5) when W = 0. When TV* <= 0 (the
+price is below the five forecast years plus net cash), C <= 0, or the
+solution is not below r or gives a year-6 cash flow at or below zero, no
+terminal growth gives the price and g* is None. The case is
 "inside the grid" when g* lies within the terminal growth columns of the
 sensitivity grid (base terminal growth -1 to +1 point), i.e. when moving
 terminal growth inside the grid alone could reach the later price.
@@ -48,7 +57,7 @@ from __future__ import annotations
 
 import json
 import statistics
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, timedelta
 from pathlib import Path
 
@@ -149,12 +158,15 @@ def implied_terminal_growth(result: val.DCFResult, base: val.Base, price: float)
     """Terminal growth at the same discount rate that makes the value per share
     equal `price` (closed form, see the module docstring); None if none does."""
     r = result.discount_rate
-    fcf5 = result.years[-1].fcf
+    c, w = result.terminal_cash, result.terminal_wc
     tv_needed = (price * base.shares + base.total_debt - base.cash - result.pv_fcf) \
         / result.years[-1].discount_factor
-    if fcf5 <= 0 or tv_needed <= 0:
+    if c <= 0 or tv_needed <= 0 or tv_needed + c - w <= 0:
         return None
-    return (tv_needed * r - fcf5) / (tv_needed + fcf5)
+    g = (tv_needed * r - c) / (tv_needed + c - w)
+    if g >= r or c * (1 + g) - w * g <= 0:
+        return None
+    return g
 
 
 @dataclass
@@ -165,9 +177,15 @@ class Case:
     accession: str
     risk_free: float
     risk_free_date: str
+    wacc: float
+    beta_how: str
+    debt_weight_how: str
     shares: float              # split-adjusted to the stored price basis
     split_factor: float
     dcf_per_share: float
+    weights: str               # "market" (close on the filing date) or "book" (no close stored)
+    previous_per_share: float  # the DCF before the WACC: beta 1, no debt weight, no working capital
+    previous_gap: float
     later_date: str
     later_price: float
     gap: float
@@ -194,9 +212,11 @@ def _price_on_or_before(closes: list[tuple[str, float]], d: date) -> tuple[float
 
 
 def run_company(company_facts: dict, ticker: str, closes: list[tuple[str, float]],
-                yields: list[tuple[str, float]], splits: list[dict]) -> tuple[list[Case], list[dict]]:
+                yields: list[tuple[str, float]], splits: list[dict],
+                market_closes: list[tuple[str, float]] | None = None) -> tuple[list[Case], list[dict]]:
     """Every backtest case for one company, and the skipped fiscal years with reasons.
-    closes and yields are (ISO date, value) pairs in date order."""
+    closes, yields and market_closes (SPY, for the beta) are (ISO date, value)
+    pairs in date order."""
     cases, skipped = [], []
     today = {r["fiscal_year"]: r for r in wide_rows(company_facts, ticker)}
     for fy, (filed, accn) in filing_dates(company_facts).items():
@@ -209,13 +229,21 @@ def run_company(company_facts: dict, ticker: str, closes: list[tuple[str, float]
         why = []
         if not rows or rows[-1]["fiscal_year"] != fy:
             why.append(f"FY{fy} not in the facts filed by {filed}")
-        defaults = val.defaults_from_filings(rows)
+        sh = shares_on(company_facts, filed)
+        rf = _yield_on(yields, filed)
+        # The close on the filing date, on the stored (split-adjusted) basis, for the debt weight.
+        then = _price_on_or_before(closes, date.fromisoformat(filed))
+        factor = split_factor(splits, sh[1]) if sh else 1.0
+        beta = val.estimate_beta([c for c in closes if c[0] <= filed],
+                                 [c for c in (market_closes or []) if c[0] <= filed])
+        market = val.Market(ticker=ticker, risk_free=rf[0] if rf else None,
+                            price=then[0] if then else None, price_date=then[1] if then else None,
+                            shares=sh[0] * factor if sh else None, beta=beta)
+        defaults = val.defaults_from_filings(rows, market) if rows else {}
         why += [f"{k}: {d.how}" for k, d in defaults.items() if d.value is None]
         last = rows[-1] if rows else {}
         needed = ("revenue", "long_term_debt", "short_term_debt", "cash")
         why += [f"{k} not available for FY{fy}" for k in needed if last.get(k) is None]
-        sh = shares_on(company_facts, filed)
-        rf = _yield_on(yields, filed)
         if sh is None:
             why.append(f"no cover-page share count filed by {filed}")
         if rf is None:
@@ -223,11 +251,12 @@ def run_company(company_facts: dict, ticker: str, closes: list[tuple[str, float]
         if why:
             skipped.append({"ticker": ticker, "fiscal_year": fy, "filed": filed, "reasons": why})
             continue
-        factor = split_factor(splits, sh[1])
         base = val.Base(last["revenue"], last["long_term_debt"] + last["short_term_debt"],
                         last["cash"], sh[0] * factor)
         a = val.Assumptions(risk_free=rf[0], **{s.key: defaults[s.key].value for s in val.SPECS})
         res = val.dcf(base, a)
+        # The method before the WACC, on the same inputs, for comparison.
+        prev = val.dcf(base, replace(a, beta=1.0, debt_weight=0.0, working_capital_rate=0.0))
         grid = val.sensitivity(base, a)
         cells = [v for row in grid.values for v in row if v is not None]
         g_star = implied_terminal_growth(res, base, later[0])
@@ -236,8 +265,11 @@ def run_company(company_facts: dict, ticker: str, closes: list[tuple[str, float]
                     for k in DCF_LINES if r.get(k) != today.get(r["fiscal_year"], {}).get(k)]
         cases.append(Case(
             ticker=ticker, fiscal_year=fy, filed=filed, accession=accn,
-            risk_free=rf[0], risk_free_date=rf[1], shares=base.shares, split_factor=factor,
-            dcf_per_share=res.per_share, later_date=later[1], later_price=later[0],
+            risk_free=rf[0], risk_free_date=rf[1], wacc=a.wacc, beta_how=defaults["beta"].how,
+            debt_weight_how=defaults["debt_weight"].how, shares=base.shares, split_factor=factor,
+            dcf_per_share=res.per_share, weights="market" if then else "book",
+            previous_per_share=prev.per_share, previous_gap=prev.per_share / later[0] - 1,
+            later_date=later[1], later_price=later[0],
             gap=res.per_share / later[0] - 1, implied_terminal_growth=g_star,
             grid_growth_low=lo, grid_growth_high=hi,
             inside_grid=g_star is not None and lo - 1e-12 <= g_star <= hi + 1e-12,
@@ -255,9 +287,28 @@ def _by_filing_year(cases: list[Case]) -> dict[str, dict]:
         cs = [c for c in cases if c.filed[:4] == y]
         out[y] = {"cases": len(cs),
                   "median_abs_gap": statistics.median(abs(c.gap) for c in cs),
+                  "median_abs_gap_previous": statistics.median(abs(c.previous_gap) for c in cs),
                   "inside_grid": sum(c.inside_grid for c in cs),
                   "risk_free_low": min(c.risk_free for c in cs),
-                  "risk_free_high": max(c.risk_free for c in cs)}
+                  "risk_free_high": max(c.risk_free for c in cs),
+                  "wacc_low": min(c.wacc for c in cs),
+                  "wacc_high": max(c.wacc for c in cs)}
+    return out
+
+
+def _by_weights(cases: list[Case]) -> dict[str, dict]:
+    """Cases grouped by whether the debt weight used the close on the filing
+    date (market) or book equity (no close stored that early)."""
+    out = {}
+    for w in ("market", "book"):
+        cs = [c for c in cases if c.weights == w]
+        if cs:
+            out[w] = {"cases": len(cs),
+                      "median_abs_gap": statistics.median(abs(c.gap) for c in cs),
+                      "median_abs_gap_previous": statistics.median(abs(c.previous_gap) for c in cs),
+                      "debt_weight_low": min(c.assumptions["debt_weight"] for c in cs),
+                      "debt_weight_high": max(c.assumptions["debt_weight"] for c in cs),
+                      "wacc_low": min(c.wacc for c in cs), "wacc_high": max(c.wacc for c in cs)}
     return out
 
 
@@ -272,6 +323,8 @@ def summarise(cases: list[Case], skipped: list[dict]) -> dict:
         "skipped": len(skipped),
         "median_abs_gap": statistics.median(abs_gaps) if n else None,
         "median_gap": statistics.median(c.gap for c in cases) if n else None,
+        "median_abs_gap_previous": statistics.median(abs(c.previous_gap) for c in cases) if n else None,
+        "previous_below_later_price": sum(c.previous_gap < 0 for c in cases),
         "dcf_below_later_price": sum(c.gap < 0 for c in cases),
         "inside_grid": sum(c.inside_grid for c in cases),
         "share_inside_grid": sum(c.inside_grid for c in cases) / n if n else None,
@@ -280,6 +333,7 @@ def summarise(cases: list[Case], skipped: list[dict]) -> dict:
         "median_implied_terminal_growth": statistics.median(implied) if implied else None,
         "cases_with_restated_inputs": sum(bool(c.restated) for c in cases),
         "by_filing_year": _by_filing_year(cases),
+        "by_weights": _by_weights(cases),
         "case_list": [c.__dict__ for c in cases],
         "skipped_list": skipped,
     }
@@ -292,12 +346,12 @@ def run(con, extract_dir: Path = config.EXTRACT_DIR) -> dict:
         "SELECT date, yield_pct FROM raw.treasury_yields WHERE tenor = '10 Yr' ORDER BY date").fetchall()]
     tickers = [t for (t,) in con.execute(
         "SELECT DISTINCT symbol FROM raw.prices WHERE asset_class = 'stock' ORDER BY 1").fetchall()]
+    market = val.stored_closes(con, val.MARKET_SYMBOL)
     cases, skipped = [], []
     for t in tickers:
-        closes = [(str(d), c) for d, c in con.execute(
-            "SELECT date, close FROM raw.prices WHERE symbol = ? ORDER BY date", [t]).fetchall()]
+        closes = val.stored_closes(con, t)
         facts = json.loads((extract_dir / "sec" / f"companyfacts_{t}.json").read_text())
-        c, s = run_company(facts, t, closes, yields, load_splits(t, extract_dir))
+        c, s = run_company(facts, t, closes, yields, load_splits(t, extract_dir), market)
         cases += c
         skipped += s
     return summarise(cases, skipped)
@@ -311,6 +365,9 @@ def report(b: dict) -> str:
         lines += [
             f"  median absolute gap {b['median_abs_gap']:.1%} (median gap {b['median_gap']:+.1%}); "
             f"DCF below the later price in {b['dcf_below_later_price']} of {b['cases']}",
+            f"  before the WACC (beta 1, no debt weight, no working capital) on the same cases: median "
+            f"absolute gap {b['median_abs_gap_previous']:.1%}, below the later price in "
+            f"{b['previous_below_later_price']} of {b['cases']}",
             f"  market-implied terminal growth inside the grid: {b['inside_grid']} of {b['cases']} "
             f"({b['share_inside_grid']:.0%}); no terminal growth reaches the price in "
             f"{b['no_implied_growth']}; later price within the grid's values in "
@@ -318,13 +375,20 @@ def report(b: dict) -> str:
             f"  cases using a first-reported figure that a later 10-K changed: "
             f"{b['cases_with_restated_inputs']} of {b['cases']}",
         ]
+        for w, v in b["by_weights"].items():
+            lines.append(f"  {w} weights: {v['cases']} cases, debt weight {v['debt_weight_low']:.1%} to "
+                         f"{v['debt_weight_high']:.1%}, WACC {v['wacc_low']:.2%} to {v['wacc_high']:.2%}, "
+                         f"median absolute gap {v['median_abs_gap']:.1%} (before the WACC "
+                         f"{v['median_abs_gap_previous']:.1%})")
         for y, v in b["by_filing_year"].items():
             lines.append(f"  filed in {y}: {v['cases']} cases, 10-year yield {v['risk_free_low']:.2%} to "
-                         f"{v['risk_free_high']:.2%}, median absolute gap {v['median_abs_gap']:.1%}, "
+                         f"{v['risk_free_high']:.2%}, WACC {v['wacc_low']:.2%} to {v['wacc_high']:.2%}, "
+                         f"median absolute gap {v['median_abs_gap']:.1%} (before the WACC "
+                         f"{v['median_abs_gap_previous']:.1%}), "
                          f"inside the grid {v['inside_grid']}")
     for c in b["case_list"]:
         g = c["implied_terminal_growth"]
-        lines.append(f"  {c['ticker']} FY{c['fiscal_year']} filed {c['filed']}: DCF "
+        lines.append(f"  {c['ticker']} FY{c['fiscal_year']} filed {c['filed']}: WACC {c['wacc']:.2%}, DCF "
                      f"${c['dcf_per_share']:,.2f} vs ${c['later_price']:,.2f} on {c['later_date']} "
                      f"({c['gap']:+.1%}), implied terminal growth "
                      f"{'none' if g is None else f'{g:.2%}'}")

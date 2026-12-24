@@ -21,11 +21,12 @@ def dcf_sliders() -> html.Div:
     the line under each slider says how the company's default was derived."""
     rows = []
     for s in val.SPECS:
-        lo, hi = round(s.low * 100, 2), round(s.high * 100, 2)
+        lo, hi = round(s.low * s.scale, 2), round(s.high * s.scale, 2)
+        unit = "%" if s.unit == "%" else ""
         rows.append(html.Div([
             html.Span(s.label, title=s.explain, className="explain small fw-semibold"),
-            dcc.Slider(id={"type": "dcf", "key": s.key}, min=lo, max=hi, step=round(s.step * 100, 3),
-                       value=None, updatemode="drag", marks={lo: f"{lo:g}%", hi: f"{hi:g}%"},
+            dcc.Slider(id={"type": "dcf", "key": s.key}, min=lo, max=hi, step=round(s.step * s.scale, 3),
+                       value=None, updatemode="drag", marks={lo: f"{lo:g}{unit}", hi: f"{hi:g}{unit}"},
                        tooltip={"placement": "bottom", "always_visible": True}),
             html.Div(id={"type": "dcf-how", "key": s.key}, className="small text-muted mb-2"),
         ]))
@@ -33,18 +34,20 @@ def dcf_sliders() -> html.Div:
 
 
 def slider_state(inputs: val.Inputs) -> tuple[list, list]:
-    """Slider values (percent, None where no default exists) and the
-    'Default: ...' line under each, in the order of val.SPECS."""
+    """Slider values (percent, or a plain number for beta; None where no
+    default exists) and the 'Default: ...' line under each, in the order of
+    val.SPECS."""
     values, hows = [], []
     for s in val.SPECS:
         d = inputs.defaults[s.key]
-        values.append(None if d.value is None else round(d.value * 100, 4))
-        hows.append(f"Default {pct(d.value)}: {d.how}" if d.value is not None else d.how)
+        values.append(None if d.value is None else round(d.value * s.scale, 4))
+        shown = pct(d.value) if s.unit == "%" else (None if d.value is None else f"{d.value:.2f}")
+        hows.append(f"Default {shown}: {d.how}" if d.value is not None else d.how)
     return values, hows
 
 
 def _grid_table(grid: val.Grid) -> dbc.Table:
-    header = html.Thead(html.Tr([html.Th("Discount rate (rows), terminal growth (columns)")] +
+    header = html.Thead(html.Tr([html.Th("WACC (rows), terminal growth (columns)")] +
                                 [html.Th(pct(g), className="text-end") for g in grid.growths]))
     body = []
     mid_r, mid_g = len(grid.rates) // 2, len(grid.growths) // 2
@@ -72,6 +75,32 @@ def _peer_block(pc: val.PeerCheck) -> html.Div:
     return definition_list(items, "snapshot mb-0")
 
 
+def _value(inputs: val.Inputs, overrides: dict[str, float | None], key: str) -> float | None:
+    v = overrides.get(key)
+    return v if v is not None else inputs.defaults[key].value
+
+
+def wacc_text(inputs: val.Inputs, overrides: dict[str, float | None]) -> str:
+    """The WACC in words and numbers, from the sliders: cost of equity, cost of
+    debt after tax and the weights. Names any input still missing."""
+    keys = ("beta", "equity_risk_premium", "cost_of_debt", "tax_rate", "debt_weight")
+    v = {k: _value(inputs, overrides, k) for k in keys}
+    need = [val.SPECS_BY_KEY[k].label.lower() for k in keys if v[k] is None]
+    if need:
+        return ("The discount rate is the weighted average cost of capital (WACC); set "
+                + ", ".join(need) + " to compute it.")
+    rf = inputs.risk_free
+    ke = rf + v["beta"] * v["equity_risk_premium"]
+    kd = v["cost_of_debt"] * (1 - v["tax_rate"])
+    w = v["debt_weight"]
+    return (f"Cost of equity = 10-year Treasury {pct(rf, 2)} (par yield, {inputs.risk_free_date}) "
+            f"+ beta {v['beta']:.2f} x equity risk premium {pct(v['equity_risk_premium'], 2)} = "
+            f"{pct(ke, 2)}. Cost of debt after tax = {pct(v['cost_of_debt'], 2)} x (1 - tax "
+            f"{pct(v['tax_rate'], 2)}) = {pct(kd, 2)}. Discount rate (WACC) = equity "
+            f"{pct(1 - w, 2)} x {pct(ke, 2)} + debt {pct(w, 2)} x {pct(kd, 2)} = "
+            f"{pct((1 - w) * ke + w * kd, 2)}.")
+
+
 def dcf_panel(inputs: val.Inputs, overrides: dict[str, float | None], con=None) -> html.Div:
     """Everything right of the sliders, recomputed on every slider move.
     `overrides` are fractions keyed by assumption (None = use the default)."""
@@ -87,11 +116,7 @@ def dcf_panel(inputs: val.Inputs, overrides: dict[str, float | None], con=None) 
                             className="small"))
         return html.Div(parts)
     a = inputs.assumptions(overrides)
-    erp = overrides.get("equity_risk_premium") or inputs.defaults["equity_risk_premium"].value
-    parts.append(html.P(
-        f"Discount rate = 10-year Treasury {pct(inputs.risk_free, 2)} (par yield, "
-        f"{inputs.risk_free_date}) + equity risk premium {pct(erp, 2)} = "
-        f"{pct(inputs.risk_free + erp, 2)}.", className="small mb-2"))
+    parts.append(html.P(wacc_text(inputs, overrides), className="small mb-2", id="dcf-wacc"))
     if inputs.base is None:
         parts.append(html.P("The DCF is not available: the latest filing lacks "
                             + ", ".join(m.replace("_", " ") for m in inputs.missing_base)
@@ -112,7 +137,8 @@ def dcf_panel(inputs: val.Inputs, overrides: dict[str, float | None], con=None) 
     head = html.Thead(html.Tr([html.Th("USD m")] + [html.Th(f"Year {y.t}", className="text-end")
                                                     for y in r.years]))
     lines = [("Revenue", "revenue"), ("After-tax operating profit", "nopat"),
-             ("Reinvestment", "reinvestment"), ("Free cash flow", "fcf"), ("Present value", "pv")]
+             ("Capex beyond depreciation", "capital"), ("Increase in working capital", "working_capital"),
+             ("Free cash flow", "fcf"), ("Present value", "pv")]
     body = [html.Tr([html.Td(label)] + [html.Td(f"{getattr(y, k) / 1e6:,.0f}", className="text-end")
                                         for y in r.years]) for label, k in lines]
     parts.append(dbc.Table([head, html.Tbody(body)], **{**FIN_TABLE, "hover": False}))
@@ -147,7 +173,7 @@ def dcf_panel(inputs: val.Inputs, overrides: dict[str, float | None], con=None) 
 
 
 SURFACE_VIEWS = [
-    {"label": "Discount rate x terminal growth", "value": "rate_growth"},
+    {"label": "WACC x terminal growth", "value": "rate_growth"},
     {"label": "Revenue growth x operating margin", "value": "growth_margin"},
 ]
 # Colours come from the design tokens (theme.py): a sequential blue scale
@@ -202,6 +228,10 @@ def _dollars(x: float) -> str:
     return f"-${-x:,.2f}" if x < 0 else f"${x:,.2f}"
 
 
+def _lower(label: str) -> str:
+    return label if label.isupper() else label.lower()
+
+
 def surface_note(s: sf.Surface, price_date: str | None) -> str:
     """One paragraph under the 3D view: where the price lies against the surface."""
     cells = s.cells()
@@ -217,16 +247,16 @@ def surface_note(s: sf.Surface, price_date: str | None) -> str:
              f"{sum(v >= s.price for v in cells)} of its {len(cells)} points "
              f"({pct(share)}) are worth at least the price."]
     if need is None:
-        parts.append(f"At the current {s.x_label.lower()} of {pct(s.base_x, 2)} no "
-                     f"{s.y_label.lower()} gives the price.")
+        parts.append(f"At the current {_lower(s.x_label)} of {pct(s.base_x, 2)} no "
+                     f"{_lower(s.y_label)} gives the price.")
     else:
         where = "" if lo <= need <= hi else \
             f", outside the {pct(lo, 2)} to {pct(hi, 2)} shown"
-        parts.append(f"At the current {s.x_label.lower()} of {pct(s.base_x, 2)} the price "
-                     f"needs {s.y_label.lower()} at {pct(need, 2)}{where} (the slider says "
+        parts.append(f"At the current {_lower(s.x_label)} of {pct(s.base_x, 2)} the price "
+                     f"needs {_lower(s.y_label)} at {pct(need, 2)}{where} (the slider says "
                      f"{pct(s.base_y, 2)}).")
     parts.append("The orange line, where shown, is every pair at which the DCF equals the price; "
-                 "the other four assumptions stay at the sliders.")
+                 "the other assumptions stay at the sliders.")
     return " ".join(parts)
 
 
@@ -237,15 +267,15 @@ def dcf_surface(inputs: val.Inputs, overrides: dict[str, float | None], view: st
     if inputs.base is None or a is None:
         return none_figure(dark, "raised"), "The 3D view appears once the DCF above can run."
     if a.discount_rate <= a.terminal_growth:
-        return none_figure(dark, "raised"), "Not computed: the discount rate must be above terminal growth."
+        return none_figure(dark, "raised"), "Not computed: the WACC must be above terminal growth."
     s = sf.build(view, inputs.base, a, inputs.price)
     return surface_figure(s, inputs.price_date, dark), surface_note(s, inputs.price_date)
 
 
 def overrides_from_sliders(values: list) -> dict[str, float | None]:
-    """Slider values (percent, in the order of val.SPECS) as fractions keyed
-    by assumption; None where a slider is empty."""
-    return {s.key: (None if v is None else v / 100) for s, v in zip(val.SPECS, values)}
+    """Slider values (percent, or a plain number for beta, in the order of
+    val.SPECS) as fractions keyed by assumption; None where a slider is empty."""
+    return {s.key: (None if v is None else v / s.scale) for s, v in zip(val.SPECS, values)}
 
 
 def dcf_card() -> dbc.Card:

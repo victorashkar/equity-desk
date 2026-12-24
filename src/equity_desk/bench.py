@@ -297,6 +297,8 @@ def dcf_summary(con, rounds: int = 200) -> dict:
             priced[t] = {"dcf_per_share": round(r.per_share, 2), "close": round(i.price, 2),
                          "close_date": i.price_date, "gap": round(r.per_share / i.price - 1, 4),
                          "discount_rate": round(a.discount_rate, 4),
+                         "cost_of_equity": round(a.cost_of_equity, 4), "beta": round(a.beta, 4),
+                         "debt_weight": round(a.debt_weight, 4),
                          "terminal_share": round(r.terminal_share, 4)}
     times = []
     for n in range(rounds):

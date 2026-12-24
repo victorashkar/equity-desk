@@ -89,23 +89,31 @@ def test_apple_multiples_by_hand(wh):
 
 def test_apple_dcf_matches_the_closed_form(wh):
     """Five growing cash flows are a geometric series, so the value has a closed
-    form: PV(1-5) = F1 / (1 + r) x sum over t of q^(t-1), q = (1 + g) / (1 + r)."""
+    form: PV(1-5) = F1 / (1 + r) x sum over t of q^(t-1), q = (1 + g) / (1 + r).
+    With working capital w, F_t = revenue_t-1 x ((1 + g) x K - w x g) where
+    K = margin x (1 - tax) x (1 - reinvestment), still growing at g."""
     ls = learn.lesson(wh, "dcf", "AAPL")
     inputs = val.company_inputs(wh, "AAPL")
     a, b = inputs.assumptions(), inputs.base
-    r, g, gt = a.discount_rate, a.revenue_growth, a.terminal_growth
-    f1 = b.revenue * (1 + g) * a.operating_margin * (1 - a.tax_rate) * (1 - a.reinvestment_rate)
+    g, gt, w = a.revenue_growth, a.terminal_growth, a.working_capital_rate
+    r = (1 - a.debt_weight) * (a.risk_free + a.beta * a.equity_risk_premium) \
+        + a.debt_weight * a.cost_of_debt * (1 - a.tax_rate)
+    k = a.operating_margin * (1 - a.tax_rate) * (1 - a.reinvestment_rate)
+    f1 = b.revenue * ((1 + g) * k - w * g)
     q = (1 + g) / (1 + r)
     pv5 = f1 / (1 + r) * (1 - q ** 5) / (1 - q)
-    f5 = f1 * (1 + g) ** 4
-    pv_tv = f5 * (1 + gt) / (r - gt) / (1 + r) ** 5
+    rev5 = b.revenue * (1 + g) ** 5
+    f6 = rev5 * (1 + gt) * k - w * rev5 * gt
+    pv_tv = f6 / (r - gt) / (1 + r) ** 5
     per_share = (pv5 + pv_tv - b.total_debt + b.cash) / b.shares
     s = steps(ls)
     assert s["Present value of years 1-5"].value == pytest.approx(pv5, rel=1e-12)
     assert s["Value per share"].value == pytest.approx(per_share, rel=1e-12)
-    assert s["Value per share"].shown == "$146.31"
+    assert s["Value per share"].shown == "$143.33"
     assert s["Year 1 revenue"].working.startswith("$478,834m x (1 + 7.70%)")
-    assert s["Discount rate"].working == "5.02% + 5.00% = 10.02%"
+    assert s["Cost of equity"].working == "5.02% + 1.06 x 5.00% = 10.32%"
+    assert s["Cost of debt after tax"].working == "6.52% x (1 - 16.99%) = 5.41%"
+    assert s["Discount rate (WACC)"].working == "98.41% x 10.32% + 1.59% x 5.41% = 10.24%"
 
 
 def test_apple_indicators_against_the_stored_closes(wh):
@@ -166,7 +174,7 @@ def test_every_lesson_on_every_company_matches_the_app(wh):
     # Goldman Sachs, Morgan Stanley and Wells Fargo have revenue since the bank
     # tags were added, so the margins lesson works on all 100 companies.
     assert got == {"statements": (86, 135), "margins": (100, 315), "roe_roic": (57, 171),
-                   "dcf": (50, 150), "multiples": (5, 19), "indicators": (5, 25)}
+                   "dcf": (42, 168), "multiples": (5, 19), "indicators": (5, 25)}
 
 
 def test_missing_inputs_give_no_example_and_say_why(wh):

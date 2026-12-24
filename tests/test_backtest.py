@@ -3,6 +3,7 @@ the toy company of test_valuation.py, the point-in-time cut on made-up facts,
 and one real case (Apple FY2022) checked against its 10-K and the stored data."""
 
 import json
+import statistics
 from datetime import date
 
 import pytest
@@ -11,7 +12,7 @@ from equity_desk import backtest as bt
 from equity_desk import config
 from equity_desk import valuation as val
 
-from test_valuation import TOY_BASE, toy
+from test_valuation import TOY_BASE, toy, toy_wacc
 
 
 # ------------------------------------------------------------------ implied growth
@@ -36,6 +37,27 @@ def test_implied_terminal_growth_by_hand(price, expected):
     assert g == pytest.approx(expected, abs=1e-12)
     # and the DCF at that growth gives the price back
     assert val.dcf(TOY_BASE, toy(), terminal_growth=g).per_share == pytest.approx(price, rel=1e-12)
+
+
+def test_implied_terminal_growth_with_working_capital_by_hand():
+    # toy_wacc with no growth in years 1-5: WACC 9%, FCF 112.5 a year, NOPAT_5 150,
+    # reinvestment 25%, working capital 15% of revenue 1000.
+    #   C = 150 x 75% = 112.5, W = 15% x 1000 = 150; year 6 cash flow = 112.5 (1 + g) - 150 g.
+    # Pick g = 3%: year 6 = 115.875 - 4.5 = 111.375, terminal value 111.375 / 6% = 1856.25.
+    # Solving back: g = (1856.25 x 9% - 112.5) / (1856.25 + 112.5 - 150) = 54.5625 / 1818.75 = 3%.
+    a = toy_wacc(growth=0.0, tg=0.02)
+    r = val.dcf(TOY_BASE, a)
+    price = val.dcf(TOY_BASE, a, terminal_growth=0.03).per_share
+    tv = (price * 10 + 300 - 100 - r.pv_fcf) / r.years[-1].discount_factor
+    assert tv == pytest.approx(1856.25, rel=1e-12)
+    assert (tv * 0.09 - 112.5) / (tv + 112.5 - 150) == pytest.approx(0.03, rel=1e-12)
+    assert bt.implied_terminal_growth(r, TOY_BASE, price) == pytest.approx(0.03, rel=1e-12)
+    # and with growth and working capital together, the DCF at g* gives the price back
+    a = toy_wacc(growth=0.06, tg=0.02)
+    r = val.dcf(TOY_BASE, a)
+    for price in (150.0, 250.0, 400.0):
+        g = bt.implied_terminal_growth(r, TOY_BASE, price)
+        assert val.dcf(TOY_BASE, a, terminal_growth=g).per_share == pytest.approx(price, rel=1e-12)
 
 
 def test_no_implied_growth_when_price_is_below_the_forecast_years_plus_net_cash():
@@ -136,9 +158,25 @@ def test_apple_fy2022_case_uses_only_what_was_public_on_the_filing_date(backtest
     # Close on 28 Oct 2024, two years later: $233.40.
     assert c["later_date"] == "2024-10-28" and c["later_price"] == pytest.approx(233.40, abs=0.005)
     assert c["gap"] == pytest.approx(c["dcf_per_share"] / c["later_price"] - 1)
-    # The price needs 5.08% terminal growth, above the grid's 1.5% to 3.5%.
-    assert c["implied_terminal_growth"] == pytest.approx(0.0508, abs=5e-5)
+    # WACC inputs as known that day. Only 10 monthly returns were stored by then
+    # (closes start December 2021), so beta 1 with that reason.
+    assert c["assumptions"]["beta"] == 1.0
+    assert c["beta_how"] == ("1, average market risk: only 10 monthly returns of AAPL and SPY are "
+                             "stored, 60 are needed")
+    # Market weights at the $155.74 close of the filing day: debt 98,959 long-term +
+    # 11,128 term debt due within a year + 9,982 commercial paper = 120,069;
+    # equity 15,908,118,000 x 155.74 = 2,477,530m; 120,069 / 2,597,599 = 4.62%.
+    assert c["weights"] == "market"
+    assert c["assumptions"]["debt_weight"] == pytest.approx(0.0462, abs=5e-5)
+    # Interest expense FY2022 2,931 / average debt (124,719 + 120,069) / 2 = 2.39%.
+    assert c["assumptions"]["cost_of_debt"] == pytest.approx(2_931 / ((124_719 + 120_069) / 2), rel=1e-4)
+    # WACC = 95.38% x (4.02% + 5%) + 4.62% x 2.39% x (1 - 16.20%) = 8.70%.
+    assert c["wacc"] == pytest.approx(0.0870, abs=5e-5)
+    # The price needs 4.68% terminal growth, above the grid's 1.5% to 3.5%.
+    assert c["implied_terminal_growth"] == pytest.approx(0.0468, abs=5e-5)
     assert not c["inside_grid"]
+    # The DCF before the WACC (beta 1, no debt weight, no working capital): $149.40.
+    assert round(c["previous_per_share"], 2) == 149.40
 
 
 def test_walmart_shares_before_the_2024_split_are_tripled(backtest):
@@ -160,6 +198,11 @@ def test_summary_counts_add_up(backtest):
     assert backtest["median_abs_gap"] == pytest.approx(
         sorted(abs(c["gap"]) for c in cases)[len(cases) // 2] if len(cases) % 2 else
         sum(sorted(abs(c["gap"]) for c in cases)[len(cases) // 2 - 1:len(cases) // 2 + 1]) / 2)
+    assert backtest["median_abs_gap_previous"] == pytest.approx(
+        statistics.median(abs(c["previous_gap"]) for c in cases))
+    assert sum(v["cases"] for v in backtest["by_weights"].values()) == len(cases)
+    # Filings before the first stored close (22 Dec 2021) have no market value of equity.
+    assert all((c["weights"] == "book") == (c["filed"] < "2021-12-22") for c in cases)
     # J&J has no operating income line, so its cases are skipped with that reason.
     jnj = [s for s in backtest["skipped_list"] if s["ticker"] == "JNJ"]
     assert jnj and all("operating_margin" in s["reasons"][0] for s in jnj)

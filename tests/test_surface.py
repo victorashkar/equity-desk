@@ -56,7 +56,7 @@ def test_rate_growth_surface_contains_the_sensitivity_grid_on_every_full_dcf(wh)
         _assert_grid_inside(s, val.sensitivity(i.base, a))
         assert s.base_value == val.dcf(i.base, a).per_share
         checked += 1
-    assert checked == 50
+    assert checked == 42
 
 
 def test_empty_cells_where_rate_does_not_exceed_growth():
@@ -133,6 +133,23 @@ def test_implied_margin_by_hand():
     assert s.implied == sorted(s.implied, reverse=True)
 
 
+def test_implied_margin_with_working_capital_is_a_straight_line():
+    # toy_wacc (test_valuation.py): growth 4% for ever, WACC 9%, working capital 15%.
+    # At a 0% margin the only cash flow is the working capital, -6 in year 1 growing 4%:
+    #   EV_0 = -6 / (9% - 4%) = -120.
+    # At 100%: FCF_1 = 1040 x 100% x 75% x 75% - 6 = 579, EV_1 = 579 / 5% = 11,580.
+    # At $202 a share the firm is worth 2,220 (test_valuation.py); the margin:
+    #   (2,220 + 120) / (11,580 + 120) = 2,340 / 11,700 = 20%, the toy's own margin.
+    from test_valuation import toy_wacc
+    a = toy_wacc()
+    assert val.dcf(TOY_BASE, replace(a, operating_margin=0.0)).enterprise_value == pytest.approx(-120.0)
+    assert val.dcf(TOY_BASE, replace(a, operating_margin=1.0)).enterprise_value == pytest.approx(11_580.0)
+    assert sf.implied_margin(TOY_BASE, a, 202.0) == pytest.approx(0.20, rel=1e-12)
+    m = sf.implied_margin(TOY_BASE, a, 300.0)      # (3,000 + 300 - 100 + 120) / 11,700
+    assert m == pytest.approx(3_320 / 11_700, rel=1e-12)
+    assert val.dcf(TOY_BASE, replace(a, operating_margin=m)).per_share == pytest.approx(300.0, rel=1e-12)
+
+
 def test_share_of_surface_at_or_above_the_price():
     s = sf.growth_margin(TOY_BASE, toy(), price=139.75)
     cells = s.cells()
@@ -145,18 +162,21 @@ def test_apple_defaults_on_the_extract(wh):
     i = val.company_inputs(wh, "AAPL")
     a = i.assumptions()
     s = sf.rate_growth(i.base, a, i.price)
-    assert round(s.base_value, 2) == 146.31 and round(i.price, 2) == 342.01
-    # The price lies above every point of the surface: no pair of discount rate
-    # (8.02% to 12.02%) and terminal growth (1% to 4%) reaches it.
+    assert round(s.base_value, 2) == 143.33 and round(i.price, 2) == 342.01
+    # The price lies above every point of the surface: no pair of WACC
+    # (8.24% to 12.24%) and terminal growth (1% to 4%) reaches it.
     assert s.share_above_price == 0.0
-    # At the base discount rate of 10.02% the price needs terminal growth of 7.22%.
-    assert round(s.implied[s.xs.index(round(a.discount_rate, 10))], 4) == 0.0722
+    # At the base WACC of 10.24% the price needs terminal growth of 7.41%.
+    assert round(s.implied[s.xs.index(a.discount_rate)], 4) == 0.0741
     # By hand (USD m): the price needs a firm worth 342.01 x 14,532m shares + debt
-    # 80,111 - cash 36,305 = 5,013,895; at the 32.22% margin the firm is worth
-    # 2,169,950, so the margin must be 32.22% x 5,013,895 / 2,169,950 = 74.4%,
-    # beyond the 70% top of the margin slider.
+    # 80,111 - cash 36,305 = 5,013,958. Working capital (-6.70% of each extra
+    # dollar of revenue) does not depend on the margin, so the firm's value is
+    # a straight line in the margin: 19,935 at a 0% margin (the cash suppliers
+    # finance as revenue grows) and 6,559,055 at 100%. The margin the price needs
+    # is (5,013,958 - 19,935) / (6,559,055 - 19,935) = 76.4%, beyond the 70% top
+    # of the margin slider.
     m = sf.implied_margin(i.base, a, i.price)
-    assert round(m, 4) == 0.7444
+    assert round(m, 4) == 0.7637
     assert val.dcf(i.base, replace(a, operating_margin=m)).per_share == pytest.approx(i.price)
 
 

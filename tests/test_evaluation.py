@@ -171,6 +171,33 @@ def test_dcf_defaults_on_a_hand_example():
     assert d["reinvestment_rate"] == pytest.approx(18 / 58.256, abs=1e-12)
 
 
+def test_wacc_defaults_on_a_hand_example():
+    # FY2024: current assets 50 - cash 10 - (current liabilities 30 - short-term debt 5) = 15,
+    # FY2023: 45 - 10 - (28 - 5) = 12. Working capital (12 + 15) / (100 + 120) = 27 / 220.
+    # Debt 40 + 5 = 45 (FY2023) and 55 + 5 = 60 (FY2024): interest 3 / 52.5 = 5.71%.
+    # Book weight 60 / (60 + 90) = 40%; at a $10 close and 21 shares, 60 / (60 + 210) = 22.2%.
+    years = {2023: {"revenue": 100.0, "current_assets": 45.0, "cash": 10.0, "current_liabilities": 28.0,
+                    "short_term_debt": 5.0, "long_term_debt": 40.0},
+             2024: {"revenue": 120.0, "current_assets": 50.0, "cash": 10.0, "current_liabilities": 30.0,
+                    "short_term_debt": 5.0, "long_term_debt": 55.0, "interest_expense": 3.0,
+                    "equity": 90.0}}
+    d = E.raw_defaults(years)
+    assert d["working_capital_rate"] == pytest.approx(27 / 220, abs=1e-12)
+    assert d["cost_of_debt"] == pytest.approx(3 / 52.5, abs=1e-12)
+    assert d["debt_weight"] == pytest.approx(0.40, abs=1e-12)
+    assert E.raw_defaults(years, price=10.0, shares=21.0)["debt_weight"] == pytest.approx(60 / 270)
+    # No interest expense line: the Treasury yield + 1.5 points, or nothing without a yield.
+    del years[2024]["interest_expense"]
+    assert E.raw_defaults(years, risk_free=0.04)["cost_of_debt"] == pytest.approx(0.055, abs=1e-15)
+    assert E.raw_defaults(years)["cost_of_debt"] is None
+
+
+def test_raw_beta_matches_the_hand_check_of_coca_cola():
+    # tests/test_wacc.py works this one by hand: 0.028425 / 0.119418 = 0.238.
+    b = E.raw_beta(config.EXTRACT_DIR / "prices" / "KO.csv", config.EXTRACT_DIR / "prices" / "SPY.csv")
+    assert round(b, 3) == 0.238
+
+
 def test_ten_year_yield_read_from_the_raw_csv():
     # yield_curve_2026.csv, first row: 12/21/2026 ... 10 Yr 5.02
     rate, day = E.raw_ten_year(config.EXTRACT_DIR)
@@ -272,22 +299,22 @@ def test_frozen_scores_are_produced_by_this_code(wh):
 def test_check_command_prints_the_totals_and_exits_1_when_a_score_drops(tmp_path, capsys):
     # The command CI runs, against a copy of the frozen file in which one score
     # (answer accuracy 0.95614, i.e. 327 of 342) has been raised to 1.0 and the
-    # number of checks to 38,287, one more than the suite has. Both must be
+    # number of checks to 38,592, one more than the suite has. Both must be
     # reported as drops and the command must exit 1, which fails the CI step.
     frozen = json.loads(E.SCORES_FILE.read_text())
-    assert frozen["counts"] == {"questions": 516, "checks": 38286, "checks_passed": 38242}
+    assert frozen["counts"] == {"questions": 516, "checks": 38591, "checks_passed": 38547}
     frozen["scores"]["answer_accuracy"] = 1.0
-    frozen["counts"]["checks"] = 38287
+    frozen["counts"]["checks"] = 38592
     raised = tmp_path / "raised.json"
     raised.write_text(json.dumps(frozen))
     with pytest.raises(SystemExit) as e:
         E.main(["--check", "--scores", str(raised)])
     assert e.value.code == 1
     out, err = capsys.readouterr()
-    assert "Financial checks: 38,242 of 38,286 pass (99.89%)" in out
+    assert "Financial checks: 38,547 of 38,591 pass (99.89%)" in out
     assert "Questions: 516 (342 answerable)" in out
     assert "answer_accuracy fell from 100.0000% to 95.6140%" in err
-    assert "number of checks fell from 38287 to 38286" in err
+    assert "number of checks fell from 38592 to 38591" in err
     assert "No score below" not in out
 
 
