@@ -179,3 +179,35 @@ body, .ed-navbar, .card, .card-header, .nav-tabs .nav-link, .fin-table td, .fin-
   color: var(--ed-text);
   padding: var(--ed-space-1) var(--ed-space-2) 0;
 }
+
+/* ------------------------------------------------ Compare tab
+   One colour per company (series tokens), the same in the table, the cards
+   and every chart. From 768 px the ratios are a table with the companies as
+   columns; below it the same figures are stacked cards, one per company. New
+   figures fade in on each selection (ed-fade-in, --ed-duration); the
+   prefers-reduced-motion rule above switches that off, and the charts'
+   transition is set to zero from the same media query (views/compare.py). */
+.cmp-swatch { display: inline-block; width: 0.7em; height: 0.7em; margin-right: var(--ed-space-1);
+  border-radius: var(--ed-radius-sm); vertical-align: baseline; }
+.cmp-s1 { background: var(--ed-series-1); }
+.cmp-s2 { background: var(--ed-series-2); }
+.cmp-s3 { background: var(--ed-series-3); }
+.cmp-s4 { background: var(--ed-series-4); }
+.cmp-formula, .cmp-period { font-size: var(--ed-text-xs); color: var(--ed-muted); }
+.cmp-table td.cmp-ratio { white-space: normal; min-width: 11rem; max-width: 18rem; }
+.cmp-table .cmp-formula { overflow-wrap: anywhere; }
+.cmp-table td { vertical-align: top; }
+.cmp-best { box-shadow: inset 3px 0 0 var(--ed-positive); }
+.cmp-worst { box-shadow: inset 3px 0 0 var(--ed-negative); }
+.cmp-cell, .cmp-card, .cmp-dl dd { animation: ed-fade-in var(--ed-duration) var(--ed-ease); }
+.cmp-narrow { display: none; }
+.cmp-cards, .cmp-grid { display: grid; gap: var(--ed-space-3);
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); }
+.cmp-card { background: var(--ed-surface); }
+.cmp-dl dt { font-weight: 500; font-size: var(--ed-text-sm); color: var(--ed-muted); }
+.cmp-dl dd { font-variant-numeric: tabular-nums; margin-bottom: var(--ed-space-2); }
+@media (max-width: 767.98px) {
+  .cmp-wide { display: none; }
+  .cmp-narrow { display: block; }
+  .cmp-cards, .cmp-grid { grid-template-columns: 1fr; }
+}

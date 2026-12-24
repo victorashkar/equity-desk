@@ -240,10 +240,11 @@ flowchart LR
         LEARN[learn<br/>six lessons checked against<br/>the marts, cited explainers]
         WL[watchlist<br/>named lists, 1d / 1m / 1y change]
         TRD[trends<br/>fiscal-year and TTM series,<br/>revenue to FCF bridge]
+        CMP[compare<br/>two to four companies: ratios,<br/>best and worst, indexed revenue]
     end
 
     subgraph UI[Dash app]
-        APP[app<br/>Screener, Company, Watchlist,<br/>Library, Ask, Learn,<br/>theme switch]
+        APP[app<br/>Screener, Company, Compare, Watchlist,<br/>Library, Ask, Learn,<br/>theme switch]
         VIEWS[views<br/>one module per tab:<br/>tables, cards, figures]
     end
 
@@ -272,6 +273,8 @@ flowchart LR
     DB --> Q & VAL & MULT & PEER & LEARN & SRCH & ASK
     Q --> SCR & APP & TRD
     TRD --> APP
+    DB & VAL --> CMP
+    CMP --> APP
     IND & SCR --> APP
     VAL --> SURF & BT
     VAL & SURF & MULT --> APP

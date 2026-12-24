@@ -66,6 +66,10 @@
   --ed-chart-gross: #338ced;     /* Trends: gross, operating and net margin lines */
   --ed-chart-operating: #e76624;
   --ed-chart-net: #00a888;
+  --ed-series-1: #5aa9ff;        /* Compare tab: one colour per company */
+  --ed-series-2: #ff8a3d;
+  --ed-series-3: #b48cf2;
+  --ed-series-4: #e8c547;
   --ed-scale-low: #cce3fd;       /* DCF surface, low to high value */
   --ed-scale-mid: #338ced;
   --ed-scale-high: #0e3d7e;
@@ -98,6 +102,10 @@
   --ed-chart-gross: #0b5cba;
   --ed-chart-operating: #e0640f;
   --ed-chart-net: #00866b;
+  --ed-series-1: #0b5cba;
+  --ed-series-2: #c4520a;
+  --ed-series-3: #6f4bb8;
+  --ed-series-4: #806600;
   --ed-scale-low: #cce3fd;
   --ed-scale-mid: #338ced;
   --ed-scale-high: #0e3d7e;

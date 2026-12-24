@@ -27,7 +27,8 @@ def test_app_py_only_lays_out_and_wires():
     text = APP_PY.read_text(encoding="utf-8")
     for builder in ("dbc.Table(", "go.Figure(", "make_subplots(", "dbc.Card(", "html.Dl("):
         assert builder not in text, builder
-    assert len(text.splitlines()) < 400
+    # 400 lines before the Compare tab added its two callbacks.
+    assert len(text.splitlines()) < 450
 
 
 def test_every_tab_has_one_view_and_the_switch_shows_only_it(wh):

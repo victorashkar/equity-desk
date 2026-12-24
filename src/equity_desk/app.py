@@ -6,6 +6,7 @@ tab are built in views/ (one module per tab, see views/__init__.py):
   revenue to free cash flow bridge, nearest peers with reasons, and a DCF
   with sliders, sensitivity grid, football field of value by method, bear,
   base and bull scenarios, a tornado and a 3D value surface.
+- Compare: two to four companies side by side, the selection in the URL.
 - Revisions: the largest changes between a figure's first and latest 10-K,
   splits apart; each revised figure in the Company view opens its history.
 - Watchlist: stocks, ETFs and crypto with their changes and a sparkline.
@@ -30,10 +31,11 @@ from dash import ALL, Dash, Input, Output, State, clientside_callback, ctx, dcc,
 from dash.exceptions import PreventUpdate
 
 from . import assistant as asst
-from . import config, learn, queries
+from . import compare as cmp, config, learn, queries
 from . import peers as pr, search as srch, valuation as val, watchlist as wl
 from .views.ask import ask_controls, ask_result
 from .views.common import controls_and_result
+from .views.compare import COMPARE_FIGURES, COMPARE_OUTPUTS, compare_panel, compare_view
 from .views.theme import DEFAULT_THEME, theme_name, theme_switch
 from .views.company import (company_data_line, company_meta, company_view, filing_links,
                             no_price_figure, peers_card, price_figure, ratio_table, snapshot_card,
@@ -64,13 +66,13 @@ def footer(con) -> html.Footer:
 VIEWPORT = {"name": "viewport", "content": "width=device-width, initial-scale=1"}
 
 # Tab id and label, in the order of the tab bar.
-TABS = [("screener", "Screener"), ("company", "Company"), ("revisions", "Revisions"),
-        ("watchlist", "Watchlist"),
+TABS = [("screener", "Screener"), ("company", "Company"), ("compare", "Compare"),
+        ("revisions", "Revisions"), ("watchlist", "Watchlist"),
         ("library", "Library"), ("ask", "Ask"), ("learn", "Learn")]
 
 
 def layout(con, companies: list[dict], cov: queries.Coverage, symbol_options: list[dict],
-           ask_mode: str) -> html.Div:
+           ask_mode: str, compare_default: list[str]) -> html.Div:
     """The navbar with the theme switch, the tab bar, one view per tab (only
     the active one is shown) and the footer."""
     return html.Div([
@@ -95,6 +97,7 @@ def layout(con, companies: list[dict], cov: queries.Coverage, symbol_options: li
             controls_and_result("ask-view", ask_controls(companies, ask_mode), "ask-result", 4),
             controls_and_result("learn-view", learn_controls(companies), "learn-content", 3),
             company_view(companies, symbol_options),
+            compare_view(companies, compare_default),
             footer(con),
         ], fluid=True),
     ], className="min-vh-100")
@@ -127,8 +130,11 @@ def create_app(db: duckdb.DuckDBPyConnection, watchlists: wl.WatchlistStore | No
     assistant = asst.Assistant(con, passage_index,
                                llm=asst.detect_ollama() if llm == "auto" else llm)
 
-    app.layout = layout(con, companies, cov, symbol_options, assistant.mode)
+    first = companies[0]["ticker"]
+    default = [first, *[p.ticker for p in peer_model.peers.get(first, [])]][:cmp.MAX_COMPANIES]
+    app.layout = layout(con, companies, cov, symbol_options, assistant.mode, default)
     _navigation_callbacks(app, {c["ticker"] for c in companies})
+    _compare_callbacks(app, db, {c["ticker"]: c["name"] for c in companies})
     _watchlist_callbacks(app, db, store, {c["ticker"]: c["name"] for c in companies})
     _library_and_ask_callbacks(app, db, passage_index, assistant)
     _screener_callbacks(app, db)
@@ -140,13 +146,24 @@ def create_app(db: duckdb.DuckDBPyConnection, watchlists: wl.WatchlistStore | No
 
 
 def _navigation_callbacks(app: Dash, known: set[str]) -> None:
-    """Links into the Company tab, the tab switch and the theme switch."""
+    """Links into the Company and Compare tabs, the tab switch and the theme switch."""
     @app.callback(Output("ticker", "value"), Output("main-tab", "active_tab"),
-                  Input("url", "search"))
-    def _open_from_link(search):
-        # Screener links are /?ticker=XYZ: open that company in the Company tab.
+                  Output("compare-select", "value"), Output("url", "search"),
+                  Input("url", "search"), Input("compare-select", "value"))
+    def _open_from_link(search, chosen):
+        # A new Compare selection goes into the address (?compare=KO,PM), so the
+        # page can be shared and reopened; at most four companies are kept.
+        if ctx.triggered_id == "compare-select":
+            picked = cmp.clean_selection(chosen, known)
+            return (no_update, no_update, picked if picked != chosen else no_update,
+                    cmp.search_for(picked) if len(picked) >= cmp.MIN_COMPANIES else no_update)
+        # /?compare=KO,PM opens the Compare tab with them, /?ticker=XYZ (screener
+        # and peer links) that company in the Company tab.
+        picked = cmp.selection_from_search(search, known)
+        if picked:
+            return no_update, "compare", picked, no_update
         ticker = parse_qs((search or "").lstrip("?")).get("ticker", [None])[0]
-        return (ticker, "company") if ticker in known else (no_update, no_update)
+        return (ticker, "company", no_update, no_update) if ticker in known else (no_update,) * 4
 
     views = [key for key, _ in TABS]
 
@@ -162,6 +179,22 @@ def _navigation_callbacks(app: Dash, known: set[str]) -> None:
             return window.dash_clientside.no_update;
         }""",
         Output("theme-light", "id"), Input("theme-light", "value"))
+
+
+def _compare_callbacks(app: Dash, db, names: dict[str, str]) -> None:
+    @app.callback(*[Output(i, "children") for i in COMPARE_OUTPUTS],
+                  *[Output(i, "figure") for i in COMPARE_FIGURES],
+                  Input("compare-select", "value"), Input("theme-light", "value"),
+                  Input("reduced-motion", "data"))
+    def _compare(tickers, light, reduced):
+        return compare_panel(db.cursor(), tickers, names, theme_name(light) == "dark", bool(reduced))
+
+    # The browser says whether the user asked for reduced motion; the charts'
+    # transition is then zero (the CSS animations stop by media query).
+    clientside_callback(
+        """function(_) {
+            return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        }""", Output("reduced-motion", "data"), Input("url", "pathname"))
 
 
 def _watchlist_callbacks(app: Dash, db, store: wl.WatchlistStore, company_names: dict) -> None:
