@@ -8,6 +8,10 @@ version heading when that version is released.
 
 ## [Unreleased]
 
+### Added
+
+- Refactor the most tangled module ([#63]).
+
 - Commit the filing text of all 100 companies (`data/library`, 200 filings, 97,203 passages) that the Library screenshot and the full-library results were made from, and say in the README that the Graph's 2,964 filings are filing records from the committed submissions lists, not filing text. ([#49])
 - Say what is stored for how many companies: a README table and one line per company in the Company view (all 100 have fundamentals and filing text, 5 have prices among 9 priced symbols). For the 95 companies without prices the chart now reads "No stored price" instead of keeping the previously shown symbol's chart, and the valuation snapshot, the DCF's close, the screener's price columns and the Memory tab say what is not available and why. ([#50])
 - Point the README summary to the frozen evaluation scores (results/eval_scores.json), the command that prints the 37,943 checks and 500 questions, and the CI step that fails when a score or count drops; `--check` takes `--scores PATH`, and a test runs it against raised scores and expects exit code 1. ([#51])
@@ -96,3 +100,4 @@ The foundation, built before the pull requests above, on five hand-checked compa
 [#57]: https://github.com/victorashkar/equity-desk/pull/57
 [#58]: https://github.com/victorashkar/equity-desk/pull/58
 [#62]: https://github.com/victorashkar/equity-desk/pull/62
+[#63]: https://github.com/victorashkar/equity-desk/pull/63
