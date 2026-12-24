@@ -12,7 +12,9 @@ import json
 
 from equity_desk import config, queries
 from equity_desk.library import passage_files, read_passage_file
-from equity_desk.app import company_data_line, create_app, dcf_panel, no_price_figure, snapshot_card
+from equity_desk.app import create_app
+from equity_desk.views.company import company_data_line, no_price_figure, snapshot_card
+from equity_desk.views.dcf import dcf_panel
 from equity_desk import valuation as val
 
 PRICED = ("AAPL", "JNJ", "KO", "MSFT", "WMT")

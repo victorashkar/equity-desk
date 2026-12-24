@@ -5,8 +5,10 @@ from datetime import date
 import pytest
 
 from equity_desk import watchlist as wl
-from equity_desk.app import (THEMES, create_app, price_figure, sparkline, theme_name,
-                             watchlist_action, watchlist_table)
+from equity_desk.app import create_app
+from equity_desk.views.common import THEMES, theme_name
+from equity_desk.views.company import price_figure
+from equity_desk.views.watchlist import sparkline, watchlist_action, watchlist_table
 from equity_desk import queries
 
 from test_app import _find

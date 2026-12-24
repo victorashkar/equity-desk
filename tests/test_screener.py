@@ -132,7 +132,7 @@ def test_valuation_filter_with_and_without_missing(wh):
 
 
 def test_screener_callback_body(wh):
-    from equity_desk.app import screener_result
+    from equity_desk.views.screener import screener_result
 
     n = len(scr.METRICS)
     mins, maxs = [None] * n, [None] * n

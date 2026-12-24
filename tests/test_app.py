@@ -2,8 +2,9 @@ import pytest
 
 from equity_desk import indicators as ind
 from equity_desk import queries
-from equity_desk.app import (DEFAULT_INDICATORS, INDICATOR_OPTIONS, create_app, price_figure,
-                             snapshot_card, statement_table)
+from equity_desk.app import create_app
+from equity_desk.views.company import (DEFAULT_INDICATORS, INDICATOR_OPTIONS, price_figure,
+                                       snapshot_card, statement_table)
 
 
 def test_fmt_says_missing_instead_of_zero():
@@ -139,7 +140,7 @@ def _text(component) -> str:
 
 def test_sliders_reset_to_company_defaults_and_recompute(wh):
     from equity_desk import valuation as val
-    from equity_desk.app import dcf_panel, slider_state
+    from equity_desk.views.dcf import dcf_panel, slider_state
     inputs = val.company_inputs(wh, "AAPL")
     values, hows = slider_state(inputs)
     # Percent on the slider: growth 7.70%, margin 32.22%, tax 16.99%, reinvestment 0, ERP 5, g 2.5.
@@ -160,7 +161,7 @@ def test_sliders_reset_to_company_defaults_and_recompute(wh):
 
 def test_dcf_panel_explains_why_it_cannot_run(wh):
     from equity_desk import valuation as val
-    from equity_desk.app import dcf_panel
+    from equity_desk.views.dcf import dcf_panel
     jnj = _text(dcf_panel(val.company_inputs(wh, "JNJ"), {}, wh))
     assert "Set operating margin, reinvestment rate with the slider" in jnj
     googl = _text(dcf_panel(val.company_inputs(wh, "GOOGL"), {}, wh))
@@ -171,7 +172,7 @@ def test_dcf_panel_explains_why_it_cannot_run(wh):
 
 def test_peers_card_lists_peers_with_reasons(wh):
     from equity_desk import peers as pr
-    from equity_desk.app import peers_card
+    from equity_desk.views.company import peers_card
     model = pr.load(wh)
     card = str(peers_card(model, "MSFT"))
     first = model.peers["MSFT"][0]
@@ -183,7 +184,7 @@ def test_peers_card_lists_peers_with_reasons(wh):
 def test_3d_view_is_in_the_dcf_card_and_follows_the_sliders(wh):
     from equity_desk import surface as sf
     from equity_desk import valuation as val
-    from equity_desk.app import dcf_surface
+    from equity_desk.views.dcf import dcf_surface
     layout = create_app(wh).layout
     assert _find(layout, "dcf-surface") is not None
     assert [o["value"] for o in _find(layout, "dcf-surface-view").options] == list(sf.VIEWS)
@@ -216,7 +217,7 @@ def test_3d_view_is_in_the_dcf_card_and_follows_the_sliders(wh):
 
 def test_3d_view_explains_why_it_is_empty(wh):
     from equity_desk import valuation as val
-    from equity_desk.app import dcf_surface
+    from equity_desk.views.dcf import dcf_surface
     fig, note = dcf_surface(val.company_inputs(wh, "JNJ"), {}, "rate_growth")
     assert fig.data == () and "once the DCF above can run" in note
     fig, note = dcf_surface(val.company_inputs(wh, "AAPL"),

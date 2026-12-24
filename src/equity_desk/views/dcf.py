@@ -1,0 +1,264 @@
+"""DCF card: assumption sliders, the result panel with its sensitivity grid
+and peer check, and the 3D value surface with the price drawn as a plane
+(surface.py)."""
+
+from __future__ import annotations
+
+import dash_bootstrap_components as dbc
+import plotly.graph_objects as go
+from dash import dcc, html
+
+from .. import queries
+from .. import surface as sf
+from .. import valuation as val
+from ..queries import fmt
+from .common import definition_list, none_figure, pct, per_share
+
+
+def dcf_sliders() -> html.Div:
+    """One slider per assumption, in percent. Hover a label for its meaning;
+    the line under each slider says how the company's default was derived."""
+    rows = []
+    for s in val.SPECS:
+        lo, hi = round(s.low * 100, 2), round(s.high * 100, 2)
+        rows.append(html.Div([
+            html.Span(s.label, title=s.explain, className="explain small fw-semibold"),
+            dcc.Slider(id={"type": "dcf", "key": s.key}, min=lo, max=hi, step=round(s.step * 100, 3),
+                       value=None, updatemode="drag", marks={lo: f"{lo:g}%", hi: f"{hi:g}%"},
+                       tooltip={"placement": "bottom", "always_visible": True}),
+            html.Div(id={"type": "dcf-how", "key": s.key}, className="small text-muted mb-2"),
+        ]))
+    return html.Div(rows)
+
+
+def slider_state(inputs: val.Inputs) -> tuple[list, list]:
+    """Slider values (percent, None where no default exists) and the
+    'Default: ...' line under each, in the order of val.SPECS."""
+    values, hows = [], []
+    for s in val.SPECS:
+        d = inputs.defaults[s.key]
+        values.append(None if d.value is None else round(d.value * 100, 4))
+        hows.append(f"Default {pct(d.value)}: {d.how}" if d.value is not None else d.how)
+    return values, hows
+
+
+def _grid_table(grid: val.Grid) -> dbc.Table:
+    header = html.Thead(html.Tr([html.Th("Discount rate (rows), terminal growth (columns)")] +
+                                [html.Th(pct(g), className="text-end") for g in grid.growths]))
+    body = []
+    mid_r, mid_g = len(grid.rates) // 2, len(grid.growths) // 2
+    for i, r in enumerate(grid.rates):
+        cells = [html.Th(pct(r))]
+        for j, v in enumerate(grid.values[i]):
+            cls = "text-end" + (" fw-bold table-active" if (i, j) == (mid_r, mid_g) else "")
+            cells.append(html.Td(per_share(v) if v is not None else "rate <= growth", className=cls))
+        body.append(html.Tr(cells))
+    return dbc.Table([header, html.Tbody(body)], size="sm", className="fin-table", id="dcf-grid")
+
+
+def _peer_block(pc: val.PeerCheck) -> html.Div:
+    if not pc.peers:
+        return html.P("No other company has a stored price, so there is no peer check.",
+                      className="small text-muted")
+    peers = ", ".join(f"{p['ticker']} (P/E {fmt(p['pe'], 'x')}, EV/EBIT {fmt(p['ev_ebit'], 'x')})"
+                      for p in pc.peers)
+    items = [
+        ("Peers", f"{peers}. Basis: {pc.basis}."),
+        ("Median P/E x own diluted EPS", f"{fmt(pc.median_pe, 'x')} -> {per_share(pc.value_from_pe)}"),
+        ("Median EV/EBIT x own operating income, less net debt, per share",
+         f"{fmt(pc.median_ev_ebit, 'x')} -> {per_share(pc.value_from_ev_ebit)}"),
+    ]
+    return definition_list(items, "snapshot mb-0")
+
+
+def dcf_panel(inputs: val.Inputs, overrides: dict[str, float | None], con=None) -> html.Div:
+    """Everything right of the sliders, recomputed on every slider move.
+    `overrides` are fractions keyed by assumption (None = use the default)."""
+    parts = []
+    if inputs.is_financial:
+        parts.append(dbc.Alert(
+            f"SIC {inputs.sic} is a bank, insurer or other financial company. A free cash flow "
+            "DCF does not suit it: borrowing and lending are its business, so debt is not "
+            "financing and capex says little. Read the result with that in mind.",
+            color="warning", className="small py-2"))
+    if inputs.risk_free is None:
+        parts.append(html.P("No 10-year Treasury yield is stored, so there is no discount rate.",
+                            className="small"))
+        return html.Div(parts)
+    a = inputs.assumptions(overrides)
+    erp = overrides.get("equity_risk_premium") or inputs.defaults["equity_risk_premium"].value
+    parts.append(html.P(
+        f"Discount rate = 10-year Treasury {pct(inputs.risk_free, 2)} (par yield, "
+        f"{inputs.risk_free_date}) + equity risk premium {pct(erp, 2)} = "
+        f"{pct(inputs.risk_free + erp, 2)}.", className="small mb-2"))
+    if inputs.base is None:
+        parts.append(html.P("The DCF is not available: the latest filing lacks "
+                            + ", ".join(m.replace("_", " ") for m in inputs.missing_base)
+                            + ". These are never filled in with zero.", className="small"))
+        return html.Div(parts)
+    if a is None:
+        need = [s.label.lower() for s in val.SPECS
+                if inputs.defaults[s.key].value is None and overrides.get(s.key) is None]
+        parts.append(html.P("Set " + ", ".join(need) + " with the slider to run the DCF; the "
+                            "filings give no default (see the note under the slider).",
+                            className="small"))
+        return html.Div(parts)
+    try:
+        r = val.dcf(inputs.base, a)
+    except ValueError as e:
+        parts.append(html.P(f"Not computed: {e}.", className="small"))
+        return html.Div(parts)
+    head = html.Thead(html.Tr([html.Th("USD m")] + [html.Th(f"Year {y.t}", className="text-end")
+                                                    for y in r.years]))
+    lines = [("Revenue", "revenue"), ("After-tax operating profit", "nopat"),
+             ("Reinvestment", "reinvestment"), ("Free cash flow", "fcf"), ("Present value", "pv")]
+    body = [html.Tr([html.Td(label)] + [html.Td(f"{getattr(y, k) / 1e6:,.0f}", className="text-end")
+                                        for y in r.years]) for label, k in lines]
+    parts.append(dbc.Table([head, html.Tbody(body)], size="sm", className="fin-table"))
+    b = inputs.base
+    summary = [
+        ("Present value of years 1-5", fmt(r.pv_fcf, "usd")),
+        (f"Terminal value {fmt(r.terminal_value, 'usd')}, today", fmt(r.pv_terminal, "usd")
+         + f" ({pct(r.terminal_share)} of enterprise value)"),
+        ("Enterprise value", fmt(r.enterprise_value, "usd")),
+        (f"Less debt, plus cash (FY{inputs.fiscal_year})",
+         f"-{fmt(b.total_debt, 'usd')} +{fmt(b.cash, 'usd')}"),
+        ("Equity value", fmt(r.equity_value, "usd")),
+        (f"Shares outstanding (cover page, {inputs.shares_as_of})", fmt(b.shares, "shares")),
+        ("DCF value per share", per_share(r.per_share)),
+    ]
+    if inputs.price is not None:
+        summary.append((f"Close on {inputs.price_date}", f"${inputs.price:,.2f} (DCF value is "
+                        f"{pct(r.per_share / inputs.price - 1)} from the price)"))
+    else:
+        summary.append(("Close", f"{queries.NOT_AVAILABLE}: no stored price for this company, so "
+                        "the DCF value is not compared with a price"))
+    if a.reinvestment_rate > 0:
+        summary.append(("Implied return on new investment (growth / reinvestment rate)",
+                        pct(a.revenue_growth / a.reinvestment_rate)))
+    parts.append(definition_list(summary, "snapshot", id="dcf-summary"))
+    parts.append(html.H6("Sensitivity: value per share", className="mt-2"))
+    parts.append(_grid_table(val.sensitivity(inputs.base, a)))
+    if con is not None:
+        parts.append(html.H6("Peer multiples cross-check", className="mt-2"))
+        parts.append(_peer_block(val.peer_check(con, inputs)))
+    return html.Div(parts)
+
+
+SURFACE_VIEWS = [
+    {"label": "Discount rate x terminal growth", "value": "rate_growth"},
+    {"label": "Revenue growth x operating margin", "value": "growth_margin"},
+]
+# Sequential blue (light = low value, dark = high), a neutral grey price plane
+# and one contrasting orange for where the price cuts the surface.
+SURFACE_SCALE = [[0.0, "#cce3fd"], [0.5, "#338ced"], [1.0, "#0e3d7e"]]
+PLANE_COLOUR, IMPLIED_COLOUR = "#9e9e9e", "#eb6834"
+
+
+def surface_figure(s: sf.Surface, price_date: str | None = None, dark: bool = True) -> go.Figure:
+    """The value surface, the price plane, the line where they meet and the
+    current assumptions as a marker. Axes in percent, value in dollars."""
+    pct = lambda xs: [round(x * 100, 4) for x in xs]   # noqa: E731
+    x, y = pct(s.ys), pct(s.xs)
+    xl, yl = s.y_label, s.x_label
+    fig = go.Figure()
+    fig.add_trace(go.Surface(
+        x=x, y=y, z=s.values, colorscale=SURFACE_SCALE, name="DCF value per share",
+        colorbar=dict(title="Value per share ($)", thickness=12, len=0.7),
+        hovertemplate=f"{yl} %{{y:.2f}}%<br>{xl} %{{x:.2f}}%<br>Value $%{{z:,.2f}}<extra></extra>"))
+    if s.price is not None:
+        fig.add_trace(go.Surface(
+            x=x, y=y, z=[[s.price] * len(x) for _ in y], name="Price plane", showlegend=True,
+            colorscale=[[0, PLANE_COLOUR], [1, PLANE_COLOUR]], showscale=False, opacity=0.35,
+            hovertemplate=f"Close ${s.price:,.2f}" + (f" on {price_date}" if price_date else "")
+                          + "<extra></extra>"))
+        lo, hi = min(s.ys), max(s.ys)
+        pts = [(yi, xi) for xi, yi in zip(s.xs, s.implied) if yi is not None and lo <= yi <= hi]
+        if pts:
+            fig.add_trace(go.Scatter3d(
+                x=[p[0] * 100 for p in pts], y=[p[1] * 100 for p in pts], z=[s.price] * len(pts),
+                mode="lines", line=dict(color=IMPLIED_COLOUR, width=6),
+                name="Value = price",
+                hovertemplate=f"{yl} %{{y:.2f}}%<br>{xl} %{{x:.2f}}%<br>Value = price<extra></extra>"))
+    fig.add_trace(go.Scatter3d(
+        x=[s.base_y * 100], y=[s.base_x * 100], z=[s.base_value], mode="markers",
+        marker=dict(size=6, color=IMPLIED_COLOUR if dark else "#000000", symbol="diamond"),
+        name="Current sliders",
+        hovertemplate=f"Current sliders<br>{yl} %{{y:.2f}}%<br>{xl} %{{x:.2f}}%<br>"
+                      "Value $%{z:,.2f}<extra></extra>"))
+    fig.update_layout(
+        template="plotly_dark" if dark else "plotly_white", height=520,
+        margin=dict(l=0, r=0, t=10, b=0), paper_bgcolor="rgba(0,0,0,0)",
+        legend=dict(orientation="h", y=1.02, x=0),
+        scene=dict(xaxis_title=f"{xl} (%)", yaxis_title=f"{yl} (%)",
+                   zaxis_title="Value per share ($)", camera=dict(eye=dict(x=1.6, y=-1.6, z=0.9))))
+    return fig
+
+
+def _dollars(x: float) -> str:
+    return f"-${-x:,.2f}" if x < 0 else f"${x:,.2f}"
+
+
+def surface_note(s: sf.Surface, price_date: str | None) -> str:
+    """One paragraph under the 3D view: where the price lies against the surface."""
+    cells = s.cells()
+    if s.price is None:
+        return (f"No stored price, so no price plane. The surface runs from "
+                f"{_dollars(min(cells))} to {_dollars(max(cells))} a share.")
+    share = s.share_above_price
+    i = min(range(len(s.xs)), key=lambda k: abs(s.xs[k] - s.base_x))
+    need = s.implied[i]
+    lo, hi = min(s.ys), max(s.ys)
+    parts = [f"Close {per_share(s.price)} on {price_date}. The surface runs from "
+             f"{_dollars(min(cells))} to {_dollars(max(cells))} a share; "
+             f"{sum(v >= s.price for v in cells)} of its {len(cells)} points "
+             f"({pct(share)}) are worth at least the price."]
+    if need is None:
+        parts.append(f"At the current {s.x_label.lower()} of {pct(s.base_x, 2)} no "
+                     f"{s.y_label.lower()} gives the price.")
+    else:
+        where = "" if lo <= need <= hi else \
+            f", outside the {pct(lo, 2)} to {pct(hi, 2)} shown"
+        parts.append(f"At the current {s.x_label.lower()} of {pct(s.base_x, 2)} the price "
+                     f"needs {s.y_label.lower()} at {pct(need, 2)}{where} (the slider says "
+                     f"{pct(s.base_y, 2)}).")
+    parts.append("The orange line, where shown, is every pair at which the DCF equals the price; "
+                 "the other four assumptions stay at the sliders.")
+    return " ".join(parts)
+
+
+def dcf_surface(inputs: val.Inputs, overrides: dict[str, float | None], view: str,
+                dark: bool = True) -> tuple[go.Figure, str]:
+    """The 3D view for the current sliders, or an empty figure and the reason."""
+    a = inputs.assumptions(overrides)
+    if inputs.base is None or a is None:
+        return none_figure(dark), "The 3D view appears once the DCF above can run."
+    if a.discount_rate <= a.terminal_growth:
+        return none_figure(dark), "Not computed: the discount rate must be above terminal growth."
+    s = sf.build(view, inputs.base, a, inputs.price)
+    return surface_figure(s, inputs.price_date, dark), surface_note(s, inputs.price_date)
+
+
+def overrides_from_sliders(values: list) -> dict[str, float | None]:
+    """Slider values (percent, in the order of val.SPECS) as fractions keyed
+    by assumption; None where a slider is empty."""
+    return {s.key: (None if v is None else v / 100) for s, v in zip(val.SPECS, values)}
+
+
+def dcf_card() -> dbc.Card:
+    """The DCF card of the Company view: sliders, result and the 3D view."""
+    return dbc.Card([
+        dbc.CardHeader(["DCF valuation ", html.Span(
+            "(five years of free cash flow plus a terminal value; hover an "
+            "assumption for its meaning)", className="small text-muted")]),
+        dbc.CardBody([dbc.Row([
+            dbc.Col(dcf_sliders(), lg=4),
+            dbc.Col(html.Div(id="dcf-result"), lg=8),
+        ]), dbc.Row(dbc.Col([
+            html.H6("3D view: value per share against the price", className="mt-3"),
+            dbc.RadioItems(id="dcf-surface-view", options=SURFACE_VIEWS,
+                           value="rate_growth", inline=True, className="small"),
+            dcc.Graph(id="dcf-surface", config={"displaylogo": False}),
+            html.P(id="dcf-surface-note", className="small"),
+        ]))]),
+    ], className="mt-3")

@@ -18,6 +18,7 @@ version heading when that version is released.
 - Add a Problem section to the README, before what is stored: the research workflow the tool replaces and three reasons raw SEC XBRL is hard to read (41 of 100 companies change revenue tags, 1,551 of 19,869 figures are revised after first filing, 83.2% coverage of 25 core concepts), each count checked by a test against the committed extract and benchmark. ([#57])
 - Add an Approach section to the README, after the Problem section: the rule that answers each problem (25 concepts mapped to 50 us-gaap tags in priority order, the latest 10-K wins with earlier values kept, 3 stated derivations and otherwise "not available"), ratio formulas stored in SQL, and the independent checks against the raw SEC files (20,887 facts, 12,987 ratios, 740 DCF inputs), each count checked by a test against `concepts.py` and `results/eval_scores.json`. ([#58])
 - The validate step now stops the run with a list of errors, instead of a raw pandas or file error that hides the other problems, when a price file is empty or garbled, a price cell is text such as `175.6x`, or a Treasury file in the manifest is missing; an infinite close is now rejected like a close at or below zero. ([#62])
+- Split app.py (1,256 lines) into a views package with one module per tab plus shared builders, and `create_app` into a layout and one callback group per tab; app.py is now 327 lines and the tabs behave as before. ([#63])
 
 ## [1.0.0] - 2026-12-23
 
@@ -96,3 +97,4 @@ The foundation, built before the pull requests above, on five hand-checked compa
 [#57]: https://github.com/victorashkar/equity-desk/pull/57
 [#58]: https://github.com/victorashkar/equity-desk/pull/58
 [#62]: https://github.com/victorashkar/equity-desk/pull/62
+[#63]: https://github.com/victorashkar/equity-desk/pull/63

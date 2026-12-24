@@ -31,6 +31,7 @@ data-pipeline; UI: single-page-visualization; stack: Python 3.11, Apache Airflow
 - assistant: passage and fact retrieval, then a prompt restricted to the retrieved items. Every sentence needs a citation id, and a post-check rejects any number not found in the retrieved sources. Falls back to extractive answers without Ollama.
 - airflow_dag: weekly fundamentals refresh, daily prices refresh, with a data-freshness report
 - app: Dash tabs for Screener, Company (statements, valuation, chart), Watchlist, Peers graph and Ask
+- views: the builders of each tab's tables, cards and figures, one module per tab, so app.py only lays the tabs out and wires the callbacks
 - docs: HOW_IT_WORKS.md for a business student, a methods note per ratio, and a not-investment-advice notice
 
 ## Results to measure

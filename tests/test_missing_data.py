@@ -49,7 +49,7 @@ def test_freshness_reports_age_in_days(wh):
 
 def test_removed_tag_reads_not_available_in_the_screener(extract_copy):
     from equity_desk import screener as scr
-    from equity_desk.app import screener_result
+    from equity_desk.views.screener import screener_result
 
     drop_tag(extract_copy, "AAPL", "OperatingIncomeLoss")
     con = build(":memory:", extract_copy, today=FIXED_TODAY)

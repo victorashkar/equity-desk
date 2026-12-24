@@ -157,7 +157,9 @@ latest 10-K and 10-Q of all 100 companies, 97,203 passages).
 4. **Model and check** (`warehouse.py`, `dbt/`, `transform.py`): DuckDB with
    `raw`, `staging` and `mart` schemas; ratios and multiples are SQL with
    their formula text, and a NULL input gives a NULL ratio.
-5. **Show** (`app.py`): the screener keeps missing values as "not
+5. **Show** (`app.py` lays out the tabs and wires their callbacks; each
+   tab's tables, cards and charts are built in `views/`, one module per
+   tab): the screener keeps missing values as "not
    available" (they sort last and are dropped only on request); the DCF
    discounts five years of free cash flow at the stored 10-year Treasury
    yield plus an equity risk premium, with defaults from the last three
@@ -232,6 +234,7 @@ flowchart LR
 
     subgraph UI[Dash app]
         APP[app<br/>Screener, Company, Watchlist,<br/>Library, Ask, Learn,<br/>theme switch]
+        VIEWS[views<br/>one module per tab:<br/>tables, cards, figures]
     end
 
     subgraph Checks[Measurement]
@@ -273,6 +276,7 @@ flowchart LR
     SRCH --> APP
     PEER --> APP
     LEARN --> APP
+    VIEWS --> APP
     WL <--> WLDB
     WL --> APP
     DB --> BENCH

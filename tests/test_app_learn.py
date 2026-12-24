@@ -4,7 +4,9 @@ Dash's own callback endpoint (the request a browser sends on a click)."""
 import json
 
 from equity_desk import learn, queries
-from equity_desk.app import create_app, explain_result, learn_content, ratio_table, statement_table
+from equity_desk.app import create_app
+from equity_desk.views.company import ratio_table, statement_table
+from equity_desk.views.learn import explain_result, learn_content
 
 from test_app import _find
 from test_app_library import _text

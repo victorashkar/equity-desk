@@ -1,0 +1,105 @@
+"""Screener tab: range filters, the results table and the callback's body."""
+
+from __future__ import annotations
+
+import dash_bootstrap_components as dbc
+from dash import dash_table, dcc, html
+
+from .. import queries
+from .. import screener as scr
+
+
+UNIT_HINT = {"pct": "%", "x": "x"}
+
+
+def screener_filters() -> html.Div:
+    """One min/max pair per metric, grouped as growth, profitability, leverage
+    and valuation. Percent metrics are typed in percent (15 = 15%)."""
+    groups: dict[str, list] = {}
+    for m in scr.METRICS:
+        groups.setdefault(m.group, []).append(dbc.Row([
+            dbc.Col(html.Label(m.label, className="small"), width=5),
+            dbc.Col(dcc.Input(id={"type": "scr-min", "metric": m.key}, type="number", debounce=True,
+                              placeholder="min", className="form-control form-control-sm"), width=3),
+            dbc.Col(dcc.Input(id={"type": "scr-max", "metric": m.key}, type="number", debounce=True,
+                              placeholder="max", className="form-control form-control-sm"), width=3),
+            dbc.Col(html.Span(UNIT_HINT[m.kind], className="small text-muted"), width=1),
+        ], className="g-1 mb-1 align-items-center"))
+    blocks = [html.Div([html.H6(g, className="mt-2 mb-1")] + rows) for g, rows in groups.items()]
+    return html.Div(blocks + [
+        dcc.Checklist(id="scr-exclude-missing", inputClassName="me-1", className="small mt-2",
+                      options=[{"label": "Drop companies whose value is not available for a "
+                                         "filtered metric", "value": "exclude"}], value=[]),
+        html.P("Otherwise a missing value never fails a filter: the company stays in the list "
+               "and the cell reads 'not available'.", className="small text-muted mt-1"),
+    ])
+
+
+SCREENER_COLUMNS = (
+    [{"name": "Ticker", "id": "ticker", "presentation": "markdown"},
+     {"name": "Company", "id": "name"}, {"name": "Industry (SIC)", "id": "industry"},
+     {"name": "Year", "id": "fiscal_year"}]
+    + [{"name": m.label, "id": m.key} for m in scr.METRICS])
+
+
+def screener_table() -> dash_table.DataTable:
+    """Results table. Sorting is done on the server (sort_action='custom') so
+    the numbers, not their formatted text, are compared and 'not available'
+    always goes last."""
+    missing_style = [{"if": {"filter_query": f'{{{m.key}}} = "{queries.NOT_AVAILABLE}"',
+                             "column_id": m.key},
+                      "fontStyle": "italic", "color": "var(--bs-secondary-color)"}
+                     for m in scr.METRICS]
+    return dash_table.DataTable(
+        id="scr-table", columns=SCREENER_COLUMNS, data=[], sort_action="custom", sort_mode="single",
+        sort_by=[], page_size=25, markdown_options={"link_target": "_self"},
+        style_table={"overflowX": "auto"},
+        # Bootstrap's colour-mode variables, so the table follows the theme switch.
+        style_header={"backgroundColor": "var(--bs-tertiary-bg)", "color": "var(--bs-body-color)",
+                      "fontWeight": "600", "whiteSpace": "normal", "height": "auto"},
+        style_cell={"backgroundColor": "var(--bs-body-bg)", "color": "var(--bs-body-color)",
+                    "border": "1px solid var(--bs-border-color)",
+                    "fontSize": "0.8rem", "padding": "0.2rem 0.4rem", "textAlign": "right",
+                    "fontVariantNumeric": "tabular-nums"},
+        style_cell_conditional=[{"if": {"column_id": c}, "textAlign": "left"}
+                                for c in ("ticker", "name", "industry")]
+        + [{"if": {"column_id": "name"}, "maxWidth": "180px", "overflow": "hidden",
+            "textOverflow": "ellipsis"},
+           {"if": {"column_id": "industry"}, "maxWidth": "160px", "overflow": "hidden",
+            "textOverflow": "ellipsis"}],
+        style_data_conditional=missing_style,
+    )
+
+
+def screener_result(con, mins: list, maxs: list, exclude: list | None,
+                    sort_by: list | None) -> tuple[list[dict], str]:
+    """Body of the screener callback: bounds as typed (in the order of
+    scr.METRICS), the drop-missing checkbox and the table's sort_by."""
+    filters = [scr.Filter(m.key, scr.parse_bound(lo, m.kind), scr.parse_bound(hi, m.kind))
+               for m, lo, hi in zip(scr.METRICS, mins, maxs)]
+    key, desc = "ticker", False
+    if sort_by:
+        key, desc = sort_by[0]["column_id"], sort_by[0]["direction"] == "desc"
+    all_rows = scr.universe(con)
+    rows = scr.sort_rows(scr.apply_filters(all_rows, filters, bool(exclude)), key, desc)
+    active = [f for f in filters if f.active]
+    with_gap = sum(any(r.get(f.metric) is None for f in active) for r in rows)
+    summary = f"{len(rows)} of {len(all_rows)} companies"
+    if active:
+        summary += (f" pass {len(active)} filter{'s' if len(active) > 1 else ''}; "
+                    f"{with_gap} of them lack a value for a filtered metric")
+    return scr.display_rows(rows), summary + ". Click a ticker for its Company view."
+
+
+def screener_view(cov: queries.Coverage) -> html.Div:
+    """The Screener tab: filters on the left, the results on the right."""
+    return html.Div(id="screener-view", children=dbc.Row([
+        dbc.Col([html.H6("Filters (latest fiscal year)"), screener_filters()], lg=3),
+        dbc.Col([html.Div(id="scr-count", className="small text-muted mb-2"),
+                 screener_table(),
+                 html.P("P/E, EV/EBIT and free cash flow yield need a price. "
+                        + cov.price_sentence() + " For the other "
+                        f"{cov.companies - len(cov.priced)} companies these three "
+                        "columns read 'not available'.",
+                        className="small text-muted mt-2", id="scr-price-note")], lg=9),
+    ]))

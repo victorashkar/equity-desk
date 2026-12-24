@@ -1,0 +1,245 @@
+"""Company view: statements, ratios, valuation snapshot, nearest peers and the
+price chart with indicators."""
+
+from __future__ import annotations
+
+import dash_bootstrap_components as dbc
+import plotly.graph_objects as go
+from dash import dcc, html
+from plotly.subplots import make_subplots
+
+from .. import indicators as ind
+from .. import peers as pr
+from .. import queries
+from ..queries import fmt
+from .common import company_options, definition_list, none_figure
+from .dcf import dcf_card
+from .learn import EXPLAIN_HINT, explain_result
+
+
+STATEMENTS = [("income", "Income statement"), ("balance", "Balance sheet"),
+              ("cashflow", "Cash flow"), ("per_share", "Per share")]
+
+
+def explain_button(kind: str, key: str) -> html.Button:
+    """The 'explain' action on a statement line or ratio (learn.explain)."""
+    return html.Button("explain", id={"type": "explain", "kind": kind, "key": key},
+                       n_clicks=0, className="explain-btn", title="Explain this figure, with sources")
+
+
+def statement_table(lines: list[queries.Line], years: list[int]) -> dbc.Table:
+    header = html.Thead(html.Tr([html.Th("Line item")] + [html.Th(f"FY{y}", className="text-end")
+                                                           for y in years]))
+    body = []
+    for line in lines:
+        cells = [html.Td([html.Span(line.label, title=line.explain, className="explain"),
+                          explain_button("concept", line.concept)])]
+        for y in years:
+            missing = line.values[y] == queries.NOT_AVAILABLE
+            cells.append(html.Td(line.values[y], title=f"Source: {line.sources[y]}",
+                                 className="text-end" + (" text-muted fst-italic" if missing else "")))
+        body.append(html.Tr(cells))
+    return dbc.Table([header, html.Tbody(body)], size="sm", hover=True, className="fin-table")
+
+
+def ratio_table(rows: list[dict], years: list[int]) -> dbc.Table:
+    header = html.Thead(html.Tr([html.Th("Ratio")] + [html.Th(f"FY{y}", className="text-end")
+                                                       for y in years]))
+    body = [html.Tr([html.Td([html.Span(r["label"], title=r["formula"], className="explain"),
+                              explain_button("ratio", r["ratio"])])] +
+                    [html.Td(r["values"].get(y, queries.NOT_AVAILABLE), className="text-end")
+                     for y in years]) for r in rows]
+    return dbc.Table([header, html.Tbody(body)], size="sm", hover=True, className="fin-table")
+
+
+_SIC_RELATION_TEXT = {"sic4": "same SIC code", "sic2": "same SIC major group", None: "different"}
+
+
+def company_meta(company: dict, years: list[int]) -> str:
+    """The line under the ticker dropdown: name, SIC and the years shown."""
+    return (f"{company['name']} | SIC {company['sic']} {company['sic_description']} | "
+            f"fiscal years {years[0]}-{years[-1]} shown")
+
+
+def filing_links(filings: list[dict]) -> list[html.Li]:
+    """The Recent filings list, each linking to the filing on EDGAR."""
+    return [html.Li(html.A(f"{f['form']} filed {f['filing_date']} ({f['accession']})",
+                           href=f["url"], target="_blank"))
+            for f in filings]
+
+
+def peers_card(model: pr.PeerModel, ticker: str) -> dbc.Card:
+    """The nearest peers by cosine similarity of standardised ratios (peers.py),
+    each with its score, shared SIC and the ratios that make the two alike."""
+    header = dbc.CardHeader(["Nearest peers by financial profile ", html.Span(
+        f"(cosine similarity of {len(model.scales)} standardised ratios, latest fiscal year; "
+        f"hover a row for the full reason)", className="small text-muted")])
+    rows = pr.peer_table(model, ticker)
+    if not rows:
+        n = len(model.z.get(ticker, {}))
+        return dbc.Card([header, dbc.CardBody(
+            f"No peers: the filings give {n} of the {len(model.scales)} ratios for this company's "
+            f"latest fiscal year, and a comparison needs at least {model.min_shared} that both "
+            "companies report. Missing ratios are not filled in.", className="small")])
+    head = html.Thead(html.Tr([html.Th(h) for h in
+                               ("#", "Peer", "Industry (SIC)", "SIC", "Similarity", "Most alike on")]))
+    body = [html.Tr([html.Td(r["rank"]),
+                     html.Td(dcc.Link(f"{r['ticker']} {r['name']}", href=f"/?ticker={r['ticker']}")),
+                     html.Td(f"{r['industry']} ({r['sic']})"),
+                     html.Td(_SIC_RELATION_TEXT[r["sic_relation"]]),
+                     html.Td(f"{r['similarity']:.2f}", className="text-end"),
+                     html.Td(", ".join(r["top_ratios"]))], title=r["reason"])
+            for r in rows]
+    return dbc.Card([header, dbc.CardBody(dbc.Table([head, html.Tbody(body)], size="sm", hover=True,
+                                                    className="fin-table mb-0"))])
+
+
+def snapshot_card(snap: dict | None, cov: queries.Coverage | None = None) -> dbc.Card:
+    if snap is None:
+        text = "No price for this company in the stored data, so its close, market cap, P/E, " \
+               "EV/EBIT and free cash flow yield are not available."
+        if cov is not None:
+            text += " " + cov.price_sentence()
+        return dbc.Card([dbc.CardHeader("Valuation snapshot"),
+                         dbc.CardBody(text, className="small", id="snapshot-none")])
+    items = [
+        ("Close", f"${snap['price']:.2f} on {snap['price_date']}"),
+        ("Shares outstanding", f"{fmt(snap['shares'], 'shares')} (cover page, {snap['shares_as_of']})"),
+        ("Market cap", fmt(snap["market_cap"], "usd")),
+        ("Enterprise value", fmt(snap["enterprise_value"], "usd")),
+        (f"P/E (FY{snap['fiscal_year']} diluted EPS)", fmt(snap["pe"], "x")),
+        (f"EV / EBIT (FY{snap['fiscal_year']})", fmt(snap["ev_ebit"], "x")),
+        ("Free cash flow yield", fmt(snap["fcf_yield"], "pct")),
+    ]
+    return dbc.Card([
+        dbc.CardHeader("Valuation snapshot"),
+        dbc.CardBody(definition_list(items, "snapshot mb-0")),
+    ])
+
+
+INDICATOR_OPTIONS = [
+    {"label": f"{ind.SMA_OVERLAY}-day SMA", "value": "sma"},
+    {"label": f"Bollinger bands ({ind.BOLLINGER_PERIOD}, {ind.BOLLINGER_K:g} sigma)", "value": "bollinger"},
+    {"label": f"RSI ({ind.RSI_PERIOD}, Wilder)", "value": "rsi"},
+    {"label": f"MACD ({ind.MACD_FAST}, {ind.MACD_SLOW}, {ind.MACD_SIGNAL})", "value": "macd"},
+]
+DEFAULT_INDICATORS = ["sma", "rsi", "macd"]
+PRICE_HEIGHT, PANEL_HEIGHT = 420, 160
+
+
+def company_data_line(ticker: str, cov: queries.Coverage, text_filings: int) -> str:
+    """What is stored for one company. Every company has XBRL fundamentals;
+    prices and filing text exist only for some, and the line says which."""
+    price = ("daily prices stored" if ticker in cov.priced else
+             f"no stored prices (only {len(cov.priced)} of the {cov.companies} companies have them), "
+             "so the chart, valuation snapshot and price in the DCF "
+             "are not available")
+    text = (f"filing text of {text_filings} filing{'s' if text_filings != 1 else ''} in the Library"
+            if text_filings else "no filing text loaded, so the Library and Ask tab have no "
+            "passages for it")
+    return f"Stored for {ticker}: XBRL fundamentals; {price}; {text}."
+
+
+def no_price_figure(ticker: str, cov: queries.Coverage, dark: bool = True) -> go.Figure:
+    """An empty chart that says why, instead of keeping another symbol's prices."""
+    fig = none_figure(dark)
+    fig.update_layout(height=160, annotations=[dict(
+        text=f"No stored price for {ticker}.<br>" + cov.price_sentence().replace(" and for ", "<br>and for "),
+        xref="paper", yref="paper", x=0.5, y=0.5, showarrow=False, font_size=13)])
+    return fig
+
+
+def price_figure(rows: list[tuple], symbol: str, dark: bool = True,
+                 show: list[str] | tuple[str, ...] = tuple(DEFAULT_INDICATORS)) -> go.Figure:
+    """Candlestick chart with optional overlays (SMA, Bollinger) on the price
+    panel and one panel each below it for RSI and MACD."""
+    show = set(show or ())
+    panels = [p for p in ("rsi", "macd") if p in show]
+    n_rows = 1 + len(panels)
+    height = PRICE_HEIGHT + PANEL_HEIGHT * len(panels)
+    fig = make_subplots(rows=n_rows, cols=1, shared_xaxes=True, vertical_spacing=0.03,
+                        row_heights=[PRICE_HEIGHT] + [PANEL_HEIGHT] * len(panels),
+                        subplot_titles=[f"{symbol} daily"] + [
+                            {"rsi": f"RSI ({ind.RSI_PERIOD})",
+                             "macd": f"MACD ({ind.MACD_FAST}, {ind.MACD_SLOW}, {ind.MACD_SIGNAL})"}[p]
+                            for p in panels])
+    if rows:
+        d, o, h, lo, c, _ = zip(*rows)
+        fig.add_trace(go.Candlestick(x=d, open=o, high=h, low=lo, close=c, name=symbol), row=1, col=1)
+        if "bollinger" in show:
+            b = ind.bollinger(c)
+            band = dict(color="rgba(150,150,150,0.8)", width=1)
+            fig.add_trace(go.Scatter(x=d, y=b.upper, name="Upper band", line=band), row=1, col=1)
+            fig.add_trace(go.Scatter(x=d, y=b.lower, name="Lower band", line=band, fill="tonexty",
+                                     fillcolor="rgba(150,150,150,0.10)"), row=1, col=1)
+            fig.add_trace(go.Scatter(x=d, y=b.middle, name=f"SMA {ind.BOLLINGER_PERIOD}",
+                                     line=dict(color="rgba(150,150,150,0.8)", width=1, dash="dot")),
+                          row=1, col=1)
+        if "sma" in show:
+            fig.add_trace(go.Scatter(x=d, y=ind.sma(c, ind.SMA_OVERLAY), name=f"SMA {ind.SMA_OVERLAY}",
+                                     line=dict(color="#f0a202", width=1.5)), row=1, col=1)
+        for r, panel in enumerate(panels, start=2):
+            if panel == "rsi":
+                fig.add_trace(go.Scatter(x=d, y=ind.rsi(c), name=f"RSI {ind.RSI_PERIOD}",
+                                         line=dict(color="#7e57c2", width=1.5)), row=r, col=1)
+                for level in (ind.RSI_OVERSOLD, ind.RSI_OVERBOUGHT):
+                    fig.add_hline(y=level, line=dict(color="gray", width=1, dash="dash"), row=r, col=1)
+                fig.update_yaxes(range=[0, 100], tickvals=[ind.RSI_OVERSOLD, 50, ind.RSI_OVERBOUGHT],
+                                 row=r, col=1)
+            else:
+                m = ind.macd(c)
+                colors = ["#26a69a" if v is not None and v >= 0 else "#ef5350" for v in m.histogram]
+                fig.add_trace(go.Bar(x=d, y=m.histogram, name="Histogram", marker_color=colors),
+                              row=r, col=1)
+                fig.add_trace(go.Scatter(x=d, y=m.macd, name="MACD",
+                                         line=dict(color="#2962ff", width=1.5)), row=r, col=1)
+                fig.add_trace(go.Scatter(x=d, y=m.signal, name="Signal",
+                                         line=dict(color="#ff6d00", width=1.5)), row=r, col=1)
+    fig.update_xaxes(rangeslider_visible=False)
+    fig.update_layout(
+        template="plotly_dark" if dark else "plotly_white",
+        margin=dict(l=40, r=10, t=30, b=30), height=height, showlegend=False,
+        paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)", hovermode="x unified",
+    )
+    fig.update_annotations(x=0.01, xanchor="left", font_size=13)
+    return fig
+
+
+def company_view(companies: list[dict], symbol_options: list[dict]) -> html.Div:
+    """The Company tab: statements and ratios on the left, the price chart and
+    valuation snapshot on the right, then the nearest peers and the DCF card."""
+    return html.Div(id="company-view", children=[
+        dbc.Row([
+            dbc.Col(dcc.Dropdown(id="ticker", clearable=False, value=companies[0]["ticker"],
+                                 options=company_options(companies)), md=4),
+            dbc.Col([html.Div(id="company-meta", className="small text-muted pt-2"),
+                     html.Div(id="company-data", className="small text-muted")], md=8),
+        ], className="mb-3"),
+        dbc.Row([
+            dbc.Col([
+                dbc.Tabs([dbc.Tab(label=label, tab_id=key) for key, label in STATEMENTS],
+                         id="statement-tab", active_tab="income"),
+                html.Div(id="statement", className="mt-2"),
+                html.H6("Ratios (hover a name for its formula)", className="mt-3"),
+                html.Div(id="ratios"),
+                html.Div(explain_result(None, EXPLAIN_HINT), id="explain-result",
+                         className="mt-2"),
+            ], lg=5),
+            dbc.Col([
+                dcc.Dropdown(id="symbol", options=symbol_options, clearable=False,
+                             value=symbol_options[0]["value"]),
+                dcc.Checklist(id="indicators", options=INDICATOR_OPTIONS,
+                              value=DEFAULT_INDICATORS, inline=True,
+                              className="small mt-2", inputClassName="me-1",
+                              labelClassName="me-3"),
+                dcc.Graph(id="chart", config={"displaylogo": False}),
+                dbc.Row([
+                    dbc.Col(html.Div(id="snapshot"), md=6),
+                    dbc.Col([html.H6("Recent filings"),
+                             html.Ul(id="filings", className="small")], md=6),
+                ], className="mt-2"),
+            ], lg=7),
+        ]),
+        html.Div(id="peers", className="mt-3"),
+        dcf_card(),
+    ])
