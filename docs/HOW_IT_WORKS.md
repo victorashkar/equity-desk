@@ -594,6 +594,96 @@ for Apple and Coca-Cola, finds each hand-typed figure in the filing text, and
 checks for every company and year that the steps add up to the last bar
 within $1.
 
+### Percentile within the industry: is 18% high?
+
+A margin of 18% means little on its own. For a software company it is low,
+for a supermarket it would be remarkable. So next to each ratio the Company
+view draws a **strip**: one dot for every company in the same SIC division
+that reports the ratio, placed from the lowest value on the left to the
+highest on the right, a short vertical tick at the division's median, and
+the company itself as the larger accent-coloured dot. Under the strip is its
+**percentile**, and hovering a dot names that company and its figure. A
+switch above the table ranks either the latest fiscal year or the latest
+trailing twelve months.
+
+**The division.** The SEC gives every filer a four-digit SIC code; its
+first level, the division, groups the codes into broad industries. The 100
+companies fall into eight: Manufacturing (25 companies), Finance, insurance
+and real estate (24), Services (22), Transportation, communications and
+utilities (15), Retail trade (10), Mining (2), Construction (1) and
+Wholesale trade (1).
+
+**The percentile.** Line up the companies of the division that have the
+ratio from lowest to highest. A company's rank is one plus the number of
+companies with a strictly lower value, and its percentile is
+
+    percentile = (rank - 1) / (companies ranked - 1)
+
+so the lowest is 0 and the highest is 100 (the database stores 0 to 1;
+this is SQL's PERCENT_RANK). Two companies with the same value share the
+lower rank, so neither is put above the other.
+
+Worked example: Coca-Cola's operating margin in FY2025 was 28.7%. Of the 25
+manufacturers, 6 have no operating margin (Chevron, GE, IBM, Johnson &
+Johnson, Eli Lilly and Merck tag no operating income line), so 19 are
+ranked. Eleven of them are below 28.7% (Intel's -4.2% up to Amgen's 24.7%),
+so Coca-Cola's rank is 12 and its percentile (12 - 1) / (19 - 1) = 0.611,
+shown as the 61st percentile; the division median is 24.6% (AbbVie, the
+tenth of 19). Across all 75 companies with an operating margin it is the
+45th, (45 - 1) / (75 - 1) = 0.595.
+
+**What is not ranked.** A company without the figure is left out and the
+strip says "not available"; it is never ranked as zero. Return on equity and
+debt to equity are not ranked when equity at the period end is zero or
+negative (9 companies on the fiscal year), and ROIC when invested capital
+(equity + debt - cash) is (Booking): a lower debt to equity on negative
+equity is not less borrowing, it is the sign of the denominator. This is the
+Compare tab's rule. Free cash flow and the TTM revenue and income lines are
+dollar amounts, which measure size rather than performance, so they are not
+ranked. A company alone in its division with a ratio (Quanta Services in
+Construction, McKesson in Wholesale trade) is counted but gets no
+percentile: a percentile of one would read as "the lowest".
+
+**What a percentile says.** Only where a figure sits among the companies
+that report it, in this universe and this period: Coca-Cola's operating
+margin is higher than those of 11 of the 18 other manufacturers that report
+one.
+
+**What it does not say.**
+
+- *Good or bad.* A high percentile is a high value. Debt to equity at the
+  80th percentile means more borrowing than most, which is not "better".
+- *By how much.* The 61st and the 67th percentile can be 28.7% and 33.0%
+  or 28.7% and 28.8%; the strip shows the gaps, the percentile does not.
+- *Against the whole industry.* The universe is 100 large US filers, not every
+  company. Ranked against 19 manufacturers, one company moving changes
+  everyone's percentile by about five points.
+- *Against like businesses.* A division is broad. Manufacturing puts
+  Coca-Cola next to Nvidia and Caterpillar. In Finance only three companies
+  have a gross margin (banks report none): UnitedHealth (88.7%), Equinix and
+  Welltower, so UnitedHealth is at the 100th percentile of its division only
+  because it is compared with two property companies. Read the count under
+  each strip: a percentile of 3 companies says little.
+- *Against the same year.* Fiscal years end in different months; on the
+  latest fiscal year a company whose year ends in January is ranked against
+  years that ended up to eleven months earlier. The TTM switch ranks the
+  latest four quarters instead (section 3).
+
+**The screener** can filter on the same numbers: choose a ratio under
+"Percentile in industry", within the SIC division or across all companies,
+and type a range from 0 to 100. A company without a percentile follows the
+screener's missing-value rule (section 7): it stays in the list as "not
+available" unless the box to drop missing values is ticked.
+
+**How it is checked.** The ranks are a dbt mart, `ratio_percentiles`, with
+schema tests that every percentile lies between 0 and 1, equals (rank - 1)
+/ (ranked - 1), and that each stored count equals the number of companies
+ranked in its group. `tests/test_ratio_percentiles.py` works three
+companies' ranks by hand on a five-company fixture with a tie and a missing
+value, and the benchmark recomputes every rank, count, percentile and median
+in plain Python, by counting the values below each one, from ratios it
+recomputes itself from the raw SEC facts (section 13).
+
 ## 4. Market multiples
 
 These use today's price as well as the filings (section 8 applies the same
