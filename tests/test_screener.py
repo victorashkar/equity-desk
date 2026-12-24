@@ -154,3 +154,15 @@ def test_screener_callback_body(wh):
     data2, summary2 = screener_result(wh, mins, maxs, [], None)
     assert len(data2) > len(data)
     assert any(d["operating_margin"] == "not available" for d in data2)
+
+
+def test_price_note_names_what_the_market_columns_need(wh, wh_unpriced):
+    from equity_desk import queries
+    from equity_desk.views.screener import price_note
+
+    note = price_note(queries.coverage(wh))
+    assert "Daily prices are stored for all 100 companies" in note
+    assert "For the other" not in note           # no "other 0 companies"
+    assert "cover-page share count" in note and "split basis" in note
+    note = price_note(queries.coverage(wh_unpriced))
+    assert note.endswith("For the other 2 companies these three columns read 'not available'.")
