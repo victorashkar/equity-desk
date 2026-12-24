@@ -1,7 +1,7 @@
 {
   "run": {
     "command": "python -m equity_desk.bench",
-    "started_at": "2026-12-24T04:04:25-08:00",
+    "started_at": "2026-12-24T05:18:23-08:00",
     "machine": {
       "os": "macOS 26.5.1",
       "arch": "arm64",
@@ -17,21 +17,21 @@
       "scikit-learn": "1.9.1",
       "networkx": "3.6.1"
     },
-    "commit": "d15ed95c9802",
+    "commit": "98ae43503116",
     "uncommitted_code_or_data": false
   },
   "extract_retrieved": "2026-12-22",
   "companies": 100,
   "rows": {
-    "fundamentals": 21227,
-    "xbrl_facts": 59029,
+    "fundamentals": 21373,
+    "xbrl_facts": 59183,
     "price_rows": 129890,
-    "ratio_rows": 12987
+    "ratio_rows": 14985
   },
   "ratio_reconciliation": {
-    "checked": 12987,
-    "matched": 12987,
-    "both_missing": 2899,
+    "checked": 14985,
+    "matched": 14985,
+    "both_missing": 4725,
     "match_rate": 1.0,
     "mismatches": []
   },
@@ -117,8 +117,8 @@
         ]
       },
       "provision_for_credit_losses": {
-        "companies": 15,
-        "finance_division": 11,
+        "companies": 16,
+        "finance_division": 12,
         "in": [
           "AXP",
           "BAC",
@@ -131,10 +131,31 @@
           "GS",
           "JPM",
           "MS",
+          "SCHW",
           "SNPS",
           "TMUS",
           "WELL",
           "WFC"
+        ]
+      },
+      "loans": {
+        "companies": 14,
+        "finance_division": 8,
+        "in": [
+          "BAC",
+          "BNY",
+          "C",
+          "CAT",
+          "COF",
+          "CRWD",
+          "CSCO",
+          "GS",
+          "JPM",
+          "MS",
+          "PANW",
+          "SCHW",
+          "TMUS",
+          "VZ"
         ]
       }
     },
@@ -968,6 +989,7 @@
           "current_liabilities"
         ],
         "bank_lines": [
+          "loans",
           "net_interest_income",
           "provision_for_credit_losses"
         ]
@@ -1023,6 +1045,7 @@
           "current_liabilities"
         ],
         "bank_lines": [
+          "loans",
           "net_interest_income",
           "provision_for_credit_losses"
         ]
@@ -1089,6 +1112,7 @@
           "current_liabilities"
         ],
         "bank_lines": [
+          "loans",
           "net_interest_income",
           "provision_for_credit_losses"
         ]
@@ -1104,6 +1128,7 @@
           "interest_expense"
         ],
         "bank_lines": [
+          "loans",
           "provision_for_credit_losses"
         ]
       },
@@ -1191,6 +1216,7 @@
           "current_liabilities"
         ],
         "bank_lines": [
+          "loans",
           "net_interest_income",
           "provision_for_credit_losses"
         ]
@@ -1232,7 +1258,9 @@
           "buybacks",
           "short_term_debt"
         ],
-        "bank_lines": []
+        "bank_lines": [
+          "loans"
+        ]
       },
       "CSCO": {
         "fiscal_year": 2026,
@@ -1244,6 +1272,7 @@
         "of": 25,
         "missing": [],
         "bank_lines": [
+          "loans",
           "provision_for_credit_losses"
         ]
       },
@@ -1399,6 +1428,7 @@
           "short_term_debt"
         ],
         "bank_lines": [
+          "loans",
           "net_interest_income",
           "provision_for_credit_losses"
         ]
@@ -1529,6 +1559,7 @@
           "long_term_debt"
         ],
         "bank_lines": [
+          "loans",
           "net_interest_income",
           "provision_for_credit_losses"
         ]
@@ -1699,6 +1730,7 @@
           "short_term_debt"
         ],
         "bank_lines": [
+          "loans",
           "net_interest_income",
           "provision_for_credit_losses"
         ]
@@ -1826,7 +1858,9 @@
           "long_term_debt",
           "short_term_debt"
         ],
-        "bank_lines": []
+        "bank_lines": [
+          "loans"
+        ]
       },
       "PG": {
         "fiscal_year": 2026,
@@ -1998,7 +2032,9 @@
           "current_liabilities"
         ],
         "bank_lines": [
-          "net_interest_income"
+          "loans",
+          "net_interest_income",
+          "provision_for_credit_losses"
         ]
       },
       "SNOW": {
@@ -2139,6 +2175,7 @@
           "interest_expense"
         ],
         "bank_lines": [
+          "loans",
           "provision_for_credit_losses"
         ]
       },
@@ -2259,7 +2296,9 @@
           "capex",
           "buybacks"
         ],
-        "bank_lines": []
+        "bank_lines": [
+          "loans"
+        ]
       },
       "WELL": {
         "fiscal_year": 2025,
@@ -2356,40 +2395,22 @@
   "derivation_check": {
     "provision_for_credit_losses": {
       "company_years": 17,
-      "companies": 4,
-      "within_1pct": 7,
-      "within_half_million": 2,
-      "share_within_1pct": 0.4117647058823529,
+      "companies": 5,
+      "within_1pct": 15,
+      "within_half_million": 9,
+      "share_within_1pct": 0.8823529411764706,
       "largest_gaps": [
         {
-          "ticker": "C",
-          "fiscal_year": 2021,
-          "reported": -3103000000.0,
-          "derived": -3891000000.0
+          "ticker": "GS",
+          "fiscal_year": 2024,
+          "reported": 1348000000.0,
+          "derived": 1304000000.0
         },
         {
-          "ticker": "BAC",
-          "fiscal_year": 2021,
-          "reported": -4173000000.0,
-          "derived": -4594000000.0
-        },
-        {
-          "ticker": "BAC",
-          "fiscal_year": 2020,
-          "reported": 10565000000.0,
-          "derived": 11320000000.0
-        },
-        {
-          "ticker": "C",
-          "fiscal_year": 2022,
-          "reported": 4745000000.0,
-          "derived": 5036000000.0
-        },
-        {
-          "ticker": "C",
+          "ticker": "JPM",
           "fiscal_year": 2023,
-          "reported": 7786000000.0,
-          "derived": 7361000000.0
+          "reported": 9320000000.0,
+          "derived": 9098000000.0
         }
       ]
     },
@@ -3048,8 +3069,8 @@
       }
     },
     "slider_recompute": {
-      "p50_ms": 16.26,
-      "p95_ms": 18.21,
+      "p50_ms": 16.45,
+      "p95_ms": 18.03,
       "n": 200
     }
   },
@@ -14957,8 +14978,8 @@
       "documents": 10,
       "passages": 3708,
       "vocabulary": 109785,
-      "load_s": 0.009,
-      "index_build_s": 0.305,
+      "load_s": 0.008,
+      "index_build_s": 0.312,
       "retrieval": {
         "queries": 22,
         "k": 5,
@@ -15023,9 +15044,9 @@
       },
       "latency": {
         "searches": 440,
-        "median_ms": 0.91,
-        "p95_ms": 1.07,
-        "max_ms": 1.29
+        "median_ms": 0.94,
+        "p95_ms": 1.12,
+        "max_ms": 1.27
       }
     },
     "universe": {
@@ -15104,38 +15125,34 @@
       "p-msft-copilot"
     ],
     "latency_ms": {
-      "median": 1.2,
-      "p95": 3.2,
-      "max": 7.42
+      "median": 1.26,
+      "p95": 3.16,
+      "max": 8.21
     },
-    "setup_s": 0.311
+    "setup_s": 0.32
   },
   "peers": {
     "companies": 100,
-    "ratios": 15,
+    "ratios": 17,
     "min_shared": 8,
     "k": 5,
     "ratios_reported": {
-      "min": 6,
+      "min": 7,
       "median": 13.0,
       "max": 15
     },
-    "companies_with_k_peers": 94,
+    "companies_with_k_peers": 98,
     "companies_with_no_peers": [
-      "BAC",
       "IBKR",
-      "JPM",
-      "MS",
-      "WELL",
-      "WFC"
+      "WELL"
     ],
-    "peer_slots": 470,
-    "same_sic2": 79,
-    "same_sic2_share": 0.1681,
-    "same_sic4": 35,
-    "random_baseline_share": 0.0608,
-    "ceiling_share": 0.6277,
-    "lift_over_random": 2.77,
+    "peer_slots": 490,
+    "same_sic2": 98,
+    "same_sic2_share": 0.2,
+    "same_sic4": 48,
+    "random_baseline_share": 0.0807,
+    "ceiling_share": 0.651,
+    "lift_over_random": 2.48,
     "label_shuffle": {
       "permutations": 1000,
       "seed": 11,
@@ -15188,9 +15205,9 @@
       "H": {
         "name": "Finance, insurance and real estate",
         "companies": 24,
-        "hits": 8,
-        "slots": 90,
-        "share": 0.0889
+        "hits": 27,
+        "slots": 110,
+        "share": 0.2455
       },
       "I": {
         "name": "Services",
@@ -15200,33 +15217,65 @@
         "share": 0.2727
       }
     },
-    "median_top1_similarity": 0.8614,
+    "median_top1_similarity": 0.8657,
     "min_shared_sweep": {
       "4": {
         "companies_with_peers": 100,
-        "same_sic2_share": 0.184,
+        "same_sic2_share": 0.186,
         "random_baseline_share": 0.0582
       },
       "6": {
         "companies_with_peers": 100,
-        "same_sic2_share": 0.184,
+        "same_sic2_share": 0.186,
         "random_baseline_share": 0.0582
       },
       "8": {
-        "companies_with_peers": 94,
-        "same_sic2_share": 0.1681,
-        "random_baseline_share": 0.0608
+        "companies_with_peers": 98,
+        "same_sic2_share": 0.2,
+        "random_baseline_share": 0.0807
       },
       "10": {
-        "companies_with_peers": 84,
-        "same_sic2_share": 0.181,
-        "random_baseline_share": 0.0727
+        "companies_with_peers": 90,
+        "same_sic2_share": 0.1875,
+        "random_baseline_share": 0.086
       },
       "12": {
         "companies_with_peers": 70,
         "same_sic2_share": 0.1914,
         "random_baseline_share": 0.083
       }
+    },
+    "finance": {
+      "ratios": 17,
+      "companies": 24,
+      "median_ratios_reported": 10.0,
+      "median_ratios_reported_other": 13.0,
+      "with_k_peers": 22,
+      "with_no_peers": [
+        "IBKR",
+        "WELL"
+      ],
+      "peer_slots": 110,
+      "finance_peers": 56,
+      "finance_peer_share": 0.5091
+    },
+    "finance_without_bank_ratios": {
+      "ratios": 15,
+      "companies": 24,
+      "median_ratios_reported": 9.0,
+      "median_ratios_reported_other": 13.0,
+      "with_k_peers": 18,
+      "with_no_peers": [
+        "BAC",
+        "IBKR",
+        "JPM",
+        "MS",
+        "WELL",
+        "WFC"
+      ],
+      "peer_slots": 90,
+      "finance_peers": 30,
+      "finance_peer_share": 0.3333
     },
     "graph": {
       "nodes": {
@@ -15236,12 +15285,12 @@
       },
       "edges": {
         "in_industry": 100,
-        "peer": 312,
+        "peer": 321,
         "in_group": 59
       }
     },
-    "fit_ms": 23.7,
-    "graph_build_ms": 3.9
+    "fit_ms": 25.0,
+    "graph_build_ms": 4.0
   },
   "freshness": {
     "as_of": "2026-12-24",
@@ -15280,7 +15329,7 @@
       },
       {
         "table": "raw.xbrl_facts",
-        "rows": 59029,
+        "rows": 59183,
         "retrieved_at": "2026-12-22T10:12:13Z",
         "age_days": 2,
         "max_age_days": 8,
@@ -15450,18 +15499,18 @@
   },
   "speed": {
     "warehouse_build": {
-      "p50_ms": 3096.54,
-      "p95_ms": 3128.7,
+      "p50_ms": 3168.21,
+      "p95_ms": 3226.69,
       "n": 5
     },
     "company_view_queries": {
-      "p50_ms": 7.95,
-      "p95_ms": 9.33,
+      "p50_ms": 7.47,
+      "p95_ms": 8.63,
       "n": 100
     },
     "screener_refresh": {
-      "p50_ms": 3.68,
-      "p95_ms": 3.99,
+      "p50_ms": 3.65,
+      "p95_ms": 3.97,
       "n": 200,
       "universe": 100,
       "result_sizes": {
