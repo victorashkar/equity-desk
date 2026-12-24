@@ -76,9 +76,9 @@ def test_dbt_build_passes_and_matches_the_python_build(tmp_path):
     result = dbt_build(db, as_of=FIXED_TODAY, target_dir=tmp_path)
     assert result.returncode == 0, result.stdout[-3000:]
     assert "ERROR=0" in result.stdout
-    # The only finding is the warn-only review list: six net margins above 1
-    # (CME 2017 tax benefit, IBKR 2021-2025 revenue tag without interest income).
-    assert "WARN=1" in result.stdout and "WARN 6 net_margin_above_1_for_review" in result.stdout
+    # The only finding is the warn-only review list: one net margin above 1
+    # (CME 2017, a tax benefit).
+    assert "WARN=1" in result.stdout and "WARN 1 net_margin_above_1_for_review" in result.stdout
 
     assert _marts(db) == python_marts      # dbt rebuilt the marts: identical rows
     con = duckdb.connect(str(db), read_only=True)

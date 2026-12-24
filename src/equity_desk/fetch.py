@@ -12,6 +12,8 @@ submission fields, and daily price rows. data/extract/manifest.json lists every
 extract file with its source URL and retrieval date.
 
 Run:  python -m equity_desk.fetch
+      python -m equity_desk.fetch --retrim   re-trim the company facts from the
+                                             data/raw cache, no network
 """
 
 from __future__ import annotations
@@ -300,6 +302,29 @@ def fetch_fundamentals(extract_dir: Path = config.EXTRACT_DIR, raw_dir: Path = c
     return merge_manifest(extract_dir, FUNDAMENTALS_PREFIXES, entries)
 
 
+class _NoNetwork:
+    """A session that refuses every request: a re-trim reads only the cache."""
+
+    def get(self, url, headers=None, timeout=None):
+        raise RuntimeError(f"not in the data/raw cache: {url}")
+
+
+def retrim_company_facts(extract_dir: Path = config.EXTRACT_DIR,
+                         raw_dir: Path = config.RAW_DIR) -> list[str]:
+    """Write every companyfacts_*.json of the extract again from the full
+    responses cached in data/raw, with the dictionary's current tags. Nothing
+    is downloaded (a missing cache file is an error), and the manifest, the
+    submissions and fetch_stats.json are left as they are: the source files
+    and their retrieval dates do not change, only what is kept from them."""
+    sec = PoliteClient(raw_dir / "sec", config.SEC_USER_AGENT, retries=0, session=_NoNetwork())
+    written = []
+    for ticker, cik in config.COMPANIES.items():
+        got = sec.get(SEC_FACTS.format(cik=cik), use_cache=True)
+        _write_json(extract_dir / "sec" / f"companyfacts_{ticker}.json", trim_company_facts(got.json()))
+        written.append(ticker)
+    return written
+
+
 def fetch_market(extract_dir: Path = config.EXTRACT_DIR, raw_dir: Path = config.RAW_DIR,
                  treasury_years: tuple[int, ...] = TREASURY_YEARS, refresh: bool = False) -> dict:
     """The daily part: Treasury yield curves, stock, ETF and crypto prices."""
@@ -324,7 +349,13 @@ def main(argv: list[str] | None = None) -> None:
                     help="ignore the raw cache and download everything again")
     ap.add_argument("--treasury-only", action="store_true",
                     help="fetch only the Treasury yield curves and update their manifest entries")
+    ap.add_argument("--retrim", action="store_true",
+                    help="re-trim the company facts from the data/raw cache without network")
     args = ap.parse_args(argv)
+    if args.retrim:
+        done = retrim_company_facts()
+        print(f"re-trimmed {len(done)} company facts files from {config.RAW_DIR / 'sec'}, no network")
+        return
     if args.treasury_only:
         m = fetch_treasury(refresh=args.refresh)
         print(f"wrote {len(TREASURY_YEARS)} Treasury yield curve files to {config.EXTRACT_DIR / 'treasury'}")

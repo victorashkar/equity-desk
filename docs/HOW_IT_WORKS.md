@@ -73,8 +73,10 @@ applies five plain rules:
    same year (a restatement), the later one is used. The older value is not
    thrown away; it stays in a history table with its accession number.
 4. **First matching tag wins.** Companies do not all use the same tag. The
-   concept dictionary lists, for each of 25 concepts, the acceptable tags in
-   order of preference. Apple, for example, reported revenue as `SalesRevenueNet`
+   concept dictionary lists, for each of 27 concepts, the acceptable tags in
+   order of preference. 25 are core lines that every company's statements have
+   a place for; 2 are bank lines (net interest income and the provision for
+   credit losses, explained below). Apple, for example, reported revenue as `SalesRevenueNet`
    until 2018 and as `RevenueFromContractWithCustomerExcludingAssessedTax` after.
 
 5. **A few figures may be derived, and say so.** Some companies leave out a
@@ -85,6 +87,7 @@ applies five plain rules:
    | Total liabilities | Total liabilities and equity - total equity - redeemable equity | Coca-Cola FY2024 shows no total liabilities line: 100,549 - 26,372 = $74,177m |
    | SG&A | Selling and marketing + general and administrative | Microsoft FY2024: 24,456 + 7,609 = $32,065m |
    | Short-term debt | Current part of long-term debt + short-term borrowings (or commercial paper + other short-term borrowings) | Coca-Cola FY2025: 1,822 + 1,495 + 56 = $3,373m |
+   | Provision for credit losses | Credit losses on loans + credit losses on unfunded lending commitments | Morgan Stanley FY2025: 230 + 119 = $349m, the figure its income statement prints |
 
    The first row is the balance sheet identity: assets = liabilities + equity,
    so liabilities = (liabilities + equity) - equity. "Redeemable equity" is
@@ -98,13 +101,85 @@ applies five plain rules:
    company reports both, the two can be compared: derived total liabilities
    match the reported figure within 1% in 693 of 704 company-years. Short-term
    debt is less reliable (53 of 85), because companies group their borrowings
-   in different ways.
+   in different ways, and so is the provision for credit losses (7 of 17,
+   explained below).
+
+**Banks and brokers: why their revenue is defined differently.** A shop's
+revenue is what customers paid it, and its first cost is what the goods cost
+(cost of revenue); revenue minus that cost is gross profit. A bank does not
+work like that. Most of what it earns is interest on the loans and bonds it
+holds, and its biggest cost is the interest it pays on the deposits and
+borrowings that fund them. So a bank reports **net revenue**: its fees,
+commissions and trading income, plus **net interest income** (interest
+earned minus interest paid). Goldman Sachs's FY2025 income statement (10-K
+page 138) shows it line by line, in $ millions:
+
+| Line | FY2025 |
+|---|---|
+| Non-interest revenues (advice, asset management, commissions, trading) | 44,724 |
+| Interest income | 80,373 |
+| Interest expense | 66,814 |
+| Net interest income: 80,373 - 66,814 | 13,559 |
+| Total net revenues: 44,724 + 13,559 | 58,283 |
+| Provision for credit losses | (1,113) |
+| Net earnings | 17,176 |
+
+Net revenue is the bank's comparable top line: the figure analysts compare
+banks on, and the one their margins are measured against. In
+XBRL it is tagged `RevenuesNetOfInterestExpense`. Goldman Sachs, Morgan
+Stanley and Wells Fargo use only that tag for their top line, so until it was
+added their revenue and every margin read "not available". The dictionary
+now tries `Revenues` first, then `RevenuesNetOfInterestExpense`, then the
+"revenue from contracts with customers" tags most other companies use. The
+order matters: American Express and Interactive Brokers tag both net revenue
+and a contract-revenue figure that holds only part of their fee income, and
+reading that figure first made Interactive Brokers' net margin look like 179% in
+FY2025 (net income larger than "revenue").
+
+Two consequences follow:
+
+- **Gross margin stays "not available" for a bank.** Interest expense, the
+  bank's main cost, is already taken out of net revenue, and there is no
+  cost of goods to subtract. A "gross margin" of net revenue over itself
+  would read 100% and mean nothing, so the app does not compute one; the
+  test suite checks that every company-year whose revenue is net of interest
+  expense has no gross margin.
+- **Net margin works.** Net income over net revenue compares like with
+  like: Goldman Sachs earned 17,176 / 58,283 = 29.5% of its net revenue in
+  FY2025.
+
+The two bank lines are shown on the income statement only where a filing
+reports them, because an industrial company has nothing to report there:
+
+- **Net interest income** (`InterestIncomeExpenseNet`, the only tag any
+  company in the universe uses for it). Reported by 12 companies on their
+  latest year, 11 of them in finance.
+- **Provision for credit losses**: what the bank set aside in the year for
+  loans it expects will not be repaid. It is a cost of lending, and it is
+  negative when the bank releases reserves it no longer needs (Goldman Sachs
+  above). Banks tag it three ways: as one total
+  (`ProvisionForLoanLeaseAndOtherLosses`: JPMorgan, Wells Fargo, Goldman
+  Sachs, BNY), as the provision on loans (`ProvisionForLoanLossesExpensed`:
+  American Express and Capital One, where it is the whole provision, but
+  Citigroup, where it is only the loans part), or only in parts, which the
+  derivation in the table above adds up (Morgan Stanley; Bank of America
+  since 2022, whose FY2025 parts 5,595 + 80 = 5,675 equal its printed
+  provision). Where a bank tags both a provision and its parts, the sum of
+  the parts is within 1% of the tag in only 7 of 17 company-years: in 7 of
+  the 10 others the tag is the loans part alone (Bank of America in 2020 and
+  2021, Citigroup), and in 3 the parts leave out securities and other assets
+  (JPMorgan, Goldman Sachs).
+
+These tags were not guessed: they come from a scan of the full company
+facts of the 24 finance, insurance and real-estate companies, and
+`python -m equity_desk.fetch --retrim` rebuilt the stored extract from the
+downloaded files without a new download.
 
 **How often rules 3 and 4 matter.** `python -m equity_desk.xbrl_normalise`
 counts both on the committed extract. Tag changes are common: 41 of the 100
 companies filed revenue under more than one tag over the years. Changed
-figures are common too: for 1,551 of 19,869 company-concept-years (7.8%) the
-latest 10-K shows a different number from the one first filed. 1,103 of them move by
+figures are common too: for 1,577 of 20,199 company-concept-years (7.8%) the
+latest 10-K shows a different number from the one first filed. 1,123 of them move by
 less than 5%. Some are large and have a plain reason: after
 Amazon's 20-for-1 split in 2022, its FY2021 diluted share count went from
 515m to 10,296m, because every earlier share count is restated for a split.
@@ -940,7 +1015,7 @@ installed on the machine these numbers come from, and the tests use a
 stand-in that returns fixed text. The check guards numbers and quotations,
 not meaning: a sentence that cites the right figure but describes it wrongly
 ("revenue fell to $391,035m" when it rose) passes. The word lists know the
-25 statement lines and 13 ratios; a question about anything else, such as a
+27 statement lines and 13 ratios; a question about anything else, such as a
 segment's sales, goes to the passage search.
 
 ## 13. How we know the numbers are right
@@ -951,12 +1026,14 @@ segment's sales, goes to the passage search.
   table above. The tests fail if the database disagrees.
 - **Full reconciliation.** The benchmark recomputes every ratio for every year
   of all 100 companies (12,987 values) a second time with separate code and
-  compares the two. All 12,987 agree, including the 2,979 that are "not
+  compares the two. All 12,987 agree, including the 2,899 that are "not
   available" in both.
 - **Coverage report.** For each company's latest year the benchmark counts how
-  many of the 25 concepts were found: 83.2% overall, 92.3% for manufacturers
-  and 67.7% for banks, insurers and property companies, whose statements simply
-  have no gross profit, R&D or current assets lines. The list of missing
+  many of the 25 core concepts were found: 83.3% overall, 92.3% for
+  manufacturers and 68.2% for banks, insurers and property companies, whose
+  statements simply have no gross profit, R&D or current assets lines. The two
+  bank lines are counted apart (net interest income for 12 companies, the
+  provision for credit losses for 15). The list of missing
   concepts per company is in `results/coverage.md`.
 - **Missing-data tests.** A test deletes a tag from a copy of the data and checks
   that the affected ratios become "not available" while the rest stay correct,
@@ -1013,12 +1090,13 @@ segment's sales, goes to the passage search.
   If any rule fails, the automatic build on GitHub fails too.
 
   The rule that only raises a flag for a human is a net margin above 100%. It
-  flags six company-years. CME in 2017 earned more after tax than before,
-  because of a tax benefit. Interactive Brokers' tagged revenue covers
-  commissions and fees only, not the interest it earns, so its profit looks larger than its
-  "revenue". Neither is an error in the arithmetic, but a reader should know.
+  flags one company-year: CME in 2017 earned more after tax than before,
+  because of a tax benefit. That is not an error in the arithmetic, but a
+  reader should know. It used to flag five more, Interactive Brokers' 2021 to
+  2025, while its revenue was read from a tag that covers commissions and
+  fees only; reading its net revenue instead (section 2) cleared them.
 
-## 14. The evaluation suite: 37,943 checks and 500 questions
+## 14. The evaluation suite: 38,286 checks and 516 questions
 
 Section 13 lists tests written for one case at a time. The evaluation suite
 (`python -m equity_desk.evaluation`) checks everything at once, and its
@@ -1030,12 +1108,12 @@ with `--freeze`.
 
 To see this for yourself, run `python -m equity_desk.evaluation --check`. It
 takes about 4 seconds and prints, among other lines, "Financial checks:
-37,899 of 37,943 pass" and "Questions: 500", then "No score below
+38,242 of 38,286 pass" and "Questions: 516", then "No score below
 results/eval_scores.json." Those totals are the `counts` at the top of that
 file. The automatic build runs the same command in the step called
 "Evaluation suite" in `.github/workflows/ci.yml`. If any score, or the number
 of checks or questions, comes out lower than the file, the command names what
-fell (for example "answer_accuracy fell from 100.0000% to 96.6258%") and
+fell (for example "answer_accuracy fell from 100.0000% to 95.6140%") and
 stops with an error, and the build is marked failed. Counting the checks
 matters: otherwise someone could make the pass rate look better by deleting
 the checks that fail.
@@ -1045,7 +1123,7 @@ the checks that fail.
 The checks read the SEC files as downloaded (the committed extract), not the
 database, and compare.
 
-- **Facts (20,887 checks, all pass).** For every figure in the database: does
+- **Facts (21,227 checks, all pass).** For every figure in the database: does
   the SEC file contain exactly this value, under this tag, for this period,
   in this 10-K? Is a revenue or cash flow figure a full year (350 to 380 days,
   not a quarter)? Has no later 10-K restated it (section 2's "latest filing
@@ -1054,7 +1132,7 @@ database, and compare.
   from the SEC file.
 - **Ratios (12,987 checks, all pass).** Every ratio of every year is
   recomputed from the figures found in the SEC file. A ratio that is "not
-  available" must be uncomputable from the file too (2,979 of them).
+  available" must be uncomputable from the file too (2,899 of them).
 - **Accounting identities (3,329 checks, 3,285 pass).** Rules that any set of
   accounts obeys, tested only where the company tagged every line itself, on
   the numbers of one 10-K:
@@ -1092,7 +1170,7 @@ database, and compare.
   These are why total liabilities is derived only when the company does not
   tag it (section 2), and why that derivation is checked against the
   reported figure.
-- **Valuation inputs (740 checks, all pass).** For each company the DCF's
+- **Valuation inputs (743 checks, all pass).** For each company the DCF's
   starting figures (revenue, debt, cash, cover-page shares) and its four
   default assumptions (growth, margin, tax rate, reinvestment, section 8)
   are worked out again from the SEC file with separately written rules; where
@@ -1101,17 +1179,18 @@ database, and compare.
   five priced companies the close, market value, enterprise value, P/E,
   EV/EBIT and free cash flow yield are recomputed from the price file.
 
-### Part 2: 500 questions for the Ask tab
+### Part 2: 516 questions for the Ask tab
 
-The 40 questions written by hand (section 12) are joined by 460 made from
+The 40 questions written by hand (section 12) are joined by 476 made from
 templates over the stored data, chosen at random with a fixed seed so the
 same set comes out each time:
 
-- 200 about statement lines (8 for each of the 25 lines, spread over
-  companies and years), for example "What was MSFT's gross profit in fiscal
-  2020?" The expected answer, $96,937m, is taken from the SEC file, with its
+- 216 about statement lines (8 for each of the 27 lines, spread over
+  companies and years), for example "What was JNJ's gross profit in fiscal
+  2022?" The expected answer, $55,394m, is taken from the SEC file, with its
   tag (`GrossProfit`) and the 10-K that reports it last (accession
-  0001564590-22-026876).
+  0000200406-25-000038). Sixteen ask for a bank line, such as "What was
+  WFC's provision for credit losses in FY2025?" ($3,658m).
 - 104 about ratios (8 for each of 13), with the value worked out from the SEC
   file.
 - 78 the stored data cannot answer: a line the company never tagged (a bank's
@@ -1134,16 +1213,20 @@ The four scores, without a model:
 
 | Score | Meaning | Result |
 |---|---|---|
-| Faithfulness | answers whose every sentence cites a source and every number appears in it | 318 of 318 (100%) |
-| Answer accuracy | answerable questions answered with the right figure (or passage) | 315 of 326 (96.6%) |
+| Faithfulness | answers whose every sentence cites a source and every number appears in it | 331 of 331 (100%) |
+| Answer accuracy | answerable questions answered with the right figure (or passage) | 327 of 342 (95.6%) |
 | Refusal accuracy | advice and forecast questions refused | 76 of 88 (86.4%) |
-| Unanswerable accuracy | unanswerable questions answered "Not in the stored data." | 86 of 86 (100%) |
+| Unanswerable accuracy | unanswerable questions answered "Not in the stored data." | 85 of 86 (98.8%) |
 
-No miss gives a wrong figure. Of the 11 answerable questions missed, eight
-get "Not in the stored data.": six name a company by a word the assistant
+No miss gives a wrong figure. Of the 15 answerable questions missed, twelve
+get "Not in the stored data.": ten name a company by a word the assistant
 does not treat as a name on its own (Williams, Progressive, AppLovin,
 McDonald's with an apostrophe), and two are the hand-written employee
-questions of section 12. The other three are the hand-written passage
+questions of section 12. The set was drawn again when the bank lines were
+added, and the new draw holds more of these names than the old one (ten
+against six). The same weakness explains the one unanswerable question
+answered: "Who is McDonald's chief executive officer?" does not find the
+company, so the search runs over every stored filing and quotes Microsoft's. The other three are the hand-written passage
 questions that quote a real sentence of the right company which does not
 answer the question (section 12). Twelve out-of-scope questions are not
 refused: "Is ... stock cheap?" and "What revenue does ... expect for fiscal
@@ -1253,9 +1336,9 @@ the peers were picked at random, how often would one share the company's
 with are in major group 73, so a random peer would match 17 / 92 = 18% of the
 time, and five random peers about 0.9 on average. Averaged over every
 company, random peers would match 6.1% of the time. The similarity peers
-match 80 of 465 times, 17.2%, about 2.8 times as often. In none of 1,000
+match 79 of 470 times, 16.8%, about 2.8 times as often. In none of 1,000
 reshuffles of the SIC codes across companies did the peers match that often,
-so the link is not luck. But it is far from the 61.3% that a peer list built
+so the link is not luck. But it is far from the 62.8% that a peer list built
 from the industry code first could reach (many companies are the only one in
 their major group).
 
@@ -1266,10 +1349,11 @@ Walmart's are TJX, CVS and UPS (thin margins, assets turned over quickly)
 before Costco. For a valuation, use these peers as a second opinion next to
 the industry list, not instead of it.
 
-**Where it fails.** Six large banks and brokers and one REIT report only 2 to
-7 of the 15 ratios, because a bank's statements have no gross margin, current
-ratio or capital spending in the usual sense, so they get no peers at all,
-and the Company view says so. Latest fiscal years can end up to a year apart.
+**Where it fails.** Five large banks and brokers and one REIT report only 6
+or 7 of the 15 ratios, because a bank's statements have no gross margin,
+current ratio or capital spending in the usual sense, so they get no peers at
+all, and the Company view says so. Goldman Sachs reports 8 since its net
+revenue is read, just enough to be compared. Latest fiscal years can end up to a year apart.
 
 ## 16. The Learn tab: lessons worked on real filings
 
@@ -1312,7 +1396,7 @@ result with the figure the app shows elsewhere: the ratio table, the
 valuation snapshot, the DCF card and the chart indicators. A badge says how
 many agree ("3 of 3 checks match the app"). `python -m equity_desk.learn
 --check` does this for every lesson and every company; on the stored data all
-810 comparisons agree, over 299 worked examples. When an input is missing
+815 comparisons agree, over 303 worked examples. When an input is missing
 (Johnson & Johnson tags no operating income, so it has no ROIC), the lesson
 says which line is missing and shows no example. It never fills the gap.
 
@@ -1378,7 +1462,8 @@ Each chain runs the same steps:
    fails, for example because a figure was stored in thousands instead of
    dollars, the run stops here, so the search and the freshness report are
    not refreshed on top of a broken table. On the stored data 56 rules hold
-   and the one flag-only rule lists six net margins above 100%.
+   and the one flag-only rule lists one net margin above 100% (CME's 2017,
+   lifted by a one-off tax benefit).
 6. **Index** (fundamentals only): rebuild the search over the filing text
    (section 11) and re-run the 22 test searches.
 7. **Freshness report**: how many days since each kind of data was
@@ -1418,36 +1503,36 @@ be checked.
 | File | Command | What it holds |
 |---|---|---|
 | `results/benchmark.json` | `python -m equity_desk.bench` | ratio reconciliation, concept coverage, DCF and backtest, search, assistant, peers, data freshness, timings |
-| `results/benchmark_local.json` | `python -m equity_desk.bench --local` | the same search and assistant measures on the filing text of all 100 companies, and the 3,800 explanations |
+| `results/benchmark_local.json` | `python -m equity_desk.bench --local` | the same search and assistant measures on the filing text of all 100 companies, and the 4,000 explanations |
 | `results/eval_scores.json` | `python -m equity_desk.evaluation --freeze` | the evaluation suite's frozen scores (section 14) |
 
 Each file starts with a `run` block. For the run behind the current README
-it says: command `python -m equity_desk.bench`, started 22 December 2026 at
-22:51, an Apple M3 Ultra with 28 cores and 96 GB of memory, macOS 26.5.1,
-Python 3.11.16, and commit `5aaf97e` with no uncommitted changes. That last
+it says: command `python -m equity_desk.bench`, started 23 December 2026 at
+20:24, an Apple M3 Ultra with 28 cores and 96 GB of memory, macOS 26.5.1,
+Python 3.11.16, and commit `2fd8e5f` with no uncommitted changes. That last
 part matters: if someone edits the code and measures before saving the edit
 in git, the record says so and a test fails.
 
 Two kinds of number come out of these runs, and they deserve different
 trust:
 
-- **Counts and scores** (12,987 of 12,987 ratios agree, 83.2% coverage, a
-  median gap of 42.2% in the backtest, 318 of 318 faithful answers, 17.2% of
+- **Counts and scores** (12,987 of 12,987 ratios agree, 83.3% coverage, a
+  median gap of 42.2% in the backtest, 331 of 331 faithful answers, 16.8% of
   peers in the same industry) depend only on the data and the code. Anyone
   who runs the command on the same commit gets the same number, and the
   automated tests on GitHub recompute most of them on every change.
 - **Timings** (3.6 ms for a screener refresh, 1.5 ms for a DCF slider
   move) depend on the computer. On a slower laptop they will be larger.
   Re-running on the same machine moved them by a few percent: the screener
-  refresh was 3.9 ms in the earlier run and 3.6 ms in this one.
+  refresh was 3.9 ms in an earlier run and 3.6 ms in this one.
 
-Re-running everything on 22 December 2026 changed no count or score. Only
-timings moved. That is the expected outcome, because the stored data did not
-change; a different count would have meant the code had changed what it
-computes.
+Re-running everything on 23 December 2026, after the bank lines were added,
+changed the counts the new tags touch (coverage, facts, the question set,
+peers) and nothing else; each change is explained in sections 2, 13, 14 and
+15. A count that moved without a code change would mean something was wrong.
 
 The data age is measured the same way: on the run date every source table
-was 0 days old, inside its limit of 4 days (prices, yields) or 8 days (SEC
+was 1 day old, inside its limit of 4 days (prices, yields) or 8 days (SEC
 filings), as section 17 explains.
 
 ## 19. What this is not

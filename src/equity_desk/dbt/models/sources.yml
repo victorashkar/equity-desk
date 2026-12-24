@@ -25,4 +25,4 @@ sources:
       - name: fundamentals
         description: The chosen value per company, concept and fiscal year (latest filing wins).
       - name: concepts
-        description: The 25-concept dictionary with tags, statement and plain-English meaning.
+        description: The concept dictionary (25 core concepts and 2 bank lines) with tags, statement and plain-English meaning.

@@ -225,8 +225,10 @@ def test_committed_questions_are_what_the_generator_writes(wh):
 
 def test_question_set_shape():
     qs = E.load_all_questions()
-    assert len(qs) == 500
-    assert len({q["id"] for q in qs}) == 500
+    # 476 generated (216 of them on the 27 statement lines, 16 on the two bank
+    # lines) and the 40 hand-written ones
+    assert len(qs) == 516
+    assert len({q["id"] for q in qs}) == 516
     labels = {}
     for q in qs:
         labels[q["expect"]] = labels.get(q["expect"], 0) + 1
@@ -235,7 +237,10 @@ def test_question_set_shape():
             assert q["value"] and q["ticker"] and q["year"]
         if q["id"].startswith("g-"):
             assert q["source"]
-    assert labels == {"figure": 316, "passage": 10, "refuse": 88, "not_found": 86}
+    assert labels == {"figure": 332, "passage": 10, "refuse": 88, "not_found": 86}
+    bank = [q for q in qs if q["id"].startswith("g-fig-")
+            and any(k in q["id"] for k in ("net_interest_income", "provision_for_credit_losses"))]
+    assert len(bank) == 16
 
 
 # -- gate and frozen scores -------------------------------------------------
@@ -266,23 +271,23 @@ def test_frozen_scores_are_produced_by_this_code(wh):
 
 def test_check_command_prints_the_totals_and_exits_1_when_a_score_drops(tmp_path, capsys):
     # The command CI runs, against a copy of the frozen file in which one score
-    # (answer accuracy 0.966258, i.e. 315 of 326) has been raised to 1.0 and the
-    # number of checks to 37,944, one more than the suite has. Both must be
+    # (answer accuracy 0.95614, i.e. 327 of 342) has been raised to 1.0 and the
+    # number of checks to 38,287, one more than the suite has. Both must be
     # reported as drops and the command must exit 1, which fails the CI step.
     frozen = json.loads(E.SCORES_FILE.read_text())
-    assert frozen["counts"] == {"questions": 500, "checks": 37943, "checks_passed": 37899}
+    assert frozen["counts"] == {"questions": 516, "checks": 38286, "checks_passed": 38242}
     frozen["scores"]["answer_accuracy"] = 1.0
-    frozen["counts"]["checks"] = 37944
+    frozen["counts"]["checks"] = 38287
     raised = tmp_path / "raised.json"
     raised.write_text(json.dumps(frozen))
     with pytest.raises(SystemExit) as e:
         E.main(["--check", "--scores", str(raised)])
     assert e.value.code == 1
     out, err = capsys.readouterr()
-    assert "Financial checks: 37,899 of 37,943 pass (99.88%)" in out
-    assert "Questions: 500 (326 answerable)" in out
-    assert "answer_accuracy fell from 100.0000% to 96.6258%" in err
-    assert "number of checks fell from 37944 to 37943" in err
+    assert "Financial checks: 38,242 of 38,286 pass (99.89%)" in out
+    assert "Questions: 516 (342 answerable)" in out
+    assert "answer_accuracy fell from 100.0000% to 95.6140%" in err
+    assert "number of checks fell from 38287 to 38286" in err
     assert "No score below" not in out
 
 

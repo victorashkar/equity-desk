@@ -34,7 +34,7 @@ fundamentals and filing text, daily for prices and Treasury yields.
 
 An evaluation suite checks every stored figure, ratio and valuation input,
 and the accounting identities where they are tagged, against the original
-SEC files (37,943 checks) and scores the assistant on 500 questions. The
+SEC files (38,286 checks) and scores the assistant on 516 questions. The
 scores are frozen in [results/eval_scores.json](results/eval_scores.json);
 `python -m equity_desk.evaluation --check` exits 1 if any score or count is
 below that file, and the "Evaluation suite" step of
@@ -61,10 +61,10 @@ P/E without the filing, the tag or the formula behind it. Reading the raw SEC da
 - Companies change tags. 41 of the 100 companies here file revenue under
   more than one XBRL tag over the years, so reading one fixed tag makes
   revenue stop in mid-history.
-- Past figures change. Each 10-K repeats earlier years, and 1,551 of 19,869
+- Past figures change. Each 10-K repeats earlier years, and 1,577 of 20,199
   reported figures (7.8%) differ between the first filing and the latest,
   through stock splits, restatements and corrected errors.
-- Lines are missing. On the latest fiscal year only 83.2% of 25 core
+- Lines are missing. On the latest fiscal year only 83.3% of 25 core
   concepts are reported or derivable, and only 4 of 100 companies have all
   25; a gap filled with zero looks like a real figure.
 
@@ -78,23 +78,23 @@ checked against the original SEC files.
 One rule for each of the three problems, then a check that goes back to the
 SEC files rather than to the app's own output.
 
-- Tag changes: a dictionary maps 25 concepts to 50 us-gaap tags in
-  priority order (revenue alone has 5). For each fiscal year the first tag
+- Tag changes: a dictionary maps 27 concepts to 54 us-gaap tags in
+  priority order (revenue alone has 6). For each fiscal year the first tag
   with a value wins and is shown as the figure's source, so revenue
   continues when a company switches tags.
 - Revised figures: only full-year 10-K facts are used, and when a later
   10-K reports a different value for a year, the latest filing wins. The
   earlier value is kept in the history table, not overwritten.
-- Missing lines: 3 concepts (total liabilities, SG&A, short-term debt) may
-  be derived from other reported lines by a stated accounting rule and are
-  marked as derived. Anything else untagged stays empty: a ratio with an
-  empty input is empty, and the screener shows it as "not available" and
-  sorts it last instead of treating it as zero.
+- Missing lines: 4 concepts (total liabilities, SG&A, short-term debt, the
+  provision for credit losses) may be derived by a stated accounting rule
+  and are marked as derived. Anything else untagged stays empty: a ratio with
+  an empty input is empty, and the screener shows it as "not available"
+  and sorts it last instead of treating it as zero.
 - Formulas in the open: ratios and multiples are SQL (dbt models) that
   store their formula text next to each value, so the app can show how a
   figure was built.
 - Independent checks: the evaluation suite rereads the raw 10-K rows and
-  traces all 20,887 stored facts, recomputes all 12,987 ratios and 740 DCF
+  traces all 21,227 stored facts, recomputes all 12,987 ratios and 743 DCF
   inputs from them in separate Python. Every assistant sentence must cite
   a stored figure or passage, and an answer with a number missing from its
   sources is rejected.
@@ -152,11 +152,11 @@ come from one token file, `assets/tokens.css` (docs/HOW_IT_WORKS.md, sec. 10).
    with the User-Agent SEC asks for caches every response with its URL and
    retrieval time. A trimmed extract is committed under `data/extract/`
    ([docs/DATA.md](docs/DATA.md)).
-3. **Normalise** (`concepts.py`, `xbrl_normalise.py`): 25 concepts, each
-   mapped to us-gaap tags in priority order. Only full-year 10-K facts are
-   kept, the latest filing wins and superseded values stay in a history
-   table. Total liabilities, SG&A and short-term debt are derived by stated
-   rules only when untagged, and marked as derived.
+3. **Normalise** (`concepts.py`, `xbrl_normalise.py`): 25 core concepts and
+   2 bank lines mapped to us-gaap tags in priority order. Only full-year 10-K
+   facts are kept, the latest filing wins and superseded values stay in a
+   history table. Four concepts, such as total liabilities, are derived by
+   stated rules only when untagged, and marked as derived.
 4. **Model and check** (`warehouse.py`, `dbt/`, `transform.py`): DuckDB with
    `raw`, `staging` and `mart` schemas; ratios and multiples are SQL with
    their formula text, and a NULL input gives a NULL ratio.
@@ -212,7 +212,7 @@ flowchart LR
     end
 
     subgraph Model[Normalise and model]
-        CON[concepts<br/>25-concept dictionary,<br/>derivations]
+        CON[concepts<br/>25 core concepts, 2 bank lines,<br/>derivations]
         NORM[xbrl_normalise<br/>one value per concept and year,<br/>latest filing wins]
         PR[prices<br/>gap, jump, split checks]
         WH[warehouse<br/>build schemas, load, compute]
@@ -292,7 +292,7 @@ flowchart LR
 
 ## Results
 
-Every number here was produced on 22 December 2026 on commit `5aaf97e`
+Every number here was produced on 23 December 2026 on commit `2fd8e5f`
 with no uncommitted code or data, on an Apple M3 Ultra (28 cores, 96 GB)
 under macOS 26.5.1, Python 3.11.16. Each results file repeats this under
 `"run"`. Counts and scores are the same on any machine (CI recomputes
@@ -308,14 +308,14 @@ them); timings are from this machine only.
 
 | Measure | Result |
 |---|---|
-| Ratio reconciliation: SQL ratios against an independent Python recomputation from the XBRL facts | 12,987 of 12,987 (100%); 2,979 of them missing in both |
-| XBRL concept coverage, latest fiscal year, 25 concepts, 100 companies | 83.2% (80.3% from reported tags only; 71 values derived); 4 companies have all 25 |
+| Ratio reconciliation: SQL ratios against an independent Python recomputation from the XBRL facts | 12,987 of 12,987 (100%); 2,899 of them missing in both |
+| XBRL concept coverage, latest fiscal year, 25 core concepts, 100 companies | 83.3% (80.4% from reported tags only; 71 values derived); 4 companies have all 25; bank lines: net interest income for 12, provision for credit losses for 15 |
 | Derived total liabilities against the reported figure | within 1% in 693 of 704 company-years |
-| dbt schema tests | 56 of 57 pass; 1 warn-only list of 6 net margins above 100% for review |
-| Warehouse build from the extract | median 1,087 ms |
-| Freshness | all five source tables 0 days old on 2026-12-22; nothing stale |
-| All queries behind one Company view | median 7.0 ms |
-| One screener refresh on all 100 companies | median 3.6 ms, p95 4.1 ms |
+| dbt schema tests | 56 of 57 pass; 1 warn-only list of 1 net margin above 100% (CME 2017) for review |
+| Warehouse build from the extract | median 1,115 ms |
+| Freshness | all five source tables 1 day old on 2026-12-23; nothing stale |
+| All queries behind one Company view | median 7.3 ms |
+| One screener refresh on all 100 companies | median 3.6 ms, p95 4.0 ms |
 
 The concepts most often missing are gross profit (73 companies), R&D (60)
 and cost of revenue (46), mostly banks, insurers and service companies
@@ -354,14 +354,14 @@ prints every case.
 | Measure | Result |
 |---|---|
 | Passage search on the committed extract (3,708 passages): right passage in the top 5, 22 hand-labelled queries | 19 of 22 (21 of 22 filtered to the company) |
-| Search latency, committed extract | median 0.93 ms, p95 1.09 ms |
-| Search latency, all 100 companies (97,203 passages) | median 20.7 ms, p95 25.6 ms |
+| Search latency, committed extract | median 0.93 ms, p95 1.12 ms |
+| Search latency, all 100 companies (97,203 passages) | median 21.0 ms, p95 25.4 ms |
 | 40 hand-written questions, no model: figures, refusals, not found | 12 of 12, 10 of 10, 8 of 8 |
 | 40 hand-written questions: passage questions answered from the labelled section | 5 of 10 |
 
-Explanations of each of the 25 lines and 13 ratios for each of the 100
-companies (3,800) all pass the source check; 3,333 cite a stored figure of
-the company and 1,428 also cite the 10-K passage that prints it.
+Explanations of each of the 27 lines and 13 ratios for each of the 100
+companies (4,000) all pass the source check; 3,375 cite a stored figure of
+the company and 1,447 also cite the 10-K passage that prints it.
 
 ### Evaluation suite
 
@@ -369,17 +369,17 @@ the company and 1,428 also cite the 10-K passage that prints it.
 committed extract (about 4 s) and prints, among other lines:
 
 ```
-Financial checks: 37,899 of 37,943 pass (99.88%)
-Questions: 500 (326 answerable)
+Financial checks: 38,242 of 38,286 pass (99.89%)
+Questions: 516 (342 answerable)
 No score below results/eval_scores.json.
 ```
 
 | Score | Result |
 |---|---|
-| Faithfulness: every sentence cited, every number and quotation in a cited source | 318 of 318 (100%) |
-| Answer accuracy | 315 of 326 (96.6%) |
+| Faithfulness: every sentence cited, every number and quotation in a cited source | 331 of 331 (100%) |
+| Answer accuracy | 327 of 342 (95.6%) |
 | Refusal accuracy: advice and forecast questions refused | 76 of 88 (86.4%) |
-| Unanswerable accuracy | 86 of 86 (100%) |
+| Unanswerable accuracy | 85 of 86 (98.8%) |
 
 The 44 failed checks are accounting identities that do not hold on the
 filer's own tags (a line between liabilities and equity no redeemable-equity
@@ -391,9 +391,9 @@ instead of the refusal.
 ### Peers
 
 For every company the five nearest peers by cosine similarity of 15
-standardised ratios. 80 of 465 (17.2%) top-5 peers share the company's
-2-digit SIC code, against 6.1% for random peers and a ceiling of 61.3%;
-no one of 1,000 label shuffles reached 80. The peers are companies with a
+standardised ratios. 79 of 470 (16.8%) top-5 peers share the company's
+2-digit SIC code, against 6.1% for random peers and a ceiling of 62.8%;
+no one of 1,000 label shuffles reached 79. The peers are companies with a
 similar financial shape, not competitors: Walmart's nearest are TJX, CVS and
 UPS before Costco.
 
@@ -410,7 +410,7 @@ pytest                                   # offline, no Ollama needed (the dbt te
 python -m equity_desk.refresh --offline  # build data/equity_desk.duckdb from the extract
 python -m equity_desk.app                # open http://127.0.0.1:8050
 python -m equity_desk.bench              # writes results/benchmark.json
-python -m equity_desk.evaluation --check # 37,943 checks and 500 questions; fails if a score drops
+python -m equity_desk.evaluation --check # 38,286 checks and 516 questions; fails if a score drops
 
 # dbt models and schema tests on the warehouse file
 pip install -e ".[dbt]"
@@ -457,11 +457,11 @@ extract.
   year apart. Ratios on negative or tiny equity are shown as computed: nine
   companies with negative equity have a negative debt to equity, and
   AbbVie's FY2025 ROE is 15,367% on average equity of $27.5m.
-- Goldman Sachs, Morgan Stanley and Wells Fargo tag net revenue as
-  `RevenuesNetOfInterestExpense`, which is not in the dictionary yet, so their
-  revenue and margins read "not available".
-- Peers compare only the ratios the dictionary can compute: six banks and
-  brokers and one REIT report 2 to 7 of the 15 ratios and get no peers, and
+- A bank's gross margin is "not available" by design (its revenue is net of
+  interest expense); Citigroup's provision tag covers loans only; Wells Fargo's
+  printed statements (Exhibit 13) were not downloaded, only its SEC JSON.
+- Peers compare only the ratios the dictionary can compute: five banks and
+  brokers and one REIT report 6 to 7 of the 15 ratios and get no peers, and
   financial companies are compared on fewer ratios than the rest (a median
   of 9 of the 15 ratios for the 24 finance, insurance and real-estate
   companies against 13 for the other 76).
@@ -478,12 +478,12 @@ extract.
 - The filing library holds only the latest 10-K and 10-Q of each company;
   refreshing all 100 takes `python -m equity_desk.library` (about 90
   seconds). The search matches words, not meaning, and with the full
-  library the app spends about 10 seconds building the index when it
+  library the app spends about 9 seconds building the index when it
   starts.
 - The assistant recognises companies, lines, ratios and years by word lists,
   and its source check guards numbers and quotations, not meaning. The
   model mode is untested against a real model here.
-- The evaluation suite's 460 generated questions come from templates, so
+- The evaluation suite's 476 generated questions come from templates, so
   they measure the assistant on those phrasings and the 40 hand-written
   ones, not on free-form questions, in the extractive mode only. The gate
   compares with the frozen scores, so a check that already fails (the 44
@@ -503,19 +503,18 @@ this section quotes a different number.
 FY2018 report, and `RevenueFromContractWithCustomerExcludingAssessedTax` from
 FY2019, when the new revenue standard (ASC 606) took effect. Across the
 universe, 41 of 100 companies report revenue under more than one tag over
-the years, and 225 of 2,096 company-concept pairs change tag at least once.
+the years, and 230 of 2,135 company-concept pairs change tag at least once.
 A pipeline that reads one fixed tag would show revenue stopping in 2018 for
 these companies. That is why the concept dictionary lists several tags per
 concept in priority order and the app shows the tag it used next to every
-figure. Some lines have no common tag at all: Goldman Sachs, Morgan Stanley
-and Wells Fargo tag net revenue as `RevenuesNetOfInterestExpense`, which is
-not in the dictionary yet, so their revenue reads "not available".
+figure. Order matters too: reading Interactive Brokers' fee-only contract
+revenue before its `RevenuesNetOfInterestExpense` put its FY2025 net margin at 179%.
 
 **A figure for a past year is not fixed once it is filed.** Each 10-K repeats
 the previous years as comparative columns, and those repeats do not always
-match what was first filed. 1,551 of 19,869 (7.8%) reported figures (one
+match what was first filed. 1,577 of 20,199 (7.8%) reported figures (one
 per company, concept and year) differ between the first filing and the
-latest one under the same tag, in 92 of the 100 companies. 1,103 of these move by
+latest one under the same tag, in 92 of the 100 companies. 1,123 of these move by
 less than 5%, but some change the meaning of a ratio:
 
 - Stock splits restate every earlier share count and EPS. Amazon's FY2021
@@ -534,12 +533,13 @@ public on the filing date, so it drops every fact filed after that day
 before applying the same rules.
 
 **Missing data has to stay missing.** On the latest fiscal year the 25
-concepts are 83.2% covered (80.3% from reported tags alone; 71 derived values
+core concepts are 83.3% covered (80.4% from reported tags alone; 71 derived values
 fill part of the gap by stated rules such as total liabilities = total
 liabilities and equity - equity), and only 4 of the 100 companies report all
-25. Finance, insurance and real estate is the thinnest division (67.7% against
+25. Finance, insurance and real estate is the thinnest division (68.2% against
 92.3% for manufacturing) because a bank's statements have no cost of revenue
-or gross profit to tag. Filling a gap with zero would
+or gross profit to tag (net revenue already deducts interest, its main
+cost). Filling a gap with zero would
 look like a real figure: a zero cost of revenue gives a 100% gross margin,
 and a zero debt makes debt to equity look excellent. Every missing figure is
 therefore shown as "not available", sorts last in the screener and fails a
@@ -556,9 +556,9 @@ out.
 These follow from the limitations of 1.0.0 above, in the order I would do
 them:
 
-1. Add `RevenuesNetOfInterestExpense` and other bank income lines to the
-   concept dictionary so the three banks without revenue get margins, and
-   measure coverage again.
+1. Read each bank's provision for credit losses from its parts by one rule
+   and check it against every bank's printed statement (Citigroup's tag
+   covers loans only).
 2. Store daily prices for all 100 companies, not only the five hand-checked
    ones, so P/E, EV/EBIT and FCF yield exist across the screener and the
    valuation backtest has more than 20 cases from four companies.

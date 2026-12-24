@@ -63,15 +63,20 @@ def fiscal_years(con, ticker: str, last: int = 3) -> list[int]:
 
 
 def statement(con, ticker: str, statement_name: str, years: list[int]) -> list[Line]:
+    """The statement's lines for the years shown. A core line the filings do
+    not report reads "not available"; a bank line (net interest income,
+    provision for credit losses) is left out when none of the years has it."""
     concepts = con.execute(
-        "SELECT concept, label, explain, unit FROM staging.concepts WHERE statement=? ORDER BY position",
-        [statement_name]).fetchall()
+        "SELECT concept, label, explain, unit, core FROM staging.concepts WHERE statement=? "
+        "ORDER BY position", [statement_name]).fetchall()
     facts = con.execute(
         "SELECT concept, fiscal_year, value, tag, accession FROM staging.fundamentals "
         "WHERE ticker=? AND fiscal_year IN (SELECT unnest(?))", [ticker, years]).fetchall()
     by_key = {(c, y): (v, t, a) for c, y, v, t, a in facts}
     out = []
-    for concept, label, explain, unit in concepts:
+    for concept, label, explain, unit, core in concepts:
+        if not core and not any((concept, y) in by_key for y in years):
+            continue
         kind = {"USD": "usd", "USD/shares": "usd_per_share", "shares": "shares"}[unit]
         values, sources = {}, {}
         for y in years:

@@ -241,13 +241,15 @@ def _computed_warehouse(tmp_path):
 def test_schema_tests_pass_on_the_extract(tmp_path):
     """The 57 tests in models/staging/staging.yml and models/marts/marts.yml run
     on the marts compute wrote. 56 pass; the warn-only review list holds the
-    six net margins above 1 (CME 2017 tax benefit, IBKR 2021-2025)."""
+    one net margin above 1 (CME 2017, a tax benefit). Interactive Brokers'
+    2021-2025 margins left the list when its revenue moved from the
+    customer-contract tag (fees only) to RevenuesNetOfInterestExpense."""
     db = _computed_warehouse(tmp_path)
     out = pipeline.schema_tests(db, "2026-12-22", tmp_path / "dbt")
     assert out["ran"] is True
     assert (out["tests"], out["pass"], out["warn"], out["fail"], out["error"]) == (57, 56, 1, 0, 0)
     assert out["failed"] == []
-    assert out["warned"] == ["net_margin_above_1_for_review (6 rows)"]
+    assert out["warned"] == ["net_margin_above_1_for_review (1 rows)"]
     assert pipeline.format_schema_tests(out).startswith(
         "dbt schema tests: 57 run, 56 pass, 1 warn, 0 fail, 0 error")
 

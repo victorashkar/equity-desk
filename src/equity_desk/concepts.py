@@ -12,6 +12,30 @@ itself (for example total liabilities = total liabilities and equity - total
 equity). A derived figure is marked as derived and its source shows the formula
 and tags used. If the inputs are not all reported, the concept stays missing.
 It is never estimated or filled with zero.
+
+Most concepts are "core": every company's statements have a place for them,
+so a missing one is a gap and counts against coverage. Two bank lines (net
+interest income and the provision for credit losses) are not core: an
+industrial company has no such line, so they are shown only where a filing
+reports them and are counted apart.
+
+The bank tags were chosen by scanning the full company facts cached in
+data/raw for the 24 finance, insurance and real-estate companies of the
+universe, not guessed from the taxonomy:
+
+- RevenuesNetOfInterestExpense ("total net revenues") is how Goldman Sachs,
+  Morgan Stanley, Wells Fargo, American Express and Interactive Brokers tag
+  their top line; JPMorgan tags it next to Revenues with the same value.
+- InterestIncomeExpenseNet is the only net interest income tag any of them
+  uses, in every year the extract holds. InterestIncomeExpenseNonoperatingNet is a
+  different line (an industrial company's interest below operating income)
+  and is left out.
+- The provision for credit losses is tagged three ways: one total
+  (ProvisionForLoanLeaseAndOtherLosses: JPMorgan, Wells Fargo, Goldman Sachs,
+  BNY), the provision on loans (ProvisionForLoanLossesExpensed: American
+  Express and Capital One, where it is the whole provision, and Citigroup,
+  where it is the loans line only), or only as its parts, loans plus
+  unfunded lending commitments (Morgan Stanley, Bank of America since 2022).
 """
 
 from __future__ import annotations
@@ -96,6 +120,23 @@ def _short_term_debt(v: Lookup):
     return sum(v(t) for t in parts), tuple(parts), " + ".join(parts)
 
 
+LOAN_CREDIT_LOSS = "FinancingReceivableExcludingAccruedInterestCreditLossExpenseReversal"
+COMMITMENT_CREDIT_LOSS = "OffBalanceSheetCreditLossLiabilityCreditLossExpenseReversal"
+
+
+def _provision(v: Lookup):
+    """Provision = credit loss expense on loans + on unfunded lending commitments.
+
+    Morgan Stanley's FY2025 income statement prints a provision for credit
+    losses of $349m and tags only its parts, $230m on loans and $119m on
+    lending commitments."""
+    loans, commitments = v(LOAN_CREDIT_LOSS), v(COMMITMENT_CREDIT_LOSS)
+    if loans is None or commitments is None:
+        return None
+    return loans + commitments, (LOAN_CREDIT_LOSS, COMMITMENT_CREDIT_LOSS), \
+        f"{LOAN_CREDIT_LOSS} + {COMMITMENT_CREDIT_LOSS}"
+
+
 @dataclass(frozen=True)
 class Concept:
     key: str
@@ -106,15 +147,35 @@ class Concept:
     tags: tuple[str, ...]
     explain: str        # one plain-English line shown next to the figure
     derivation: Derivation | None = field(default=None, compare=False)
+    core: bool = True   # False: a bank line, shown only where reported, not in coverage
 
 
 CONCEPTS: tuple[Concept, ...] = (
     # Income statement
+    # RevenuesNetOfInterestExpense comes before the customer-contract tags:
+    # American Express and Interactive Brokers tag both, and there the
+    # customer-contract figure is only part of their fee income.
     Concept("revenue", "Revenue", "income", "duration", "USD",
-            ("Revenues", "RevenueFromContractWithCustomerExcludingAssessedTax",
+            ("Revenues", "RevenuesNetOfInterestExpense",
+             "RevenueFromContractWithCustomerExcludingAssessedTax",
              "RevenueFromContractWithCustomerIncludingAssessedTax", "SalesRevenueNet",
              "SalesRevenueGoodsNet"),
-            "Money the company earned from selling its products and services in the year."),
+            "Money the company earned from selling its products and services in the year (for a "
+            "bank or broker, net revenue: fees plus interest earned minus interest paid)."),
+    Concept("net_interest_income", "Net interest income", "income", "duration", "USD",
+            ("InterestIncomeExpenseNet",),
+            "Interest earned on loans and securities minus interest paid on deposits and "
+            "borrowings, part of revenue for a bank and a small line below operating income "
+            "for other companies.", core=False),
+    Concept("provision_for_credit_losses", "Provision for credit losses", "income", "duration",
+            "USD",
+            ("ProvisionForLoanLeaseAndOtherLosses", "ProvisionForLoanLossesExpensed"),
+            "What the company set aside in the year for loans and receivables it expects not "
+            "to be repaid, negative when it releases reserves.",
+            Derivation((LOAN_CREDIT_LOSS, COMMITMENT_CREDIT_LOSS),
+                       "credit loss expense on loans plus on unfunded lending commitments, when "
+                       "no total provision is tagged", _provision),
+            core=False),
     Concept("cost_of_revenue", "Cost of revenue", "income", "duration", "USD",
             ("CostOfGoodsAndServicesSold", "CostOfRevenue", "CostOfGoodsSold",
              "CostOfGoodsAndServiceExcludingDepreciationDepletionAndAmortization"),
@@ -215,6 +276,7 @@ CONCEPTS: tuple[Concept, ...] = (
 )
 
 CONCEPTS_BY_KEY = {c.key: c for c in CONCEPTS}
+CORE_CONCEPTS = tuple(c for c in CONCEPTS if c.core)
 ALL_TAGS = frozenset(
     [tag for c in CONCEPTS for tag in c.tags]
     + [tag for c in CONCEPTS if c.derivation for tag in c.derivation.inputs]

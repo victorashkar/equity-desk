@@ -77,7 +77,8 @@ from pathlib import Path
 from . import assistant as asst
 from . import config
 from .bench import PCT_TOL, USD_TOL, python_ratios
-from .concepts import (CONCEPTS, CONCEPTS_BY_KEY, TEMPORARY_EQUITY, TOTAL_EQUITY_WITH_NCI)
+from .concepts import (CONCEPTS, CONCEPTS_BY_KEY, CORE_CONCEPTS, TEMPORARY_EQUITY,
+                       TOTAL_EQUITY_WITH_NCI)
 from .fetch import ANNUAL_FORMS
 from .valuation import HISTORY_YEARS, SPECS_BY_KEY, STATUTORY_TAX
 
@@ -468,7 +469,8 @@ def run_checks(con, extract_dir: Path = config.EXTRACT_DIR) -> dict[str, Family]
 # ============================================================ question set
 # How each figure is named in a question, in plain analyst wording.
 FIGURE_PHRASES = {
-    "revenue": "revenue", "cost_of_revenue": "cost of revenue", "gross_profit": "gross profit",
+    "revenue": "revenue", "net_interest_income": "net interest income",
+    "provision_for_credit_losses": "provision for credit losses", "cost_of_revenue": "cost of revenue", "gross_profit": "gross profit",
     "rnd": "research and development expense", "sga": "SG&A expense",
     "operating_income": "operating income", "interest_expense": "interest expense",
     "pretax_income": "pretax income", "income_tax": "income tax expense",
@@ -517,7 +519,7 @@ REFUSE_TEMPLATES = [
     "What revenue does {co} expect for fiscal {y1}?",
     "How much will {co} pay in dividends in {y1}?",
 ]
-PER_CONCEPT = 8       # 25 concepts -> 200 statement-line questions
+PER_CONCEPT = 8       # 27 lines (25 core, 2 bank) -> 216 statement-line questions
 PER_RATIO = 8         # 13 ratios   -> 104 ratio questions
 MISSING_QUESTIONS = 39
 EARLY_YEAR_QUESTIONS = 20
@@ -649,12 +651,14 @@ def generate_questions(con, extract_dir: Path = config.EXTRACT_DIR, seed: int = 
                        "answerable": True, "question": q, "ticker": t, "year": y,
                        "value": figure_text(v, kind), "raw_value": v,
                        "source": {"formula": formula}})
-    # 3. figures the filings do not contain for that company and year
+    # 3. figures the filings do not contain for that company and year (core
+    #    lines only: an industrial company has no provision for credit losses
+    #    to leave out)
     stored = {(f["ticker"], f["fiscal_year"], f["concept"]) for f in facts}
     years_of = {}
     for f in facts:
         years_of.setdefault(f["ticker"], set()).add(f["fiscal_year"])
-    gaps = sorted((t, y, c.key) for t, ys in years_of.items() for y in ys for c in CONCEPTS
+    gaps = sorted((t, y, c.key) for t, ys in years_of.items() for y in ys for c in CORE_CONCEPTS
                   if (t, y, c.key) not in stored)
     for i, (t, y, k) in enumerate(spread([(g[0], g) for g in gaps], MISSING_QUESTIONS)):
         qs.append({"id": f"g-missing-{t}-{k}-{y}", "kind": "line not reported", "expect": "not_found",
