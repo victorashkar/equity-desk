@@ -80,7 +80,7 @@ from .bench import PCT_TOL, USD_TOL, python_ratios
 from .concepts import (CONCEPTS, CONCEPTS_BY_KEY, CORE_CONCEPTS, TEMPORARY_EQUITY,
                        TOTAL_EQUITY_WITH_NCI)
 from .fetch import ANNUAL_FORMS
-from .valuation import HISTORY_YEARS, SPECS_BY_KEY, STATUTORY_TAX
+from .valuation import DEBT_SPREAD, HISTORY_YEARS, SPECS_BY_KEY, STATUTORY_TAX
 
 QUESTIONS_FILE = config.DATA_DIR / "eval_questions.json"
 SCORES_FILE = config.ROOT / "results" / "eval_scores.json"
@@ -351,9 +351,13 @@ def _clip(x: float, key: str) -> float:
     return min(max(x, s.low), s.high)
 
 
-def raw_defaults(years: dict[int, dict[str, float]]) -> dict[str, float | None]:
+def raw_defaults(years: dict[int, dict[str, float]], risk_free: float | None = None,
+                 price: float | None = None, shares: float | None = None) -> dict[str, float | None]:
     """The DCF default assumptions, recomputed from raw values by the rules
-    stated in valuation.SPECS (written again here, not called)."""
+    stated in valuation.SPECS (written again here, not called). The WACC
+    inputs other than beta are included: cost of debt (falls back to the
+    Treasury yield + DEBT_SPREAD) and debt weight (market equity at `price`
+    when given, else book equity)."""
     if not years:
         return {}
     fy = max(years)
@@ -391,7 +395,64 @@ def raw_defaults(years: dict[int, dict[str, float]]) -> dict[str, float | None]:
     else:
         share = sum(a for a, _ in used_r) / sum(n for _, n in used_r)
         out["reinvestment_rate"] = _clip(share if rule == 1 else 1 - share, "reinvestment_rate")
+
+    # Working capital: rule 2 already holds it, so 0; else sum of (CA - cash) - (CL - STD) / sum revenue.
+    wc_lines = ("current_assets", "cash", "current_liabilities", "short_term_debt")
+    if used_r and rule == 2:
+        out["working_capital_rate"] = 0.0
+    else:
+        wc = [((g(y, "current_assets") - g(y, "cash")) - (g(y, "current_liabilities")
+                                                          - g(y, "short_term_debt")), g(y, "revenue"))
+              for y in recent if all(g(y, k) is not None for k in wc_lines) and g(y, "revenue")]
+        out["working_capital_rate"] = (_clip(sum(a for a, _ in wc) / sum(b for _, b in wc),
+                                             "working_capital_rate") if wc else None)
+
+    def debt(y):
+        lt, st = g(y, "long_term_debt"), g(y, "short_term_debt")
+        return None if lt is None or st is None else lt + st
+
+    interest, d1, d0 = last.get("interest_expense"), debt(fy), debt(fy - 1)
+    fallback = None if risk_free is None else _clip(risk_free + DEBT_SPREAD, "cost_of_debt")
+    if interest is None:
+        out["cost_of_debt"] = fallback
+    elif d1 is None:
+        out["cost_of_debt"] = None
+    else:
+        avg = d1 if d0 is None else (d0 + d1) / 2
+        out["cost_of_debt"] = _clip(interest / avg, "cost_of_debt") if avg > 0 else fallback
+
+    equity = price * shares if price is not None and shares is not None else last.get("equity")
+    if d1 is None or equity is None or (price is None and equity <= 0):
+        out["debt_weight"] = None
+    else:
+        out["debt_weight"] = _clip(d1 / (d1 + equity), "debt_weight")
     return out
+
+
+def raw_beta(stock_csv: Path, market_csv: Path, months: int = 60) -> float | None:
+    """Beta from the raw price files (written again here, not called): the last
+    close of each calendar month, returns over consecutive months both files
+    cover, the last `months` of them, sample covariance / sample variance."""
+    def month_ends(path):
+        with path.open() as fh:
+            rows = sorted((r["date"], float(r["close"])) for r in csv.DictReader(fh) if r["close"])
+        return {d[:7]: c for d, c in rows}          # later days overwrite earlier ones
+    s, m = month_ends(stock_csv), month_ends(market_csv)
+    keys = sorted(set(s) & set(m))
+    rets = []
+    for a, b in zip(keys, keys[1:]):
+        ya, ma = int(a[:4]), int(a[5:])
+        if (int(b[:4]), int(b[5:])) == ((ya + 1, 1) if ma == 12 else (ya, ma + 1)):
+            rets.append((s[b] / s[a] - 1, m[b] / m[a] - 1))
+    rets = rets[-months:]
+    if len(rets) < months:
+        return None
+    n = len(rets)
+    xs, ys = [r[0] for r in rets], [r[1] for r in rets]
+    mx, my = sum(xs) / n, sum(ys) / n
+    cov = sum((x - mx) * (y - my) for x, y in rets) / (n - 1)
+    var = sum((y - my) ** 2 for y in ys) / (n - 1)
+    return cov / var
 
 
 def _close_enough(a, b, abs_tol: float) -> bool:
@@ -428,10 +489,18 @@ def valuation_checks(con, values, raw: dict[str, RawFacts], extract_dir: Path) -
             for k, w in want.items():
                 fam.add(_close_enough(getattr(b, k), w, USD_TOL), ticker=ticker, input=k,
                         app=getattr(b, k), raw=w)
-        mine = raw_defaults(years)
-        for k in ("revenue_growth", "operating_margin", "tax_rate", "reinvestment_rate"):
+        price_file = extract_dir / "prices" / f"{ticker}.csv"
+        close = _close(price_file)[0] if price_file.exists() else None
+        mine = raw_defaults(years, rf, close, shares)
+        for k in ("revenue_growth", "operating_margin", "tax_rate", "reinvestment_rate",
+                  "working_capital_rate", "cost_of_debt", "debt_weight"):
             fam.add(_close_enough(inp.defaults[k].value, mine.get(k), 1e-12), ticker=ticker, input=k,
                     app=inp.defaults[k].value, raw=mine.get(k))
+        spy_file = extract_dir / "prices" / f"{val.MARKET_SYMBOL}.csv"
+        if close is not None and spy_file.exists():
+            beta = raw_beta(price_file, spy_file)
+            fam.add(_close_enough(inp.defaults["beta"].value, beta, 1e-12), ticker=ticker,
+                    input="beta", app=inp.defaults["beta"].value, raw=beta)
     # valuation snapshot of the priced companies
     cur = con.execute("SELECT ticker, price, price_date, market_cap, enterprise_value, pe, ev_ebit, "
                       "fcf_yield FROM mart.valuation_snapshot ORDER BY ticker")

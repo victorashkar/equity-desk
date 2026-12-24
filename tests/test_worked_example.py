@@ -7,6 +7,7 @@
 3. Every result printed on the page is the app's result, rounded as printed.
 """
 
+import csv
 import json
 import re
 from pathlib import Path
@@ -57,14 +58,28 @@ INPUTS = {
     ("depreciation", 2025): ("DepreciationDepletionAndAmortization", "2025-12-31", TEN_K, 1_050),
     ("equity", 2024): ("StockholdersEquity", "2024-12-31", TEN_K, 24_856),
     ("equity", 2025): ("StockholdersEquity", "2025-12-31", TEN_K, 32_169),
+    ("cash", 2023): ("CashAndCashEquivalentsAtCarryingValue", "2023-12-31", TEN_K, 9_366),
+    ("cash", 2024): ("CashAndCashEquivalentsAtCarryingValue", "2024-12-31", TEN_K, 10_828),
     ("cash", 2025): ("CashAndCashEquivalentsAtCarryingValue", "2025-12-31", TEN_K, 10_270),
+    ("long_term_debt", 2024): ("LongTermDebtAndCapitalLeaseObligations", "2024-12-31", TEN_K, 42_375),
     ("long_term_debt", 2025): ("LongTermDebtAndCapitalLeaseObligations", "2025-12-31", TEN_K, 42_119),
+    ("current_assets", 2023): ("AssetsCurrent", "2023-12-31", TEN_K_2025, 26_732),
+    ("current_assets", 2024): ("AssetsCurrent", "2024-12-31", TEN_K, 25_997),
     ("current_assets", 2025): ("AssetsCurrent", "2025-12-31", TEN_K, 31_044),
+    ("current_liabilities", 2023): ("LiabilitiesCurrent", "2023-12-31", TEN_K_2025, 23_571),
+    ("current_liabilities", 2024): ("LiabilitiesCurrent", "2024-12-31", TEN_K, 25_249),
     ("current_liabilities", 2025): ("LiabilitiesCurrent", "2025-12-31", TEN_K, 21_281),
+    ("current_ltd", 2023): ("LongTermDebtAndCapitalLeaseObligationsCurrent", "2023-12-31", TEN_K_2025, 1_960),
+    ("current_ltd", 2024): ("LongTermDebtAndCapitalLeaseObligationsCurrent", "2024-12-31", TEN_K, 648),
     ("current_ltd", 2025): ("LongTermDebtAndCapitalLeaseObligationsCurrent", "2025-12-31", TEN_K, 1_822),
+    ("commercial_paper", 2023): ("CommercialPaper", "2023-12-31", TEN_K_2025, 4_209),
+    ("commercial_paper", 2024): ("CommercialPaper", "2024-12-31", TEN_K, 1_139),
     ("commercial_paper", 2025): ("CommercialPaper", "2025-12-31", TEN_K, 1_495),
+    ("other_borrowings", 2023): ("OtherShortTermBorrowings", "2023-12-31", TEN_K_2025, 348),
+    ("other_borrowings", 2024): ("OtherShortTermBorrowings", "2024-12-31", TEN_K, 360),
     ("other_borrowings", 2025): ("OtherShortTermBorrowings", "2025-12-31", TEN_K, 56),
 }
+MONTH_END = Path(__file__).parent / "fixtures" / "ko_spy_month_end_closes.csv"
 EPS_2025 = 3.04
 SHARES = 4_301_902_335
 CLOSE = 92.78
@@ -128,8 +143,13 @@ def test_the_app_stores_the_same_inputs_from_the_latest_filing(wh):
 
 # ---------------------------------------------------------------- 2. the arithmetic against the app
 
-SHORT_TERM_DEBT = x("current_ltd", 2025) + x("commercial_paper", 2025) + x("other_borrowings", 2025)
+def short_term_debt(year):
+    return x("current_ltd", year) + x("commercial_paper", year) + x("other_borrowings", year)
+
+
+SHORT_TERM_DEBT = short_term_debt(2025)
 TOTAL_DEBT = x("long_term_debt", 2025) + SHORT_TERM_DEBT
+TOTAL_DEBT_2024 = x("long_term_debt", 2024) + short_term_debt(2024)
 TAX_2025 = x("income_tax", 2025) / x("pretax_income", 2025)
 NOPAT_2025 = x("operating_income", 2025) * (1 - TAX_2025)
 FCF_2025 = x("operating_cash_flow", 2025) - x("capex", 2025)
@@ -152,9 +172,12 @@ HAND_RATIOS = {
 
 def test_short_term_debt_is_the_sum_of_its_three_parts(wh):
     assert SHORT_TERM_DEBT == 3_373 and TOTAL_DEBT == 45_492
-    value = wh.execute("SELECT value FROM staging.fundamentals WHERE ticker = 'KO' AND "
-                       "concept = 'short_term_debt' AND fiscal_year = 2025").fetchone()[0]
-    assert value == SHORT_TERM_DEBT * 1e6
+    assert short_term_debt(2024) == 2_147 and TOTAL_DEBT_2024 == 44_522
+    assert short_term_debt(2023) == 6_517
+    for year in (2023, 2024, 2025):
+        value = wh.execute("SELECT value FROM staging.fundamentals WHERE ticker = 'KO' AND "
+                           "concept = 'short_term_debt' AND fiscal_year = ?", [year]).fetchone()[0]
+        assert value == short_term_debt(year) * 1e6
 
 
 @pytest.mark.parametrize("name", list(HAND_RATIOS))
@@ -176,11 +199,37 @@ def test_multiples_by_hand_equal_the_snapshot(wh):
         assert app == pytest.approx(mine, rel=1e-7)
 
 
+def working_capital(year):
+    return ((x("current_assets", year) - x("cash", year))
+            - (x("current_liabilities", year) - short_term_debt(year)))
+
+
+def hand_beta():
+    """Step 4: covariance / variance of 60 monthly returns from the 61 month-end closes."""
+    with MONTH_END.open() as fh:
+        rows = list(csv.DictReader(fh))
+    ko = [float(r["ko_close"]) for r in rows]
+    spy = [float(r["spy_close"]) for r in rows]
+    rk = [b / a - 1 for a, b in zip(ko, ko[1:])]
+    rs = [b / a - 1 for a, b in zip(spy, spy[1:])]
+    mk, ms = sum(rk) / len(rk), sum(rs) / len(rs)
+    return (sum((a - mk) * (b - ms) for a, b in zip(rk, rs)) / (len(rk) - 1)
+            / (sum((b - ms) ** 2 for b in rs) / (len(rs) - 1)))
+
+
+MARKET_CAP = CLOSE * SHARES / 1e6
+
+
 def hand_defaults():
     years = (2023, 2024, 2025)
     nopat = {y: x("operating_income", y) * (1 - x("income_tax", y) / x("pretax_income", y))
              for y in years}
     return {
+        "working_capital_rate": sum(working_capital(y) for y in years)
+                                / sum(x("revenue", y) for y in years),
+        "beta": hand_beta(),
+        "cost_of_debt": x("interest_expense", 2025) / ((TOTAL_DEBT_2024 + TOTAL_DEBT) / 2),
+        "debt_weight": TOTAL_DEBT / (TOTAL_DEBT + MARKET_CAP),
         "revenue_growth": HAND_RATIOS["revenue_cagr_3y"],
         "operating_margin": sum(x("operating_income", y) for y in years)
                             / sum(x("revenue", y) for y in years),
@@ -195,19 +244,50 @@ def hand_defaults():
 def test_default_assumptions_by_hand_equal_the_app(wh):
     defaults = valuation.company_inputs(wh, "KO").defaults
     for key, mine in hand_defaults().items():
-        assert defaults[key].value == pytest.approx(mine, rel=1e-12), key
+        # the stored close is a 32-bit float, so the debt weight agrees to 1e-7
+        tol = 1e-7 if key == "debt_weight" else 1e-12
+        assert defaults[key].value == pytest.approx(mine, rel=tol), key
 
 
-def hand_dcf(rate=TREASURY_10Y + 0.05, terminal=0.025):
-    """Steps 5 and 6 of the page with no code from the project."""
+def test_wacc_inputs_by_hand():
+    # Step 4: working capital 312 - 7,933 + 2,866 = -4,755 over revenue 140,756.
+    assert [working_capital(y) for y in (2023, 2024, 2025)] == [312, -7_933, 2_866]
+    assert round(hand_defaults()["working_capital_rate"], 4) == -0.0338
+    # Cost of debt: 1,654 / ((44,522 + 45,492) / 2 = 45,007) = 3.67%.
+    assert (TOTAL_DEBT_2024 + TOTAL_DEBT) / 2 == 45_007
+    assert round(hand_defaults()["cost_of_debt"], 4) == 0.0367
+    # Debt weight: 45,492 / (45,492 + 399,130.5) = 10.23%; beta 0.24.
+    assert round(hand_defaults()["debt_weight"], 4) == 0.1023
+    assert round(hand_beta(), 2) == 0.24
+
+
+def hand_wacc():
+    """Step 5 of the page."""
     d = hand_defaults()
-    revenue, pv, fcf = x("revenue", 2025), 0.0, 0.0
+    ke = TREASURY_10Y + d["beta"] * d["equity_risk_premium"]
+    kd = d["cost_of_debt"] * (1 - d["tax_rate"])
+    return (1 - d["debt_weight"]) * ke + d["debt_weight"] * kd
+
+
+def test_wacc_by_hand_equals_the_app(wh):
+    a = valuation.company_inputs(wh, "KO").assumptions()
+    assert a.wacc == pytest.approx(hand_wacc(), rel=1e-7)
+    assert round(a.wacc, 4) == 0.0588
+
+
+def hand_dcf(rate=None, terminal=0.025):
+    """Steps 6 and 7 of the page with no code from the project."""
+    d = hand_defaults()
+    rate = hand_wacc() if rate is None else rate
+    revenue, pv, nopat = x("revenue", 2025), 0.0, 0.0
     for t in range(1, 6):
-        revenue *= 1 + d["revenue_growth"]
+        prev, revenue = revenue, revenue * (1 + d["revenue_growth"])
         nopat = revenue * d["operating_margin"] * (1 - d["tax_rate"])
-        fcf = nopat * (1 - d["reinvestment_rate"])
+        fcf = nopat * (1 - d["reinvestment_rate"]) - d["working_capital_rate"] * (revenue - prev)
         pv += fcf / (1 + rate) ** t
-    tv = fcf * (1 + terminal) / (rate - terminal)
+    fcf6 = (nopat * (1 + terminal) * (1 - d["reinvestment_rate"])
+            - d["working_capital_rate"] * revenue * terminal)
+    tv = fcf6 / (rate - terminal)
     equity = pv + tv / (1 + rate) ** 5 - TOTAL_DEBT + x("cash", 2025)
     return equity * 1e6 / SHARES
 
@@ -215,8 +295,10 @@ def hand_dcf(rate=TREASURY_10Y + 0.05, terminal=0.025):
 def test_dcf_by_hand_equals_the_app(wh):
     inputs = valuation.company_inputs(wh, "KO")
     result = valuation.dcf(inputs.base, inputs.assumptions())
-    assert result.per_share == pytest.approx(hand_dcf(), rel=1e-9)
-    assert round(result.per_share, 2) == 21.34
+    # The page's close is $92.78; the stored one is the 32-bit float 92.779999, which
+    # moves the debt weight in the 8th digit, hence 1e-6 rather than 1e-9.
+    assert result.per_share == pytest.approx(hand_dcf(), rel=1e-6)
+    assert round(result.per_share, 2) == 58.00
 
 
 def test_sensitivity_grid_by_hand_equals_the_app(wh):
@@ -225,7 +307,8 @@ def test_sensitivity_grid_by_hand_equals_the_app(wh):
     for i, rate in enumerate(grid.rates):
         for j, growth in enumerate(grid.growths):
             assert grid.values[i][j] == pytest.approx(hand_dcf(rate, growth), rel=1e-9)
-    assert grid.centre == pytest.approx(hand_dcf(), rel=1e-12)
+    assert grid.centre == pytest.approx(hand_dcf(), rel=1e-6)
+    assert grid.centre == valuation.dcf(inputs.base, inputs.assumptions()).per_share
 
 
 # ---------------------------------------------------------------- 3. printed figures against the code
@@ -255,20 +338,26 @@ def printed_figures(wh) -> list[str]:
         f"= {snap['ev_ebit']:.1f}x", f"= {snap['pe']:.1f}x", f"= {snap['fcf_yield']:.2%}",
         f"| {d['revenue_growth']:.2%} |", f"| {d['operating_margin']:.2%} |",
         f"| {d['tax_rate']:.2%} |", f"| {d['reinvestment_rate']:.2%} |",
-        f"| {a.discount_rate:.2%} |",
+        f"| {d['working_capital_rate']:.2%} |", f"| {d['beta']:.2f} |",
+        f"| {d['cost_of_debt']:.2%} |", f"| {d['debt_weight']:.2%} |",
+        f"premium 5% = {a.cost_of_equity:.2%}", f"= {a.after_tax_cost_of_debt:.2%}",
+        f"equity {1 - a.debt_weight:.2%}, debt {a.debt_weight:.2%}",
+        f"10.23% x 3.02% = {a.wacc:.2%}", f"1 / {1 + a.wacc:.4f} ^ year",
+        f"= {m(r.terminal_cash * 1.025)} + {m(-r.terminal_wc * 0.025)} = "
+        f"{m(r.terminal_cash * 1.025 - r.terminal_wc * 0.025)}",
         f"Present value of years 1 to 5: {m(r.pv_fcf)}.",
         f"= {m(r.terminal_value)}", f"= {m(r.pv_terminal)}", f"({r.terminal_share:.1%} of the total)",
         f"= {m(r.enterprise_value)}", f"= {m(r.equity_value)}", f"= ${r.per_share:.2f}",
         f"{1 - r.per_share / inputs.price:.0%} below the",
     ]
-    rows = {"Revenue": "revenue", "NOPAT": "nopat", "Reinvestment": "reinvestment",
-            "Free cash flow": "fcf", "Present value": "pv"}
+    rows = {"Revenue": "revenue", "NOPAT": "nopat", "Capex beyond depreciation": "capital",
+            "Working capital": "working_capital", "Free cash flow": "fcf", "Present value": "pv"}
     for label, attr in rows.items():
         out.append(f"| {label} | " + " | ".join(m(getattr(y, attr)) for y in r.years) + " |")
     out.append("| Discount factor | " + " | ".join(f"{y.discount_factor:.4f}" for y in r.years) + " |")
     for rate, values in zip(grid.rates, grid.values):
         cells = [f"{v:.2f}" for v in values]
-        cells[2] = f"**{cells[2]}**" if abs(rate - a.discount_rate) < 1e-12 else cells[2]
+        cells[2] = f"**{cells[2]}**" if abs(rate - a.wacc) < 1e-12 else cells[2]
         out.append(f"| {rate:.2%} | " + " | ".join(cells) + " |")
     return out
 

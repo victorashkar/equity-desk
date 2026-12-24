@@ -1,28 +1,45 @@
-"""Valuation: a five-year free cash flow DCF, a discount rate by terminal growth
-sensitivity grid, and a peer-multiples cross-check.
+"""Valuation: a five-year free cash flow DCF discounted at a weighted average
+cost of capital (WACC), a WACC by terminal growth sensitivity grid, and a
+peer-multiples cross-check.
 
 The DCF, step by step (year t = 1..5 after the latest fiscal year, year 0):
 
     revenue_t       = revenue_0 x (1 + g)^t
     NOPAT_t         = revenue_t x operating margin x (1 - tax rate)
-    reinvestment_t  = NOPAT_t x reinvestment rate
+    reinvestment_t  = NOPAT_t x reinvestment rate                   (capex beyond depreciation)
+                      + w x (revenue_t - revenue_t-1)               (more working capital)
     FCF_t           = NOPAT_t - reinvestment_t
-    discount rate r = 10-year Treasury yield + equity risk premium
+    cost of equity  = 10-year Treasury yield + beta x equity risk premium
+    cost of debt    = pre-tax cost of debt x (1 - tax rate)        (interest is deductible)
+    WACC r          = (1 - debt weight) x cost of equity + debt weight x after-tax cost of debt
     PV_t            = FCF_t / (1 + r)^t
-    terminal value  = FCF_5 x (1 + g_T) / (r - g_T)       (at the end of year 5)
+    FCF_6           = NOPAT_5 x (1 + g_T) x (1 - reinvestment rate) - w x revenue_5 x g_T
+    terminal value  = FCF_6 / (r - g_T)                            (at the end of year 5)
     enterprise value = sum of PV_t + terminal value / (1 + r)^5
     equity value    = enterprise value - (long-term + short-term debt) + cash
     value per share = equity value / shares outstanding (cover page)
 
-Cash flows are assumed to arrive at the end of each year. The terminal value
-keeps the year-5 reinvestment rate. The discount rate is the cost of equity
-of a company with average market risk (beta 1) and is applied to the cash flow
-of the whole firm, a simplification stated in docs/HOW_IT_WORKS.md.
+w is non-cash working capital as a share of revenue, where non-cash working
+capital = (current assets - cash) - (current liabilities - short-term debt):
+the money tied up in stock and customer credit, net of what suppliers and
+customers lend, with cash and borrowing left out because they are financing.
+When revenue grows, w of each extra dollar of revenue is reinvested; a
+negative w releases cash. In the terminal years revenue grows at g_T, so
+working capital grows by w x revenue_5 x g_T in year 6; with w = 0, FCF_6 is
+FCF_5 x (1 + g_T) as before.
 
-Every default comes from the filings (or, for the risk-free rate, from the
-stored Treasury curve) by a stated rule. When an input the rule needs is
-missing the default is None, the app says why, and the DCF runs only once the
-user sets that assumption. Nothing is filled with zero or guessed.
+Cash flows are assumed to arrive at the end of each year. The free cash flow
+belongs to lenders and shareholders together, so it is discounted at the
+return both ask for, weighted by how much each provides.
+
+Every default comes from the filings (or, for the risk-free rate, beta and
+the market value of equity, from the stored Treasury curve and closes) by a
+stated rule. When an input the rule needs is missing the default is None, the
+app says why, and the DCF runs only once the user sets that assumption.
+Nothing is filled with zero or guessed. The stated fallbacks are a beta of 1
+when monthly closes are not stored, the Treasury yield plus DEBT_SPREAD when
+interest expense is not tagged, and book equity weights when no price is
+stored; the line under each slider says when one was used.
 """
 
 from __future__ import annotations
@@ -34,9 +51,13 @@ YEARS = 5
 DEFAULT_ERP = 0.05
 DEFAULT_TERMINAL_GROWTH = 0.025
 STATUTORY_TAX = 0.21            # US federal corporate rate since 2018
-HISTORY_YEARS = 3               # margin and reinvestment use up to the last 3 fiscal years
-# Grid steps around the base case: discount rate +-0.5 and +-1 point, terminal
-# growth +-0.5 and +-1 point. The centre cell is the base case itself.
+HISTORY_YEARS = 3               # margin, reinvestment and working capital use up to the last 3 fiscal years
+BETA_MONTHS = 60                # monthly returns in the beta regression
+MARKET_SYMBOL = "SPY"           # the market in the beta regression: an S&P 500 index fund
+DEFAULT_BETA = 1.0              # average market risk, used when the closes are not stored
+DEBT_SPREAD = 0.015             # added to the Treasury yield when interest expense is not tagged
+# Grid steps around the base case: WACC +-0.5 and +-1 point, terminal growth
+# +-0.5 and +-1 point. The centre cell is the base case itself.
 RATE_STEPS = (-0.01, -0.005, 0.0, 0.005, 0.01)
 GROWTH_STEPS = (-0.01, -0.005, 0.0, 0.005, 0.01)
 FINANCE_SIC_PREFIXES = ("60", "61", "62", "63", "64", "67")
@@ -51,6 +72,12 @@ class Spec:
     high: float
     step: float
     explain: str
+    unit: str = "%"     # "%": shown in percent; "x": a plain number (beta)
+
+    @property
+    def scale(self) -> float:
+        """Slider value = fraction x scale."""
+        return 100.0 if self.unit == "%" else 1.0
 
 
 SPECS: tuple[Spec, ...] = (
@@ -63,28 +90,55 @@ SPECS: tuple[Spec, ...] = (
          "interest and tax. Default: total operating income / total revenue over the "
          "last three fiscal years."),
     Spec("tax_rate", "Tax rate", 0.0, 0.40, 0.005,
-         "Share of operating profit paid as income tax. Default: income tax / income "
-         "before tax in the latest fiscal year; the 21% US federal rate if that year "
-         "had no pre-tax profit or no tax line."),
+         "Share of operating profit paid as income tax; also the tax saved on each dollar "
+         "of interest. Default: income tax / income before tax in the latest fiscal year; "
+         "the 21% US federal rate if that year had no pre-tax profit or no tax line."),
     Spec("reinvestment_rate", "Reinvestment rate", 0.0, 0.90, 0.01,
          "Share of after-tax operating profit put back into the business (capital "
          "expenditure beyond depreciation) instead of being free cash flow. Default: "
          "(capex - depreciation) / after-tax operating profit over the last three "
          "fiscal years, kept within the slider range."),
+    Spec("working_capital_rate", "Working capital to revenue", -0.30, 0.50, 0.005,
+         "Money tied up in running the business, as a share of sales: stock and unpaid "
+         "customer bills, less unpaid supplier bills and other short-term obligations "
+         "(cash and borrowing left out). When sales grow by $100, this share of the $100 "
+         "is tied up as well and counts as reinvestment; below zero, suppliers and "
+         "customers finance the business and growth releases cash. Default: (current "
+         "assets - cash) - (current liabilities - short-term debt), over revenue, for the "
+         "last three fiscal years."),
+    Spec("beta", "Beta", 0.0, 2.5, 0.05,
+         "How much the share price moves with the whole stock market: 1 moves with it, "
+         "0.5 half as much, 1.5 half as much again. Investors ask more of a share that "
+         "moves more. Default: the slope of the stock's 60 monthly returns on those of "
+         "SPY (an S&P 500 fund) from the stored closes, covariance / variance; 1 "
+         "(average risk) when those closes are not stored.", unit="x"),
     Spec("equity_risk_premium", "Equity risk premium", 0.02, 0.09, 0.0025,
-         "Extra yearly return investors ask for holding shares instead of Treasury "
-         "bonds. It cannot be read from a filing; 5% is a common round assumption. "
-         "Added to the 10-year Treasury yield to give the discount rate."),
+         "Extra yearly return investors ask for holding the whole stock market instead of "
+         "Treasury bonds. It cannot be read from a filing; 5% is a common round "
+         "assumption. Cost of equity = 10-year Treasury yield + beta x this premium."),
+    Spec("cost_of_debt", "Cost of debt (before tax)", 0.0, 0.15, 0.0025,
+         "Interest rate the company pays on what it borrows. Interest is deducted before "
+         "tax, so the WACC uses it after tax: x (1 - tax rate). Default: interest expense "
+         "/ average total debt over the last two balance sheets; the 10-year Treasury "
+         "yield + 1.5 points when interest expense is not tagged."),
+    Spec("debt_weight", "Debt weight", 0.0, 0.90, 0.005,
+         "Debt as a share of the money financing the firm, debt / (debt + equity); the "
+         "rest is equity. Default: debt from the latest balance sheet against the market "
+         "value of the shares at the stored close; book equity instead, with a note, when "
+         "no price is stored."),
     Spec("terminal_growth", "Terminal growth", 0.0, 0.04, 0.0025,
          "Growth of free cash flow every year after year five, forever. It should not "
-         "exceed long-run growth of the economy; default 2.5%. Must be below the "
-         "discount rate."),
+         "exceed long-run growth of the economy; default 2.5%. Must be below the WACC."),
 )
 SPECS_BY_KEY = {s.key: s for s in SPECS}
 
 
 @dataclass(frozen=True)
 class Assumptions:
+    """The DCF's assumptions as fractions. The four inputs added with the WACC
+    default to an all-equity firm of average risk with no working capital
+    (beta 1, debt weight 0, w 0), whose discount rate is the Treasury yield
+    plus the equity risk premium."""
     revenue_growth: float
     operating_margin: float
     tax_rate: float
@@ -92,10 +146,27 @@ class Assumptions:
     risk_free: float
     equity_risk_premium: float
     terminal_growth: float
+    beta: float = DEFAULT_BETA
+    cost_of_debt: float = 0.0
+    debt_weight: float = 0.0
+    working_capital_rate: float = 0.0
+
+    @property
+    def cost_of_equity(self) -> float:
+        return self.risk_free + self.beta * self.equity_risk_premium
+
+    @property
+    def after_tax_cost_of_debt(self) -> float:
+        return self.cost_of_debt * (1 - self.tax_rate)
+
+    @property
+    def wacc(self) -> float:
+        return (1 - self.debt_weight) * self.cost_of_equity + self.debt_weight * self.after_tax_cost_of_debt
 
     @property
     def discount_rate(self) -> float:
-        return self.risk_free + self.equity_risk_premium
+        """The rate the DCF discounts at: the WACC."""
+        return self.wacc
 
 
 @dataclass(frozen=True)
@@ -112,10 +183,12 @@ class Year:
     t: int
     revenue: float
     nopat: float
-    reinvestment: float
+    reinvestment: float          # capital + working_capital
     fcf: float
     discount_factor: float
     pv: float
+    capital: float = 0.0         # NOPAT x reinvestment rate
+    working_capital: float = 0.0  # w x (revenue_t - revenue_t-1)
 
 
 @dataclass(frozen=True)
@@ -129,6 +202,10 @@ class DCFResult:
     enterprise_value: float
     equity_value: float
     per_share: float
+    # FCF_6 = terminal_cash x (1 + g_T) - terminal_wc x g_T, so the terminal
+    # growth a price implies has a closed form (backtest.implied_terminal_growth).
+    terminal_cash: float = 0.0   # NOPAT_5 x (1 - reinvestment rate)
+    terminal_wc: float = 0.0     # w x revenue_5
 
     @property
     def terminal_share(self) -> float:
@@ -139,25 +216,28 @@ class DCFResult:
 def dcf(base: Base, a: Assumptions, discount_rate: float | None = None,
         terminal_growth: float | None = None) -> DCFResult:
     """Value the company on these assumptions. discount_rate and terminal_growth
-    override the ones in `a` (the sensitivity grid uses that)."""
+    override the WACC and terminal growth in `a` (the sensitivity grid uses that)."""
     r = a.discount_rate if discount_rate is None else discount_rate
     g_t = a.terminal_growth if terminal_growth is None else terminal_growth
     if r <= g_t:
         raise ValueError(f"discount rate {r:.2%} must be above terminal growth {g_t:.2%}")
     years, revenue = [], base.revenue
     for t in range(1, YEARS + 1):
-        revenue = revenue * (1 + a.revenue_growth)
+        prev, revenue = revenue, revenue * (1 + a.revenue_growth)
         nopat = revenue * a.operating_margin * (1 - a.tax_rate)
-        reinvest = nopat * a.reinvestment_rate
-        fcf = nopat - reinvest
+        capital = nopat * a.reinvestment_rate
+        wc = a.working_capital_rate * (revenue - prev)
+        fcf = nopat - capital - wc
         df = 1 / (1 + r) ** t
-        years.append(Year(t, revenue, nopat, reinvest, fcf, df, fcf * df))
+        years.append(Year(t, revenue, nopat, capital + wc, fcf, df, fcf * df, capital, wc))
     pv_fcf = sum(y.pv for y in years)
-    tv = years[-1].fcf * (1 + g_t) / (r - g_t)
+    cash5 = years[-1].nopat * (1 - a.reinvestment_rate)
+    wc5 = a.working_capital_rate * years[-1].revenue
+    tv = (cash5 * (1 + g_t) - wc5 * g_t) / (r - g_t)
     pv_tv = tv * years[-1].discount_factor
     ev = pv_fcf + pv_tv
     equity = ev - base.total_debt + base.cash
-    return DCFResult(years, r, g_t, pv_fcf, tv, pv_tv, ev, equity, equity / base.shares)
+    return DCFResult(years, r, g_t, pv_fcf, tv, pv_tv, ev, equity, equity / base.shares, cash5, wc5)
 
 
 @dataclass(frozen=True)
@@ -173,12 +253,62 @@ class Grid:
 
 def sensitivity(base: Base, a: Assumptions, rate_steps=RATE_STEPS,
                 growth_steps=GROWTH_STEPS) -> Grid:
-    """Value per share for each discount rate (rows) and terminal growth (columns)
-    around the base case. A cell where the rate does not exceed growth is None."""
+    """Value per share for each WACC (rows) and terminal growth (columns)
+    around the base case. A cell where the WACC does not exceed growth is None."""
     rates = [a.discount_rate + s for s in rate_steps]
     growths = [a.terminal_growth + s for s in growth_steps]
     values = [[dcf(base, a, r, g).per_share if r > g else None for g in growths] for r in rates]
     return Grid(rates, growths, values)
+
+
+# ---------------------------------------------------------------- beta from stored closes
+
+def month_end_closes(closes) -> dict[str, float]:
+    """{'YYYY-MM': last stored close of that calendar month} from (date, close)
+    pairs in any order."""
+    last: dict[str, tuple[str, float]] = {}
+    for d, c in closes:
+        d = str(d)
+        m = d[:7]
+        if m not in last or d > last[m][0]:
+            last[m] = (d, c)
+    return {m: c for m, (_, c) in sorted(last.items())}
+
+
+def _next_month(m: str) -> str:
+    y, mo = int(m[:4]), int(m[5:7])
+    return f"{y + mo // 12}-{mo % 12 + 1:02d}"
+
+
+@dataclass(frozen=True)
+class Beta:
+    value: float | None          # None when fewer than BETA_MONTHS returns exist
+    months: list[str]            # the month of each return used ('YYYY-MM', return to that month)
+    stock_returns: list[float]
+    market_returns: list[float]
+    covariance: float | None
+    variance: float | None
+
+
+def estimate_beta(stock_closes, market_closes, months: int = BETA_MONTHS) -> Beta:
+    """Slope of the stock's monthly returns on the market's: sample covariance /
+    sample variance of the market. A month's return is its last close over the
+    previous month's last close, minus 1, for consecutive calendar months in
+    which both series have a close; the last `months` such returns are used.
+    Closes are split-adjusted prices without dividends, so these are price
+    returns."""
+    s, m = month_end_closes(stock_closes), month_end_closes(market_closes)
+    both = [k for k in s if k in m]
+    pairs = [(b, s[b] / s[a] - 1, m[b] / m[a] - 1) for a, b in zip(both, both[1:])
+             if _next_month(a) == b]
+    pairs = pairs[-months:]
+    rs, rm = [p[1] for p in pairs], [p[2] for p in pairs]
+    if len(pairs) < months:
+        return Beta(None, [p[0] for p in pairs], rs, rm, None, None)
+    ms, mm = sum(rs) / len(rs), sum(rm) / len(rm)
+    cov = sum((x - ms) * (y - mm) for x, y in zip(rs, rm)) / (len(rs) - 1)
+    var = sum((y - mm) ** 2 for y in rm) / (len(rm) - 1)
+    return Beta(cov / var if var > 0 else None, [p[0] for p in pairs], rs, rm, cov, var)
 
 
 # ---------------------------------------------------------------- inputs from the warehouse
@@ -187,6 +317,19 @@ def sensitivity(base: Base, a: Assumptions, rate_steps=RATE_STEPS,
 class Default:
     value: float | None
     how: str            # how it was derived, with the figures used, or why it is missing
+
+
+@dataclass(frozen=True)
+class Market:
+    """What the capital-structure defaults need beyond the filings: the
+    10-year Treasury yield, the close and share count for the market value of
+    equity, and the beta regression. Every field may be missing."""
+    ticker: str = ""
+    risk_free: float | None = None
+    price: float | None = None
+    price_date: str | None = None
+    shares: float | None = None
+    beta: Beta | None = None
 
 
 @dataclass
@@ -203,6 +346,7 @@ class Inputs:
     risk_free: float | None
     risk_free_date: str | None
     defaults: dict[str, Default] = field(default_factory=dict)
+    beta_fit: Beta | None = None     # the regression behind the beta default, if one ran
 
     @property
     def is_financial(self) -> bool:
@@ -225,6 +369,10 @@ def _pct(x: float) -> str:
     return f"{x * 100:.1f}%"
 
 
+def _pct2(x: float) -> str:
+    return f"{x * 100:.2f}%"
+
+
 def _m(x: float) -> str:
     return f"${x / 1e6:,.0f}m"
 
@@ -243,11 +391,12 @@ def _span(years: list[int]) -> str:
     return f"FY{years[0]}-FY{years[-1]}" if len(years) > 1 else f"FY{years[0]}"
 
 
-def _reinvestment_default(recent: list[dict], spec: Spec, span: str) -> Default:
+def _reinvestment_default(recent: list[dict], spec: Spec, span: str) -> tuple[Default, int | None]:
     """Rule 1: (capex - depreciation) / NOPAT over the years that have all four
     lines. Rule 2, only if no year has depreciation tagged: 1 - free cash flow /
     NOPAT, i.e. the part of after-tax operating profit that did not come out
-    as free cash flow (this also counts working capital)."""
+    as free cash flow (this also counts working capital). Returns the default
+    and the rule used."""
     rule1 = [(r["fiscal_year"], r["capex"] - r["depreciation"], _nopat(r)) for r in recent
              if r.get("capex") is not None and r.get("depreciation") is not None
              and _nopat(r) is not None]
@@ -260,11 +409,11 @@ def _reinvestment_default(recent: list[dict], spec: Spec, span: str) -> Default:
         used, rule = rule2, 2
     else:
         return Default(None, "not available: needs operating income, tax and capex lines (and "
-                             f"depreciation or operating cash flow) in {span}")
+                             f"depreciation or operating cash flow) in {span}"), None
     amount, nopat = sum(u[1] for u in used), sum(u[2] for u in used)
     if nopat <= 0:
         return Default(None, f"not available: after-tax operating profit {_m(nopat)} is not "
-                             f"positive in {_span([u[0] for u in used])}")
+                             f"positive in {_span([u[0] for u in used])}"), rule
     rr = amount / nopat if rule == 1 else 1 - amount / nopat
     note = "" if _clip(rr, spec) == rr else f", {_pct(rr)} kept within the slider range"
     yrs = _span([u[0] for u in used])
@@ -273,12 +422,125 @@ def _reinvestment_default(recent: list[dict], spec: Spec, span: str) -> Default:
     else:
         how = (f"depreciation not tagged, so 1 - free cash flow {_m(amount)} / after-tax "
                f"operating profit {_m(nopat)}, {yrs}")
-    return Default(_clip(rr, spec), how + note)
+    return Default(_clip(rr, spec), how + note), rule
 
 
-def defaults_from_filings(rows: list[dict]) -> dict[str, Default]:
+WC_LINES = ("current_assets", "cash", "current_liabilities", "short_term_debt", "revenue")
+
+
+def working_capital(r: dict) -> float | None:
+    """Non-cash working capital of one fiscal year: (current assets - cash) -
+    (current liabilities - short-term debt). None when any line is missing."""
+    if any(r.get(k) is None for k in WC_LINES[:4]):
+        return None
+    return (r["current_assets"] - r["cash"]) - (r["current_liabilities"] - r["short_term_debt"])
+
+
+def _working_capital_default(recent: list[dict], reinvest_rule: int | None, spec: Spec,
+                             span: str) -> Default:
+    """Total non-cash working capital / total revenue over the years that have
+    all five lines. When the reinvestment rate came from rule 2 (1 - free cash
+    flow / NOPAT) it already holds the working capital the cash flow statement
+    shows, so the default is 0% to avoid counting it twice, and says so."""
+    if reinvest_rule == 2:
+        return Default(0.0, "0%: depreciation is not tagged, so the reinvestment rate (1 - free "
+                            "cash flow / after-tax operating profit) already includes working "
+                            "capital; counting it here too would count it twice")
+    used = [(r["fiscal_year"], working_capital(r), r["revenue"]) for r in recent
+            if working_capital(r) is not None and r.get("revenue")]
+    if not used:
+        missing = sorted({k.replace("_", " ") for r in recent for k in WC_LINES if r.get(k) is None})
+        return Default(None, f"not available: the filings lack {', '.join(missing)} in {span}; "
+                             "set a working capital share to run the DCF")
+    wc, rev = sum(u[1] for u in used), sum(u[2] for u in used)
+    w = wc / rev
+    note = "" if _clip(w, spec) == w else f", {_pct(w)} kept within the slider range"
+    return Default(_clip(w, spec), f"(current assets - cash) - (current liabilities - short-term "
+                                   f"debt) {_m(wc)} / revenue {_m(rev)}, "
+                                   f"{_span([u[0] for u in used])}{note}")
+
+
+def _debt(r: dict | None) -> float | None:
+    if not r or r.get("long_term_debt") is None or r.get("short_term_debt") is None:
+        return None
+    return r["long_term_debt"] + r["short_term_debt"]
+
+
+def _beta_default(m: Market, spec: Spec) -> Default:
+    b = m.beta
+    who = m.ticker or "this company"
+    if b is None or not b.months:
+        return Default(DEFAULT_BETA, f"1, average market risk: no stored monthly closes of {who} "
+                                     f"and {MARKET_SYMBOL} to estimate it from")
+    if b.value is None:
+        return Default(DEFAULT_BETA, f"1, average market risk: only {len(b.months)} monthly "
+                                     f"returns of {who} and {MARKET_SYMBOL} are stored, "
+                                     f"{BETA_MONTHS} are needed")
+    note = "" if _clip(b.value, spec) == b.value else f", {b.value:.2f} kept within the slider range"
+    return Default(_clip(b.value, spec),
+                   f"{len(b.months)} monthly returns of {who} on {MARKET_SYMBOL}, "
+                   f"{b.months[0]} to {b.months[-1]}: covariance {b.covariance:.6f} / variance "
+                   f"{b.variance:.6f} = {b.value:.2f}{note}")
+
+
+def _cost_of_debt_default(rows: list[dict], m: Market, spec: Spec) -> Default:
+    last = rows[-1]
+    fy = last["fiscal_year"]
+    interest = last.get("interest_expense")
+    if interest is None:
+        if m.risk_free is None:
+            return Default(None, f"not available: FY{fy} has no interest expense line and no "
+                                 "Treasury yield is stored")
+        return Default(_clip(m.risk_free + DEBT_SPREAD, spec),
+                       f"interest expense not tagged in FY{fy}, so 10-year Treasury "
+                       f"{_pct2(m.risk_free)} + {_pct2(DEBT_SPREAD)}, a stated spread not from the "
+                       "filings")
+    d1 = _debt(last)
+    if d1 is None:
+        return Default(None, f"not available: FY{fy} has no long-term or short-term debt line")
+    prev = next((r for r in rows if r["fiscal_year"] == fy - 1), None)
+    d0 = _debt(prev)
+    avg = d1 if d0 is None else (d0 + d1) / 2
+    if avg <= 0:
+        if m.risk_free is None:
+            return Default(None, f"not available: no debt in FY{fy} and no Treasury yield stored")
+        return Default(_clip(m.risk_free + DEBT_SPREAD, spec),
+                       f"no debt on the FY{fy} balance sheet, so 10-year Treasury "
+                       f"{_pct2(m.risk_free)} + {_pct2(DEBT_SPREAD)}, a stated spread")
+    kd = interest / avg
+    over = (f"FY{fy} debt {_m(d1)} (FY{fy - 1} debt not available)" if d0 is None else
+            f"average debt {_m(avg)} (FY{fy - 1} {_m(d0)}, FY{fy} {_m(d1)})")
+    note = "" if _clip(kd, spec) == kd else f", {_pct(kd)} kept within the slider range"
+    return Default(_clip(kd, spec), f"interest expense {_m(interest)} / {over}, FY{fy}{note}")
+
+
+def _debt_weight_default(last: dict, m: Market, spec: Spec) -> Default:
+    fy = last["fiscal_year"]
+    d = _debt(last)
+    if d is None:
+        return Default(None, f"not available: FY{fy} has no long-term or short-term debt line")
+    if m.price is not None and m.shares is not None:
+        e = m.price * m.shares
+        how = (f"debt {_m(d)} / (debt + market value of equity {_m(e)}: {m.shares / 1e6:,.0f}m "
+               f"shares x ${m.price:,.2f} close on {m.price_date}), FY{fy} debt")
+    else:
+        e = last.get("equity")
+        if e is None or e <= 0:
+            what = "not tagged" if e is None else f"negative ({_m(e)})"
+            return Default(None, f"not available: no stored price, and FY{fy} book equity is "
+                                 f"{what}; set a debt weight to run the DCF")
+        how = (f"no stored price, so book values: debt {_m(d)} / (debt + book equity {_m(e)}), "
+               f"FY{fy}")
+    w = d / (d + e)
+    note = "" if _clip(w, spec) == w else f", {_pct(w)} kept within the slider range"
+    return Default(_clip(w, spec), how + note)
+
+
+def defaults_from_filings(rows: list[dict], market: Market | None = None) -> dict[str, Default]:
     """Default assumptions from a company's fiscal-year rows (mart.fundamentals_wide
-    columns plus revenue_growth and revenue_cagr_3y), oldest first."""
+    columns plus revenue_growth and revenue_cagr_3y), oldest first, and the
+    market data the WACC needs (none given: no price, no closes, no yield)."""
+    market = market or Market()
     out: dict[str, Default] = {}
     if not rows:
         return {s.key: Default(None, "no fiscal year in the stored data") for s in SPECS}
@@ -327,7 +589,12 @@ def defaults_from_filings(rows: list[dict]) -> dict[str, Default]:
                                                "profit or no tax line to compute an effective rate")
 
     spec = SPECS_BY_KEY["reinvestment_rate"]
-    out[spec.key] = _reinvestment_default(recent, spec, span)
+    out[spec.key], rule = _reinvestment_default(recent, spec, span)
+    spec = SPECS_BY_KEY["working_capital_rate"]
+    out[spec.key] = _working_capital_default(recent, rule, spec, span)
+    out["beta"] = _beta_default(market, SPECS_BY_KEY["beta"])
+    out["cost_of_debt"] = _cost_of_debt_default(rows, market, SPECS_BY_KEY["cost_of_debt"])
+    out["debt_weight"] = _debt_weight_default(last, market, SPECS_BY_KEY["debt_weight"])
 
     out["equity_risk_premium"] = Default(DEFAULT_ERP, "5%, a common round assumption (not from "
                                                       "the filings); adjust it")
@@ -357,6 +624,12 @@ def risk_free_rate(con) -> tuple[float, str] | None:
     return row[0] / 100, str(row[1])
 
 
+def stored_closes(con, symbol: str) -> list[tuple[str, float]]:
+    """(ISO date, close) of every stored day of one symbol, oldest first."""
+    return [(str(d), c) for d, c in con.execute(
+        "SELECT date, close FROM raw.prices WHERE symbol = ? ORDER BY date", [symbol]).fetchall()]
+
+
 def company_inputs(con, ticker: str) -> Inputs:
     cur = con.execute(_ROWS_SQL, [ticker])
     cols = [d[0] for d in cur.description]
@@ -374,13 +647,18 @@ def company_inputs(con, ticker: str) -> Inputs:
     missing = [k for k, v in needed.items() if v is None]
     base = None if missing else Base(needed["revenue"], needed["long_term_debt"] + needed["short_term_debt"],
                                      needed["cash"], needed["shares_outstanding"])
+    price_value = price[0] if price and price[0] is not None else None
+    price_date = str(price[1]) if price and price[1] is not None else None
+    stock = stored_closes(con, ticker) if price_value is not None else []
+    beta = estimate_beta(stock, stored_closes(con, MARKET_SYMBOL)) if stock else None
+    market = Market(ticker=ticker, risk_free=rf[0] if rf else None, price=price_value,
+                    price_date=price_date, shares=shares[0] if shares else None, beta=beta)
     return Inputs(ticker=ticker, name=name, sic=sic, fiscal_year=last.get("fiscal_year"),
                   base=base, missing_base=missing,
                   shares_as_of=shares[1] if shares else None,
-                  price=price[0] if price and price[0] is not None else None,
-                  price_date=str(price[1]) if price and price[1] is not None else None,
+                  price=price_value, price_date=price_date,
                   risk_free=rf[0] if rf else None, risk_free_date=rf[1] if rf else None,
-                  defaults=defaults_from_filings(rows))
+                  defaults=defaults_from_filings(rows, market), beta_fit=beta)
 
 
 # ---------------------------------------------------------------- peer multiples

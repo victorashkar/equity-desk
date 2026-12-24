@@ -53,6 +53,73 @@ def test_no_growth_is_a_flat_perpetuity():
     assert r.per_share == pytest.approx(55.0, rel=1e-12)
 
 
+def toy_wacc(growth=0.04, tg=0.04, w=0.15):
+    # Cost of equity 4% + 1.2 x 5% = 10%; cost of debt 8% x (1 - 25%) = 6% after tax;
+    # WACC = 75% x 10% + 25% x 6% = 7.5% + 1.5% = 9%.
+    return val.Assumptions(revenue_growth=growth, operating_margin=0.20, tax_rate=0.25,
+                           reinvestment_rate=0.25, risk_free=0.04, equity_risk_premium=0.05,
+                           terminal_growth=tg, beta=1.2, cost_of_debt=0.08, debt_weight=0.25,
+                           working_capital_rate=w)
+
+
+def test_toy_wacc_by_hand():
+    a = toy_wacc()
+    assert a.cost_of_equity == pytest.approx(0.10, abs=1e-15)
+    assert a.after_tax_cost_of_debt == pytest.approx(0.06, abs=1e-15)
+    assert a.wacc == pytest.approx(0.09, abs=1e-15) and a.discount_rate == a.wacc
+
+
+def test_toy_firm_with_working_capital_is_a_growing_perpetuity_at_the_wacc():
+    # Revenue 1000 grows 4% a year in years 1-5 and 4% for ever after, so the
+    # whole firm is one growing perpetuity discounted at the 9% WACC:
+    #   year 1: revenue 1040, NOPAT 1040 x 20% x (1 - 25%) = 156,
+    #           capex beyond depreciation 156 x 25% = 39,
+    #           more working capital 15% x (1040 - 1000) = 6,
+    #           FCF = 156 - 39 - 6 = 111.
+    #   Every line is a fixed share of revenue or of its increase, so FCF grows 4% a year;
+    #   year 6 is NOPAT_5 x 1.04 x 75% - 15% x revenue_5 x 4% = FCF_5 x 1.04.
+    #   EV = 111 / (9% - 4%) = 2220; equity = 2220 - 300 + 100 = 2020; per share 202.
+    r = val.dcf(TOY_BASE, toy_wacc())
+    assert r.discount_rate == pytest.approx(0.09, abs=1e-15)
+    y1 = r.years[0]
+    assert (y1.revenue, y1.nopat, y1.capital, y1.working_capital, y1.fcf) == pytest.approx(
+        (1040, 156, 39, 6, 111), rel=1e-12)
+    assert y1.reinvestment == pytest.approx(45, rel=1e-12)
+    assert [y.fcf for y in r.years] == pytest.approx([111 * 1.04 ** t for t in range(5)], rel=1e-12)
+    assert r.terminal_value == pytest.approx(111 * 1.04 ** 5 / 0.05, rel=1e-12)
+    assert r.enterprise_value == pytest.approx(2220.0, rel=1e-12)
+    assert r.per_share == pytest.approx(202.0, rel=1e-12)
+
+
+def test_working_capital_enters_the_terminal_year_at_terminal_growth():
+    # No growth in years 1-5, so no working capital: FCF = 1000 x 20% x 75% x 75% = 112.5.
+    # Year 6 at 2% terminal growth: NOPAT_5 150 x 1.02 x 75% - 15% x 1000 x 2%
+    #   = 114.75 - 3 = 111.75, terminal value 111.75 / (9% - 2%) = 1596.43.
+    r = val.dcf(TOY_BASE, toy_wacc(growth=0.0, tg=0.02))
+    assert [y.working_capital for y in r.years] == [0.0] * 5
+    assert [y.fcf for y in r.years] == pytest.approx([112.5] * 5, rel=1e-12)
+    assert r.terminal_cash == pytest.approx(112.5) and r.terminal_wc == pytest.approx(150.0)
+    assert r.terminal_value == pytest.approx(111.75 / 0.07, rel=1e-12)
+    # A negative share releases cash instead: 112.5 x 1.02 + 3 = 117.75.
+    r = val.dcf(TOY_BASE, toy_wacc(growth=0.0, tg=0.02, w=-0.15))
+    assert r.terminal_value == pytest.approx(117.75 / 0.07, rel=1e-12)
+
+
+def test_new_inputs_default_to_the_old_all_equity_beta_one_dcf():
+    # beta 1, no debt weight and no working capital: WACC = Treasury + premium.
+    a = toy()
+    assert (a.beta, a.debt_weight, a.cost_of_debt, a.working_capital_rate) == (1.0, 0.0, 0.0, 0.0)
+    assert a.wacc == a.cost_of_equity == pytest.approx(0.10)
+
+
+def test_wacc_grid_is_centred_on_the_wacc():
+    a = toy_wacc(growth=0.05, tg=0.02)
+    grid = val.sensitivity(TOY_BASE, a)
+    assert grid.rates == pytest.approx([0.08, 0.085, 0.09, 0.095, 0.10])
+    assert grid.centre == val.dcf(TOY_BASE, a).per_share
+    assert grid.values[0][2] == val.dcf(TOY_BASE, a, discount_rate=0.09 - 0.01).per_share
+
+
 def test_rate_must_exceed_terminal_growth():
     with pytest.raises(ValueError, match="must be above terminal growth"):
         val.dcf(TOY_BASE, toy(rf=0.01, erp=0.01, tg=0.02))
@@ -123,6 +190,9 @@ def test_default_fallbacks_and_missing():
     assert d["reinvestment_rate"].value == pytest.approx(1 - 70 / 170)
     assert "FY2022-FY2023" in d["reinvestment_rate"].how
     assert d["reinvestment_rate"].how.startswith("depreciation not tagged")
+    # Rule 2 already counts working capital, so its own default is 0% and says why.
+    assert d["working_capital_rate"].value == 0.0
+    assert "already includes working capital" in d["working_capital_rate"].how
     for r in rows:
         r["operating_income"] = None
     d = val.defaults_from_filings(rows)
@@ -154,8 +224,18 @@ def test_apple_inputs_from_the_filings(wh):
     # Depreciation exceeded capex by $5,363m over three years: -1.6%, shown as 0%.
     assert i.defaults["reinvestment_rate"].value == 0.0
     assert "-1.6% kept within the slider range" in i.defaults["reinvestment_rate"].how
+    # Working capital FY2024-FY2026: $-86,208m / revenue $1,286,030m = -6.70%:
+    # suppliers finance more than Apple's stock and receivables tie up.
+    assert i.defaults["working_capital_rate"].value == pytest.approx(-86_208e6 / 1_286_030e6, rel=1e-5)
+    # Apple's FY2026 10-K tags no InterestExpense, so the Treasury + 1.5 points fallback.
+    assert i.defaults["cost_of_debt"].value == pytest.approx(0.0502 + 0.015)
+    assert i.defaults["cost_of_debt"].how.startswith("interest expense not tagged in FY2026")
+    # Market weights: debt 80,111 / (80,111 + 14,532,182,000 x $342.01 = 4,970,152m) = 1.59%.
+    assert i.defaults["debt_weight"].value == pytest.approx(80_111e6 / (80_111e6 + 14_532_182_000 * i.price))
+    assert i.defaults["beta"].how.startswith("60 monthly returns of AAPL on SPY, 2022-01 to 2026-12")
     a = i.assumptions()
-    assert a.discount_rate == pytest.approx(0.1002)
+    assert a.wacc == pytest.approx((1 - a.debt_weight) * (0.0502 + a.beta * 0.05)
+                                   + a.debt_weight * 0.0652 * (1 - 27_062 / 159_237), rel=1e-12)
     grid = val.sensitivity(i.base, a)
     assert grid.centre == val.dcf(i.base, a).per_share
 

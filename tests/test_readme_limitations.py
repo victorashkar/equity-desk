@@ -119,3 +119,21 @@ def test_financial_companies_report_fewer_ratios(wh):
                   r"companies against (\d+) for the other (\d+)\)", LIMITS)
     assert m, "Limitations should state the median ratio counts"
     assert (int(m[1]), int(m[2]), int(m[3]), int(m[4])) == (fin, len(counts["fin"]), other, len(counts["other"]))
+
+
+def test_wacc_limitation(wh):
+    from equity_desk import valuation as val
+    bt = BENCH["valuation_backtest"]
+    assert (f"backtest worse ({bt['median_abs_gap']:.1%} against "
+            f"{bt['median_abs_gap_previous']:.1%})") in LIMITS
+    # beta 1 in every backtest case; the five priced companies have their own
+    assert all(c["assumptions"]["beta"] == 1.0 for c in bt["case_list"])
+    assert "only the five priced companies have, so the other 95 get beta 1" in LIMITS
+    regressed = [t for (t,) in wh.execute("SELECT ticker FROM raw.companies").fetchall()
+                 if val.company_inputs(wh, t).defaults["beta"].how[:2] == "60"]
+    assert len(regressed) == 5
+    # Apple's latest 10-K tags no interest expense, so the stated fallback
+    assert val.company_inputs(wh, "AAPL").defaults["cost_of_debt"].how.startswith(
+        "interest expense not tagged")
+    # banks have no current assets line, so no working capital default
+    assert val.company_inputs(wh, "JPM").defaults["working_capital_rate"].value is None

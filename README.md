@@ -11,8 +11,8 @@ What it does:
 
 - **Screener and Company view**: statements, ratios with their formulas, a
   price chart with indicators, the five nearest peers by financial profile
-  (each with the reason), and a DCF with explained assumption sliders and a
-  sensitivity grid.
+  (each with the reason), and a DCF discounted at the weighted average cost
+  of capital, with explained assumption sliders and a sensitivity grid.
 - **Library and Ask**: the latest 10-K and 10-Q of each company, split into
   items and passages and searchable. The Ask tab answers only from the
   stored figures and passages; every sentence cites its source, an answer
@@ -34,7 +34,7 @@ fundamentals and filing text, daily for prices and Treasury yields.
 
 An evaluation suite checks every stored figure, ratio and valuation input,
 and the accounting identities where they are tagged, against the original
-SEC files (38,286 checks) and scores the assistant on 516 questions. The
+SEC files (38,591 checks) and scores the assistant on 516 questions. The
 scores are frozen in [results/eval_scores.json](results/eval_scores.json);
 `python -m equity_desk.evaluation --check` exits 1 if any score or count is
 below that file, and the "Evaluation suite" step of
@@ -48,8 +48,9 @@ and does not trade or connect to a broker.
 How each number is built, without code, is in
 [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md).
 [docs/WORKED_EXAMPLE.md](docs/WORKED_EXAMPLE.md) works Coca-Cola's FY2025
-10-K by hand, from the filed figures to the ratios, multiples and DCF value
-($21.34 a share), each step checked by a test against the SEC file and code.
+10-K by hand, from the filed figures to the ratios, multiples, WACC and DCF
+value ($58.00 a share), each step checked by a test against the SEC file
+and code.
 
 ## Problem
 
@@ -94,7 +95,7 @@ SEC files rather than to the app's own output.
   store their formula text next to each value, so the app can show how a
   figure was built.
 - Independent checks: the evaluation suite rereads the raw 10-K rows and
-  traces all 21,227 stored facts, recomputes all 12,987 ratios and 743 DCF
+  traces all 21,227 stored facts, recomputes all 12,987 ratios and 1,048 DCF
   inputs from them in separate Python. Every assistant sentence must cite
   a stored figure or passage, and an answer with a number missing from its
   sources is rejected.
@@ -115,7 +116,7 @@ five companies.
 | Filing text (latest 10-K and 10-Q) in the Library and Ask tabs | 100 of 100 companies in `data/library` (200 filings, 97,203 passages); the fast extract `data/extract/filings` holds the 5 hand-checked ones (10 filings, 3,708 passages) |
 | Daily prices | 9 symbols: 5 companies (AAPL, JNJ, KO, MSFT, WMT), 2 ETFs (QQQ, SPY), 2 crypto pairs (BTCUSDT, ETHUSDT) |
 | Price chart, valuation snapshot, screener P/E, EV/EBIT and FCF yield, the close in the DCF | 5 of 100 companies |
-| DCF value per share from the filings (no price needed) | 50 of 100 companies with every default; the others once the missing assumptions are set |
+| DCF value per share from the filings (no price needed) | 42 of 100 companies with every default; the others once the missing assumptions are set (without a price, beta is 1 and the debt weight uses book equity) |
 | Valuation backtest | 4 companies (AAPL, KO, MSFT, WMT), 20 cases |
 
 For the other 95 companies the app says so: the Company view has a line
@@ -164,9 +165,10 @@ come from one token file, `assets/tokens.css` (docs/HOW_IT_WORKS.md, sec. 10).
    tab's tables, cards and charts are built in `views/`, one module per
    tab): the screener keeps missing values as "not
    available" (they sort last and are dropped only on request); the DCF
-   discounts five years of free cash flow at the stored 10-year Treasury
-   yield plus an equity risk premium, with defaults from the last three
-   fiscal years and a 3D view of the value against the close (`surface.py`).
+   discounts five years of free cash flow, net of capex and working
+   capital, at a WACC (beta regressed on SPY, cost of debt from interest
+   expense), with defaults from the filings and prices and a 3D view of the
+   value against the close (`surface.py`).
 6. **Backtest** (`backtest.py`): the default DCF on each past 10-K, using
    only what was public on the filing date, against the close two years
    later.
@@ -292,7 +294,7 @@ flowchart LR
 
 ## Results
 
-Every number here was produced on 23 December 2026 on commit `2fd8e5f`
+Every number here was produced on 23 December 2026 on commit `19755f9`
 with no uncommitted code or data, on an Apple M3 Ultra (28 cores, 96 GB)
 under macOS 26.5.1, Python 3.11.16. Each results file repeats this under
 `"run"`. Counts and scores are the same on any machine (CI recomputes
@@ -312,10 +314,10 @@ them); timings are from this machine only.
 | XBRL concept coverage, latest fiscal year, 25 core concepts, 100 companies | 83.3% (80.4% from reported tags only; 71 values derived); 4 companies have all 25; bank lines: net interest income for 12, provision for credit losses for 15 |
 | Derived total liabilities against the reported figure | within 1% in 693 of 704 company-years |
 | dbt schema tests | 56 of 57 pass; 1 warn-only list of 1 net margin above 100% (CME 2017) for review |
-| Warehouse build from the extract | median 1,115 ms |
+| Warehouse build from the extract | median 1,070 ms |
 | Freshness | all five source tables 1 day old on 2026-12-23; nothing stale |
-| All queries behind one Company view | median 7.3 ms |
-| One screener refresh on all 100 companies | median 3.6 ms, p95 4.0 ms |
+| All queries behind one Company view | median 6.8 ms |
+| One screener refresh on all 100 companies | median 3.5 ms, p95 3.9 ms |
 
 The concepts most often missing are gross profit (73 companies), R&D (60)
 and cost of revenue (46), mostly banks, insurers and service companies
@@ -329,33 +331,28 @@ companies with the 10-K figures, with the arithmetic in the comments.
 
 | Measure | Result |
 |---|---|
-| DCF with every default taken from the filings | 50 of 100 companies |
+| DCF with every default taken from the filings or stored prices | 42 of 100 companies (50 before the WACC and working capital) |
 | One DCF slider move (DCF, grid, peer check) | median 1.5 ms |
-| Backtest: default DCF on each past 10-K, only what was public that day, against the close two years later | 20 cases, median absolute gap 42.2%; DCF below the later price in 17 of 20 |
-| Market-implied terminal growth inside the sensitivity grid (1.5% to 3.5%) | 6 of 20 cases |
+| Backtest: default DCF on each past 10-K, only what was public that day, against the close two years later | 20 cases, median absolute gap 47.2%; DCF below the later price in 12 of 20 |
+| The same 20 cases before the WACC (beta 1, no debt, no working capital) | median absolute gap 42.2%; DCF below the later price in 17 of 20 |
+| Market-implied terminal growth inside the sensitivity grid (1.5% to 3.5%) | 4 of 20 cases (6 before the WACC) |
 
-| 10-Ks filed in | Cases | 10-year yield | Median absolute gap | Inside grid |
-|---|---|---|---|---|
-| 2020 | 4 | 0.55% to 1.38% | 15.7% | 3 |
-| 2021 | 4 | 1.28% to 1.74% | 9.0% | 3 |
-| 2022 | 4 | 1.94% to 4.02% | 31.8% | 0 |
-| 2023 | 4 | 3.39% to 4.57% | 57.3% | 0 |
-| 2024 | 4 | 4.15% to 4.37% | 62.7% | 0 |
-
-The default DCF is a mechanical starting point, not a fair value: Apple's
-defaults give $146.31 a share against a $342.01 close. It came closest when
-rates were low and fell further behind the later price as the 10-year yield
-rose. Twenty overlapping windows on four large companies describe these
-defaults, not DCF accuracy in general. `python -m equity_desk.backtest`
-prints every case.
+The WACC made the backtest worse. With a close on the filing date (12
+cases) the median absolute gap fell from 50.9% to 47.2%; the 8 filings
+before the first stored close weigh debt against book equity, shrunk by
+buybacks, so debt weighs 29.1% to 68.9%, WACCs fall to 3.26% to 5.42% and
+their median gap rose from 9.2% to 54.3% (HOW_IT_WORKS section 9). Apple's
+defaults give $143.33 (WACC 10.24%, beta 1.06) against a $342.01 close,
+Coca-Cola's $58.00 (WACC 5.88%, beta 0.24) against $92.78: starting points,
+not fair values, on 20 overlapping windows of four companies.
 
 ### Search and assistant
 
 | Measure | Result |
 |---|---|
 | Passage search on the committed extract (3,708 passages): right passage in the top 5, 22 hand-labelled queries | 19 of 22 (21 of 22 filtered to the company) |
-| Search latency, committed extract | median 0.93 ms, p95 1.12 ms |
-| Search latency, all 100 companies (97,203 passages) | median 21.0 ms, p95 25.4 ms |
+| Search latency, committed extract | median 0.90 ms, p95 1.05 ms |
+| Search latency, all 100 companies (97,203 passages) | median 20.7 ms, p95 25.4 ms |
 | 40 hand-written questions, no model: figures, refusals, not found | 12 of 12, 10 of 10, 8 of 8 |
 | 40 hand-written questions: passage questions answered from the labelled section | 5 of 10 |
 
@@ -369,7 +366,7 @@ the company and 1,447 also cite the 10-K passage that prints it.
 committed extract (about 4 s) and prints, among other lines:
 
 ```
-Financial checks: 38,242 of 38,286 pass (99.89%)
+Financial checks: 38,547 of 38,591 pass (99.89%)
 Questions: 516 (342 answerable)
 No score below results/eval_scores.json.
 ```
@@ -410,7 +407,7 @@ pytest                                   # offline, no Ollama needed (the dbt te
 python -m equity_desk.refresh --offline  # build data/equity_desk.duckdb from the extract
 python -m equity_desk.app                # open http://127.0.0.1:8050
 python -m equity_desk.bench              # writes results/benchmark.json
-python -m equity_desk.evaluation --check # 38,286 checks and 516 questions; fails if a score drops
+python -m equity_desk.evaluation --check # 38,591 checks and 516 questions; fails if a score drops
 
 # dbt models and schema tests on the warehouse file
 pip install -e ".[dbt]"
@@ -448,10 +445,12 @@ extract.
   valuation backtest has 20 cases from four companies, from overlapping
   two-year windows since December 2021, without dividends and with survivor
   bias (large companies that did well, chosen today).
-- The DCF discounts the whole firm's cash flow at a cost of equity for
-  average risk (beta 1), with no cost of debt blended in, and leaves working
-  capital out of reinvestment. Treat banks and insurers with care; the card
-  warns for SIC groups 60 to 67.
+- Beta needs 60 monthly closes, which only the five priced companies have,
+  so the other 95 get beta 1 (every backtest case too). Apple tags no
+  interest expense, so its cost of debt is the Treasury yield + 1.5 points.
+  Book equity weights, used without a price, made the backtest worse
+  (47.2% against 42.2%). Banks have no current assets line, so no working
+  capital default; the card warns for SIC groups 60 to 67.
 - The screener uses each company's latest fiscal year, which is FY2026 for 23
   companies and FY2025 for 77, so a screen compares years that end up to a
   year apart. Ratios on negative or tiny equity are shown as computed: nine
@@ -545,7 +544,7 @@ and a zero debt makes debt to equity look excellent. Every missing figure is
 therefore shown as "not available", sorts last in the screener and fails a
 filter only when the user asks, and the DCF card leaves an assumption empty
 with the reason instead of guessing; that is why the default DCF is complete
-for 50 of the 100 companies. A derived figure is labelled as derived and
+for 42 of the 100 companies. A derived figure is labelled as derived and
 shows its formula. The same habit applies to checks: the 44 accounting
 identities that fail in the evaluation suite are listed with both sides
 rather than dropped, because they show where a filer's tagging leaves a line

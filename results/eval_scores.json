@@ -1,7 +1,7 @@
 {
   "run": {
     "command": "python -m equity_desk.evaluation --freeze",
-    "started_at": "2026-12-23T20:25:50-08:00",
+    "started_at": "2026-12-23T21:30:11-08:00",
     "machine": {
       "os": "macOS 26.5.1",
       "arch": "arm64",
@@ -17,7 +17,7 @@
       "scikit-learn": "1.9.1",
       "networkx": "3.6.1"
     },
-    "commit": "2fd8e5f199ca",
+    "commit": "19755f90a0a9",
     "uncommitted_code_or_data": false
   },
   "extract_retrieved": "2026-12-22",
@@ -26,7 +26,7 @@
     "answer_accuracy": 0.95614,
     "refusal_accuracy": 0.863636,
     "unanswerable_accuracy": 0.988372,
-    "check_pass_rate": 0.998851,
+    "check_pass_rate": 0.99886,
     "check_pass_rate_fact": 1.0,
     "check_pass_rate_ratio": 1.0,
     "check_pass_rate_identity": 0.986783,
@@ -34,8 +34,8 @@
   },
   "counts": {
     "questions": 516,
-    "checks": 38286,
-    "checks_passed": 38242
+    "checks": 38591,
+    "checks_passed": 38547
   },
   "checks": {
     "fact": {
@@ -644,10 +644,14 @@
       ]
     },
     "valuation": {
-      "checked": 743,
-      "passed": 743,
+      "checked": 1048,
+      "passed": 1048,
       "pass_rate": 1.0,
       "by_input": {
+        "beta": {
+          "checked": 5,
+          "passed": 5
+        },
         "cash": {
           "checked": 69,
           "passed": 69
@@ -659,6 +663,14 @@
         "close_date": {
           "checked": 5,
           "passed": 5
+        },
+        "cost_of_debt": {
+          "checked": 100,
+          "passed": 100
+        },
+        "debt_weight": {
+          "checked": 100,
+          "passed": 100
         },
         "enterprise_value": {
           "checked": 5,
@@ -715,6 +727,10 @@
         "total_debt": {
           "checked": 69,
           "passed": 69
+        },
+        "working_capital_rate": {
+          "checked": 100,
+          "passed": 100
         }
       },
       "failures": []

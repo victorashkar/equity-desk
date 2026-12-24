@@ -48,10 +48,13 @@ def test_every_tab_has_one_view_and_the_switch_shows_only_it(wh):
 
 def test_overrides_from_sliders_turns_percent_into_fractions():
     # Slider order is val.SPECS: revenue growth, operating margin, tax rate,
-    # reinvestment rate, equity risk premium, terminal growth.
-    o = overrides_from_sliders([5, 30, None, 40.5, 5.5, 2.5])
+    # reinvestment rate, working capital, beta (a plain number, not a percent),
+    # equity risk premium, cost of debt, debt weight, terminal growth.
+    o = overrides_from_sliders([5, 30, None, 40.5, -6, 1.2, 5.5, 4, 25, 2.5])
     assert o == {"revenue_growth": 0.05, "operating_margin": 0.30, "tax_rate": None,
-                 "reinvestment_rate": 0.405, "equity_risk_premium": 0.055, "terminal_growth": 0.025}
+                 "reinvestment_rate": 0.405, "working_capital_rate": -0.06, "beta": 1.2,
+                 "equity_risk_premium": 0.055, "cost_of_debt": 0.04, "debt_weight": 0.25,
+                 "terminal_growth": 0.025}
     assert overrides_from_sliders([None] * len(val.SPECS)) == {s.key: None for s in val.SPECS}
 
 
@@ -60,7 +63,7 @@ def test_dcf_callback_gives_the_same_panel_as_the_builder(wh):
     app = create_app(wh, llm=None)
     client = app.server.test_client()
     client.get("/")
-    values = [7, None, None, None, None, None]
+    values = [7] + [None] * (len(val.SPECS) - 1)
     r = client.post("/_dash-update-component", json={
         "output": "dcf-result.children", "outputs": {"id": "dcf-result", "property": "children"},
         "changedPropIds": ["ticker.value"],
@@ -68,10 +71,8 @@ def test_dcf_callback_gives_the_same_panel_as_the_builder(wh):
                    [{"id": {"type": "dcf", "key": s.key}, "property": "value", "value": v}
                     for s, v in zip(val.SPECS, values)]]})
     got = r.get_json()["response"]["dcf-result"]["children"]
-    want = dcf_panel(val.company_inputs(wh, "KO"), {"revenue_growth": 0.07, "operating_margin": None,
-                                                    "tax_rate": None, "reinvestment_rate": None,
-                                                    "equity_risk_premium": None,
-                                                    "terminal_growth": None}, wh)
+    want = dcf_panel(val.company_inputs(wh, "KO"),
+                     {s.key: (0.07 if s.key == "revenue_growth" else None) for s in val.SPECS}, wh)
     assert json.loads(json.dumps(want.to_plotly_json(), default=lambda c: c.to_plotly_json())) == got
 
 

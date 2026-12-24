@@ -131,7 +131,10 @@ def test_dcf_card_in_company_view(wh):
     for s in val.SPECS:
         slider = _find(layout, {"type": "dcf", "key": s.key})
         assert slider.updatemode == "drag"         # recompute while the handle moves
-        assert slider.min == round(s.low * 100, 2) and slider.max == round(s.high * 100, 2)
+        assert slider.min == round(s.low * s.scale, 2) and slider.max == round(s.high * s.scale, 2)
+    # Beta is a plain number, every other slider a percent.
+    beta = _find(layout, {"type": "dcf", "key": "beta"})
+    assert (beta.min, beta.max, beta.marks) == (0.0, 2.5, {0.0: "0", 2.5: "2.5"})
 
 
 def _text(component) -> str:
@@ -143,9 +146,18 @@ def test_sliders_reset_to_company_defaults_and_recompute(wh):
     from equity_desk.views.dcf import dcf_panel, slider_state
     inputs = val.company_inputs(wh, "AAPL")
     values, hows = slider_state(inputs)
-    # Percent on the slider: growth 7.70%, margin 32.22%, tax 16.99%, reinvestment 0, ERP 5, g 2.5.
-    assert values == [7.7013, 32.2177, 16.9948, 0.0, 5.0, 2.5]
+    # Percent on the slider: growth 7.70%, margin 32.22%, tax 16.99%, reinvestment 0,
+    # working capital -6.70%, beta 1.06 (a plain number), ERP 5, cost of debt 6.52%,
+    # debt weight 1.59%, terminal growth 2.5.
+    assert values == [7.7013, 32.2177, 16.9948, 0.0, -6.7034, 1.0595, 5.0, 6.52, 1.5863, 2.5]
     assert hows[1].startswith("Default 32.2%: operating income $414,329m / revenue $1,286,030m")
+    assert hows[5].startswith("Default 1.06: 60 monthly returns of AAPL on SPY")
+    # The WACC line spells out each part.
+    wacc = _find(dcf_panel(inputs, {}, wh), "dcf-wacc")
+    assert wacc.children == (
+        "Cost of equity = 10-year Treasury 5.02% (par yield, 2026-12-21) + beta 1.06 x equity "
+        "risk premium 5.00% = 10.32%. Cost of debt after tax = 6.52% x (1 - tax 16.99%) = 5.41%. "
+        "Discount rate (WACC) = equity 98.41% x 10.32% + debt 1.59% x 5.41% = 10.24%.")
     base = val.dcf(inputs.base, inputs.assumptions())
     panel = _find(dcf_panel(inputs, {}, wh), "dcf-summary")
     assert f"${base.per_share:,.2f}" in _text(panel)
@@ -194,27 +206,29 @@ def test_3d_view_is_in_the_dcf_card_and_follows_the_sliders(wh):
     fig, note = dcf_surface(inputs, {}, "rate_growth")
     value, plane = fig.data[0], fig.data[1]
     # The value surface is the sensitivity grid on a finer mesh: its centre is the
-    # base case, $146.31, and the plane sits at the $342.01 close.
+    # base case, $143.33, and the plane sits at the $342.01 close.
     grid = val.sensitivity(inputs.base, inputs.assumptions())
-    assert value.z[8][6] == grid.centre and round(grid.centre, 2) == 146.31
+    assert value.z[8][6] == grid.centre and round(grid.centre, 2) == 143.33
     assert {z for row in plane.z for z in row} == {inputs.price}
     assert fig.data[-1].name == "Current sliders" and fig.data[-1].z == (grid.centre,)
     # No point reaches the price, so no orange line is drawn.
     assert [d.name for d in fig.data] == ["DCF value per share", "Price plane", "Current sliders"]
     assert "0 of its 221 points (0.0%)" in note
-    assert "needs terminal growth at 7.22%, outside the 1.00% to 4.00% shown" in note
-    # Moving the equity risk premium to 2% re-centres the surface on 7.02%; the
-    # price then needs terminal growth of 3.87%, inside the surface, and the line appears.
+    assert "At the current WACC of 10.24% the price needs terminal growth at 7.41%, outside " \
+           "the 1.00% to 4.00% shown" in note
+    # Moving the equity risk premium to 2% re-centres the surface on a 7.11% WACC
+    # (5.02% + 1.06 x 2% = 7.14% cost of equity); the price then needs terminal
+    # growth of 3.94%, inside the surface, and the line appears.
     fig, note = dcf_surface(inputs, {"equity_risk_premium": 0.02}, "rate_growth")
     assert "Value = price" in [d.name for d in fig.data]
-    assert "discount rate of 7.02% the price needs terminal growth at 3.87% (the slider" in note
-    assert "50 of its 221 points (22.6%)" in note
+    assert "WACC of 7.11% the price needs terminal growth at 3.94% (the slider" in note
+    assert "47 of its 221 points (21.3%)" in note
     a = inputs.assumptions({"equity_risk_premium": 0.02})
     g = sf.rate_growth(inputs.base, a, inputs.price).implied[8]
     assert val.dcf(inputs.base, a, terminal_growth=g).per_share == pytest.approx(inputs.price)
     fig, note = dcf_surface(inputs, {}, "growth_margin")
     assert fig.layout.scene.xaxis.title.text == "Operating margin (%)"
-    assert "needs operating margin at 74.44%" in note
+    assert "needs operating margin at 76.37%" in note
 
 
 def test_3d_view_explains_why_it_is_empty(wh):
@@ -224,5 +238,5 @@ def test_3d_view_explains_why_it_is_empty(wh):
     assert fig.data == () and "once the DCF above can run" in note
     fig, note = dcf_surface(val.company_inputs(wh, "AAPL"),
                             {"equity_risk_premium": 0.02, "terminal_growth": 0.04}, "rate_growth")
-    # 10-year Treasury 5.02% + 2% = 7.02% is above 4%, so this one still runs.
+    # A 7.11% WACC is above 4%, so this one still runs.
     assert fig.data != ()
