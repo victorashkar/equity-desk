@@ -1474,7 +1474,7 @@ recomputed by hand (0.028425 / 0.119418 = 0.238). The grid centre is checked
 against the base case for every company with a full default DCF (42 of 42),
 and Apple's defaults are checked against the figures above. One slider move
 (DCF, grid, scenarios, tornado, the four peer multiples and the 52-week
-range) takes a median 19.8 ms (16.7 ms when five years of closes were
+range) takes a median 19.5 ms (16.7 ms when five years of closes were
 stored); reading the five peers' figures and closes, with their bridge
 lines, is most of it. Every
 tornado of the 50 companies with a full default DCF is centred on its base
@@ -1818,8 +1818,8 @@ words: "how many employees" finds the table "number of employees was
 approximately" before the sentence that says "138,200 employees". The tool is
 a fast way to the right page, not an answer.
 
-A search over the five companies takes a median 0.88 ms; over all 97,203
-passages of the 100 companies a median 21 ms, after a one-off index build of
+A search over the five companies takes a median 0.90 ms; over all 97,203
+passages of the 100 companies a median 20 ms, after a one-off index build of
 about 10 seconds when the app starts.
 
 ## 12. The Ask tab: an assistant that has to show its sources
@@ -2583,7 +2583,7 @@ trust:
   peers in the same industry) depend only on the data and the code. Anyone
   who runs the command on the same commit gets the same number, and the
   automated tests on GitHub recompute most of them on every change.
-- **Timings** (3.6 ms for a screener refresh, 19.8 ms for a DCF slider
+- **Timings** (3.6 ms for a screener refresh, 19.5 ms for a DCF slider
   move) depend on the computer. On a slower laptop they will be larger.
   Re-running on the same machine moved them by a few percent: the screener
   refresh was 3.9 ms in an earlier run, then 3.5 ms, 3.6 ms, 3.6 ms, 3.5 ms and 3.6 ms.
