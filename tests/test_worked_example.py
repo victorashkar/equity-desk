@@ -435,3 +435,124 @@ def test_ev_ebit_range_by_hand_equals_the_app(wh):
         assert point.per_share == pytest.approx(per_share, rel=1e-7)
     printed = [f"| {m:.3f}x | {ev:,.1f} | {eq:,.1f} | ${ps:.2f} |" for m, ev, eq, ps in rows]
     assert all(p in DOC for p in printed), printed
+
+
+# ---------------------------------------------------------------- 10. scenarios from the filed years
+
+# Step 10 of the page: (10-K accession, revenue, operating income), USD millions,
+# for each stored fiscal year, `Revenues` and `OperatingIncomeLoss` ending 31 December.
+HISTORY = {
+    2016: ("0000021344-19-000014", 41_863, 8_657),
+    2017: ("0000021344-20-000006", 36_212, 7_755),
+    2018: ("0000021344-21-000008", 34_300, 9_152),
+    2019: ("0000021344-22-000009", 37_266, 10_086),
+    2020: ("0000021344-23-000011", 33_014, 8_997),
+    2021: ("0000021344-24-000009", 38_655, 10_308),
+    2022: (TEN_K_2025, 43_004, 10_909),
+    2023: (TEN_K, 45_754, 11_311),
+    2024: (TEN_K, 47_061, 9_992),
+    2025: (TEN_K, 47_941, 13_762),
+}
+
+
+@pytest.mark.parametrize("year", list(HISTORY))
+def test_history_inputs_are_the_filed_values(sec, wh, year):
+    accession, revenue, oi = HISTORY[year]
+    end = f"{year}-12-31"
+    assert filed_value(sec, "us-gaap", "Revenues", end, accession) == revenue * 1_000_000
+    assert filed_value(sec, "us-gaap", "OperatingIncomeLoss", end, accession) == oi * 1_000_000
+    for concept, millions in (("revenue", revenue), ("operating_income", oi)):
+        row = wh.execute("SELECT value, accession FROM staging.fundamentals WHERE ticker = 'KO' "
+                         "AND concept = ? AND fiscal_year = ?", [concept, year]).fetchone()
+        assert row == (millions * 1e6, accession), (concept, year)
+
+
+def hand_percentile(values, p):
+    """PERCENTILE.INC by hand: position (n - 1) x p in the sorted list."""
+    xs = sorted(values)
+    pos = (len(xs) - 1) * p
+    i = int(pos)
+    return xs[i] if i == len(xs) - 1 else xs[i] + (pos - i) * (xs[i + 1] - xs[i])
+
+
+HAND_GROWTH = [HISTORY[y][1] / HISTORY[y - 1][1] - 1 for y in range(2017, 2026)]
+HAND_MARGIN = [HISTORY[y][2] / HISTORY[y][1] for y in HISTORY]
+
+
+def test_scenario_rule_by_hand_equals_the_app(wh):
+    assert len(HAND_GROWTH) == 9 and len(HAND_MARGIN) == 10
+    # Growth: positions 2, 4, 6 of nine sorted values are 2018, 2024 and 2019.
+    assert [round(hand_percentile(HAND_GROWTH, p), 4) for p in (0.25, 0.5, 0.75)] == \
+        [-0.0528, 0.0286, 0.0865]
+    assert hand_percentile(HAND_GROWTH, 0.25) == 34_300 / 36_212 - 1
+    assert hand_percentile(HAND_GROWTH, 0.5) == 47_061 / 45_754 - 1
+    assert hand_percentile(HAND_GROWTH, 0.75) == 37_266 / 34_300 - 1
+    # Margin, position 2.25: 21.42% + 0.25 x (24.72% - 21.42%) = 22.24%.
+    assert hand_percentile(HAND_MARGIN, 0.25) == pytest.approx(
+        7_755 / 36_212 + 0.25 * (11_311 / 45_754 - 7_755 / 36_212), rel=1e-15)
+    inputs = valuation.company_inputs(wh, "KO")
+    a = inputs.assumptions()
+    s = valuation.scenarios(inputs.history, inputs.base, a, inputs.price)
+    assert s.available
+    for r in s.rows:
+        g, m = hand_percentile(HAND_GROWTH, r.percentile), hand_percentile(HAND_MARGIN, r.percentile)
+        assert (r.revenue_growth, r.operating_margin) == pytest.approx((g, m), rel=1e-12)
+        # Steps 6 and 7 of the page with this growth and margin, everything else as step 4.
+        d = hand_defaults()
+        rate = hand_wacc()
+        revenue, pv, nopat = x("revenue", 2025), 0.0, 0.0
+        for t in range(1, 6):
+            prev, revenue = revenue, revenue * (1 + g)
+            nopat = revenue * m * (1 - d["tax_rate"])
+            fcf = nopat * (1 - d["reinvestment_rate"]) - d["working_capital_rate"] * (revenue - prev)
+            pv += fcf / (1 + rate) ** t
+        fcf6 = nopat * 1.025 * (1 - d["reinvestment_rate"]) - d["working_capital_rate"] * revenue * 0.025
+        per_share = (pv + fcf6 / (rate - 0.025) / (1 + rate) ** 5 - TOTAL_DEBT + x("cash", 2025)) \
+            * 1e6 / SHARES
+        assert r.per_share == pytest.approx(per_share, rel=1e-6), r.name
+    assert [round(r.per_share, 2) for r in s.rows] == [30.48, 58.34, 81.19]
+
+
+def test_tornado_rows_by_hand(wh):
+    inputs = valuation.company_inputs(wh, "KO")
+    a = inputs.assumptions()
+    t = valuation.tornado(inputs.base, a)
+    bars = {b.key: b for b in t.bars}
+    # Terminal growth 2% and 3% are cells of the grid's middle row (step 8).
+    grid = valuation.sensitivity(inputs.base, a)
+    assert bars["terminal_growth"].low_value == pytest.approx(grid.values[2][1], rel=1e-12)
+    assert bars["terminal_growth"].high_value == pytest.approx(grid.values[2][3], rel=1e-12)
+    # Beta 0.44: the page's WACC 6.78%, and steps 6 and 7 at that rate give $44.08.
+    d = hand_defaults()
+    beta = d["beta"] + 0.2
+    ke = TREASURY_10Y + beta * 0.05
+    rate = (1 - d["debt_weight"]) * ke + d["debt_weight"] * d["cost_of_debt"] * (1 - d["tax_rate"])
+    assert round(rate, 4) == 0.0678
+    assert bars["beta"].high_value == pytest.approx(hand_dcf(rate), rel=1e-6)
+    assert round(bars["beta"].high_value, 2) == 44.08
+    assert t.bars[0].key == "beta" and t.base_value == valuation.dcf(inputs.base, a).per_share
+
+
+def printed_scenarios(wh) -> list[str]:
+    inputs = valuation.company_inputs(wh, "KO")
+    a = inputs.assumptions()
+    s = valuation.scenarios(inputs.history, inputs.base, a, inputs.price)
+    out = [f"| {r.name} ({r.percentile * 100:.0f}th) | {r.revenue_growth:.2%} | "
+           f"{r.operating_margin:.2%} | ${r.per_share:.2f} | {r.gap:.1%} |" for r in s.rows]
+    out.append(", ".join(f"{r.operating_margin:.4%}" for r in s.rows[:2]))
+    for y, g in inputs.history.growth:
+        out.append(f"| {g:.2%} |")
+    for y, m in inputs.history.margin:
+        out.append(f"| {y} | `{HISTORY[y][0]}` | {HISTORY[y][1]:,} | {HISTORY[y][2]:,} |")
+        out.append(f"{m:.2%} |")
+    t = valuation.tornado(inputs.base, a)
+    for b in t.bars:
+        fmt_in = (lambda v: f"{v:.2f}") if b.key == "beta" else (lambda v: f"{v:.2%}")
+        out.append(f"| {fmt_in(b.low_input)} | {fmt_in(b.high_input)} | ${b.low_value:.2f} | "
+                   f"${b.high_value:.2f} | ${b.swing:.2f} |")
+    return out
+
+
+def test_every_printed_scenario_and_tornado_figure_is_the_apps(wh):
+    missing = [s for s in printed_scenarios(wh) if s not in DOC]
+    assert not missing, missing

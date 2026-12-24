@@ -2,23 +2,17 @@
 tab are built in views/ (one module per tab, see views/__init__.py):
 
 - Screener: range filters over the latest fiscal year of every company.
-- Company: statements, ratios, valuation snapshot, chart with indicators,
-  trends and a revenue to free cash flow bridge (trends.py), nearest peers
-  with the reason for each, and a DCF with sliders, sensitivity grid, a
-  football field of value per share by method (DCF, peer multiples, 52-week
-  range) and a 3D value surface with the price as a plane (surface.py).
-- Revisions: the largest changes between a figure's first and latest 10-K
-  across all companies, stock-split effects apart from other revisions; in
-  the Company view each revised figure has a marker that opens its history.
-- Watchlist: named lists of stocks, ETFs and crypto with their changes and a
-  sparkline.
-- Library: 10-K and 10-Q filings with their dates and links, and a TF-IDF
-  search over their passages.
+- Company: statements, ratios, snapshot, chart with indicators, trends and a
+  revenue to free cash flow bridge, nearest peers with reasons, and a DCF
+  with sliders, sensitivity grid, football field of value by method, bear,
+  base and bull scenarios, a tornado and a 3D value surface.
+- Revisions: the largest changes between a figure's first and latest 10-K,
+  splits apart; each revised figure in the Company view opens its history.
+- Watchlist: stocks, ETFs and crypto with their changes and a sparkline.
+- Library: 10-K and 10-Q filings and a TF-IDF search over their passages.
 - Ask: the cited assistant (assistant.py).
-- Learn: six short lessons whose worked examples are computed from the stored
-  data and checked against the app's own figures (learn.py), with an 'explain'
-  action on every statement line and ratio that answers in the assistant's
-  cited mode.
+- Learn: six lessons worked on the stored data and checked against the app
+  (learn.py), and an 'explain' action on every statement line and ratio.
 - A dark/light theme switch the browser remembers.
 
 Run:  python -m equity_desk.app   then open http://127.0.0.1:8050
@@ -37,10 +31,7 @@ from dash.exceptions import PreventUpdate
 
 from . import assistant as asst
 from . import config, learn, queries
-from . import peers as pr
-from . import search as srch
-from . import valuation as val
-from . import watchlist as wl
+from . import peers as pr, search as srch, valuation as val, watchlist as wl
 from .views.ask import ask_controls, ask_result
 from .views.common import controls_and_result
 from .views.theme import DEFAULT_THEME, theme_name, theme_switch
@@ -52,6 +43,7 @@ from .views.dcf import dcf_panel, dcf_surface, overrides_from_sliders, slider_st
 from .views.learn import EXPLAIN_HINT, explain_result, learn_content, learn_controls
 from .views.library import library_controls, library_filing_list, library_results
 from .views.revisions import revision_detail, revisions_result, revisions_summary, revisions_view
+from .views.scenarios import dcf_scenarios
 from .views.screener import screener_result, screener_view
 from .views.trends import TREND_FIGURES, trends_panel
 from .views.watchlist import watchlist_action, watchlist_controls, watchlist_table
@@ -299,6 +291,13 @@ def _company_callbacks(app: Dash, db, companies: list[dict], cov: queries.Covera
         return football(con, val.company_inputs(con, ticker), overrides_from_sliders(values),
                         [p.ticker for p in peer_model.peers.get(ticker, [])],
                         dark=theme_name(light) == "dark")
+
+    @app.callback(Output("dcf-scenarios-box", "children"), Output("dcf-tornado", "figure"),
+                  Output("dcf-tornado-note", "children"), Input("ticker", "value"),
+                  Input({"type": "dcf", "key": ALL}, "value"), Input("theme-light", "value"))
+    def _dcf_scenarios(ticker, values, light):
+        return dcf_scenarios(val.company_inputs(db.cursor(), ticker), overrides_from_sliders(values),
+                             dark=theme_name(light) == "dark")
 
     @app.callback(Output("dcf-surface", "figure"), Output("dcf-surface-note", "children"),
                   Input("ticker", "value"), Input({"type": "dcf", "key": ALL}, "value"),
