@@ -219,12 +219,14 @@ def test_valuation_inputs_match_the_raw_files(wh):
 
 
 def test_every_stored_price_traces_to_its_raw_file(wh, tmp_path):
-    """The price family: 127,892 daily rows of the 100 companies, SPY and QQQ,
-    102 source URLs and 28 split events, all from the raw files. A changed
-    close is caught."""
+    """The price family: 248,999 daily rows of the 100 companies, SPY and QQQ
+    over ten years, 102 source URLs, 102 end dates held by the fetch and 41
+    split events, all from the raw files. A changed close is caught, and so is
+    a row after the end date the manifest records."""
     fam = E.price_checks(wh, config.EXTRACT_DIR)
-    assert (fam.checked, fam.passed) == (128_022, 128_022)
-    assert fam.groups == {"daily row": [127_892, 127_892], "source": [102, 102], "split": [28, 28]}
+    assert (fam.checked, fam.passed) == (249_244, 249_244)
+    assert fam.groups == {"daily row": [248_999, 248_999], "source": [102, 102],
+                          "end date": [102, 102], "split": [41, 41]}
     con = wh.cursor()
     con.execute("CREATE TEMP TABLE prices_copy AS SELECT * FROM raw.prices")
     con.execute("UPDATE prices_copy SET close = close + 0.01 "
@@ -238,6 +240,14 @@ def test_every_stored_price_traces_to_its_raw_file(wh, tmp_path):
     assert bad.checked - bad.passed == 1
     assert bad.failures == [{"item": "daily row", "symbol": "NVDA", "date": "2026-12-23",
                              "problem": "close"}]
+
+    # A row after Apple's held end date (2026-12-21): not in the raw file, and
+    # the series no longer ends where the manifest says.
+    con.execute("INSERT INTO prices_copy SELECT * REPLACE (DATE '2026-12-22' AS date) "
+                "FROM prices_copy WHERE symbol = 'AAPL' AND date = DATE '2026-12-21'")
+    bad = E.price_checks(Swapped(), config.EXTRACT_DIR)
+    assert {(f["item"], f["symbol"]) for f in bad.failures} == {
+        ("daily row", "NVDA"), ("daily row", "AAPL"), ("end date", "AAPL")}
 
 
 # -- questions --------------------------------------------------------------
@@ -325,20 +335,21 @@ def test_frozen_scores_are_produced_by_this_code(wh):
 def test_check_command_prints_the_totals_and_exits_1_when_a_score_drops(tmp_path, capsys):
     # The command CI runs, against a copy of the frozen file in which one score
     # (answer accuracy 0.96995, i.e. 355 of 366) has been raised to 1.0 and the
-    # number of checks to 279,273, one more than the suite has. Both must be
+    # number of checks to 400,495, one more than the suite has. Both must be
     # reported as drops and the command must exit 1, which fails the CI step.
     frozen = json.loads(E.SCORES_FILE.read_text())
-    assert frozen["counts"] == {"questions": 540, "checks": 279272, "checks_passed": 279228}
+    assert frozen["counts"] == {"questions": 540, "checks": 400494, "checks_passed": 400450}
     frozen["scores"]["answer_accuracy"] = 1.0
-    frozen["counts"]["checks"] = 279273
+    frozen["counts"]["checks"] = 400495
     raised = tmp_path / "raised.json"
     raised.write_text(json.dumps(frozen))
     with pytest.raises(SystemExit) as e:
         E.main(["--check", "--scores", str(raised)])
     assert e.value.code == 1
     out, err = capsys.readouterr()
-    assert "Financial checks: 279,228 of 279,272 pass (99.98%)" in out
-    assert "  price: 128,022 of 128,022 (100.00%)" in out
+    assert "Financial checks: 400,450 of 400,494 pass (99.99%)" in out
+    # 248,999 daily rows + 102 sources + 102 end dates + 41 splits
+    assert "  price: 249,244 of 249,244 (100.00%)" in out
     # 2,297 calendar quarters + 31,177 quarterly values + 13 fallback 10-Qs
     assert "  quarter: 33,487 of 33,487 (100.00%)" in out
     assert "  ttm_ratio: 34,455 of 34,455 (100.00%)" in out
@@ -347,7 +358,7 @@ def test_check_command_prints_the_totals_and_exits_1_when_a_score_drops(tmp_path
     assert "  provision: 161 of 161 (100.00%)" in out
     assert "Questions: 540 (366 answerable)" in out
     assert "answer_accuracy fell from 100.0000% to 96.9945%" in err
-    assert "number of checks fell from 279273 to 279272" in err
+    assert "number of checks fell from 400495 to 400494" in err
     assert "No score below" not in out
 
 

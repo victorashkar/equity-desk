@@ -2,7 +2,7 @@
 company that has fundamentals but no prices.
 
 Counts for the committed extract, checked by listing the files:
-data/extract/prices/ holds five years of daily prices for all 100 companies of
+data/extract/prices/ holds ten years of daily prices for all 100 companies of
 data/universe.csv, QQQ and SPY (ETFs) and BTCUSDT, ETHUSDT (crypto), 104
 symbols; data/extract/filings/ holds a 10-K and a 10-Q for each of the five
 fixture companies (10 filings), whose passage counts in library_summary.json

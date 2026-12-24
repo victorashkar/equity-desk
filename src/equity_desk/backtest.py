@@ -12,13 +12,16 @@ For every company with stored daily prices and every fiscal year:
    filing date, and the share count is the latest cover-page count filed on
    or before it (the one on the 10-K itself).
 3. The DCF runs with every default assumption from valuation.py, exactly as
-   the Company view would have shown it on the filing date: the beta comes
-   from the monthly closes of the stock and SPY stored up to the filing date
-   (1 when fewer than 60 monthly returns are stored by then, which is every
-   case here, as the closes start in December 2021), and the debt weight
-   uses the close on the filing date (book equity when no close within a week
-   before it is stored). A case whose defaults or base figures are incomplete
-   is skipped, with the reason.
+   the Company view would have shown it on the filing date: the beta is
+   regressed on the 60 monthly returns of the stock and SPY before the filing
+   date, from the closes stored up to that day (the filing day's close ends
+   the last month). The closes start in December 2016, so a 10-K filed from
+   mid-December 2021 has its 60 returns; an earlier one, or one of a company
+   listed later, gets beta 1 with the number of returns it had. The debt
+   weight uses the close on the filing date (book equity when no close within
+   a week before it is stored, which no case needs now that the closes start
+   before the first fiscal year kept). A case whose defaults or base figures
+   are incomplete is skipped, with the reason.
 4. The later price is the last stored close on or before the date two years
    after filing. A case is kept only if such a close exists within a week of
    that date. Stored closes are adjusted for every later split, so the share
@@ -309,6 +312,32 @@ def _by_weights(cases: list[Case]) -> dict[str, dict]:
     return out
 
 
+def _regressed(c) -> bool:
+    """Whether a case's beta was regressed (the default's text starts with
+    the number of returns), not the average-risk 1 for too few returns."""
+    how = c.beta_how if isinstance(c, Case) else c["beta_how"]
+    return not how.startswith("1, average market risk")
+
+
+def _by_beta(cases: list[Case]) -> dict[str, dict]:
+    """Cases grouped by whether the beta was regressed on 60 monthly returns
+    before the filing date or set to 1 for want of them."""
+    out = {}
+    for key, cs in (("regressed", [c for c in cases if _regressed(c)]),
+                    ("one", [c for c in cases if not _regressed(c)])):
+        if cs:
+            out[key] = {"cases": len(cs),
+                        "first_filed": min(c.filed for c in cs),
+                        "last_filed": max(c.filed for c in cs),
+                        "beta_low": min(c.assumptions["beta"] for c in cs),
+                        "beta_median": statistics.median(c.assumptions["beta"] for c in cs),
+                        "beta_high": max(c.assumptions["beta"] for c in cs),
+                        "median_abs_gap": statistics.median(abs(c.gap) for c in cs),
+                        "median_abs_gap_previous": statistics.median(abs(c.previous_gap) for c in cs),
+                        "inside_grid": sum(c.inside_grid for c in cs)}
+    return out
+
+
 def summarise(cases: list[Case], skipped: list[dict]) -> dict:
     n = len(cases)
     abs_gaps = [abs(c.gap) for c in cases]
@@ -331,6 +360,7 @@ def summarise(cases: list[Case], skipped: list[dict]) -> dict:
         "cases_with_restated_inputs": sum(bool(c.restated) for c in cases),
         "by_filing_year": _by_filing_year(cases),
         "by_weights": _by_weights(cases),
+        "by_beta": _by_beta(cases),
         "case_list": [c.__dict__ for c in cases],
         "skipped_list": skipped,
     }
@@ -377,6 +407,14 @@ def report(b: dict) -> str:
                          f"{v['debt_weight_high']:.1%}, WACC {v['wacc_low']:.2%} to {v['wacc_high']:.2%}, "
                          f"median absolute gap {v['median_abs_gap']:.1%} (before the WACC "
                          f"{v['median_abs_gap_previous']:.1%})")
+        for k, v in b["by_beta"].items():
+            what = ("beta regressed on 60 monthly returns" if k == "regressed"
+                    else "beta 1 (fewer than 60 monthly returns before the filing)")
+            lines.append(f"  {what}: {v['cases']} cases filed {v['first_filed']} to {v['last_filed']}, "
+                         f"beta {v['beta_low']:.2f} to {v['beta_high']:.2f} (median "
+                         f"{v['beta_median']:.2f}), median absolute gap {v['median_abs_gap']:.1%} "
+                         f"(before the WACC {v['median_abs_gap_previous']:.1%}), inside the grid "
+                         f"{v['inside_grid']}")
         for y, v in b["by_filing_year"].items():
             lines.append(f"  filed in {y}: {v['cases']} cases, 10-year yield {v['risk_free_low']:.2%} to "
                          f"{v['risk_free_high']:.2%}, WACC {v['wacc_low']:.2%} to {v['wacc_high']:.2%}, "

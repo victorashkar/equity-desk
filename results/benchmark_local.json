@@ -1,7 +1,7 @@
 {
   "run": {
     "command": "python -m equity_desk.bench --local",
-    "started_at": "2026-12-24T07:46:28-08:00",
+    "started_at": "2026-12-24T11:09:04-08:00",
     "machine": {
       "os": "macOS 26.5.1",
       "arch": "arm64",
@@ -17,7 +17,7 @@
       "scikit-learn": "1.9.1",
       "networkx": "3.6.1"
     },
-    "commit": "907c74acfcf7",
+    "commit": "4dd1c59ce92c",
     "uncommitted_code_or_data": false
   },
   "warehouse": "data/equity_desk.duckdb",
@@ -27,8 +27,8 @@
     "documents": 200,
     "passages": 97203,
     "vocabulary": 1522872,
-    "load_s": 0.226,
-    "index_build_s": 8.684,
+    "load_s": 0.218,
+    "index_build_s": 9.06,
     "retrieval": {
       "queries": 22,
       "k": 5,
@@ -93,9 +93,9 @@
     },
     "latency": {
       "searches": 440,
-      "median_ms": 20.82,
-      "p95_ms": 25.59,
-      "max_ms": 27.36
+      "median_ms": 19.93,
+      "p95_ms": 24.41,
+      "max_ms": 25.9
     }
   },
   "assistant": {
@@ -130,11 +130,11 @@
       "p-msft-copilot"
     ],
     "latency_ms": {
-      "median": 1.47,
-      "p95": 24.67,
-      "max": 26.84
+      "median": 1.39,
+      "p95": 23.72,
+      "max": 25.86
     },
-    "setup_s": 8.952
+    "setup_s": 9.131
   },
   "explanations": {
     "companies": 100,
@@ -144,8 +144,8 @@
     "citing_the_figure": 3509,
     "citing_the_printed_passage": 1458,
     "failures": [],
-    "median_ms": 3.39,
-    "seconds": 13.8
+    "median_ms": 3.35,
+    "seconds": 13.7
   },
   "freshness": {
     "as_of": "2026-12-24",
@@ -168,15 +168,15 @@
       },
       {
         "table": "raw.prices",
-        "rows": 129890,
-        "retrieved_at": "2026-12-22T10:12:16Z",
+        "rows": 250997,
+        "retrieved_at": "2026-12-22T10:12:20Z",
         "age_days": 2,
         "max_age_days": 4,
         "stale": false
       },
       {
         "table": "raw.treasury_yields",
-        "rows": 25419,
+        "rows": 30959,
         "retrieved_at": "2026-12-22T10:12:15Z",
         "age_days": 2,
         "max_age_days": 4,

@@ -168,7 +168,7 @@ def test_dcf_row_spans_the_sensitivity_grid():
 
 
 def test_every_peer_has_its_own_stored_prices(wh):
-    """Every company in the universe has five years of prices, so every peer's
+    """Every company in the universe has ten years of prices, so every peer's
     multiple is measured on its own close (the separate one-year peer files
     are gone)."""
     model = pr.load(wh)

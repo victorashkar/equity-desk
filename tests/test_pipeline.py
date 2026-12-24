@@ -21,20 +21,20 @@ def test_validate_passes_on_the_committed_extract():
     out = pipeline.validate()
     # 1 ticker map + 100 companies x (facts, submissions) + 13 10-Q XBRL
     # instances (the fallback for seven companies) + 1 file of 10-K extension
-    # tags (Citigroup's other-assets provision) + 8 Treasury years (2019-2026)
-    # + 104 price files (100 companies, SPY, QQQ, two crypto pairs) + 18 split
-    # files (one per stock with a split event in its five years) = 345.
-    assert out["manifest_files"] == 1 + 200 + 13 + 1 + 8 + 104 + 18
+    # tags (Citigroup's other-assets provision) + 10 Treasury years (2017-2026)
+    # + 104 price files (100 companies, SPY, QQQ, two crypto pairs) + 25 split
+    # files (one per stock with a split event in its ten years) = 354.
+    assert out["manifest_files"] == 1 + 200 + 13 + 1 + 10 + 104 + 25
     assert out["companies"] == 100
-    assert out["treasury_files"] == 8
+    assert out["treasury_files"] == 10
     assert out["price_symbols"] == 104
-    # 102 Yahoo series (1,254 rows each for the seven fetched on 2026-12-22,
-    # 127,892 in all) + 999 closed daily candles per crypto pair.
-    assert out["price_rows"] == 127_892 + 2 * 999
-    # 28 split events (the stored closes already reflect every one) and six
+    # 102 Yahoo series of ten years (2,510 rows each for the seven that end on
+    # 2026-12-21, 248,999 in all) + 999 closed daily candles per crypto pair.
+    assert out["price_rows"] == 248_999 + 2 * 999
+    # 41 split events (the stored closes already reflect every one) and seven
     # one-day moves above 40% that no split explains (AppLovin once, Carvana
-    # five times in 2022-2023); no gap is flagged.
-    assert out["price_warnings"] == {"split": 28, "jump": 6}
+    # once in 2020 and five times in 2022-2023); no gap is flagged.
+    assert out["price_warnings"] == {"split": 41, "jump": 7}
     assert out["latest_close"]["AAPL"] == "2026-12-21"
 
 
@@ -144,7 +144,7 @@ def test_steps_in_order_on_the_extract(tmp_path, no_network):
     pipeline.validate()
     loaded = pipeline.load(db, use_library=False)
     assert loaded["tables"]["raw.companies"] == 100
-    assert loaded["tables"]["raw.prices"] == 129_890
+    assert loaded["tables"]["raw.prices"] == 250_997
     assert loaded["tables"]["raw.filing_passages"] == 3_708   # the five committed companies
     computed = pipeline.compute(db, "2026-12-22")
     assert computed["as_of"] == "2026-12-22" and computed["ratio_rows"] > 0

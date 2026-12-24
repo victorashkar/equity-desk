@@ -156,8 +156,9 @@ def test_market_coverage_counts_what_the_prices_reach(wh):
 
     m = market_coverage(wh)
     assert (m["companies"], m["priced_companies"]) == (100, 100)
-    # The seven series fetched on 2026-12-22 end on 2026-12-21 (AAPL, JNJ, KO,
-    # MSFT, WMT, QQQ, SPY); the 95 fetched on 2026-12-24 end on 2026-12-23.
+    # Seven series end on 2026-12-21 (AAPL, JNJ, KO, MSFT, WMT, QQQ, SPY), the
+    # other 95 on 2026-12-23: the ten-year fetch of 2026-12-24 kept the end
+    # date of the five-year files it replaced (fetch.py, hold_end).
     assert m["close_dates"] == {"2026-12-21": 7, "2026-12-23": 95}
     # A P/E needs diluted EPS; EV/EBIT a cover-page share count, both debt
     # lines, cash and operating income; FCF yield a share count, operating
@@ -168,6 +169,6 @@ def test_market_coverage_counts_what_the_prices_reach(wh):
     assert m["beta_regressed"] == 99 and list(m["beta_one"]) == ["CEG"]
     assert "only 59 monthly returns of CEG" in m["beta_one"]["CEG"]
     assert [c["ticker"] for c in m["beta_clipped"]] == ["AMD", "CVNA"]   # above 2.5
-    assert m["price_issues"] == {"jump": 6, "split": 28}
+    assert m["price_issues"] == {"jump": 7, "split": 41}
     assert [a["ticker"] for a in m["split_adjusted_snapshot"]] == ["BKNG", "CRWD", "CVNA", "SCCO", "SPGI"]
     assert "P/E for 97, EV/EBIT for 52, FCF yield for 75" in market_report(m)
