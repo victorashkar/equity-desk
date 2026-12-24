@@ -109,6 +109,26 @@ def _load_prices(con, extract_dir: Path, manifest: dict) -> None:
     con.execute("CREATE OR REPLACE TABLE raw.prices AS "
                 "SELECT symbol, asset_class, CAST(date AS DATE) AS date, open, high, low, close, "
                 "adj_close, volume, source_url, retrieved_at FROM prices_df")
+    # The peers' prices (fetch.py, config.PEER_PRICE_STOCKS) sit in a table of
+    # their own: they feed only the peer multiples (multiples.py).
+    peer_frames = []
+    for symbol in config.PEER_PRICE_STOCKS:
+        name = f"prices/peers/{symbol}.csv"
+        if name not in manifest:
+            continue
+        df = pd.read_csv(extract_dir / name, parse_dates=["date"])
+        df.insert(0, "symbol", symbol)
+        df["source_url"] = manifest[name]["url"]
+        df["retrieved_at"] = manifest[name]["retrieved_at"]
+        peer_frames.append(df)
+    peer_df = (pd.concat(peer_frames, ignore_index=True) if peer_frames else
+               pd.DataFrame(columns=["symbol", "date", "high", "low", "close", "source_url",
+                                     "retrieved_at"]))
+    con.register("peer_prices_df", peer_df)
+    con.execute("CREATE OR REPLACE TABLE raw.peer_prices AS "
+                "SELECT symbol, CAST(date AS DATE) AS date, CAST(high AS DOUBLE) AS high, "
+                "CAST(low AS DOUBLE) AS low, CAST(close AS DOUBLE) AS close, "
+                "source_url, retrieved_at FROM peer_prices_df")
     issues_df = pd.DataFrame(issues, columns=["symbol", "date", "kind", "detail"])
     con.register("issues_df", issues_df)
     con.execute("CREATE OR REPLACE TABLE raw.price_issues AS SELECT * FROM issues_df")

@@ -20,12 +20,14 @@ def no_network(monkeypatch):
 def test_validate_passes_on_the_committed_extract():
     out = pipeline.validate()
     # 1 ticker map + 100 companies x (facts, submissions) + 8 Treasury years
-    # (2019-2026) + 9 price files + Walmart's split file = 219.
-    assert out["manifest_files"] == 1 + 200 + 8 + 9 + 1
+    # (2019-2026) + 9 price files + Walmart's split file + 22 peer price files
+    # (one year each, config.PEER_PRICE_STOCKS) = 241.
+    assert out["manifest_files"] == 1 + 200 + 8 + 9 + 1 + 22
     assert out["companies"] == 100
     assert out["treasury_files"] == 8
     assert out["price_symbols"] == 9
-    assert out["price_rows"] == 10_776
+    # 10,776 rows of the nine full histories + 5,521 rows of the peers' year.
+    assert out["price_rows"] == 10_776 + 5_521
     # The only price warning is Walmart's 3-for-1 split of 2024-02-26, which the
     # stored closes already reflect; no gap or jump is flagged.
     assert out["price_warnings"] == {"split": 1}

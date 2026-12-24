@@ -40,6 +40,20 @@ FIXTURE_COMPANIES = {
 }
 PRICE_STOCKS = list(FIXTURE_COMPANIES)
 
+# The five nearest peers by financial profile (peers.py) of each priced company
+# that has no full price history of its own. One year of daily prices is fetched
+# for them, only so the football-field chart (multiples.py) can value the
+# priced companies on their peers' multiples; they are kept in their own table
+# (raw.peer_prices) and change no other figure. tests/test_multiples.py checks
+# that this list still holds the current nearest peers.
+PEER_PRICE_STOCKS = [
+    "MRK", "UNP", "IBM", "VZ",                 # peers of KO (and JNJ)
+    "MA", "NFLX", "TJX", "HD", "SPG",          # peers of AAPL
+    "GOOGL", "META", "MU", "PLD", "NEM",       # peers of MSFT
+    "PG", "SPGI", "CMCSA", "TMO",              # peers of JNJ
+    "CVS", "UPS", "PWR", "COST",               # peers of WMT
+]
+
 # Exchange-traded funds and crypto pairs shown next to the stocks.
 ETFS = ["SPY", "QQQ"]
 CRYPTO = ["BTCUSDT", "ETHUSDT"]
