@@ -132,3 +132,55 @@ models:
           - not_null
           - accepted_range:
               arguments: {min_value: 0}
+
+  - name: revisions
+    description: >
+      One row per company, concept and fiscal year with a reported value: the
+      first-filed and latest value under the same tag, both accession numbers
+      and filing dates, how many 10-Ks reported it, the change, and whether the
+      change is a stock split or another revision.
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [ticker, concept, fiscal_year]
+      - expression_is_true:
+          name: revision_change_is_latest_minus_first
+          arguments:
+            expression: "change_amount = latest_value - first_value"
+      - expression_is_true:
+          name: revision_first_filing_not_after_latest
+          arguments:
+            expression: "first_filed <= latest_filed"
+      - expression_is_true:
+          name: revision_unchanged_exactly_when_values_equal
+          arguments:
+            expression: "(revision_kind = 'unchanged') = (latest_value = first_value)"
+      - expression_is_true:
+          name: revision_split_only_on_per_share_lines_with_a_ratio
+          arguments:
+            expression: "revision_kind <> 'stock_split' or (concept in ('eps_diluted', 'shares_diluted') and split_ratio is not null)"
+    columns:
+      - name: ticker
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_companies')
+                field: ticker
+      - name: concept
+        data_tests: [not_null]
+      - name: fiscal_year
+        data_tests: [not_null]
+      - name: first_accession
+        data_tests: [not_null]
+      - name: latest_accession
+        data_tests: [not_null]
+      - name: filings
+        data_tests:
+          - accepted_range:
+              arguments: {min_value: 1}
+      - name: revision_kind
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [unchanged, stock_split, other]

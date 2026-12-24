@@ -23,12 +23,12 @@ What it does:
 - **Watchlists, a Learn tab** with six short lessons worked on stored
   figures, and a dark/light theme.
 
-The ratios, valuation multiples and table ages are
+The ratios, valuation multiples, table ages and revision history are
 dbt-duckdb models in [src/equity_desk/dbt](src/equity_desk/dbt)
-(four staging views and four marts: `fundamentals_wide`, `ratios`,
-`valuation_snapshot`, `freshness`), each ratio with its formula as text,
-checked by 57 dbt schema tests (unique keys, not null, relationships and
-accepted ranges on margins). Each refresh and each Airflow run runs them
+(four staging views and five marts: `fundamentals_wide`, `ratios`,
+`valuation_snapshot`, `freshness`, `revisions`), each ratio with its formula
+as text, checked by 70 dbt schema tests (unique keys, not null, relationships,
+accepted ranges on margins, and change = latest - first on every revision). Each refresh and each Airflow run runs them
 right after building the marts (the `schema_tests` step) and stops on a
 failed test. Two Apache Airflow DAGs keep the data current: weekly for SEC
 fundamentals and filing text, daily for prices and Treasury yields.
@@ -216,7 +216,7 @@ flowchart LR
         PR[prices<br/>gap, jump, split checks]
         WH[warehouse<br/>build schemas, load, compute]
         TR[transform<br/>run dbt model files,<br/>or dbt build]
-        DBT[dbt/<br/>stg_* views, ratios,<br/>valuation_snapshot, freshness,<br/>57 schema tests]
+        DBT[dbt/<br/>stg_* views, ratios,<br/>valuation_snapshot, freshness,<br/>revisions, 70 schema tests]
     end
 
     subgraph Analytics[Analytics]
@@ -311,7 +311,7 @@ them); timings are from this machine only.
 | Ratio reconciliation: SQL ratios against an independent Python recomputation from the XBRL facts | 12,987 of 12,987 (100%); 2,899 of them missing in both |
 | XBRL concept coverage, latest fiscal year, 25 core concepts, 100 companies | 83.3% (80.4% from reported tags only; 71 values derived); 4 companies have all 25; bank lines: net interest income for 12, provision for credit losses for 15 |
 | Derived total liabilities against the reported figure | within 1% in 693 of 704 company-years |
-| dbt schema tests | 56 of 57 pass; 1 warn-only list of 1 net margin above 100% (CME 2017) for review |
+| dbt schema tests | 69 of 70 pass; 1 warn-only list of 1 net margin above 100% (CME 2017) for review |
 | Warehouse build from the extract | median 1,088 ms |
 | Freshness | all five source tables 1 day old on 2026-12-23; nothing stale |
 | All queries behind one Company view | median 7.9 ms |

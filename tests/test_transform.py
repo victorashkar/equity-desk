@@ -19,7 +19,7 @@ from equity_desk.warehouse import build
 
 from conftest import FIXED_TODAY
 
-MARTS = ["fundamentals_wide", "ratios", "valuation_snapshot", "freshness"]
+MARTS = ["fundamentals_wide", "ratios", "valuation_snapshot", "freshness", "revisions"]
 
 HAS_DBT = bool(shutil.which("dbt") or Path(sys.executable).with_name("dbt").exists())
 needs_dbt = pytest.mark.skipif(not HAS_DBT, reason="dbt-duckdb not installed")

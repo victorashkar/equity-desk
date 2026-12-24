@@ -13,6 +13,8 @@ sources:
         description: One row per company from its SEC submissions file.
       - name: prices
         description: Daily prices for stocks, ETFs and crypto pairs.
+      - name: stock_splits
+        description: Split events in the stored price responses (ratio = new shares per old share).
       - name: shares_outstanding
         description: Latest cover-page share count (dei:EntityCommonStockSharesOutstanding).
       - name: treasury_yields
