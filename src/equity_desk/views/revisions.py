@@ -68,8 +68,11 @@ def revision_figure(row: dict, filings: list[dict], dark: bool = True) -> go.Fig
     changes it. One series, so no legend; the table below is its table view."""
     t = theme.theme_tokens(theme.figure_theme(dark))
     kind = UNIT_KIND[row["unit"]]
+    # Plotted in the statement's own units: $ millions, millions of shares,
+    # or dollars per share.
+    scale = 1 if kind == "usd_per_share" else 1e6
     x = [f["filed"] for f in filings]
-    y = [f["value"] for f in filings]
+    y = [f["value"] / scale for f in filings]
     labels = [f"{f['form']} {f['accession']}<br>filed {f['filed']}: {fmt(f['value'], kind)}"
               for f in filings]
     fig = go.Figure(go.Scatter(
@@ -81,9 +84,10 @@ def revision_figure(row: dict, filings: list[dict], dark: bool = True) -> go.Fig
         template=theme.plotly_template(theme.figure_theme(dark)),
         height=200, margin=dict(l=10, r=10, t=10, b=30), showlegend=False,
         xaxis_title=None, yaxis_title=None, hovermode="closest")
-    tick = {"usd": dict(tickprefix="$"), "usd_per_share": dict(tickprefix="$"),
-            "shares": dict()}[kind]
-    fig.update_yaxes(**tick)
+    tick = {"usd": dict(tickprefix="$", ticksuffix="m", tickformat=",.0f"),
+            "usd_per_share": dict(tickprefix="$", tickformat=",.2f"),
+            "shares": dict(ticksuffix="m", tickformat=",.0f")}[kind]
+    fig.update_yaxes(automargin=True, **tick)
     return fig
 
 
