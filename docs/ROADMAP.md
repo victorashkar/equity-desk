@@ -201,6 +201,20 @@ step adds trading, broker connections or investment advice.
   tests/test_ttm.py; the benchmark recomputes all 14,209 TTM ratio values in
   separate Python and the evaluation suite traces 15,866 quarterly figures to
   the raw SEC rows.
+- After 1.0.0 (README "Next steps" item 2): daily prices for all 100
+  companies. `python -m equity_desk.fetch --prices` downloads five years of
+  Yahoo chart history for every company in data/universe.csv at 2 requests
+  per second (95 symbols in 47.3 s, 7 from the cache), runs the gap, jump and
+  split checks, and `--offline` rebuilds the same files from the cache. The
+  separate one-year peer prices are gone. Shares dated before a split are
+  multiplied, and diluted EPS filed before one divided, by the later splits
+  so they match the close. The screener now has a P/E for 97 companies
+  (5 before), EV/EBIT for 52 (4) and FCF yield for 75 (5); 99 companies get a
+  regressed beta (5); the backtest has 217 cases from 53 companies (20 from
+  4), median absolute gap 64.6%, 37 inside the grid. A new `price` family in
+  the evaluation suite traces all 127,892 stored rows and 28 splits to the raw
+  Yahoo files, and tests/test_fetch_prices.py checks NVDA, UNP and BKNG by
+  hand.
 
 ## Planned, in order
 

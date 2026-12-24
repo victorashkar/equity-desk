@@ -13,7 +13,7 @@ The committed extract was retrieved on **2026-12-22**.
 | SEC EDGAR submissions | `https://data.sec.gov/submissions/CIK##########.json` | US government public data, free reuse | Company name, SIC code and description, fiscal year end, and the 40 most recent 10-K and 10-Q filings (accession number, dates, primary document). |
 | SEC ticker map | `https://www.sec.gov/files/company_tickers.json` | US government public data, free reuse | Rows for the universe tickers. The full map is used to choose the universe. |
 | US Treasury daily par yield curve | `https://home.treasury.gov/resource-center/data-chart-center/interest-rates/daily-treasury-rates.csv/{year}/all?type=daily_treasury_yield_curve&field_tdr_date_value={year}&page&_format=csv` | US government public data, free reuse | The full CSV for each year from 2019 to 2026, every maturity as published. The years before 2025 give the 10-year yield on the filing date of each 10-K in the valuation backtest; `python -m equity_desk.fetch --treasury-only` fetches just these files. |
-| Yahoo Finance chart endpoint | `https://query1.finance.yahoo.com/v8/finance/chart/{symbol}?range=5y&interval=1d&events=split` | Unofficial endpoint for personal, non-commercial use. Not a licensed feed. | Five years of daily open, high, low, close, split-adjusted close and volume for the five hand-checked companies (AAPL, MSFT, KO, JNJ, WMT), SPY and QQQ, and split events (WMT 3-for-1 on 2024-02-26). Prices for the rest of the universe are not fetched yet. |
+| Yahoo Finance chart endpoint | `https://query1.finance.yahoo.com/v8/finance/chart/{symbol}?range=5y&interval=1d&events=split` | Unofficial endpoint for personal, non-commercial use. Not a licensed feed. | Five years of daily open, high, low, close, split-adjusted close and volume for all 100 companies in `data/universe.csv`, SPY and QQQ, and split events (28 in 18 companies, among them WMT 3-for-1 on 2024-02-26 and BKNG 25-for-1 on 2026-04-06; Yahoo also records spin-offs and SCCO's stock dividends as fractional splits). The five hand-checked companies and the ETFs were retrieved 2026-12-22, the other 95 companies 2026-12-24; `python -m equity_desk.fetch --prices` fetches just these files. |
 | SEC EDGAR filing documents | `https://www.sec.gov/Archives/edgar/data/{cik}/{accession without dashes}/{primary document}` | US government public data, free reuse; same fair-access policy | `python -m equity_desk.library` downloads the primary HTML document of the latest original 10-K and latest original 10-Q in each company's submissions list (amendments are skipped). The text, split into sections and passages, is written as one gzipped JSON-lines file per filing whose first line holds the URL, accession number, dates and retrieval time. All 100 companies go to `data/library/` (committed, 200 filings, 97,203 passages, 21 MB); the files of the five hand-checked companies are also copied to `data/extract/filings/` (10 filings, 3,708 passages, 1.1 MB) for the fast benchmark and the tests that need only those five. `data/extract/filings/library_summary.json` lists all 200 fetched filings with the sections found and passage counts, but not their text. |
 | Binance public market data | `https://data-api.binance.vision/api/v3/klines?symbol={pair}&interval=1d&limit=1000` | Binance terms of use, personal non-commercial use | 1000 closed daily candles for BTCUSDT and ETHUSDT. The still-open candle of the current day is dropped. |
 
@@ -65,6 +65,14 @@ The filing documents were fetched on 2026-12-22 by `python -m equity_desk.librar
 --refresh`: 200 documents for 100 companies, 200 network requests in 90.0 seconds,
 at most 5 in any one second (recorded in `library_summary.json`).
 
+The Yahoo part of `fetch_stats.json` records the price fetch of 2026-12-24
+(`python -m equity_desk.fetch --prices`): 102 symbols, 7 from the cache and 95
+over the network in 47.3 seconds, at most 2 requests in any one second (the
+client's stated rate for this unofficial endpoint). It stored 127,892 daily rows
+from 2021-12-22 to 2026-12-23; the checks found no gap of more than 4 days, 6
+jumps above 40% (AppLovin once, Carvana five times) and 28 splits. The price
+CSVs and split files take about 14 MB.
+
 ## Refreshing
 
 ```bash
@@ -74,6 +82,8 @@ python -m equity_desk.fetch            # uses data/raw cache where present
 python -m equity_desk.fetch --refresh  # download everything again
 python -m equity_desk.fetch --retrim   # after a concept dictionary change: re-trim the company
                                        # facts from data/raw, no network, same retrieval dates
+python -m equity_desk.fetch --prices   # five years of Yahoo prices for every company, 2 per second
+python -m equity_desk.fetch --prices --offline  # rebuild them from data/raw only, no network
 python -m equity_desk.library          # latest 10-K and 10-Q text, passages for all companies
 python -m equity_desk.refresh --scope market --force        # what the daily Airflow DAG does
 python -m equity_desk.refresh --scope fundamentals --force  # what the weekly one does
