@@ -37,6 +37,9 @@ def test_diagram_names_every_module():
                      if p.stem != "__init__")
     missing = [m for m in modules if not re.search(rf"\[{m}<br/>", block)]
     assert missing == [], f"modules missing from the diagram: {missing}"
+    packages = sorted(p.parent.name for p in (ROOT / "src" / "equity_desk").glob("*/__init__.py"))
+    assert "views" in packages
+    assert [p for p in packages if f"[{p}<br/>" not in block] == []
     for extra in ("dags/equity_desk_dag.py", "dbt/"):
         assert extra in block
 
