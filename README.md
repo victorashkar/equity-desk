@@ -213,6 +213,7 @@ flowchart LR
     subgraph Model[Normalise and model]
         CON[concepts<br/>25 core concepts, 2 bank lines,<br/>derivations]
         NORM[xbrl_normalise<br/>one value per concept and year,<br/>latest filing wins]
+        QTR[quarterly<br/>fiscal quarter calendar,<br/>Q4 = year - three 10-Qs]
         PR[prices<br/>gap, jump, split checks]
         WH[warehouse<br/>build schemas, load, compute]
         TR[transform<br/>run dbt model files,<br/>or dbt build]
@@ -259,9 +260,10 @@ flowchart LR
     FETCH --> EXT
     FETCH --> LIB
     LIB --> PAS
-    EXT --> NORM & PR
-    CON --> NORM
+    EXT --> NORM & QTR & PR
+    CON --> NORM & QTR
     NORM --> WH
+    QTR --> WH
     PR --> WH
     PAS --> WH
     WH --> TR --> DBT --> DB

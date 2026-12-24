@@ -9,7 +9,7 @@ The committed extract was retrieved on **2026-12-22**.
 
 | Source | URL pattern | Licence / terms | What is kept in the extract |
 |---|---|---|---|
-| SEC EDGAR XBRL company facts | `https://data.sec.gov/api/xbrl/companyfacts/CIK##########.json` | US government public data, free reuse. SEC fair-access policy: at most 10 requests per second and a descriptive User-Agent. | Facts from annual reports (10-K, 10-K/A, 10-KT) for the us-gaap tags in `src/equity_desk/concepts.py` (including the tags its derivations read), plus the cover-page share count, for periods ending on or after 2016-01-01. Each fact keeps its period, value, accession number, form and filing date; SEC's `fy`, `fp` and `frame` fields are dropped. |
+| SEC EDGAR XBRL company facts | `https://data.sec.gov/api/xbrl/companyfacts/CIK##########.json` | US government public data, free reuse. SEC fair-access policy: at most 10 requests per second and a descriptive User-Agent. | Facts from annual reports (10-K, 10-K/A, 10-KT) for the us-gaap tags in `src/equity_desk/concepts.py` (including the tags its derivations read), plus the cover-page share count, for periods ending on or after 2016-01-01; and facts from quarterly reports (10-Q, 10-Q/A) for the tags of the 16 quarterly concepts (`QUARTERLY_CONCEPTS`, for trailing twelve-month figures) for periods ending on or after 2024-01-01. Each fact keeps its period, value, accession number, form and filing date; SEC's `fy`, `fp` and `frame` fields are dropped. |
 | SEC EDGAR submissions | `https://data.sec.gov/submissions/CIK##########.json` | US government public data, free reuse | Company name, SIC code and description, fiscal year end, and the 40 most recent 10-K and 10-Q filings (accession number, dates, primary document). |
 | SEC ticker map | `https://www.sec.gov/files/company_tickers.json` | US government public data, free reuse | Rows for the universe tickers. The full map is used to choose the universe. |
 | US Treasury daily par yield curve | `https://home.treasury.gov/resource-center/data-chart-center/interest-rates/daily-treasury-rates.csv/{year}/all?type=daily_treasury_yield_curve&field_tdr_date_value={year}&page&_format=csv` | US government public data, free reuse | The full CSV for each year from 2019 to 2026, every maturity as published. The years before 2025 give the 10-year yield on the filing date of each 10-K in the valuation backtest; `python -m equity_desk.fetch --treasury-only` fetches just these files. |
@@ -56,7 +56,10 @@ extract: 201 documents (ticker map plus company facts and submissions for 100
 companies), 190 network requests (the five fixture companies came from the
 cache) in 26.2 seconds, and at most 8 requests in any one second. The client
 spaces requests at 8 per second, below SEC's limit of 10. The trimmed SEC part
-of the extract is about 10 MB.
+of the extract was about 10 MB; keeping the 10-Q facts since 2024 for the
+quarterly concepts (re-trimmed from the same cached responses with
+`python -m equity_desk.fetch --retrim`, no download, so the retrieval dates
+are unchanged) brought it to about 14 MB.
 
 The filing documents were fetched on 2026-12-22 by `python -m equity_desk.library
 --refresh`: 200 documents for 100 companies, 200 network requests in 90.0 seconds,

@@ -281,3 +281,17 @@ ALL_TAGS = frozenset(
     [tag for c in CONCEPTS for tag in c.tags]
     + [tag for c in CONCEPTS if c.derivation for tag in c.derivation.inputs]
 )
+
+# The concepts read from 10-Q filings for trailing twelve-month (TTM) figures
+# (quarterly.py): the flows that add up over four quarters, and the balance
+# sheet lines a TTM ratio divides by, taken at the latest quarter end. EPS and
+# share counts are left out: a year's EPS is not the sum of its quarters' EPS.
+QUARTERLY_FLOWS = ("revenue", "cost_of_revenue", "gross_profit", "operating_income",
+                   "pretax_income", "income_tax", "net_income", "operating_cash_flow", "capex")
+QUARTERLY_BALANCES = ("cash", "current_assets", "total_assets", "current_liabilities",
+                      "long_term_debt", "short_term_debt", "equity")
+QUARTERLY_CONCEPTS = tuple(c for c in CONCEPTS if c.key in QUARTERLY_FLOWS + QUARTERLY_BALANCES)
+QUARTERLY_TAGS = frozenset(
+    [tag for c in QUARTERLY_CONCEPTS for tag in c.tags]
+    + [tag for c in QUARTERLY_CONCEPTS if c.derivation for tag in c.derivation.inputs]
+)
