@@ -67,7 +67,7 @@ def test_screener_speed_reports_latency_on_the_full_universe(wh):
     # Every metric present: every company has a stored price now, so what
     # keeps a company out is a figure its filings lack (J&J has no operating
     # income, so no EV/EBIT; banks have no gross margin).
-    assert sizes["all eleven metrics bounded, by EV/EBIT; drop missing"] == 32
+    assert sizes["all eleven fiscal-year metrics bounded, by EV/EBIT; drop missing"] == 32
 
 
 def test_dcf_summary_runs_every_company(wh):

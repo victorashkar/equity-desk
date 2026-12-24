@@ -10,7 +10,11 @@ end (mart.ratios_ttm), so every company is screened on four recent quarters;
 the TTM multiples come from the snapshot's *_ttm columns. A TTM value is
 missing when a quarter is missing or the quarters are not contiguous (it is
 never the latest fiscal year instead), and the 3-year revenue CAGR has no
-TTM version, so it reads "not available" in this mode.
+TTM version, so it reads "not available" in this mode. TTM growth (revenue,
+operating income, net income) compares the TTM with the TTM four quarters
+earlier (mart.ttm_growth: eight contiguous quarters, a positive year-earlier
+figure). Operating and net income growth are screened on the TTM only; in
+the fiscal-year mode they read "not available".
 
 A value the filings do not give is None and is shown as "not available".
 
@@ -45,6 +49,8 @@ class Metric:
 METRICS: list[Metric] = [
     Metric("revenue_growth", "Revenue growth", "pct", "Growth", "ratios"),
     Metric("revenue_cagr_3y", "Revenue CAGR, 3y", "pct", "Growth", "ratios"),
+    Metric("operating_income_growth", "Operating income growth (TTM)", "pct", "Growth", "ratios"),
+    Metric("net_income_growth", "Net income growth (TTM)", "pct", "Growth", "ratios"),
     Metric("gross_margin", "Gross margin", "pct", "Profitability", "ratios"),
     Metric("operating_margin", "Operating margin", "pct", "Profitability", "ratios"),
     Metric("net_margin", "Net margin", "pct", "Profitability", "ratios"),
@@ -60,6 +66,15 @@ BY_KEY = {m.key: m for m in METRICS}
 _RATIO_KEYS = [m.key for m in METRICS if m.source == "ratios"]
 _VALUATION_KEYS = [m.key for m in METRICS if m.source == "valuation"]
 
+PERIODS = {"fy": "Latest fiscal year", "ttm": "Trailing twelve months"}
+NO_TTM_VERSION = ("revenue_cagr_3y",)
+NO_FY_VERSION = ("operating_income_growth", "net_income_growth")
+
+
+def _cols(keys, missing) -> str:
+    return ", ".join(("NULL::DOUBLE AS " + k) if k in missing else f"r.{k}" for k in keys)
+
+
 # Latest fiscal year per company, ratios pivoted to columns, multiples joined
 # on. LEFT JOINs keep every company even when a figure or a price is missing.
 UNIVERSE_SQL = f"""
@@ -68,12 +83,13 @@ WITH latest AS (
 ),
 r AS (
     SELECT r.ticker,
-           {", ".join(f"max(r.value) FILTER (WHERE r.ratio = '{k}') AS {k}" for k in _RATIO_KEYS)}
+           {", ".join(f"max(r.value) FILTER (WHERE r.ratio = '{k}') AS {k}"
+                      for k in _RATIO_KEYS if k not in NO_FY_VERSION)}
     FROM mart.ratios r JOIN latest l ON l.ticker = r.ticker AND l.fiscal_year = r.fiscal_year
     GROUP BY r.ticker
 )
 SELECT c.ticker, c.name, c.sic_description AS industry, l.fiscal_year,
-       {", ".join(f"r.{k}" for k in _RATIO_KEYS)},
+       {_cols(_RATIO_KEYS, NO_FY_VERSION)},
        {", ".join(f"v.{k}" for k in _VALUATION_KEYS)}
 FROM raw.companies c
 LEFT JOIN latest l ON l.ticker = c.ticker
@@ -82,9 +98,6 @@ LEFT JOIN mart.valuation_snapshot v ON v.ticker = c.ticker
 ORDER BY c.ticker
 """
 
-
-PERIODS = {"fy": "Latest fiscal year", "ttm": "Trailing twelve months"}
-NO_TTM_VERSION = ("revenue_cagr_3y",)
 
 # The same columns on the trailing twelve months to each company's latest
 # quarter end. A ratio with no TTM version is NULL.
@@ -101,7 +114,7 @@ r AS (
 )
 SELECT c.ticker, c.name, c.sic_description AS industry, NULL::INTEGER AS fiscal_year,
        l.period_end AS ttm_end,
-       {", ".join(("NULL::DOUBLE AS " + k) if k in NO_TTM_VERSION else f"r.{k}" for k in _RATIO_KEYS)},
+       {_cols(_RATIO_KEYS, NO_TTM_VERSION)},
        {", ".join(f"v.{k}_ttm AS {k}" for k in _VALUATION_KEYS)}
 FROM raw.companies c
 LEFT JOIN latest l ON l.ticker = c.ticker

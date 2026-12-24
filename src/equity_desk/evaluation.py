@@ -57,6 +57,10 @@ tables, and compares them with what the warehouse holds.
              and contiguity rule) from the quarterly values rebuilt from raw;
              the valuation family adds the snapshot's TTM P/E, EV/EBIT, FCF
              yield and enterprise value.
+  ttm_growth Every row of mart.ttm_growth, missing values included: whether
+             the eight quarters are contiguous, the three year-earlier TTM
+             figures, the three growths and the two margins, recomputed by
+             bench.python_ttm_growth from the quarterly values rebuilt from raw.
   price      Every stored Yahoo row of the 100 companies, SPY and QQQ
              (raw.prices) against the raw price file the manifest names:
              same date, open, high, low, close, split-adjusted close and
@@ -118,7 +122,8 @@ from pathlib import Path
 
 from . import assistant as asst
 from . import config
-from .bench import PCT_TOL, TTM_USD, USD_TOL, python_ratios, python_ttm_ratios
+from .bench import (PCT_TOL, TTM_USD, USD_TOL, python_ratios, python_ttm_growth,
+                    python_ttm_ratios)
 from .concepts import (CONCEPTS, CONCEPTS_BY_KEY, CORE_CONCEPTS, TEMPORARY_EQUITY,
                        TOTAL_EQUITY_WITH_NCI)
 from .fetch import ANNUAL_FORMS, EARLIEST_QUARTER_END, QUARTERLY_FORMS, SEC_FACTS
@@ -899,6 +904,35 @@ def ttm_ratio_checks(con, values: dict[str, dict[tuple[int, int], dict[str, floa
     return fam
 
 
+GROWTH_COLUMNS = ("revenue_year_before", "operating_income_year_before", "net_income_year_before",
+                  "revenue_growth", "operating_income_growth", "net_income_growth",
+                  "operating_margin", "net_margin")
+
+
+def ttm_growth_checks(con, values: dict[str, dict[tuple[int, int], dict[str, float]]]) -> Family:
+    """Every row of mart.ttm_growth, missing values included, against
+    bench.python_ttm_growth on the quarterly values rebuilt from raw."""
+    fam = Family("ttm_growth", "column")
+    cal = _calendar(con)
+    expected = {t: python_ttm_growth([(q["fiscal_year"], q["fiscal_quarter"], q["period_start"],
+                                       q["period_end"]) for q in qs], values.get(t, {}))
+                for t, qs in cal.items()}
+    cur = con.execute(f"SELECT ticker, fiscal_year, fiscal_quarter, eight_contiguous, "
+                      f"{', '.join(GROWTH_COLUMNS)} FROM mart.ttm_growth ORDER BY ALL")
+    for ticker, fy, fq, eight, *got in cur.fetchall():
+        exp = expected.get(ticker, {}).get((fy, fq))
+        fam.add(exp is not None and exp["eight_contiguous"] == eight, ticker=ticker,
+                fiscal_year=fy, fiscal_quarter=fq, column="eight_contiguous", sql=eight,
+                raw=exp and exp["eight_contiguous"])
+        for name, sql in zip(GROWTH_COLUMNS, got):
+            py = exp.get(name) if exp else None
+            tol = USD_TOL if name.endswith("_year_before") else PCT_TOL
+            ok = (sql is None and py is None) or (
+                sql is not None and py is not None and abs(sql - py) <= tol)
+            fam.add(ok, ticker=ticker, fiscal_year=fy, fiscal_quarter=fq, column=name, sql=sql, raw=py)
+    return fam
+
+
 def ttm_valuation_checks(con, fam: Family, values, extract_dir: Path,
                          raw_facts: dict[str, RawFacts] | None = None) -> None:
     """The snapshot's TTM multiples of the priced companies, from the raw close,
@@ -1088,6 +1122,7 @@ def run_checks(con, extract_dir: Path = config.EXTRACT_DIR) -> dict[str, Family]
             "revision": revision_checks(con, raw, extract_dir),
             "quarter": quarter,
             "ttm_ratio": ttm_ratio_checks(con, q_values),
+            "ttm_growth": ttm_growth_checks(con, q_values),
             "price": price_checks(con, extract_dir)}
 
 
@@ -1384,7 +1419,8 @@ def run_questions(assistant: asst.Assistant, questions: list[dict]) -> dict:
 GATED = ("faithfulness", "answer_accuracy", "refusal_accuracy", "unanswerable_accuracy",
          "check_pass_rate", "check_pass_rate_fact", "check_pass_rate_ratio",
          "check_pass_rate_identity", "check_pass_rate_valuation", "check_pass_rate_revision",
-         "check_pass_rate_quarter", "check_pass_rate_ttm_ratio", "check_pass_rate_price")
+         "check_pass_rate_quarter", "check_pass_rate_ttm_ratio", "check_pass_rate_ttm_growth",
+         "check_pass_rate_price")
 GATED_COUNTS = ("questions", "checks")
 
 

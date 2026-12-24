@@ -156,6 +156,57 @@ def _next_day(d: str) -> str:
     return (date.fromisoformat(d) + timedelta(days=1)).isoformat()
 
 
+def _ttm_windows(quarters: list[tuple[int, int, str | None, str]],
+                 values: dict[tuple[int, int], dict[str, float]]
+                 ) -> list[tuple[tuple, bool, dict[str, float | None]]]:
+    """Each quarter of the calendar in date order with whether its four-quarter
+    window counts and the window's TTM flows (see python_ttm_ratios)."""
+    qs = sorted(quarters, key=lambda q: q[3])
+    out = []
+    for i, q in enumerate(qs):
+        window = qs[i - 3:i + 1] if i >= 3 else []
+        ok = len(window) == 4 and all(w[2] is not None for w in window) and all(
+            b[0] * 4 + b[1] - (a[0] * 4 + a[1]) == 1 and b[2] is not None and b[2] == _next_day(a[3])
+            for a, b in zip(window, window[1:]))
+        ttm: dict[str, float | None] = {}
+        for c in TTM_FLOWS:
+            parts = [values.get((w[0], w[1]), {}).get(c) for w in window] if ok else []
+            ttm[c] = sum(parts) if parts and None not in parts else None
+        out.append((q, ok, ttm))
+    return out
+
+
+GROWTH_FLOWS = ("revenue", "operating_income", "net_income")
+
+
+def python_ttm_growth(quarters: list[tuple[int, int, str | None, str]],
+                      values: dict[tuple[int, int], dict[str, float]]
+                      ) -> dict[tuple[int, int], dict[str, float | bool | None]]:
+    """Recompute mart.ttm_growth: for each quarter, the TTM against the TTM
+    four quarters earlier in the calendar. The eight quarters count only when
+    both four-quarter windows count, the earlier one ends exactly four
+    quarters before (fiscal year x 4 + quarter), and this window's first
+    quarter starts the day after it. A growth needs a positive earlier TTM."""
+    windows = _ttm_windows(quarters, values)
+    out: dict[tuple[int, int], dict[str, float | bool | None]] = {}
+    for i, (q, ok, ttm) in enumerate(windows):
+        prev = windows[i - 4] if i >= 4 else None
+        first_start = windows[i - 3][0][2] if i >= 3 else None
+        eight = bool(ok and prev is not None and prev[1]
+                     and q[0] * 4 + q[1] - (prev[0][0] * 4 + prev[0][1]) == 4
+                     and first_start == _next_day(prev[0][3]))
+        row: dict[str, float | bool | None] = {"eight_contiguous": eight}
+        for c in GROWTH_FLOWS:
+            before = prev[2][c] if eight else None
+            row[f"{c}_year_before"] = before
+            row[f"{c}_growth"] = (ttm[c] / before - 1 if ttm[c] is not None and before is not None
+                                  and before > 0 else None)
+        row["operating_margin"] = _div(ttm["operating_income"], ttm["revenue"])
+        row["net_margin"] = _div(ttm["net_income"], ttm["revenue"])
+        out[(q[0], q[1])] = row
+    return out
+
+
 def python_ttm_ratios(quarters: list[tuple[int, int, str | None, str]],
                       values: dict[tuple[int, int], dict[str, float]]
                       ) -> dict[tuple[int, int, str], float | None]:
@@ -166,20 +217,10 @@ def python_ttm_ratios(quarters: list[tuple[int, int, str | None, str]],
     only when the four are consecutive (fiscal year x 4 + quarter goes up by
     one each time) and each has a known start, the day after the previous one ends; a flow
     sums only when all four quarters have it. Balance sheet lines are taken at
-    the window's last quarter end."""
-    qs = sorted(quarters, key=lambda q: q[3])
+    the window's last quarter end. Growth is python_ttm_growth's."""
     out: dict[tuple[int, int, str], float | None] = {}
-    ttm_by_q: dict[tuple[int, int], dict[str, float | None]] = {}
-    for i, (fy, fq, _, _) in enumerate(qs):
-        window = qs[i - 3:i + 1] if i >= 3 else []
-        ok = len(window) == 4 and all(w[2] is not None for w in window) and all(
-            b[0] * 4 + b[1] - (a[0] * 4 + a[1]) == 1 and b[2] is not None and b[2] == _next_day(a[3])
-            for a, b in zip(window, window[1:]))
-        ttm: dict[str, float | None] = {}
-        for c in TTM_FLOWS:
-            parts = [values.get((w[0], w[1]), {}).get(c) for w in window] if ok else []
-            ttm[c] = sum(parts) if parts and None not in parts else None
-        ttm_by_q[(fy, fq)] = ttm
+    growth = python_ttm_growth(quarters, values)
+    for (fy, fq, _, _), _ok, ttm in _ttm_windows(quarters, values):
         g = values.get((fy, fq), {}).get
         gp = ttm["gross_profit"]
         if gp is None and ttm["revenue"] is not None and ttm["cost_of_revenue"] is not None:
@@ -193,8 +234,6 @@ def python_ttm_ratios(quarters: list[tuple[int, int, str | None, str]],
                  if ttm["operating_income"] is not None and tax_rate is not None else None)
         invested = (g("equity") + debt - g("cash") if None not in (g("equity"), debt, g("cash"))
                     else None)
-        prev = ttm_by_q.get((fy - 1, fq), {}).get("revenue")
-        growth = _div(ttm["revenue"], prev)
         out.update({
             (fy, fq, "revenue"): ttm["revenue"],
             (fy, fq, "operating_income"): ttm["operating_income"],
@@ -206,7 +245,9 @@ def python_ttm_ratios(quarters: list[tuple[int, int, str | None, str]],
             (fy, fq, "fcf_margin"): _div(fcf, ttm["revenue"]),
             (fy, fq, "roe"): _div(ttm["net_income"], g("equity")),
             (fy, fq, "roic"): _div(nopat, invested),
-            (fy, fq, "revenue_growth"): growth - 1 if growth is not None else None,
+            (fy, fq, "revenue_growth"): growth[(fy, fq)]["revenue_growth"],
+            (fy, fq, "operating_income_growth"): growth[(fy, fq)]["operating_income_growth"],
+            (fy, fq, "net_income_growth"): growth[(fy, fq)]["net_income_growth"],
             (fy, fq, "debt_to_equity"): _div(debt, g("equity")),
             (fy, fq, "current_ratio"): _div(g("current_assets"), g("current_liabilities")),
         })
@@ -290,7 +331,19 @@ def ttm_summary(con) -> dict:
                 "SELECT count(*) FROM staging.quarterly_fundamentals WHERE fiscal_quarter < 4 "
                 "AND derived AND period_start IS NOT NULL").fetchone()[0],
             "windows": con.execute("SELECT count(*), count(*) FILTER (WHERE contiguous), "
-                                   "count(revenue) FROM mart.ttm").fetchone()}
+                                   "count(revenue) FROM mart.ttm").fetchone(),
+            # year-over-year TTM growth (mart.ttm_growth): eight contiguous quarters
+            "growth": dict(zip(
+                ("eight_contiguous", "revenue_growth", "operating_income_growth",
+                 "net_income_growth", "first_revenue_growth", "companies_with_revenue_growth"),
+                [str(v) if isinstance(v, date) else v for v in con.execute(
+                    "SELECT count(*) FILTER (WHERE eight_contiguous), count(revenue_growth), "
+                    "count(operating_income_growth), count(net_income_growth), "
+                    "min(period_end) FILTER (WHERE revenue_growth IS NOT NULL), "
+                    "count(DISTINCT ticker) FILTER (WHERE revenue_growth IS NOT NULL) "
+                    "FROM mart.ttm_growth").fetchone()])),
+            "first_quarter_end": str(con.execute(
+                "SELECT min(period_end) FROM mart.fundamentals_quarterly").fetchone()[0])}
 
 
 def reconcile(con, extract_dir: Path) -> dict:
@@ -414,8 +467,10 @@ SCREENS: list[tuple[str, list[scr.Filter], str, bool]] = [
     ("ROE >= 15%, net margin >= 10%, P/E 0 to 30, by FCF yield",
      [scr.Filter("roe", low=0.15), scr.Filter("net_margin", low=0.10), scr.Filter("pe", 0, 30)],
      "fcf_yield", True),
-    ("all eleven metrics bounded, by EV/EBIT",
-     [scr.Filter(m.key, -1e9, 1e9) for m in scr.METRICS], "ev_ebit", False),
+    # The fiscal-year screen: the two TTM-only growth metrics are left out.
+    ("all eleven fiscal-year metrics bounded, by EV/EBIT",
+     [scr.Filter(m.key, -1e9, 1e9) for m in scr.METRICS if m.key not in scr.NO_FY_VERSION],
+     "ev_ebit", False),
 ]
 
 
@@ -664,7 +719,7 @@ def local_report(r: dict) -> str:
 
 def ttm_report(t: dict) -> str:
     n, contiguous, revenue = t["windows"]
-    a = t["latest_available"]
+    a, g = t["latest_available"], t["growth"]
     return "\n".join([
         f"Quarters: {t['quarters']:,} company quarters; {t['derived_fourth_quarters']:,} fourth-quarter "
         f"figures derived as the year minus three quarters, {t['derived_from_year_to_date']:,} quarters "
@@ -675,6 +730,10 @@ def ttm_report(t: dict) -> str:
         f"{t['fiscal_year_ends']['within_92_days_of_latest']} within 92 days of the latest; latest TTM "
         f"windows end {t['ttm_ends']['earliest']} to {t['ttm_ends']['latest']}, "
         f"{t['ttm_ends']['within_92_days_of_latest']} of {t['companies']} within 92 days of the latest",
+        f"  TTM growth: {g['eight_contiguous']:,} eight-quarter windows contiguous; revenue growth at "
+        f"{g['revenue_growth']:,} quarter ends ({g['companies_with_revenue_growth']} companies, from "
+        f"{g['first_revenue_growth']}), operating income {g['operating_income_growth']:,}, net income "
+        f"{g['net_income_growth']:,}; quarters from {t['first_quarter_end']}",
         "  latest TTM available: " + ", ".join(f"{k} {v}" for k, v in a.items())])
 
 
