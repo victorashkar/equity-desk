@@ -320,3 +320,22 @@ def test_layout_reflows_to_cards_on_a_phone():
     m = re.search(r"@media \(max-width: 767\.98px\) \{\s*\.cmp-wide \{ display: none; \}\s*"
                   r"\.cmp-narrow \{ display: block; \}", STYLE)
     assert m and ".cmp-narrow { display: none; }" in STYLE
+
+
+def test_screenshots_at_375_and_1280_px_in_both_themes_are_committed_and_shown():
+    import struct
+    import sys
+    sys.path.insert(0, str(ROOT / "scripts"))
+    import capture_compare
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    assert capture_compare.TICKERS == ("KO", "PM", "MRK", "JNJ")
+    assert (capture_compare.DESKTOP, capture_compare.PHONE) == (1280, 375)
+    for name in ("dark", "light"):
+        for phone in (False, True):
+            path = capture_compare.shot_path(name, phone)
+            head = path.read_bytes()[:24]
+            assert head[:8] == b"\x89PNG\r\n\x1a\n", path.name
+            w, _ = struct.unpack(">II", head[16:24])
+            # the capture is the view's box: the screen width less the page padding
+            assert w == (367 * capture_compare.PHONE_SCALE if phone else 1272), (path.name, w)
+            assert path.relative_to(ROOT).as_posix() in readme

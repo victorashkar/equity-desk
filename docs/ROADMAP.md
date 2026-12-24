@@ -270,6 +270,19 @@ step adds trading, broker connections or investment advice.
   checks all twenty tornado ends of a toy company against closed forms and
   the too-few-years case; Coca-Cola's rule is worked by hand from ten 10-K
   figures in docs/WORKED_EXAMPLE.md, steps 10 and 11.
+- After 1.0.0 (issue #82): a Compare tab. `compare.py` reads two to four
+  companies' latest fiscal-year and TTM ratios from the marts with their
+  formula text and marks the best and worst of each line; a missing figure
+  is never ranked, and debt to equity, ROE and ROIC on negative equity or
+  capital are shown but not ranked. Revenue is indexed to the first common
+  fiscal year, margins and returns are small multiples on shared axes, and
+  each default DCF is set against its close. The selection is in the URL,
+  the peers card links to the tab, the table becomes stacked cards below
+  768 px, one series token per company colours both themes, and chart
+  transitions use the motion tokens and stop under prefers-reduced-motion.
+  PepsiCo is not in the universe, so tests/test_compare.py works Coca-Cola
+  against Philip Morris by hand from the marts; screenshots at 1280 and
+  375 px in both themes.
 
 ## Planned, in order
 
