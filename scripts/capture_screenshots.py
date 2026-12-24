@@ -24,7 +24,6 @@ import time
 import urllib.request
 from pathlib import Path
 
-import websocket  # websocket-client
 
 ROOT = Path(__file__).resolve().parents[1]
 DOCS = ROOT / "docs"
@@ -58,6 +57,11 @@ class Page:
     """The few DevTools protocol calls this script needs."""
 
     def __init__(self, ws_url: str):
+        # Imported here, not at the top, so the other capture scripts and the
+        # tests can read this module's constants without websocket-client
+        # (the "shots" extra) installed.
+        import websocket  # websocket-client
+
         self.ws = websocket.create_connection(ws_url, timeout=60, suppress_origin=True)
         self.n = 0
 
