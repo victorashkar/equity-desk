@@ -41,6 +41,11 @@ Nothing is filled with zero or guessed. The stated fallbacks are a beta of 1
 when monthly closes are not stored, the Treasury yield plus DEBT_SPREAD when
 interest expense is not tagged, and book equity weights when no price is
 stored; the line under each slider says when one was used.
+
+Banks, insurers and other finance filers (SIC 60 to 67) are valued with a
+residual income model instead (residual_income below): free cash flow and
+working capital mean nothing on a balance sheet where lending and borrowing
+are the business, but book equity and the return earned on it do.
 """
 
 from __future__ import annotations
@@ -62,7 +67,9 @@ DEBT_SPREAD = 0.015             # added to the Treasury yield when interest expe
 # +-0.5 and +-1 point. The centre cell is the base case itself.
 RATE_STEPS = (-0.01, -0.005, 0.0, 0.005, 0.01)
 GROWTH_STEPS = (-0.01, -0.005, 0.0, 0.005, 0.01)
-FINANCE_SIC_PREFIXES = ("60", "61", "62", "63", "64", "67")
+# SIC major groups 60 to 67: banks, credit, brokers, insurers, real estate and
+# holding or investment offices (REITs are 6798).
+FINANCE_SIC_PREFIXES = tuple(str(n) for n in range(60, 68))
 
 
 @dataclass(frozen=True)
@@ -424,6 +431,162 @@ def tornado(base: Base, a: Assumptions, steps: dict[str, float] | None = None) -
     return Tornado(base_value, bars)
 
 
+# ---------------------------------------------------------------- residual income: banks and insurers
+#
+# A bank's balance sheet is its business: deposits and borrowing are its raw
+# material, not financing, and its "capex" says little. What a shareholder
+# owns is the book equity, and what the bank adds is the return it earns on
+# that equity above what shareholders ask for. The residual income model
+# values exactly that (year t = 1..5 after the latest fiscal year, year 0):
+#
+#     B_0             = book equity at the end of the latest fiscal year
+#     net income_t    = ROE x B_t-1                       (on opening book equity)
+#     dividends_t     = payout ratio x net income_t
+#     B_t             = B_t-1 + net income_t - dividends_t  (clean surplus)
+#     residual income_t = (ROE - r) x B_t-1               (profit above the shareholders' charge)
+#     PV_t            = residual income_t / (1 + r)^t
+#     terminal value  = RI_5 x q / (1 + r - q)            (at the end of year 5)
+#                       q = (1 + g) x (1 - fade), g = ROE x (1 - payout ratio)
+#     equity value    = B_0 + sum of PV_t + terminal value / (1 + r)^5
+#     value per share = equity value / shares outstanding (cover page)
+#
+# After year five book equity keeps growing at g, the rate retained profit
+# adds to it, while the spread ROE - r shrinks by `fade` each year, so residual
+# income changes by the factor q a year and the sum of its present values is
+# the geometric series above (finite while q < 1 + r). With fade = 0 and ROE
+# constant, residual income grows at g for ever and the value has the closed
+# form B_0 x (ROE - g) / (r - g), which the tests check exactly. A bank that
+# earns exactly its cost of equity is worth its book value whatever it pays
+# out: value / book (the implied price-to-book) is above 1 only while ROE > r.
+
+RI_YEARS = 5
+DEFAULT_FADE = 0.20             # the spread ROE - r loses a fifth a year after year five
+# Grid steps around the base case: cost of equity +-0.5 and +-1 point, ROE
+# +-1 and +-2 points. The centre cell is the base case itself.
+RI_RATE_STEPS = (-0.01, -0.005, 0.0, 0.005, 0.01)
+RI_ROE_STEPS = (-0.02, -0.01, 0.0, 0.01, 0.02)
+
+RI_SPECS: tuple[Spec, ...] = (
+    Spec("roe", "Return on equity (ROE)", -0.10, 0.40, 0.0025,
+         "Net income as a share of the shareholders' book equity: what the bank earns on "
+         "the money its owners have in it. Default: the median of the company's yearly ROE "
+         "(net income / average equity) over every stored fiscal year, so one very good or "
+         "very bad year does not set it."),
+    Spec("payout_ratio", "Payout ratio", 0.0, 1.0, 0.01,
+         "Share of net income paid out as dividends; the rest is kept and adds to book "
+         "equity, so book equity grows at ROE x (1 - payout). Default: dividends paid / "
+         "net income over the last three fiscal years. Share buybacks also return money "
+         "but are not counted unless you raise the slider."),
+    Spec("cost_of_equity", "Cost of equity", 0.04, 0.20, 0.0025,
+         "The yearly return shareholders ask for: the charge on every dollar of book "
+         "equity. Default: 10-year Treasury yield + beta x 5% equity risk premium, with "
+         "beta the slope of 60 monthly returns on SPY (1 when the closes are not stored)."),
+    Spec("fade", "Fade of excess returns", 0.0, 0.60, 0.01,
+         "After year five, how fast the gap between ROE and the cost of equity closes, per "
+         "year: competitors and regulators wear down an above-normal return. 0% keeps the "
+         "gap for ever; 20% (the default, a round assumption not from the filings) halves "
+         "it in about three years."),
+)
+RI_SPECS_BY_KEY = {s.key: s for s in RI_SPECS}
+
+
+@dataclass(frozen=True)
+class RIAssumptions:
+    roe: float
+    payout_ratio: float
+    cost_of_equity: float
+    fade: float = DEFAULT_FADE
+
+    @property
+    def growth(self) -> float:
+        """Growth of book equity from retained profit: ROE x (1 - payout)."""
+        return self.roe * (1 - self.payout_ratio)
+
+    @property
+    def persistence(self) -> float:
+        """q: the factor residual income changes by each year after year five."""
+        return (1 + self.growth) * (1 - self.fade)
+
+
+@dataclass(frozen=True)
+class RIYear:
+    t: int
+    opening_book: float
+    net_income: float
+    dividends: float
+    closing_book: float
+    residual_income: float
+    discount_factor: float
+    pv: float
+
+
+@dataclass(frozen=True)
+class RIResult:
+    years: list[RIYear]
+    cost_of_equity: float
+    roe: float
+    book_equity: float
+    pv_residual: float
+    terminal_value: float
+    pv_terminal: float
+    equity_value: float
+    per_share: float
+    book_per_share: float
+
+    @property
+    def implied_pb(self) -> float:
+        """Value per share / book equity per share."""
+        return self.per_share / self.book_per_share
+
+
+def residual_income(book_equity: float, shares: float, a: RIAssumptions,
+                    cost_of_equity: float | None = None, roe: float | None = None) -> RIResult:
+    """Value per share by residual income on these assumptions. cost_of_equity
+    and roe override those in `a` (the sensitivity grid uses that)."""
+    r = a.cost_of_equity if cost_of_equity is None else cost_of_equity
+    roe = a.roe if roe is None else roe
+    if book_equity <= 0:
+        raise ValueError("book equity must be positive")
+    a = replace(a, roe=roe, cost_of_equity=r)
+    q = a.persistence
+    if q >= 1 + r:
+        raise ValueError(f"residual income grows by {q - 1:.2%} a year after year five, not "
+                         f"below the cost of equity {r:.2%}, so the terminal value has no limit")
+    years, book = [], book_equity
+    for t in range(1, RI_YEARS + 1):
+        ni = roe * book
+        div = a.payout_ratio * ni
+        ri = (roe - r) * book
+        df = 1 / (1 + r) ** t
+        years.append(RIYear(t, book, ni, div, book + ni - div, ri, df, ri * df))
+        book = book + ni - div
+    pv = sum(y.pv for y in years)
+    tv = years[-1].residual_income * q / (1 + r - q)
+    pv_tv = tv * years[-1].discount_factor
+    equity = book_equity + pv + pv_tv
+    return RIResult(years, r, roe, book_equity, pv, tv, pv_tv, equity, equity / shares,
+                    book_equity / shares)
+
+
+def ri_sensitivity(book_equity: float, shares: float, a: RIAssumptions,
+                   rate_steps=RI_RATE_STEPS, roe_steps=RI_ROE_STEPS) -> Grid:
+    """Value per share for each cost of equity (rows) and ROE (columns) around
+    the base case. A cell whose terminal value has no limit is None. The
+    grid's `growths` hold the ROE values."""
+    rates = [a.cost_of_equity + s for s in rate_steps]
+    roes = [a.roe + s for s in roe_steps]
+    values = []
+    for r in rates:
+        row = []
+        for e in roes:
+            try:
+                row.append(residual_income(book_equity, shares, a, r, e).per_share)
+            except ValueError:
+                row.append(None)
+        values.append(row)
+    return Grid(rates, roes, values)
+
+
 # ---------------------------------------------------------------- beta from stored closes
 
 def month_end_closes(closes) -> dict[str, float]:
@@ -516,10 +679,39 @@ class Inputs:
     # Yearly revenue growth and operating margin of every stored fiscal year,
     # for the bear, base and bull scenarios.
     history: History | None = None
+    # Residual income (banks and insurers): the latest book equity, the share
+    # count on the close's basis and the defaults of RI_SPECS.
+    shares: float | None = None
+    book_equity: float | None = None
+    ri_defaults: dict[str, Default] = field(default_factory=dict)
 
     @property
     def is_financial(self) -> bool:
         return (self.sic or "").startswith(FINANCE_SIC_PREFIXES)
+
+    @property
+    def ri_missing(self) -> list[str]:
+        """Why the residual income model cannot start: the figures it needs
+        that are missing or unusable, each with the reason."""
+        out = []
+        fy = f"FY{self.fiscal_year}" if self.fiscal_year else "the latest fiscal year"
+        if self.book_equity is None:
+            out.append(f"book equity: {fy} has no shareholders' equity line")
+        elif self.book_equity <= 0:
+            out.append(f"book equity: {fy} equity is {_m(self.book_equity)}, not positive, so "
+                       "there is no capital to earn a return on")
+        if self.shares is None:
+            out.append("shares outstanding: no cover-page share count is stored")
+        return out
+
+    def ri_assumptions(self, overrides: dict[str, float | None] | None = None) -> RIAssumptions | None:
+        """Residual income defaults with the user's values on top; None if any
+        is still missing."""
+        vals = {k: d.value for k, d in self.ri_defaults.items()}
+        vals.update({k: v for k, v in (overrides or {}).items() if v is not None})
+        if any(vals.get(s.key) is None for s in RI_SPECS):
+            return None
+        return RIAssumptions(**{s.key: vals[s.key] for s in RI_SPECS})
 
     def assumptions(self, overrides: dict[str, float | None] | None = None) -> Assumptions | None:
         """Defaults with the user's values on top; None if any is still missing."""
@@ -772,10 +964,78 @@ def defaults_from_filings(rows: list[dict], market: Market | None = None) -> dic
     return out
 
 
+def _median(xs: list[float]) -> float:
+    return percentile(xs, 0.5)
+
+
+def ri_defaults_from_filings(rows: list[dict], market: Market | None = None) -> dict[str, Default]:
+    """Residual income defaults from a company's fiscal-year rows (oldest
+    first; mart.fundamentals_wide columns plus each year's stored ROE) and the
+    market data the cost of equity needs."""
+    market = market or Market()
+    if not rows:
+        return {s.key: Default(None, "no fiscal year in the stored data") for s in RI_SPECS}
+    out: dict[str, Default] = {}
+    last = rows[-1]
+    fy = last["fiscal_year"]
+
+    spec = RI_SPECS_BY_KEY["roe"]
+    roes = [(r["fiscal_year"], r["roe"]) for r in rows if r.get("roe") is not None]
+    if roes:
+        m = _median([v for _, v in roes])
+        note = "" if _clip(m, spec) == m else f", {_pct(m)} kept within the slider range"
+        out["roe"] = Default(_clip(m, spec), f"median of {len(roes)} yearly ROEs (net income / "
+                                             f"average equity), {_span([y for y, _ in roes])}{note}")
+    else:
+        out["roe"] = Default(None, "not available: no stored year has both net income and two "
+                                   "balance sheets of equity; set an ROE to run the model")
+
+    spec = RI_SPECS_BY_KEY["payout_ratio"]
+    recent = [r for r in rows if r["fiscal_year"] > fy - HISTORY_YEARS]
+    used = [r for r in recent if r.get("dividends_paid") is not None and r.get("net_income") is not None]
+    if not used:
+        lack = "dividends paid" if all(r.get("net_income") is not None for r in recent) else \
+            "dividends paid or net income"
+        out["payout_ratio"] = Default(None, f"not available: the filings do not tag {lack} in "
+                                            f"{_span([r['fiscal_year'] for r in recent])}; set a "
+                                            "payout ratio to run the model")
+    else:
+        div, ni = sum(r["dividends_paid"] for r in used), sum(r["net_income"] for r in used)
+        yrs = _span([r["fiscal_year"] for r in used])
+        if ni <= 0:
+            out["payout_ratio"] = Default(None, f"not available: net income {_m(ni)} is not "
+                                                f"positive in {yrs}; set a payout ratio")
+        else:
+            p = div / ni
+            note = "" if _clip(p, spec) == p else f", {_pct(p)} kept within the slider range"
+            how = f"dividends paid {_m(div)} / net income {_m(ni)}, {yrs}{note}"
+            bb = [r["buybacks"] for r in used if r.get("buybacks") is not None]
+            if len(bb) == len(used) and sum(bb) > 0:
+                how += (f"; buybacks of {_m(sum(bb))} returned more, (dividends + buybacks) / net "
+                        f"income = {_pct((div + sum(bb)) / ni)}")
+            out["payout_ratio"] = Default(_clip(p, spec), how)
+
+    spec = RI_SPECS_BY_KEY["cost_of_equity"]
+    beta = _beta_default(market, SPECS_BY_KEY["beta"])
+    if market.risk_free is None:
+        out["cost_of_equity"] = Default(None, "not available: no 10-year Treasury yield is stored")
+    else:
+        ke = market.risk_free + beta.value * DEFAULT_ERP
+        note = "" if _clip(ke, spec) == ke else f", {_pct(ke)} kept within the slider range"
+        out["cost_of_equity"] = Default(
+            _clip(ke, spec), f"10-year Treasury {_pct2(market.risk_free)} + beta {beta.value:.2f} x "
+                             f"equity risk premium {_pct2(DEFAULT_ERP)} = {_pct2(ke)}{note}. Beta: "
+                             f"{beta.how}")
+    out["fade"] = Default(DEFAULT_FADE, "20% a year, a round assumption (not from the filings); "
+                                        "adjust it")
+    return out
+
+
 _ROWS_SQL = """
 SELECT f.*,
        max(r.value) FILTER (WHERE r.ratio = 'revenue_growth')  AS revenue_growth,
-       max(r.value) FILTER (WHERE r.ratio = 'revenue_cagr_3y') AS revenue_cagr_3y
+       max(r.value) FILTER (WHERE r.ratio = 'revenue_cagr_3y') AS revenue_cagr_3y,
+       max(r.value) FILTER (WHERE r.ratio = 'roe')             AS roe
 FROM mart.fundamentals_wide f
 LEFT JOIN mart.ratios r ON r.ticker = f.ticker AND r.fiscal_year = f.fiscal_year
 WHERE f.ticker = ?
@@ -833,4 +1093,6 @@ def company_inputs(con, ticker: str) -> Inputs:
                   price=price_value, price_date=price_date,
                   risk_free=rf[0] if rf else None, risk_free_date=rf[1] if rf else None,
                   defaults=defaults_from_filings(rows, market), beta_fit=beta,
-                  shares_split_factor=factor, history=filed_history(rows))
+                  shares_split_factor=factor, history=filed_history(rows),
+                  shares=shares[0] if shares else None, book_equity=last.get("equity"),
+                  ri_defaults=ri_defaults_from_filings(rows, market))

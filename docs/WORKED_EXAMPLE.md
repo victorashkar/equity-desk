@@ -4,8 +4,8 @@ This page follows one company from the numbers in its annual report to every
 figure equity-desk shows for it: the ratios, the market multiples, the
 weighted average cost of capital (WACC), the default DCF value per share,
 the EV/EBIT range of the football field, the bear, base and bull scenarios
-and the tornado. You need only a calculator (or a spreadsheet)
-and the filing. [HOW_IT_WORKS.md](HOW_IT_WORKS.md) explains the method in
+and the tornado; step 12 then values a bank, JPMorgan Chase, by residual
+income. You need only a calculator (or a spreadsheet) and the filing. [HOW_IT_WORKS.md](HOW_IT_WORKS.md) explains the method in
 general; this page is the same method applied once, with nothing left out.
 
 Each number below was produced by this project's code on the committed data
@@ -13,7 +13,9 @@ extract (retrieved 22 December 2026), and
 [tests/test_worked_example.py](../tests/test_worked_example.py) checks it
 three ways: each input against the original SEC file, each step's arithmetic
 against the app's own result, and each printed figure on this page against
-the code. Run it with `pytest tests/test_worked_example.py`.
+the code. Run it with `pytest tests/test_worked_example.py`; step 12 is
+checked the same way by
+[tests/test_residual_income.py](../tests/test_residual_income.py).
 
 All amounts are in millions of US dollars unless they say otherwise. The
 app keeps full precision between steps; if you round in between, the last
@@ -423,6 +425,129 @@ in practice more debt makes both dearer. The steps are round amounts, not
 equally likely moves, so a long bar means "worth getting right", not "most
 uncertain".
 
+## Step 12. A bank: JPMorgan Chase, fiscal 2025, by residual income
+
+Steps 4 to 11 do not work for a bank. JPMorgan's deposits and borrowings are
+the raw material of its business, not the way it is financed, so "debt",
+"free cash flow" and "working capital" have no clear meaning on its balance
+sheet. For banks, insurers and the other finance filers (SIC 60 to 67) the
+app replaces the DCF card with a residual income card. The idea: the
+shareholders own the book equity, and the bank is worth more than that only
+by what it earns above the return they ask for on it.
+
+**The filing.** JPMorgan's 10-K for 2025 was filed on 13 February 2026 under
+`0001628280-26-008131`
+(https://www.sec.gov/Archives/edgar/data/19617/000162828026008131/jpm-20251231.htm).
+It shows 2023 to 2025; the older years come from the latest 10-K that still
+shows them (2016 from `0000019617-19-000054`, 2017 from `0000019617-20-000257`,
+2018 from `0000019617-21-000236`, 2019 from `0000019617-22-000272`, 2020 from
+`0000019617-23-000231`, 2021 from `0000019617-24-000225`, 2022 from
+`0000019617-25-000270`).
+
+**The inputs, as filed** (USD millions, every one checked against the SEC
+company facts file by the test):
+
+| Fiscal year | Shareholders' equity (`StockholdersEquity`) | Net income (`NetIncomeLoss`) | ROE = net income / average equity |
+|---|---|---|---|
+| 2016 | 254,190 | | |
+| 2017 | 255,693 | 24,441 | 9.59% |
+| 2018 | 256,515 | 32,474 | 12.68% |
+| 2019 | 261,330 | 36,431 | 14.07% |
+| 2020 | 279,354 | 29,131 | 10.78% |
+| 2021 | 294,127 | 48,334 | 16.86% |
+| 2022 | 292,332 | 37,676 | 12.85% |
+| 2023 | 327,878 | 49,552 | 15.98% |
+| 2024 | 344,758 | 58,471 | 17.39% |
+| 2025 | 362,438 | 57,048 | 16.13% |
+
+Dividends paid (`PaymentsOfDividends`): 13,463 in 2023, 14,783 in 2024 and
+16,625 in 2025. Share buybacks (`PaymentsForRepurchaseOfCommonStock`): 9,824,
+18,830 and 31,591. The cover of the 10-Q for the quarter to 30 September 2026
+(`0001628280-26-069523`) gives 2,655,609,509 shares. The stored close is
+$308.99 on 23 December 2026 and the 10-year Treasury yield 5.02% on
+21 December 2026.
+
+**The four assumptions.**
+
+1. ROE: the median of the nine yearly ROEs above. Sorted, they run 9.59%,
+   10.78%, 12.68%, 12.85%, 14.07%, 15.98%, 16.13%, 16.86%, 17.39%; the fifth
+   of nine is 2019's 14.07% = 36,431 / ((256,515 + 261,330) / 2). The median
+   keeps 2017 (the tax reform charge) and 2020 (the pandemic's loan loss
+   provisions) from pulling the default down the way an average would; the
+   latest year alone would give 16.13%.
+2. Payout ratio: dividends over net income for the last three years,
+   (13,463 + 14,783 + 16,625) / (49,552 + 58,471 + 57,048) = 44,871 / 165,071
+   = 27.18%. JPMorgan returned much more through buybacks: with them,
+   (44,871 + 60,245) / 165,071 = 63.7%. The default counts dividends only,
+   as the model's book equity grows by what is not paid out; the slider lets
+   you count buybacks too.
+3. Cost of equity: 5.02% + beta 1.04 x 5% = 10.23%. The beta is the slope of
+   JPMorgan's 60 monthly returns on SPY, January 2022 to December 2026, as
+   in step 5.
+4. Fade: 20% a year, a round assumption, not from the filing.
+
+**Five years.** Book equity grows at the part of ROE that is kept:
+g = 14.07% x (1 - 27.18%) = 10.25% a year. Each year's residual income is the
+spread, 14.07% - 10.23% = 3.84 points, times the book equity at the start of
+the year, discounted at the cost of equity:
+
+| | Year 1 | Year 2 | Year 3 | Year 4 | Year 5 |
+|---|---|---|---|---|---|
+| Opening book equity | 362,438 | 399,572 | 440,510 | 485,643 | 535,399 |
+| Net income = 14.07% x opening book | 50,996 | 56,221 | 61,981 | 68,331 | 75,332 |
+| Dividends = 27.18% x net income | 13,862 | 15,282 | 16,848 | 18,574 | 20,477 |
+| Residual income = 3.84 points x opening book | 13,929 | 15,357 | 16,930 | 18,665 | 20,577 |
+| Discount factor 1 / 1.1023^t | 0.9072 | 0.8230 | 0.7467 | 0.6774 | 0.6146 |
+| Present value | 12,637 | 12,639 | 12,641 | 12,644 | 12,646 |
+
+Each closing book is the opening book plus net income less dividends
+(year 1: 362,438 + 50,996 - 13,862 = 399,572). The present values barely
+change from year to year because book equity grows at 10.25%, almost exactly
+the 10.23% it is discounted at. Together they are 63,207.
+
+**After year five.** The spread closes by 20% a year while book equity keeps
+growing at 10.25%, so residual income changes by (1 + 10.25%) x (1 - 20%) =
+0.8820 a year. The terminal value at the end of year 5 is the sum of that
+shrinking series: 20,577 x 0.8820 / (1.1023 - 0.8820) = 82,377, worth
+82,377 x 0.6146 = 50,625 today.
+
+**From book equity to one share.**
+
+| | USD millions |
+|---|---|
+| Book equity at 31 December 2025 | 362,438 |
+| + present value of residual income, years 1-5 | 63,207 |
+| + present value of the terminal value | 50,625 |
+| = equity value | 476,270 |
+| / 2,655.6 million shares | $179.34 a share |
+
+Book equity per share is 362,438 / 2,655.6 = $136.48, so the model's value
+is 1.31x book (the implied price-to-book). The close of $308.99 is 2.26x
+book: the value is -42.0% from the price.
+
+**The sensitivity grid** (cost of equity in rows, ROE in columns; the centre
+is the base case above):
+
+| Cost of equity \ ROE | 12.07% | 13.07% | 14.07% | 15.07% | 16.07% |
+|---|---|---|---|---|---|
+| 9.23% | $167.81 | $180.29 | $193.65 | $207.95 | $223.29 |
+| 9.73% | $161.61 | $173.54 | $186.30 | $199.94 | $214.56 |
+| 10.23% | $155.72 | $167.15 | **$179.34** | $192.38 | $206.31 |
+| 10.73% | $150.14 | $161.09 | $172.76 | $185.22 | $198.52 |
+| 11.23% | $144.84 | $155.33 | $166.51 | $178.43 | $191.15 |
+
+Even the top right corner, a 9.23% cost of equity and a 16.07% ROE (about
+the latest year's 16.13%), gives $223.29, below the close. The market prices
+JPMorgan as if it will keep earning well above its 2017 to 2025 median for a
+long time, or as if its cost of equity is lower than beta and a 5% premium
+say. Two things in the model also hold the value down. The book equity
+includes JPMorgan's preferred stock, which belongs to preferred holders, not
+to the common shares the value is divided by; that overstates book per
+share, but ROE is computed on the same total, so the two partly cancel.
+And the share count is from September 2026, after nine months of buybacks
+the December 2025 book equity does not yet reflect. These are starting
+points to argue with, not a fair value.
+
 ## Where to see the same figures in the app
 
 Build the warehouse with `python -m equity_desk.refresh --offline`, run
@@ -432,4 +557,7 @@ number, the valuation snapshot shows step 3, and the DCF card at the bottom
 starts on the defaults of step 4, spells out the WACC of step 5 above its
 table, shows the grid of step 8 and, under it, the football field with the
 EV/EBIT row of step 9 in its bridge table, then the scenario table of step
-10 and the tornado of step 11 next to it.
+10 and the tornado of step 11 next to it. Pick JPMorgan Chase and the
+residual income card takes the DCF card's place: its sliders start on the
+four assumptions of step 12, the table shows the five years, and the grid
+and the price-to-book against the close sit below it.

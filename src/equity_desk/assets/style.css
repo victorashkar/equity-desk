@@ -129,6 +129,9 @@ h6 { font-size: var(--ed-text-md); font-weight: 600; }
 .dcf-sliders .dash-slider-container, .dcf-sliders .rc-slider,
 .dcf-sliders > div > div { width: 100%; }
 .dcf-sliders > div { margin-bottom: var(--ed-space-3); }
+/* The residual income sliders' tooltips sit under the handle; keep the
+   'Default ...' line below them. */
+.ri-sliders .ri-how { margin-top: var(--ed-space-4); }
 
 /* ------------------------------------------------ phone and tablet */
 @media (max-width: 767.98px) {
