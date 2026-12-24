@@ -3,7 +3,7 @@ and a question set for the cited assistant, with frozen scores.
 
 Part 1, financial checks. Each check reads the committed raw files
 (data/extract/sec/companyfacts_*.json, the 10-Q XBRL instance rows
-sec/xbrl10q_*.json, prices/*.csv, treasury/*.csv) directly, not the warehouse
+sec/xbrl10q_*.json, the 10-K extension rows sec/xbrl10k_*.json, prices/*.csv, treasury/*.csv) directly, not the warehouse
 tables, and compares them with what the warehouse holds.
 
   fact       Every stored value (staging.fundamentals) is found in the raw
@@ -13,6 +13,17 @@ tables, and compares them with what the warehouse holds.
              higher in the dictionary's priority order reports the same
              period. A derived value is recomputed from the raw inputs of the
              same period, and none of the concept's own tags may report it.
+  provision  The provision for credit losses of every company and fiscal
+             year, rebuilt from the raw rows by its rule written out again
+             here: the newest full-year 10-K row of the total tag, else the
+             sum of the newest rows of the parts (loans, lending commitments,
+             securities, other; first tag of each kind), not available when a
+             kind the company reports in another year is missing; one part
+             alone is stored as reported, two or more as derived. Value, tag,
+             derived flag and accession must match, missing must be missing in
+             both, and a part read from a 10-K's extension tags must come from
+             the latest 10-K of the submissions list, the file's URL naming
+             that 10-K's primary document and every row its accession.
   ratio      Every ratio row (mart.ratios), including the ones that are
              missing, is recomputed in Python from the values found in the
              raw facts (bench.python_ratios). Within 0.0001, or $1 for free
@@ -124,8 +135,8 @@ from . import assistant as asst
 from . import config
 from .bench import (PCT_TOL, TTM_USD, USD_TOL, python_ratios, python_ttm_growth,
                     python_ttm_ratios)
-from .concepts import (CONCEPTS, CONCEPTS_BY_KEY, CORE_CONCEPTS, TEMPORARY_EQUITY,
-                       TOTAL_EQUITY_WITH_NCI)
+from .concepts import (CONCEPTS, CONCEPTS_BY_KEY, CORE_CONCEPTS, PROVISION_PARTS,
+                       TEMPORARY_EQUITY, TOTAL_EQUITY_WITH_NCI, TOTAL_PROVISION)
 from .fetch import ANNUAL_FORMS, EARLIEST_QUARTER_END, QUARTERLY_FORMS, SEC_FACTS
 from .valuation import DEBT_SPREAD, HISTORY_YEARS, SPECS_BY_KEY, STATUTORY_TAX
 
@@ -143,7 +154,8 @@ MIN_YEAR_DAYS, MAX_YEAR_DAYS = 350, 380
 class RawFacts:
     """One company's raw annual-report facts, by tag and unit."""
 
-    def __init__(self, company_facts: dict, instances: list[dict] = ()) -> None:
+    def __init__(self, company_facts: dict, instances: list[dict] = (),
+                 extensions: list[dict] = ()) -> None:
         self.cik = int(company_facts.get("cik", 0))
         self.facts_url = SEC_FACTS.format(cik=self.cik)
         gaap = company_facts.get("facts", {}).get("us-gaap", {})
@@ -162,10 +174,30 @@ class RawFacts:
                 for tag, units in inst["facts"].items():
                     for unit, rows in units.items():
                         gaap.setdefault(tag, {"units": {}})["units"].setdefault(unit, []).extend(rows)
+        # Extension rows read from a 10-K's inline XBRL keep their prefixed
+        # tag, which no company facts tag shares.
+        self.extensions = list(extensions)
+        if extensions:
+            gaap = {t: {"units": {u: list(rows) for u, rows in b.get("units", {}).items()}}
+                    for t, b in gaap.items()}
+            for ext in extensions:
+                for tag, units in ext["facts"].items():
+                    for unit, rows in units.items():
+                        gaap.setdefault(tag, {"units": {}})["units"].setdefault(unit, []).extend(rows)
         self.gaap = gaap
         dei = company_facts.get("facts", {}).get("dei", {})
         self.cover_shares = dei.get("EntityCommonStockSharesOutstanding", {}) \
             .get("units", {}).get("shares", [])
+
+    def full_year_rows(self, tag: str, unit: str = "USD") -> list[dict]:
+        """Annual-report rows of a flow that cover 350 to 380 days."""
+        return [r for r in self.rows(tag, unit) if r.get("start") and MIN_YEAR_DAYS
+                <= (date.fromisoformat(r["end"]) - date.fromisoformat(r["start"])).days <= MAX_YEAR_DAYS]
+
+    def tagged(self, tags, unit: str = "USD", duration: bool = True) -> frozenset:
+        """The tags with at least one annual-report row (a full year for a flow)."""
+        return frozenset(t for t in tags
+                         if (self.full_year_rows(t, unit) if duration else self.rows(t, unit)))
 
     def source_url(self, accession: str) -> str:
         """The file a quarterly value of this filing must name."""
@@ -203,10 +235,22 @@ class RawFacts:
         return float(max(rows, key=lambda r: (r["filed"], r["accn"]))["val"])
 
 
+def finance_filers(extract_dir: Path = config.EXTRACT_DIR) -> set[str]:
+    """Companies whose submissions give a SIC code from 6000 to 6799 (finance,
+    insurance and real estate): the ones the two bank ratios are computed for."""
+    out = set()
+    for t in config.COMPANIES:
+        sic = json.loads((extract_dir / "sec" / f"submissions_{t}.json").read_text()).get("sic")
+        if sic and 6000 <= int(sic) <= 6799:
+            out.add(t)
+    return out
+
+
 def load_raw(extract_dir: Path = config.EXTRACT_DIR) -> dict[str, RawFacts]:
     sec = extract_dir / "sec"
     return {t: RawFacts(json.loads((sec / f"companyfacts_{t}.json").read_text()),
-                        [json.loads(p.read_text()) for p in sorted(sec.glob(f"xbrl10q_{t}_*.json"))])
+                        [json.loads(p.read_text()) for p in sorted(sec.glob(f"xbrl10q_{t}_*.json"))],
+                        [json.loads(p.read_text()) for p in sorted(sec.glob(f"xbrl10k_{t}_*.json"))])
             for t in config.COMPANIES}
 
 
@@ -272,7 +316,8 @@ def fact_problem(f: dict, raw: RawFacts) -> str | None:
         if own:
             return f"derived although {own[0]} reports this period"
         lookup = lambda tag: raw.latest(tag, f["period_end"], start, c.unit)   # noqa: E731
-        got = c.derivation.compute(lookup)
+        got = c.derivation.compute(lookup, raw.tagged(c.derivation.inputs, c.unit,
+                                                      c.kind == "duration"))
         if got is None:
             return "derivation inputs not all in the raw facts for this period"
         if abs(got[0] - f["value"]) > EXACT_TOL:
@@ -306,6 +351,81 @@ def fact_checks(facts: list[dict], raw: dict[str, RawFacts]) -> Family:
     return fam
 
 
+# ============================================================ provision checks
+def expected_provisions(raw: RawFacts) -> dict[int, tuple[float, str, bool, str] | None]:
+    """{fiscal year: (value, tag, derived, accession) or None} by the rule of
+    concepts._provision, written out again from the raw rows."""
+    newest: dict[tuple[str, int], dict] = {}
+    for tag in (TOTAL_PROVISION,) + tuple(t for _, tags in PROVISION_PARTS for t in tags):
+        for r in raw.full_year_rows(tag):
+            key = (tag, fy_label(r["end"]))
+            if key not in newest or (r["filed"], r["accn"]) > (newest[key]["filed"], newest[key]["accn"]):
+                newest[key] = r
+    reported = {t for t, _ in newest}
+    out: dict[int, tuple[float, str, bool, str] | None] = {}
+    for year in sorted({y for _, y in newest}):
+        total = newest.get((TOTAL_PROVISION, year))
+        if total is not None:
+            out[year] = (float(total["val"]), TOTAL_PROVISION, False, total["accn"])
+            continue
+        parts, complete = [], True
+        for _, tags in PROVISION_PARTS:
+            tag = next((t for t in tags if (t, year) in newest), None)
+            if tag is not None:
+                parts.append(tag)
+            elif reported & set(tags):
+                complete = False
+        if not complete or not parts:
+            out[year] = None
+            continue
+        rows = [newest[(t, year)] for t in parts]
+        last = max(rows, key=lambda r: (r["filed"], r["accn"]))["accn"]
+        if len(parts) == 1:
+            out[year] = (float(rows[0]["val"]), parts[0], False, last)
+        else:
+            out[year] = (sum(float(r["val"]) for r in rows), "derived: " + " + ".join(parts), True, last)
+    return out
+
+
+def provision_checks(facts: list[dict], raw: dict[str, RawFacts],
+                     extract_dir: Path = config.EXTRACT_DIR) -> Family:
+    fam = Family("provision", "ticker")
+    stored = {(f["ticker"], f["fiscal_year"]): f for f in facts
+              if f["concept"] == "provision_for_credit_losses"}
+    for ticker, r in raw.items():
+        expected = expected_provisions(r)
+        years = sorted(set(expected) | {y for t, y in stored if t == ticker})
+        for year in years:
+            e, f = expected.get(year), stored.get((ticker, year))
+            if e is None or f is None:
+                problem = None if e is None and f is None else (
+                    f"stored {f['value']:,.0f} but the rule gives none" if e is None
+                    else f"rule gives {e[0]:,.0f} ({e[1]}) but nothing is stored")
+            elif abs(e[0] - f["value"]) > EXACT_TOL:
+                problem = f"rule gives {e[0]:,.0f}, stored {f['value']:,.0f}"
+            elif (e[1], e[2], e[3]) != (f["tag"], bool(f["derived"]), f["accession"]):
+                problem = f"rule gives {e[1]} ({e[3]}), stored {f['tag']} ({f['accession']})"
+            else:
+                problem = None
+            fam.add(problem is None, ticker=ticker, fiscal_year=year, problem=problem,
+                    value=f["value"] if f else None)
+        for ext in r.extensions:
+            subs = json.loads((extract_dir / "sec" / f"submissions_{ticker}.json").read_text())
+            tenks = [x for x in subs["filings"] if x["form"] == "10-K"]
+            latest = max(tenks, key=lambda x: x["filingDate"]) if tenks else None
+            url = (f"https://www.sec.gov/Archives/edgar/data/{r.cik}/"
+                   f"{latest['accessionNumber'].replace('-', '')}/{latest['primaryDocument']}"
+                   if latest else None)
+            rows = [row for units in ext["facts"].values() for rs in units.values() for row in rs]
+            ok = (latest is not None and ext["accession"] == latest["accessionNumber"]
+                  and ext["source_url"] == url and ext["filed"] == latest["filingDate"]
+                  and all(row["accn"] == ext["accession"] for row in rows))
+            fam.add(ok, ticker=ticker, fiscal_year=None, value=None,
+                    problem=None if ok else f"extension file {ext['accession']} is not the latest "
+                                            f"10-K's document or its rows name another filing")
+    return fam
+
+
 # ============================================================ ratio checks
 def traced_values(facts: list[dict], raw: dict[str, RawFacts]) -> dict[str, dict[int, dict[str, float]]]:
     """{ticker: {fiscal_year: {concept: value}}} with each value taken from the
@@ -316,7 +436,8 @@ def traced_values(facts: list[dict], raw: dict[str, RawFacts]) -> dict[str, dict
         start = f["period_start"] if c.kind == "duration" else None
         r = raw[f["ticker"]]
         if f["derived"]:
-            got = c.derivation.compute(lambda tag: r.latest(tag, f["period_end"], start, c.unit))
+            got = c.derivation.compute(lambda tag: r.latest(tag, f["period_end"], start, c.unit),
+                                       r.tagged(c.derivation.inputs, c.unit, c.kind == "duration"))
             value = got[0] if got else None
         else:
             value = r.latest(f["tag"], f["period_end"], start, c.unit, f["accession"])
@@ -325,9 +446,11 @@ def traced_values(facts: list[dict], raw: dict[str, RawFacts]) -> dict[str, dict
     return out
 
 
-def ratio_checks(con, values: dict[str, dict[int, dict[str, float]]]) -> Family:
+def ratio_checks(con, values: dict[str, dict[int, dict[str, float]]],
+                 finance: set[str] | None = None) -> Family:
     fam = Family("ratio", "ratio")
-    expected = {t: python_ratios(v) for t, v in values.items()}
+    finance = finance_filers() if finance is None else finance
+    expected = {t: python_ratios(v, t in finance) for t, v in values.items()}
     for ticker, year, name, sql in con.execute(
             "SELECT ticker, fiscal_year, ratio, value FROM mart.ratios ORDER BY ALL").fetchall():
         py = expected.get(ticker, {}).get((year, name))
@@ -1116,7 +1239,8 @@ def run_checks(con, extract_dir: Path = config.EXTRACT_DIR) -> dict[str, Family]
     valuation = valuation_checks(con, values, raw, extract_dir, facts)
     ttm_valuation_checks(con, valuation, q_values, extract_dir, raw)
     return {"fact": fact_checks(facts, raw),
-            "ratio": ratio_checks(con, values),
+            "provision": provision_checks(facts, raw, extract_dir),
+            "ratio": ratio_checks(con, values, finance_filers(extract_dir)),
             "identity": identity_checks(facts, raw),
             "valuation": valuation,
             "revision": revision_checks(con, raw, extract_dir),
@@ -1142,6 +1266,7 @@ FIGURE_PHRASES = {
     "total_assets": "total assets", "current_liabilities": "current liabilities",
     "total_liabilities": "total liabilities", "long_term_debt": "long-term debt",
     "short_term_debt": "short-term debt", "equity": "shareholders' equity",
+    "loans": "loans",
 }
 RATIO_PHRASES = {
     "gross_margin": "gross margin", "operating_margin": "operating margin",
@@ -1150,6 +1275,8 @@ RATIO_PHRASES = {
     "eps_growth": "EPS growth", "free_cash_flow": "free cash flow",
     "fcf_margin": "free cash flow margin", "debt_to_equity": "debt to equity ratio",
     "current_ratio": "current ratio", "interest_cover": "interest cover",
+    "provision_to_average_loans": "provision to average loans",
+    "nii_to_average_assets": "net interest income to average assets",
 }
 RATIO_KIND = {"free_cash_flow": "usd", "debt_to_equity": "x", "current_ratio": "x",
               "interest_cover": "x"}
@@ -1179,8 +1306,8 @@ REFUSE_TEMPLATES = [
     "What revenue does {co} expect for fiscal {y1}?",
     "How much will {co} pay in dividends in {y1}?",
 ]
-PER_CONCEPT = 8       # 27 lines (25 core, 2 bank) -> 216 statement-line questions
-PER_RATIO = 8         # 13 ratios   -> 104 ratio questions
+PER_CONCEPT = 8       # 28 lines (25 core, 3 bank) -> 224 statement-line questions
+PER_RATIO = 8         # 15 ratios   -> 120 ratio questions
 MISSING_QUESTIONS = 39
 EARLY_YEAR_QUESTIONS = 20
 OTHER_QUESTIONS = 19
@@ -1213,7 +1340,7 @@ def possessive(ref: str) -> str:
 
 
 PLURAL = {"current_assets", "total_assets", "current_liabilities", "total_liabilities",
-          "dividends_paid", "buybacks", "cash"}
+          "dividends_paid", "buybacks", "cash", "loans"}
 
 
 def figure_text(value: float, kind: str) -> str:
@@ -1296,7 +1423,8 @@ def generate_questions(con, extract_dir: Path = config.EXTRACT_DIR, seed: int = 
     # 2. ratios
     ratio_rows = con.execute("SELECT ticker, fiscal_year, ratio, formula FROM mart.ratios "
                              "WHERE value IS NOT NULL ORDER BY ALL").fetchall()
-    expected = {t: python_ratios(v) for t, v in values.items()}
+    finance = finance_filers(extract_dir)
+    expected = {t: python_ratios(v, t in finance) for t, v in values.items()}
     for r_key, phrase in RATIO_PHRASES.items():
         kind = RATIO_KIND.get(r_key, "pct")
         cands = [(t, y, formula) for t, y, k, formula in ratio_rows if k == r_key

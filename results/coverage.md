@@ -18,23 +18,23 @@ Overall: 83.3% (80.4% without derived values).
 | APP | AppLovin Corp | I | 2025 | 21/25 | sga | gross_profit, capex, dividends_paid, short_term_debt | - |
 | AVGO | Broadcom Inc. | D | 2026 | 24/25 | - | depreciation | - |
 | AXP | AMERICAN EXPRESS CO | H | 2025 | 17/25 | - | cost_of_revenue, gross_profit, rnd, sga, operating_income, interest_expense, current_assets, current_liabilities | net_interest_income, provision_for_credit_losses |
-| BAC | BANK OF AMERICA CORP /DE/ | H | 2025 | 16/25 | short_term_debt | cost_of_revenue, gross_profit, rnd, sga, operating_income, interest_expense, capex, current_assets, current_liabilities | net_interest_income, provision_for_credit_losses |
+| BAC | BANK OF AMERICA CORP /DE/ | H | 2025 | 16/25 | short_term_debt | cost_of_revenue, gross_profit, rnd, sga, operating_income, interest_expense, capex, current_assets, current_liabilities | loans, net_interest_income, provision_for_credit_losses |
 | BKNG | Booking Holdings Inc. | E | 2025 | 20/25 | - | cost_of_revenue, gross_profit, rnd, sga, net_income | - |
 | BLK | BlackRock, Inc. | H | 2025 | 16/25 | - | cost_of_revenue, gross_profit, rnd, sga, dividends_paid, buybacks, current_assets, current_liabilities, short_term_debt | - |
-| BNY | Bank of New York Mellon Corp | H | 2025 | 17/25 | - | cost_of_revenue, gross_profit, rnd, sga, operating_income, interest_expense, current_assets, current_liabilities | net_interest_income, provision_for_credit_losses |
+| BNY | Bank of New York Mellon Corp | H | 2025 | 17/25 | - | cost_of_revenue, gross_profit, rnd, sga, operating_income, interest_expense, current_assets, current_liabilities | loans, net_interest_income, provision_for_credit_losses |
 | BRK-B | BERKSHIRE HATHAWAY INC | H | 2025 | 12/25 | - | cost_of_revenue, gross_profit, rnd, sga, operating_income, eps_diluted, shares_diluted, dividends_paid, buybacks, current_assets, current_liabilities, long_term_debt, short_term_debt | provision_for_credit_losses |
 | BX | Blackstone Inc. | H | 2025 | 15/25 | - | cost_of_revenue, gross_profit, rnd, sga, operating_income, depreciation, buybacks, current_assets, current_liabilities, short_term_debt | - |
-| C | CITIGROUP INC | H | 2025 | 17/25 | - | cost_of_revenue, gross_profit, rnd, sga, operating_income, interest_expense, current_assets, current_liabilities | net_interest_income, provision_for_credit_losses |
-| CAT | CATERPILLAR INC | D | 2025 | 23/25 | - | gross_profit, interest_expense | provision_for_credit_losses |
+| C | CITIGROUP INC | H | 2025 | 17/25 | - | cost_of_revenue, gross_profit, rnd, sga, operating_income, interest_expense, current_assets, current_liabilities | loans, net_interest_income, provision_for_credit_losses |
+| CAT | CATERPILLAR INC | D | 2025 | 23/25 | - | gross_profit, interest_expense | loans, provision_for_credit_losses |
 | CDNS | CADENCE DESIGN SYSTEMS INC | I | 2025 | 19/25 | sga, total_liabilities | cost_of_revenue, gross_profit, rnd, dividends_paid, long_term_debt, short_term_debt | - |
 | CEG | Constellation Energy Corp | E | 2025 | 21/25 | short_term_debt | cost_of_revenue, gross_profit, rnd, sga | - |
 | CMCSA | COMCAST CORP | E | 2025 | 21/25 | total_liabilities | cost_of_revenue, gross_profit, rnd, sga | - |
 | CME | CME GROUP INC. | H | 2025 | 19/25 | - | cost_of_revenue, gross_profit, rnd, sga, buybacks, long_term_debt | - |
-| COF | CAPITAL ONE FINANCIAL CORP | H | 2025 | 17/25 | - | cost_of_revenue, gross_profit, rnd, sga, operating_income, interest_expense, current_assets, current_liabilities | net_interest_income, provision_for_credit_losses |
+| COF | CAPITAL ONE FINANCIAL CORP | H | 2025 | 17/25 | - | cost_of_revenue, gross_profit, rnd, sga, operating_income, interest_expense, current_assets, current_liabilities | loans, net_interest_income, provision_for_credit_losses |
 | COST | COSTCO WHOLESALE CORP /NEW | G | 2026 | 23/25 | - | gross_profit, rnd | - |
 | CRM | Salesforce, Inc. | I | 2026 | 25/25 | sga | - | - |
-| CRWD | CrowdStrike Holdings, Inc. | I | 2026 | 21/25 | sga | depreciation, dividends_paid, buybacks, short_term_debt | - |
-| CSCO | CISCO SYSTEMS, INC. | D | 2026 | 25/25 | sga | - | provision_for_credit_losses |
+| CRWD | CrowdStrike Holdings, Inc. | I | 2026 | 21/25 | sga | depreciation, dividends_paid, buybacks, short_term_debt | loans |
+| CSCO | CISCO SYSTEMS, INC. | D | 2026 | 25/25 | sga | - | loans, provision_for_credit_losses |
 | CSX | CSX CORP | E | 2025 | 21/25 | - | cost_of_revenue, gross_profit, rnd, sga | - |
 | CVNA | CARVANA CO. | G | 2025 | 20/25 | - | rnd, pretax_income, depreciation, dividends_paid, buybacks | - |
 | CVS | CVS HEALTH Corp | G | 2025 | 22/25 | short_term_debt | gross_profit, rnd, sga | - |
@@ -44,7 +44,7 @@ Overall: 83.3% (80.4% without derived values).
 | EQIX | EQUINIX INC | H | 2025 | 21/25 | sga | gross_profit, rnd, buybacks, long_term_debt | - |
 | GE | GENERAL ELECTRIC CO | D | 2025 | 21/25 | - | cost_of_revenue, gross_profit, operating_income, interest_expense | - |
 | GOOGL | Alphabet Inc. | I | 2025 | 23/25 | sga, short_term_debt | gross_profit, depreciation | - |
-| GS | GOLDMAN SACHS GROUP INC | H | 2025 | 16/25 | - | cost_of_revenue, gross_profit, rnd, sga, operating_income, current_assets, current_liabilities, long_term_debt, short_term_debt | net_interest_income, provision_for_credit_losses |
+| GS | GOLDMAN SACHS GROUP INC | H | 2025 | 16/25 | - | cost_of_revenue, gross_profit, rnd, sga, operating_income, current_assets, current_liabilities, long_term_debt, short_term_debt | loans, net_interest_income, provision_for_credit_losses |
 | HCA | HCA Healthcare, Inc. | I | 2025 | 20/25 | total_liabilities | cost_of_revenue, gross_profit, rnd, sga, operating_income | - |
 | HD | HOME DEPOT, INC. | G | 2026 | 24/25 | short_term_debt | rnd | - |
 | IBKR | Interactive Brokers Group, Inc. | H | 2025 | 15/25 | - | cost_of_revenue, gross_profit, rnd, operating_income, interest_expense, capex, buybacks, current_assets, current_liabilities, long_term_debt | net_interest_income |
@@ -52,7 +52,7 @@ Overall: 83.3% (80.4% without derived values).
 | ICE | Intercontinental Exchange, Inc. | H | 2025 | 22/25 | short_term_debt | cost_of_revenue, gross_profit, rnd | - |
 | INTC | INTEL CORP | D | 2025 | 23/25 | total_liabilities | depreciation, buybacks | - |
 | JNJ | JOHNSON & JOHNSON | D | 2025 | 24/25 | - | operating_income | - |
-| JPM | JPMORGAN CHASE & CO | H | 2025 | 15/25 | - | cost_of_revenue, gross_profit, rnd, sga, operating_income, interest_expense, capex, current_assets, current_liabilities, long_term_debt | net_interest_income, provision_for_credit_losses |
+| JPM | JPMORGAN CHASE & CO | H | 2025 | 15/25 | - | cost_of_revenue, gross_profit, rnd, sga, operating_income, interest_expense, capex, current_assets, current_liabilities, long_term_debt | loans, net_interest_income, provision_for_credit_losses |
 | KO | COCA COLA CO | D | 2025 | 24/25 | short_term_debt, total_liabilities | rnd | - |
 | LLY | ELI LILLY & Co | D | 2025 | 22/25 | total_liabilities | gross_profit, operating_income, capex | - |
 | LOW | LOWES COMPANIES INC | G | 2026 | 23/25 | - | rnd, interest_expense | - |
@@ -63,7 +63,7 @@ Overall: 83.3% (80.4% without derived values).
 | META | Meta Platforms, Inc. | I | 2025 | 23/25 | sga | gross_profit, short_term_debt | - |
 | MRK | Merck & Co., Inc. | D | 2025 | 22/25 | total_liabilities | gross_profit, operating_income, depreciation | - |
 | MRSH | MARSH & MCLENNAN COMPANIES, INC. | H | 2025 | 21/25 | total_liabilities | cost_of_revenue, gross_profit, rnd, sga | - |
-| MS | MORGAN STANLEY | H | 2025 | 14/25 | - | cost_of_revenue, gross_profit, rnd, sga, operating_income, interest_expense, capex, buybacks, current_assets, current_liabilities, short_term_debt | net_interest_income, provision_for_credit_losses |
+| MS | MORGAN STANLEY | H | 2025 | 14/25 | - | cost_of_revenue, gross_profit, rnd, sga, operating_income, interest_expense, capex, buybacks, current_assets, current_liabilities, short_term_debt | loans, net_interest_income, provision_for_credit_losses |
 | MSFT | MICROSOFT CORP | I | 2026 | 24/25 | sga | depreciation | - |
 | MU | MICRON TECHNOLOGY INC | D | 2026 | 25/25 | - | - | - |
 | NEE | NEXTERA ENERGY INC | E | 2025 | 18/25 | short_term_debt | cost_of_revenue, gross_profit, rnd, sga, interest_expense, capex, buybacks | - |
@@ -72,7 +72,7 @@ Overall: 83.3% (80.4% without derived values).
 | NFLX | NETFLIX INC | I | 2025 | 23/25 | sga | gross_profit, dividends_paid | - |
 | NVDA | NVIDIA CORP | D | 2026 | 25/25 | - | - | - |
 | ORCL | ORACLE CORP | I | 2026 | 21/25 | sga, total_liabilities | cost_of_revenue, gross_profit, depreciation, long_term_debt | - |
-| PANW | Palo Alto Networks Inc | D | 2026 | 22/25 | sga | dividends_paid, long_term_debt, short_term_debt | - |
+| PANW | Palo Alto Networks Inc | D | 2026 | 22/25 | sga | dividends_paid, long_term_debt, short_term_debt | loans |
 | PG | PROCTER & GAMBLE Co | D | 2026 | 24/25 | - | gross_profit | - |
 | PGR | PROGRESSIVE CORP/OH/ | H | 2025 | 15/25 | - | cost_of_revenue, gross_profit, rnd, sga, operating_income, depreciation, buybacks, current_assets, current_liabilities, long_term_debt | - |
 | PLD | Prologis, Inc. | H | 2025 | 16/25 | - | cost_of_revenue, gross_profit, rnd, sga, capex, buybacks, current_assets, current_liabilities, short_term_debt | - |
@@ -83,7 +83,7 @@ Overall: 83.3% (80.4% without derived values).
 | RTX | RTX Corp | D | 2025 | 22/25 | short_term_debt | cost_of_revenue, gross_profit, interest_expense | - |
 | SBUX | STARBUCKS CORP | G | 2026 | 21/25 | - | cost_of_revenue, gross_profit, rnd, sga | - |
 | SCCO | SOUTHERN COPPER CORP/ | B | 2025 | 20/25 | total_liabilities | gross_profit, rnd, interest_expense, buybacks, short_term_debt | - |
-| SCHW | SCHWAB CHARLES CORP | H | 2025 | 16/25 | short_term_debt | cost_of_revenue, gross_profit, rnd, sga, operating_income, interest_expense, depreciation, current_assets, current_liabilities | net_interest_income |
+| SCHW | SCHWAB CHARLES CORP | H | 2025 | 16/25 | short_term_debt | cost_of_revenue, gross_profit, rnd, sga, operating_income, interest_expense, depreciation, current_assets, current_liabilities | loans, net_interest_income, provision_for_credit_losses |
 | SNOW | Snowflake Inc. | I | 2026 | 22/25 | sga | dividends_paid, long_term_debt, short_term_debt | - |
 | SNPS | SYNOPSYS INC | I | 2026 | 24/25 | sga | dividends_paid | provision_for_credit_losses |
 | SO | SOUTHERN CO | E | 2025 | 20/25 | short_term_debt | cost_of_revenue, gross_profit, rnd, sga, buybacks | - |
@@ -92,7 +92,7 @@ Overall: 83.3% (80.4% without derived values).
 | T | AT&T INC. | E | 2025 | 22/25 | total_liabilities | cost_of_revenue, gross_profit, rnd | - |
 | TJX | TJX COMPANIES INC /DE/ | G | 2026 | 22/25 | total_liabilities | gross_profit, rnd, operating_income | - |
 | TMO | THERMO FISHER SCIENTIFIC INC. | D | 2025 | 22/25 | total_liabilities | cost_of_revenue, gross_profit, depreciation | - |
-| TMUS | T-Mobile US, Inc. | E | 2025 | 21/25 | total_liabilities | cost_of_revenue, gross_profit, rnd, interest_expense | provision_for_credit_losses |
+| TMUS | T-Mobile US, Inc. | E | 2025 | 21/25 | total_liabilities | cost_of_revenue, gross_profit, rnd, interest_expense | loans, provision_for_credit_losses |
 | TSLA | Tesla, Inc. | D | 2025 | 22/25 | - | depreciation, dividends_paid, buybacks | - |
 | TXN | TEXAS INSTRUMENTS INC | D | 2025 | 24/25 | short_term_debt | depreciation | - |
 | UBER | Uber Technologies, Inc | I | 2025 | 23/25 | sga, short_term_debt | gross_profit, dividends_paid | - |
@@ -100,7 +100,7 @@ Overall: 83.3% (80.4% without derived values).
 | UNP | UNION PACIFIC CORP | E | 2025 | 20/25 | short_term_debt | cost_of_revenue, gross_profit, rnd, sga, depreciation | - |
 | UPS | UNITED PARCEL SERVICE INC | E | 2025 | 21/25 | total_liabilities | cost_of_revenue, gross_profit, rnd, sga | - |
 | V | VISA INC. | I | 2026 | 19/25 | - | cost_of_revenue, gross_profit, rnd, sga, eps_diluted, shares_diluted | - |
-| VZ | VERIZON COMMUNICATIONS INC | E | 2025 | 20/25 | total_liabilities | cost_of_revenue, gross_profit, rnd, capex, buybacks | - |
+| VZ | VERIZON COMMUNICATIONS INC | E | 2025 | 20/25 | total_liabilities | cost_of_revenue, gross_profit, rnd, capex, buybacks | loans |
 | WELL | WELLTOWER INC. | H | 2025 | 15/25 | - | gross_profit, rnd, operating_income, interest_expense, pretax_income, capex, buybacks, current_assets, current_liabilities, short_term_debt | provision_for_credit_losses |
 | WFC | WELLS FARGO & COMPANY/MN | H | 2025 | 16/25 | - | cost_of_revenue, gross_profit, rnd, sga, operating_income, interest_expense, capex, current_assets, current_liabilities | net_interest_income, provision_for_credit_losses |
 | WM | WASTE MANAGEMENT INC | E | 2025 | 21/25 | - | gross_profit, rnd, interest_expense, buybacks | - |

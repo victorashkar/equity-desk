@@ -230,6 +230,21 @@ step adds trading, broker connections or investment advice.
   eight quarters in tests/test_ttm_growth.py and Duke's fallback in
   tests/test_xbrl_instance.py; the evaluation suite traces all 33,487
   quarter checks and 20,673 growth values to the raw files.
+- After 1.0.0 (README "Next steps" item 1): one rule for the provision for
+  credit losses. The tagged total `ProvisionForLoanLeaseAndOtherLosses`
+  comes first; otherwise one tag each for loans, unfunded lending
+  commitments, held-to-maturity securities and other assets are added up and
+  marked as derived, and a year missing a part the company tags in other
+  years is not available. Citigroup's other-assets part exists only as an
+  extension tag, so its latest 10-K's inline XBRL is read
+  (`xbrl10k_C_0000831001-26-000011.json`); its FY2025 total is 10,178, as
+  printed. tests/test_provision_rule.py checks the twelve finance filers'
+  FY2025 figures against their 10-K pages, the evaluation suite rebuilds all
+  161 provisions from the raw rows, and a loans line and two finance-only
+  ratios (provision to average loans; net interest income to average
+  assets, since no filer tags average interest-earning assets) join the
+  ratios mart with two range tests (127 in all). With 17 ratios, 22 of the
+  24 finance filers get peers instead of 18.
 
 ## Planned, in order
 

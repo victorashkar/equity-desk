@@ -75,6 +75,10 @@ RATIO_MEANING = {
     "current_ratio": "assets that turn into cash within a year compared with obligations due "
                      "within a year",
     "interest_cover": "how many times operating profit covers the year's interest cost",
+    "provision_to_average_loans": "the share of a lender's loans it set aside in the year for "
+                                  "losses it expects, negative when it released reserves",
+    "nii_to_average_assets": "interest earned minus interest paid, as a share of everything a "
+                             "lender owns",
 }
 
 
@@ -231,6 +235,10 @@ RATIO_FORMULAS = {
     "debt_to_equity": "(LongTermDebt + ShortTermDebt) / StockholdersEquity",
     "current_ratio": "AssetsCurrent / LiabilitiesCurrent",
     "interest_cover": "OperatingIncomeLoss / InterestExpense",
+    "provision_to_average_loans": "Provision for credit losses / average(Loans this year, last "
+                                  "year); finance filers only",
+    "nii_to_average_assets": "InterestIncomeExpenseNet / average(Assets this year, last year); "
+                             "finance filers only",
 }
 
 

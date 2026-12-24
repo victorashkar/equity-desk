@@ -60,12 +60,14 @@ def test_derivation_checks():
 
 def test_peer_counts():
     p = BENCH["peers"]
-    # 94 of 100 get five peers; the other six are "five banks and brokers and one REIT"
-    # (Goldman Sachs reports 8 ratios, enough, since its net revenue is read)
-    assert p["companies"] - p["companies_with_k_peers"] == 5 + 1
-    assert sorted(p["companies_with_no_peers"]) == ["BAC", "IBKR", "JPM", "MS", "WELL", "WFC"]
-    assert "five banks and brokers and one REIT" in LIMITS
-    assert f"report {p['ratios_reported']['min']} to {p['min_shared'] - 1} of the {p['ratios']} ratios" in LIMITS
+    # 98 of 100 get five peers; the other two are a broker and a REIT. Before the
+    # two bank ratios six had none (five banks and brokers and one REIT).
+    assert p["companies"] - p["companies_with_k_peers"] == 2
+    assert sorted(p["companies_with_no_peers"]) == ["IBKR", "WELL"]
+    assert p["finance_without_bank_ratios"]["with_no_peers"] == ["BAC", "IBKR", "JPM", "MS", "WELL", "WFC"]
+    assert "Interactive Brokers and Welltower" in LIMITS
+    assert p["ratios_reported"]["min"] == p["min_shared"] - 1 == 7
+    assert f"report {p['ratios_reported']['min']} of the {p['ratios']} ratios" in LIMITS
 
 
 def test_watchlist_series():
@@ -118,7 +120,7 @@ def test_financial_companies_report_fewer_ratios(wh):
         n = sum(r[k] is not None for k in keys)
         counts["fin" if 60 <= int(r["sic"]) // 100 <= 67 else "other"].append(n)
     fin, other = statistics.median(counts["fin"]), statistics.median(counts["other"])
-    m = re.search(r"\(a median of (\d+) of the 15 ratios for the (\d+) finance, insurance and real-estate "
+    m = re.search(r"\(a median of (\d+) of the 17 ratios for the (\d+) finance, insurance and real-estate "
                   r"companies against (\d+) for the other (\d+)\)", LIMITS)
     assert m, "Limitations should state the median ratio counts"
     assert (int(m[1]), int(m[2]), int(m[3]), int(m[4])) == (fin, len(counts["fin"]), other, len(counts["other"]))

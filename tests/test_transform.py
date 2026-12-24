@@ -85,7 +85,8 @@ def test_dbt_build_passes_and_matches_the_python_build(tmp_path):
     con = duckdb.connect(str(db), read_only=True)
     rec = reconcile(con, config.EXTRACT_DIR)
     con.close()
-    assert rec["match_rate"] == 1.0 and rec["checked"] == 12_987
+    # 15 ratios for each of 999 company-years
+    assert rec["match_rate"] == 1.0 and rec["checked"] == 14_985
 
 
 @needs_dbt

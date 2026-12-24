@@ -64,7 +64,8 @@ models:
               arguments:
                 values: [gross_margin, operating_margin, net_margin, roe, roic, revenue_growth,
                          revenue_cagr_3y, eps_growth, free_cash_flow, fcf_margin, debt_to_equity,
-                         current_ratio, interest_cover]
+                         current_ratio, interest_cover, provision_to_average_loans,
+                         nii_to_average_assets]
       - name: formula
         data_tests: [not_null]
       - name: value
@@ -86,6 +87,19 @@ models:
               name: fcf_margin_between_minus_5_and_5
               arguments: {min_value: -5, max_value: 5}
               config: {where: "ratio = 'fcf_margin'"}
+          # A bank sets aside a few percent of its loans in a bad year (Capital
+          # One 5.3% in 2025) and releases reserves in a good one (Goldman
+          # Sachs -0.5%); beyond -5% or 25% the loans or provision are wrong.
+          - accepted_range:
+              name: provision_to_average_loans_between_minus_5pct_and_25pct
+              arguments: {min_value: -0.05, max_value: 0.25}
+              config: {where: "ratio = 'provision_to_average_loans'"}
+          # Net interest income is a few percent of a bank's assets (an asset
+          # manager or broker earns less); above 15% or below -5% an input is wrong.
+          - accepted_range:
+              name: nii_to_average_assets_between_minus_5pct_and_15pct
+              arguments: {min_value: -0.05, max_value: 0.15}
+              config: {where: "ratio = 'nii_to_average_assets'"}
           - accepted_range:
               name: net_margin_above_1_for_review
               arguments: {max_value: 1}

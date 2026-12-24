@@ -96,7 +96,8 @@ def test_stored_figures_match_the_hand_checked_values(wh, ticker):
 def test_morgan_stanley_provision_is_derived_from_its_two_tagged_parts(wh):
     # Morgan Stanley prints "Provision for credit losses 349" (10-K page 80) but
     # tags no total: credit loss expense on loans 230 + on lending commitments
-    # 119 = 349, the printed figure. The source says it is derived.
+    # 119 = 349, the printed figure. The source says it is derived. Every
+    # other filer's provision is checked in tests/test_provision_rule.py.
     value, tag, accession, derived = stored(wh, "MS", "provision_for_credit_losses")
     assert value == (230 + 119) * M == 349 * M
     assert derived and tag == ("derived: FinancingReceivableExcludingAccruedInterestCreditLossExpenseReversal"
@@ -166,7 +167,7 @@ def test_the_full_sec_response_in_the_cache_agrees_with_the_extract():
 # ------------------------------------------------------------ the dictionary and the view
 def test_bank_lines_are_not_core_and_revenue_tags_keep_their_order():
     assert [c.key for c in CONCEPTS_BY_KEY.values() if not c.core] == [
-        "net_interest_income", "provision_for_credit_losses"]
+        "net_interest_income", "provision_for_credit_losses", "loans"]
     assert len(CORE_CONCEPTS) == 25
     # Revenues first (JPMorgan tags it with the same value as its net revenue);
     # net of interest expense before the customer-contract tags, which at

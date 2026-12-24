@@ -123,6 +123,10 @@ RATIO_WORDS = {
     "debt_to_equity": ["debt to equity", "debt-to-equity", "leverage ratio"],
     "current_ratio": ["current ratio"],
     "interest_cover": ["interest cover", "interest coverage"],
+    "provision_to_average_loans": ["provision to average loans", "provision to loans",
+                                   "credit cost ratio", "credit costs to loans"],
+    "nii_to_average_assets": ["net interest income to average assets",
+                              "net interest income to assets", "nii to assets"],
 }
 CONCEPT_WORDS = {
     "revenue": ["revenue", "revenues", "net revenue", "net revenues", "net sales", "sales",
@@ -155,6 +159,7 @@ CONCEPT_WORDS = {
     "total_liabilities": ["total liabilities", "liabilities"],
     "long_term_debt": ["long-term debt", "long term debt"],
     "short_term_debt": ["short-term debt", "short term debt"],
+    "loans": ["loans and financing receivables", "total loans", "loans", "loan book"],
     "equity": ["shareholders' equity", "stockholders' equity", "shareholders equity",
                "stockholders equity", "book value", "equity"],
 }
@@ -179,6 +184,8 @@ RATIO_INPUTS = {
     "debt_to_equity": ["long_term_debt", "short_term_debt", "equity"],
     "current_ratio": ["current_assets", "current_liabilities"],
     "interest_cover": ["operating_income", "interest_expense"],
+    "provision_to_average_loans": ["provision_for_credit_losses", "loans"],
+    "nii_to_average_assets": ["net_interest_income", "total_assets"],
 }
 # "why" and "how" ask for an explanation, which lives in the filing text;
 # "how much" and "how many" ask for a figure.

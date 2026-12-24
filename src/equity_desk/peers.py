@@ -1,8 +1,11 @@
 """Peer similarity on standardised ratio vectors, and the company knowledge graph.
 
-Each company is described by 15 ratios from its latest fiscal year (the same
+Each company is described by 17 ratios from its latest fiscal year (the same
 year the screener shows): four margins, two returns, two growth rates, four
-balance sheet ratios and three business-model ratios. Dollar amounts are left
+balance sheet ratios, three business-model ratios and two bank ratios
+(provision to average loans and net interest income to average assets, which
+only finance, insurance and real-estate filers have; for them they replace
+the gross margin and current ratio a bank's statements do not have). Dollar amounts are left
 out on purpose, so a small and a large company with the same economics look
 alike.
 
@@ -84,9 +87,14 @@ FEATURES: list[Feature] = [
     Feature("asset_turnover", "Asset turnover", "Business model", "Revenue / Total assets"),
     Feature("capex_intensity", "Capex intensity", "Business model", "Capex / Revenue"),
     Feature("rnd_intensity", "R&D intensity", "Business model", "Research and development / Revenue"),
+    Feature("provision_to_average_loans", "Provision to average loans", "Bank",
+            "Provision for credit losses / average loans"),
+    Feature("nii_to_average_assets", "Net interest income to assets", "Bank",
+            "Net interest income / average total assets"),
 ]
 BY_KEY = {f.key: f for f in FEATURES}
-_MART_RATIOS = [f.key for f in FEATURES[:10]] + ["interest_cover"]
+_MART_RATIOS = [f.key for f in FEATURES[:10]] + ["interest_cover", "provision_to_average_loans",
+                                                  "nii_to_average_assets"]
 
 # Latest fiscal year per company, as in the screener. The three business-model
 # ratios and liabilities to assets come from the fundamentals of that year.
@@ -118,7 +126,7 @@ def _div(a, b):
 
 
 def company_rows(con) -> list[dict]:
-    """One dict per company: identity, latest fiscal year and the 15 ratios (None = missing)."""
+    """One dict per company: identity, latest fiscal year and the 17 ratios (None = missing)."""
     cur = con.execute(_SQL)
     cols = [d[0] for d in cur.description]
     out = []
@@ -403,6 +411,35 @@ def agreement(model: PeerModel) -> dict:
     return {"hits": hits, "slots": slots, "expected": expected, "ceiling": ceiling}
 
 
+BANK_FEATURES = ("provision_to_average_loans", "nii_to_average_assets")
+
+
+def is_finance(sic: str | None) -> bool:
+    """SIC 6000 to 6799: finance, insurance and real estate."""
+    return bool(sic) and 6000 <= int(sic) <= 6799
+
+
+def finance_coverage(rows: list[dict], k: int = PEERS_PER_COMPANY,
+                     features: list[Feature] = FEATURES) -> dict:
+    """How the finance, insurance and real-estate filers fare in the peer
+    model fitted on `features`: ratios each reports (median against the other
+    companies), how many get k peers and how many none, and how many of their
+    peer slots go to another finance filer."""
+    model = fit(rows, k, MIN_SHARED, features)
+    fin = sorted(t for t, r in model.rows.items() if is_finance(r["sic"]))
+    other = [t for t in model.rows if t not in set(fin)]
+    reported = {t: len(model.z[t]) for t in model.rows}
+    slots = sum(len(model.peers[t]) for t in fin)
+    same = sum(is_finance(model.rows[p.ticker]["sic"]) for t in fin for p in model.peers[t])
+    return {"ratios": len(model.scales), "companies": len(fin),
+            "median_ratios_reported": statistics.median(reported[t] for t in fin),
+            "median_ratios_reported_other": statistics.median(reported[t] for t in other),
+            "with_k_peers": sum(len(model.peers[t]) == k for t in fin),
+            "with_no_peers": [t for t in fin if not model.peers[t]],
+            "peer_slots": slots, "finance_peers": same,
+            "finance_peer_share": round(same / slots, 4) if slots else None}
+
+
 def measure(con, k: int = PEERS_PER_COMPANY, permutations: int = 1000, seed: int = 11) -> dict:
     """Share of the top-k peers that share the target's 2-digit SIC code, against
     two baselines:
@@ -491,6 +528,11 @@ def measure(con, k: int = PEERS_PER_COMPANY, permutations: int = 1000, seed: int
         "median_top1_similarity": round(statistics.median(
             ps[0].similarity.score for ps in model.peers.values() if ps), 4),
         "min_shared_sweep": sweep,
+        # The finance filers with the two bank ratios, and on the 15 ratios
+        # the model had before them (same rows, same rules).
+        "finance": finance_coverage(rows, k),
+        "finance_without_bank_ratios": finance_coverage(
+            rows, k, [f for f in FEATURES if f.key not in BANK_FEATURES]),
         "graph": {"nodes": kinds, "edges": ekinds},
         "fit_ms": round(t_fit * 1000, 1),
         "graph_build_ms": round(t_graph * 1000, 1),
@@ -512,6 +554,15 @@ def report(m: dict) -> str:
         f"  companies with {m['k']} peers: {m['companies_with_k_peers']}; with none: "
         f"{', '.join(m['companies_with_no_peers']) or 'none'}",
     ]
+    for key, what in (("finance_without_bank_ratios", "without the bank ratios"),
+                      ("finance", "with them")):
+        f = m[key]
+        lines.append(
+            f"  finance filers {what} ({f['ratios']} ratios): median {f['median_ratios_reported']} "
+            f"reported against {f['median_ratios_reported_other']} for the others; "
+            f"{f['with_k_peers']} of {f['companies']} with {m['k']} peers, none for "
+            f"{', '.join(f['with_no_peers']) or 'no one'}; {f['finance_peers']} of {f['peer_slots']} "
+            f"peer slots go to another finance filer")
     for d, v in m["per_division"].items():
         share = f"{v['share']:.1%}" if v["share"] is not None else "n/a"
         lines.append(f"  {d} {v['name']}: {v['companies']} companies, {v['hits']} of {v['slots']} ({share})")

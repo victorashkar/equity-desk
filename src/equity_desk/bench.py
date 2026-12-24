@@ -89,7 +89,7 @@ from .concepts import CONCEPTS, CORE_CONCEPTS
 from .universe import DIVISION_NAMES, read_universe
 from .warehouse import build
 from .quarterly import normalise_quarters
-from .xbrl_instance import load_company_facts
+from .xbrl_instance import load_annual_facts, load_company_facts
 from .xbrl_normalise import derivation_check, normalise
 
 PCT_TOL = 1e-4
@@ -103,8 +103,15 @@ def _div(a, b):
     return a / b
 
 
-def python_ratios(values: dict[int, dict[str, float]]) -> dict[tuple[int, str], float | None]:
-    """Recompute every ratio from {fiscal_year: {concept: value}} with plain arithmetic."""
+def _avg(a, b):
+    return (a + b) / 2 if a is not None and b is not None else None
+
+
+def python_ratios(values: dict[int, dict[str, float]],
+                  finance: bool = False) -> dict[tuple[int, str], float | None]:
+    """Recompute every ratio from {fiscal_year: {concept: value}} with plain
+    arithmetic. The two bank ratios only for a finance, insurance or
+    real-estate filer (`finance`, SIC 6000 to 6799)."""
     out = {}
     for y, v in values.items():
         g = v.get
@@ -144,6 +151,12 @@ def python_ratios(values: dict[int, dict[str, float]]) -> dict[tuple[int, str], 
             (y, "debt_to_equity"): _div(debt, g("equity")),
             (y, "current_ratio"): _div(g("current_assets"), g("current_liabilities")),
             (y, "interest_cover"): _div(g("operating_income"), g("interest_expense")),
+            (y, "provision_to_average_loans"): (
+                _div(g("provision_for_credit_losses"), _avg(g("loans"), prev.get("loans")))
+                if finance and prev else None),
+            (y, "nii_to_average_assets"): (
+                _div(g("net_interest_income"), _avg(g("total_assets"), prev.get("total_assets")))
+                if finance and prev else None),
         })
     return out
 
@@ -349,13 +362,14 @@ def ttm_summary(con) -> dict:
 def reconcile(con, extract_dir: Path) -> dict:
     checked = matched = both_missing = 0
     mismatches = []
+    finance = {t for t, sic in con.execute("SELECT ticker, sic FROM raw.companies").fetchall()
+               if sic and 6000 <= int(sic) <= 6799}
     for ticker in config.COMPANIES:
-        n = normalise(json.loads((extract_dir / "sec" / f"companyfacts_{ticker}.json").read_text()),
-                      ticker)
+        n = normalise(load_annual_facts(extract_dir, ticker), ticker)
         values: dict[int, dict[str, float]] = {}
         for f in n.chosen:
             values.setdefault(f.fiscal_year, {})[f.concept] = f.value
-        expected = python_ratios(values)
+        expected = python_ratios(values, ticker in finance)
         rows = con.execute("SELECT fiscal_year, ratio, value FROM mart.ratios WHERE ticker=?",
                            [ticker]).fetchall()
         for year, name, sql_value in rows:
@@ -430,8 +444,7 @@ def coverage(con) -> dict:
 def derivation_checks(extract_dir: Path) -> dict:
     rows = []
     for ticker in config.COMPANIES:
-        facts = json.loads((extract_dir / "sec" / f"companyfacts_{ticker}.json").read_text())
-        rows += derivation_check(facts, ticker)
+        rows += derivation_check(load_annual_facts(extract_dir, ticker), ticker)
     out = {}
     for c in CONCEPTS:
         rs = [r for r in rows if r["concept"] == c.key]

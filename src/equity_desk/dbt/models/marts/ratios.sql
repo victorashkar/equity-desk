@@ -2,9 +2,15 @@
 -- Any NULL input gives a NULL ratio (shown as "not available"), never zero.
 -- Growth uses LAG over fiscal years and only when the earlier year is exactly
 -- one (or three) years before, so a hole in the data never spans two years.
+-- The two bank ratios (provision to average loans, net interest income to
+-- average assets) are computed only for finance, insurance and real-estate
+-- filers (SIC 6000 to 6799): elsewhere the same tags hold other things (an
+-- industrial company's net interest below operating income, a phone
+-- company's device payment receivables), so they stay NULL there.
 WITH base AS (
     SELECT
-        *,
+        fw.*,
+        coalesce(try_cast(c.sic AS integer) BETWEEN 6000 AND 6799, false) AS is_finance,
         coalesce(gross_profit, revenue - cost_of_revenue)         AS gross_profit_used,
         CASE WHEN gross_profit IS NULL AND revenue IS NOT NULL AND cost_of_revenue IS NOT NULL
              THEN 'Revenue - CostOfRevenue (gross profit not tagged)'
@@ -16,9 +22,12 @@ WITH base AS (
         lag(revenue, 3) OVER w AS revenue_prev3,
         lag(fiscal_year, 3) OVER w AS year_prev3,
         lag(equity)     OVER w AS equity_prev,
-        lag(eps_diluted) OVER w AS eps_prev
-    FROM {{ ref('fundamentals_wide') }}
-    WINDOW w AS (PARTITION BY ticker ORDER BY fiscal_year)
+        lag(eps_diluted) OVER w AS eps_prev,
+        lag(loans)      OVER w AS loans_prev,
+        lag(total_assets) OVER w AS total_assets_prev
+    FROM {{ ref('fundamentals_wide') }} fw
+    LEFT JOIN {{ ref('stg_companies') }} c ON c.ticker = fw.ticker
+    WINDOW w AS (PARTITION BY fw.ticker ORDER BY fw.fiscal_year)
 ),
 calc AS (
     SELECT
@@ -40,7 +49,13 @@ calc AS (
         fcf / nullif(revenue, 0)                                                 AS fcf_margin,
         total_debt / nullif(equity, 0)                                           AS debt_to_equity,
         current_assets / nullif(current_liabilities, 0)                          AS current_ratio,
-        operating_income / nullif(interest_expense, 0)                           AS interest_cover
+        operating_income / nullif(interest_expense, 0)                           AS interest_cover,
+        CASE WHEN is_finance AND year_prev = fiscal_year - 1
+             THEN provision_for_credit_losses / nullif((loans + loans_prev) / 2, 0) END
+                                                                                 AS provision_to_average_loans,
+        CASE WHEN is_finance AND year_prev = fiscal_year - 1
+             THEN net_interest_income / nullif((total_assets + total_assets_prev) / 2, 0) END
+                                                                                 AS nii_to_average_assets
     FROM base
 )
 SELECT ticker, fiscal_year, ratio, value, formula FROM (
@@ -70,5 +85,9 @@ SELECT ticker, fiscal_year, ratio, value, formula FROM (
            'AssetsCurrent / LiabilitiesCurrent' FROM calc
     UNION ALL SELECT ticker, fiscal_year, 'interest_cover', interest_cover,
            'OperatingIncomeLoss / InterestExpense' FROM calc
+    UNION ALL SELECT ticker, fiscal_year, 'provision_to_average_loans', provision_to_average_loans,
+           'Provision for credit losses / average(Loans this year, last year); finance filers only' FROM calc
+    UNION ALL SELECT ticker, fiscal_year, 'nii_to_average_assets', nii_to_average_assets,
+           'InterestIncomeExpenseNet / average(Assets this year, last year); finance filers only' FROM calc
 )
 ORDER BY ticker, fiscal_year, ratio

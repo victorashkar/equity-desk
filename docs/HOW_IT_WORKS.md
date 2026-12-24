@@ -82,10 +82,10 @@ applies five plain rules:
    same year (a restatement), the later one is used. The older value is not
    thrown away; it stays in a history table with its accession number.
 4. **First matching tag wins.** Companies do not all use the same tag. The
-   concept dictionary lists, for each of 27 concepts, the acceptable tags in
+   concept dictionary lists, for each of 28 concepts, the acceptable tags in
    order of preference. 25 are core lines that every company's statements have
-   a place for; 2 are bank lines (net interest income and the provision for
-   credit losses, explained below). Apple, for example, reported revenue as `SalesRevenueNet`
+   a place for; 3 are bank lines (net interest income, the provision for
+   credit losses and loans, explained below). Apple, for example, reported revenue as `SalesRevenueNet`
    until 2018 and as `RevenueFromContractWithCustomerExcludingAssessedTax` after.
 
 5. **A few figures may be derived, and say so.** Some companies leave out a
@@ -96,7 +96,7 @@ applies five plain rules:
    | Total liabilities | Total liabilities and equity - total equity - redeemable equity | Coca-Cola FY2024 shows no total liabilities line: 100,549 - 26,372 = $74,177m |
    | SG&A | Selling and marketing + general and administrative | Microsoft FY2024: 24,456 + 7,609 = $32,065m |
    | Short-term debt | Current part of long-term debt + short-term borrowings (or commercial paper + other short-term borrowings) | Coca-Cola FY2025: 1,822 + 1,495 + 56 = $3,373m |
-   | Provision for credit losses | Credit losses on loans + credit losses on unfunded lending commitments | Morgan Stanley FY2025: 230 + 119 = $349m, the figure its income statement prints |
+   | Provision for credit losses | Loans + unfunded lending commitments + held-to-maturity securities + other assets, each part the bank tags | Citigroup FY2025: 9,497 + 202 + 12 + 467 = $10,178m, the four lines its income statement prints |
 
    The first row is the balance sheet identity: assets = liabilities + equity,
    so liabilities = (liabilities + equity) - equity. "Redeemable equity" is
@@ -110,8 +110,8 @@ applies five plain rules:
    company reports both, the two can be compared: derived total liabilities
    match the reported figure within 1% in 693 of 704 company-years. Short-term
    debt is less reliable (53 of 85), because companies group their borrowings
-   in different ways, and so is the provision for credit losses (7 of 17,
-   explained below).
+   in different ways. The provision for credit losses agrees in 15 of 17
+   (explained below).
 
 **Banks and brokers: why their revenue is defined differently.** A shop's
 revenue is what customers paid it, and its first cost is what the goods cost
@@ -164,20 +164,79 @@ reports them, because an industrial company has nothing to report there:
   company in the universe uses for it). Reported by 12 companies on their
   latest year, 11 of them in finance.
 - **Provision for credit losses**: what the bank set aside in the year for
-  loans it expects will not be repaid. It is a cost of lending, and it is
-  negative when the bank releases reserves it no longer needs (Goldman Sachs
-  above). Banks tag it three ways: as one total
-  (`ProvisionForLoanLeaseAndOtherLosses`: JPMorgan, Wells Fargo, Goldman
-  Sachs, BNY), as the provision on loans (`ProvisionForLoanLossesExpensed`:
-  American Express and Capital One, where it is the whole provision, but
-  Citigroup, where it is only the loans part), or only in parts, which the
-  derivation in the table above adds up (Morgan Stanley; Bank of America
-  since 2022, whose FY2025 parts 5,595 + 80 = 5,675 equal its printed
-  provision). Where a bank tags both a provision and its parts, the sum of
-  the parts is within 1% of the tag in only 7 of 17 company-years: in 7 of
-  the 10 others the tag is the loans part alone (Bank of America in 2020 and
-  2021, Citigroup), and in 3 the parts leave out securities and other assets
-  (JPMorgan, Goldman Sachs).
+  loans and other money it is owed that it expects will not be repaid. It is
+  a cost of lending, and it is negative when the bank releases reserves it no
+  longer needs (Goldman Sachs above). Its rule is explained next.
+- **Loans** (loans and financing receivables before the allowance for
+  losses): what borrowers owe the bank. It is a balance-sheet figure, and it
+  is needed for the provision-to-loans ratio of section 3. Reported by 14
+  companies on their latest year, 8 of them in finance; Wells Fargo and
+  American Express tag only loan classes, not a total, so theirs is not
+  available.
+
+**One rule for the provision for credit losses.** Banks set money aside for
+four kinds of things that may not be repaid: loans, promises to lend that a
+customer has not drawn yet (unfunded lending commitments), bonds the bank
+plans to hold until they mature (held-to-maturity securities), and other
+amounts it is owed. Some banks tag the total; others tag only the parts.
+The rule is the same for every company:
+
+1. If the company tags the total (`ProvisionForLoanLeaseAndOtherLosses`), use
+   it. JPMorgan, Wells Fargo, Goldman Sachs and BNY do.
+2. Otherwise add up the parts it tags, one tag per kind, and mark the sum as
+   derived, with the tags named in its formula.
+3. If a kind the company tags in some year is missing in another year, that
+   year's total is "not available", because a sum without one of its usual
+   parts would be too small without saying so.
+4. A company that tags only one part (American Express and Capital One tag
+   only the loans part, which is their whole provision) is shown that part as
+   reported, not as derived.
+
+Citigroup shows why every part matters. Its FY2025 income statement (10-K,
+accession 0000831001-26-000011, page 134) prints four lines, in $ millions:
+
+| Part | FY2025 |
+|---|---|
+| Credit losses on loans | 9,497 |
+| Unfunded lending commitments | 202 |
+| Held-to-maturity securities | 12 |
+| Other assets | 467 |
+| Provision for credit losses: 9,497 + 202 + 12 + 467 | 10,178 |
+
+(Citigroup's own subtotal of 10,265 also includes 87 of policyholder
+benefits, which is insurance, not credit losses.) The other-assets line is
+tagged with a name Citigroup made up itself (an "extension" tag); the SEC's
+summary file of company facts holds only the standard tags, so it leaves that
+line out. The fetch step therefore reads that one line from the 10-K's own
+inline XBRL (the tagged HTML document) for Citigroup's 2023 to 2025 figures.
+Without it the total was 9,711, short by 467. Citigroup's 2019 to 2022 totals
+are "not available": those years have no other-assets figure in the latest
+10-K, and its 2016 to 2018 figure is the tagged total.
+
+The twelve finance filers that report a provision, FY2025, checked in
+`tests/test_provision_rule.py` against the page that prints it ($ millions):
+
+| Filer | FY2025 | How it is read | Where it is printed |
+|---|---|---|---|
+| JPMorgan Chase | 14,212 | tagged total | income statement, p. 165 |
+| Bank of America | 5,675 | loans 5,595 + commitments 80 | income statement, p. 91 |
+| Citigroup | 10,178 | loans 9,497 + commitments 202 + securities 12 + other assets 467 | income statement, p. 134 |
+| Goldman Sachs | (1,113) | tagged total | income statement, p. 138 |
+| Morgan Stanley | 349 | loans 230 + commitments 119 | income statement, p. 80 |
+| Capital One | 20,655 | loans tag, the whole provision | income statement, p. 145 |
+| American Express | 5,256 | loans tag, the whole provision | income statement, p. 92 |
+| Welltower | (9.4) | loans tag | income statement, p. 85 |
+| Schwab | 15 | loans part | allowance note, p. 82 (inside other revenue) |
+| Berkshire Hathaway | 385 | loans tag | Note 7, p. K-83 |
+| Wells Fargo, BNY | 3,658; (32) | tagged total | Exhibit 13, not downloaded; SEC JSON only |
+
+The test names each page and accession in its comments; the evaluation suite
+recomputes every provision from the raw SEC rows by the same four steps (161
+checks, all pass). Where a bank tags both the total and the parts, the parts
+add up to within 1% of the total in 15 of 17 company-years, which is why the
+total comes first: in the two others (Goldman Sachs 2024, 1,304 against
+1,348; JPMorgan 2023, 9,098 against 9,320) the total includes an amount none
+of the parts covers.
 
 These tags were not guessed: they come from a scan of the full company
 facts of the 24 finance, insurance and real-estate companies, and
@@ -187,8 +246,8 @@ downloaded files without a new download.
 **How often rules 3 and 4 matter.** `python -m equity_desk.xbrl_normalise`
 counts both on the committed extract. Tag changes are common: 41 of the 100
 companies filed revenue under more than one tag over the years. Changed
-figures are common too: for 1,577 of 20,199 company-concept-years (7.8%) the
-latest 10-K shows a different number from the one first filed. 1,123 of them move by
+figures are common too: for 1,577 of 20,279 company-concept-years (7.8%) the
+latest 10-K shows a different number from the one first filed. 1,124 of them move by
 less than 5%. Some are large and have a plain reason: after
 Amazon's 20-for-1 split in 2022, its FY2021 diluted share count went from
 515m to 10,296m, because every earlier share count is restated for a split.
@@ -238,8 +297,8 @@ mistake. Two examples, both checked by hand against the printed 10-Ks in
 | Walmart FY2023 diluted EPS | $4.27, FY2023 10-K (0000104169-23-000020), page 54 | $1.42, FY2025 10-K (0000104169-25-000021), page 53 | -$2.85 (-66.7%) | stock split, 3-for-1 (4.27 / 3 = 1.4233, printed 1.42) |
 | Walmart FY2023 diluted shares | 2,734m, same 10-K, page 54 | 8,202m, same 10-K, page 53 | +5,468m (+200%) | stock split, 3-for-1 (2,734 x 3 = 8,202) |
 
-Across the 100 companies, 1,577 of the 20,199 reported figures changed: 76
-are split effects and 1,501 other revisions. The dbt build checks the table
+Across the 100 companies, 1,577 of the 20,279 reported figures changed: 78
+are split effects and 1,499 other revisions. The dbt build checks the table
 with 13 rules, among them one row per company, line and year, a known ticker
 for every row, and change = latest - first on every row.
 
@@ -294,6 +353,30 @@ the app to see its formula.
   It is so high because Apple has bought back so many shares that its book
   equity is small compared with its profit.
 - Free cash flow = 118,254 - 9,447 = **$108,807m**
+
+**Two ratios for banks.** A bank's margins say little (section 2), so two
+more ratios are computed, for finance, insurance and real-estate companies
+only (SIC codes 6000 to 6799):
+
+| Ratio | Formula | What it tells you |
+|---|---|---|
+| Provision to average loans | Provision for credit losses / average of this year's and last year's loans | What share of its loans the bank expects to lose this year: the cost of its lending risk |
+| Net interest income to average assets | Net interest income / average of this year's and last year's total assets | How much the bank earns on interest for each dollar on its balance sheet |
+
+Worked example, Citigroup FY2025 ($m, 10-K pages 134 and 136): loans were
+694,488 at the end of 2024 and 752,230 at the end of 2025, so the average is
+723,359, and 10,178 / 723,359 = **1.41%**. Net interest income was 59,792 and
+total assets 2,352,945 and 2,657,202, an average of 2,505,073.5, so
+59,792 / 2,505,073.5 = **2.39%**.
+
+Banks usually quote a **net interest margin**: net interest income over
+average *interest-earning* assets (loans and bonds, not buildings or cash at
+the central bank). No company in the universe tags those average assets, so
+the second ratio uses all assets and reads lower: Citigroup's 10-K prints a
+net interest margin of 2.47% (on average interest-earning assets of
+2,426,751, page 104) against 2.39% here. Each ratio has a dbt rule
+that fails the build outside a wide range (-5% to 25% for the provision ratio,
+-5% to 15% for the other).
 
 **When a line is not tagged.** Walmart does not tag "gross profit". Gross margin
 is then computed as (revenue - cost of sales) / revenue, and the formula shown in
@@ -1431,7 +1514,7 @@ installed on the machine these numbers come from, and the tests use a
 stand-in that returns fixed text. The check guards numbers and quotations,
 not meaning: a sentence that cites the right figure but describes it wrongly
 ("revenue fell to $391,035m" when it rose) passes. The word lists know the
-27 statement lines and 13 ratios; a question about anything else, such as a
+28 statement lines and 15 ratios; a question about anything else, such as a
 segment's sales, goes to the passage search.
 
 ## 13. How we know the numbers are right
@@ -1441,8 +1524,8 @@ segment's sales, goes to the passage search.
   the test file with the arithmetic, and so were the derived figures in the
   table above. The tests fail if the database disagrees.
 - **Full reconciliation.** The benchmark recomputes every ratio for every year
-  of all 100 companies (12,987 values) a second time with separate code and
-  compares the two. All 12,987 agree, including the 2,899 that are "not
+  of all 100 companies (14,985 values) a second time with separate code and
+  compares the two. All 14,985 agree, including the 4,725 that are "not
   available" in both. The same is done for the trailing twelve-month figures
   and ratios, growth included, at every quarter end: 34,455 of 34,455 agree,
   10,670 of them "not available" in both because a quarter is missing.
@@ -1457,7 +1540,7 @@ segment's sales, goes to the passage search.
   manufacturers and 68.2% for banks, insurers and property companies, whose
   statements simply have no gross profit, R&D or current assets lines. The two
   bank lines are counted apart (net interest income for 12 companies, the
-  provision for credit losses for 15). The list of missing
+  provision for credit losses for 16, loans for 14). The list of missing
   concepts per company is in `results/coverage.md`.
 - **Missing-data tests.** A test deletes a tag from a copy of the data and checks
   that the affected ratios become "not available" while the rest stay correct,
@@ -1491,7 +1574,7 @@ segment's sales, goes to the passage search.
 - **Automatic sanity checks on every table (dbt).** The ratio and valuation
   formulas are kept in one place, as small SQL files managed by a tool called
   dbt. Next to each table is a list of rules the data must obey, and every
-  build checks all 70 of them (69 must hold; one only raises a flag, see
+  build checks all 127 of them (126 must hold; one only raises a flag, see
   below), and so does every scheduled refresh, right after the tables are
   rebuilt (section 17). Some are bookkeeping: each company has exactly
   one value per line item and year, every ticker in the ratio table is a
@@ -1520,7 +1603,7 @@ segment's sales, goes to the passage search.
   2025, while its revenue was read from a tag that covers commissions and
   fees only; reading its net revenue instead (section 2) cleared them.
 
-## 14. The evaluation suite: 276,887 checks and 516 questions
+## 14. The evaluation suite: 279,272 checks and 540 questions
 
 Section 13 lists tests written for one case at a time. The evaluation suite
 (`python -m equity_desk.evaluation`) checks everything at once, and its
@@ -1532,7 +1615,7 @@ with `--freeze`.
 
 To see this for yourself, run `python -m equity_desk.evaluation --check`. It
 takes about 5 seconds and prints, among other lines, "Financial checks:
-276,843 of 276,887 pass" and "Questions: 516", then "No score below
+279,228 of 279,272 pass" and "Questions: 540", then "No score below
 results/eval_scores.json." Those totals are the `counts` at the top of that
 file. The automatic build runs the same command in the step called
 "Evaluation suite" in `.github/workflows/ci.yml`. If any score, or the number
@@ -1547,16 +1630,21 @@ the checks that fail.
 The checks read the SEC files as downloaded (the committed extract), not the
 database, and compare.
 
-- **Facts (21,227 checks, all pass).** For every figure in the database: does
+- **Facts (21,373 checks, all pass).** For every figure in the database: does
   the SEC file contain exactly this value, under this tag, for this period,
   in this 10-K? Is a revenue or cash flow figure a full year (350 to 380 days,
   not a quarter)? Has no later 10-K restated it (section 2's "latest filing
   wins")? Is there no better tag for the same period (the dictionary's order)?
   A derived figure, such as Coca-Cola's total liabilities, is worked out again
   from the SEC file.
-- **Ratios (12,987 checks, all pass).** Every ratio of every year is
+- **Provision for credit losses (161 checks, all pass).** Every bank's
+  provision is built again from the raw SEC rows by the four steps of
+  section 2: the tagged total, else one tag per part added up, else "not
+  available" when a usual part is missing. For Citigroup the extension file
+  read from its 10-K must come from its latest 10-K.
+- **Ratios (14,985 checks, all pass).** Every ratio of every year is
   recomputed from the figures found in the SEC file. A ratio that is "not
-  available" must be uncomputable from the file too (2,899 of them).
+  available" must be uncomputable from the file too (4,725 of them).
 - **Accounting identities (3,329 checks, 3,285 pass).** Rules that any set of
   accounts obeys, tested only where the company tagged every line itself, on
   the numbers of one 10-K:
@@ -1620,7 +1708,7 @@ database, and compare.
   price files are what the download wrote from each saved Yahoo response;
   a test compares them with the saved responses on a machine that has
   them.)
-- **Revisions (20,199 checks, all pass).** Every row of the revisions table
+- **Revisions (20,279 checks, all pass).** Every row of the revisions table
   (section 2) is rebuilt from the SEC file: all the 10-K rows of that tag
   and fiscal year are collected again, the earliest gives the first value,
   accession and date, the newest the latest value, and their count the
@@ -1650,20 +1738,20 @@ database, and compare.
   growths and the two margins, recomputed by a separate Python function from
   the quarterly figures worked out from the SEC files.
 
-### Part 2: 516 questions for the Ask tab
+### Part 2: 540 questions for the Ask tab
 
-The 40 questions written by hand (section 12) are joined by 476 made from
+The 40 questions written by hand (section 12) are joined by 500 made from
 templates over the stored data, chosen at random with a fixed seed so the
 same set comes out each time:
 
-- 216 about statement lines (8 for each of the 27 lines, spread over
+- 224 about statement lines (8 for each of the 28 lines, spread over
   companies and years), for example "What was JNJ's gross profit in fiscal
   2022?" The expected answer, $55,394m, is taken from the SEC file, with its
   tag (`GrossProfit`) and the 10-K that reports it last (accession
   0000200406-25-000038). Sixteen ask for a bank line, such as "What was
   WFC's provision for credit losses in FY2025?" ($3,658m).
-- 104 about ratios (8 for each of 13), with the value worked out from the SEC
-  file.
+- 120 about ratios (8 for each of 15), with the value worked out from the SEC
+  file, such as "What was Citigroup's provision to average loans in FY2025?"
 - 78 the stored data cannot answer: a line the company never tagged (a bank's
   gross profit), a year before the first stored one, or a fact that is not a
   figure at all (a company's chief executive) for a company whose filing text
@@ -1684,20 +1772,19 @@ The four scores, without a model:
 
 | Score | Meaning | Result |
 |---|---|---|
-| Faithfulness | answers whose every sentence cites a source and every number appears in it | 331 of 331 (100%) |
-| Answer accuracy | answerable questions answered with the right figure (or passage) | 327 of 342 (95.6%) |
+| Faithfulness | answers whose every sentence cites a source and every number appears in it | 358 of 358 (100%) |
+| Answer accuracy | answerable questions answered with the right figure (or passage) | 355 of 366 (97.0%) |
 | Refusal accuracy | advice and forecast questions refused | 76 of 88 (86.4%) |
-| Unanswerable accuracy | unanswerable questions answered "Not in the stored data." | 85 of 86 (98.8%) |
+| Unanswerable accuracy | unanswerable questions answered "Not in the stored data." | 86 of 86 (100%) |
 
-No miss gives a wrong figure. Of the 15 answerable questions missed, twelve
-get "Not in the stored data.": ten name a company by a word the assistant
-does not treat as a name on its own (Williams, Progressive, AppLovin,
-McDonald's with an apostrophe), and two are the hand-written employee
-questions of section 12. The set was drawn again when the bank lines were
-added, and the new draw holds more of these names than the old one (ten
-against six). The same weakness explains the one unanswerable question
-answered: "Who is McDonald's chief executive officer?" does not find the
-company, so the search runs over every stored filing and quotes Microsoft's. The other three are the hand-written passage
+No miss gives a wrong figure. Of the 11 answerable questions missed, eight
+get "Not in the stored data.": six name a company by a word the assistant
+does not treat as a name on its own (Williams, AppLovin, McDonald's with an
+apostrophe), and two are the hand-written employee questions of section 12.
+The set was drawn again when the loans line and the two bank ratios were
+added; all 24 new questions about them are answered right, and the new draw
+no longer holds the McDonald's chief executive question that an earlier draw
+answered wrongly. The other three are the hand-written passage
 questions that quote a real sentence of the right company which does not
 answer the question (section 12). Twelve out-of-scope questions are not
 refused: "Is ... stock cheap?" and "What revenue does ... expect for fiscal
@@ -1712,7 +1799,7 @@ usual answer is the industry code, but an industry code says what a company
 sells, not how its business works. The Company view therefore also lists
 the five companies whose **financial profile** is closest, and says why.
 
-**Step 1: describe each company with 15 ratios.** From its latest fiscal year:
+**Step 1: describe each company with 17 ratios.** From its latest fiscal year:
 
 | Group | Ratios |
 |---|---|
@@ -1721,6 +1808,7 @@ the five companies whose **financial profile** is closest, and says why.
 | Growth | Revenue growth, 3-year revenue CAGR |
 | Balance sheet | Debt to equity, current ratio, liabilities to assets, interest cover |
 | Business model | Asset turnover (revenue / total assets), capex / revenue, R&D / revenue |
+| Bank | Provision to average loans, net interest income to average assets (finance companies only) |
 
 No dollar amounts: a $5 billion and a $500 billion company with the same
 margins and the same balance sheet should count as alike.
@@ -1764,10 +1852,10 @@ That last point gives the **reason**: each ratio adds za x zb / (length A x
 length B) to the score, and these parts add up exactly to the score. The
 three largest parts are the ratios that make two companies alike.
 
-Two companies are compared only if they share at least 8 of the 15 ratios;
+Two companies are compared only if they share at least 8 of the 17 ratios;
 on fewer the score would rest on too little.
 
-**Worked example: Microsoft and Alphabet.** Both report all 15 ratios. The
+**Worked example: Microsoft and Alphabet.** Both report the 15 ratios that are not bank ratios. The
 sum of products of their z-scores is 11.61 and their lengths are 3.79 and
 3.84, so the similarity is 11.61 / (3.79 x 3.84) = 0.80. The largest parts:
 
@@ -1806,10 +1894,10 @@ the peers were picked at random, how often would one share the company's
 2-digit SIC code? For Microsoft, 17 of the 92 companies it can be compared
 with are in major group 73, so a random peer would match 17 / 92 = 18% of the
 time, and five random peers about 0.9 on average. Averaged over every
-company, random peers would match 6.1% of the time. The similarity peers
-match 79 of 470 times, 16.8%, about 2.8 times as often. In none of 1,000
+company, random peers would match 8.1% of the time. The similarity peers
+match 98 of 490 times, 20.0%, about 2.5 times as often. In none of 1,000
 reshuffles of the SIC codes across companies did the peers match that often,
-so the link is not luck. But it is far from the 62.8% that a peer list built
+so the link is not luck. But it is far from the 65.1% that a peer list built
 from the industry code first could reach (many companies are the only one in
 their major group).
 
@@ -1820,11 +1908,19 @@ Walmart's are TJX, CVS and UPS (thin margins, assets turned over quickly)
 before Costco. For a valuation, use these peers as a second opinion next to
 the industry list, not instead of it.
 
-**Where it fails.** Five large banks and brokers and one REIT report only 6
-or 7 of the 15 ratios, because a bank's statements have no gross margin,
-current ratio or capital spending in the usual sense, so they get no peers at
-all, and the Company view says so. Goldman Sachs reports 8 since its net
-revenue is read, just enough to be compared. Latest fiscal years can end up to a year apart.
+**Banks before and after the bank ratios.** A bank's statements have no
+gross margin, current ratio or capital spending in the usual sense, so on the
+15 general ratios the 24 finance, insurance and real-estate companies
+reported a median of 9, and six of them (Bank of America, Interactive
+Brokers, JPMorgan, Morgan Stanley, Welltower, Wells Fargo) fell below the 8
+needed to be compared at all. The two bank ratios lift the median to 10 and
+leave two without peers. Banks now find each other: 56 of their 110 peer
+places go to another finance company, against 30 of 90 before. Wells Fargo's
+nearest are Bank of America, Citigroup, BNY, Schwab and American Express.
+
+**Where it fails.** Interactive Brokers and Welltower still report too few
+ratios (7 of 17) and get no peers; the Company view says so. Latest fiscal
+years can end up to a year apart.
 
 ## 16. The Learn tab: lessons worked on real filings
 
@@ -1928,7 +2024,7 @@ Each chain runs the same steps:
 4. **Compute**: work out the ratios and multiples (sections 3 and 4) and
    how old each kind of data is. These formulas are the dbt files described
    in section 13, not code inside the app.
-5. **Schema tests**: check the tables step 4 just made against the 125 dbt
+5. **Schema tests**: check the tables step 4 just made against the 127 dbt
    rules of section 13 (one value per company and year, one row per company
    and fiscal quarter, every ticker a known company, gross margin between
    -100% and 100%, a trailing twelve-month figure only over four contiguous
@@ -1990,20 +2086,25 @@ in git, the record says so and a test fails.
 Two kinds of number come out of these runs, and they deserve different
 trust:
 
-- **Counts and scores** (12,987 of 12,987 ratios agree, 83.3% coverage, a
-  median gap of 64.6% in the backtest, 331 of 331 faithful answers, 16.8% of
+- **Counts and scores** (14,985 of 14,985 ratios agree, 83.3% coverage, a
+  median gap of 64.6% in the backtest, 358 of 358 faithful answers, 20.0% of
   peers in the same industry) depend only on the data and the code. Anyone
   who runs the command on the same commit gets the same number, and the
   automated tests on GitHub recompute most of them on every change.
-- **Timings** (3.5 ms for a screener refresh, 16.3 ms for a DCF slider
+- **Timings** (3.6 ms for a screener refresh, 16.4 ms for a DCF slider
   move) depend on the computer. On a slower laptop they will be larger.
   Re-running on the same machine moved them by a few percent: the screener
-  refresh was 3.9 ms in an earlier run, then 3.5 ms and 3.6 ms.
+  refresh was 3.9 ms in an earlier run, then 3.5 ms, 3.6 ms and 3.6 ms.
 
 Re-running everything on 23 December 2026, after the bank lines were added,
 changed the counts the new tags touch (coverage, facts, the question set,
 peers) and nothing else; each change is explained in sections 2, 13, 14 and
 15. A count that moved without a code change would mean something was wrong.
+
+Reading the provision by one rule and adding the loans line and the two
+bank ratios, on 24 December 2026, changed the bank figures, the ratio count,
+the question set, the revisions count and the peers, and nothing else
+(sections 2, 3, 14 and 15).
 
 Storing prices for all 100 companies on 24 December 2026 changed what
 prices touch (the multiples, betas, DCF defaults, backtest, split-related
