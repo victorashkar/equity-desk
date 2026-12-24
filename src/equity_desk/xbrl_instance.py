@@ -34,6 +34,22 @@ The fallback, in order:
 The trimmed rows are written to data/extract/sec/xbrl10q_<ticker>_<accession>.json
 with the instance URL; data/extract/manifest.json lists each file with its
 URL and retrieval date.
+
+A second, smaller reader takes extension tags from a 10-K. The SEC company
+facts hold only standard-taxonomy tags (us-gaap, dei), so a line a filer tags
+with its own element is missing from them. Citigroup prints "Provision for
+credit losses on other assets" ($467m in 2025) only under
+c:FinancingReceivableOtherAssetsCreditLossExpenseReversal. For the finance,
+insurance and real-estate filers (SIC 6000 to 6799), parse_inline() reads the
+latest 10-K's primary document, which is inline XBRL (the same file the filing
+library stores as text), and keeps the facts of the dictionary's extension tags
+(concepts.EXTENSION_TAGS) by rules 3 and 4 above: the registrant as a whole,
+no dimension, US dollars. A tagged value is the displayed number times
+10^scale, negative when the fact carries sign="-"; a dash with the fixed-zero
+format is 0. The rows go to data/extract/sec/xbrl10k_<ticker>_<accession>.json
+and merge_extensions() adds them to the company facts under the prefixed tag
+name, each with "src", the 10-K document's URL. A 10-K covers three fiscal
+years, so these parts exist for the years the latest 10-K shows.
 """
 
 from __future__ import annotations
@@ -48,6 +64,9 @@ XSI_NIL = "{http://www.w3.org/2001/XMLSchema-instance}nil"
 GAAP_PREFIX = "http://fasb.org/us-gaap/"
 PERIODIC_FORMS = {"10-K", "10-K/A", "10-KT", "10-Q", "10-Q/A"}
 FILE_PREFIX = "xbrl10q_"
+EXT_PREFIX = "xbrl10k_"
+IX = "{http://www.xbrl.org/2013/inlineXBRL}"
+FINANCE_SIC = (6000, 6799)
 
 
 def archive_url(cik: int, accession: str, name: str = "") -> str:
@@ -164,6 +183,124 @@ def merge(company_facts: dict, instances: list[dict]) -> dict:
                 body["units"].setdefault(unit, []).extend(
                     {**r, "src": inst["source_url"]} for r in rows)
     return {**company_facts, "facts": {**company_facts.get("facts", {}), "us-gaap": gaap}}
+
+
+def _ix_number(el) -> float | None:
+    """The value of an ix:nonFraction element, or None if it is nil."""
+    if el.get(XSI_NIL) == "true":
+        return None
+    fmt = (el.get("format") or "").split(":")[-1]
+    text = "".join(el.itertext()).strip()
+    if fmt in ("fixed-zero", "zerodash") or text in ("-", "\u2014", "\u2013"):
+        value = 0.0
+    else:
+        if fmt in ("num-comma-decimal", "numcommadecimal"):
+            text = text.replace(".", "").replace(" ", "").replace(",", ".")
+        else:
+            text = text.replace(",", "").replace(" ", "")
+        if not text:
+            return None
+        value = float(text)
+    value *= 10 ** int(el.get("scale") or 0)
+    return -value if el.get("sign") == "-" else value
+
+
+def parse_inline(html: bytes, cik: int, tags, accession: str, form: str,
+                 filed: str) -> dict[str, dict[str, list[dict]]]:
+    """{prefixed tag: {"USD": [row, ...]}} for the registrant's own facts under
+    `tags` (prefix:name as written in the document) in an inline XBRL file,
+    one row per distinct (start, end, value)."""
+    root = ET.fromstring(html)
+    contexts: dict[str, tuple[str | None, str]] = {}
+    for ctx in root.iter(f"{XBRLI}context"):
+        entity = ctx.find(f"{XBRLI}entity")
+        ident = entity.find(f"{XBRLI}identifier") if entity is not None else None
+        if ident is None or entity.find(f"{XBRLI}segment") is not None \
+                or ctx.find(f"{XBRLI}scenario") is not None:
+            continue
+        try:
+            if int(ident.text.strip()) != int(cik):
+                continue
+        except ValueError:
+            continue
+        period = ctx.find(f"{XBRLI}period")
+        instant = period.findtext(f"{XBRLI}instant")
+        contexts[ctx.get("id")] = ((None, instant.strip()[:10]) if instant else
+                                   (period.findtext(f"{XBRLI}startDate").strip()[:10],
+                                    period.findtext(f"{XBRLI}endDate").strip()[:10]))
+    usd_units = set()
+    for unit in root.iter(f"{XBRLI}unit"):
+        measures = [m.text.strip() for m in unit.iter(f"{XBRLI}measure")]
+        if measures == ["iso4217:USD"] and unit.find(f"{XBRLI}divide") is None:
+            usd_units.add(unit.get("id"))
+    wanted = set(tags)
+    out: dict[str, dict[str, list[dict]]] = {}
+    seen: set[tuple] = set()
+    for el in root.iter(f"{IX}nonFraction"):
+        name = el.get("name")
+        if name not in wanted:
+            continue
+        ctx = contexts.get(el.get("contextRef"))
+        if ctx is None or el.get("unitRef") not in usd_units:
+            continue
+        value = _ix_number(el)
+        if value is None:
+            continue
+        val = int(value) if float(value).is_integer() else value
+        start, end = ctx
+        key = (name, start, end, val)
+        if key in seen:
+            continue                     # the same fact shown again in another table
+        seen.add(key)
+        row = {"start": start, "end": end} if start else {"end": end}
+        row.update({"val": val, "accn": accession, "form": form, "filed": filed})
+        out.setdefault(name, {}).setdefault("USD", []).append(row)
+    return out
+
+
+def latest_10k(submissions: dict) -> dict | None:
+    """The latest 10-K in a company's (trimmed) submissions list."""
+    tenks = [f for f in submissions.get("filings", []) if f["form"] == "10-K"]
+    return max(tenks, key=lambda f: f["filingDate"]) if tenks else None
+
+
+def is_finance(submissions: dict) -> bool:
+    try:
+        return FINANCE_SIC[0] <= int(submissions.get("sic") or 0) <= FINANCE_SIC[1]
+    except ValueError:
+        return False
+
+
+def extension_file(ticker: str, accession: str) -> str:
+    return f"sec/{EXT_PREFIX}{ticker}_{accession}.json"
+
+
+def extension_files(extract_dir: Path, ticker: str) -> list[Path]:
+    return sorted((Path(extract_dir) / "sec").glob(f"{EXT_PREFIX}{ticker}_*.json"))
+
+
+def merge_extensions(company_facts: dict, extensions: list[dict]) -> dict:
+    """The company facts with each 10-K's extension rows added under their
+    prefixed tag (which no standard tag can share), each row carrying the
+    10-K document's URL in "src". The input is not changed."""
+    if not extensions:
+        return company_facts
+    gaap = dict(company_facts.get("facts", {}).get("us-gaap", {}))
+    for ext in extensions:
+        for tag, units in ext["facts"].items():
+            body = gaap.get(tag) or {"label": None, "units": {}}
+            body = {**body, "units": {u: list(r) for u, r in body["units"].items()}}
+            for unit, rows in units.items():
+                body["units"].setdefault(unit, []).extend({**r, "src": ext["source_url"]} for r in rows)
+            gaap[tag] = body
+    return {**company_facts, "facts": {**company_facts.get("facts", {}), "us-gaap": gaap}}
+
+
+def load_annual_facts(extract_dir: Path, ticker: str) -> dict:
+    """A company's facts from the extract with its 10-K extension rows merged in."""
+    sec = Path(extract_dir) / "sec"
+    facts = json.loads((sec / f"companyfacts_{ticker}.json").read_text())
+    return merge_extensions(facts, [json.loads(p.read_text()) for p in extension_files(extract_dir, ticker)])
 
 
 def load_company_facts(extract_dir: Path, ticker: str) -> dict:

@@ -14,7 +14,8 @@ Steps, in order:
 5. For each concept and year, the first tag in the dictionary's priority order
    that has a value is used.
 6. If no tag has a value and the concept has a derivation (see concepts.py),
-   the derivation is tried on the same year's reported inputs. The result is
+   the derivation is tried on the same year's reported inputs (it is also
+   told which inputs the company reports in any year). The result is
    marked derived=True and its tag field holds "derived: <formula>". If the
    inputs are missing too, the concept is missing for that year; nothing is
    estimated.
@@ -129,7 +130,7 @@ def _latest_by_tag(facts: dict, concept: Concept, tags, year_ends: set[str], tic
                 period_start=r.get("start"), period_end=r["end"],
                 value=float(r["val"]), unit=concept.unit,
                 accession=r["accn"], form=r["form"], filed=r["filed"],
-                source_url=url,
+                source_url=r.get("src", url),
             )
             if history is not None:
                 history.append(fact)
@@ -145,11 +146,16 @@ def _derive(concept: Concept, inputs: dict[tuple[str, int], Fact], year: int) ->
         f = inputs.get((tag, year))
         return f.value if f else None
 
-    got = concept.derivation.compute(lookup)
+    tagged = frozenset(t for t, _ in inputs)
+    got = concept.derivation.compute(lookup, tagged)
     if got is None:
         return None
     value, used, formula = got
-    base = max((inputs[(t, year)] for t in used), key=lambda f: (f.filed, f.accession))
+    # The latest-filed input names the filing; between inputs of one filing, a
+    # part read from the 10-K document itself (an extension tag) names that
+    # document, the one place every part can be seen.
+    base = max((inputs[(t, year)] for t in used),
+               key=lambda f: (f.filed, f.accession, "/api/xbrl/companyfacts/" not in f.source_url))
     if len(used) == 1:
         # A one-input result is simply the reported tag, not a derivation.
         return Fact(**{**base.as_dict(), "concept": concept.key})

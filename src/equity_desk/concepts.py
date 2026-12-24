@@ -14,8 +14,8 @@ and tags used. If the inputs are not all reported, the concept stays missing.
 It is never estimated or filled with zero.
 
 Most concepts are "core": every company's statements have a place for them,
-so a missing one is a gap and counts against coverage. Two bank lines (net
-interest income and the provision for credit losses) are not core: an
+so a missing one is a gap and counts against coverage. Three bank lines (net
+interest income, the provision for credit losses and loans) are not core: an
 industrial company has no such line, so they are shown only where a filing
 reports them and are counted apart.
 
@@ -30,12 +30,23 @@ universe, not guessed from the taxonomy:
   uses, in every year the extract holds. InterestIncomeExpenseNonoperatingNet is a
   different line (an industrial company's interest below operating income)
   and is left out.
-- The provision for credit losses is tagged three ways: one total
-  (ProvisionForLoanLeaseAndOtherLosses: JPMorgan, Wells Fargo, Goldman Sachs,
-  BNY), the provision on loans (ProvisionForLoanLossesExpensed: American
-  Express and Capital One, where it is the whole provision, and Citigroup,
-  where it is the loans line only), or only as its parts, loans plus
-  unfunded lending commitments (Morgan Stanley, Bank of America since 2022).
+- The provision for credit losses is read by one rule (_provision, below):
+  the total where the company tags one, otherwise the sum of its reported
+  parts. The scan found the total under ProvisionForLoanLeaseAndOtherLosses
+  (JPMorgan, Wells Fargo, Goldman Sachs, BNY) and the parts under four kinds
+  of tag: loans, unfunded lending commitments, held-to-maturity securities
+  and other assets. American Express and Capital One tag their whole
+  provision under the loans tag ProvisionForLoanLossesExpensed; Citigroup
+  tags only its loans line there and prints four parts, one of them (other
+  assets) under its own extension tag, which the SEC company facts leave out
+  and which is read from the inline XBRL of its 10-K (xbrl_instance.py).
+- Loans (at amortised cost, before the allowance) are tagged
+  FinancingReceivableExcludingAccruedInterestBeforeAllowanceForCreditLoss
+  since the credit loss standard of 2020 (JPMorgan, Bank of America, Morgan
+  Stanley, Citigroup, Schwab, Capital One, BNY), NotesReceivableGross by
+  Goldman Sachs, and LoansAndLeasesReceivableNetOfDeferredIncome before 2020.
+  Wells Fargo and American Express tag their loans only by portfolio
+  (with a dimension), so their loan totals are not in the company facts.
 """
 
 from __future__ import annotations
@@ -45,17 +56,21 @@ from typing import Callable
 
 # value(tag) -> that tag's chosen value for the year, or None if not tagged
 Lookup = Callable[[str], "float | None"]
+# The derivation inputs the company tags in any fiscal year (a rule may need
+# to know that a part is reported in other years but missing in this one).
+Tagged = frozenset
 
 
 @dataclass(frozen=True)
 class Derivation:
     """A rule that computes a concept from other reported tags.
 
-    `compute` returns (value, tags used, formula text) or None when an input
-    that the rule needs is not reported."""
+    `compute(value, tagged)` returns (value, tags used, formula text) or None
+    when an input that the rule needs is not reported; `tagged` holds the
+    inputs the company reports in any fiscal year."""
     inputs: tuple[str, ...]     # every tag the rule may read (the fetch keeps these)
     rule: str                   # plain-English statement of the rule
-    compute: Callable[[Lookup], "tuple[float, tuple[str, ...], str] | None"]
+    compute: Callable[[Lookup, Tagged], "tuple[float, tuple[str, ...], str] | None"]
 
 
 def _first(v: Lookup, tags: tuple[str, ...]) -> tuple[str, float] | tuple[None, None]:
@@ -73,7 +88,7 @@ TEMPORARY_EQUITY = ("TemporaryEquityCarryingAmountIncludingPortionAttributableTo
                     "TemporaryEquityCarryingAmountAttributableToParent")
 
 
-def _total_liabilities(v: Lookup):
+def _total_liabilities(v: Lookup, tagged: Tagged = frozenset()):
     """Balance sheet identity: liabilities = (liabilities + equity) - equity - temporary equity."""
     total = v("LiabilitiesAndStockholdersEquity")
     if total is None:
@@ -92,7 +107,7 @@ def _total_liabilities(v: Lookup):
         "LiabilitiesAndStockholdersEquity - " + " - ".join(minus)
 
 
-def _sga(v: Lookup):
+def _sga(v: Lookup, tagged: Tagged = frozenset()):
     """Companies that report selling and marketing and G&A as two lines."""
     sm, ga = v("SellingAndMarketingExpense"), v("GeneralAndAdministrativeExpense")
     if sm is None or ga is None:
@@ -108,7 +123,7 @@ CURRENT_LTD = ("LongTermDebtCurrent", "LongTermDebtAndCapitalLeaseObligationsCur
 SHORT_BORROWINGS_PARTS = ("CommercialPaper", "OtherShortTermBorrowings")
 
 
-def _short_term_debt(v: Lookup):
+def _short_term_debt(v: Lookup, tagged: Tagged = frozenset()):
     """Current debt = current part of long-term debt + short-term borrowings."""
     parts = [t for t in (_first(v, CURRENT_LTD)[0],) if t]
     if v("ShortTermBorrowings") is not None:
@@ -120,21 +135,53 @@ def _short_term_debt(v: Lookup):
     return sum(v(t) for t in parts), tuple(parts), " + ".join(parts)
 
 
+TOTAL_PROVISION = "ProvisionForLoanLeaseAndOtherLosses"
 LOAN_CREDIT_LOSS = "FinancingReceivableExcludingAccruedInterestCreditLossExpenseReversal"
 COMMITMENT_CREDIT_LOSS = "OffBalanceSheetCreditLossLiabilityCreditLossExpenseReversal"
+# Citigroup's "Provision for credit losses on other assets" is tagged only with
+# its own extension element. Extension tags keep their filer's prefix, so this
+# one can only match Citigroup; it is read from the inline XBRL of the 10-K
+# (xbrl_instance.parse_inline), the only place it is published.
+CITI_OTHER_ASSETS = "c:FinancingReceivableOtherAssetsCreditLossExpenseReversal"
+# The parts of a provision for credit losses, by kind. Within a kind the first
+# tag with a value is the part (two tags of one kind name the same line:
+# Citigroup tags its loans figure under both loan tags with the same value).
+PROVISION_PARTS: tuple[tuple[str, tuple[str, ...]], ...] = (
+    ("loans", (LOAN_CREDIT_LOSS, "ProvisionForLoanLossesExpensed", "ProvisionForLoanAndLeaseLosses")),
+    ("lending commitments", (COMMITMENT_CREDIT_LOSS,)),
+    ("securities", ("DebtSecuritiesHeldToMaturityExcludingAccruedInterestCreditLossExpenseReversal",
+                    "DebtSecuritiesHeldToMaturityCreditLossExpenseReversal")),
+    ("other", ("ProvisionForOtherCreditLosses", CITI_OTHER_ASSETS)),
+)
+PROVISION_PART_TAGS = tuple(t for _, tags in PROVISION_PARTS for t in tags)
+EXTENSION_TAGS = tuple(t for t in PROVISION_PART_TAGS if ":" in t)
 
 
-def _provision(v: Lookup):
-    """Provision = credit loss expense on loans + on unfunded lending commitments.
+def _provision(v: Lookup, tagged: Tagged = frozenset()):
+    """Provision for credit losses = the sum of its reported parts.
+
+    Used only when no total is tagged. Each kind (loans, lending commitments,
+    securities, other) adds its first tag with a value. A kind the company
+    reports in some other year but not in this one makes the year not
+    available, because the sum would leave that part out: Citigroup's
+    other-assets part is read from its latest 10-K, which covers 2023 to 2025,
+    so its 2019 to 2022 provision is not available rather than understated.
 
     Morgan Stanley's FY2025 income statement prints a provision for credit
     losses of $349m and tags only its parts, $230m on loans and $119m on
-    lending commitments."""
-    loans, commitments = v(LOAN_CREDIT_LOSS), v(COMMITMENT_CREDIT_LOSS)
-    if loans is None or commitments is None:
+    lending commitments; Citigroup's prints four parts that add up to
+    $10,178m (loans 9,497, HTM securities 12, other assets 467, unfunded
+    lending commitments 202)."""
+    used = []
+    for _, tags in PROVISION_PARTS:
+        tag = next((t for t in tags if v(t) is not None), None)
+        if tag is not None:
+            used.append(tag)
+        elif any(t in tagged for t in tags):
+            return None
+    if not used:
         return None
-    return loans + commitments, (LOAN_CREDIT_LOSS, COMMITMENT_CREDIT_LOSS), \
-        f"{LOAN_CREDIT_LOSS} + {COMMITMENT_CREDIT_LOSS}"
+    return sum(v(t) for t in used), tuple(used), " + ".join(used)
 
 
 @dataclass(frozen=True)
@@ -168,13 +215,14 @@ CONCEPTS: tuple[Concept, ...] = (
             "borrowings, part of revenue for a bank and a small line below operating income "
             "for other companies.", core=False),
     Concept("provision_for_credit_losses", "Provision for credit losses", "income", "duration",
-            "USD",
-            ("ProvisionForLoanLeaseAndOtherLosses", "ProvisionForLoanLossesExpensed"),
+            "USD", (TOTAL_PROVISION,),
             "What the company set aside in the year for loans and receivables it expects not "
             "to be repaid, negative when it releases reserves.",
-            Derivation((LOAN_CREDIT_LOSS, COMMITMENT_CREDIT_LOSS),
-                       "credit loss expense on loans plus on unfunded lending commitments, when "
-                       "no total provision is tagged", _provision),
+            Derivation(PROVISION_PART_TAGS,
+                       "the sum of the reported parts (loans, unfunded lending commitments, "
+                       "held-to-maturity securities, other assets), when no total provision is "
+                       "tagged; not available in a year that lacks a part the company reports in "
+                       "other years", _provision),
             core=False),
     Concept("cost_of_revenue", "Cost of revenue", "income", "duration", "USD",
             ("CostOfGoodsAndServicesSold", "CostOfRevenue", "CostOfGoodsSold",
@@ -247,6 +295,13 @@ CONCEPTS: tuple[Concept, ...] = (
     Concept("total_assets", "Total assets", "balance", "instant", "USD",
             ("Assets",),
             "Everything the company owns or controls."),
+    Concept("loans", "Loans and financing receivables", "balance", "instant", "USD",
+            ("FinancingReceivableExcludingAccruedInterestBeforeAllowanceForCreditLoss",
+             "NotesReceivableGross", "LoansAndLeasesReceivableNetOfDeferredIncome",
+             "LoansAndLeasesReceivableGrossCarryingAmount"),
+            "Loans and other financing receivables at amortised cost, before the allowance for "
+            "credit losses: the book the provision for credit losses is set aside against.",
+            core=False),
     Concept("current_liabilities", "Current liabilities", "balance", "instant", "USD",
             ("LiabilitiesCurrent",),
             "Obligations due within a year."),

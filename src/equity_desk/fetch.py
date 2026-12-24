@@ -11,7 +11,9 @@ app uses: annual (10-K) facts for the tags in the concept dictionary, recent
 quarterly (10-Q) facts for the concepts trailing twelve-month figures need, a few
 submission fields, and daily price rows. Where a company's facts stop at an
 earlier 10-Q, the later 10-Qs' own XBRL instances are read from EDGAR Archives
-(xbrl_instance.py) and trimmed the same way. data/extract/manifest.json lists every
+(xbrl_instance.py) and trimmed the same way, and the dictionary's extension tags
+(a part of Citigroup's provision for credit losses) are read from the latest
+10-K's inline XBRL of each finance filer. data/extract/manifest.json lists every
 extract file with its source URL and retrieval date.
 
 Run:  python -m equity_desk.fetch
@@ -22,6 +24,8 @@ Run:  python -m equity_desk.fetch
                                              instances from the data/raw cache, no network
       python -m equity_desk.fetch --instances  only the 10-Q XBRL instances where the
                                              company facts stop early (cache first)
+      python -m equity_desk.fetch --extensions only the extension tags of the finance
+                                             filers' latest 10-Ks (cache first)
 """
 
 from __future__ import annotations
@@ -35,7 +39,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from . import config
-from .concepts import ALL_TAGS, QUARTERLY_TAGS
+from .concepts import ALL_TAGS, EXTENSION_TAGS, QUARTERLY_TAGS
 from .ingest import FetchError, PoliteClient
 from . import xbrl_instance
 
@@ -335,6 +339,55 @@ def _fetch_instances(sec: PoliteClient, extract_dir: Path, use_cache: bool,
     return entries, {"filings": filings}
 
 
+def _fetch_extensions(sec: PoliteClient, extract_dir: Path, use_cache: bool,
+                      tickers=None) -> tuple[list[dict], dict]:
+    """For each finance, insurance and real-estate filer (SIC 6000 to 6799),
+    the dictionary's extension tags from the inline XBRL of its latest 10-K
+    (xbrl_instance.parse_inline), written to sec/xbrl10k_<ticker>_<accession>.json
+    when the document holds any. Reads the submissions already in the extract;
+    a company's older files are removed."""
+    entries: list[dict] = []
+    filings: list[str] = []
+    names = {t.split(":", 1)[1].encode() for t in EXTENSION_TAGS}
+    for ticker in tickers or config.COMPANIES:
+        cik = config.COMPANIES[ticker]
+        sub_path = extract_dir / "sec" / f"submissions_{ticker}.json"
+        if not sub_path.exists():
+            continue
+        subs = json.loads(sub_path.read_text())
+        tenk = xbrl_instance.latest_10k(subs)
+        wanted = set()
+        if tenk is not None and xbrl_instance.is_finance(subs):
+            acc = tenk["accessionNumber"]
+            url = xbrl_instance.archive_url(cik, acc, tenk["primaryDocument"])
+            got = sec.get(url, use_cache)
+            rows = (xbrl_instance.parse_inline(got.body, cik, EXTENSION_TAGS, acc, tenk["form"],
+                                               tenk["filingDate"])
+                    if any(n in got.body for n in names) else {})
+            if rows:
+                p = extract_dir / xbrl_instance.extension_file(ticker, acc)
+                _write_json(p, {"cik": cik, "ticker": ticker, "accession": acc, "form": tenk["form"],
+                                "filed": tenk["filingDate"], "report_date": tenk["reportDate"],
+                                "source_url": url, "facts": rows})
+                entries.append(_entry(extract_dir, p, url, got.retrieved_at, "sec"))
+                wanted.add(p.name)
+                filings.append(f"{ticker} {acc} ({', '.join(sorted(rows))})")
+        for old in xbrl_instance.extension_files(extract_dir, ticker):
+            if old.name not in wanted:
+                old.unlink()
+    return entries, {"filings": filings}
+
+
+def fetch_extensions(extract_dir: Path = config.EXTRACT_DIR, raw_dir: Path = config.RAW_DIR,
+                     refresh: bool = False, offline: bool = False) -> dict:
+    """Only the 10-K extension tags; their manifest entries are replaced."""
+    sec = PoliteClient(raw_dir / "sec", config.SEC_USER_AGENT, max_per_second=8,
+                       retries=0 if offline else 3, session=_NoNetwork() if offline else None)
+    entries, stats = _fetch_extensions(sec, extract_dir, not refresh)
+    _update_stats(extract_dir, "sec_extensions", {**stats, "network_requests": sec.network_calls})
+    return merge_manifest(extract_dir, ("sec/" + xbrl_instance.EXT_PREFIX,), entries)
+
+
 def fetch_instances(extract_dir: Path = config.EXTRACT_DIR, raw_dir: Path = config.RAW_DIR,
                     refresh: bool = False, offline: bool = False) -> dict:
     """Only the 10-Q instance fallback; its manifest entries are replaced."""
@@ -479,9 +532,11 @@ def fetch_fundamentals(extract_dir: Path = config.EXTRACT_DIR, raw_dir: Path = c
     sec = PoliteClient(raw_dir / "sec", config.SEC_USER_AGENT, max_per_second=8)
     entries, stats = _fetch_fundamentals(sec, extract_dir, not refresh)
     more, inst = _fetch_instances(sec, extract_dir, not refresh)
+    ext, ext_stats = _fetch_extensions(sec, extract_dir, not refresh)
     _update_stats(extract_dir, "sec", stats)
     _update_stats(extract_dir, "sec_instances", inst)
-    return merge_manifest(extract_dir, FUNDAMENTALS_PREFIXES, entries + more)
+    _update_stats(extract_dir, "sec_extensions", ext_stats)
+    return merge_manifest(extract_dir, FUNDAMENTALS_PREFIXES, entries + more + ext)
 
 
 class _NoNetwork:
@@ -506,7 +561,9 @@ def retrim_company_facts(extract_dir: Path = config.EXTRACT_DIR,
         _write_json(extract_dir / "sec" / f"companyfacts_{ticker}.json", trim_company_facts(got.json()))
         written.append(ticker)
     entries, _ = _fetch_instances(sec, extract_dir, use_cache=True)
-    merge_manifest(extract_dir, ("sec/" + xbrl_instance.FILE_PREFIX,), entries)
+    ext, _ = _fetch_extensions(sec, extract_dir, use_cache=True)
+    merge_manifest(extract_dir, ("sec/" + xbrl_instance.FILE_PREFIX, "sec/" + xbrl_instance.EXT_PREFIX),
+                   entries + ext)
     return written
 
 
@@ -526,11 +583,12 @@ def fetch_all(extract_dir: Path = config.EXTRACT_DIR, raw_dir: Path = config.RAW
     use_cache = not refresh
     entries, stats = _fetch_fundamentals(sec, extract_dir, use_cache)
     more, inst = _fetch_instances(sec, extract_dir, use_cache)
-    entries += more
+    ext, ext_stats = _fetch_extensions(sec, extract_dir, use_cache)
+    entries += more + ext
     market, yahoo = _fetch_market(_other_client(raw_dir), extract_dir, treasury_years, use_cache,
                                   _yahoo_client(raw_dir))
     _write_json(extract_dir / "fetch_stats.json", {"sec": stats, "sec_instances": inst,
-                                                   "yahoo": yahoo})
+                                                   "sec_extensions": ext_stats, "yahoo": yahoo})
     return _write_manifest(extract_dir, entries + market)
 
 
@@ -546,9 +604,11 @@ def main(argv: list[str] | None = None) -> None:
                     help="fetch only the Yahoo stock and ETF prices (every universe company, SPY, QQQ)")
     ap.add_argument("--instances", action="store_true",
                     help="fetch only the 10-Q XBRL instances where the company facts stop early")
+    ap.add_argument("--extensions", action="store_true",
+                    help="fetch only the extension tags of the finance filers' latest 10-Ks")
     ap.add_argument("--offline", action="store_true",
-                    help="with --prices or --instances: read every response from the data/raw "
-                         "cache, no network")
+                    help="with --prices, --instances or --extensions: read every response from "
+                         "the data/raw cache, no network")
     args = ap.parse_args(argv)
     if args.prices:
         fetch_prices(refresh=args.refresh, offline=args.offline)
@@ -564,6 +624,12 @@ def main(argv: list[str] | None = None) -> None:
         fetch_instances(refresh=args.refresh, offline=args.offline)
         s = json.loads((config.EXTRACT_DIR / "fetch_stats.json").read_text())["sec_instances"]
         print(f"10-Q XBRL instances: {len(s['filings'])} filings ({'; '.join(s['filings']) or 'none'}), "
+              f"{s['network_requests']} network requests")
+        return
+    if args.extensions:
+        fetch_extensions(refresh=args.refresh, offline=args.offline)
+        s = json.loads((config.EXTRACT_DIR / "fetch_stats.json").read_text())["sec_extensions"]
+        print(f"10-K extension tags: {len(s['filings'])} filings ({'; '.join(s['filings']) or 'none'}), "
               f"{s['network_requests']} network requests")
         return
     if args.retrim:
