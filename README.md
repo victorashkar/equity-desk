@@ -11,8 +11,9 @@ What it does:
 
 - **Screener and Company view**: statements, ratios with their formulas, a
   price chart with indicators, the five nearest peers by financial profile
-  (each with the reason), and a DCF discounted at the weighted average cost
-  of capital, with explained assumption sliders and a sensitivity grid.
+  (each with the reason), and a DCF at the weighted average cost of capital
+  with explained sliders, a sensitivity grid and a football-field chart that
+  sets it against peer multiples and the traded price.
 - **Library and Ask**: the latest 10-K and 10-Q of each company, split into
   items and passages and searchable. The Ask tab answers only from the
   stored figures and passages; every sentence cites its source, an answer
@@ -106,30 +107,26 @@ from local DuckDB and SQLite files, and a local AI model is optional.
 
 ## What is stored for how many companies
 
-Fundamentals come from SEC filings for all 100 companies; daily prices are
-stored only for nine symbols, so everything that needs a price exists for
-five companies.
+Fundamentals come from SEC filings for all 100 companies; full price histories
+exist for nine symbols, so everything that needs a price exists for five.
 
 | Data or view | Companies or symbols covered |
 |---|---|
 | XBRL fundamentals: statements, ratios, screener growth, margin, return and leverage columns, peers | 100 of 100 companies |
 | Filing text (latest 10-K and 10-Q) in the Library and Ask tabs | 100 of 100 companies in `data/library` (200 filings, 97,203 passages); the fast extract `data/extract/filings` holds the 5 hand-checked ones (10 filings, 3,708 passages) |
-| Daily prices | 9 symbols: 5 companies (AAPL, JNJ, KO, MSFT, WMT), 2 ETFs (QQQ, SPY), 2 crypto pairs (BTCUSDT, ETHUSDT) |
-| Price chart, valuation snapshot, screener P/E, EV/EBIT and FCF yield, the close in the DCF | 5 of 100 companies |
+| Daily prices | 9 symbols: 5 companies (AAPL, JNJ, KO, MSFT, WMT), 2 ETFs (QQQ, SPY), 2 crypto pairs (BTCUSDT, ETHUSDT); one year for the 22 nearest peers of the 5 companies, used only for peer multiples |
+| Price chart, valuation snapshot, screener P/E, EV/EBIT and FCF yield, the close in the DCF and the football field's 52-week range | 5 of 100 companies |
 | DCF value per share from the filings (no price needed) | 42 of 100 companies with every default; the others once the missing assumptions are set (without a price, beta is 1 and the debt weight uses book equity) |
 | Valuation backtest | 4 companies (AAPL, KO, MSFT, WMT), 20 cases |
 
-For the other 95 companies the app says so: the Company view has a line
-"Stored for NVDA: XBRL fundamentals; no stored prices ...", the chart reads
-"No stored price for NVDA", and the price-based figures read "not
-available".
+For the other 95 the app says so ("No stored price for NVDA") and
+price-based figures read "not available".
 
 ## Screenshots
 
-Headless Chrome captures of the app on the committed files (retrieved
-2026-12-22) by `python scripts/capture_views.py`, with a temporary watchlist,
-the extractive assistant and the 97,203 passages in `data/library`. Colours
-come from one token file, `assets/tokens.css` (docs/HOW_IT_WORKS.md, sec. 10).
+Headless Chrome captures of the app on the committed files by
+`python scripts/capture_views.py` and `scripts/capture_football.py`, with the
+97,203 passages in `data/library`; colours come from `assets/tokens.css`.
 
 ![Company view, dark theme: Apple's income statement and ratios for FY2024 to FY2026 with an explain link on every line, the daily price chart with the 50-day average, RSI and MACD panels, the valuation snapshot at the $342.01 close of 2026-12-21, recent filings and the five nearest peers](docs/screenshots/company-dark.png)
 
@@ -142,6 +139,9 @@ come from one token file, `assets/tokens.css` (docs/HOW_IT_WORKS.md, sec. 10).
 | Ask | "Compare the operating margin of Microsoft and Coca-Cola": two cited sentences (46.8% and 28.7%) and the passed source check | [ask-dark.png](docs/screenshots/ask-dark.png) | [ask-light.png](docs/screenshots/ask-light.png) |
 | Learn | The ROE against ROIC lesson worked on Apple's fiscal 2026 10-K, 3 of 3 checks matching the app | [learn-dark.png](docs/screenshots/learn-dark.png) | [learn-light.png](docs/screenshots/learn-light.png) |
 | Company and Screener on a 375 px phone | Apple's statements with two fiscal years in view and the rest scrolling sideways; the screener's filters stacked above its table, the ticker column held | [company-phone-dark.png](docs/screenshots/company-phone-dark.png), [screener-phone-dark.png](docs/screenshots/screener-phone-dark.png) | [company-phone-light.png](docs/screenshots/company-phone-light.png), [screener-phone-light.png](docs/screenshots/screener-phone-light.png) |
+| DCF football field | Coca-Cola's value per share by method: DCF across the sensitivity grid ($34.75 to $148.25, base $58.00), the low to high of its five nearest peers' EV/Revenue, EV/EBIT, EV/EBITDA and P/E, the 52-week range and the $92.78 close; the EV/EBIT hover names each peer's multiple, and the table bridges each bar from EV to a share (docs/HOW_IT_WORKS.md, sec. 8) | [dcf-football-dark.png](docs/dcf-football-dark.png) | [dcf-football-light.png](docs/dcf-football-light.png) |
+
+![DCF football field, light theme: Coca-Cola's DCF range, the four peer-multiple ranges (EV/EBITDA a single point on Verizon) and the 52-week range against the $58.00 base DCF and the $92.78 close, with the EV/EBIT hover listing Union Pacific 20.2x, Verizon 11.9x and the three peers without tagged operating income](docs/dcf-football-light.png)
 
 ## How it works
 
