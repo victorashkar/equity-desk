@@ -491,7 +491,8 @@ def lesson_dcf(con, ticker: str) -> Lesson:
         "Treasury yield + beta x equity risk premium) and the after-tax interest rate lenders "
         "charge, weighted by how much each provides. A dollar in year t is worth "
         "1 / (1 + WACC)^t today. The enterprise value is the sum of those present values; "
-        "subtracting debt and adding cash gives the value of the shares.",
+        "subtracting debt, preferred stock and minority stakes and adding cash and short-term "
+        "investments gives the value of the shares.",
     ]
     glossary = [(s.label, s.explain, "DCF assumption (valuation.py)") for s in val.SPECS]
     lesson = Lesson("dcf", "The DCF, one step at a time", intro, glossary, None, takeaways=[
@@ -579,11 +580,14 @@ def lesson_dcf(con, ticker: str) -> Lesson:
     ev = pv_sum + pv_tv
     ex.steps.append(Step("Enterprise value", "PV of years 1-5 + PV of terminal value",
                          f"{show(pv_sum, 'usd')} + {show(pv_tv, 'usd')} = {show(ev, 'usd')}", ev, "usd"))
-    equity = ev - b.total_debt + b.cash
-    debt_cites = [f[(k, y)].cite for k in ("long_term_debt", "short_term_debt", "cash") if (k, y) in f]
-    ex.steps.append(Step("Equity value", "enterprise value - debt + cash",
-                         f"{show(ev, 'usd')} - {show(b.total_debt, 'usd')} + {show(b.cash, 'usd')} = "
-                         f"{show(equity, 'usd')}", equity, "usd", debt_cites))
+    terms, cites = _bridge_terms(f, y)
+    equity = ev + sum(sign * v for _, sign, v in terms)
+    ex.steps.append(Step("Equity value", "enterprise value - debt - preferred stock - "
+                         "noncontrolling interests + cash + short-term investments (the lines the "
+                         "10-K tags; leases are already in free cash flow)",
+                         f"{show(ev, 'usd')} " + " ".join(f"{'-' if sign < 0 else '+'} "
+                                                          f"{show(v, 'usd')}" for _, sign, v in terms)
+                         + f" = {show(equity, 'usd')}", equity, "usd", cites))
     per_share = equity / b.shares
     ex.steps.append(Step("Value per share", "equity value / shares outstanding",
                          f"{show(equity, 'usd')} / {show(b.shares, 'shares')} shares = "
@@ -690,11 +694,13 @@ def lesson_multiples(con, ticker: str) -> Lesson:
     ex.steps.append(Step("Market cap", "close x shares outstanding",
                          f"{show(price, 'price')} x {show(shares, 'shares')} = {show(mcap, 'usd')}",
                          mcap, "usd", [price_cite, f"cover-page shares as of {snap['shares_as_of']}"]))
-    ltd, std, cash = f[("long_term_debt", y)], f[("short_term_debt", y)], f[("cash", y)]
-    ev = mcap + ltd.value + std.value - cash.value
-    ex.steps.append(Step("Enterprise value", "market cap + long-term debt + short-term debt - cash",
-                         f"{show(mcap, 'usd')} + {_m(ltd)} + {_m(std)} - {_m(cash)} = {show(ev, 'usd')}",
-                         ev, "usd", [ltd.cite, std.cite, cash.cite]))
+    terms, bridge_cites = _bridge_terms(f, y)
+    ev = mcap - sum(sign * v for _, sign, v in terms)
+    ex.steps.append(Step("Enterprise value", "market cap + debt + preferred stock + noncontrolling "
+                         "interests - cash - short-term investments (the lines the 10-K tags)",
+                         f"{show(mcap, 'usd')} " + " ".join(f"{'+' if sign < 0 else '-'} "
+                                                            f"{show(v, 'usd')}" for _, sign, v in terms)
+                         + f" = {show(ev, 'usd')}", ev, "usd", bridge_cites))
     ex.checks.append(Check("Enterprise value in mart.valuation_snapshot", ev, snap["enterprise_value"]))
     if ("operating_income", y) in f:
         oi = f[("operating_income", y)]
@@ -715,6 +721,20 @@ def lesson_multiples(con, ticker: str) -> Lesson:
     ex.notes.append(f"Earnings yield, the inverse of P/E, is {show(1 / pe, 'pct')}.")
     lesson.example = ex
     return lesson
+
+
+# The bridge lines in the order of bridge.py, without the leases (the DCF and
+# EV/EBIT leave them out): (concept, sign in equity value).
+_BRIDGE = (("long_term_debt", -1), ("short_term_debt", -1), ("preferred_stock", -1),
+           ("noncontrolling_interests", -1), ("redeemable_noncontrolling_interests", -1),
+           ("cash", +1), ("short_term_investments", +1))
+
+
+def _bridge_terms(f: dict, y: int) -> tuple[list[tuple[str, int, float]], list[str]]:
+    """(concept, sign, value) of each bridge line the 10-K tags for year y,
+    and their citations; an untagged optional line is left out (counts as 0)."""
+    got = [(k, sign, f[(k, y)]) for k, sign in _BRIDGE if (k, y) in f]
+    return [(k, sign, x.value) for k, sign, x in got], [x.cite for _, _, x in got]
 
 
 def _wilder(closes: list[float], n: int) -> tuple[float, float, float, float]:

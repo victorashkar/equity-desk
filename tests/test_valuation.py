@@ -216,7 +216,12 @@ def test_apple_inputs_from_the_filings(wh):
     assert i.fiscal_year == 2026
     # FY2026: revenue $478,834m; debt 68,208 long-term + 9,906 term debt due within a year
     # + 1,997 commercial paper = $80,111m; cash $36,305m; cover-page shares 14,532,182,000.
-    assert i.base == val.Base(478_834e6, 80_111e6, 36_305e6, 14_532_182_000.0)
+    # The bridge adds current marketable securities $20,417m and lists operating
+    # lease liabilities $12,912m (not deducted); Apple tags no preferred stock
+    # or noncontrolling interests.
+    assert i.base == val.Base(478_834e6, 80_111e6, 36_305e6, 14_532_182_000.0,
+                              short_term_investments=20_417e6,
+                              operating_lease_liability=12_912e6)
     # Operating margin FY2024-FY2026: $414,329m / $1,286,030m = 32.2%.
     assert i.defaults["operating_margin"].value == pytest.approx(414_329 / 1_286_030)
     # Tax FY2026: $27,062m / $159,237m = 17.0%.

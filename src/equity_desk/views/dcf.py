@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import dash_bootstrap_components as dbc
 import plotly.graph_objects as go
-from dash import dcc, html
+from dash import ALL, Input, dcc, html
 
 from .. import queries
 from .. import surface as sf
@@ -15,6 +15,10 @@ from .. import valuation as val
 from ..queries import fmt
 from . import theme
 from .common import FIN_TABLE, definition_list, none_figure, pct, per_share
+
+
+# What every DCF callback listens to: the ten sliders and the mid-year switch.
+DCF_IN = (Input({"type": "dcf", "key": ALL}, "value"), Input("dcf-mid-year", "value"))
 
 
 def dcf_sliders() -> html.Div:
@@ -59,6 +63,31 @@ def _grid_table(grid: val.Grid) -> dbc.Table:
             cells.append(html.Td(per_share(v) if v is not None else "rate <= growth", className=cls))
         body.append(html.Tr(cells))
     return dbc.Table([header, html.Tbody(body)], **{**FIN_TABLE, "hover": False}, id="dcf-grid")
+
+
+def bridge_table(lines: list, ev: float, equity: float) -> dbc.Table:
+    """Each line from enterprise value to equity value with its sign, its tag
+    (or formula) and the accession of the 10-K it comes from, or 'not
+    available'; the lease line is listed but not deducted (bridge.py)."""
+    head = html.Thead(html.Tr([html.Th("Line"), html.Th("USD", className="text-end"),
+                               html.Th("Tag"), html.Th("Accession"), html.Th("Note")]))
+    body = [html.Tr([html.Td("Enterprise value (DCF)"), html.Td(fmt(ev, "usd"), className="text-end"),
+                     html.Td(""), html.Td(""), html.Td("")])]
+    for ln in lines:
+        if ln.value is None:
+            amount = queries.NOT_AVAILABLE
+        else:
+            sign = ("-" if ln.sign < 0 else "+") if ln.counted else "(not deducted) "
+            amount = sign + fmt(ln.value, "usd")
+        body.append(html.Tr([html.Td(("Less " if ln.sign < 0 else "Plus ") + ln.label.lower()),
+                             html.Td(amount, className="text-end"),
+                             html.Td(ln.source or queries.NOT_AVAILABLE, className="text-break"),
+                             html.Td(ln.accession or queries.NOT_AVAILABLE),
+                             html.Td(ln.note, className="text-muted")],
+                            className="" if ln.counted else "text-muted"))
+    body.append(html.Tr([html.Th("Equity value"), html.Th(fmt(equity, "usd"), className="text-end"),
+                         html.Td(""), html.Td(""), html.Td("")]))
+    return dbc.Table([head, html.Tbody(body)], **{**FIN_TABLE, "hover": False}, id="dcf-bridge")
 
 
 def _value(inputs: val.Inputs, overrides: dict[str, float | None], key: str) -> float | None:
@@ -130,13 +159,19 @@ def dcf_panel(inputs: val.Inputs, overrides: dict[str, float | None]) -> html.Di
                                         for y in r.years]) for label, k in lines]
     parts.append(dbc.Table([head, html.Tbody(body)], **{**FIN_TABLE, "hover": False}))
     b = inputs.base
-    summary = [
+    timing = ("mid-year: year t discounted by (1 + WACC)^(t - 0.5)" if a.mid_year else
+              "end of year: year t discounted by (1 + WACC)^t")
+    parts.append(definition_list([
+        ("Cash flow timing", timing),
         ("Present value of years 1-5", fmt(r.pv_fcf, "usd")),
         (f"Terminal value {fmt(r.terminal_value, 'usd')}, today", fmt(r.pv_terminal, "usd")
          + f" ({pct(r.terminal_share)} of enterprise value)"),
         ("Enterprise value", fmt(r.enterprise_value, "usd")),
-        (f"Less debt, plus cash (FY{inputs.fiscal_year})",
-         f"-{fmt(b.total_debt, 'usd')} +{fmt(b.cash, 'usd')}"),
+    ], "snapshot", id="dcf-ev"))
+    parts.append(html.H6(f"Bridge to equity value (FY{inputs.fiscal_year} balance sheet)",
+                         className="mt-2"))
+    parts.append(bridge_table(inputs.bridge, r.enterprise_value, r.equity_value))
+    summary = [
         ("Equity value", fmt(r.equity_value, "usd")),
         (f"Shares outstanding (cover page, {inputs.shares_as_of})", fmt(b.shares, "shares")),
         ("DCF value per share", per_share(r.per_share)),
@@ -256,10 +291,13 @@ def dcf_surface(inputs: val.Inputs, overrides: dict[str, float | None], view: st
     return surface_figure(s, inputs.price_date, dark), surface_note(s, inputs.price_date)
 
 
-def overrides_from_sliders(values: list) -> dict[str, float | None]:
+def overrides_from_sliders(values: list, mid_year: bool = False) -> dict[str, float | None]:
     """Slider values (percent, or a plain number for beta, in the order of
-    val.SPECS) as fractions keyed by assumption; None where a slider is empty."""
-    return {s.key: (None if v is None else v / s.scale) for s, v in zip(val.SPECS, values)}
+    val.SPECS) as fractions keyed by assumption; None where a slider is empty.
+    The mid-year switch rides along under val.MID_YEAR."""
+    out = {s.key: (None if v is None else v / s.scale) for s, v in zip(val.SPECS, values)}
+    out[val.MID_YEAR] = bool(mid_year)
+    return out
 
 
 def dcf_card() -> dbc.Card:
@@ -269,7 +307,10 @@ def dcf_card() -> dbc.Card:
             "(five years of free cash flow plus a terminal value; hover an "
             "assumption for its meaning)", className="small text-muted")]),
         dbc.CardBody([dbc.Row([
-            dbc.Col(dcf_sliders(), lg=4),
+            dbc.Col([dcf_sliders(), dbc.Switch(
+                id="dcf-mid-year", value=False, className="small",
+                label="Mid-year discounting: cash arrives through each year, so every present "
+                      "value is multiplied by (1 + WACC)^0.5")], lg=4),
             dbc.Col(html.Div(id="dcf-result"), lg=8),
         ]), dbc.Row(dbc.Col([
             html.H6("Football field: value per share by method", className="mt-3"),

@@ -180,11 +180,15 @@ def test_apple_fy2022_case_uses_only_what_was_public_on_the_filing_date(backtest
     # WACC = 95.38% x 10.18% + 4.62% x 2.39% x (1 - 16.20%) = 9.71% + 0.09% = 9.80%
     # (8.70% with beta 1, when only 10 monthly returns were stored).
     assert c["wacc"] == pytest.approx(0.0980, abs=5e-5)
-    # The price needs 5.96% terminal growth, above the grid's 1.5% to 3.5%.
-    assert c["implied_terminal_growth"] == pytest.approx(0.0596, abs=5e-5)
+    # The price needs 5.93% terminal growth, above the grid's 1.5% to 3.5%
+    # (5.96% before the bridge added the $24,658m of current marketable
+    # securities on the FY2022 balance sheet).
+    assert c["implied_terminal_growth"] == pytest.approx(0.0593, abs=5e-5)
     assert not c["inside_grid"]
-    # The DCF before the WACC (beta 1, no debt weight, no working capital): $149.40.
-    assert round(c["previous_per_share"], 2) == 149.40
+    # The DCF before the WACC (beta 1, no debt weight, no working capital): $150.95,
+    # $149.40 before the bridge: + 24,658m / 15,908,118,000 shares = + $1.55.
+    assert round(c["previous_per_share"], 2) == 150.95
+    assert c["previous_per_share"] - 149.40 == pytest.approx(24_658e6 / 15_908_118_000, abs=0.006)
 
 
 def test_walmart_shares_before_the_2024_split_are_tripled(backtest):

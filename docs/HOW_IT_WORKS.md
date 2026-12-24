@@ -257,8 +257,8 @@ downloaded files without a new download.
 **How often rules 3 and 4 matter.** `python -m equity_desk.xbrl_normalise`
 counts both on the committed extract. Tag changes are common: 41 of the 100
 companies filed revenue under more than one tag over the years. Changed
-figures are common too: for 1,577 of 20,279 company-concept-years (7.8%) the
-latest 10-K shows a different number from the one first filed. 1,124 of them move by
+figures are common too: for 1,653 of 23,235 company-concept-years (7.1%) the
+latest 10-K shows a different number from the one first filed. 1,173 of them move by
 less than 5%. Some are large and have a plain reason: after
 Amazon's 20-for-1 split in 2022, its FY2021 diluted share count went from
 515m to 10,296m, because every earlier share count is restated for a split.
@@ -308,8 +308,8 @@ mistake. Two examples, both checked by hand against the printed 10-Ks in
 | Walmart FY2023 diluted EPS | $4.27, FY2023 10-K (0000104169-23-000020), page 54 | $1.42, FY2025 10-K (0000104169-25-000021), page 53 | -$2.85 (-66.7%) | stock split, 3-for-1 (4.27 / 3 = 1.4233, printed 1.42) |
 | Walmart FY2023 diluted shares | 2,734m, same 10-K, page 54 | 8,202m, same 10-K, page 53 | +5,468m (+200%) | stock split, 3-for-1 (2,734 x 3 = 8,202) |
 
-Across the 100 companies, 1,577 of the 20,279 reported figures changed: 78
-are split effects and 1,499 other revisions. The dbt build checks the table
+Across the 100 companies, 1,653 of the 23,235 reported figures changed: 78
+are split effects and 1,575 other revisions. The dbt build checks the table
 with 13 rules, among them one row per company, line and year, a known ticker
 for every row, and change = latest - first on every row.
 
@@ -1830,7 +1830,7 @@ segment's sales, goes to the passage search.
 - **Automatic sanity checks on every table (dbt).** The ratio and valuation
   formulas are kept in one place, as small SQL files managed by a tool called
   dbt. Next to each table is a list of rules the data must obey, and every
-  build checks all 127 of them (126 must hold; one only raises a flag, see
+  build checks all 138 of them (137 must hold; one only raises a flag, see
   below), and so does every scheduled refresh, right after the tables are
   rebuilt (section 17). Some are bookkeeping: each company has exactly
   one value per line item and year, every ticker in the ratio table is a
@@ -1843,7 +1843,12 @@ segment's sales, goes to the passage search.
     allowed (Royal Caribbean 2021: about -250%).
   - Net margin and free-cash-flow margin must lie between -500% and +500%.
   - A company's current assets and its cash cannot exceed its total assets, and
-    enterprise value must equal market cap plus debt minus cash.
+    enterprise value must equal market cap plus debt, preferred stock and
+    minority interests minus cash and short-term investments (the bridge of
+    section 8). EV/EBITDA must count the operating leases exactly when both
+    lease lines are tagged, and EV/EBIT must never count them; lease
+    liabilities, lease cost, preferred stock and short-term investments
+    cannot be negative.
 
   These bounds are wide on purpose. They are not there to judge a bad year but
   to catch mistakes in the data, such as one figure in thousands of dollars and
@@ -1965,7 +1970,7 @@ database, and compare.
   price files are what the download wrote from each saved Yahoo response;
   a test compares them with the saved responses on a machine that has
   them.)
-- **Revisions (20,279 checks, all pass).** Every row of the revisions table
+- **Revisions (23,235 checks, all pass).** Every row of the revisions table
   (section 2) is rebuilt from the SEC file: all the 10-K rows of that tag
   and fiscal year are collected again, the earliest gives the first value,
   accession and date, the newest the latest value, and their count the
@@ -2350,7 +2355,7 @@ Each chain runs the same steps:
 4. **Compute**: work out the ratios and multiples (sections 3 and 4) and
    how old each kind of data is. These formulas are the dbt files described
    in section 13, not code inside the app.
-5. **Schema tests**: check the tables step 4 just made against the 127 dbt
+5. **Schema tests**: check the tables step 4 just made against the 138 dbt
    rules of section 13 (one value per company and year, one row per company
    and fiscal quarter, every ticker a known company, gross margin between
    -100% and 100%, a trailing twelve-month figure only over four contiguous

@@ -91,8 +91,10 @@ def _axis(centre: float, offsets, spec: val.Spec | None = None) -> list[float]:
 
 
 def _equity_needed(base: val.Base, price: float) -> float:
-    """Enterprise value the price implies: price x shares + debt - cash."""
-    return price * base.shares + base.total_debt - base.cash
+    """Enterprise value the price implies: price x shares + the bridge's net
+    claims (debt + preferred + noncontrolling interests - cash - short-term
+    investments)."""
+    return price * base.shares + base.net_claims
 
 
 def implied_margin(base: val.Base, a: val.Assumptions, price: float) -> float | None:

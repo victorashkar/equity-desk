@@ -115,19 +115,23 @@ def test_coca_cola_ev_ebit_range_by_hand(wh):
     assert [p.ticker for p in bar.used] == ["UNP", "VZ"]
     # Union Pacific: close $282.65 x 594,250,416 shares = $167,964.9m; EV = 167,964.9
     #   + debt 30,294 + 1,520 - cash 1,266 = $198,512.9m; / EBIT 9,846 = 20.162x
+    #   (Union Pacific tags no preferred stock, minority interest or short-term
+    #   investments, so its bridge is unchanged.)
     # Verizon: $50.18 x 4,144,598,336 = $207,975.9m; EV = 207,975.9 + 139,532
-    #   + 18,618 - 19,048 = $347,077.9m; / EBIT 29,259 = 11.862x
-    # Median of two = (20.162 + 11.862) / 2 = 16.012x.
-    assert [round(p.value, 3) for p in bar.used] == [20.162, 11.862]
-    assert round(bar.median.multiple, 3) == 16.012
-    # Coca-Cola: EBIT 13,762; debt 42,119 + 3,373 = 45,492; cash 10,270;
-    # 4,301,902,335 shares.
-    #   low    11.862 x 13,762 = 163,248.5; - 45,492 + 10,270 = 128,026.5; / 4,301.9 = $29.76
-    #   median 16.012 x 13,762 = 220,357.4; equity 185,135.4; $43.04
-    #   high   20.162 x 13,762 = 277,466.4; equity 242,244.4; $56.31
-    assert round(bar.low.enterprise_value / 1e6, 1) == 163248.5
-    assert round(bar.median.equity_value / 1e6, 1) == 185135.4
-    assert [round(p.per_share, 2) for p in (bar.low, bar.median, bar.high)] == [29.76, 43.04, 56.31]
+    #   + 18,618 + noncontrolling interests 1,281 - 19,048 = $348,358.9m;
+    #   / EBIT 29,259 = 11.906x (11.862x before the bridge)
+    # Median of two = (20.162 + 11.906) / 2 = 16.034x.
+    assert [round(p.value, 3) for p in bar.used] == [20.162, 11.906]
+    assert round(bar.median.multiple, 3) == 16.034
+    # Coca-Cola: EBIT 13,762; debt 42,119 + 3,373 = 45,492; noncontrolling
+    # interests 2,106; cash 10,270; short-term investments 3,602;
+    # 4,301,902,335 shares. Net claims 45,492 + 2,106 - 10,270 - 3,602 = 33,726.
+    #   low    11.906 x 13,762 = 163,851.0; - 33,726 = 130,125.0; / 4,301.9 = $30.25
+    #   median 16.034 x 13,762 = 220,658.7; equity 186,932.7; $43.45
+    #   high   20.162 x 13,762 = 277,466.4; equity 243,740.4; $56.66
+    assert round(bar.low.enterprise_value / 1e6, 1) == 163851.0
+    assert round(bar.median.equity_value / 1e6, 1) == 186932.7
+    assert [round(p.per_share, 2) for p in (bar.low, bar.median, bar.high)] == [30.25, 43.45, 56.66]
 
 
 def test_removing_the_ebit_tag_makes_the_bar_not_meaningful(extract_copy):

@@ -37,7 +37,11 @@ price. Because only the terminal value depends on terminal growth, it has a
 closed form. The equity value the price implies is price x shares, so the
 terminal value the price needs is
 
-  TV* = (price x shares + debt - cash - PV of years 1-5) x (1 + r)^5
+  TV* = (price x shares + net claims - PV of years 1-5) x (1 + r)^5
+
+where net claims are the DCF's bridge, debt + preferred stock +
+noncontrolling interests - cash - short-term investments (bridge.py), and
+(1 + r)^5 becomes (1 + r)^4.5 with mid-year discounting
 
 With C = NOPAT_5 x (1 - reinvestment rate) and W = working capital share x
 revenue_5, year 6 cash flow is C x (1 + g) - W x g, and TV* = that / (r - g)
@@ -153,8 +157,7 @@ def implied_terminal_growth(result: val.DCFResult, base: val.Base, price: float)
     equal `price` (closed form, see the module docstring); None if none does."""
     r = result.discount_rate
     c, w = result.terminal_cash, result.terminal_wc
-    tv_needed = (price * base.shares + base.total_debt - base.cash - result.pv_fcf) \
-        / result.years[-1].discount_factor
+    tv_needed = (price * base.shares + base.net_claims - result.pv_fcf) / result.terminal_discount
     if c <= 0 or tv_needed <= 0 or tv_needed + c - w <= 0:
         return None
     g = (tv_needed * r - c) / (tv_needed + c - w)
@@ -245,8 +248,7 @@ def run_company(company_facts: dict, ticker: str, closes: list[tuple[str, float]
         if why:
             skipped.append({"ticker": ticker, "fiscal_year": fy, "filed": filed, "reasons": why})
             continue
-        base = val.Base(last["revenue"], last["long_term_debt"] + last["short_term_debt"],
-                        last["cash"], sh[0] * factor)
+        base, _ = val.make_base(last, sh[0] * factor)
         a = val.Assumptions(risk_free=rf[0], **{s.key: defaults[s.key].value for s in val.SPECS})
         if a.discount_rate <= a.terminal_growth:
             # A perpetuity growing as fast as its discount rate has no finite value.

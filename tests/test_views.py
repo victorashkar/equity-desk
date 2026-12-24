@@ -5,6 +5,8 @@ worked out by hand from the inputs in each test."""
 import json
 from pathlib import Path
 
+import pytest
+
 from dash import html
 
 from equity_desk import queries
@@ -55,12 +57,16 @@ def test_overrides_from_sliders_turns_percent_into_fractions():
     assert o == {"revenue_growth": 0.05, "operating_margin": 0.30, "tax_rate": None,
                  "reinvestment_rate": 0.405, "working_capital_rate": -0.06, "beta": 1.2,
                  "equity_risk_premium": 0.055, "cost_of_debt": 0.04, "debt_weight": 0.25,
-                 "terminal_growth": 0.025}
-    assert overrides_from_sliders([None] * len(val.SPECS)) == {s.key: None for s in val.SPECS}
+                 "terminal_growth": 0.025, "mid_year": False}
+    assert overrides_from_sliders([None] * len(val.SPECS)) == {
+        **{s.key: None for s in val.SPECS}, "mid_year": False}
+    assert overrides_from_sliders([None] * len(val.SPECS), True)["mid_year"] is True
 
 
-def test_dcf_callback_gives_the_same_panel_as_the_builder(wh):
-    # 7% revenue growth typed on the slider reaches dcf_panel as 0.07.
+@pytest.mark.parametrize("mid_year", [False, True])
+def test_dcf_callback_gives_the_same_panel_as_the_builder(wh, mid_year):
+    # 7% revenue growth typed on the slider reaches dcf_panel as 0.07, and the
+    # mid-year switch reaches it under val.MID_YEAR.
     app = create_app(wh, llm=None)
     client = app.server.test_client()
     client.get("/")
@@ -70,10 +76,12 @@ def test_dcf_callback_gives_the_same_panel_as_the_builder(wh):
         "changedPropIds": ["ticker.value"],
         "inputs": [{"id": "ticker", "property": "value", "value": "KO"},
                    [{"id": {"type": "dcf", "key": s.key}, "property": "value", "value": v}
-                    for s, v in zip(val.SPECS, values)]]})
+                    for s, v in zip(val.SPECS, values)],
+                   {"id": "dcf-mid-year", "property": "value", "value": mid_year}]})
     got = r.get_json()["response"]["dcf-result"]["children"]
     want = dcf_panel(val.company_inputs(wh, "KO"),
-                     {s.key: (0.07 if s.key == "revenue_growth" else None) for s in val.SPECS})
+                     {**{s.key: (0.07 if s.key == "revenue_growth" else None) for s in val.SPECS},
+                      val.MID_YEAR: mid_year})
     assert json.loads(json.dumps(want.to_plotly_json(), default=lambda c: c.to_plotly_json())) == got
 
 

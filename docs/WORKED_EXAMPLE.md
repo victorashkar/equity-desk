@@ -56,6 +56,9 @@ the latest one that still shows it.
 | Shareholders' equity | `StockholdersEquity` | | 24,856 | 32,169 |
 | Cash | `CashAndCashEquivalentsAtCarryingValue` | 9,366 | 10,828 | 10,270 |
 | Long-term debt | `LongTermDebtAndCapitalLeaseObligations` | | 42,375 | 42,119 |
+| Short-term investments | `OtherShortTermInvestments` | | | 3,602 |
+| Noncontrolling interests | `MinorityInterest` | | | 2,106 |
+| Operating lease liabilities | `OperatingLeaseLiability` | | | 1,722 |
 | Current assets | `AssetsCurrent` | 26,732 | 25,997 | 31,044 |
 | Current liabilities | `LiabilitiesCurrent` | 23,571 | 25,249 | 21,281 |
 
@@ -120,8 +123,9 @@ book equity, so the profit is spread over a small equity base.
 ## Step 3. Market multiples on 21 December 2026
 
     market cap       = 92.78 x 4,301,902,335 shares = $399,130.5m
-    enterprise value = 399,130.5 + debt 45,492 - cash 10,270 = $434,352.5m
-    EV / EBIT        = 434,352.5 / operating income 13,762 = 31.6x
+    enterprise value = 399,130.5 + debt 45,492 + noncontrolling interests 2,106
+                       - cash 10,270 - short-term investments 3,602 = $432,856.5m
+    EV / EBIT        = 432,856.5 / operating income 13,762 = 31.5x
     P / E            = 92.78 / diluted EPS 3.04 = 30.5x
     FCF yield        = free cash flow 5,296 / 399,130.5 = 1.33%
 
@@ -246,8 +250,23 @@ capital:
     terminal value      = 10,935 / (5.88% - 2.5%) = 323,193   (at the end of year 5)
     its value today     = 323,193 x 0.7514 = 242,841   (85.3% of the total)
     enterprise value    = 41,898 + 242,841 = 284,739
-    equity value        = 284,739 - debt 45,492 + cash 10,270 = 249,517
-    value per share     = 249,517m / 4,301,902,335 shares = $58.00
+    equity value        = 284,739 - debt 45,492 - noncontrolling interests 2,106
+                          + cash 10,270 + short-term investments 3,602 = 251,013
+    value per share     = 251,013m / 4,301,902,335 shares = $58.35
+
+The step from enterprise value to equity value is the bridge of
+HOW_IT_WORKS section 8. Coca-Cola's 10-K balance sheet prints each line:
+long-term debt 42,119, current maturities 1,822 and loans and notes payable
+1,551 (debt 45,492); equity attributable to noncontrolling interests 2,106,
+the outside owners' share of bottlers Coca-Cola consolidates, which the
+free cash flow includes but its shareholders do not own; cash 10,270 and
+short-term investments 3,602 (its own subtotal, "Total Cash, Cash
+Equivalents and Short-Term Investments", is 13,872). It has no preferred
+stock. Note 10 gives operating lease liabilities of 1,722: they are listed
+but not deducted, because operating income, and so the free cash flow, is
+already after the 405 of operating lease cost. Before this bridge the value
+was $58.00 (debt and cash only); the minority interests take off $0.49 a
+share and the short-term investments add $0.84.
 
 The close that day was $92.78, so this default value is 37% below the
 market price. Before the WACC the same defaults gave $21.34 at a 10.02%
@@ -263,17 +282,17 @@ case above.
 
 | WACC \ terminal growth | 1.5% | 2.0% | 2.5% | 3.0% | 3.5% |
 |---|---|---|---|---|---|
-| 4.88% | 60.34 | 70.89 | 85.86 | 108.77 | 148.25 |
-| 5.38% | 51.47 | 59.16 | 69.51 | 84.21 | 106.72 |
-| 5.88% | 44.62 | 50.45 | **58.00** | 68.17 | 82.61 |
-| 6.38% | 39.18 | 43.73 | 49.45 | 56.87 | 66.86 |
-| 6.88% | 34.75 | 38.39 | 42.86 | 48.48 | 55.76 |
+| 4.88% | 60.69 | 71.24 | 86.20 | 109.12 | 148.60 |
+| 5.38% | 51.82 | 59.51 | 69.86 | 84.56 | 107.06 |
+| 5.88% | 44.97 | 50.80 | **58.35** | 68.52 | 82.95 |
+| 6.38% | 39.53 | 44.08 | 49.80 | 57.22 | 67.20 |
+| 6.88% | 35.09 | 38.73 | 43.20 | 48.83 | 56.11 |
 
 To check a cell, change only the WACC (in the discount factors and the
 terminal value) or only the terminal growth (in the year 6 cash flow and the
 terminal value) and repeat step 7. With the WACC this close to terminal
 growth the value is very sensitive: one point less WACC and one point more
-growth gives $148.25, 2.6 times the base case.
+growth gives $148.60, 2.5 times the base case.
 
 ## Step 9. The football field: Coca-Cola on its peers' EV/EBIT
 
@@ -302,21 +321,27 @@ operating income of its fiscal 2025 10-K:
                    EV         = 167,964.9 + 30,294 + 1,520 - 1,266 = $198,512.9m
                    EV / EBIT  = 198,512.9 / 9,846 = 20.162x
     Verizon        market cap = 50.18 x 4,144,598,336 = $207,975.9m
-                   EV         = 207,975.9 + 139,532 + 18,618 - 19,048 = $347,077.9m
-                   EV / EBIT  = 347,077.9 / 29,259 = 11.862x
-    median of two  = (20.162 + 11.862) / 2 = 16.012x
+                   EV         = 207,975.9 + 139,532 + 18,618 + noncontrolling
+                                interests 1,281 - 19,048 = $348,358.9m
+                   EV / EBIT  = 348,358.9 / 29,259 = 11.906x
+    median of two  = (20.162 + 11.906) / 2 = 16.034x
+
+Union Pacific tags no preferred stock, minority interest or short-term
+investments, so its bridge is debt minus cash; Verizon's minority interest
+(1,281, `MinorityInterest`) is part of its enterprise value. Leases stay out
+of both, as EBIT is after the rent.
 
 Each multiple times Coca-Cola's own operating income of 13,762 gives an
 enterprise value, and the same bridge as step 7 gives a value per share:
 
-| | Multiple | Implied EV | Less debt 45,492, plus cash 10,270 | Per share (/ 4,301,902,335) |
+| | Multiple | Implied EV | Less net claims 33,726 (step 7) | Per share (/ 4,301,902,335) |
 |---|---|---|---|---|
-| Low (Verizon) | 11.862x | 163,248.5 | 128,026.5 | $29.76 |
-| Median | 16.012x | 220,357.4 | 185,135.4 | $43.04 |
-| High (Union Pacific) | 20.162x | 277,466.4 | 242,244.4 | $56.31 |
+| Low (Verizon) | 11.906x | 163,851.0 | 130,125.0 | $30.25 |
+| Median | 16.034x | 220,658.7 | 186,932.7 | $43.45 |
+| High (Union Pacific) | 20.162x | 277,466.4 | 243,740.4 | $56.66 |
 
-So the EV/EBIT bar runs from $29.76 to $56.31 with a tick at $43.04. The
-whole range sits below the $92.78 close and around the $58.00 DCF: at 31.6x
+So the EV/EBIT bar runs from $30.25 to $56.66 with a tick at $43.45. The
+whole range sits below the $92.78 close and around the $58.35 DCF: at 31.5x
 (step 3) Coca-Cola trades at a higher multiple of its operating income than
 either peer. Two peers make a thin range; the chart shows it as computed
 and the hover says which peers are missing and why.
@@ -371,16 +396,12 @@ Each pair then goes through steps 6 and 7 with every other input unchanged:
 
 | Scenario | Revenue growth | Operating margin | Value per share | Gap to the $92.78 close |
 |---|---|---|---|---|
-| Bear (25th) | -5.28% | 22.24% | $30.48 | -67.1% |
-| Base (50th) | 2.86% | 26.02% | $58.34 | -37.1% |
-| Bull (75th) | 8.65% | 26.97% | $81.19 | -12.5% |
+| Bear (25th) | -5.28% | 22.24% | $30.83 | -66.8% |
+| Base (50th) | 2.86% | 26.02% | $58.69 | -36.7% |
+| Bull (75th) | 8.65% | 26.97% | $81.54 | -12.1% |
 
-(The card shows the base case as $58.35: its sliders hold each default to
-four decimals, beta 0.238 rather than 0.23803, and this case is sensitive
-enough to move by a cent.)
-
-The median year gives almost the same value as the default ($58.34 against
-$58.00): lower growth than the three-year 3.69% but a higher margin. The
+The median year gives almost the same value as the default ($58.69 against
+$58.35): lower growth than the three-year 3.69% but a higher margin. The
 bear case is weak because three of the nine years shrank: 2017 and 2018
 are the years Coca-Cola sold its company-owned bottlers to franchisees,
 which cut revenue more than profit, and 2020 is the pandemic year. A
@@ -397,24 +418,25 @@ values:
 
 | Assumption | Low input | High input | Value at low | Value at high | Swing |
 |---|---|---|---|---|---|
-| Beta (+-0.2) | 0.04 | 0.44 | $81.98 | $44.08 | $37.90 |
-| Terminal growth (+-0.5 point) | 2.00% | 3.00% | $50.45 | $68.17 | $17.72 |
-| Revenue growth (+-2 points) | 1.69% | 5.69% | $52.19 | $64.26 | $12.07 |
-| Operating margin (+-2 points) | 22.91% | 26.91% | $52.71 | $63.29 | $10.58 |
-| Equity risk premium (+-1 point) | 4.00% | 6.00% | $62.48 | $54.06 | $8.42 |
-| Reinvestment rate (+-5 points) | 4.64% | 14.64% | $61.65 | $54.36 | $7.29 |
-| Debt weight (+-5 points) | 5.23% | 15.23% | $55.01 | $61.29 | $6.28 |
-| Cost of debt (+-1 point) | 2.67% | 4.67% | $59.69 | $56.39 | $3.30 |
-| Tax rate (+-2 points) | 15.88% | 19.88% | $59.46 | $56.54 | $2.91 |
-| Working capital (+-2 points) | -5.38% | -1.38% | $58.19 | $57.82 | $0.37 |
+| Beta (+-0.2) | 0.04 | 0.44 | $82.33 | $44.43 | $37.90 |
+| Terminal growth (+-0.5 point) | 2.00% | 3.00% | $50.80 | $68.52 | $17.72 |
+| Revenue growth (+-2 points) | 1.69% | 5.69% | $52.54 | $64.61 | $12.07 |
+| Operating margin (+-2 points) | 22.91% | 26.91% | $53.06 | $63.64 | $10.58 |
+| Equity risk premium (+-1 point) | 4.00% | 6.00% | $62.82 | $54.41 | $8.42 |
+| Reinvestment rate (+-5 points) | 4.64% | 14.64% | $61.99 | $54.70 | $7.29 |
+| Debt weight (+-5 points) | 5.23% | 15.23% | $55.36 | $61.64 | $6.28 |
+| Cost of debt (+-1 point) | 2.67% | 4.67% | $60.04 | $56.74 | $3.30 |
+| Tax rate (+-2 points) | 15.88% | 19.88% | $59.80 | $56.89 | $2.91 |
+| Working capital (+-2 points) | -5.38% | -1.38% | $58.53 | $58.16 | $0.37 |
 
 Two checks by hand. The terminal growth row is the middle row of the grid
-in step 8 (WACC 5.88%): $50.45 at 2.0% and $68.17 at 3.0%. And the beta row:
+in step 8 (WACC 5.88%): $50.80 at 2.0% and $68.52 at 3.0%. And the beta row:
 at beta 0.44 the cost of equity is 5.02% + 0.44 x 5% = 7.21% (to two
 decimals), the WACC 89.77% x 7.21% + 10.23% x 3.02% = 6.78%, and steps 6 and
-7 at that rate give $44.08.
+7 at that rate give $44.43.
 
-Every bar starts at the base DCF of $58.00. For Coca-Cola the discount rate
+Every bar starts at the base DCF of $58.35. The bridge adds the same
+$0.35 a share to every bar, so the swings are as they were before it. For Coca-Cola the discount rate
 matters most: beta alone swings the value by $37.90, more than the bear to
 bull range of growth and margin together ($50.71). A beta of 0.24 is
 unusually low, and 0.2 either side is a large move in relative terms; that is

@@ -31,7 +31,7 @@ The ratios, multiples, trailing twelve-month (TTM) figures, table ages
 and revision history are dbt-duckdb models in [src/equity_desk/dbt](src/equity_desk/dbt) (five staging views and nine
 marts: `fundamentals_wide`, `ratios`, `valuation_snapshot`, `freshness`,
 `revisions`, `fundamentals_quarterly`, `ttm`, `ratios_ttm`, `ttm_growth`), formulas
-stored as text, checked by 127 dbt schema tests (unique keys, not null, relationships,
+stored as text, checked by 138 dbt schema tests (unique keys, not null, relationships,
 margin and bank ratio ranges, change = latest - first on revisions, one row per fiscal quarter, TTM
 only over four contiguous quarters and TTM growth over eight). Each refresh and
 Airflow run runs them after building the marts (the `schema_tests` step)
@@ -64,8 +64,8 @@ formula behind it. Reading the raw SEC data instead is harder than it looks:
 
 - Companies change tags. 41 of the 100 companies here file revenue under more than one
   XBRL tag over the years, so reading one fixed tag makes revenue stop in mid-history.
-- Past figures change. Each 10-K repeats earlier years, and 1,577 of 20,279 reported
-  figures (7.8%) differ between the first filing and the latest, through stock splits,
+- Past figures change. Each 10-K repeats earlier years, and 1,653 of 23,235 reported
+  figures (7.1%) differ between the first filing and the latest, through stock splits,
   restatements and corrected errors.
 - Lines are missing. On the latest fiscal year only 83.3% of 25 core concepts are reported
   or derivable, and only 4 of 100 companies have all 25; a gap filled with zero looks like
@@ -80,7 +80,7 @@ valuation input and assistant answer is checked against the original SEC files.
 One rule for each of the three problems, then a check that goes back to the SEC files
 rather than to the app's own output.
 
-- Tag changes: a dictionary maps 28 concepts to 57 us-gaap tags in priority order (revenue
+- Tag changes: a dictionary maps 34 concepts to 69 us-gaap tags in priority order (revenue
   alone has 6). For each fiscal year the first tag with a value wins and is shown as the
   figure's source, so revenue continues when a company switches tags.
 - Revised figures: only full-year 10-K facts are used, and when a later 10-K reports a
@@ -89,8 +89,9 @@ rather than to the app's own output.
 - Recent quarters: 10-Q figures for 16 concepts since 2021 follow the same two rules; Q4 is
   the year minus three 10-Qs (derived); a TTM figure needs four contiguous quarters and
   TTM growth eight, otherwise "not available", never three quarters or the fiscal year.
-- Missing lines: 4 concepts (total liabilities, SG&A, short-term debt, the provision for
-  credit losses) may be derived by a stated accounting rule and are marked as derived. A
+- Missing lines: 5 concepts (total liabilities, SG&A, short-term debt, the provision for
+  credit losses, operating lease liabilities) may be derived by a stated accounting rule and
+  are marked as derived. A
   bank's provision is its tagged total or else the sum of its tagged parts (loans, lending
   commitments, securities, other assets), checked against twelve filers' FY2025 10-Ks.
   Anything else untagged stays empty: a ratio with an empty input is empty, and the
@@ -225,7 +226,7 @@ flowchart LR
         PR[prices<br/>gap, jump, split checks]
         WH[warehouse<br/>build schemas, load, compute]
         TR[transform<br/>run dbt model files,<br/>or dbt build]
-        DBT[dbt/<br/>stg_* views, ratios,<br/>valuation_snapshot, freshness,<br/>revisions, quarterly, ttm,<br/>ratios_ttm, ttm_growth,<br/>127 schema tests]
+        DBT[dbt/<br/>stg_* views, ratios,<br/>valuation_snapshot, freshness,<br/>revisions, quarterly, ttm,<br/>ratios_ttm, ttm_growth,<br/>138 schema tests]
     end
 
     subgraph Analytics[Analytics]
@@ -234,6 +235,7 @@ flowchart LR
         IND[indicators<br/>SMA, EMA, RSI, MACD, Bollinger]
         VAL[valuation<br/>DCF at the WACC, sensitivity grid,<br/>scenarios, tornado;<br/>residual income for banks]
         MULT[multiples<br/>peer EV/Revenue, EV/EBIT,<br/>EV/EBITDA, P/E; football field]
+        BRG[bridge<br/>EV to equity: debt, leases,<br/>preferred, minority, cash]
         SURF[surface<br/>3D value surfaces,<br/>implied growth and margin]
         BT[backtest<br/>DCF on past 10-Ks vs<br/>price two years later]
         SRCH[search<br/>TF-IDF cosine ranking]
@@ -279,6 +281,7 @@ flowchart LR
     DB & VAL --> CMP --> APP
     IND & SCR --> APP
     VAL --> SURF & BT
+    BRG --> VAL & MULT
     VAL & SURF & MULT --> APP
     SRCH --> ASK
     OLL -.-> ASK
@@ -315,7 +318,7 @@ timings are from this machine only.
 | XBRL concept coverage, latest fiscal year, 25 core concepts, 100 companies | 83.3% (80.4% from reported tags only; 71 values derived); 4 companies have all 25; bank lines: net interest income for 12, provision for credit losses for 16, loans for 14 |
 | Derived total liabilities against the reported figure | within 1% in 693 of 704 company-years |
 | Provision for credit losses: the tagged total, else the sum of the tagged parts (loans, lending commitments, held-to-maturity securities, other assets) | FY2025 of the 12 finance filers that report one matches the 10-K (`tests/test_provision_rule.py`; table in docs/HOW_IT_WORKS.md, sec. 2); Citigroup 9,497 + 202 + 12 + 467 = $10,178m, the 467 read from its 10-K's inline XBRL; parts within 1% of a tagged total in 15 of 17 company-years |
-| dbt schema tests | 126 of 127 pass; 1 warn-only list of 1 net margin above 100% (CME 2017) for review |
+| dbt schema tests | 137 of 138 pass; 1 warn-only list of 1 net margin above 100% (CME 2017) for review |
 | Daily prices: every stored row, end date and split event against the raw Yahoo file | 248,999 of 248,999 rows, 102 of 102 end dates, 41 of 41 splits; 7 one-day moves above 40% flagged (AppLovin once, Carvana six times), no gaps |
 | Yahoo download of ten years (range=10y) for 102 series at most 2 requests per second | 102 requests in 50.7 s on 2026-12-24, at most 2 in any one second; the offline rebuild from the cache recorded in fetch_stats.json made 0 requests in 3.9 s and wrote the same files byte for byte |
 | Warehouse build from the extract | median 4,382 ms with ten years of prices (3,188 ms with five) |
@@ -478,7 +481,7 @@ Every count below is recomputed by `tests/test_readme_limitations.py` from the f
   and operating margin exist for 54 and 75 companies (many 10-Qs leave them untagged); TTM P/E is
   market cap / TTM net income (EPS does not add up).
 - Splits come from the price data (41 events in 25 companies since December 2016), otherwise from a
-  whole-number ratio: a 3-for-2 split before December 2016 would be among the 1,499 other revisions
+  whole-number ratio: a 3-for-2 split before December 2016 would be among the 1,575 other revisions
   rather than the 78 split effects.
 - Derived short-term debt matches reported total current debt within 1% in only 53 of 85
   company-years, so debt-based ratios are not strictly comparable across companies. Derived total
@@ -511,7 +514,7 @@ this section quotes a different number.
 FY2018 report, and `RevenueFromContractWithCustomerExcludingAssessedTax` from
 FY2019, when the new revenue standard (ASC 606) took effect. Across the
 universe, 41 of 100 companies report revenue under more than one tag over
-the years, and 239 of 2,155 company-concept pairs change tag at least once.
+the years, and 246 of 2,542 company-concept pairs change tag at least once.
 A pipeline that reads one fixed tag would show revenue stopping in 2018 for
 these companies. That is why the concept dictionary lists several tags per
 concept in priority order and the app shows the tag it used next to every
@@ -520,9 +523,9 @@ revenue before its `RevenuesNetOfInterestExpense` put its FY2025 net margin at 1
 
 **A figure for a past year is not fixed once it is filed.** Each 10-K repeats
 the previous years as comparative columns, and those repeats do not always
-match what was first filed. 1,577 of 20,279 (7.8%) reported figures (one
+match what was first filed. 1,653 of 23,235 (7.1%) reported figures (one
 per company, concept and year) differ between the first filing and the
-latest one under the same tag, in 93 of the 100 companies. 1,124 of these move by
+latest one under the same tag, in 93 of the 100 companies. 1,173 of these move by
 less than 5%, but some change the meaning of a ratio:
 
 - Stock splits restate every earlier share count and EPS. Amazon's FY2021

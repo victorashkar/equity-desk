@@ -114,8 +114,8 @@ def test_universe_has_one_row_per_company_on_its_latest_year(wh):
         expected = wh.execute("SELECT value FROM mart.ratios WHERE ticker='AAPL' AND fiscal_year=2026 "
                               "AND ratio=?", [key]).fetchone()[0]
         assert aapl[key] == pytest.approx(expected)
-    # EV/EBIT 31.7x as worked out by hand in docs/HOW_IT_WORKS.md.
-    assert aapl["ev_ebit"] == pytest.approx(31.72, abs=0.01)
+    # EV/EBIT 31.6x as worked out by hand in docs/HOW_IT_WORKS.md.
+    assert aapl["ev_ebit"] == pytest.approx(31.59, abs=0.01)
     # J&J has no operating income line. Alphabet has a price and EPS, so a
     # P/E, but no single cover-page share count (two share classes), so no
     # market cap, EV/EBIT or FCF yield.

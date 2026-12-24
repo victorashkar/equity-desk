@@ -17,7 +17,11 @@ Most concepts are "core": every company's statements have a place for them,
 so a missing one is a gap and counts against coverage. Three bank lines (net
 interest income, the provision for credit losses and loans) are not core: an
 industrial company has no such line, so they are shown only where a filing
-reports them and are counted apart.
+reports them and are counted apart. The six lines of the bridge from
+enterprise value to equity value (short-term investments, operating lease
+liabilities and their cost, preferred stock and both kinds of noncontrolling
+interests; bridge.py) are not core either: most companies issue no preferred
+stock and hold no minority stakes, so an untagged one is not a gap.
 
 The bank tags were chosen by scanning the full company facts cached in
 data/raw for the 24 finance, insurance and real-estate companies of the
@@ -184,6 +188,26 @@ def _provision(v: Lookup, tagged: Tagged = frozenset()):
     return sum(v(t) for t in used), tuple(used), " + ".join(used)
 
 
+# Short-term investments: Coca-Cola tags its balance sheet line under
+# OtherShortTermInvestments ($3,602m at 31 December 2025, the figure in its
+# printed subtotal "Total Cash, Cash Equivalents and Short-Term Investments"
+# of $13,872m). Its current "Marketable securities" ($1,934m) are tagged
+# MarketableSecurities, which other filers use for long-term holdings too,
+# so that tag is left out.
+# Operating lease liabilities: the total where the company tags one, otherwise
+# the current part plus the noncurrent part (Disney's FY2026 balance sheet
+# prints the two apart and tags no total). Both parts are needed: a sum of one
+# would understate the liability.
+LEASE_PARTS = ("OperatingLeaseLiabilityCurrent", "OperatingLeaseLiabilityNoncurrent")
+
+
+def _lease_liability(v: Lookup, tagged: Tagged = frozenset()):
+    """Operating lease liabilities = current part + noncurrent part."""
+    if any(v(t) is None for t in LEASE_PARTS):
+        return None
+    return sum(v(t) for t in LEASE_PARTS), LEASE_PARTS, " + ".join(LEASE_PARTS)
+
+
 @dataclass(frozen=True)
 class Concept:
     key: str
@@ -194,7 +218,7 @@ class Concept:
     tags: tuple[str, ...]
     explain: str        # one plain-English line shown next to the figure
     derivation: Derivation | None = field(default=None, compare=False)
-    core: bool = True   # False: a bank line, shown only where reported, not in coverage
+    core: bool = True   # False: a bank or bridge line, shown only where reported, not in coverage
 
 
 CONCEPTS: tuple[Concept, ...] = (
@@ -259,6 +283,10 @@ CONCEPTS: tuple[Concept, ...] = (
     Concept("net_income", "Net income", "income", "duration", "USD",
             ("NetIncomeLoss", "ProfitLoss"),
             "Bottom-line profit attributable to shareholders after all costs and taxes."),
+    Concept("operating_lease_cost", "Operating lease cost", "income", "duration", "USD",
+            ("OperatingLeaseCost",),
+            "Rent on operating leases for the year, from the lease note: already inside "
+            "operating expenses, so operating income and EBITDA are after it.", core=False),
     Concept("depreciation", "Depreciation and amortization", "cashflow", "duration", "USD",
             ("DepreciationDepletionAndAmortization", "DepreciationAmortizationAndAccretionNet",
              "DepreciationAndAmortization", "DepreciationAmortizationAndOther"),
@@ -289,6 +317,11 @@ CONCEPTS: tuple[Concept, ...] = (
             ("CashAndCashEquivalentsAtCarryingValue",
              "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents"),
             "Cash in the bank and very short-term deposits."),
+    Concept("short_term_investments", "Short-term investments", "balance", "instant", "USD",
+            ("ShortTermInvestments", "OtherShortTermInvestments", "MarketableSecuritiesCurrent",
+             "AvailableForSaleSecuritiesDebtSecuritiesCurrent"),
+            "Deposits and securities that can be sold within a year, held apart from cash: "
+            "added to cash in the bridge from enterprise value to equity value.", core=False),
     Concept("current_assets", "Current assets", "balance", "instant", "USD",
             ("AssetsCurrent",),
             "Assets expected to turn into cash within a year."),
@@ -324,11 +357,42 @@ CONCEPTS: tuple[Concept, ...] = (
                        "current part of long-term debt plus short-term borrowings (or, if those "
                        "are not tagged, commercial paper plus other short-term borrowings), when "
                        "total current debt is not tagged", _short_term_debt)),
+    Concept("operating_lease_liability", "Operating lease liabilities", "balance", "instant", "USD",
+            ("OperatingLeaseLiability",),
+            "Present value of the rent still to be paid on operating leases (stores, offices, "
+            "aircraft), current and noncurrent parts together: a debt-like claim.",
+            Derivation(LEASE_PARTS,
+                       "current plus noncurrent operating lease liabilities, when no total "
+                       "is tagged and both parts are", _lease_liability),
+            core=False),
+    Concept("preferred_stock", "Preferred stock", "balance", "instant", "USD",
+            ("PreferredStockValue", "PreferredStockValueOutstanding",
+             "PreferredStockIncludingAdditionalPaidInCapitalNetOfDiscount",
+             "PreferredStockIncludingAdditionalPaidInCapital"),
+            "Carrying amount of preferred shares: paid before common shareholders, so a "
+            "claim deducted on the way from enterprise value to common equity.", core=False),
+    Concept("redeemable_noncontrolling_interests", "Redeemable noncontrolling interests",
+            "balance", "instant", "USD",
+            ("RedeemableNoncontrollingInterestEquityCarryingAmount",),
+            "Minority stakes in subsidiaries that their holders can make the company buy back, "
+            "shown between liabilities and equity.", core=False),
     Concept("equity", "Shareholders' equity", "balance", "instant", "USD",
             ("StockholdersEquity",
              "StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest"),
             "Assets minus liabilities: the book value belonging to shareholders."),
+    Concept("noncontrolling_interests", "Noncontrolling interests", "balance", "instant", "USD",
+            ("MinorityInterest",),
+            "The part of consolidated subsidiaries' equity owned by outside shareholders: the "
+            "group's cash flows include their share, so it is deducted from enterprise value.",
+            core=False),
 )
+
+# The lines of the bridge from enterprise value to equity value (bridge.py)
+# beyond debt and cash, and the lease cost the lease-adjusted EV/EBITDA adds
+# back. They are not in the evaluation question set, which stays frozen.
+BRIDGE_CONCEPTS = ("short_term_investments", "operating_lease_liability", "preferred_stock",
+                   "noncontrolling_interests", "redeemable_noncontrolling_interests",
+                   "operating_lease_cost")
 
 CONCEPTS_BY_KEY = {c.key: c for c in CONCEPTS}
 CORE_CONCEPTS = tuple(c for c in CONCEPTS if c.core)

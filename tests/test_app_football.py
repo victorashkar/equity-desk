@@ -18,6 +18,7 @@ def _football(client, ticker, light):
         "inputs": [{"id": "ticker", "property": "value", "value": ticker},
                    [{"id": {"type": "dcf", "key": s.key}, "property": "value", "value": None}
                     for s in val.SPECS],
+                   {"id": "dcf-mid-year", "property": "value", "value": False},
                    {"id": "theme-light", "property": "value", "value": light}]})
     assert r.status_code == 200, r.data
     out = r.get_json()["response"]
@@ -70,7 +71,7 @@ def test_bars_run_from_low_to_high_value_per_share(client):
     mult = next(tr for tr in fig["data"] if tr.get("name") == "Peer multiples")
     i = mult["y"].index("EV/EBIT")
     low, high = mult["base"][i], mult["base"][i] + mult["x"][i]
-    assert (round(low, 2), round(high, 2)) == (29.76, 56.31)    # test_multiples.py, by hand
+    assert (round(low, 2), round(high, 2)) == (30.25, 56.66)    # test_multiples.py, by hand
 
 
 def test_company_without_a_price_has_no_close_line(wh_unpriced):

@@ -100,13 +100,21 @@ def _three(points, f) -> str:
     return " / ".join(f(p) for p in points)
 
 
+def _claims(c: mu.Financials, m: mu.Method) -> str:
+    """Debt + preferred + noncontrolling interests - cash - short-term
+    investments, with the leases where EV/EBITDA counts them (bridge.py)."""
+    claims = c.claims(m)
+    text = f"-{_usd(claims)}" if claims >= 0 else f"+{_usd(-claims)}"
+    return text + (" incl. leases" if c.counts_leases(m) else "")
+
+
 def bridge_table(v: mu.Valuation) -> dbc.Table:
     """Every multiple's low / median / high, from the peers' multiple to a
     value per share; a method without a bar gives its reason instead."""
     c = v.company
     head = html.Thead(html.Tr([html.Th(h, className="text-end" if i else "") for i, h in enumerate(
         ["Method (low / median / high)", "Peer multiple", "Company figure", "Implied EV",
-         "Less debt, plus cash", "Equity value", "Shares", "Per share"])]))
+         "Less net claims (bridge)", "Equity value", "Shares", "Per share"])]))
     body = []
     for b in v.bars:
         m = b.method
@@ -120,7 +128,7 @@ def bridge_table(v: mu.Valuation) -> dbc.Table:
         if m.enterprise:
             cells = [_three(pts, lambda p: f"{p.multiple:,.1f}x"), fig,
                      _three(pts, lambda p: _usd(p.enterprise_value)),
-                     f"-{_usd(c.total_debt)} +{_usd(c.cash)}",
+                     _claims(c, m),
                      _three(pts, lambda p: _usd(p.equity_value)), fmt(c.shares, "shares")]
         else:
             cells = [_three(pts, lambda p: f"{p.multiple:,.1f}x"), fig,
