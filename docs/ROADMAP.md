@@ -140,6 +140,17 @@ step adds trading, broker connections or investment advice.
   1280 px; transitions are switched off under prefers-reduced-motion; tests
   check the template colours, the WCAG contrast of every text and surface
   pair and the reduced-motion rule, and phone screenshots are committed.
+- After 1.0.0 (README "Next steps" item 1): bank and broker income lines. A
+  scan of the cached company facts of the 24 finance, insurance and
+  real-estate filers found the tags they use: revenue reads
+  `RevenuesNetOfInterestExpense` after `Revenues`, and two non-core lines,
+  net interest income (`InterestIncomeExpenseNet`) and the provision for
+  credit losses (two tags, or loans plus lending commitments by a stated
+  derivation), appear on the income statement where reported. Goldman
+  Sachs, Morgan Stanley and Wells Fargo now have revenue and margins
+  (checked against the printed 10-K pages and the SEC JSON in
+  tests/test_bank_lines.py); gross margin stays not available for banks;
+  core coverage is 83.3% and six companies are left without peers.
 
 ## Planned, in order
 
