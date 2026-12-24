@@ -283,6 +283,19 @@ step adds trading, broker connections or investment advice.
   PepsiCo is not in the universe, so tests/test_compare.py works Coca-Cola
   against Philip Morris by hand from the marts; screenshots at 1280 and
   375 px in both themes.
+- After 1.0.0 (issue #89, README "Next steps" item 2): ten years of prices.
+  The Yahoo fetch asks for range=10y for the 100 companies, SPY and QQQ
+  (248,999 daily rows from 2016-12-27, 41 split events) and the Treasury
+  files start in 2017; `--hold-end` cut each new series at the end date of
+  the file it replaced and records it as "until" in the manifest, so the
+  offline rebuild from the cache writes the same files. Every backtest case
+  now weights debt against the market value of equity, and the 137 filed
+  from 2021-12-13 get a beta regressed on the 60 monthly returns before the
+  filing: 318 cases (217 before), median absolute gap 50.6% against 53.2%
+  before the WACC (64.6% against 55.9% with five years), 84 inside the grid
+  (37). tests/test_backtest.py works Synopsys's FY2021 beta by hand from 61
+  month-end closes in tests/fixtures/beta_snps_fy2021.csv, and the price
+  family of the evaluation suite also checks each series' end date.
 
 ## Planned, in order
 

@@ -37,9 +37,10 @@ date it was made, and the footer of the app shows how old each table is.
 **What is stored for each company.** All 100 companies have their XBRL
 figures, so the statements, ratios and screener columns cover all of them,
 and the text of each company's latest 10-K and 10-Q is in the filing
-library. Five years of daily prices (from December 2021) are stored for all
-100 companies too, plus two ETFs (SPY and QQQ) and two crypto pairs (Bitcoin
-and Ether): 104 series and 129,890 daily rows. So the chart, P/E, EV/EBIT,
+library. Ten years of daily prices (from December 2016, or from the first
+trading day for the nine companies listed since) are stored for all 100
+companies too, plus two ETFs (SPY and QQQ) and two crypto pairs (Bitcoin and
+Ether, about three years): 104 series and 250,997 daily rows. So the chart, P/E, EV/EBIT,
 free cash flow yield, the beta and the comparison of the DCF with the share
 price exist for every company whose filings give the other inputs. When a
 figure is still missing, for example a market cap for a company that reports
@@ -52,9 +53,19 @@ two requests a second and kept on disk with the date they were fetched, so
 running the download again reads the saved copy instead of asking Yahoo.
 Every series is checked for gaps (more than four calendar days without a
 trading day), one-day jumps above 40% that no split explains, and splits.
-Across the 102 stock and fund series that found 28 splits in 18 companies
-and six jumps (AppLovin once, Carvana five times in 2022 and 2023), and no
-gaps. The checks only flag; a stored price is never changed.
+Across the 102 stock and fund series that found 41 splits in 25 companies
+and seven jumps (AppLovin once, Carvana once in 2020 and five times in 2022
+and 2023), and no gaps. The checks only flag; a stored price is never changed.
+
+The download asked Yahoo for ten years (it used to ask for five). The extra
+five years are there for the backtest in section 9: a beta needs the 60
+monthly returns before a filing, and the debt weight the share price on the
+filing day. The longer download was cut at the last day the five-year files
+had (21 December 2026 for seven series, 23 December for the other 95), so the
+latest close behind every valuation in this guide did not move; the cut date
+is written next to each file in the list of downloaded files
+(`data/extract/manifest.json`, "until"), and rebuilding from the saved
+responses cuts at the same date.
 
 **Which companies.** The SEC publishes a list of every listed company with its
 ticker. The list starts with the largest companies (Apple, Alphabet, Microsoft,
@@ -618,11 +629,13 @@ The app does not change prices, but it checks them and records what it finds:
 - **Jumps:** a move of more than 40% in a day with no split to explain it is flagged.
 - **Splits:** Walmart split 3-for-1 on 26 February 2024. The check confirms the
   stored prices are already adjusted, so the chart shows no false 67% drop.
-  Across the 100 companies it finds 28 split events in 18 companies, every
-  one already adjusted, including Booking's 25-for-1 of April 2026 and the
-  fractional ratios Yahoo uses for spin-offs (GE, AT&T, S&P Global, Comcast)
-  and Southern Copper's stock dividends. It flags six jumps (AppLovin's +46%
-  on 7 November 2024 and five days for Carvana in 2022 and 2023) and no gaps.
+  Across the 100 companies, over ten years, it finds 41 split events in 25
+  companies, every one already adjusted, including Apple's 4-for-1 of August
+  2020, Booking's 25-for-1 of April 2026, GE's 1-for-8 reverse split of 2021
+  and the fractional ratios Yahoo uses for spin-offs (GE, RTX, Merck, IBM,
+  AT&T, S&P Global, Comcast) and Southern Copper's stock dividends. It flags
+  seven jumps (AppLovin's +46% on 7 November 2024, Carvana's +43% on 24 March
+  2020 and five days for Carvana in 2022 and 2023) and no gaps.
 
 ## 6. Chart indicators
 
@@ -1230,8 +1243,8 @@ recomputed by hand (0.028425 / 0.119418 = 0.238). The grid centre is checked
 against the base case for every company with a full default DCF (42 of 42),
 and Apple's defaults are checked against the figures above. One slider move
 (DCF, grid, scenarios, tornado, the four peer multiples and the 52-week
-range) takes a median 16.7 ms, against 16.4 ms before the scenarios and the
-tornado; reading the five peers' figures and closes is most of it. Every
+range) takes a median 18.6 ms (16.7 ms when five years of closes were
+stored); reading the five peers' figures and closes is most of it. Every
 tornado of the 50 companies with a full default DCF is centred on its base
 DCF; beta tops 17 of them, the equity risk premium 15, the operating margin
 14 and the reinvestment rate 4.
@@ -1249,30 +1262,31 @@ newer filings obviously did not exist yet. So for each past 10-K the backtest
 throws away every XBRL fact filed after that 10-K's filing date and rebuilds
 the company's history from what is left. Each figure then has the value first
 reported. The 10-year Treasury yield is the one published on the filing date
-(the stored Treasury files go back to 2019 for this), and the share count is
+(the stored Treasury files go back to 2017 for this), and the share count is
 the one on the 10-K's own cover page. Beta uses only the monthly closes
 stored up to the filing date, and the debt weight the close on the filing
 date. Then the same DCF code as the card runs with every default.
 
-Two consequences follow from the stored prices starting in December 2021.
-No filing has 60 months of closes before it, so beta is 1 in every case,
-with that reason. And the 10-Ks filed before that month have no close, so
-their debt weight uses book equity, as the card does for a company without
-a price.
+The stored prices start in December 2016, so every filing date has a close
+and the debt weight always uses the market value of equity. Beta needs the
+60 monthly returns before the filing: a 10-K filed from 13 December 2021 on
+has them (61 month-end closes from December 2016), an earlier one does not
+and gets beta 1 with the number of returns it had, as does a later one of a
+company that listed after 2016 (Uber, Constellation Energy).
 
-**Which cases.** Stored daily prices run from December 2021 to December
-2026 for all 100 companies. A 10-K counts when there is a closing price
-within a week before the date two years after filing, so filings from
-January 2020 to December 2024 qualify: 502 company-years. 285 are skipped,
-each with its reason, most because the filings lack a line the default DCF
-needs (128 have no operating income or revenue line, which banks and some
-others do not tag; 57 lack a line for the reinvestment rate; 28 a
-short-term debt line for working capital), and one (Lowe's FY2020) because
-its WACC of 2.12% on book weights was below the 2.5% terminal growth, which
-gives no finite value. That leaves 217 cases from 53 companies. Where a
-company split its shares after a cover-page date (Walmart 3-for-1 in 2024,
-Nvidia 10-for-1, Amazon 20-for-1 and 15 more companies), the stored prices are
-adjusted for it, so that share count is multiplied by the split ratio.
+**Which cases.** Stored daily prices run from December 2016 to December
+2026. A 10-K counts when there is a closing price within a week before the
+date two years after filing, so filings from 2016 to December 2024 qualify:
+797 company-years. 479 are skipped, each with its reason, most because the
+filings lack a line the default DCF needs (216 have no operating income or
+revenue line, which banks and some others do not tag; 97 lack a line for the
+reinvestment rate; 65 a short-term debt line for working capital; 38, mostly
+10-Ks for fiscal 2016, lack the previous year's revenue the growth default
+needs, as the facts kept start with fiscal 2016). That leaves 318 cases from 53 companies, filed from
+March 2017 to December 2024. Where a company split its shares after a
+cover-page date (Walmart 3-for-1 in 2024, Nvidia 10-for-1, Amazon 20-for-1
+and 10 more companies), the stored prices are adjusted for it, so that share
+count is multiplied by the split ratio.
 
 **Two measures.**
 
@@ -1289,77 +1303,87 @@ yield that day was 4.02%. The defaults from the filings then: revenue growth
 14.87% a year ((394,328 / 260,174)^(1/3) - 1, FY2019 to FY2022, in $m),
 operating margin 28.48%, tax rate 16.20%, reinvestment 0% (Apple's capex was
 below depreciation), working capital -1.64% of revenue. The WACC as known
-that day: beta 1 (only 10 monthly returns stored by then), so a cost of
-equity of 4.02% + 5% = 9.02%; cost of debt $2,931m interest / average debt
-$122,394m = 2.39%, or 2.01% after 16.20% tax; debt weight $120,069m /
-($120,069m + 15,908m shares x $155.74 close = $2,477,530m) = 4.62%; WACC =
-95.38% x 9.02% + 4.62% x 2.01% = 8.70%. With debt $120,069m and cash
-$23,646m, the DCF gave $158.47 per share ($149.40 before the WACC). Apple
-closed at $233.40 on 28 October 2024: a gap of -32.1% (-36.0% before).
+that day: beta 1.23, the slope of Apple's 60 monthly returns on SPY's from
+November 2017 to October 2022 (covariance 0.003530 / variance 0.002864), so a
+cost of equity of 4.02% + 1.23 x 5% = 10.18%; cost of debt $2,931m interest /
+average debt $122,394m = 2.39%, or 2.01% after 16.20% tax; debt weight
+$120,069m / ($120,069m + 15,908m shares x $155.74 close = $2,477,530m) =
+4.62%; WACC = 95.38% x 10.18% + 4.62% x 2.01% = 9.80%. With debt $120,069m
+and cash $23,646m, the DCF gave $132.36 per share ($149.40 before the WACC).
+Apple closed at $233.40 on 28 October 2024: a gap of -43.3% (-36.0% before).
+With only five years of prices stored, this case had beta 1, a WACC of 8.70%
+and $158.47 (-32.1%): the regressed beta moved it further from the later
+price.
 
 For the implied growth: at $233.40 the shares are worth $3,712,955m. Add debt,
-subtract cash and subtract the $561,988m that years 1 to 5 are worth today,
-then undo five years of discounting (divide by 0.6591): the price needs a
-terminal value of $4,927,183m at the end of year 5. The year-6 cash flow is
+subtract cash and subtract the $544,593m that years 1 to 5 are worth today,
+then undo five years of discounting (divide by 0.6265): the price needs a
+terminal value of $5,211,246m at the end of year 5. The year-6 cash flow is
 the year-5 cash flow before working capital, $188,197m, times (1 + g), less
 working capital of -1.64% x year-5 revenue ($-12,965m) times g; the terminal
-value is that over (8.70% - g). Solving for g:
+value is that over (9.80% - g). Solving for g:
 
-    g = (4,927,183 x 0.0870 - 188,197) / (4,927,183 + 188,197 + 12,965) = 4.68%
+    g = (5,211,246 x 0.0980 - 188,197) / (5,211,246 + 188,197 + 12,965) = 5.96%
 
-4.68% is above the grid's 3.5%, so this case is outside the grid. Even the
-grid's most generous cell (7.70% and 3.5%) gives only $232.20, 52 cents
-short of the price.
+5.96% is above the grid's 3.5%, so this case is outside the grid. Even the
+grid's most generous cell (8.80% and 3.5%) gives only $180.91, $52.49 short
+of the price.
 
 **What came out** (from `python -m equity_desk.bench`; `python -m equity_desk.backtest`
-prints all 217 cases and every skipped one), with the same cases before the
+prints all 318 cases and every skipped one), with the same cases before the
 WACC (Treasury + 5%, no debt, no working capital) for comparison:
 
 | Filed in | Cases | 10-year yield | WACC | Median gap, either way | Before the WACC | Implied growth inside the grid |
 |---|---|---|---|---|---|---|
-| 2020 | 38 | 0.55% to 1.70% | 3.26% to 7.10% | 87.0% | 49.5% | 8 |
-| 2021 | 40 | 1.07% to 1.74% | 2.83% to 6.48% | 90.0% | 46.0% | 8 |
-| 2022 | 46 | 1.78% to 4.02% | 5.12% to 8.70% | 50.0% | 50.6% | 10 |
-| 2023 | 45 | 3.39% to 4.78% | 5.92% to 9.38% | 53.9% | 60.2% | 7 |
-| 2024 | 48 | 3.73% to 4.52% | 6.26% to 9.28% | 61.6% | 67.3% | 4 |
-| All | 217 | | | 64.6% | 55.9% | 37 (17%) |
+| 2017 | 12 | 2.05% to 2.46% | 6.19% to 7.30% | 47.2% | 53.7% | 4 |
+| 2018 | 37 | 2.73% to 3.20% | 5.27% to 7.82% | 43.0% | 46.6% | 7 |
+| 2019 | 43 | 1.57% to 2.76% | 5.45% to 7.71% | 43.6% | 46.5% | 8 |
+| 2020 | 43 | 0.55% to 1.70% | 4.65% to 6.64% | 45.7% | 48.3% | 17 |
+| 2021 | 44 | 1.07% to 1.74% | 5.01% to 7.03% | 53.0% | 44.8% | 15 |
+| 2022 | 46 | 1.78% to 4.02% | 3.53% to 11.96% | 69.3% | 50.6% | 11 |
+| 2023 | 45 | 3.39% to 4.78% | 4.55% to 13.87% | 64.5% | 60.2% | 8 |
+| 2024 | 48 | 3.73% to 4.52% | 4.98% to 15.80% | 49.8% | 67.3% | 14 |
+| All | 318 | | | 50.6% | 53.2% | 84 (26%) |
 
-When prices were stored for the five hand-checked companies only, the
-backtest had 20 cases from four of them, with a median gap of 47.2% (42.2%
-before the WACC). With 53 companies the gaps are larger, and the WACC made
-the median worse, from 55.9% to 64.6%. The split by how the debt weight was
-set shows where:
+**Before and after the ten years of prices.** With five years stored (closes
+from December 2021) the backtest had 217 cases, all filed from December
+2019. None had 60 monthly returns before it, so every beta was 1, and the 78
+filed before the first close used book weights. The WACC then made the
+median gap worse, 55.9% to 64.6%, and the book weights were to blame: many
+large companies buy back shares, which lowers book equity far below market
+value (Apple's FY2021 book equity was half its debt), so book weights gave
+debt up to 90% of the money, the WACC fell as low as 2.83%, close to the
+2.5% terminal growth, and the terminal value ballooned (Apple's FY2021 DCF
+was $791.49 against $168.22 two years later). Those 78 filings had a median
+gap of 88.4% against 47.1% before the WACC.
 
-| Debt weight from | Cases | Debt weight | WACC | Median gap | Before the WACC |
-|---|---|---|---|---|---|
-| Market value of equity on the filing date | 139 | 0.0% to 53.3% | 5.12% to 9.38% | 53.9% | 60.2% |
-| Book equity (no close stored yet) | 78 | 1.9% to 90.0% | 2.83% to 7.10% | 88.4% | 47.1% |
+Now every case uses market weights and the WACC narrows the median gap,
+53.2% to 50.6%. The split by beta:
 
-Where a close existed, the WACC moved the DCF closer to the later price, as
-it did on the four companies (60.2% to 53.9% here). The 78 early filings
-went badly wrong. Many large companies buy back shares, which lowers book
-equity far below market value (Apple's FY2021 book equity was half its
-debt), so book weights gave debt up to 90% of the money. At 2020 and 2021
-yields that debt was cheap, so the WACC fell as low as 2.83%, close to the
-2.5% terminal growth, and the terminal value ballooned: Apple's FY2021 DCF
-was $791.49 against $168.22 two years later. Treasury + 5% had, by luck of
-low yields, given rates of 5.6% to 6.7%. The lesson: a WACC needs market
-weights, and book weights for a company that buys back shares are not a
-safe stand-in. With closes from before December 2021 every case could use
-market weights; those closes are not stored here.
+| Beta | Cases | Filed | Beta range (median) | Median gap | Before the WACC | Inside the grid |
+|---|---|---|---|---|---|---|
+| Regressed on the 60 monthly returns before the filing | 137 | 2021-12-13 to 2024-12-20 | 0.35 to 2.36 (0.93) | 58.7% | 58.4% | 33 |
+| 1, fewer than 60 returns stored before the filing | 181 | 2017-03-23 to 2024-02-27 | 1 | 47.4% | 46.9% | 51 |
 
-The default DCF was below the later price in 132 of 217 cases (161 before).
-For the 2023 and 2024 filings, with yields of 3.4% to 4.8%, the WACC was 5.9%
-to 9.4%, and the later prices were mostly higher still: the market was
+So the improvement comes from the market weights, not the betas: on the
+cases with a regressed beta the WACC leaves the median gap about where
+Treasury + 5% had it (58.7% against 58.4%), and for single companies it can
+go either way (Apple FY2022 above moved from -32.1% to -43.3%). A beta
+measured on five past years says how a share moved with the market then; it
+does not make a two-year-later price easier to hit.
+
+The default DCF was below the later price in 210 of 318 cases (238 before
+the WACC). For the 2022 to 2024 filings the regressed betas spread the WACC
+from 3.5% to 15.8%, and the later prices were mostly higher: the market was
 discounting these companies at a lower rate, or expecting more growth than
 the last three years showed, than the defaults assume. The market-implied
-terminal growth lies inside the grid's 1.5% to 3.5% in 37 of 217 cases
-(17%), and the later price lies somewhere among the grid's 25 values in 97.
+terminal growth lies inside the grid's 1.5% to 3.5% in 84 of 318 cases
+(26%), and the later price lies somewhere among the grid's 25 values in 164.
 
-**How to read it.** 217 cases from 53 large companies that are still large
+**How to read it.** 318 cases from 53 large companies that are still large
 today, with two-year windows that overlap, is a bigger sample than 20 but
 still not an independent one: it describes how these defaults behaved on
-these companies from 2020 to 2026, not how a DCF does in general. The later price leaves out
+these companies from 2017 to 2026, not how a DCF does in general. The later price leaves out
 the dividends paid in the two years, which matter most for Coca-Cola. A gap is not a forecast error in the strict sense
 either, because a DCF value is what the company is worth on the filing date,
 not a price forecast for two years later. The point is that the defaults are
@@ -1758,7 +1782,7 @@ segment's sales, goes to the passage search.
   2025, while its revenue was read from a tag that covers commissions and
   fees only; reading its net revenue instead (section 2) cleared them.
 
-## 14. The evaluation suite: 279,272 checks and 540 questions
+## 14. The evaluation suite: 400,494 checks and 540 questions
 
 Section 13 lists tests written for one case at a time. The evaluation suite
 (`python -m equity_desk.evaluation`) checks everything at once, and its
@@ -1770,7 +1794,7 @@ with `--freeze`.
 
 To see this for yourself, run `python -m equity_desk.evaluation --check`. It
 takes about 5 seconds and prints, among other lines, "Financial checks:
-279,228 of 279,272 pass" and "Questions: 540", then "No score below
+400,450 of 400,494 pass" and "Questions: 540", then "No score below
 results/eval_scores.json." Those totals are the `counts` at the top of that
 file. The automatic build runs the same command in the step called
 "Evaluation suite" in `.github/workflows/ci.yml`. If any score, or the number
@@ -1851,14 +1875,15 @@ database, and compare.
   recomputed from the price file, the split file and the SEC file, and the
   same three multiples on TTM figures, with the TTM end date, from the
   twelve months to the latest quarter end, debt and cash at that date.
-- **Prices (128,022 checks, all pass).** Every stored daily row of the 100
-  companies, SPY and QQQ (127,892) must be the row of the same date in the
+- **Prices (249,244 checks, all pass).** Every stored daily row of the 100
+  companies, SPY and QQQ (248,999 over ten years) must be the row of the same date in the
   price file written from Yahoo's response, with the same open, high, low,
   close, split-adjusted close and volume, and carry that file's web address
   and download time; no stored row may lack a file row and no file row may
-  be missing. The address must be Yahoo's five-year chart page of that
-  symbol (102 checks), and each of the 28 stored split events must be the
-  one in the split file of the same response. Adding one cent to Nvidia's
+  be missing. The address must be Yahoo's ten-year chart page of that
+  symbol (102 checks), each series must end on the date the download held
+  it to (102 checks), and each of the 41 stored split events must be the
+  one in the split file of the same response, none after that date. Adding one cent to Nvidia's
   close of 23 December 2026 in the database fails exactly one check. (The
   price files are what the download wrote from each saved Yahoo response;
   a test compares them with the saved responses on a machine that has
@@ -2311,11 +2336,11 @@ Two kinds of number come out of these runs, and they deserve different
 trust:
 
 - **Counts and scores** (14,985 of 14,985 ratios agree, 83.3% coverage, a
-  median gap of 64.6% in the backtest, 358 of 358 faithful answers, 20.0% of
+  median gap of 50.6% in the backtest, 358 of 358 faithful answers, 20.0% of
   peers in the same industry) depend only on the data and the code. Anyone
   who runs the command on the same commit gets the same number, and the
   automated tests on GitHub recompute most of them on every change.
-- **Timings** (3.6 ms for a screener refresh, 16.7 ms for a DCF slider
+- **Timings** (3.6 ms for a screener refresh, 18.6 ms for a DCF slider
   move) depend on the computer. On a slower laptop they will be larger.
   Re-running on the same machine moved them by a few percent: the screener
   refresh was 3.9 ms in an earlier run, then 3.5 ms, 3.6 ms and 3.6 ms.

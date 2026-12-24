@@ -43,11 +43,12 @@ def test_universe_and_screener_years():
 
 def test_backtest_cases_and_companies():
     bt = BENCH["valuation_backtest"]
-    assert f"{bt['cases']} cases from {len(bt['companies'])} companies" in LIMITS
+    assert f"{bt['cases']} cases from {len(bt['companies'])} companies (217 with five years" in LIMITS
     assert f"the other {100 - len(bt['companies'])} companies lack a line" in LIMITS
-    # the two close dates of the committed price files
+    # the two close dates of the committed price files, held by the ten-year fetch
     assert BENCH["market"]["close_dates"] == {"2026-12-21": 7, "2026-12-23": 95}
-    assert "end on 2026-12-21, the other 95 on 2026-12-24 and end on 2026-12-23" in LIMITS
+    assert "the ETFs end on 2026-12-21, the other 95 on 2026-12-23" in LIMITS
+    assert BENCH["price_fetch"]["first_date"] == "2016-12-27" and "Prices start in December 2016" in LIMITS
 
 
 def test_derivation_checks():
@@ -129,14 +130,25 @@ def test_financial_companies_report_fewer_ratios(wh):
 def test_wacc_limitation(wh):
     from equity_desk import valuation as val
     bt = BENCH["valuation_backtest"]
-    assert (f"backtest worse overall ({bt['median_abs_gap']:.1%} against "
+    one, reg = bt["by_beta"]["one"], bt["by_beta"]["regressed"]
+    assert f"as do {one['cases']} of the {bt['cases']} backtest cases" in LIMITS
+    later = sorted({c["ticker"] for c in bt["case_list"]
+                    if c["filed"] >= reg["first_filed"] and not c["beta_how"].startswith("60 monthly")})
+    n_later = sum(c["filed"] >= reg["first_filed"] and not c["beta_how"].startswith("60 monthly")
+                  for c in bt["case_list"])
+    assert later == ["CEG", "UBER"] and n_later == 4
+    assert f"(every 10-K filed before {reg['first_filed']}, and 4 of Uber and Constellation)" in LIMITS
+    assert all((c["assumptions"]["beta"] == 1.0) or c["beta_how"].startswith("60 monthly")
+               for c in bt["case_list"])
+    assert (f"now it makes it better overall ({bt['median_abs_gap']:.1%} against "
             f"{bt['median_abs_gap_previous']:.1%} before it)") in LIMITS
-    book = bt["by_weights"]["book"]
-    assert (f"made the {book['cases']} early filings worse ({book['median_abs_gap']:.1%} "
-            f"against {book['median_abs_gap_previous']:.1%})") in LIMITS
-    # beta 1 in every backtest case (closes start in December 2021)
-    assert all(c["assumptions"]["beta"] == 1.0 for c in bt["case_list"])
-    assert "every backtest case does too" in LIMITS
+    assert (f"the {reg['cases']} cases with a regressed beta are about level "
+            f"({reg['median_abs_gap']:.1%} against {reg['median_abs_gap_previous']:.1%})") in LIMITS
+    # With five years of prices (results of commit 907c74a): 217 cases, all beta 1,
+    # 64.6% with the WACC against 55.9% before it.
+    assert "every case had beta 1 and the WACC made the backtest worse (64.6% against 55.9%)" in LIMITS
+    # Every case now has a close on its filing date, so market weights.
+    assert list(bt["by_weights"]) == ["market"]
     # every company but Constellation Energy has 60 monthly returns
     one = [t for (t,) in wh.execute("SELECT ticker FROM raw.companies").fetchall()
            if val.company_inputs(wh, t).beta_fit is None
@@ -163,8 +175,12 @@ def test_companies_without_a_cover_page_share_count(wh):
 def test_fractional_splits_are_spin_offs_and_stock_dividends(wh):
     rows = wh.execute("SELECT symbol, CAST(date AS VARCHAR), ratio FROM raw.stock_splits "
                       "WHERE ratio <> round(ratio) ORDER BY symbol, date").fetchall()
-    assert sorted({s for s, _, _ in rows}) == ["CMCSA", "GE", "SCCO", "SPGI", "T"]
-    assert [d for s, d, _ in rows if s == "GE"] == ["2023-01-04", "2024-04-02"]
+    # Ten years of prices add RTX (Carrier and Otis, 2020), Merck (Organon,
+    # 2021), IBM (Kyndryl, 2021) and GE's 2019 spin-off and 2021 1-for-8 reverse split.
+    assert sorted({s for s, _, _ in rows}) == ["CMCSA", "GE", "IBM", "MRK", "RTX", "SCCO", "SPGI", "T"]
+    assert [(d, r) for s, d, r in rows if s == "GE"] == [
+        ("2019-02-26", 1.04), ("2021-08-02", 0.125), ("2023-01-04", 1.281), ("2024-04-02", 1.253)]
+    assert "spin-offs (GE, RTX, Merck, IBM, AT&T, S&P Global, Comcast)" in LIMITS
     assert "(S&P Global's FY2025 EPS is divided by 1.057)" in LIMITS
     assert wh.execute("SELECT eps_split_factor FROM mart.valuation_snapshot WHERE ticker = 'SPGI'"
                       ).fetchone()[0] == 1.057
@@ -174,6 +190,6 @@ def test_revision_limitation_counts(wh):
     from equity_desk import queries
     c = queries.revision_counts(wh)
     splits = wh.execute("SELECT count(*), count(DISTINCT symbol) FROM raw.stock_splits").fetchone()
-    assert splits == (28, 18)
-    assert "(28 events in 18 companies since December 2021)" in LIMITS
+    assert splits == (41, 25)
+    assert "(41 events in 25 companies since December 2016)" in LIMITS
     assert f"the {c['other']:,} other revisions rather than the {c['stock_split']} split effects" in LIMITS
