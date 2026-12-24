@@ -12,7 +12,7 @@ from .. import queries
 from .. import surface as sf
 from .. import valuation as val
 from ..queries import fmt
-from .common import none_figure, pct, per_share
+from .common import definition_list, none_figure, pct, per_share
 
 
 def dcf_sliders() -> html.Div:
@@ -68,7 +68,7 @@ def _peer_block(pc: val.PeerCheck) -> html.Div:
         ("Median EV/EBIT x own operating income, less net debt, per share",
          f"{fmt(pc.median_ev_ebit, 'x')} -> {per_share(pc.value_from_ev_ebit)}"),
     ]
-    return html.Dl([x for k, v in items for x in (html.Dt(k), html.Dd(v))], className="snapshot mb-0")
+    return definition_list(items, "snapshot mb-0")
 
 
 def dcf_panel(inputs: val.Inputs, overrides: dict[str, float | None], con=None) -> html.Div:
@@ -136,8 +136,7 @@ def dcf_panel(inputs: val.Inputs, overrides: dict[str, float | None], con=None) 
     if a.reinvestment_rate > 0:
         summary.append(("Implied return on new investment (growth / reinvestment rate)",
                         pct(a.revenue_growth / a.reinvestment_rate)))
-    parts.append(html.Dl([x for k, v in summary for x in (html.Dt(k), html.Dd(v))],
-                         className="snapshot", id="dcf-summary"))
+    parts.append(definition_list(summary, "snapshot", id="dcf-summary"))
     parts.append(html.H6("Sensitivity: value per share", className="mt-2"))
     parts.append(_grid_table(val.sensitivity(inputs.base, a)))
     if con is not None:
@@ -238,3 +237,28 @@ def dcf_surface(inputs: val.Inputs, overrides: dict[str, float | None], view: st
         return none_figure(dark), "Not computed: the discount rate must be above terminal growth."
     s = sf.build(view, inputs.base, a, inputs.price)
     return surface_figure(s, inputs.price_date, dark), surface_note(s, inputs.price_date)
+
+
+def overrides_from_sliders(values: list) -> dict[str, float | None]:
+    """Slider values (percent, in the order of val.SPECS) as fractions keyed
+    by assumption; None where a slider is empty."""
+    return {s.key: (None if v is None else v / 100) for s, v in zip(val.SPECS, values)}
+
+
+def dcf_card() -> dbc.Card:
+    """The DCF card of the Company view: sliders, result and the 3D view."""
+    return dbc.Card([
+        dbc.CardHeader(["DCF valuation ", html.Span(
+            "(five years of free cash flow plus a terminal value; hover an "
+            "assumption for its meaning)", className="small text-muted")]),
+        dbc.CardBody([dbc.Row([
+            dbc.Col(dcf_sliders(), lg=4),
+            dbc.Col(html.Div(id="dcf-result"), lg=8),
+        ]), dbc.Row(dbc.Col([
+            html.H6("3D view: value per share against the price", className="mt-3"),
+            dbc.RadioItems(id="dcf-surface-view", options=SURFACE_VIEWS,
+                           value="rate_growth", inline=True, className="small"),
+            dcc.Graph(id="dcf-surface", config={"displaylogo": False}),
+            html.P(id="dcf-surface-note", className="small"),
+        ]))]),
+    ], className="mt-3")

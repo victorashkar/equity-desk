@@ -8,7 +8,8 @@ from dash import dcc, html
 
 from .. import assistant as asst
 from .. import learn, queries
-from .ask import source_item
+from .ask import check_and_notes, source_item
+from .common import company_options
 
 
 def explain_result(ans: asst.Answer | None, hint: str = "") -> html.Div:
@@ -22,12 +23,7 @@ def explain_result(ans: asst.Answer | None, hint: str = "") -> html.Div:
                     className="small mb-2")
     body = [html.P(sent, className="mb-1") for sent in asst.answer_sentences(ans.text)]
     parts = [head, html.Div(body, className="ask-answer explain-answer")]
-    if ans.check is not None and ans.status == "answered":
-        parts.append(html.Div(
-            f"Source check passed: {ans.check.sentences} sentences, each cited; "
-            f"{ans.check.numbers_checked} numbers, each found in a cited source.",
-            className="small text-muted mt-2"))
-    parts += [html.Div(n, className="small text-muted mt-1") for n in ans.notes]
+    parts += check_and_notes(ans)
     if ans.sources:
         parts += [html.H6("Sources", className="mt-3 small fw-bold"),
                   html.Ul([source_item(x) for x in ans.sources], className="small ps-3 explain-sources")]
@@ -48,8 +44,7 @@ def learn_controls(companies: list[dict]) -> html.Div:
                        options=[{"label": t, "value": k} for k, t in learn.LESSON_TITLES.items()]),
         html.H6("Worked example on", className="mt-3"),
         dcc.Dropdown(id="learn-ticker", clearable=False, value="AAPL",
-                     options=[{"label": f"{c['ticker']}  {c['name']}", "value": c["ticker"]}
-                              for c in companies]),
+                     options=company_options(companies)),
         html.P("Every number in a worked example is a stored figure (with its XBRL tag and "
                "accession number) or a stored close, and every step is recomputed here and "
                "compared with the figure the rest of the app shows.", className="small text-muted mt-2"),

@@ -12,7 +12,9 @@ from .. import indicators as ind
 from .. import peers as pr
 from .. import queries
 from ..queries import fmt
-from .common import none_figure
+from .common import company_options, definition_list, none_figure
+from .dcf import dcf_card
+from .learn import EXPLAIN_HINT, explain_result
 
 
 STATEMENTS = [("income", "Income statement"), ("balance", "Balance sheet"),
@@ -51,6 +53,19 @@ def ratio_table(rows: list[dict], years: list[int]) -> dbc.Table:
 
 
 _SIC_RELATION_TEXT = {"sic4": "same SIC code", "sic2": "same SIC major group", None: "different"}
+
+
+def company_meta(company: dict, years: list[int]) -> str:
+    """The line under the ticker dropdown: name, SIC and the years shown."""
+    return (f"{company['name']} | SIC {company['sic']} {company['sic_description']} | "
+            f"fiscal years {years[0]}-{years[-1]} shown")
+
+
+def filing_links(filings: list[dict]) -> list[html.Li]:
+    """The Recent filings list, each linking to the filing on EDGAR."""
+    return [html.Li(html.A(f"{f['form']} filed {f['filing_date']} ({f['accession']})",
+                           href=f["url"], target="_blank"))
+            for f in filings]
 
 
 def peers_card(model: pr.PeerModel, ticker: str) -> dbc.Card:
@@ -98,8 +113,7 @@ def snapshot_card(snap: dict | None, cov: queries.Coverage | None = None) -> dbc
     ]
     return dbc.Card([
         dbc.CardHeader("Valuation snapshot"),
-        dbc.CardBody(html.Dl([x for k, v in items for x in (html.Dt(k), html.Dd(v))],
-                             className="snapshot mb-0")),
+        dbc.CardBody(definition_list(items, "snapshot mb-0")),
     ])
 
 
@@ -189,3 +203,43 @@ def price_figure(rows: list[tuple], symbol: str, dark: bool = True,
     )
     fig.update_annotations(x=0.01, xanchor="left", font_size=13)
     return fig
+
+
+def company_view(companies: list[dict], symbol_options: list[dict]) -> html.Div:
+    """The Company tab: statements and ratios on the left, the price chart and
+    valuation snapshot on the right, then the nearest peers and the DCF card."""
+    return html.Div(id="company-view", children=[
+        dbc.Row([
+            dbc.Col(dcc.Dropdown(id="ticker", clearable=False, value=companies[0]["ticker"],
+                                 options=company_options(companies)), md=4),
+            dbc.Col([html.Div(id="company-meta", className="small text-muted pt-2"),
+                     html.Div(id="company-data", className="small text-muted")], md=8),
+        ], className="mb-3"),
+        dbc.Row([
+            dbc.Col([
+                dbc.Tabs([dbc.Tab(label=label, tab_id=key) for key, label in STATEMENTS],
+                         id="statement-tab", active_tab="income"),
+                html.Div(id="statement", className="mt-2"),
+                html.H6("Ratios (hover a name for its formula)", className="mt-3"),
+                html.Div(id="ratios"),
+                html.Div(explain_result(None, EXPLAIN_HINT), id="explain-result",
+                         className="mt-2"),
+            ], lg=5),
+            dbc.Col([
+                dcc.Dropdown(id="symbol", options=symbol_options, clearable=False,
+                             value=symbol_options[0]["value"]),
+                dcc.Checklist(id="indicators", options=INDICATOR_OPTIONS,
+                              value=DEFAULT_INDICATORS, inline=True,
+                              className="small mt-2", inputClassName="me-1",
+                              labelClassName="me-3"),
+                dcc.Graph(id="chart", config={"displaylogo": False}),
+                dbc.Row([
+                    dbc.Col(html.Div(id="snapshot"), md=6),
+                    dbc.Col([html.H6("Recent filings"),
+                             html.Ul(id="filings", className="small")], md=6),
+                ], className="mt-2"),
+            ], lg=7),
+        ]),
+        html.Div(id="peers", className="mt-3"),
+        dcf_card(),
+    ])

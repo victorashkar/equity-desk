@@ -89,3 +89,17 @@ def screener_result(con, mins: list, maxs: list, exclude: list | None,
         summary += (f" pass {len(active)} filter{'s' if len(active) > 1 else ''}; "
                     f"{with_gap} of them lack a value for a filtered metric")
     return scr.display_rows(rows), summary + ". Click a ticker for its Company view."
+
+
+def screener_view(cov: queries.Coverage) -> html.Div:
+    """The Screener tab: filters on the left, the results on the right."""
+    return html.Div(id="screener-view", children=dbc.Row([
+        dbc.Col([html.H6("Filters (latest fiscal year)"), screener_filters()], lg=3),
+        dbc.Col([html.Div(id="scr-count", className="small text-muted mb-2"),
+                 screener_table(),
+                 html.P("P/E, EV/EBIT and free cash flow yield need a price. "
+                        + cov.price_sentence() + " For the other "
+                        f"{cov.companies - len(cov.priced)} companies these three "
+                        "columns read 'not available'.",
+                        className="small text-muted mt-2", id="scr-price-note")], lg=9),
+    ]))

@@ -38,14 +38,14 @@ from . import search as srch
 from . import valuation as val
 from . import watchlist as wl
 from .views.ask import ask_controls, ask_result
-from .views.common import DEFAULT_THEME, THEMES, theme_name, theme_switch
-from .views.company import (DEFAULT_INDICATORS, INDICATOR_OPTIONS, STATEMENTS, company_data_line,
+from .views.common import DEFAULT_THEME, THEMES, controls_and_result, theme_name, theme_switch
+from .views.company import (company_data_line, company_meta, company_view, filing_links,
                             no_price_figure, peers_card, price_figure, ratio_table, snapshot_card,
                             statement_table)
-from .views.dcf import SURFACE_VIEWS, dcf_panel, dcf_sliders, dcf_surface, slider_state
+from .views.dcf import dcf_panel, dcf_surface, overrides_from_sliders, slider_state
 from .views.learn import EXPLAIN_HINT, explain_result, learn_content, learn_controls
 from .views.library import library_controls, library_filing_list, library_results
-from .views.screener import screener_filters, screener_result, screener_table
+from .views.screener import screener_result, screener_view
 from .views.watchlist import watchlist_action, watchlist_controls, watchlist_table
 
 NOTICE = ("Research and education only. Not investment advice. Figures come from SEC filings "
@@ -59,6 +59,40 @@ def footer(con) -> html.Footer:
     return html.Footer([html.Div(NOTICE, className="fw-semibold"),
                         html.Div(" | ".join(parts), className="small text-muted")],
                        className="mt-4 pt-3 border-top")
+
+
+# Tab id and label, in the order of the tab bar.
+TABS = [("screener", "Screener"), ("company", "Company"), ("watchlist", "Watchlist"),
+        ("library", "Library"), ("ask", "Ask"), ("learn", "Learn")]
+
+
+def layout(con, companies: list[dict], cov: queries.Coverage, symbol_options: list[dict],
+           ask_mode: str) -> html.Div:
+    """The navbar with the theme switch, the tab bar, one view per tab (only
+    the active one is shown) and the footer."""
+    navbar = THEMES[DEFAULT_THEME]["navbar"]
+    return html.Div([
+        dbc.Navbar(dbc.Container([
+            html.Div([dbc.NavbarBrand("equity-desk", className="fw-bold"),
+                      html.Span("research terminal over SEC filings", className="text-muted small")],
+                     className="d-flex align-items-center"),
+            theme_switch(),
+        ], fluid=True), id="navbar", color=navbar[0], dark=navbar[1],
+            className="mb-3 border-bottom"),
+        dcc.Store(id="wl-version", data={"n": 0, "show": None}),
+        dcc.Location(id="url", refresh=False),
+        dbc.Container([
+            dbc.Tabs([dbc.Tab(label=label, tab_id=key) for key, label in TABS],
+                     id="main-tab", active_tab="screener", className="mb-3"),
+            screener_view(cov),
+            controls_and_result("watchlist-view", watchlist_controls(symbol_options), "wl-table", 3),
+            controls_and_result("library-view", library_controls(companies), "lib-results", 4),
+            controls_and_result("ask-view", ask_controls(companies, ask_mode), "ask-result", 4),
+            controls_and_result("learn-view", learn_controls(companies), "learn-content", 3),
+            company_view(companies, symbol_options),
+            footer(con),
+        ], fluid=True),
+    ], className="min-vh-100")
 
 
 def create_app(db: duckdb.DuckDBPyConnection, watchlists: wl.WatchlistStore | None = None,
@@ -78,7 +112,6 @@ def create_app(db: duckdb.DuckDBPyConnection, watchlists: wl.WatchlistStore | No
     cov = queries.coverage(con)
     symbol_options = [{"label": f"{s} ({cls})", "value": s} for s, cls in queries.symbols(con)]
     store = watchlists or wl.WatchlistStore(config.WATCHLIST_DB, [o["value"] for o in symbol_options])
-    company_names = {c["ticker"]: c["name"] for c in companies}
     # Peers are fitted once: the warehouse is read-only while the app runs.
     peer_model = pr.load(con)
     # The search index is built once, from every passage in the warehouse.
@@ -86,108 +119,19 @@ def create_app(db: duckdb.DuckDBPyConnection, watchlists: wl.WatchlistStore | No
     assistant = asst.Assistant(con, passage_index,
                                llm=asst.detect_ollama() if llm == "auto" else llm)
 
-    app.layout = html.Div([
-        dbc.Navbar(dbc.Container([
-            html.Div([dbc.NavbarBrand("equity-desk", className="fw-bold"),
-                      html.Span("research terminal over SEC filings", className="text-muted small")],
-                     className="d-flex align-items-center"),
-            theme_switch(),
-        ], fluid=True), id="navbar", color=THEMES[DEFAULT_THEME]["navbar"][0],
-            dark=THEMES[DEFAULT_THEME]["navbar"][1], className="mb-3 border-bottom"),
-        dcc.Store(id="wl-version", data={"n": 0, "show": None}),
-        dcc.Location(id="url", refresh=False),
-        dbc.Container([
-            dbc.Tabs([dbc.Tab(label="Screener", tab_id="screener"),
-                      dbc.Tab(label="Company", tab_id="company"),
-                      dbc.Tab(label="Watchlist", tab_id="watchlist"),
-                      dbc.Tab(label="Library", tab_id="library"),
-                      dbc.Tab(label="Ask", tab_id="ask"),
-                      dbc.Tab(label="Learn", tab_id="learn")],
-                     id="main-tab", active_tab="screener", className="mb-3"),
-            html.Div(id="screener-view", children=dbc.Row([
-                dbc.Col([html.H6("Filters (latest fiscal year)"), screener_filters()], lg=3),
-                dbc.Col([html.Div(id="scr-count", className="small text-muted mb-2"),
-                         screener_table(),
-                         html.P("P/E, EV/EBIT and free cash flow yield need a price. "
-                                + cov.price_sentence() + " For the other "
-                                f"{cov.companies - len(cov.priced)} companies these three "
-                                "columns read 'not available'.",
-                                className="small text-muted mt-2", id="scr-price-note")], lg=9),
-            ])),
-            html.Div(id="watchlist-view", children=dbc.Row([
-                dbc.Col(watchlist_controls(symbol_options), lg=3),
-                dbc.Col(html.Div(id="wl-table"), lg=9),
-            ])),
-            html.Div(id="library-view", children=dbc.Row([
-                dbc.Col(library_controls(companies), lg=4),
-                dbc.Col(html.Div(id="lib-results"), lg=8),
-            ])),
-            html.Div(id="ask-view", children=dbc.Row([
-                dbc.Col(ask_controls(companies, assistant.mode), lg=4),
-                dbc.Col(html.Div(id="ask-result"), lg=8),
-            ])),
-            html.Div(id="learn-view", children=dbc.Row([
-                dbc.Col(learn_controls(companies), lg=3),
-                dbc.Col(html.Div(id="learn-content"), lg=9),
-            ])),
-            html.Div(id="company-view", children=[
-                dbc.Row([
-                    dbc.Col(dcc.Dropdown(
-                        id="ticker", clearable=False, value=companies[0]["ticker"],
-                        options=[{"label": f"{c['ticker']}  {c['name']}", "value": c["ticker"]}
-                                 for c in companies]), md=4),
-                    dbc.Col([html.Div(id="company-meta", className="small text-muted pt-2"),
-                             html.Div(id="company-data", className="small text-muted")], md=8),
-                ], className="mb-3"),
-                dbc.Row([
-                    dbc.Col([
-                        dbc.Tabs([dbc.Tab(label=label, tab_id=key) for key, label in STATEMENTS],
-                                 id="statement-tab", active_tab="income"),
-                        html.Div(id="statement", className="mt-2"),
-                        html.H6("Ratios (hover a name for its formula)", className="mt-3"),
-                        html.Div(id="ratios"),
-                        html.Div(explain_result(None, EXPLAIN_HINT), id="explain-result",
-                                 className="mt-2"),
-                    ], lg=5),
-                    dbc.Col([
-                        dcc.Dropdown(id="symbol", options=symbol_options, clearable=False,
-                                     value=symbol_options[0]["value"]),
-                        dcc.Checklist(id="indicators", options=INDICATOR_OPTIONS,
-                                      value=DEFAULT_INDICATORS, inline=True,
-                                      className="small mt-2", inputClassName="me-1",
-                                      labelClassName="me-3"),
-                        dcc.Graph(id="chart", config={"displaylogo": False}),
-                        dbc.Row([
-                            dbc.Col(html.Div(id="snapshot"), md=6),
-                            dbc.Col([html.H6("Recent filings"),
-                                     html.Ul(id="filings", className="small")], md=6),
-                        ], className="mt-2"),
-                    ], lg=7),
-                ]),
-                html.Div(id="peers", className="mt-3"),
-                dbc.Card([
-                    dbc.CardHeader(["DCF valuation ", html.Span(
-                        "(five years of free cash flow plus a terminal value; hover an "
-                        "assumption for its meaning)", className="small text-muted")]),
-                    dbc.CardBody([dbc.Row([
-                        dbc.Col(dcf_sliders(), lg=4),
-                        dbc.Col(html.Div(id="dcf-result"), lg=8),
-                    ]), dbc.Row(dbc.Col([
-                        html.H6("3D view: value per share against the price", className="mt-3"),
-                        dbc.RadioItems(id="dcf-surface-view", options=SURFACE_VIEWS,
-                                       value="rate_growth", inline=True, className="small"),
-                        dcc.Graph(id="dcf-surface", config={"displaylogo": False}),
-                        html.P(id="dcf-surface-note", className="small"),
-                    ]))]),
-                ], className="mt-3"),
-            ]),
-            footer(con),
-        ], fluid=True),
-    ], className="min-vh-100")
+    app.layout = layout(con, companies, cov, symbol_options, assistant.mode)
+    _navigation_callbacks(app, {c["ticker"] for c in companies})
+    _watchlist_callbacks(app, db, store, {c["ticker"]: c["name"] for c in companies})
+    _library_and_ask_callbacks(app, db, passage_index, assistant)
+    _screener_callbacks(app, db)
+    _company_callbacks(app, db, companies, cov, peer_model, {o["value"] for o in symbol_options},
+                       assistant)
+    _learn_callbacks(app, db, assistant)
+    return app
 
-    priced = {o["value"] for o in symbol_options}
-    known = {c["ticker"] for c in companies}
 
+def _navigation_callbacks(app: Dash, known: set[str]) -> None:
+    """Links into the Company tab, the tab switch and the theme switch."""
     @app.callback(Output("ticker", "value"), Output("main-tab", "active_tab"),
                   Input("url", "search"))
     def _open_from_link(search):
@@ -195,7 +139,7 @@ def create_app(db: duckdb.DuckDBPyConnection, watchlists: wl.WatchlistStore | No
         ticker = parse_qs((search or "").lstrip("?")).get("ticker", [None])[0]
         return (ticker, "company") if ticker in known else (no_update, no_update)
 
-    views = ("screener", "company", "watchlist", "library", "ask", "learn")
+    views = [key for key, _ in TABS]
 
     @app.callback(*[Output(f"{v}-view", "style") for v in views], Input("main-tab", "active_tab"))
     def _switch_view(tab):
@@ -213,6 +157,8 @@ def create_app(db: duckdb.DuckDBPyConnection, watchlists: wl.WatchlistStore | No
     def _navbar(light):
         return THEMES[theme_name(light)]["navbar"]
 
+
+def _watchlist_callbacks(app: Dash, db, store: wl.WatchlistStore, company_names: dict) -> None:
     @app.callback(Output("wl-version", "data"), Output("wl-message", "children"),
                   Input("wl-create", "n_clicks"), Input("wl-rename", "n_clicks"),
                   Input("wl-delete", "n_clicks"), Input("wl-add", "n_clicks"),
@@ -244,6 +190,9 @@ def create_app(db: duckdb.DuckDBPyConnection, watchlists: wl.WatchlistStore | No
         return (names, selected,
                 watchlist_table(db.cursor(), store, selected, theme_name(light), company_names))
 
+
+def _library_and_ask_callbacks(app: Dash, db, passage_index: srch.PassageIndex,
+                               assistant: asst.Assistant) -> None:
     @app.callback(Output("lib-filings", "children"), Input("lib-ticker", "value"))
     def _library_filings(ticker):
         return library_filing_list(queries.library_filings(db.cursor(), ticker))
@@ -259,12 +208,22 @@ def create_app(db: duckdb.DuckDBPyConnection, watchlists: wl.WatchlistStore | No
     def _ask(_, question, ticker):
         return ask_result(assistant.ask(question or "", ticker, con=db.cursor()))
 
+
+def _screener_callbacks(app: Dash, db) -> None:
     @app.callback(Output("scr-table", "data"), Output("scr-count", "children"),
                   Input({"type": "scr-min", "metric": ALL}, "value"),
                   Input({"type": "scr-max", "metric": ALL}, "value"),
                   Input("scr-exclude-missing", "value"), Input("scr-table", "sort_by"))
     def _screen(mins, maxs, exclude, sort_by):
         return screener_result(db.cursor(), mins, maxs, exclude, sort_by)
+
+
+def _company_callbacks(app: Dash, db, companies: list[dict], cov: queries.Coverage,
+                       peer_model: pr.PeerModel, priced: set[str],
+                       assistant: asst.Assistant) -> None:
+    """Everything that follows the Company tab's ticker: statements, ratios,
+    snapshot, peers, the chart, the 'explain' panel and the DCF card."""
+    by_ticker = {c["ticker"]: c for c in companies}
 
     @app.callback(Output("symbol", "value"), Input("ticker", "value"))
     def _follow_ticker(ticker):
@@ -282,14 +241,11 @@ def create_app(db: duckdb.DuckDBPyConnection, watchlists: wl.WatchlistStore | No
                   Output("peers", "children"), Input("ticker", "value"))
     def _company(ticker):
         con = db.cursor()
-        c = next(c for c in companies if c["ticker"] == ticker)
         years = queries.fiscal_years(con, ticker)
-        meta = f"{c['name']} | SIC {c['sic']} {c['sic_description']} | fiscal years {years[0]}-{years[-1]} shown"
-        links = [html.Li(html.A(f"{f['form']} filed {f['filing_date']} ({f['accession']})",
-                                href=f["url"], target="_blank"))
-                 for f in queries.filings(con, ticker)]
-        return (meta, snapshot_card(queries.valuation_snapshot(con, ticker), cov),
-                ratio_table(queries.ratios(con, ticker, years), years), links,
+        return (company_meta(by_ticker[ticker], years),
+                snapshot_card(queries.valuation_snapshot(con, ticker), cov),
+                ratio_table(queries.ratios(con, ticker, years), years),
+                filing_links(queries.filings(con, ticker)),
                 peers_card(peer_model, ticker))
 
     @app.callback(Output({"type": "dcf", "key": ALL}, "value"),
@@ -303,16 +259,14 @@ def create_app(db: duckdb.DuckDBPyConnection, watchlists: wl.WatchlistStore | No
                   Input({"type": "dcf", "key": ALL}, "value"))
     def _dcf(ticker, values):
         con = db.cursor()
-        overrides = {s.key: (None if v is None else v / 100) for s, v in zip(val.SPECS, values)}
-        return dcf_panel(val.company_inputs(con, ticker), overrides, con)
+        return dcf_panel(val.company_inputs(con, ticker), overrides_from_sliders(values), con)
 
     @app.callback(Output("dcf-surface", "figure"), Output("dcf-surface-note", "children"),
                   Input("ticker", "value"), Input({"type": "dcf", "key": ALL}, "value"),
                   Input("dcf-surface-view", "value"), Input("theme-light", "value"))
     def _dcf_surface(ticker, values, view, light):
-        overrides = {s.key: (None if v is None else v / 100) for s, v in zip(val.SPECS, values)}
-        return dcf_surface(val.company_inputs(db.cursor(), ticker), overrides, view,
-                           dark=theme_name(light) == "dark")
+        return dcf_surface(val.company_inputs(db.cursor(), ticker), overrides_from_sliders(values),
+                           view, dark=theme_name(light) == "dark")
 
     @app.callback(Output("statement", "children"), Input("ticker", "value"),
                   Input("statement-tab", "active_tab"))
@@ -320,18 +274,6 @@ def create_app(db: duckdb.DuckDBPyConnection, watchlists: wl.WatchlistStore | No
         con = db.cursor()
         years = queries.fiscal_years(con, ticker)
         return statement_table(queries.statement(con, ticker, tab, years), years)
-
-    @app.callback(Output("learn-content", "children"), Input("learn-lesson", "value"),
-                  Input("learn-ticker", "value"))
-    def _learn(key, ticker):
-        return learn_content(learn.lesson(db.cursor(), key, ticker))
-
-    @app.callback(Output("learn-explain-result", "children"), Input("learn-explain-go", "n_clicks"),
-                  State("learn-explain-key", "value"), State("learn-ticker", "value"),
-                  prevent_initial_call=True)
-    def _learn_explain(_, which, ticker):
-        kind, key = which.split(":", 1)
-        return explain_result(learn.explain(db.cursor(), assistant, kind, key, ticker))
 
     @app.callback(Output("explain-result", "children"),
                   Input({"type": "explain", "kind": ALL, "key": ALL}, "n_clicks"),
@@ -349,12 +291,24 @@ def create_app(db: duckdb.DuckDBPyConnection, watchlists: wl.WatchlistStore | No
     @app.callback(Output("chart", "figure"), Input("symbol", "value"),
                   Input("indicators", "value"), Input("theme-light", "value"), Input("ticker", "value"))
     def _chart(symbol, shown, light, ticker):
+        dark = theme_name(light) == "dark"
         if not symbol:
-            return no_price_figure(ticker, cov, dark=theme_name(light) == "dark")
-        return price_figure(queries.price_history(db.cursor(), symbol), symbol,
-                            dark=theme_name(light) == "dark", show=shown)
+            return no_price_figure(ticker, cov, dark=dark)
+        return price_figure(queries.price_history(db.cursor(), symbol), symbol, dark=dark, show=shown)
 
-    return app
+
+def _learn_callbacks(app: Dash, db, assistant: asst.Assistant) -> None:
+    @app.callback(Output("learn-content", "children"), Input("learn-lesson", "value"),
+                  Input("learn-ticker", "value"))
+    def _learn(key, ticker):
+        return learn_content(learn.lesson(db.cursor(), key, ticker))
+
+    @app.callback(Output("learn-explain-result", "children"), Input("learn-explain-go", "n_clicks"),
+                  State("learn-explain-key", "value"), State("learn-ticker", "value"),
+                  prevent_initial_call=True)
+    def _learn_explain(_, which, ticker):
+        kind, key = which.split(":", 1)
+        return explain_result(learn.explain(db.cursor(), assistant, kind, key, ticker))
 
 
 def main(argv: list[str] | None = None) -> None:

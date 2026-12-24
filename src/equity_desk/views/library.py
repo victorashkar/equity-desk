@@ -9,10 +9,16 @@ from dash import dcc, html
 
 from .. import library as lib
 from .. import search as srch
+from .common import company_options
 
 
 LIBRARY_RESULTS = 10
 EXCERPT_CHARS = 700
+
+
+def excerpt(text: str) -> str:
+    """A passage cut to EXCERPT_CHARS characters, marked when cut."""
+    return text if len(text) <= EXCERPT_CHARS else text[:EXCERPT_CHARS] + " ..."
 
 
 def library_controls(companies: list[dict]) -> html.Div:
@@ -24,8 +30,7 @@ def library_controls(companies: list[dict]) -> html.Div:
             dbc.Button("Search", id="lib-go", color="primary"),
         ], size="sm"),
         dcc.Dropdown(id="lib-ticker", placeholder="All companies", className="mt-2",
-                     options=[{"label": f"{c['ticker']}  {c['name']}", "value": c["ticker"]}
-                              for c in companies]),
+                     options=company_options(companies)),
         dbc.RadioItems(id="lib-form", value="all", inline=True, className="small mt-2",
                        options=[{"label": "10-K and 10-Q", "value": "all"},
                                 {"label": "10-K", "value": "10-K"},
@@ -75,7 +80,6 @@ def library_results(index: srch.PassageIndex, query: str | None, ticker: str | N
     cards = []
     for h in hits:
         p = h.passage
-        text = p["text"] if len(p["text"]) <= EXCERPT_CHARS else p["text"][:EXCERPT_CHARS] + " ..."
         cards.append(dbc.Card(dbc.CardBody([
             html.Div([html.Span(f"{h.rank}. ", className="fw-bold"),
                       html.A(f"{p['ticker']} {p['form']} filed {p['filing_date']}", href=p["url"],
@@ -83,6 +87,6 @@ def library_results(index: srch.PassageIndex, query: str | None, ticker: str | N
                       html.Span(f" | {p['section_label']} | accession {p['accession']} | "
                                 f"score {h.score:.3f}", className="text-muted")],
                      className="small"),
-            html.Div(text, className="small mt-1 passage-text"),
+            html.Div(excerpt(p["text"]), className="small mt-1 passage-text"),
         ]), className="mb-2"))
     return html.Div([head] + cards)

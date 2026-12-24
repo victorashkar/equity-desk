@@ -6,7 +6,8 @@ import dash_bootstrap_components as dbc
 from dash import dcc, html
 
 from .. import assistant as asst
-from .library import EXCERPT_CHARS
+from .common import company_options
+from .library import excerpt
 
 
 ASK_EXAMPLES = [
@@ -24,8 +25,7 @@ def ask_controls(companies: list[dict], mode: str) -> html.Div:
         dbc.Textarea(id="ask-query", rows=3, placeholder=ASK_EXAMPLES[0]),
         dcc.Dropdown(id="ask-ticker", className="mt-2",
                      placeholder="Company (used when the question names none)",
-                     options=[{"label": f"{c['ticker']}  {c['name']}", "value": c["ticker"]}
-                              for c in companies]),
+                     options=company_options(companies)),
         dbc.Button("Ask", id="ask-go", color="primary", size="sm", className="mt-2 me-2"),
         html.Div(f"Mode: {mode}", id="ask-mode", className="small text-muted mt-2"),
         html.P("Answers come only from the stored XBRL figures and filing passages. Every "
@@ -44,10 +44,19 @@ def source_item(s: asst.Source) -> html.Li:
             html.A(s.title, href=s.url, target="_blank") if s.url else html.Span(s.title),
             html.Div(s.cite, className="text-muted")]
     if s.kind == "passage":
-        text = s.passage_text or ""
-        head.append(html.Div(text if len(text) <= EXCERPT_CHARS else text[:EXCERPT_CHARS] + " ...",
-                             className="passage-text mt-1"))
+        head.append(html.Div(excerpt(s.passage_text or ""), className="passage-text mt-1"))
     return html.Li(head, className="mb-2")
+
+
+def check_and_notes(ans: asst.Answer) -> list:
+    """What the source check found on an answered question, then the notes."""
+    parts = []
+    if ans.check is not None and ans.status == "answered":
+        parts.append(html.Div(
+            f"Source check passed: {ans.check.sentences} sentences, each cited; "
+            f"{ans.check.numbers_checked} numbers, each found in a cited source.",
+            className="small text-muted mt-2"))
+    return parts + [html.Div(n, className="small text-muted mt-1") for n in ans.notes]
 
 
 def ask_result(ans: asst.Answer) -> html.Div:
@@ -63,12 +72,7 @@ def ask_result(ans: asst.Answer) -> html.Div:
     body = [html.P(asst.render(sent, ans.sources), className="mb-1")
             for sent in asst.answer_sentences(ans.text)]
     parts = [head, html.Div(body, id="ask-answer", className="ask-answer")]
-    if ans.check is not None and ans.status == "answered":
-        parts.append(html.Div(
-            f"Source check passed: {ans.check.sentences} sentences, each cited; "
-            f"{ans.check.numbers_checked} numbers, each found in a cited source.",
-            className="small text-muted mt-2"))
-    parts += [html.Div(n, className="small text-muted mt-1") for n in ans.notes]
+    parts += check_and_notes(ans)
     if ans.sources:
         parts += [html.H6("Sources retrieved", className="mt-3"),
                   html.Ul([source_item(s) for s in ans.sources], className="small ps-3",
