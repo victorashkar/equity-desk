@@ -1465,7 +1465,7 @@ database, and compare.
   These are why total liabilities is derived only when the company does not
   tag it (section 2), and why that derivation is checked against the
   reported figure.
-- **Valuation inputs (1,048 checks, all pass).** For each company the DCF's
+- **Valuation inputs (1,073 checks, all pass).** For each company the DCF's
   starting figures (revenue, debt, cash, cover-page shares) and seven
   default assumptions (growth, margin, tax rate, reinvestment, working
   capital share, cost of debt and debt weight, section 8) are worked out
@@ -1475,7 +1475,9 @@ database, and compare.
   be missing too. The
   10-year Treasury yield is read again from the Treasury file, and for the
   five priced companies the close, market value, enterprise value, P/E,
-  EV/EBIT and free cash flow yield are recomputed from the price file.
+  EV/EBIT and free cash flow yield are recomputed from the price file, and
+  the same three multiples on TTM figures, with the TTM end date, from the
+  twelve months to the latest quarter end, debt and cash at that date.
 - **Revisions (20,199 checks, all pass).** Every row of the revisions table
   (section 2) is rebuilt from the SEC file: all the 10-K rows of that tag
   and fiscal year are collected again, the earliest gives the first value,

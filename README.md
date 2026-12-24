@@ -95,8 +95,8 @@ rather than to the app's own output.
 - Formulas in the open: ratios and multiples are SQL (dbt models) that store their formula
   text next to each value, so the app can show how a figure was built.
 - Independent checks: the evaluation suite rereads the raw 10-K rows and traces all 21,227
-  stored facts, recomputes all 12,987 ratios and 1,048 DCF inputs from them in separate
-  Python. Every assistant sentence must cite a stored figure or passage, and an answer
+  stored facts, recomputes all 12,987 ratios and 1,073 DCF and market-multiple inputs from them in
+  separate Python. Every assistant sentence must cite a stored figure or passage, and an answer
   with a number missing from its sources is rejected.
 
 Deliberately left out: price forecasts, buy or sell signals and anything that needs an
@@ -292,7 +292,7 @@ flowchart LR
 
 ## Results
 
-Every number here was produced on 23 December 2026 on commit `4250cb6`
+Every number here was produced on 24 December 2026 on commit `b604ab6`
 with no uncommitted code or data, on an Apple M3 Ultra (28 cores, 96 GB)
 under macOS 26.5.1, Python 3.11.16. Each results file repeats this under
 `"run"`. Counts and scores are the same on any machine (CI recomputes
@@ -314,10 +314,10 @@ them); timings are from this machine only.
 | XBRL concept coverage, latest fiscal year, 25 core concepts, 100 companies | 83.3% (80.4% from reported tags only; 71 values derived); 4 companies have all 25; bank lines: net interest income for 12, provision for credit losses for 15 |
 | Derived total liabilities against the reported figure | within 1% in 693 of 704 company-years |
 | dbt schema tests | 110 of 111 pass; 1 warn-only list of 1 net margin above 100% (CME 2017) for review |
-| Warehouse build from the extract | median 1,133 ms |
-| Freshness | all five source tables 1 day old on 2026-12-23; nothing stale |
-| All queries behind one Company view | median 7.3 ms |
-| One screener refresh on all 100 companies | median 3.6 ms, p95 3.9 ms |
+| Warehouse build from the extract | median 1,353 ms |
+| Freshness | all five source tables 2 days old on 2026-12-24; nothing stale |
+| All queries behind one Company view | median 6.2 ms |
+| One screener refresh on all 100 companies | median 3.4 ms, p95 3.8 ms |
 
 The concepts most often missing are gross profit (73 companies), R&D (60) and cost of
 revenue (46), mostly banks, insurers and service companies whose statements have no such
@@ -331,7 +331,7 @@ compare FY2024 gross margin, ROE and free cash flow of the five fixture companie
 | Measure | Result |
 |---|---|
 | DCF with every default taken from the filings or stored prices | 42 of 100 companies (50 before the WACC and working capital) |
-| One DCF slider move (DCF, grid, peer multiples, 52-week range) | median 13.3 ms |
+| One DCF slider move (DCF, grid, peer multiples, 52-week range) | median 12.8 ms |
 | Backtest: default DCF on each past 10-K, only what was public that day, against the close two years later | 20 cases, median absolute gap 47.2%; DCF below the later price in 12 of 20 |
 | The same 20 cases before the WACC (beta 1, no debt, no working capital) | median absolute gap 42.2%; DCF below the later price in 17 of 20 |
 | Market-implied terminal growth inside the sensitivity grid (1.5% to 3.5%) | 4 of 20 cases (6 before the WACC) |
@@ -350,8 +350,8 @@ not fair values, on 20 overlapping windows of four companies.
 | Measure | Result |
 |---|---|
 | Passage search on the committed extract (3,708 passages): right passage in the top 5, 22 hand-labelled queries | 19 of 22 (21 of 22 filtered to the company) |
-| Search latency, committed extract | median 0.92 ms, p95 1.10 ms |
-| Search latency, all 100 companies (97,203 passages) | median 20.3 ms, p95 24.9 ms |
+| Search latency, committed extract | median 0.90 ms, p95 1.07 ms |
+| Search latency, all 100 companies (97,203 passages) | median 20.1 ms, p95 24.4 ms |
 | 40 hand-written questions, no model: figures, refusals, not found | 12 of 12, 10 of 10, 8 of 8 |
 | 40 hand-written questions: passage questions answered from the labelled section | 5 of 10 |
 
@@ -362,7 +362,7 @@ the company and 1,447 also cite the 10-K passage that prints it.
 ### Evaluation suite
 
 `python -m equity_desk.evaluation --check` reruns everything on the
-committed extract (about 4 s) and prints, among other lines:
+committed extract (about 5 s) and prints, among other lines:
 
 ```
 Financial checks: 88,846 of 88,890 pass (99.95%)
