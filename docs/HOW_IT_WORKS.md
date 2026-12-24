@@ -769,7 +769,7 @@ number can look absurd while the arithmetic is right:
   want profitable companies only.
 
 **Speed.** One screener refresh (read the 100 companies, apply the filters,
-sort, format the table) takes a median 3.6 ms on the machine used for the
+sort, format the table) takes a median 3.5 ms on the machine used for the
 benchmark (section 18), measured over 200 refreshes of five different screens.
 
 ## 8. The DCF valuation
@@ -1320,7 +1320,7 @@ recomputed by hand (0.028425 / 0.119418 = 0.238). The grid centre is checked
 against the base case for every company with a full default DCF (42 of 42),
 and Apple's defaults are checked against the figures above. One slider move
 (DCF, grid, scenarios, tornado, the four peer multiples and the 52-week
-range) takes a median 18.6 ms (16.7 ms when five years of closes were
+range) takes a median 18.3 ms (16.7 ms when five years of closes were
 stored); reading the five peers' figures and closes is most of it. Every
 tornado of the 50 companies with a full default DCF is centred on its base
 DCF; beta tops 17 of them, the equity risk premium 15, the operating margin
@@ -1661,7 +1661,7 @@ words: "how many employees" finds the table "number of employees was
 approximately" before the sentence that says "138,200 employees". The tool is
 a fast way to the right page, not an answer.
 
-A search over the five companies takes a median 0.93 ms; over all 97,203
+A search over the five companies takes a median 0.90 ms; over all 97,203
 passages of the 100 companies a median 21 ms, after a one-off index build of
 about 10 seconds when the app starts.
 
@@ -2417,10 +2417,10 @@ trust:
   peers in the same industry) depend only on the data and the code. Anyone
   who runs the command on the same commit gets the same number, and the
   automated tests on GitHub recompute most of them on every change.
-- **Timings** (3.6 ms for a screener refresh, 18.6 ms for a DCF slider
+- **Timings** (3.5 ms for a screener refresh, 18.3 ms for a DCF slider
   move) depend on the computer. On a slower laptop they will be larger.
   Re-running on the same machine moved them by a few percent: the screener
-  refresh was 3.9 ms in an earlier run, then 3.5 ms, 3.6 ms and 3.6 ms.
+  refresh was 3.9 ms in an earlier run, then 3.5 ms, 3.6 ms, 3.6 ms and 3.5 ms.
 
 Re-running everything on 23 December 2026, after the bank lines were added,
 changed the counts the new tags touch (coverage, facts, the question set,

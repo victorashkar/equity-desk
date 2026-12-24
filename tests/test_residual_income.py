@@ -338,3 +338,5 @@ def test_benchmark_counts_finance_filers_with_a_value(wh):
     assert s["values"]["JPM"]["per_share"] == round(
         val.residual_income(*(lambda i: (i.book_equity, i.shares, i.ri_assumptions()))(
             val.company_inputs(wh, "JPM"))).per_share, 2)
+    committed = json.loads((ROOT / "results" / "benchmark.json").read_text())["residual_income"]
+    assert committed == json.loads(json.dumps(s))

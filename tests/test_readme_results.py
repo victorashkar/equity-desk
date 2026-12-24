@@ -35,6 +35,13 @@ def test_benchmark_numbers_in_the_readme_match_results_benchmark_json():
     assert f"median {sp['company_view_queries']['p50_ms']:.1f} ms" in RESULTS
     assert f"median {sp['warehouse_build']['p50_ms']:,.0f} ms" in RESULTS
     assert f"median {b['dcf']['slider_recompute']['p50_ms']:.1f} ms" in RESULTS
+    ri = b["residual_income"]
+    jpm = ri["values"]["JPM"]
+    assert (f"{ri['valued']} of {ri['finance_filers']} get a value; grid centre equals the base "
+            f"case for {ri['grid_centre_equals_base']} of {ri['valued']}; value below the close "
+            f"for {ri['value_below_close']} of {ri['valued']} (JPMorgan ${jpm['per_share']:,.2f}, "
+            f"{jpm['implied_pb']:.2f}x book, against ${jpm['close']:,.2f}, "
+            f"{jpm['market_pb']:.2f}x)") in RESULTS
     bt = b["valuation_backtest"]
     assert f"median absolute gap {bt['median_abs_gap']:.1%}" in RESULTS
     assert f"{bt['inside_grid']} of {bt['cases']} cases" in RESULTS
