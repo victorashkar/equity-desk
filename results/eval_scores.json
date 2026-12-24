@@ -1,7 +1,7 @@
 {
   "run": {
     "command": "python -m equity_desk.evaluation --freeze",
-    "started_at": "2026-12-24T00:40:36-08:00",
+    "started_at": "2026-12-24T02:36:48-08:00",
     "machine": {
       "os": "macOS 26.5.1",
       "arch": "arm64",
@@ -17,7 +17,7 @@
       "scikit-learn": "1.9.1",
       "networkx": "3.6.1"
     },
-    "commit": "b604ab67dc2d",
+    "commit": "3b8e035d84b2",
     "uncommitted_code_or_data": false
   },
   "extract_retrieved": "2026-12-22",
@@ -26,19 +26,20 @@
     "answer_accuracy": 0.95614,
     "refusal_accuracy": 0.863636,
     "unanswerable_accuracy": 0.988372,
-    "check_pass_rate": 0.999505,
+    "check_pass_rate": 0.999798,
     "check_pass_rate_fact": 1.0,
     "check_pass_rate_ratio": 1.0,
     "check_pass_rate_identity": 0.986783,
     "check_pass_rate_valuation": 1.0,
     "check_pass_rate_revision": 1.0,
     "check_pass_rate_quarter": 1.0,
-    "check_pass_rate_ttm_ratio": 1.0
+    "check_pass_rate_ttm_ratio": 1.0,
+    "check_pass_rate_price": 1.0
   },
   "counts": {
     "questions": 516,
-    "checks": 88890,
-    "checks_passed": 88846
+    "checks": 218347,
+    "checks_passed": 218303
   },
   "checks": {
     "fact": {
@@ -647,25 +648,25 @@
       ]
     },
     "valuation": {
-      "checked": 1073,
-      "passed": 1073,
+      "checked": 2508,
+      "passed": 2508,
       "pass_rate": 1.0,
       "by_input": {
         "beta": {
-          "checked": 5,
-          "passed": 5
+          "checked": 100,
+          "passed": 100
         },
         "cash": {
           "checked": 69,
           "passed": 69
         },
         "close": {
-          "checked": 5,
-          "passed": 5
+          "checked": 100,
+          "passed": 100
         },
         "close_date": {
-          "checked": 5,
-          "passed": 5
+          "checked": 100,
+          "passed": 100
         },
         "cost_of_debt": {
           "checked": 100,
@@ -676,32 +677,36 @@
           "passed": 100
         },
         "enterprise_value": {
-          "checked": 5,
-          "passed": 5
+          "checked": 100,
+          "passed": 100
         },
         "enterprise_value_ttm": {
-          "checked": 5,
-          "passed": 5
+          "checked": 100,
+          "passed": 100
+        },
+        "eps_split_factor": {
+          "checked": 100,
+          "passed": 100
         },
         "ev_ebit": {
-          "checked": 5,
-          "passed": 5
+          "checked": 100,
+          "passed": 100
         },
         "ev_ebit_ttm": {
-          "checked": 5,
-          "passed": 5
+          "checked": 100,
+          "passed": 100
         },
         "fcf_yield": {
-          "checked": 5,
-          "passed": 5
+          "checked": 100,
+          "passed": 100
         },
         "fcf_yield_ttm": {
-          "checked": 5,
-          "passed": 5
+          "checked": 100,
+          "passed": 100
         },
         "market_cap": {
-          "checked": 5,
-          "passed": 5
+          "checked": 100,
+          "passed": 100
         },
         "missing starting figures": {
           "checked": 31,
@@ -712,12 +717,12 @@
           "passed": 100
         },
         "pe": {
-          "checked": 5,
-          "passed": 5
+          "checked": 100,
+          "passed": 100
         },
         "pe_ttm": {
-          "checked": 5,
-          "passed": 5
+          "checked": 100,
+          "passed": 100
         },
         "reinvestment_rate": {
           "checked": 100,
@@ -739,6 +744,10 @@
           "checked": 69,
           "passed": 69
         },
+        "shares_split_factor": {
+          "checked": 100,
+          "passed": 100
+        },
         "tax_rate": {
           "checked": 100,
           "passed": 100
@@ -748,8 +757,8 @@
           "passed": 69
         },
         "ttm_period_end": {
-          "checked": 5,
-          "passed": 5
+          "checked": 100,
+          "passed": 100
         },
         "working_capital_rate": {
           "checked": 100,
@@ -1006,6 +1015,26 @@
         "roic": {
           "checked": 1093,
           "passed": 1093
+        }
+      },
+      "failures": []
+    },
+    "price": {
+      "checked": 128022,
+      "passed": 128022,
+      "pass_rate": 1.0,
+      "by_item": {
+        "daily row": {
+          "checked": 127892,
+          "passed": 127892
+        },
+        "source": {
+          "checked": 102,
+          "passed": 102
+        },
+        "split": {
+          "checked": 28,
+          "passed": 28
         }
       },
       "failures": []
