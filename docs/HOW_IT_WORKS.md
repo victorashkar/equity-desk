@@ -1691,12 +1691,14 @@ Each chain runs the same steps:
 4. **Compute**: work out the ratios and multiples (sections 3 and 4) and
    how old each kind of data is. These formulas are the dbt files described
    in section 13, not code inside the app.
-5. **Schema tests**: check the tables step 4 just made against the 70 dbt
-   rules of section 13 (one value per company and year, every ticker a known
-   company, gross margin between -100% and 100%, and so on). If a rule
+5. **Schema tests**: check the tables step 4 just made against the 111 dbt
+   rules of section 13 (one value per company and year, one row per company
+   and fiscal quarter, every ticker a known company, gross margin between
+   -100% and 100%, a trailing twelve-month figure only over four contiguous
+   quarters, and so on). If a rule
    fails, for example because a figure was stored in thousands instead of
    dollars, the run stops here, so the search and the freshness report are
-   not refreshed on top of a broken table. On the stored data 56 rules hold
+   not refreshed on top of a broken table. On the stored data 110 rules hold
    and the one flag-only rule lists one net margin above 100% (CME's 2017,
    lifted by a one-off tax benefit).
 6. **Index** (fundamentals only): rebuild the search over the filing text

@@ -241,19 +241,21 @@ def _computed_warehouse(tmp_path):
 
 @needs_dbt
 def test_schema_tests_pass_on_the_extract(tmp_path):
-    """The 70 tests in models/staging/staging.yml and models/marts/marts.yml run
-    on the marts compute wrote. 69 pass; the warn-only review list holds the
+    """The 111 tests in models/sources.yml, models/staging/staging.yml and
+    models/marts/marts.yml run on the tables load and compute wrote. 110 pass
+    (41 of them on the quarterly calendar, the quarterly facts and the TTM
+    marts); the warn-only review list holds the
     one net margin above 1 (CME 2017, a tax benefit). Interactive Brokers'
     2021-2025 margins left the list when its revenue moved from the
     customer-contract tag (fees only) to RevenuesNetOfInterestExpense."""
     db = _computed_warehouse(tmp_path)
     out = pipeline.schema_tests(db, "2026-12-22", tmp_path / "dbt")
     assert out["ran"] is True
-    assert (out["tests"], out["pass"], out["warn"], out["fail"], out["error"]) == (70, 69, 1, 0, 0)
+    assert (out["tests"], out["pass"], out["warn"], out["fail"], out["error"]) == (111, 110, 1, 0, 0)
     assert out["failed"] == []
     assert out["warned"] == ["net_margin_above_1_for_review (1 rows)"]
     assert pipeline.format_schema_tests(out).startswith(
-        "dbt schema tests: 70 run, 69 pass, 1 warn, 0 fail, 0 error")
+        "dbt schema tests: 111 run, 110 pass, 1 warn, 0 fail, 0 error")
 
 
 @needs_dbt

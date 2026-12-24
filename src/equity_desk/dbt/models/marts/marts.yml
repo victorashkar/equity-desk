@@ -91,6 +91,132 @@ models:
               arguments: {max_value: 1}
               config: {where: "ratio = 'net_margin'", severity: warn}
 
+  - name: fundamentals_quarterly
+    description: >
+      One row per company and fiscal quarter of the calendar, one column per
+      quarterly concept (flows for the quarter's three months, balance sheet
+      lines at its end); NULL means not reported.
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [ticker, fiscal_year, fiscal_quarter]
+      - unique_combination:
+          name: quarter_index_unique_per_company
+          arguments:
+            columns: [ticker, quarter_index]
+      - expression_is_true:
+          name: quarter_index_is_fiscal_year_times_4_plus_quarter
+          arguments:
+            expression: "quarter_index = fiscal_year * 4 + fiscal_quarter"
+      - expression_is_true:
+          name: quarter_ends_after_it_starts
+          arguments:
+            expression: "period_start is null or period_end > period_start"
+      # 12 or 13 weeks, up to 16 for a fourth quarter (Costco's year is
+      # 12-12-12-16 weeks, so its derived fourth quarter covers 112 days).
+      - expression_is_true:
+          name: quarter_covers_80_to_115_days
+          arguments:
+            expression: "period_start is null or period_end - period_start + 1 between 80 and 115"
+    columns:
+      - name: ticker
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_companies')
+                field: ticker
+      - name: fiscal_quarter
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [1, 2, 3, 4]
+      - name: period_end
+        data_tests: [not_null]
+
+  - name: ttm
+    description: >
+      Trailing twelve months per company at every quarter end: each flow summed
+      over four quarters with window functions, NULL unless all four report it
+      and the quarters are contiguous; balance sheet lines at the quarter end.
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [ticker, fiscal_year, fiscal_quarter]
+      - expression_is_true:
+          name: ttm_only_on_four_contiguous_quarters
+          arguments:
+            expression: "contiguous = (quarters_in_window = 4 and window_start is not null)"
+      - expression_is_true:
+          name: ttm_flows_null_unless_contiguous
+          arguments:
+            expression: >
+              contiguous or (revenue is null and cost_of_revenue is null and gross_profit is null
+              and operating_income is null and pretax_income is null and income_tax is null
+              and net_income is null and operating_cash_flow is null and capex is null)
+      - expression_is_true:
+          name: ttm_window_covers_350_to_380_days
+          arguments:
+            expression: "not contiguous or window_days between 350 and 380"
+      - expression_is_true:
+          name: ttm_window_has_exactly_one_latest_quarter_per_company
+          arguments:
+            expression: "is_latest = (period_end = (select max(q.period_end) from {{ ref('fundamentals_quarterly') }} q where q.ticker = ttm.ticker))"
+    columns:
+      - name: ticker
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_companies')
+                field: ticker
+      - name: is_latest
+        data_tests: [not_null]
+      - name: quarters_in_window
+        data_tests:
+          - accepted_range:
+              arguments: {min_value: 1, max_value: 4}
+
+  - name: ratios_ttm
+    description: Trailing twelve-month ratios per company and quarter end in long form, each with its formula.
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [ticker, fiscal_year, fiscal_quarter, ratio]
+    columns:
+      - name: ticker
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('ttm')
+                field: ticker
+      - name: ratio
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [revenue, operating_income, net_income, free_cash_flow, gross_margin,
+                         operating_margin, net_margin, fcf_margin, roe, roic, revenue_growth,
+                         debt_to_equity, current_ratio]
+      - name: formula
+        data_tests: [not_null]
+      - name: value
+        description: NULL when an input or a quarter is missing; never replaced by zero.
+        data_tests:
+          - accepted_range:
+              name: ttm_gross_margin_between_minus_1_and_1
+              arguments: {min_value: -1, max_value: 1}
+              config: {where: "ratio = 'gross_margin'"}
+          - accepted_range:
+              name: ttm_operating_margin_between_minus_5_and_1
+              arguments: {min_value: -5, max_value: 1}
+              config: {where: "ratio = 'operating_margin'"}
+          - accepted_range:
+              name: ttm_net_margin_between_minus_5_and_5
+              arguments: {min_value: -5, max_value: 5}
+              config: {where: "ratio = 'net_margin'"}
+
   - name: valuation_snapshot
     description: Market multiples on the latest stored close against the latest fiscal year.
     data_tests:

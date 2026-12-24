@@ -44,6 +44,48 @@ models:
       - name: derived
         data_tests: [not_null]
 
+  - name: stg_quarterly_fundamentals
+    description: >
+      The chosen value per company, concept and fiscal quarter; a derived value
+      (fourth quarter, or a quarter from two year-to-date figures) carries its formula.
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [ticker, concept, fiscal_year, fiscal_quarter]
+      - keys_exist_in:
+          name: quarterly_fact_quarter_is_in_the_calendar
+          arguments:
+            columns: [ticker, fiscal_year, fiscal_quarter, period_end]
+            to: source('normalised', 'fiscal_quarters')
+      - expression_is_true:
+          name: quarterly_fact_derived_exactly_when_it_has_a_formula
+          arguments:
+            expression: "derived = (formula is not null)"
+      - expression_is_true:
+          name: quarterly_fourth_quarter_flows_are_derived
+          arguments:
+            expression: "fiscal_quarter < 4 or period_start is null or derived"
+    columns:
+      - name: ticker
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_companies')
+                field: ticker
+      - name: concept
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [revenue, cost_of_revenue, gross_profit, operating_income, pretax_income,
+                         income_tax, net_income, operating_cash_flow, capex, cash, current_assets,
+                         total_assets, current_liabilities, long_term_debt, short_term_debt, equity]
+      - name: value
+        data_tests: [not_null]
+      - name: accession
+        data_tests: [not_null]
+
   - name: stg_prices
     description: Daily prices for stocks, ETFs and crypto pairs.
     data_tests:

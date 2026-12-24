@@ -24,12 +24,13 @@ What it does:
 - **Watchlists, a Learn tab** with six short lessons worked on stored
   figures, and a dark/light theme.
 
-The ratios, multiples, table ages and revision history are
-dbt-duckdb models in [src/equity_desk/dbt](src/equity_desk/dbt)
-(four staging views and five marts: `fundamentals_wide`, `ratios`,
-`valuation_snapshot`, `freshness`, `revisions`), formulas stored as text,
-checked by 70 dbt schema tests (unique keys, not null, relationships,
-margin ranges, change = latest - first on revisions). Each refresh and
+The ratios, multiples, trailing twelve-month (TTM) figures, table ages
+and revision history are dbt-duckdb models in [src/equity_desk/dbt](src/equity_desk/dbt) (five staging views and eight
+marts: `fundamentals_wide`, `ratios`, `valuation_snapshot`, `freshness`,
+`revisions`, `fundamentals_quarterly`, `ttm`, `ratios_ttm`), formulas
+stored as text, checked by 111 dbt schema tests (unique keys, not null,
+relationships, margin ranges, change = latest - first on revisions, one row
+per fiscal quarter, TTM only over four contiguous quarters). Each refresh and
 Airflow run runs them after building the marts (the `schema_tests` step)
 and stops on a failed test. Two Apache Airflow DAGs keep the data current: weekly for SEC
 fundamentals and filing text, daily for prices and Treasury yields.
@@ -217,7 +218,7 @@ flowchart LR
         PR[prices<br/>gap, jump, split checks]
         WH[warehouse<br/>build schemas, load, compute]
         TR[transform<br/>run dbt model files,<br/>or dbt build]
-        DBT[dbt/<br/>stg_* views, ratios,<br/>valuation_snapshot, freshness,<br/>revisions, 70 schema tests]
+        DBT[dbt/<br/>stg_* views, ratios,<br/>valuation_snapshot, freshness,<br/>revisions, quarterly, ttm,<br/>ratios_ttm, 111 schema tests]
     end
 
     subgraph Analytics[Analytics]
