@@ -34,7 +34,8 @@ COLOURS = ("surface", "raised", "border", "border-strong", "text", "muted", "acc
            "on-accent", "positive", "negative", "na", "hover", "shadow",
            "chart-grid", "chart-1", "chart-2", "chart-3", "chart-4", "chart-band",
            "chart-plane", "chart-implied", "chart-marker", "chart-gross", "chart-operating",
-           "chart-net", "scale-low", "scale-mid", "scale-high")
+           "chart-net", "scale-low", "scale-mid", "scale-high",
+           "series-1", "series-2", "series-3", "series-4")
 TEXT_COLOURS = ("text", "muted", "accent", "positive", "negative", "na")
 SURFACES = ("surface", "raised")
 
@@ -182,6 +183,11 @@ def test_every_colour_in_the_figures_comes_from_the_tokens(wh, name):
         figs[f"operating income {ticker}"] = flow_figure(t, "operating_income", dark)
         figs[f"margins {ticker}"] = margin_figure(t, dark)
         figs[f"bridge {ticker}"] = bridge_figure(tr.bridge(wh, ticker, "FY2025"), dark)
+    # The Compare tab: four companies, J&J with missing margins, PM with
+    # returns left out.
+    from equity_desk.views.compare import COMPARE_FIGURES, compare_panel
+    out = compare_panel(wh, ["KO", "PM", "MRK", "JNJ"], {}, dark=dark)
+    figs.update(zip(COMPARE_FIGURES, out[-len(COMPARE_FIGURES):]))
     allowed = _allowed(name)
     for key, fig in figs.items():
         used = _colours(fig.to_plotly_json())

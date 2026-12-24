@@ -8,6 +8,7 @@ import plotly.graph_objects as go
 from dash import dcc, html
 from plotly.subplots import make_subplots
 
+from .. import compare as cmp
 from .. import indicators as ind
 from .. import peers as pr
 from .. import queries
@@ -137,8 +138,13 @@ def peers_card(model: pr.PeerModel, ticker: str) -> dbc.Card:
                      html.Td(f"{r['similarity']:.2f}", className="text-end"),
                      html.Td(", ".join(r["top_ratios"]))], title=r["reason"])
             for r in rows]
-    return dbc.Card([header, dbc.CardBody(dbc.Table([head, html.Tbody(body)],
-                                                    **{**FIN_TABLE, "className": "fin-table mb-0"}))])
+    # Opens the Compare tab with this company and its nearest peers (four in all).
+    link = dcc.Link(f"Compare {ticker} with {', '.join(r['ticker'] for r in rows[:cmp.MAX_COMPANIES - 1])}",
+                    href=cmp.peers_link(ticker, [r["ticker"] for r in rows]),
+                    id="peers-compare-link", className="small")
+    return dbc.Card([header, dbc.CardBody([
+        dbc.Table([head, html.Tbody(body)], **{**FIN_TABLE, "className": "fin-table mb-2"}),
+        link])])
 
 
 def snapshot_card(snap: dict | None, cov: queries.Coverage | None = None) -> dbc.Card:

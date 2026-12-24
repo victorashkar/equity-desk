@@ -2077,6 +2077,75 @@ nearest are Bank of America, Citigroup, BNY, Schwab and American Express.
 ratios (7 of 17) and get no peers; the Company view says so. Latest fiscal
 years can end up to a year apart.
 
+### Comparing companies side by side
+
+The Compare tab puts two to four companies next to each other. The peers card
+in the Company view has a link that opens it with the company and its three
+nearest peers, and the page address holds the choice (`/?compare=KO,PM`), so
+a comparison can be bookmarked or sent and reopens the same way.
+
+**The ratio table.** Each ratio appears twice: on each company's latest
+fiscal year and on its trailing twelve months. These are the same figures as
+in each Company view, read from the same tables, with the formula under the
+ratio's name. Fiscal years and TTM windows can end in different months, so
+every figure says which period it covers (FY2025, or "to 2026-10-02").
+
+On each line the best and worst company are marked in words ("best",
+"worst") and in colour. Higher is better for margins, returns, growth, the
+current ratio and interest cover; lower is better for debt to equity. Two
+rules keep the marks honest:
+
+- A figure the filings do not give reads "not available" and is never
+  ranked. Merck and Johnson & Johnson tag no operating income, so their
+  operating margin is not available and Coca-Cola is not called "worst"
+  just because it is the only one with a number next to Philip Morris.
+- A ratio whose denominator is zero or negative is shown but not ranked.
+  Philip Morris has negative shareholders' equity (-$9,994m at the end of
+  FY2025, after years of buybacks and dividends), so its debt to equity is
+  -4.89x. A lower debt to equity is normally better, but -4.89x is not
+  "less debt" than Coca-Cola's 1.41x; it only means the denominator is
+  below zero. The same goes for return on equity, and for ROIC when
+  invested capital (equity + debt - cash) is below zero.
+
+When fewer than two companies can be ranked on a line, or all have the
+same figure, nothing is marked.
+
+**Worked example, Coca-Cola against Philip Morris, FY2025 operating margin.**
+Coca-Cola: operating income $13,762m / revenue $47,941m = 28.7%. Philip
+Morris: $14,892m / $40,648m = 36.6%. Philip Morris is marked best and
+Coca-Cola worst. (PepsiCo, the obvious rival, is not one of the 100 stored
+companies: the universe rule allows 25 per SIC division and that division
+was full.)
+
+**Indexed revenue.** Companies of very different size are easier to
+compare on growth when they start from the same point. The chart divides each
+company's revenue by its revenue in the first fiscal year all of them
+report and multiplies by 100. Coca-Cola's revenue went from $41,863m in
+FY2016 to $47,941m in FY2025: 47,941 / 41,863 x 100 = 114.5. Philip Morris
+went from $26,685m to $40,648m: 152.3. So Philip Morris grew its revenue by
+about half over the nine years, Coca-Cola by about a seventh (Coca-Cola's
+revenue fell to FY2018 and FY2020 before it grew again; the dip in its line
+is in the stored 10-K figures).
+A year a company does not report is a gap in its line, never a guess.
+
+**Small multiples.** Gross, operating and net margin each get a panel, and
+so do ROE and ROIC. The panels of a group share one vertical scale, so a
+line that sits higher in one panel is higher in the others too. Returns on
+negative equity or capital are left out of the chart, with a note, for the
+same reason they are not ranked.
+
+**Default DCF against the close.** Each company's DCF with every assumption
+at its default from the filings and prices (section 8), next to the last
+stored close: Coca-Cola $58.00 against $92.78, 37.5% below. A company whose
+filings lack a line the DCF needs, such as operating income, shows "not
+available" with the missing default named. These values are starting points,
+not fair values.
+
+**On a phone** the table turns into one card per company with the same
+figures and marks. The figures fade in and the charts move to a new
+selection over 0.2 seconds, the design system's standard duration; a device
+set to reduce motion gets no fade and no chart movement.
+
 ## 16. The Learn tab: lessons worked on real filings
 
 The Learn tab has six short lessons: reading the three statements, margins,

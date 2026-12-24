@@ -16,12 +16,14 @@ What it does:
   sliders, a sensitivity grid, a football field against peer multiples and the traded price, bear,
   base and bull scenarios from the company's own years and a tornado of each assumption's effect;
   revised figures are marked with their filing history, and a Revisions tab ranks the largest.
-- **Library and Ask**: the latest 10-K and 10-Q of each company, split into
-  items and passages and searchable. The Ask tab answers only from the
-  stored figures and passages; every sentence cites its source, an answer
-  whose numbers are not in the cited sources is rejected, and questions
-  about guidance, forecasts or advice get a fixed refusal. It works without
-  any AI model and can use a local Ollama model if one is installed.
+- **Compare**: two to four companies side by side: latest fiscal-year and TTM ratios with formulas, best and worst marked
+  (a missing figure is "not available" and never ranked), revenue indexed to the first common year, margin and return
+  small multiples on shared axes and each default DCF against its close; the selection is in the address (`/?compare=KO,PM`).
+- **Library and Ask**: the latest 10-K and 10-Q of each company, split into items and passages and
+  searchable. The Ask tab answers only from the stored figures and passages; every sentence cites
+  its source, an answer whose numbers are not in the cited sources is rejected, and questions about
+  guidance, forecasts or advice get a fixed refusal. It works without any AI model and can use a
+  local Ollama model if one is installed.
 - **Watchlists, a Learn tab** with six short lessons worked on stored
   figures, and a dark/light theme.
 
@@ -125,7 +127,7 @@ companies.
 ## Screenshots
 
 Headless Chrome captures of the app on the committed files by
-`python scripts/capture_views.py`, `capture_football.py`, `capture_tornado.py`, `capture_revisions.py`, `capture_ttm.py` and `capture_trends.py`,
+`python scripts/capture_views.py`, `capture_compare.py`, `capture_football.py`, `capture_tornado.py`, `capture_revisions.py`, `capture_ttm.py` and `capture_trends.py`,
 with the 97,203 passages in `data/library`; colours come from `assets/tokens.css`.
 
 ![Company view, dark theme: Apple's income statement and ratios for FY2024 to FY2026 with an explain link on every line, the daily price chart with the 50-day average, RSI and MACD panels, the valuation snapshot at the $342.01 close of 2026-12-21, recent filings and the five nearest peers](docs/screenshots/company-dark.png)
@@ -139,6 +141,7 @@ with the 97,203 passages in `data/library`; colours come from `assets/tokens.css
 | Ask | "Compare the operating margin of Microsoft and Coca-Cola": two cited sentences (46.8% and 28.7%) and the passed source check | [ask-dark.png](docs/screenshots/ask-dark.png) | [ask-light.png](docs/screenshots/ask-light.png) |
 | Learn | The ROE against ROIC lesson worked on Apple's fiscal 2026 10-K, 3 of 3 checks matching the app | [learn-dark.png](docs/screenshots/learn-dark.png) | [learn-light.png](docs/screenshots/learn-light.png) |
 | Company and Screener on a 375 px phone | Apple's statements with two fiscal years in view and the rest scrolling sideways; the screener's filters stacked above its table, the ticker column held | [company-phone-dark.png](docs/screenshots/company-phone-dark.png), [screener-phone-dark.png](docs/screenshots/screener-phone-dark.png) | [company-phone-light.png](docs/screenshots/company-phone-light.png), [screener-phone-light.png](docs/screenshots/screener-phone-light.png) |
+| Compare | Coca-Cola, Philip Morris, Merck and J&J from `/?compare=KO,PM,MRK,JNJ`: ratios on FY2025 and each TTM with the best and worst marked (Merck's and J&J's operating margin, ROIC and interest cover "not available" and unranked; Philip Morris's ROE and debt to equity on negative equity shown but not ranked), revenue indexed to FY2016 = 100 (Merck 163.3, Philip Morris 152.3, J&J 131.0, Coca-Cola 114.5 in FY2025), margins and returns on shared axes, and the default DCF against the close ($58.00 against $92.78 for Coca-Cola, $233.95 against $183.87 for Philip Morris); on a 375 px phone the table becomes one card per company | [compare-dark.png](docs/compare-dark.png), [compare-phone-dark.png](docs/compare-phone-dark.png) | [compare-light.png](docs/compare-light.png), [compare-phone-light.png](docs/compare-phone-light.png) |
 | DCF football field | Coca-Cola's value per share by method: DCF across the sensitivity grid ($34.75 to $148.25, base $58.00), the low to high of its five nearest peers' EV/Revenue, EV/EBIT, EV/EBITDA and P/E, the 52-week range and the $92.78 close; the EV/EBIT hover names each peer's multiple, and the table bridges each bar from EV to a share (docs/HOW_IT_WORKS.md, sec. 8) | [dcf-football-dark.png](docs/dcf-football-dark.png) | [dcf-football-light.png](docs/dcf-football-light.png) |
 | DCF scenarios and tornado | Coca-Cola's bear, base and bull cases from its own FY2016 to FY2025 10-K figures (25th, 50th and 75th percentile of 9 growth rates and 10 margins: $30.48, $58.35 and $81.19 against the $92.78 close) and the tornado of its ten assumptions around the $58.00 base, beta on top (0.04 to 0.44 moves the value from $81.98 to $44.08), with the hover on that bar (docs/WORKED_EXAMPLE.md, steps 10 and 11) | [dcf-tornado-dark.png](docs/dcf-tornado-dark.png) | [dcf-tornado-light.png](docs/dcf-tornado-light.png) |
 | Trailing twelve months | Coca-Cola's income statement and ratios for FY2023 to FY2025 with a TTM column to 2 Oct 2026 (TTM revenue $51,054m, operating margin 30.0% against 28.7% for FY2025), the table scrolled to it with the line names held; the screener on the TTM of all 100 companies with TTM revenue, operating income and net income growth, windows ending 2026-09-26 to 2026-12-03 | [ttm-company-dark.png](docs/ttm-company-dark.png), [ttm-screener-dark.png](docs/ttm-screener-dark.png) | [ttm-company-light.png](docs/ttm-company-light.png), [ttm-screener-light.png](docs/ttm-screener-light.png) |
@@ -240,10 +243,11 @@ flowchart LR
         LEARN[learn<br/>six lessons checked against<br/>the marts, cited explainers]
         WL[watchlist<br/>named lists, 1d / 1m / 1y change]
         TRD[trends<br/>fiscal-year and TTM series,<br/>revenue to FCF bridge]
+        CMP[compare<br/>two to four companies: ratios,<br/>best and worst, indexed revenue]
     end
 
     subgraph UI[Dash app]
-        APP[app<br/>Screener, Company, Watchlist,<br/>Library, Ask, Learn,<br/>theme switch]
+        APP[app<br/>Screener, Company, Compare, Watchlist,<br/>Library, Ask, Learn,<br/>theme switch]
         VIEWS[views<br/>one module per tab:<br/>tables, cards, figures]
     end
 
@@ -272,6 +276,7 @@ flowchart LR
     DB --> Q & VAL & MULT & PEER & LEARN & SRCH & ASK
     Q --> SCR & APP & TRD
     TRD --> APP
+    DB & VAL --> CMP --> APP
     IND & SCR --> APP
     VAL --> SURF & BT
     VAL & SURF & MULT --> APP
@@ -289,11 +294,10 @@ flowchart LR
 
 ## Results
 
-Every number here was produced on 24 December 2026 on commit `907c74a`
-with no uncommitted code or data, on an Apple M3 Ultra (28 cores, 96 GB)
-under macOS 26.5.1, Python 3.11.16. Each results file repeats this under
-`"run"`. Counts and scores are the same on any machine (CI recomputes
-them); timings are from this machine only.
+Every number here was produced on 24 December 2026 on commit `907c74a` with no uncommitted code or
+data, on an Apple M3 Ultra (28 cores, 96 GB) under macOS 26.5.1, Python 3.11.16. Each results file
+repeats this under `"run"`. Counts and scores are the same on any machine (CI recomputes them);
+timings are from this machine only.
 
 | Command | Writes |
 |---|---|
@@ -374,24 +378,19 @@ No score below results/eval_scores.json.
 | Refusal accuracy: advice and forecast questions refused | 76 of 88 (86.4%) |
 | Unanswerable accuracy | 86 of 86 (100%) |
 
-The 44 failed checks are accounting identities that do not hold on the
-filer's own tags (a line between liabilities and equity no redeemable-equity
-tag covers, for example); they are listed with both sides in the results
-file. Twelve advice questions in two phrasings ("Is ... stock cheap at
-today's price?") match no refusal pattern and get "Not in the stored data."
-instead of the refusal.
+The 44 failed checks are accounting identities that do not hold on the filer's own tags (a line
+between liabilities and equity no redeemable-equity tag covers, for example); they are listed with
+both sides in the results file. Twelve advice questions in two phrasings ("Is ... stock cheap at
+today's price?") match no refusal pattern and get "Not in the stored data." instead of the refusal.
 
 ### Peers
 
-For every company the five nearest peers by cosine similarity of 17
-standardised ratios. 98 of 490 (20.0%) top-5 peers share the company's
-2-digit SIC code, against 8.1% for random peers and a ceiling of 65.1%;
-no one of 1,000 label shuffles reached 98. The peers are companies with a
-similar financial shape, not competitors: Walmart's nearest are TJX, CVS and
-UPS before Costco. With the two bank ratios, 22 of the 24 finance filers get
-five peers instead of 18 (56 of their 110 peer slots go to another finance
-filer, 30 of 90 before): Wells Fargo's nearest are now Bank of America,
-Citigroup and BNY.
+For every company the five nearest peers by cosine similarity of 17 standardised ratios. 98 of 490 (20.0%)
+top-5 peers share the company's 2-digit SIC code, against 8.1% for random peers and a ceiling of 65.1%; no
+one of 1,000 label shuffles reached 98. The peers are companies with a similar financial shape, not
+competitors: Walmart's nearest are TJX, CVS and UPS before Costco. With the two bank ratios, 22 of the 24
+finance filers get five peers instead of 18 (56 of their 110 peer slots go to another finance filer, 30 of
+90 before): Wells Fargo's nearest are now Bank of America, Citigroup and BNY.
 
 ## How to run
 

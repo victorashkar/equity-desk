@@ -116,8 +116,8 @@ def test_toggles_switch_panels_for_etf_and_crypto(wh, symbol):
 def test_screener_tab_in_layout(wh):
     layout = create_app(wh).layout
     tabs = _find(layout, "main-tab")
-    assert [t.tab_id for t in tabs.children] == ["screener", "company", "revisions", "watchlist", "library", "ask",
-                                                "learn"]
+    assert [t.tab_id for t in tabs.children] == ["screener", "company", "compare", "revisions", "watchlist",
+                                                "library", "ask", "learn"]
     table = _find(layout, "scr-table")
     assert table.sort_action == "custom"
     assert [c["id"] for c in table.columns][:4] == ["ticker", "name", "industry", "fiscal_year"]
