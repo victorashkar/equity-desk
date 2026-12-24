@@ -1,5 +1,5 @@
-"""Five years of daily prices for every company in the universe: the fetch
-(rate, cache, offline), the files it wrote, and three new companies' closes, a
+"""Ten years of daily prices for every company in the universe: the fetch
+(rate, cache, offline, holding each series' end date), the files it wrote, and three new companies' closes, a
 split and the resulting P/E checked by hand against the raw price files.
 
 The Yahoo responses in the first tests are small made-up dictionaries in the
@@ -117,6 +117,45 @@ def test_fetch_prices_updates_its_manifest_entries_and_stats(tmp_path, monkeypat
     assert stats["sec"] == {"documents": 3} and stats["yahoo"]["symbols"] == 2
 
 
+def test_hold_end_keeps_the_end_date_of_the_series_it_replaces(tmp_path, monkeypatch):
+    """A longer history adds earlier rows; with hold_end the rows after the
+    stored file's last date (and a split dated after it) are left out, the
+    manifest entry records that date as "until", and an offline run, with no
+    stored file left to read it from, cuts at the manifest's date."""
+    monkeypatch.setattr(config, "PRICE_STOCKS", ["AAA"])
+    monkeypatch.setattr(config, "ETFS", [])
+    extract = tmp_path / "extract"
+    (extract / "prices").mkdir(parents=True)
+    # The shorter series it replaces ends on 2024-01-03.
+    (extract / "prices" / "AAA.csv").write_text(
+        "date,open,high,low,close,adj_close,volume\n2024-01-03,2.0,2.0,2.0,2.0,2.0,100\n")
+    # Made-up four-day response 2024-01-02 to 2024-01-05 with a 2-for-1 split on 2024-01-05.
+    body = toy_chart([1.0, 2.0, 3.0, 1.6], splits={"1": {"date": 1704465000, "numerator": 2,
+                                                          "denominator": 1}})
+    client = PoliteClient(tmp_path / "raw" / "other", "test",
+                          session=Session({YAHOO.format(symbol="AAA"): body}),
+                          sleep=lambda s: None)
+    m = fetch.fetch_prices(extract, tmp_path / "raw", client=client, hold_end=True)
+    rows = list(csv.DictReader((extract / "prices" / "AAA.csv").open()))
+    assert [r["date"] for r in rows] == ["2024-01-02", "2024-01-03"]
+    assert m["files"] == [{"file": "prices/AAA.csv", "url": YAHOO.format(symbol="AAA"),
+                           "retrieved_at": m["files"][0]["retrieved_at"], "until": "2024-01-03",
+                           "licence": fetch.LICENCES["yahoo"]}]
+    assert not (extract / "prices" / "AAA_splits.json").exists()
+
+    # Offline from the cache: the manifest's "until" decides, not the file.
+    (extract / "prices" / "AAA.csv").unlink()
+    fetch.fetch_prices(extract, tmp_path / "raw", offline=True)
+    again = list(csv.DictReader((extract / "prices" / "AAA.csv").open()))
+    assert again == rows
+
+    # Without hold_end the whole response is kept, split included.
+    fetch.fetch_prices(extract, tmp_path / "raw", client=client)
+    full = list(csv.DictReader((extract / "prices" / "AAA.csv").open()))
+    assert [r["date"] for r in full] == ["2024-01-02", "2024-01-03", "2024-01-04", "2024-01-05"]
+    assert json.loads((extract / "prices" / "AAA_splits.json").read_text())[0]["date"] == "2024-01-05"
+
+
 def test_a_row_of_a_session_still_open_is_left_out():
     # Made-up response taken at 2024-01-03 15:00 UTC, during the session that
     # opened 14:30 and closes 21:00: the 2024-01-03 row is the last trade so far.
@@ -135,16 +174,27 @@ def _rows(symbol):
         return {r["date"]: r for r in csv.DictReader(fh)}
 
 
-def test_every_company_has_five_years_with_its_source():
+# Companies listed after the ten years began, with their first stored row.
+LISTED_LATER = {"CVNA": "2017-04-28", "UBER": "2019-05-10", "CRWD": "2019-06-12", "NET": "2019-09-13",
+                "SNOW": "2020-09-16", "PLTR": "2020-09-30", "ABNB": "2020-12-10", "APP": "2021-04-15",
+                "CEG": "2022-01-19"}
+
+
+def test_every_company_has_ten_years_with_its_source():
     manifest = {f["file"]: f for f in json.loads((config.EXTRACT_DIR / "manifest.json").read_text())["files"]}
+    assert "range=10y" in YAHOO
     for symbol in config.PRICE_STOCKS + config.ETFS:
         info = manifest[f"prices/{symbol}.csv"]
         assert info["url"] == YAHOO.format(symbol=symbol)
+        assert info["retrieved_at"].startswith("2026-12-24")
         dates = sorted(_rows(symbol))
-        # Every company traded the whole five years except Constellation
-        # Energy, spun off from Exelon, whose first row is 2022-01-19.
-        assert dates[0] <= ("2022-01-19" if symbol == "CEG" else "2021-12-28"), symbol
-        assert dates[-1] >= "2026-12-21", symbol
+        # Every series starts on 2016-12-27, ten years before the fetch,
+        # except the nine companies that listed later (Constellation Energy
+        # was spun off from Exelon in January 2022).
+        assert dates[0] == LISTED_LATER.get(symbol, "2016-12-27"), symbol
+        # The fetch held the end date of the five-year files it replaced.
+        assert dates[-1] == info["until"], symbol
+        assert dates[-1] in ("2026-12-21", "2026-12-23"), symbol
     stats = json.loads((config.EXTRACT_DIR / "fetch_stats.json").read_text())["yahoo"]
     assert stats["symbols"] == 102 and stats["max_requests_in_any_second"] <= YAHOO_PER_SECOND
     assert stats["from_cache"] + stats["network_requests"] == 102
@@ -221,7 +271,11 @@ def test_committed_files_are_the_cached_yahoo_responses():
     for symbol in config.PRICE_STOCKS + config.ETFS:
         got = client.get(YAHOO.format(symbol=symbol), use_cache=True)
         rows, splits = yahoo_rows(got.json(), got.retrieved_at)
-        assert got.retrieved_at == manifest[f"prices/{symbol}.csv"]["retrieved_at"]
+        info = manifest[f"prices/{symbol}.csv"]
+        assert got.retrieved_at == info["retrieved_at"]
+        # The rows and splits up to the end date the fetch held (fetch.py, hold_end).
+        rows = [r for r in rows if r["date"] <= info["until"]]
+        splits = [s for s in splits if s["date"] <= info["until"]]
         stored = list(_rows(symbol).values())
         assert [r["date"] for r in stored] == [r["date"] for r in rows], symbol
         assert [float(r["close"]) for r in stored] == [r["close"] for r in rows], symbol

@@ -92,9 +92,12 @@ def test_walmart_fy2023_eps_and_shares_restated_by_the_three_for_one_split(wh):
 
 @pytest.mark.parametrize("ticker,concept,year,kind,ratio,basis", [
     # Apple's 4-for-1 split of August 2020: 4,648,913,000 shares -> 18,595,651,000.
-    ("AAPL", "shares_diluted", 2019, "stock_split", 4.0, "whole-number ratio"),
-    # GE's 1-for-8 reverse split of 2021: 8,724m shares -> 1,091m (ratio 0.1251).
-    ("GE", "shares_diluted", 2019, "stock_split", 0.125, "whole-number ratio"),
+    # Ten years of prices hold the split (AAPL_splits.json, 2020-08-31), so the
+    # price split check finds it before the whole-number rule.
+    ("AAPL", "shares_diluted", 2019, "stock_split", 4.0, "price split check"),
+    # GE's 1-for-8 reverse split of 2021: 8,724m shares -> 1,091m (ratio 0.1251),
+    # in the price data as 0.125-for-1 on 2021-08-02.
+    ("GE", "shares_diluted", 2019, "stock_split", 0.125, "price split check"),
     # NVIDIA FY2023 EPS $1.74 -> $0.17 is 10.24x, more than 1% from 10; the
     # same year's share count moved exactly 10x, and 1.74 / 10 = 0.174 rounds
     # to 0.17 (within 0.005 x (1/10 + 1) = 0.0055).

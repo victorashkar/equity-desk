@@ -76,8 +76,10 @@ tables, and compares them with what the warehouse holds.
              (raw.prices) against the raw price file the manifest names:
              same date, open, high, low, close, split-adjusted close and
              volume, the manifest's URL and retrieval time, nothing extra
-             or missing; every stored split event against the raw split
-             file. (The raw files are the CSVs fetch.py writes from each
+             or missing; each series' last stored date against the end date
+             the manifest records ("until", where the ten-year fetch held the
+             end of the five-year file it replaced); every stored split event
+             against the raw split file. (The raw files are the CSVs fetch.py writes from each
              Yahoo response; tests/test_fetch_prices.py compares them with
              the cached responses where data/raw is present.)
   revision   Every row of mart.revisions (each reported figure's first and
@@ -789,9 +791,11 @@ def price_checks(con, extract_dir: Path) -> Family:
     the row of the same date in the raw price file the manifest names, with the
     same open, high, low, close, split-adjusted close and volume and the
     manifest's URL and retrieval time; no stored row lacks a raw row and no raw
-    row is missing from the warehouse; the URL is the five-year Yahoo chart
-    query of that symbol; and every stored split event (raw.stock_splits) is
-    the one in the raw split file of the same response."""
+    row is missing from the warehouse; the URL is the ten-year Yahoo chart
+    query of that symbol; the last stored date is the manifest's "until"
+    where the fetch held an end date (no row after it); and every stored split
+    event (raw.stock_splits) is the one in the raw split file of the same
+    response, none dated after that end."""
     from .fetch import YAHOO
     fam = Family("price", "item")
     manifest = {f["file"]: f for f in json.loads((extract_dir / "manifest.json").read_text())["files"]}
@@ -807,6 +811,9 @@ def price_checks(con, extract_dir: Path) -> Family:
             continue
         fam.add(info["url"] == YAHOO.format(symbol=symbol), item="source", symbol=symbol,
                 app=info["url"], raw=YAHOO.format(symbol=symbol))
+        if "until" in info:
+            last = max(stored) if stored else None
+            fam.add(last == info["until"], item="end date", symbol=symbol, app=last, raw=info["until"])
         with (extract_dir / name).open() as fh:
             for r in csv.DictReader(fh):
                 got = stored.pop(r["date"], None)
@@ -826,7 +833,8 @@ def price_checks(con, extract_dir: Path) -> Family:
             "SELECT symbol, CAST(date AS VARCHAR), ratio, source_url FROM raw.stock_splits "
             "ORDER BY symbol, date").fetchall():
         want = raw_split.pop((sym, d), None)
-        fam.add(want == ratio and url == manifest[f"prices/{sym}.csv"]["url"], item="split",
+        info = manifest[f"prices/{sym}.csv"]
+        fam.add(want == ratio and url == info["url"] and d <= info.get("until", d), item="split",
                 symbol=sym, date=d, app=ratio, raw=want)
     for sym, d in raw_split:
         fam.add(False, item="split", symbol=sym, date=d, problem="raw split not in raw.stock_splits")

@@ -219,12 +219,14 @@ def test_valuation_inputs_match_the_raw_files(wh):
 
 
 def test_every_stored_price_traces_to_its_raw_file(wh, tmp_path):
-    """The price family: 127,892 daily rows of the 100 companies, SPY and QQQ,
-    102 source URLs and 28 split events, all from the raw files. A changed
-    close is caught."""
+    """The price family: 248,999 daily rows of the 100 companies, SPY and QQQ
+    over ten years, 102 source URLs, 102 end dates held by the fetch and 41
+    split events, all from the raw files. A changed close is caught, and so is
+    a row after the end date the manifest records."""
     fam = E.price_checks(wh, config.EXTRACT_DIR)
-    assert (fam.checked, fam.passed) == (128_022, 128_022)
-    assert fam.groups == {"daily row": [127_892, 127_892], "source": [102, 102], "split": [28, 28]}
+    assert (fam.checked, fam.passed) == (249_244, 249_244)
+    assert fam.groups == {"daily row": [248_999, 248_999], "source": [102, 102],
+                          "end date": [102, 102], "split": [41, 41]}
     con = wh.cursor()
     con.execute("CREATE TEMP TABLE prices_copy AS SELECT * FROM raw.prices")
     con.execute("UPDATE prices_copy SET close = close + 0.01 "
@@ -238,6 +240,14 @@ def test_every_stored_price_traces_to_its_raw_file(wh, tmp_path):
     assert bad.checked - bad.passed == 1
     assert bad.failures == [{"item": "daily row", "symbol": "NVDA", "date": "2026-12-23",
                              "problem": "close"}]
+
+    # A row after Apple's held end date (2026-12-21): not in the raw file, and
+    # the series no longer ends where the manifest says.
+    con.execute("INSERT INTO prices_copy SELECT * REPLACE (DATE '2026-12-22' AS date) "
+                "FROM prices_copy WHERE symbol = 'AAPL' AND date = DATE '2026-12-21'")
+    bad = E.price_checks(Swapped(), config.EXTRACT_DIR)
+    assert {(f["item"], f["symbol"]) for f in bad.failures} == {
+        ("daily row", "NVDA"), ("daily row", "AAPL"), ("end date", "AAPL")}
 
 
 # -- questions --------------------------------------------------------------

@@ -38,7 +38,7 @@ FIXTURE_COMPANIES = {
     "JNJ": 200406,    # Johnson & Johnson, pharmaceuticals and medical devices
     "WMT": 104169,    # Walmart Inc., retail
 }
-# Five years of daily prices are fetched for every company in the universe
+# Ten years of daily prices are fetched for every company in the universe
 # (fetch.py), the fixture companies first. They feed the multiples of the
 # valuation snapshot and the screener, the beta regression on SPY, the peer
 # multiples and the valuation backtest.
