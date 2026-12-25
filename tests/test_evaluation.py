@@ -415,10 +415,10 @@ def test_readme_and_ci_quote_the_frozen_file_and_the_gate():
 
 def test_every_revision_row_traces_to_the_raw_files(wh):
     """The revision family rebuilds each mart.revisions row from the raw facts
-    and split files; all 24,140 hold. A changed latest value is caught."""
+    and split files; all 25,054 hold. A changed latest value is caught."""
     raw = E.load_raw()
     fam = E.revision_checks(wh, raw, config.EXTRACT_DIR)
-    assert (fam.checked, fam.passed) == (24_140, 24_140)
+    assert (fam.checked, fam.passed) == (25_054, 25_054)
     con = wh.cursor()
     con.execute("CREATE TEMP TABLE rev_copy AS SELECT * FROM mart.revisions")
     con.execute("UPDATE rev_copy SET latest_value = latest_value + 1 "

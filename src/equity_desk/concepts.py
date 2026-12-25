@@ -346,6 +346,17 @@ CONCEPTS: tuple[Concept, ...] = (
     Concept("total_assets", "Total assets", "balance", "instant", "USD",
             ("Assets",),
             "Everything the company owns or controls."),
+    # Net property, plant and equipment: the balance the three-statement
+    # projection (projection.py) rolls forward by capex less depreciation.
+    # Since the lease standard of 2019 some companies tag it together with
+    # finance lease right-of-use assets (Amazon, Tesla, Union Pacific); that
+    # total is the second choice. Not core: a bank or broker may print none.
+    Concept("ppe_net", "Property, plant and equipment (net)", "balance", "instant", "USD",
+            ("PropertyPlantAndEquipmentNet",
+             "PropertyPlantAndEquipmentAndFinanceLeaseRightOfUseAssetAfterAccumulatedDepreciationAndAmortization"),
+            "Buildings, machines and other long-lived physical assets at cost less the "
+            "depreciation charged so far: grows with capex and shrinks with depreciation.",
+            core=False),
     Concept("loans", "Loans and financing receivables", "balance", "instant", "USD",
             ("FinancingReceivableExcludingAccruedInterestBeforeAllowanceForCreditLoss",
              "NotesReceivableGross", "LoansAndLeasesReceivableNetOfDeferredIncome",
@@ -413,9 +424,10 @@ BRIDGE_CONCEPTS = ("short_term_investments", "operating_lease_liability", "prefe
                    "operating_lease_cost")
 
 # Lines read only by the DCF's assumptions (stock-based compensation, issue
-# 103). Like the bridge lines they came after the evaluation question set was
-# frozen, so they are traced by the fact family, not asked about.
-DCF_CONCEPTS = ("share_based_compensation",)
+# 103) and the three-statement projection (net PP&E, issue 104). Like the
+# bridge lines they came after the evaluation question set was frozen, so
+# they are traced by the fact family, not asked about.
+DCF_CONCEPTS = ("share_based_compensation", "ppe_net")
 
 CONCEPTS_BY_KEY = {c.key: c for c in CONCEPTS}
 CORE_CONCEPTS = tuple(c for c in CONCEPTS if c.core)
