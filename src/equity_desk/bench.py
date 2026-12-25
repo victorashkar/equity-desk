@@ -85,7 +85,7 @@ from datetime import date, timedelta
 from pathlib import Path
 
 from . import assistant as asst
-from . import backtest, config, queries, runinfo
+from . import average_balances, backtest, config, queries, runinfo
 from . import peers as pr
 from . import library as lib
 from . import search as srch
@@ -118,8 +118,10 @@ def _avg(a, b):
 def python_ratios(values: dict[int, dict[str, float]],
                   finance: bool = False) -> dict[tuple[int, str], float | None]:
     """Recompute every ratio from {fiscal_year: {concept: value}} with plain
-    arithmetic. The two bank ratios only for a finance, insurance or
-    real-estate filer (`finance`, SIC 6000 to 6799)."""
+    arithmetic. The three bank ratios only for a finance, insurance or
+    real-estate filer (`finance`, SIC 6000 to 6799); net interest margin reads
+    "average_interest_earning_assets", the figure read from the 10-K's average
+    balance table (add_average_balances)."""
     out = {}
     for y, v in values.items():
         g = v.get
@@ -165,8 +167,22 @@ def python_ratios(values: dict[int, dict[str, float]],
             (y, "nii_to_average_assets"): (
                 _div(g("net_interest_income"), _avg(g("total_assets"), prev.get("total_assets")))
                 if finance and prev else None),
+            (y, "net_interest_margin"): (
+                _div(g("net_interest_income"), g("average_interest_earning_assets"))
+                if finance else None),
         })
     return out
+
+
+def add_average_balances(values: dict[int, dict[str, float]],
+                         average: dict[int, float]) -> dict[int, dict[str, float]]:
+    """Put each year's average interest-earning assets ({fiscal year: USD})
+    into `values` under "average_interest_earning_assets", only for years the
+    facts already hold (a ratio row exists only for those)."""
+    for y, v in average.items():
+        if y in values:
+            values[y]["average_interest_earning_assets"] = v
+    return values
 
 
 TTM_FLOWS = ("revenue", "cost_of_revenue", "gross_profit", "operating_income", "pretax_income",
@@ -372,11 +388,13 @@ def reconcile(con, extract_dir: Path) -> dict:
     mismatches = []
     finance = {t for t, sic in con.execute("SELECT ticker, sic FROM raw.companies").fetchall()
                if sic and 6000 <= int(sic) <= 6799}
+    average = average_balances.by_company(extract_dir)
     for ticker in config.COMPANIES:
         n = normalise(load_annual_facts(extract_dir, ticker), ticker)
         values: dict[int, dict[str, float]] = {}
         for f in n.chosen:
             values.setdefault(f.fiscal_year, {})[f.concept] = f.value
+        add_average_balances(values, average.get(ticker, {}))
         expected = python_ratios(values, ticker in finance)
         rows = con.execute("SELECT fiscal_year, ratio, value FROM mart.ratios WHERE ticker=?",
                            [ticker]).fetchall()
@@ -466,12 +484,14 @@ def _percentile_inputs(con, extract_dir: Path) -> list[dict]:
         parts = (g("equity"), g("long_term_debt"), g("short_term_debt"), g("cash"))
         return None if None in parts else parts[0] + parts[1] + parts[2] - parts[3]
 
+    average = average_balances.by_company(extract_dir)
     for ticker in config.COMPANIES:
         division = sic_division(sic.get(ticker))
         n = normalise(load_annual_facts(extract_dir, ticker), ticker)
         values: dict[int, dict[str, float]] = {}
         for f in n.chosen:
             values.setdefault(f.fiscal_year, {})[f.concept] = f.value
+        add_average_balances(values, average.get(ticker, {}))
         if values:
             fy = max(values)
             ratios = python_ratios(values, ticker in finance)

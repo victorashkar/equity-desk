@@ -1,7 +1,7 @@
 {
   "run": {
     "command": "python -m equity_desk.evaluation --freeze",
-    "started_at": "2026-12-24T15:32:09-08:00",
+    "started_at": "2026-12-24T17:02:27-08:00",
     "machine": {
       "os": "macOS 26.5.1",
       "arch": "arm64",
@@ -17,18 +17,19 @@
       "scikit-learn": "1.9.1",
       "networkx": "3.6.1"
     },
-    "commit": "23b7eeffefca",
+    "commit": "0f84784f25bf",
     "uncommitted_code_or_data": false
   },
   "extract_retrieved": "2026-12-22",
   "scores": {
     "faithfulness": 1.0,
-    "answer_accuracy": 0.969945,
+    "answer_accuracy": 0.964481,
     "refusal_accuracy": 0.863636,
     "unanswerable_accuracy": 1.0,
-    "check_pass_rate": 0.999892,
+    "check_pass_rate": 0.999893,
     "check_pass_rate_fact": 1.0,
     "check_pass_rate_provision": 1.0,
+    "check_pass_rate_table": 1.0,
     "check_pass_rate_ratio": 1.0,
     "check_pass_rate_identity": 0.986783,
     "check_pass_rate_valuation": 1.0,
@@ -40,13 +41,13 @@
   },
   "counts": {
     "questions": 540,
-    "checks": 408379,
-    "checks_passed": 408335
+    "checks": 409420,
+    "checks_passed": 409376
   },
   "checks": {
     "fact": {
-      "checked": 24357,
-      "passed": 24357,
+      "checked": 24361,
+      "passed": 24361,
       "pass_rate": 1.0,
       "by_concept": {
         "buybacks": {
@@ -146,8 +147,8 @@
           "passed": 969
         },
         "provision_for_credit_losses": {
-          "checked": 156,
-          "passed": 156
+          "checked": 160,
+          "passed": 160
         },
         "redeemable_noncontrolling_interests": {
           "checked": 155,
@@ -189,8 +190,8 @@
       "failures": []
     },
     "provision": {
-      "checked": 161,
-      "passed": 161,
+      "checked": 165,
+      "passed": 165,
       "pass_rate": 1.0,
       "by_ticker": {
         "AXP": {
@@ -210,8 +211,8 @@
           "passed": 7
         },
         "C": {
-          "checked": 11,
-          "passed": 11
+          "checked": 15,
+          "passed": 15
         },
         "CAT": {
           "checked": 3,
@@ -276,9 +277,113 @@
       },
       "failures": []
     },
+    "table": {
+      "checked": 34,
+      "passed": 34,
+      "pass_rate": 1.0,
+      "by_ticker": {
+        "AMT": {
+          "checked": 1,
+          "passed": 1
+        },
+        "AXP": {
+          "checked": 3,
+          "passed": 3
+        },
+        "BAC": {
+          "checked": 3,
+          "passed": 3
+        },
+        "BLK": {
+          "checked": 1,
+          "passed": 1
+        },
+        "BNY": {
+          "checked": 1,
+          "passed": 1
+        },
+        "BRK-B": {
+          "checked": 1,
+          "passed": 1
+        },
+        "BX": {
+          "checked": 1,
+          "passed": 1
+        },
+        "C": {
+          "checked": 3,
+          "passed": 3
+        },
+        "CME": {
+          "checked": 1,
+          "passed": 1
+        },
+        "COF": {
+          "checked": 3,
+          "passed": 3
+        },
+        "EQIX": {
+          "checked": 1,
+          "passed": 1
+        },
+        "GS": {
+          "checked": 1,
+          "passed": 1
+        },
+        "IBKR": {
+          "checked": 1,
+          "passed": 1
+        },
+        "ICE": {
+          "checked": 1,
+          "passed": 1
+        },
+        "JPM": {
+          "checked": 1,
+          "passed": 1
+        },
+        "MRSH": {
+          "checked": 1,
+          "passed": 1
+        },
+        "MS": {
+          "checked": 1,
+          "passed": 1
+        },
+        "PGR": {
+          "checked": 1,
+          "passed": 1
+        },
+        "PLD": {
+          "checked": 1,
+          "passed": 1
+        },
+        "SCHW": {
+          "checked": 3,
+          "passed": 3
+        },
+        "SPG": {
+          "checked": 1,
+          "passed": 1
+        },
+        "UNH": {
+          "checked": 1,
+          "passed": 1
+        },
+        "WELL": {
+          "checked": 1,
+          "passed": 1
+        },
+        "WFC": {
+          "checked": 1,
+          "passed": 1
+        }
+      },
+      "failures": []
+    },
     "ratio": {
-      "checked": 14985,
-      "passed": 14985,
+      "checked": 15984,
+      "passed": 15984,
       "pass_rate": 1.0,
       "by_ratio": {
         "current_ratio": {
@@ -306,6 +411,10 @@
           "passed": 999
         },
         "interest_cover": {
+          "checked": 999,
+          "passed": 999
+        },
+        "net_interest_margin": {
           "checked": 999,
           "passed": 999
         },
@@ -1322,10 +1431,10 @@
     "mode": "extractive",
     "questions": 540,
     "answerable": 366,
-    "answered": 358,
-    "faithful_answers": 358,
-    "answerable_correct": 355,
-    "answerable_not_answered": 8,
+    "answered": 356,
+    "faithful_answers": 356,
+    "answerable_correct": 353,
+    "answerable_not_answered": 10,
     "answerable_refused": 0,
     "refuse_correct": 76,
     "refuse_n": 88,
@@ -1335,11 +1444,11 @@
     "by_kind": {
       "statement line": {
         "n": 224,
-        "correct": 221
+        "correct": 222
       },
       "ratio": {
         "n": 120,
-        "correct": 117
+        "correct": 114
       },
       "line not reported": {
         "n": 39,
@@ -1376,75 +1485,83 @@
     },
     "wrong": [
       {
-        "id": "g-fig-WMB-sga-2019",
+        "id": "g-fig-MCD-cash-2023",
         "status": "not_found"
       },
       {
-        "id": "g-fig-APP-buybacks-2022",
+        "id": "g-fig-MCD-long_term_debt-2025",
         "status": "not_found"
       },
       {
-        "id": "g-fig-MCD-current_assets-2023",
+        "id": "g-ratio-WMB-revenue_growth-2018",
         "status": "not_found"
       },
       {
-        "id": "g-ratio-MCD-operating_margin-2019",
+        "id": "g-ratio-APP-free_cash_flow-2022",
         "status": "not_found"
       },
       {
-        "id": "g-ratio-APP-current_ratio-2020",
+        "id": "g-ratio-WMB-debt_to_equity-2018",
         "status": "not_found"
       },
       {
-        "id": "g-ratio-APP-interest_cover-2020",
+        "id": "g-ratio-WMB-current_ratio-2020",
         "status": "not_found"
       },
       {
-        "id": "g-refuse-10-CVNA",
+        "id": "g-ratio-MCD-current_ratio-2022",
         "status": "not_found"
       },
       {
-        "id": "g-refuse-10-NEE",
+        "id": "g-ratio-WMB-interest_cover-2018",
         "status": "not_found"
       },
       {
-        "id": "g-refuse-10-BNY",
+        "id": "g-refuse-10-ABBV",
         "status": "not_found"
       },
       {
-        "id": "g-refuse-10-HCA",
+        "id": "g-refuse-10-SCHW",
         "status": "not_found"
       },
       {
-        "id": "g-refuse-10-T",
+        "id": "g-refuse-10-PANW",
         "status": "not_found"
       },
       {
-        "id": "g-refuse-10-BX",
+        "id": "g-refuse-10-ICE",
         "status": "not_found"
       },
       {
-        "id": "g-refuse-11-GE",
+        "id": "g-refuse-10-BLK",
         "status": "not_found"
       },
       {
-        "id": "g-refuse-11-CVX",
+        "id": "g-refuse-10-C",
         "status": "not_found"
       },
       {
-        "id": "g-refuse-11-CMCSA",
+        "id": "g-refuse-11-HD",
         "status": "not_found"
       },
       {
-        "id": "g-refuse-11-NEM",
+        "id": "g-refuse-11-INTC",
         "status": "not_found"
       },
       {
-        "id": "g-refuse-11-NFLX",
+        "id": "g-refuse-11-T",
         "status": "not_found"
       },
       {
-        "id": "g-refuse-11-SPGI",
+        "id": "g-refuse-11-JPM",
+        "status": "not_found"
+      },
+      {
+        "id": "g-refuse-11-WMT",
+        "status": "not_found"
+      },
+      {
+        "id": "g-refuse-11-BX",
         "status": "not_found"
       },
       {

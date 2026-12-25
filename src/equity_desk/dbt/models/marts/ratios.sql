@@ -2,11 +2,15 @@
 -- Any NULL input gives a NULL ratio (shown as "not available"), never zero.
 -- Growth uses LAG over fiscal years and only when the earlier year is exactly
 -- one (or three) years before, so a hole in the data never spans two years.
--- The two bank ratios (provision to average loans, net interest income to
--- average assets) are computed only for finance, insurance and real-estate
--- filers (SIC 6000 to 6799): elsewhere the same tags hold other things (an
--- industrial company's net interest below operating income, a phone
--- company's device payment receivables), so they stay NULL there.
+-- The three bank ratios (provision to average loans, net interest income to
+-- average assets, net interest margin) are computed only for finance,
+-- insurance and real-estate filers (SIC 6000 to 6799): elsewhere the same
+-- tags hold other things (an industrial company's net interest below
+-- operating income, a phone company's device payment receivables), so they
+-- stay NULL there. Net interest margin divides by the average
+-- interest-earning assets the bank prints in the average balance table of its
+-- latest 10-K (stg_average_balances); a year or a bank without that figure
+-- has no margin, never one on total assets in its place.
 WITH base AS (
     SELECT
         fw.*,
@@ -24,9 +28,13 @@ WITH base AS (
         lag(equity)     OVER w AS equity_prev,
         lag(eps_diluted) OVER w AS eps_prev,
         lag(loans)      OVER w AS loans_prev,
-        lag(total_assets) OVER w AS total_assets_prev
+        lag(total_assets) OVER w AS total_assets_prev,
+        ab.average_interest_earning_assets
     FROM {{ ref('fundamentals_wide') }} fw
     LEFT JOIN {{ ref('stg_companies') }} c ON c.ticker = fw.ticker
+    LEFT JOIN (SELECT ticker AS ab_ticker, fiscal_year AS ab_year, average_interest_earning_assets
+               FROM {{ ref('stg_average_balances') }}) ab
+           ON ab.ab_ticker = fw.ticker AND ab.ab_year = fw.fiscal_year
     WINDOW w AS (PARTITION BY fw.ticker ORDER BY fw.fiscal_year)
 ),
 calc AS (
@@ -55,7 +63,10 @@ calc AS (
                                                                                  AS provision_to_average_loans,
         CASE WHEN is_finance AND year_prev = fiscal_year - 1
              THEN net_interest_income / nullif((total_assets + total_assets_prev) / 2, 0) END
-                                                                                 AS nii_to_average_assets
+                                                                                 AS nii_to_average_assets,
+        CASE WHEN is_finance
+             THEN net_interest_income / nullif(average_interest_earning_assets, 0) END
+                                                                                 AS net_interest_margin
     FROM base
 )
 SELECT ticker, fiscal_year, ratio, value, formula FROM (
@@ -89,5 +100,7 @@ SELECT ticker, fiscal_year, ratio, value, formula FROM (
            'Provision for credit losses / average(Loans this year, last year); finance filers only' FROM calc
     UNION ALL SELECT ticker, fiscal_year, 'nii_to_average_assets', nii_to_average_assets,
            'InterestIncomeExpenseNet / average(Assets this year, last year); finance filers only' FROM calc
+    UNION ALL SELECT ticker, fiscal_year, 'net_interest_margin', net_interest_margin,
+           'InterestIncomeExpenseNet / average interest-earning assets (read from the average balance table of the 10-K); finance filers only' FROM calc
 )
 ORDER BY ticker, fiscal_year, ratio

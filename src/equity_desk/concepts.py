@@ -43,7 +43,8 @@ universe, not guessed from the taxonomy:
   provision under the loans tag ProvisionForLoanLossesExpensed; Citigroup
   tags only its loans line there and prints four parts, one of them (other
   assets) under its own extension tag, which the SEC company facts leave out
-  and which is read from the inline XBRL of its 10-K (xbrl_instance.py).
+  and which is read from the inline XBRL of its 10-Ks (xbrl_instance.py):
+  the latest and, back to 2019, the earlier ones (fetch._fetch_extensions).
 - Loans (at amortised cost, before the allowance) are tagged
   FinancingReceivableExcludingAccruedInterestBeforeAllowanceForCreditLoss
   since the credit loss standard of 2020 (JPMorgan, Bank of America, Morgan
@@ -167,9 +168,11 @@ def _provision(v: Lookup, tagged: Tagged = frozenset()):
     Used only when no total is tagged. Each kind (loans, lending commitments,
     securities, other) adds its first tag with a value. A kind the company
     reports in some other year but not in this one makes the year not
-    available, because the sum would leave that part out: Citigroup's
-    other-assets part is read from its latest 10-K, which covers 2023 to 2025,
-    so its 2019 to 2022 provision is not available rather than understated.
+    available, because the sum would leave that part out. Citigroup's
+    other-assets part is read from its 10-Ks' inline XBRL, each year from the
+    newest 10-K that prints it (FY2021 to FY2025 10-Ks for 2019 to 2025);
+    without the earlier 10-Ks its 2019 to 2022 provision would be not
+    available rather than understated.
 
     Morgan Stanley's FY2025 income statement prints a provision for credit
     losses of $349m and tags only its parts, $230m on loans and $119m on

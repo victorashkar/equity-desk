@@ -165,14 +165,64 @@ def test_citigroup_total_is_its_four_credit_lines_without_policyholder_benefits(
                           "c-20251231.htm")
 
 
-def test_citigroup_years_without_the_other_assets_part_are_not_available(wh):
-    # The other-assets part exists only in Citigroup's own extension tag and
-    # only the latest 10-K (2023 to 2025) is read, so 2019 to 2022, where the
-    # loans, commitments and HTM parts are tagged but other assets is not, are
-    # left empty rather than understated. 2016 to 2018 carry a tagged total.
-    for year in (2019, 2020, 2021, 2022):
-        assert stored(wh, "C", year) is None
+# Citigroup's earlier 10-Ks, Consolidated Statement of Income, "Provisions for
+# credit losses and for benefits and claims", USD millions, typed by hand:
+#   FY2022 10-K (0000831001-23-000037), 2022 | 2021 | 2020:
+#     loans 4,745 | (3,103) | 15,922; HTM debt securities 33 | (3) | 7;
+#     other assets 76 | - | 7; policyholder benefits and claims 94 | 116 | 113;
+#     unfunded lending commitments 291 | (788) | 1,446;
+#     total 5,239 | (3,778) | 17,495
+#   FY2021 10-K (0000831001-22-000036), 2019 column: loans 8,218, HTM -,
+#     other assets -, policyholder benefits 73, commitments 92, total 8,383
+# The provision for credit losses is the total less policyholder benefits:
+#   2022: 4,745 + 33 + 76 + 291 = 5,145 = 5,239 - 94
+#   2021: -3,103 - 3 + 0 - 788 = -3,894 = -3,778 - 116
+#   2020: 15,922 + 7 + 7 + 1,446 = 17,382 = 17,495 - 113
+#   2019: 8,218 + 0 + 0 + 92 = 8,310 = 8,383 - 73
+# Each year comes from the newest 10-K that prints it: 2022 from the FY2024
+# 10-K, 2021 from FY2023, 2020 from FY2022 and 2019 from FY2021.
+CITI_EARLIER = {2022: (5_145, "0000831001-25-000067"), 2021: (-3_894, "0000831001-24-000033"),
+                2020: (17_382, "0000831001-23-000037"), 2019: (8_310, "0000831001-22-000036")}
+
+
+def test_citigroup_2019_to_2022_from_its_earlier_10ks(wh):
+    assert 4_745 + 33 + 76 + 291 == 5_239 - 94 == 5_145
+    assert -3_103 - 3 + 0 - 788 == -3_778 - 116 == -3_894
+    assert 15_922 + 7 + 7 + 1_446 == 17_495 - 113 == 17_382
+    assert 8_218 + 0 + 0 + 92 == 8_383 - 73 == 8_310
+    for year, (printed, accession) in CITI_EARLIER.items():
+        value, tag, derived, got_accession, source = stored(wh, "C", year)
+        assert value == printed * M and derived and got_accession == accession
+        assert tag.endswith(CITI_OTHER_ASSETS)
+        assert source.startswith("https://www.sec.gov/Archives/edgar/data/831001/"
+                                 + accession.replace("-", "") + "/")
+    # 2016 to 2018 carry a tagged total, so no earlier 10-K is needed for them.
     assert stored(wh, "C", 2018)[1] == TOTAL_PROVISION
+
+
+def test_citigroup_earlier_10ks_hold_the_printed_other_assets_line():
+    # Other assets as printed: 2022 76, 2021 -, 2020 7 (FY2022 10-K); 2019 -
+    # (FY2021 10-K). A dash is tagged as zero.
+    rows = {}
+    for p in sorted((config.EXTRACT_DIR / "sec").glob("xbrl10k_C_*.json")):
+        ext = json.loads(p.read_text())
+        assert ext["form"] == "10-K" and ext["source_url"].endswith(".htm")
+        for r in ext["facts"][CITI_OTHER_ASSETS]["USD"]:
+            rows[(ext["accession"], r["end"][:4])] = r["val"]
+    assert rows[("0000831001-23-000037", "2022")] == 76 * M
+    assert rows[("0000831001-23-000037", "2021")] == 0
+    assert rows[("0000831001-23-000037", "2020")] == 7 * M
+    assert rows[("0000831001-22-000036", "2019")] == 0
+    assert len({a for a, _ in rows}) == 5       # the FY2021 to FY2025 10-Ks
+
+
+def test_no_earlier_10k_is_read_when_the_years_are_covered():
+    from equity_desk.fetch import years_needing_parts
+    facts = json.loads((config.EXTRACT_DIR / "sec" / "companyfacts_C.json").read_text())
+    # Citigroup tags parts but no total from 2019; a total until 2018.
+    assert years_needing_parts(facts) == set(range(2019, 2026))
+    jpm = json.loads((config.EXTRACT_DIR / "sec" / "companyfacts_JPM.json").read_text())
+    assert years_needing_parts(jpm) == set()
 
 
 def test_citigroup_extension_rows_are_the_printed_other_assets_line():
@@ -293,9 +343,12 @@ def test_citigroup_bank_ratios_by_hand(wh):
     assert round(n * 100, 4) == 2.3868 and formula.startswith("InterestIncomeExpenseNet / average(Assets")
     # Citigroup's net interest margin is printed as 2.47% (taxable equivalent,
     # page 104 average balances: interest-earning assets 2,426,751). No filer
-    # tags average interest-earning assets, so the ratio divides by all
-    # assets and comes out lower: 59,792 / 2,426,751 = 2.464%, against 2.387%.
-    assert 59_792 / 2_426_751 > n
+    # tags average interest-earning assets, so this ratio divides by all
+    # assets and comes out lower, 2.387%; net interest margin, read from that
+    # table (tests/test_average_balances.py), is 59,792 / 2,426,751 = 2.464%.
+    m, formula = ratio(wh, "C", "net_interest_margin")
+    assert m == pytest.approx(59_792 / 2_426_751, abs=1e-12) and m > n
+    assert "average balance table" in formula
 
 
 def test_bank_ratios_stay_empty_outside_finance(wh):
@@ -303,9 +356,11 @@ def test_bank_ratios_stay_empty_outside_finance(wh):
     # Morris a net interest line, but neither is a lender.
     for ticker in ("CAT", "PM"):
         rows = wh.execute("SELECT count(value) FROM mart.ratios WHERE ticker=? AND ratio IN "
-                          "('provision_to_average_loans', 'nii_to_average_assets')", [ticker]).fetchone()
+                          "('provision_to_average_loans', 'nii_to_average_assets', "
+                          "'net_interest_margin')", [ticker]).fetchone()
         assert rows == (0,)
     names = [r["ratio"] for r in queries.ratios(wh, "AAPL", [2024, 2025, 2026])]
     assert "provision_to_average_loans" not in names
     names = [r["ratio"] for r in queries.ratios(wh, "C", [2023, 2024, 2025])]
-    assert names[-2:] == ["provision_to_average_loans", "nii_to_average_assets"]
+    assert names[-3:] == ["provision_to_average_loans", "nii_to_average_assets",
+                          "net_interest_margin"]

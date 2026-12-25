@@ -13,7 +13,9 @@ submission fields, and daily price rows. Where a company's facts stop at an
 earlier 10-Q, the later 10-Qs' own XBRL instances are read from EDGAR Archives
 (xbrl_instance.py) and trimmed the same way, and the dictionary's extension tags
 (a part of Citigroup's provision for credit losses) are read from the latest
-10-K's inline XBRL of each finance filer. data/extract/manifest.json lists every
+10-K's inline XBRL of each finance filer and, where that 10-K holds them, from
+each earlier 10-K until every year the company tags a part of its provision
+for is covered. data/extract/manifest.json lists every
 extract file with its source URL and retrieval date.
 
 Run:  python -m equity_desk.fetch
@@ -42,12 +44,14 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from . import config
-from .concepts import ALL_TAGS, EXTENSION_TAGS, QUARTERLY_TAGS
+from .concepts import ALL_TAGS, EXTENSION_TAGS, PROVISION_PART_TAGS, QUARTERLY_TAGS, TOTAL_PROVISION
 from .ingest import FetchError, PoliteClient
 from . import xbrl_instance
 
 SEC_FACTS = "https://data.sec.gov/api/xbrl/companyfacts/CIK{cik:010d}.json"
 SEC_SUBMISSIONS = "https://data.sec.gov/submissions/CIK{cik:010d}.json"
+# An older page of a company's filing list, named in the submissions file's filings.files.
+SEC_SUBMISSIONS_PAGE = "https://data.sec.gov/submissions/{name}"
 SEC_TICKERS = "https://www.sec.gov/files/company_tickers.json"
 TREASURY = (
     "https://home.treasury.gov/resource-center/data-chart-center/interest-rates/"
@@ -348,16 +352,78 @@ def _fetch_instances(sec: PoliteClient, extract_dir: Path, use_cache: bool,
     return entries, {"filings": filings}
 
 
+def years_needing_parts(company_facts: dict) -> set[int]:
+    """Fiscal years in which the company facts tag a part of the provision for
+    credit losses on a full-year 10-K row but no total: the years whose sum
+    needs every part, an extension-tagged one included."""
+    gaap = company_facts.get("facts", {}).get("us-gaap", {})
+
+    def years(tag):
+        return {xbrl_instance.fiscal_year_of(r["end"]) for r in gaap.get(tag, {}).get("units", {}).get("USD", [])
+                if r.get("form") in ANNUAL_FORMS and r.get("start")
+                and 350 <= xbrl_instance.days(r["start"], r["end"]) <= 380}
+    parts = set().union(*(years(t) for t in PROVISION_PART_TAGS if ":" not in t))
+    return parts - years(TOTAL_PROVISION)
+
+
+def all_10ks(sec: PoliteClient, cik: int, use_cache: bool, before: str):
+    """Yield each 10-K filed before `before` (a date), newest first, from the
+    company's full EDGAR submissions: the recent list, then the older pages it
+    names (a frequent filer such as Citigroup files thousands of prospectus
+    supplements a year, so its recent list reaches back only a year)."""
+    first = sec.get(SEC_SUBMISSIONS.format(cik=cik), use_cache).json()
+    pages = [first["filings"]["recent"]] + [None] * len(first["filings"].get("files", []))
+    for i, page in enumerate(pages):
+        if page is None:
+            name = first["filings"]["files"][i - 1]["name"]
+            page = sec.get(SEC_SUBMISSIONS_PAGE.format(name=name), use_cache).json()
+        rows = sorted((dict(zip(("accessionNumber", "filingDate", "reportDate", "primaryDocument",
+                                 "form"), vals))
+                       for vals in zip(page["accessionNumber"], page["filingDate"], page["reportDate"],
+                                       page["primaryDocument"], page["form"])),
+                      key=lambda f: f["filingDate"], reverse=True)
+        for f in rows:
+            if f["form"] == "10-K" and f["filingDate"] < before:
+                yield f
+
+
+def _read_extensions(sec: PoliteClient, extract_dir: Path, use_cache: bool, ticker: str,
+                     cik: int, tenk: dict) -> tuple[dict, dict | None]:
+    """The extension rows of one 10-K's inline XBRL, written to
+    sec/xbrl10k_<ticker>_<accession>.json when the document holds any."""
+    names = {t.split(":", 1)[1].encode() for t in EXTENSION_TAGS}
+    acc = tenk["accessionNumber"]
+    url = xbrl_instance.archive_url(cik, acc, tenk["primaryDocument"])
+    got = sec.get(url, use_cache)
+    rows = (xbrl_instance.parse_inline(got.body, cik, EXTENSION_TAGS, acc, tenk["form"],
+                                       tenk["filingDate"])
+            if any(n in got.body for n in names) else {})
+    if not rows:
+        return rows, None
+    p = extract_dir / xbrl_instance.extension_file(ticker, acc)
+    _write_json(p, {"cik": cik, "ticker": ticker, "accession": acc, "form": tenk["form"],
+                    "filed": tenk["filingDate"], "report_date": tenk["reportDate"],
+                    "source_url": url, "facts": rows})
+    return rows, _entry(extract_dir, p, url, got.retrieved_at, "sec")
+
+
 def _fetch_extensions(sec: PoliteClient, extract_dir: Path, use_cache: bool,
                       tickers=None) -> tuple[list[dict], dict]:
     """For each finance, insurance and real-estate filer (SIC 6000 to 6799),
     the dictionary's extension tags from the inline XBRL of its latest 10-K
     (xbrl_instance.parse_inline), written to sec/xbrl10k_<ticker>_<accession>.json
-    when the document holds any. Reads the submissions already in the extract;
-    a company's older files are removed."""
+    when the document holds any.
+
+    Where the latest 10-K holds them, the earlier 10-Ks are read the same way,
+    newest first, until the extension rows cover every fiscal year in which
+    the company facts tag a part of the provision but no total (each 10-K
+    prints three years, and a year is taken from the newest 10-K that prints
+    it, as for every other fact). Citigroup's latest 10-K covers 2023 to 2025;
+    its 10-Ks for 2024, 2023, 2022 and 2021 add 2022, 2021, 2020 and 2019.
+    Reads the submissions already in the extract; a company's older files
+    are removed."""
     entries: list[dict] = []
     filings: list[str] = []
-    names = {t.split(":", 1)[1].encode() for t in EXTENSION_TAGS}
     for ticker in tickers or config.COMPANIES:
         cik = config.COMPANIES[ticker]
         sub_path = extract_dir / "sec" / f"submissions_{ticker}.json"
@@ -367,20 +433,24 @@ def _fetch_extensions(sec: PoliteClient, extract_dir: Path, use_cache: bool,
         tenk = xbrl_instance.latest_10k(subs)
         wanted = set()
         if tenk is not None and xbrl_instance.is_finance(subs):
-            acc = tenk["accessionNumber"]
-            url = xbrl_instance.archive_url(cik, acc, tenk["primaryDocument"])
-            got = sec.get(url, use_cache)
-            rows = (xbrl_instance.parse_inline(got.body, cik, EXTENSION_TAGS, acc, tenk["form"],
-                                               tenk["filingDate"])
-                    if any(n in got.body for n in names) else {})
-            if rows:
-                p = extract_dir / xbrl_instance.extension_file(ticker, acc)
-                _write_json(p, {"cik": cik, "ticker": ticker, "accession": acc, "form": tenk["form"],
-                                "filed": tenk["filingDate"], "report_date": tenk["reportDate"],
-                                "source_url": url, "facts": rows})
-                entries.append(_entry(extract_dir, p, url, got.retrieved_at, "sec"))
-                wanted.add(p.name)
-                filings.append(f"{ticker} {acc} ({', '.join(sorted(rows))})")
+            rows, entry = _read_extensions(sec, extract_dir, use_cache, ticker, cik, tenk)
+            if entry:
+                facts = json.loads((extract_dir / "sec" / f"companyfacts_{ticker}.json").read_text())
+                needed = years_needing_parts(facts)
+                covered = xbrl_instance.extension_years(rows)
+                read = [(tenk, rows, entry)]
+                for older in all_10ks(sec, cik, use_cache, tenk["filingDate"]):
+                    if needed <= covered:
+                        break
+                    rows, entry = _read_extensions(sec, extract_dir, use_cache, ticker, cik, older)
+                    if not entry:
+                        break            # an older 10-K without the tag: nothing further back
+                    covered |= xbrl_instance.extension_years(rows)
+                    read.append((older, rows, entry))
+                for f, rows, entry in read:
+                    entries.append(entry)
+                    wanted.add(Path(entry["file"]).name)
+                    filings.append(f"{ticker} {f['accessionNumber']} ({', '.join(sorted(rows))})")
         for old in xbrl_instance.extension_files(extract_dir, ticker):
             if old.name not in wanted:
                 old.unlink()

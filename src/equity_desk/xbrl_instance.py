@@ -56,6 +56,7 @@ from __future__ import annotations
 
 import json
 import xml.etree.ElementTree as ET
+from datetime import date
 from pathlib import Path
 
 ARCHIVE_DIR = "https://www.sec.gov/Archives/edgar/data/{cik}/{acc_nodash}/"
@@ -269,6 +270,24 @@ def is_finance(submissions: dict) -> bool:
         return FINANCE_SIC[0] <= int(submissions.get("sic") or 0) <= FINANCE_SIC[1]
     except ValueError:
         return False
+
+
+def fiscal_year_of(end: str) -> int:
+    """The fiscal year a period ending on `end` belongs to (a year ending in
+    the first week of January is labelled with the year before, as in
+    xbrl_normalise.fiscal_year_label)."""
+    d = date.fromisoformat(end)
+    return d.year - 1 if d.month == 1 and d.day <= 7 else d.year
+
+
+def days(start: str, end: str) -> int:
+    return (date.fromisoformat(end) - date.fromisoformat(start)).days
+
+
+def extension_years(rows: dict) -> set[int]:
+    """Fiscal years of the full-year rows (350 to 380 days) in parse_inline output."""
+    return {fiscal_year_of(r["end"]) for units in rows.values() for rs in units.values() for r in rs
+            if r.get("start") and 350 <= days(r["start"], r["end"]) <= 380}
 
 
 def extension_file(ticker: str, accession: str) -> str:

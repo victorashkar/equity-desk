@@ -219,10 +219,23 @@ benefits, which is insurance, not credit losses.) The other-assets line is
 tagged with a name Citigroup made up itself (an "extension" tag); the SEC's
 summary file of company facts holds only the standard tags, so it leaves that
 line out. The fetch step therefore reads that one line from the 10-K's own
-inline XBRL (the tagged HTML document) for Citigroup's 2023 to 2025 figures.
-Without it the total was 9,711, short by 467. Citigroup's 2019 to 2022 totals
-are "not available": those years have no other-assets figure in the latest
-10-K, and its 2016 to 2018 figure is the tagged total.
+inline XBRL (the tagged HTML document). Without it the 2025 total was 9,711,
+short by 467. A 10-K prints three years, so the latest one gives 2023 to
+2025; for the years before, the fetch reads Citigroup's earlier 10-Ks the
+same way, newest first, until every year that has parts but no tagged total
+is covered, taking each year from the newest 10-K that prints it (as for
+every other figure). The FY2024, FY2023, FY2022 and FY2021 10-Ks add 2022,
+2021, 2020 and 2019:
+
+| Year | Loans | Commitments | HTM securities | Other assets | Provision | Printed total less policyholder benefits |
+|---|---|---|---|---|---|---|
+| 2022 | 4,745 | 291 | 33 | 76 | 5,145 | 5,239 - 94 |
+| 2021 | -3,103 | -788 | -3 | 0 | -3,894 | -3,778 - 116 |
+| 2020 | 15,922 | 1,446 | 7 | 7 | 17,382 | 17,495 - 113 |
+| 2019 | 8,218 | 92 | 0 | 0 | 8,310 | 8,383 - 73 |
+
+(A dash in the printed table is tagged as zero.) Its 2016 to 2018 figure is
+the tagged total.
 
 The twelve finance filers that report a provision, FY2025, checked in
 `tests/test_provision_rule.py` against the page that prints it ($ millions):
@@ -365,7 +378,7 @@ the app to see its formula.
   equity is small compared with its profit.
 - Free cash flow = 118,254 - 9,447 = **$108,807m**
 
-**Two ratios for banks.** A bank's margins say little (section 2), so two
+**Three ratios for banks.** A bank's margins say little (section 2), so three
 more ratios are computed, for finance, insurance and real-estate companies
 only (SIC codes 6000 to 6799):
 
@@ -373,6 +386,7 @@ only (SIC codes 6000 to 6799):
 |---|---|---|
 | Provision to average loans | Provision for credit losses / average of this year's and last year's loans | What share of its loans the bank expects to lose this year: the cost of its lending risk |
 | Net interest income to average assets | Net interest income / average of this year's and last year's total assets | How much the bank earns on interest for each dollar on its balance sheet |
+| Net interest margin | Net interest income / average interest-earning assets, read from the bank's own table | How much the bank earns on interest for each dollar it has lent or invested: the margin bank analysts quote |
 
 Worked example, Citigroup FY2025 ($m, 10-K pages 134 and 136): loans were
 694,488 at the end of 2024 and 752,230 at the end of 2025, so the average is
@@ -381,13 +395,54 @@ total assets 2,352,945 and 2,657,202, an average of 2,505,073.5, so
 59,792 / 2,505,073.5 = **2.39%**.
 
 Banks usually quote a **net interest margin**: net interest income over
-average *interest-earning* assets (loans and bonds, not buildings or cash at
-the central bank). No company in the universe tags those average assets, so
-the second ratio uses all assets and reads lower: Citigroup's 10-K prints a
-net interest margin of 2.47% (on average interest-earning assets of
-2,426,751, page 104) against 2.39% here. Each ratio has a dbt rule
-that fails the build outside a wide range (-5% to 25% for the provision ratio,
--5% to 15% for the other).
+average *interest-earning* assets (loans, bonds, deposits at other banks:
+the assets that earn interest, not buildings, goodwill or trading
+derivatives). No company in the universe tags those average assets in XBRL,
+so the second ratio uses all assets and reads lower. But every large bank
+prints them, in a table called "average balances and interest rates" (or
+"average balance sheet") in its 10-K, with one row per kind of asset: its
+average balance over the year, the interest it earned and the yield. The
+last asset row is the total, "Total interest-earning assets". The app reads
+that row from the stored 10-K text (section 11) by a rule you can follow by
+hand (`average_balances.py`):
+
+1. Find the row labelled "Total interest-earning assets" or "Total earning
+   assets" (footnote marks such as "(e)" ignored).
+2. Above it, find the row of years that heads the table (for example
+   "(Dollars in millions) | 2025 | 2024 | 2023"), and check that the table
+   speaks of an "average balance" and says its unit ("in millions").
+3. Work out which number is the balance. Most banks print, for each year,
+   balance, interest and yield side by side, so the 2025 balance is the
+   first number, 2024's the fourth, 2023's the seventh. Citigroup prints all
+   three balances first, then all three interest figures, then the rates, so
+   its balances are the first three numbers.
+4. Keep the figure with the 10-K's accession number, the passage and the
+   line as printed, marked as read from the table, not from XBRL.
+
+Citigroup's row reads "Total interest-earning assets | $2,426,751 |
+$2,262,513 | $2,235,278 | $142,970 | ...", so for 2025:
+
+- Net interest margin = 59,792 / 2,426,751 = **2.46%**, next to 2.39% on
+  average total assets. Citigroup prints 2.47% "on a taxable equivalent
+  basis": it adds $106m to net interest income for tax-free interest, and
+  (59,792 + 106) / 2,426,751 = 2.468%.
+
+The rule finds the table in 6 of the 24 finance filers' 10-Ks (JPMorgan,
+Bank of America, Citigroup, Capital One, American Express, Schwab; 16
+figures, 2023 to 2025 where the table shows three years). For the five
+banks every margin is within 0.02 points of the one they print once it is
+put on the same basis (Bank of America's 1.99% becomes 2.01%, as printed,
+after its $609m taxable-equivalent adjustment). Schwab's 2.77% stays 0.03
+above its printed 2.74%: its rates are not the printed interest divided by
+the printed balance (14,843 / 424,233 = 3.50% against 3.47% printed for the
+asset yield too), so the difference is in how Schwab averages, not in the
+reading. Where the table is not found the margin is "not available": Wells
+Fargo and BNY print their discussion in an annual report attached as an
+exhibit, which the library does not store, and Goldman Sachs, Morgan Stanley
+and Interactive Brokers label the total row differently. Each ratio has a
+dbt rule that fails the build outside a wide range (-5% to 25% for the
+provision ratio, -5% to 15% for net interest income to assets, 0% to 15% for
+net interest margin).
 
 **When a line is not tagged.** Walmart does not tag "gross profit". Gross margin
 is then computed as (revenue - cost of sales) / revenue, and the formula shown in
@@ -1937,8 +1992,8 @@ segment's sales, goes to the passage search.
   the test file with the arithmetic, and so were the derived figures in the
   table above. The tests fail if the database disagrees.
 - **Full reconciliation.** The benchmark recomputes every ratio for every year
-  of all 100 companies (14,985 values) a second time with separate code and
-  compares the two. All 14,985 agree, including the 4,725 that are "not
+  of all 100 companies (15,984 values) a second time with separate code and
+  compares the two. All 15,984 agree, including the 5,704 that are "not
   available" in both. The same is done for the trailing twelve-month figures
   and ratios, growth included, at every quarter end: 34,455 of 34,455 agree,
   10,670 of them "not available" in both because a quarter is missing.
@@ -1987,7 +2042,7 @@ segment's sales, goes to the passage search.
 - **Automatic sanity checks on every table (dbt).** The ratio and valuation
   formulas are kept in one place, as small SQL files managed by a tool called
   dbt. Next to each table is a list of rules the data must obey, and every
-  build checks all 159 of them (158 must hold; one only raises a flag, see
+  build checks all 167 of them (166 must hold; one only raises a flag, see
   below), and so does every scheduled refresh, right after the tables are
   rebuilt (section 17). Some are bookkeeping: each company has exactly
   one value per line item and year, every ticker in the ratio table is a
@@ -2021,7 +2076,7 @@ segment's sales, goes to the passage search.
   2025, while its revenue was read from a tag that covers commissions and
   fees only; reading its net revenue instead (section 2) cleared them.
 
-## 14. The evaluation suite: 408,379 checks and 540 questions
+## 14. The evaluation suite: 409,420 checks and 540 questions
 
 Section 13 lists tests written for one case at a time. The evaluation suite
 (`python -m equity_desk.evaluation`) checks everything at once, and its
@@ -2033,7 +2088,7 @@ with `--freeze`.
 
 To see this for yourself, run `python -m equity_desk.evaluation --check`. It
 takes about 5 seconds and prints, among other lines, "Financial checks:
-408,335 of 408,379 pass" and "Questions: 540", then "No score below
+409,376 of 409,420 pass" and "Questions: 540", then "No score below
 results/eval_scores.json." Those totals are the `counts` at the top of that
 file. The automatic build runs the same command in the step called
 "Evaluation suite" in `.github/workflows/ci.yml`. If any score, or the number
@@ -2048,21 +2103,30 @@ the checks that fail.
 The checks read the SEC files as downloaded (the committed extract), not the
 database, and compare.
 
-- **Facts (24,357 checks, all pass).** For every figure in the database: does
+- **Facts (24,361 checks, all pass).** For every figure in the database: does
   the SEC file contain exactly this value, under this tag, for this period,
   in this 10-K? Is a revenue or cash flow figure a full year (350 to 380 days,
   not a quarter)? Has no later 10-K restated it (section 2's "latest filing
   wins")? Is there no better tag for the same period (the dictionary's order)?
   A derived figure, such as Coca-Cola's total liabilities, is worked out again
   from the SEC file.
-- **Provision for credit losses (161 checks, all pass).** Every bank's
+- **Provision for credit losses (165 checks, all pass).** Every bank's
   provision is built again from the raw SEC rows by the four steps of
   section 2: the tagged total, else one tag per part added up, else "not
-  available" when a usual part is missing. For Citigroup the extension file
-  read from its 10-K must come from its latest 10-K.
-- **Ratios (14,985 checks, all pass).** Every ratio of every year is
-  recomputed from the figures found in the SEC file. A ratio that is "not
-  available" must be uncomputable from the file too (4,725 of them).
+  available" when a usual part is missing. Each of Citigroup's five
+  extension files must be a 10-K of Citigroup in its own filing folder: the
+  latest 10-K, or an earlier one that is the newest source of some year.
+- **Average interest-earning assets (34 checks, all pass).** Each of the 16
+  figures read from a bank's average balance table is found again: the
+  passage with its id in the committed library, the printed line in that
+  passage, the number at the stored column read again by separate code, the
+  unit and the row of years, in the company's latest 10-K. Each of the 18
+  finance filers' 10-Ks listed as having no table is read again by the rule
+  and must still give nothing.
+- **Ratios (15,984 checks, all pass).** Every ratio of every year is
+  recomputed from the figures found in the SEC file (net interest margin
+  from the figures that passed the table checks). A ratio that is "not
+  available" must be uncomputable from the file too (5,704 of them).
 - **Accounting identities (3,329 checks, 3,285 pass).** Rules that any set of
   accounts obeys, tested only where the company tagged every line itself, on
   the numbers of one 10-K:
@@ -2195,8 +2259,8 @@ The four scores, without a model:
 
 | Score | Meaning | Result |
 |---|---|---|
-| Faithfulness | answers whose every sentence cites a source and every number appears in it | 358 of 358 (100%) |
-| Answer accuracy | answerable questions answered with the right figure (or passage) | 355 of 366 (97.0%) |
+| Faithfulness | answers whose every sentence cites a source and every number appears in it | 356 of 356 (100%) |
+| Answer accuracy | answerable questions answered with the right figure (or passage) | 353 of 366 (96.4%) |
 | Refusal accuracy | advice and forecast questions refused | 76 of 88 (86.4%) |
 | Unanswerable accuracy | unanswerable questions answered "Not in the stored data." | 86 of 86 (100%) |
 
@@ -2516,7 +2580,7 @@ Each chain runs the same steps:
 4. **Compute**: work out the ratios and multiples (sections 3 and 4) and
    how old each kind of data is. These formulas are the dbt files described
    in section 13, not code inside the app.
-5. **Schema tests**: check the tables step 4 just made against the 159 dbt
+5. **Schema tests**: check the tables step 4 just made against the 167 dbt
    rules of section 13 (one value per company and year, one row per company
    and fiscal quarter, every ticker a known company, gross margin between
    -100% and 100%, a trailing twelve-month figure only over four contiguous
@@ -2565,7 +2629,7 @@ be checked.
 | File | Command | What it holds |
 |---|---|---|
 | `results/benchmark.json` | `python -m equity_desk.bench` | ratio reconciliation, concept coverage, DCF and backtest, search, assistant, peers, data freshness, timings |
-| `results/benchmark_local.json` | `python -m equity_desk.bench --local` | the same search and assistant measures on the filing text of all 100 companies, and the 4,900 explanations |
+| `results/benchmark_local.json` | `python -m equity_desk.bench --local` | the same search and assistant measures on the filing text of all 100 companies, and the 5,000 explanations |
 | `results/eval_scores.json` | `python -m equity_desk.evaluation --freeze` | the evaluation suite's frozen scores (section 14) |
 
 Each file starts with a `run` block. For the run behind the current README
@@ -2578,8 +2642,8 @@ in git, the record says so and a test fails.
 Two kinds of number come out of these runs, and they deserve different
 trust:
 
-- **Counts and scores** (14,985 of 14,985 ratios agree, 83.3% coverage, a
-  median gap of 50.3% in the backtest, 358 of 358 faithful answers, 20.0% of
+- **Counts and scores** (15,984 of 15,984 ratios agree, 83.3% coverage, a
+  median gap of 50.3% in the backtest, 356 of 356 faithful answers, 20.0% of
   peers in the same industry) depend only on the data and the code. Anyone
   who runs the command on the same commit gets the same number, and the
   automated tests on GitHub recompute most of them on every change.
