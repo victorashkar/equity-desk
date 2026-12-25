@@ -88,10 +88,11 @@ def statement(con, ticker: str, statement_name: str, years: list[int],
     by_key = {(c, y): (v, t, a) for c, y, v, t, a in facts}
     # Loans the company facts lack, read from the Exhibit 13 balance sheet
     # (Wells Fargo): the source names the printed line instead of a tag.
-    for y, v, ex, a in con.execute(
-            "SELECT fiscal_year, loans, exhibit, accession FROM staging.stg_printed_loans "
-            "WHERE ticker=? AND fiscal_year IN (SELECT unnest(?))", [ticker, years]).fetchall():
-        by_key.setdefault(("loans", y), (v, f"printed in the {ex} balance sheet ('Loans' line)", a))
+    if any(c[0] == "loans" for c in concepts):
+        for y, v, ex, a in con.execute(
+                "SELECT fiscal_year, loans, exhibit, accession FROM staging.stg_printed_loans "
+                "WHERE ticker=? AND fiscal_year IN (SELECT unnest(?))", [ticker, years]).fetchall():
+            by_key.setdefault(("loans", y), (v, f"printed in the {ex} balance sheet ('Loans' line)", a))
     out = []
     for concept, label, explain, unit, core in concepts:
         if not core and not any((concept, y) in by_key for y in years):
