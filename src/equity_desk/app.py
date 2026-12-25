@@ -30,10 +30,9 @@ import duckdb
 from dash import ALL, Dash, Input, Output, State, clientside_callback, ctx, dcc, html, no_update
 from dash.exceptions import PreventUpdate
 
-from . import assistant as asst
-from . import compare as cmp, config, learn, queries
+from . import assistant as asst, compare as cmp, config, learn, queries
 from . import peers as pr, search as srch, valuation as val, watchlist as wl
-from .views import chart_data, projection as projection_view
+from .views import chart_data, download, projection as projection_view
 from .views.ask import ask_controls, ask_result
 from .views.common import controls_and_result, page, tab_bar
 from .views.compare import COMPARE_FIGURES, COMPARE_OUTPUTS, compare_panel, compare_view
@@ -135,6 +134,7 @@ def create_app(db: duckdb.DuckDBPyConnection, watchlists: wl.WatchlistStore | No
     app.layout = layout(con, companies, cov, symbol_options, assistant.mode, default)
     chart_data.register(app)
     projection_view.register(app, db)
+    download.register(app, db)
     _navigation_callbacks(app, {c["ticker"] for c in companies})
     _compare_callbacks(app, db, {c["ticker"]: c["name"] for c in companies})
     _watchlist_callbacks(app, db, store, {c["ticker"]: c["name"] for c in companies})

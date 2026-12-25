@@ -54,6 +54,12 @@ h6 { font-size: var(--ed-text-md); font-weight: 600; }
   --bs-btn-hover-bg: var(--ed-accent); --bs-btn-hover-border-color: var(--ed-text);
   --bs-btn-active-bg: var(--ed-accent); --bs-btn-active-color: var(--ed-on-accent);
 }
+.btn-outline-primary {
+  --bs-btn-color: var(--ed-accent); --bs-btn-border-color: var(--ed-accent);
+  --bs-btn-hover-bg: var(--ed-accent); --bs-btn-hover-border-color: var(--ed-accent);
+  --bs-btn-hover-color: var(--ed-on-accent); --bs-btn-active-bg: var(--ed-accent);
+  --bs-btn-active-color: var(--ed-on-accent); --bs-btn-active-border-color: var(--ed-accent);
+}
 .btn-outline-danger {
   --bs-btn-color: var(--ed-negative); --bs-btn-border-color: var(--ed-negative);
   --bs-btn-hover-bg: var(--ed-negative); --bs-btn-hover-border-color: var(--ed-negative);

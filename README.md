@@ -16,6 +16,10 @@ What it does:
   base and bull scenarios from the company's own years, a tornado of each assumption's effect
   and, under the DCF, the three statements projected year by year from its assumptions, which must balance
   (finance filers get a residual income value on book equity instead, and banks a net interest margin on the average interest-earning assets read from their 10-K's average balance table); next to each ratio a strip chart places the company among its SIC division (every company a dot, the median marked) with its percentile, and the screener filters on that percentile; the DCF card lists each line from enterprise value to equity value (debt, operating leases, preferred stock, minority interests, cash and short-term investments) with its tag and accession, and can discount at mid-year; revised figures are marked with their filing history, and a Revisions tab ranks the largest.
+- **Download model**: a button on the DCF card (and on the residual income card) writes the valuation at the
+  chosen slider positions to an Excel workbook: an Inputs sheet with every assumption and filed starting figure,
+  its tag, accession and explanation, and Projection, DCF, Sensitivity and Sources sheets in which every other
+  number is a formula, so a reader can change an input and follow the calculation.
 - **Compare**: two to four companies side by side: latest fiscal-year and TTM ratios with formulas, best and worst marked
   (a missing figure is "not available" and never ranked), revenue indexed to the first common year, margin and return
   small multiples on shared axes and each default DCF against its close; the selection is in the address (`/?compare=KO,PM`).
@@ -234,6 +238,7 @@ flowchart LR
         IND[indicators<br/>SMA, EMA, RSI, MACD, Bollinger]
         VAL[valuation<br/>DCF at the WACC, sensitivity grid,<br/>scenarios, tornado;<br/>residual income for banks]
         PROJ[projection<br/>three statements behind<br/>the DCF, balance check]
+        XLS[workbook<br/>the model as an .xlsx<br/>of live formulas]
         MULT[multiples<br/>peer EV/Revenue, EV/EBIT,<br/>EV/EBITDA, P/E; football field]
         BRG[bridge<br/>EV to equity: debt, leases,<br/>preferred, minority, cash]
         SURF[surface<br/>3D value surfaces,<br/>implied growth and margin]
@@ -285,6 +290,7 @@ flowchart LR
     IND & SCR --> APP
     VAL --> SURF & BT
     DB & VAL --> PROJ --> APP
+    VAL & PROJ --> XLS --> APP
     BRG --> VAL & MULT
     VAL & SURF & MULT --> APP
     SRCH --> ASK
@@ -357,6 +363,15 @@ growth with eight (`test_ttm_growth.py`) and Duke's TTM through the XBRL-file fa
 | Market-implied terminal growth inside the sensitivity grid (1.5% to 3.5%) | 66 of 302 cases (22%); the later price lies within the grid's 25 values in 149 (five years: 37 of 217, 17%) |
 | Backtest cases with market weights and a regressed beta | market weights for 302 of 302 (139 of 217 before); beta regressed on the 60 monthly returns before the filing for 130, filed from 2021-12-13 (median 0.96, 0.35 to 2.36), against 0 before |
 
+The exported workbook is a second implementation of the model. `tests/test_workbook.py` recalculates every
+formula cell with the [`formulas`](https://pypi.org/project/formulas/) package, an independent Python
+implementation of Excel's calculation, and compares the result with the app. Coca-Cola's DCF workbook at the
+card's default slider positions has 257 formula cells and 93 defined names; its value per share, $56.28, all 25
+grid cells and all 165 projected numbers (33 lines over five years) equal the app's, the largest difference
+$0.00005 on a line of billions. Typing 6% into the revenue growth input cell gives $63.33, the card's value with
+the slider at 6.0. JPMorgan's residual income workbook (83 formula cells) gives $179.34, and $191.43 with ROE
+typed as 15%, both equal to the card's. A toy company worked by hand in the test comments is checked the same way.
+
 With ten years of prices every case weights debt against the market value of equity on its filing date, and the WACC now narrows the median gap (57.4% to 53.5%) where with five years it widened it (55.9% to 64.6%, because 78 filings fell back to book weights). On the 130 cases with a regressed beta the WACC narrows it a little (63.6% before it, 60.4% with it) and on the 172 earlier filings with beta 1 barely moves it (50.7% and 50.3%). Counting stock pay as a cost widens the gap (49.7% to 53.5%): two years later the market paid more than these defaults, and stock pay lowers them further. That is not evidence against counting it, since the gap measures distance from a later price, not accuracy; HOW_IT_WORKS section 9.
 Apple's defaults give $128.57 (WACC 10.24%) against a $342.01 close, Coca-Cola's $56.28 against $92.78: starting points, not fair values.
 
@@ -398,13 +413,13 @@ today's price?") match no refusal pattern and get "Not in the stored data." inst
 
 ### Accessibility
 
-`python scripts/a11y_check.py` starts the app on the committed extract, opens it in headless Chrome and fails on any fault; the "accessibility" job of the CI workflow runs it on every push and pull request. The committed run was made on commit `42905ec` with no uncommitted changes, in Chrome 159.0.8154.113 with axe-core 4.14.1, on Coca-Cola.
+`python scripts/a11y_check.py` starts the app on the committed extract, opens it in headless Chrome and fails on any fault; the "accessibility" job of the CI workflow runs it on every push and pull request. The committed run was made on commit `c8d729a` with no uncommitted changes, in Chrome 159.0.8154.113 with axe-core 4.14.1, on Coca-Cola.
 
 | Check | Result |
 |---|---|
 | axe-core on the 8 tabs in the dark and light theme, with the chart data tables opened by a click (13 on Company, 6 on Compare) | 0 serious or critical violations in 16 of 16 runs; 12 moderate (a heading level skipped, `heading-order`) |
 | Before this work, same check | every one of the 16 runs had serious or critical violations: no page language, unnamed tabs, pager buttons and sliders, focusable hidden dropdown inputs, scrolling tables out of keyboard reach |
-| Tab order at 375, 768 and 1280 px on every tab (24 pages, 1,763 Tab stops) | no positive tabindex; no step back up the page except into the next column |
+| Tab order at 375, 768 and 1280 px on every tab (24 pages, 1,766 Tab stops) | no positive tabindex; no step back up the page except into the next column |
 | Keyboard-only walk: skip link, then Tab to each of the 11 DCF sliders, right and left arrow | all 11 reached, named and moved, the DCF line recomputed after each move, in 119 Tab presses |
 
 The walk found one real fault: Dash's number box beside each slider committed its value rounded to the step when focus left it, so tabbing past Coca-Cola's revenue growth moved it from 3.689% to 3.5% and changed the DCF. The valuation sliders no longer have the box, and the walk fails if a value changes before its arrow key is pressed.
@@ -480,6 +495,7 @@ Every count below is recomputed by `tests/test_readme_limitations.py` from the f
 - The assistant recognises companies, lines, ratios and years by word lists, and its source check guards numbers and quotations, not meaning. The model mode is untested against a real model here.
 - The evaluation suite's 500 generated questions come from templates, so they measure the assistant on those phrasings and the 40 hand-written ones, not on free-form questions, in the extractive mode only. The gate compares with the frozen scores, so a check that already fails (the 44 identities) stays allowed.
 - The Airflow DAGs were run offline only, so a scheduled run with real downloads has not been timed. The Treasury curves fetched run from 2017 to the year of the run date, and the DCF and residual income cards give the date of the 10-year yield and call it stale when it is more than 10 business days older than the latest stored close; business days are Monday to Friday, with no holiday calendar.
+- The exported workbook is recalculated in the tests by the `formulas` package only. It was not opened in Microsoft Excel or run through LibreOffice here; openpyxl saves formulas without their results and the file asks to be recalculated on opening, so a viewer that does not calculate (a file preview, pandas) shows empty cells. The Sources sheet lists the stored records behind the inputs; the assumption rules themselves (three-year sums, the median ROE) are computed in Python and typed into Inputs with their working, not rebuilt as formulas.
 - Accessibility is checked by axe-core and a scripted keyboard walk, not by a person with a screen reader such as NVDA or VoiceOver. The charts stay unreadable without sight; the data table under each is the alternative (the watchlist sparklines and a revision's step chart have none, their numbers sit beside them). `assets/a11y.js` adds labels and tab-bar keys Dash 4 and dash-bootstrap-components leave out, so a library upgrade can undo it (the CI check would then fail).
 
 ## What I learned

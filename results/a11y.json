@@ -1,6 +1,6 @@
 {
   "run": {
-    "commit": "42905ecdf4b53b2c993d898faf81b83b64c602b9",
+    "commit": "c8d729a54926e7468ace8a3f11ff61ed0925342a",
     "uncommitted_changes": false,
     "browser": "Chrome/159.0.8154.113",
     "ticker": "KO",
@@ -143,7 +143,7 @@
       "faults": []
     },
     "Company 375": {
-      "stops": 174,
+      "stops": 175,
       "faults": []
     },
     "Compare 375": {
@@ -175,7 +175,7 @@
       "faults": []
     },
     "Company 768": {
-      "stops": 168,
+      "stops": 169,
       "faults": []
     },
     "Compare 768": {
@@ -207,7 +207,7 @@
       "faults": []
     },
     "Company 1280": {
-      "stops": 169,
+      "stops": 170,
       "faults": []
     },
     "Compare 1280": {

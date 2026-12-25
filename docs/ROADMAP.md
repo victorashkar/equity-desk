@@ -432,6 +432,18 @@ step adds trading, broker connections or investment advice.
   free cash flow equals the DCF's exactly; a toy company is worked by hand
   in tests/test_projection.py and Coca-Cola's FY2026 in
   docs/WORKED_EXAMPLE.md, step 13.
+- After 1.0.0 (issue 105): the valuation as an Excel workbook. A "Download
+  model (.xlsx)" button on the DCF and residual income cards writes the
+  model at the slider positions chosen (`workbook.py`, openpyxl): Inputs
+  with each assumption's source tag, accession and explanation as defined
+  names, then Projection, DCF, Sensitivity and Sources sheets whose numbers
+  are all formulas. tests/test_workbook.py recalculates every formula with
+  the `formulas` package for a toy company, Coca-Cola (257 formula cells;
+  $56.28, 25 grid cells and 165 projected numbers equal to the app's, the
+  largest gap $0.00005) and JPMorgan's residual income ($179.34), retypes
+  one input cell (Coca-Cola's growth at 6%: $63.33; JPMorgan's ROE at 15%:
+  $191.43) against the card at that slider, and checks that only the
+  Inputs sheet holds typed numbers.
 - Open (found by issue 104): the DCF counts stock pay twice for the 37 of
   48 companies whose reinvestment rate comes from capex and depreciation.
   Its operating margin is GAAP operating income / revenue, already after the

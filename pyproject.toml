@@ -20,10 +20,14 @@ dependencies = [
     "scikit-learn>=1.4",
     # company, industry and peer knowledge graph (peers.py)
     "networkx>=3.4",
+    # the 'Download model' workbook (workbook.py)
+    "openpyxl>=3.1",
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8.0"]
+# formulas: an independent Excel formula evaluator; tests/test_workbook.py
+# recalculates the exported workbook with it.
+dev = ["pytest>=8.0", "formulas>=1.2"]
 # dbt build with the schema tests (src/equity_desk/dbt); the app does not need it.
 dbt = ["dbt-duckdb>=1.9"]
 # scripts/capture_screenshots.py drives Google Chrome over its DevTools protocol.
