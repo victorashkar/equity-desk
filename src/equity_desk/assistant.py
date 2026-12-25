@@ -491,7 +491,9 @@ def _passage_source(p: dict, company: str, quote: str | None) -> Source:
             f"(accession {p['accession']}): {p['text']}")
     sentence = (f"{company}'s {p['form']} filed {p['filing_date']} says: “{quote}” {{id}}."
                 if quote else "")
-    nums = numbers_in(f"{p['filing_date']} {p['text']}")
+    # The section label is part of the citation ("Exhibit 13 (Annual
+    # Report)"), so its numbers may be repeated in the answer.
+    nums = numbers_in(f"{p['filing_date']} {p['section_label']} {p['text']}")
     return Source("", "passage", p["ticker"], company,
                   f"{p['ticker']} {p['form']} filed {p['filing_date']}, {p['section_label']}",
                   cite, text, p["url"], nums, [p["accession"]], sentence, section=p["section"],

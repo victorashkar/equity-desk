@@ -340,3 +340,17 @@ def test_no_ollama_running_means_extractive(monkeypatch):
     # nothing listens on port 9 (discard) on a test machine
     assert A.installed_models("http://127.0.0.1:9", timeout=0.5) is None
     assert A.detect_ollama("http://127.0.0.1:9") is None
+
+
+def test_numbers_in_a_cited_section_label_may_be_repeated():
+    # An explanation that names "Exhibit 13 (Annual Report)", the section of
+    # BNY's annual report exhibit, must not fail its own source check because
+    # 13 is not in the passage text (issue #102).
+    from equity_desk import assistant as asst
+    p = {"passage_id": "0001390777-26-000033:EX-13:653", "ticker": "BNY", "form": "10-K",
+         "accession": "0001390777-26-000033", "filing_date": "2026-02-25",
+         "section": "EX-13", "section_label": "Exhibit 13 (Annual Report)",
+         "text": "Loans | 80,615 | 71,570", "url": "https://www.sec.gov/x.htm"}
+    src = asst._passage_source(p, "BNY", None)
+    assert src.cite == "10-K 0001390777-26-000033, Exhibit 13 (Annual Report)"
+    assert asst.norm_number("13") in src.numbers and asst.norm_number("80,615") in src.numbers
