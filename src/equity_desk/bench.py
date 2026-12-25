@@ -703,7 +703,9 @@ def screener_speed(con, rounds: int = 200) -> dict:
 
 
 def dcf_summary(con, rounds: int = 200) -> dict:
-    """Run the default DCF for every company; time one slider move."""
+    """Run the default DCF for every company; time one slider move. 'missing'
+    counts every default the filings do not give, including a stock pay share
+    the DCF does not need."""
     complete, missing, grid_ok, priced = [], {}, 0, {}
     scen, tornado_ok, top = {"available": 0, "not_available": []}, 0, {}
     inputs = {t: val.company_inputs(con, t) for t in config.COMPANIES}
@@ -711,8 +713,11 @@ def dcf_summary(con, rounds: int = 200) -> dict:
         gaps = list(i.missing_base) + [k for k, d in i.defaults.items() if d.value is None]
         for g in gaps:
             missing[g] = missing.get(g, 0) + 1
+        # An untagged stock pay share is a gap only where the DCF uses it (the
+        # margin already holds stock pay where depreciation is tagged).
+        needed = [g for g in gaps if g != "sbc_rate" or i.needs_sbc_rate()]
         a = i.assumptions()
-        if gaps or a is None:
+        if needed or a is None:
             continue
         complete.append(t)
         r = val.dcf(i.base, a)
