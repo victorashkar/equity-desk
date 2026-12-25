@@ -1,6 +1,6 @@
 {
   "run": {
-    "commit": "b1d222ff05c6b9ed8a275b3b8474a7e6e0a6637f",
+    "commit": "42905ecdf4b53b2c993d898faf81b83b64c602b9",
     "uncommitted_changes": false,
     "browser": "Chrome/159.0.8154.113",
     "ticker": "KO",
@@ -27,7 +27,7 @@
     "Company dark": {
       "violations": 1,
       "serious_or_critical": 0,
-      "data_tables_open": 12,
+      "data_tables_open": 13,
       "by_rule": {
         "heading-order": "moderate"
       }
@@ -87,7 +87,7 @@
     "Company light": {
       "violations": 1,
       "serious_or_critical": 0,
-      "data_tables_open": 12,
+      "data_tables_open": 13,
       "by_rule": {
         "heading-order": "moderate"
       }
@@ -143,7 +143,7 @@
       "faults": []
     },
     "Company 375": {
-      "stops": 161,
+      "stops": 174,
       "faults": []
     },
     "Compare 375": {
@@ -175,7 +175,7 @@
       "faults": []
     },
     "Company 768": {
-      "stops": 156,
+      "stops": 168,
       "faults": []
     },
     "Compare 768": {
@@ -207,7 +207,7 @@
       "faults": []
     },
     "Company 1280": {
-      "stops": 158,
+      "stops": 169,
       "faults": []
     },
     "Compare 1280": {

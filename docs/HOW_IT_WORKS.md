@@ -2380,7 +2380,7 @@ segment's sales, goes to the passage search.
   2025, while its revenue was read from a tag that covers commissions and
   fees only; reading its net revenue instead (section 2) cleared them.
 
-## 14. The evaluation suite: 411,637 checks and 540 questions
+## 14. The evaluation suite: 413,465 checks and 540 questions
 
 Section 13 lists tests written for one case at a time. The evaluation suite
 (`python -m equity_desk.evaluation`) checks everything at once, and its
@@ -2392,7 +2392,7 @@ with `--freeze`.
 
 To see this for yourself, run `python -m equity_desk.evaluation --check`. It
 takes about 5 seconds and prints, among other lines, "Financial checks:
-411,593 of 411,637 pass" and "Questions: 540", then "No score below
+413,421 of 413,465 pass" and "Questions: 540", then "No score below
 results/eval_scores.json." Those totals are the `counts` at the top of that
 file. The automatic build runs the same command in the step called
 "Evaluation suite" in `.github/workflows/ci.yml`. If any score, or the number
@@ -2407,7 +2407,7 @@ the checks that fail.
 The checks read the SEC files as downloaded (the committed extract), not the
 database, and compare.
 
-- **Facts (25,266 checks, all pass).** For every figure in the database: does
+- **Facts (26,180 checks, all pass).** For every figure in the database: does
   the SEC file contain exactly this value, under this tag, for this period,
   in this 10-K? Is a revenue or cash flow figure a full year (350 to 380 days,
   not a quarter)? Has no later 10-K restated it (section 2's "latest filing
@@ -2508,7 +2508,7 @@ database, and compare.
   price files are what the download wrote from each saved Yahoo response;
   a test compares them with the saved responses on a machine that has
   them.)
-- **Revisions (24,140 checks, all pass).** Every row of the revisions table
+- **Revisions (25,054 checks, all pass).** Every row of the revisions table
   (section 2) is rebuilt from the SEC file: all the 10-K rows of that tag
   and fiscal year are collected again, the earliest gives the first value,
   accession and date, the newest the latest value, and their count the
@@ -2946,13 +2946,13 @@ be checked.
 | File | Command | What it holds |
 |---|---|---|
 | `results/benchmark.json` | `python -m equity_desk.bench` | ratio reconciliation, concept coverage, DCF and backtest, search, assistant, peers, data freshness, timings |
-| `results/benchmark_local.json` | `python -m equity_desk.bench --local` | the same search and assistant measures on the filing text of all 100 companies, and the 5,100 explanations |
+| `results/benchmark_local.json` | `python -m equity_desk.bench --local` | the same search and assistant measures on the filing text of all 100 companies, and the 5,200 explanations |
 | `results/eval_scores.json` | `python -m equity_desk.evaluation --freeze` | the evaluation suite's frozen scores (section 14) |
 
 Each file starts with a `run` block. For the run behind the current README
 it says: command `python -m equity_desk.bench`, started 25 December 2026 at
 00:06, an Apple M3 Ultra with 28 cores and 96 GB of memory, macOS 26.5.1,
-Python 3.11.16, and commit `9a1df0f` with no uncommitted changes. That last
+Python 3.11.16, and commit `42905ec` with no uncommitted changes. That last
 part matters: if someone edits the code and measures before saving the edit
 in git, the record says so and a test fails.
 

@@ -1,7 +1,7 @@
 {
   "run": {
     "command": "python -m equity_desk.bench",
-    "started_at": "2026-12-25T00:06:54-08:00",
+    "started_at": "2026-12-25T02:07:05-08:00",
     "machine": {
       "os": "macOS 26.5.1",
       "arch": "arm64",
@@ -17,14 +17,14 @@
       "scikit-learn": "1.9.1",
       "networkx": "3.6.1"
     },
-    "commit": "9a1df0f35a42",
+    "commit": "42905ecdf4b5",
     "uncommitted_code_or_data": false
   },
   "extract_retrieved": "2026-12-24",
   "companies": 100,
   "rows": {
-    "fundamentals": 25266,
-    "xbrl_facts": 68501,
+    "fundamentals": 26180,
+    "xbrl_facts": 70356,
     "price_rows": 250997,
     "ratio_rows": 15984
   },
@@ -644,6 +644,104 @@
           "UPS",
           "V",
           "WELL",
+          "WFC",
+          "WM",
+          "WMB",
+          "WMT"
+        ]
+      },
+      "ppe_net": {
+        "companies": 92,
+        "finance_division": 18,
+        "in": [
+          "AAPL",
+          "ABBV",
+          "ABNB",
+          "ADP",
+          "AMD",
+          "AMGN",
+          "AMT",
+          "AMZN",
+          "ANET",
+          "APP",
+          "AVGO",
+          "AXP",
+          "BAC",
+          "BKNG",
+          "BLK",
+          "BNY",
+          "BX",
+          "C",
+          "CAT",
+          "CDNS",
+          "CEG",
+          "CMCSA",
+          "CME",
+          "COF",
+          "COST",
+          "CRM",
+          "CRWD",
+          "CSCO",
+          "CSX",
+          "CVNA",
+          "CVS",
+          "CVX",
+          "DIS",
+          "DUK",
+          "EQIX",
+          "GOOGL",
+          "GS",
+          "HCA",
+          "HD",
+          "IBKR",
+          "IBM",
+          "INTC",
+          "JNJ",
+          "KO",
+          "LLY",
+          "LOW",
+          "MA",
+          "MAR",
+          "MCD",
+          "MCK",
+          "META",
+          "MRK",
+          "MRSH",
+          "MSFT",
+          "MU",
+          "NEE",
+          "NEM",
+          "NET",
+          "NFLX",
+          "NVDA",
+          "ORCL",
+          "PANW",
+          "PG",
+          "PGR",
+          "PLD",
+          "PLTR",
+          "PM",
+          "PWR",
+          "RCL",
+          "RTX",
+          "SBUX",
+          "SCCO",
+          "SCHW",
+          "SNOW",
+          "SNPS",
+          "SPGI",
+          "T",
+          "TJX",
+          "TMO",
+          "TMUS",
+          "TSLA",
+          "TXN",
+          "UBER",
+          "UNH",
+          "UNP",
+          "UPS",
+          "V",
+          "VZ",
           "WFC",
           "WM",
           "WMB",
@@ -1294,6 +1392,7 @@
           "short_term_investments"
         ],
         "dcf_lines": [
+          "ppe_net",
           "share_based_compensation"
         ]
       },
@@ -1318,6 +1417,7 @@
           "short_term_investments"
         ],
         "dcf_lines": [
+          "ppe_net",
           "share_based_compensation"
         ]
       },
@@ -1344,6 +1444,7 @@
           "short_term_investments"
         ],
         "dcf_lines": [
+          "ppe_net",
           "share_based_compensation"
         ]
       },
@@ -1366,6 +1467,7 @@
           "short_term_investments"
         ],
         "dcf_lines": [
+          "ppe_net",
           "share_based_compensation"
         ]
       },
@@ -1391,6 +1493,7 @@
           "short_term_investments"
         ],
         "dcf_lines": [
+          "ppe_net",
           "share_based_compensation"
         ]
       },
@@ -1412,6 +1515,7 @@
           "operating_lease_liability"
         ],
         "dcf_lines": [
+          "ppe_net",
           "share_based_compensation"
         ]
       },
@@ -1433,6 +1537,7 @@
           "operating_lease_liability"
         ],
         "dcf_lines": [
+          "ppe_net",
           "share_based_compensation"
         ]
       },
@@ -1460,6 +1565,7 @@
           "short_term_investments"
         ],
         "dcf_lines": [
+          "ppe_net",
           "share_based_compensation"
         ]
       },
@@ -1483,6 +1589,7 @@
           "short_term_investments"
         ],
         "dcf_lines": [
+          "ppe_net",
           "share_based_compensation"
         ]
       },
@@ -1507,6 +1614,7 @@
           "preferred_stock"
         ],
         "dcf_lines": [
+          "ppe_net",
           "share_based_compensation"
         ]
       },
@@ -1526,6 +1634,7 @@
           "preferred_stock"
         ],
         "dcf_lines": [
+          "ppe_net",
           "share_based_compensation"
         ]
       },
@@ -1555,6 +1664,7 @@
           "short_term_investments"
         ],
         "dcf_lines": [
+          "ppe_net",
           "share_based_compensation"
         ]
       },
@@ -1588,6 +1698,7 @@
           "preferred_stock"
         ],
         "dcf_lines": [
+          "ppe_net",
           "share_based_compensation"
         ]
       },
@@ -1610,6 +1721,7 @@
           "operating_lease_liability"
         ],
         "dcf_lines": [
+          "ppe_net",
           "share_based_compensation"
         ]
       },
@@ -1637,6 +1749,7 @@
           "operating_lease_liability"
         ],
         "dcf_lines": [
+          "ppe_net",
           "share_based_compensation"
         ]
       },
@@ -1668,6 +1781,7 @@
           "preferred_stock"
         ],
         "dcf_lines": [
+          "ppe_net",
           "share_based_compensation"
         ]
       },
@@ -1727,6 +1841,7 @@
           "redeemable_noncontrolling_interests"
         ],
         "dcf_lines": [
+          "ppe_net",
           "share_based_compensation"
         ]
       },
@@ -1757,7 +1872,9 @@
           "operating_lease_liability",
           "preferred_stock"
         ],
-        "dcf_lines": []
+        "dcf_lines": [
+          "ppe_net"
+        ]
       },
       "CAT": {
         "fiscal_year": 2025,
@@ -1779,6 +1896,7 @@
           "operating_lease_liability"
         ],
         "dcf_lines": [
+          "ppe_net",
           "share_based_compensation"
         ]
       },
@@ -1807,6 +1925,7 @@
           "short_term_investments"
         ],
         "dcf_lines": [
+          "ppe_net",
           "share_based_compensation"
         ]
       },
@@ -1831,6 +1950,7 @@
           "operating_lease_liability"
         ],
         "dcf_lines": [
+          "ppe_net",
           "share_based_compensation"
         ]
       },
@@ -1857,6 +1977,7 @@
           "short_term_investments"
         ],
         "dcf_lines": [
+          "ppe_net",
           "share_based_compensation"
         ]
       },
@@ -1881,6 +2002,7 @@
           "short_term_investments"
         ],
         "dcf_lines": [
+          "ppe_net",
           "share_based_compensation"
         ]
       },
@@ -1911,6 +2033,7 @@
           "preferred_stock"
         ],
         "dcf_lines": [
+          "ppe_net",
           "share_based_compensation"
         ]
       },
@@ -1932,6 +2055,7 @@
           "short_term_investments"
         ],
         "dcf_lines": [
+          "ppe_net",
           "share_based_compensation"
         ]
       },
@@ -1952,6 +2076,7 @@
           "short_term_investments"
         ],
         "dcf_lines": [
+          "ppe_net",
           "share_based_compensation"
         ]
       },
@@ -1979,6 +2104,7 @@
           "preferred_stock"
         ],
         "dcf_lines": [
+          "ppe_net",
           "share_based_compensation"
         ]
       },
@@ -2002,6 +2128,7 @@
           "short_term_investments"
         ],
         "dcf_lines": [
+          "ppe_net",
           "share_based_compensation"
         ]
       },
@@ -2025,6 +2152,7 @@
           "short_term_investments"
         ],
         "dcf_lines": [
+          "ppe_net",
           "share_based_compensation"
         ]
       },
@@ -2049,6 +2177,7 @@
           "preferred_stock"
         ],
         "dcf_lines": [
+          "ppe_net",
           "share_based_compensation"
         ]
       },
@@ -2074,6 +2203,7 @@
           "short_term_investments"
         ],
         "dcf_lines": [
+          "ppe_net",
           "share_based_compensation"
         ]
       },
@@ -2095,7 +2225,9 @@
           "preferred_stock",
           "short_term_investments"
         ],
-        "dcf_lines": []
+        "dcf_lines": [
+          "ppe_net"
+        ]
       },
       "DIS": {
         "fiscal_year": 2026,
@@ -2118,6 +2250,7 @@
           "preferred_stock"
         ],
         "dcf_lines": [
+          "ppe_net",
           "share_based_compensation"
         ]
       },
@@ -2144,6 +2277,7 @@
           "operating_lease_liability"
         ],
         "dcf_lines": [
+          "ppe_net",
           "share_based_compensation"
         ]
       },
@@ -2169,6 +2303,7 @@
           "short_term_investments"
         ],
         "dcf_lines": [
+          "ppe_net",
           "share_based_compensation"
         ]
       },
@@ -2214,6 +2349,7 @@
           "short_term_investments"
         ],
         "dcf_lines": [
+          "ppe_net",
           "share_based_compensation"
         ]
       },
@@ -2244,6 +2380,7 @@
           "preferred_stock"
         ],
         "dcf_lines": [
+          "ppe_net",
           "share_based_compensation"
         ]
       },
@@ -2269,6 +2406,7 @@
           "operating_lease_liability"
         ],
         "dcf_lines": [
+          "ppe_net",
           "share_based_compensation"
         ]
       },
@@ -2289,6 +2427,7 @@
           "operating_lease_liability"
         ],
         "dcf_lines": [
+          "ppe_net",
           "share_based_compensation"
         ]
       },
@@ -2319,6 +2458,7 @@
           "operating_lease_liability"
         ],
         "dcf_lines": [
+          "ppe_net",
           "share_based_compensation"
         ]
       },
@@ -2342,6 +2482,7 @@
           "operating_lease_liability"
         ],
         "dcf_lines": [
+          "ppe_net",
           "share_based_compensation"
         ]
       },
@@ -2388,6 +2529,7 @@
           "short_term_investments"
         ],
         "dcf_lines": [
+          "ppe_net",
           "share_based_compensation"
         ]
       },
@@ -2408,6 +2550,7 @@
           "short_term_investments"
         ],
         "dcf_lines": [
+          "ppe_net",
           "share_based_compensation"
         ]
       },
@@ -2463,6 +2606,7 @@
           "short_term_investments"
         ],
         "dcf_lines": [
+          "ppe_net",
           "share_based_compensation"
         ]
       },
@@ -2484,6 +2628,7 @@
           "operating_lease_liability"
         ],
         "dcf_lines": [
+          "ppe_net",
           "share_based_compensation"
         ]
       },
@@ -2505,6 +2650,7 @@
           "short_term_investments"
         ],
         "dcf_lines": [
+          "ppe_net",
           "share_based_compensation"
         ]
       },
@@ -2526,6 +2672,7 @@
           "operating_lease_liability"
         ],
         "dcf_lines": [
+          "ppe_net",
           "share_based_compensation"
         ]
       },
@@ -2550,6 +2697,7 @@
           "operating_lease_liability"
         ],
         "dcf_lines": [
+          "ppe_net",
           "share_based_compensation"
         ]
       },
@@ -2572,6 +2720,7 @@
           "preferred_stock"
         ],
         "dcf_lines": [
+          "ppe_net",
           "share_based_compensation"
         ]
       },
@@ -2594,6 +2743,7 @@
           "preferred_stock"
         ],
         "dcf_lines": [
+          "ppe_net",
           "share_based_compensation"
         ]
       },
@@ -2616,6 +2766,7 @@
           "short_term_investments"
         ],
         "dcf_lines": [
+          "ppe_net",
           "share_based_compensation"
         ]
       },
@@ -2640,6 +2791,7 @@
           "short_term_investments"
         ],
         "dcf_lines": [
+          "ppe_net",
           "share_based_compensation"
         ]
       },
@@ -2665,6 +2817,7 @@
           "preferred_stock"
         ],
         "dcf_lines": [
+          "ppe_net",
           "share_based_compensation"
         ]
       },
@@ -2718,6 +2871,7 @@
           "short_term_investments"
         ],
         "dcf_lines": [
+          "ppe_net",
           "share_based_compensation"
         ]
       },
@@ -2733,6 +2887,7 @@
           "short_term_investments"
         ],
         "dcf_lines": [
+          "ppe_net",
           "share_based_compensation"
         ]
       },
@@ -2760,6 +2915,7 @@
           "redeemable_noncontrolling_interests"
         ],
         "dcf_lines": [
+          "ppe_net",
           "share_based_compensation"
         ]
       },
@@ -2783,6 +2939,7 @@
           "short_term_investments"
         ],
         "dcf_lines": [
+          "ppe_net",
           "share_based_compensation"
         ]
       },
@@ -2806,6 +2963,7 @@
           "short_term_investments"
         ],
         "dcf_lines": [
+          "ppe_net",
           "share_based_compensation"
         ]
       },
@@ -2829,6 +2987,7 @@
           "short_term_investments"
         ],
         "dcf_lines": [
+          "ppe_net",
           "share_based_compensation"
         ]
       },
@@ -2846,6 +3005,7 @@
           "preferred_stock"
         ],
         "dcf_lines": [
+          "ppe_net",
           "share_based_compensation"
         ]
       },
@@ -2873,6 +3033,7 @@
           "short_term_investments"
         ],
         "dcf_lines": [
+          "ppe_net",
           "share_based_compensation"
         ]
       },
@@ -2899,6 +3060,7 @@
           "short_term_investments"
         ],
         "dcf_lines": [
+          "ppe_net",
           "share_based_compensation"
         ]
       },
@@ -2918,6 +3080,7 @@
           "operating_lease_liability"
         ],
         "dcf_lines": [
+          "ppe_net",
           "share_based_compensation"
         ]
       },
@@ -2945,6 +3108,7 @@
           "short_term_investments"
         ],
         "dcf_lines": [
+          "ppe_net",
           "share_based_compensation"
         ]
       },
@@ -2972,6 +3136,7 @@
           "preferred_stock"
         ],
         "dcf_lines": [
+          "ppe_net",
           "share_based_compensation"
         ]
       },
@@ -2997,6 +3162,7 @@
           "short_term_investments"
         ],
         "dcf_lines": [
+          "ppe_net",
           "share_based_compensation"
         ]
       },
@@ -3018,7 +3184,9 @@
           "operating_lease_cost",
           "operating_lease_liability"
         ],
-        "dcf_lines": []
+        "dcf_lines": [
+          "ppe_net"
+        ]
       },
       "PWR": {
         "fiscal_year": 2025,
@@ -3037,6 +3205,7 @@
           "operating_lease_liability"
         ],
         "dcf_lines": [
+          "ppe_net",
           "share_based_compensation"
         ]
       },
@@ -3057,6 +3226,7 @@
           "preferred_stock"
         ],
         "dcf_lines": [
+          "ppe_net",
           "share_based_compensation"
         ]
       },
@@ -3081,6 +3251,7 @@
           "short_term_investments"
         ],
         "dcf_lines": [
+          "ppe_net",
           "share_based_compensation"
         ]
       },
@@ -3104,6 +3275,7 @@
           "short_term_investments"
         ],
         "dcf_lines": [
+          "ppe_net",
           "share_based_compensation"
         ]
       },
@@ -3128,7 +3300,9 @@
           "operating_lease_liability",
           "short_term_investments"
         ],
-        "dcf_lines": []
+        "dcf_lines": [
+          "ppe_net"
+        ]
       },
       "SCHW": {
         "fiscal_year": 2025,
@@ -3160,6 +3334,7 @@
           "preferred_stock"
         ],
         "dcf_lines": [
+          "ppe_net",
           "share_based_compensation"
         ]
       },
@@ -3185,6 +3360,7 @@
           "short_term_investments"
         ],
         "dcf_lines": [
+          "ppe_net",
           "share_based_compensation"
         ]
       },
@@ -3210,6 +3386,7 @@
           "short_term_investments"
         ],
         "dcf_lines": [
+          "ppe_net",
           "share_based_compensation"
         ]
       },
@@ -3281,6 +3458,7 @@
           "short_term_investments"
         ],
         "dcf_lines": [
+          "ppe_net",
           "share_based_compensation"
         ]
       },
@@ -3305,6 +3483,7 @@
           "redeemable_noncontrolling_interests"
         ],
         "dcf_lines": [
+          "ppe_net",
           "share_based_compensation"
         ]
       },
@@ -3328,6 +3507,7 @@
           "preferred_stock"
         ],
         "dcf_lines": [
+          "ppe_net",
           "share_based_compensation"
         ]
       },
@@ -3354,6 +3534,7 @@
           "short_term_investments"
         ],
         "dcf_lines": [
+          "ppe_net",
           "share_based_compensation"
         ]
       },
@@ -3380,6 +3561,7 @@
           "operating_lease_liability"
         ],
         "dcf_lines": [
+          "ppe_net",
           "share_based_compensation"
         ]
       },
@@ -3404,6 +3586,7 @@
           "short_term_investments"
         ],
         "dcf_lines": [
+          "ppe_net",
           "share_based_compensation"
         ]
       },
@@ -3425,6 +3608,7 @@
           "short_term_investments"
         ],
         "dcf_lines": [
+          "ppe_net",
           "share_based_compensation"
         ]
       },
@@ -3449,6 +3633,7 @@
           "short_term_investments"
         ],
         "dcf_lines": [
+          "ppe_net",
           "share_based_compensation"
         ]
       },
@@ -3472,6 +3657,7 @@
           "short_term_investments"
         ],
         "dcf_lines": [
+          "ppe_net",
           "share_based_compensation"
         ]
       },
@@ -3496,6 +3682,7 @@
           "operating_lease_liability"
         ],
         "dcf_lines": [
+          "ppe_net",
           "share_based_compensation"
         ]
       },
@@ -3520,6 +3707,7 @@
           "operating_lease_liability"
         ],
         "dcf_lines": [
+          "ppe_net",
           "share_based_compensation"
         ]
       },
@@ -3544,6 +3732,7 @@
           "preferred_stock"
         ],
         "dcf_lines": [
+          "ppe_net",
           "share_based_compensation"
         ]
       },
@@ -3571,7 +3760,9 @@
           "operating_lease_liability",
           "preferred_stock"
         ],
-        "dcf_lines": []
+        "dcf_lines": [
+          "ppe_net"
+        ]
       },
       "WELL": {
         "fiscal_year": 2025,
@@ -3631,6 +3822,7 @@
           "preferred_stock"
         ],
         "dcf_lines": [
+          "ppe_net",
           "share_based_compensation"
         ]
       },
@@ -3653,6 +3845,7 @@
           "operating_lease_liability"
         ],
         "dcf_lines": [
+          "ppe_net",
           "share_based_compensation"
         ]
       },
@@ -3679,6 +3872,7 @@
           "preferred_stock"
         ],
         "dcf_lines": [
+          "ppe_net",
           "share_based_compensation"
         ]
       },
@@ -3703,6 +3897,7 @@
           "redeemable_noncontrolling_interests"
         ],
         "dcf_lines": [
+          "ppe_net",
           "share_based_compensation"
         ]
       }
@@ -4415,8 +4610,8 @@
       "reinvestment_rate": 2
     },
     "slider_recompute": {
-      "p50_ms": 19.47,
-      "p95_ms": 21.21,
+      "p50_ms": 19.49,
+      "p95_ms": 21.0,
       "n": 200
     }
   },
@@ -23836,7 +24031,7 @@
       "passages": 3708,
       "vocabulary": 109785,
       "load_s": 0.009,
-      "index_build_s": 0.315,
+      "index_build_s": 0.31,
       "retrieval": {
         "queries": 22,
         "k": 5,
@@ -23901,9 +24096,9 @@
       },
       "latency": {
         "searches": 440,
-        "median_ms": 0.93,
-        "p95_ms": 1.13,
-        "max_ms": 1.35
+        "median_ms": 0.91,
+        "p95_ms": 1.09,
+        "max_ms": 1.31
       }
     },
     "universe": {
@@ -23988,11 +24183,11 @@
       "p-msft-copilot"
     ],
     "latency_ms": {
-      "median": 1.28,
-      "p95": 3.18,
-      "max": 8.85
+      "median": 1.29,
+      "p95": 3.45,
+      "max": 8.63
     },
-    "setup_s": 0.308
+    "setup_s": 0.323
   },
   "peers": {
     "companies": 100,
@@ -24152,8 +24347,8 @@
         "in_group": 59
       }
     },
-    "fit_ms": 25.2,
-    "graph_build_ms": 3.9
+    "fit_ms": 26.0,
+    "graph_build_ms": 4.0
   },
   "freshness": {
     "as_of": "2026-12-25",
@@ -24192,7 +24387,7 @@
       },
       {
         "table": "raw.xbrl_facts",
-        "rows": 68501,
+        "rows": 70356,
         "retrieved_at": "2026-12-22T10:12:13Z",
         "age_days": 3,
         "max_age_days": 8,
@@ -24375,18 +24570,18 @@
   },
   "speed": {
     "warehouse_build": {
-      "p50_ms": 4667.73,
-      "p95_ms": 4735.26,
+      "p50_ms": 4671.41,
+      "p95_ms": 4698.37,
       "n": 5
     },
     "company_view_queries": {
-      "p50_ms": 8.81,
-      "p95_ms": 9.5,
+      "p50_ms": 8.93,
+      "p95_ms": 9.65,
       "n": 100
     },
     "screener_refresh": {
-      "p50_ms": 3.73,
-      "p95_ms": 4.06,
+      "p50_ms": 3.69,
+      "p95_ms": 3.97,
       "n": 200,
       "universe": 100,
       "result_sizes": {

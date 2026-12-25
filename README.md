@@ -26,7 +26,7 @@ What it does:
   local Ollama model if one is installed.
 - **Watchlists, a Learn tab** with six short lessons worked on stored
   figures, and a dark/light theme.
-- **Keyboard and screen reader**: a "Show data" toggle under every chart (price, indicators, trends, waterfall, football field, tornado, 3D surface, Compare) opens the plotted numbers as a table with units and sources, checked by a test against the chart's traces value for value; a skip link, a focus ring in its own colour, a label on every slider, filter and dropdown, and a spoken line when a slider move changes the DCF. Vendored axe-core checks every tab in both themes in CI.
+- **Keyboard and screen reader**: a "Show data" toggle under every chart (price, indicators, trends, waterfall, football field, tornado, 3D surface, projection, Compare) opens the plotted numbers as a table with units and sources, checked by a test against the chart's traces value for value; a skip link, a focus ring in its own colour, a label on every slider, filter and dropdown, and a spoken line when a slider move changes the DCF. Vendored axe-core checks every tab in both themes in CI.
 
 The ratios, multiples, trailing twelve-month (TTM) figures, table ages
 revision history and each ratio's percentile within its industry are dbt-duckdb models in [src/equity_desk/dbt](src/equity_desk/dbt) (seven staging views and ten
@@ -37,7 +37,7 @@ fundamentals and filing text, daily for prices and Treasury yields.
 
 An evaluation suite checks every stored figure (yearly and quarterly), ratio (TTM too),
 valuation input and daily price, and the accounting identities where tagged, against the
-original SEC and Yahoo files (411,637 checks) and scores the assistant on 540 questions. The scores are frozen in
+original SEC and Yahoo files (413,465 checks) and scores the assistant on 540 questions. The scores are frozen in
 [results/eval_scores.json](results/eval_scores.json); `python -m equity_desk.evaluation
 --check` exits 1 if any score or count is below that file, and the "Evaluation suite" step
 of [.github/workflows/ci.yml](.github/workflows/ci.yml) runs it on every push and pull request.
@@ -92,7 +92,7 @@ rather than to the app's own output.
   screener shows it as "not available" and sorts it last instead of treating it as zero.
 - Formulas in the open: ratios and multiples are SQL (dbt models) that store their formula
   text next to each value, so the app can show how a figure was built.
-- Independent checks: the evaluation suite rereads the raw 10-K rows and traces all 25,266
+- Independent checks: the evaluation suite rereads the raw 10-K rows and traces all 26,180
   stored facts, rebuilds every provision for credit losses from its raw parts, traces each average interest-earning assets figure to its 10-K passage, recomputes all 15,984 ratios and 4,853 DCF and market-multiple inputs (every bridge line among them) from them in
   separate Python, and traces all 248,999 stored daily price rows and 41 split events to the raw
   Yahoo files. Every assistant sentence must cite a stored figure or passage, and an answer
@@ -301,7 +301,7 @@ flowchart LR
 
 ## Results
 
-Every number here was produced on 25 December 2026 on commit `9a1df0f` with no uncommitted code or
+Every number here was produced on 25 December 2026 on commit `42905ec` with no uncommitted code or
 data, on an Apple M3 Ultra (28 cores, 96 GB) under macOS 26.5.1, Python 3.11.16. Each results file
 repeats this under `"run"`. Counts and scores are the same on any machine (CI recomputes them);
 timings are from this machine only.
@@ -327,10 +327,10 @@ timings are from this machine only.
 | dbt schema tests | 174 of 175 pass; 1 warn-only list of 1 net margin above 100% (CME 2017) for review |
 | Daily prices: every stored row, end date and split event against the raw Yahoo file | 248,999 of 248,999 rows, 102 of 102 end dates, 41 of 41 splits; 7 one-day moves above 40% flagged (AppLovin once, Carvana six times), no gaps |
 | Yahoo download of ten years (range=10y) for 102 series at most 2 requests per second | 102 requests in 50.7 s on 2026-12-24, at most 2 in any one second; the offline rebuild from the cache recorded in fetch_stats.json made 0 requests in 3.9 s and wrote the same files byte for byte |
-| Warehouse build from the extract | median 4,668 ms with ten years of prices (3,188 ms with five) |
+| Warehouse build from the extract | median 4,671 ms with ten years of prices (3,188 ms with five) |
 | Freshness | all five source tables 3 days old on 2026-12-25; nothing stale |
-| All queries behind one Company view | median 8.8 ms |
-| One screener refresh on all 100 companies | median 3.7 ms, p95 4.1 ms |
+| All queries behind one Company view | median 8.9 ms |
+| One screener refresh on all 100 companies | median 3.7 ms, p95 4.0 ms |
 
 The concepts most often missing are gross profit (73 companies), R&D (60) and cost of
 revenue (46), mostly banks, insurers and service companies whose statements have no such
@@ -365,13 +365,13 @@ Apple's defaults give $128.57 (WACC 10.24%) against a $342.01 close, Coca-Cola's
 | Measure | Result |
 |---|---|
 | Passage search on the committed extract (3,708 passages): right passage in the top 5, 22 hand-labelled queries | 19 of 22 (21 of 22 filtered to the company) |
-| Search latency, committed extract | median 0.93 ms, p95 1.13 ms |
-| Search latency, all 100 companies (100,206 passages, the four Exhibit 13 documents included) | median 21.5 ms, p95 26.3 ms |
+| Search latency, committed extract | median 0.91 ms, p95 1.09 ms |
+| Search latency, all 100 companies (100,206 passages, the four Exhibit 13 documents included) | median 21.2 ms, p95 26.1 ms |
 | 40 hand-written questions, no model: figures, refusals, not found | 12 of 12, 10 of 10, 8 of 8 |
 | 40 hand-written questions: passage questions answered from the labelled section | 5 of 10 |
 
-Explanations of the 35 lines and 16 ratios for each of the 100 companies (5,100) all pass the source check;
-3,953 cite a stored figure of the company and 1,798 also cite the 10-K passage (or its Exhibit 13 passage) that prints it.
+Explanations of the 36 lines and 16 ratios for each of the 100 companies (5,200) all pass the source check;
+4,045 cite a stored figure of the company and 1,874 also cite the 10-K passage (or its Exhibit 13 passage) that prints it.
 
 ### Evaluation suite
 
@@ -379,7 +379,7 @@ Explanations of the 35 lines and 16 ratios for each of the 100 companies (5,100)
 committed extract (about 5 s) and prints, among other lines:
 
 ```
-Financial checks: 411,593 of 411,637 pass (99.99%)
+Financial checks: 413,421 of 413,465 pass (99.99%)
 Questions: 540 (366 answerable)
 No score below results/eval_scores.json.
 ```
@@ -398,13 +398,13 @@ today's price?") match no refusal pattern and get "Not in the stored data." inst
 
 ### Accessibility
 
-`python scripts/a11y_check.py` starts the app on the committed extract, opens it in headless Chrome and fails on any fault; the "accessibility" job of the CI workflow runs it on every push and pull request. The committed run was made on commit `b1d222f` with no uncommitted changes, in Chrome 159.0.8154.113 with axe-core 4.14.1, on Coca-Cola.
+`python scripts/a11y_check.py` starts the app on the committed extract, opens it in headless Chrome and fails on any fault; the "accessibility" job of the CI workflow runs it on every push and pull request. The committed run was made on commit `42905ec` with no uncommitted changes, in Chrome 159.0.8154.113 with axe-core 4.14.1, on Coca-Cola.
 
 | Check | Result |
 |---|---|
-| axe-core on the 8 tabs in the dark and light theme, with the chart data tables opened by a click (12 on Company, 6 on Compare) | 0 serious or critical violations in 16 of 16 runs; 12 moderate (a heading level skipped, `heading-order`) |
+| axe-core on the 8 tabs in the dark and light theme, with the chart data tables opened by a click (13 on Company, 6 on Compare) | 0 serious or critical violations in 16 of 16 runs; 12 moderate (a heading level skipped, `heading-order`) |
 | Before this work, same check | every one of the 16 runs had serious or critical violations: no page language, unnamed tabs, pager buttons and sliders, focusable hidden dropdown inputs, scrolling tables out of keyboard reach |
-| Tab order at 375, 768 and 1280 px on every tab (24 pages, 1,727 Tab stops) | no positive tabindex; no step back up the page except into the next column |
+| Tab order at 375, 768 and 1280 px on every tab (24 pages, 1,763 Tab stops) | no positive tabindex; no step back up the page except into the next column |
 | Keyboard-only walk: skip link, then Tab to each of the 11 DCF sliders, right and left arrow | all 11 reached, named and moved, the DCF line recomputed after each move, in 119 Tab presses |
 
 The walk found one real fault: Dash's number box beside each slider committed its value rounded to the step when focus left it, so tabbing past Coca-Cola's revenue growth moved it from 3.689% to 3.5% and changed the DCF. The valuation sliders no longer have the box, and the walk fails if a value changes before its arrow key is pressed.
@@ -430,7 +430,7 @@ pytest      # offline, no Ollama; dbt tests skip without the dbt extra, tests/te
 python -m equity_desk.refresh --offline  # build data/equity_desk.duckdb from the extract
 python -m equity_desk.app                # open http://127.0.0.1:8050
 python -m equity_desk.bench              # writes results/benchmark.json
-python -m equity_desk.evaluation --check # 411,637 checks and 540 questions; fails if a score drops
+python -m equity_desk.evaluation --check # 413,465 checks and 540 questions; fails if a score drops
 
 # dbt models and schema tests on the warehouse file
 pip install -e ".[dbt]"
