@@ -82,6 +82,16 @@ def test_dcf_summary_runs_every_company(wh):
     assert d["tornado_centre_equals_base"] == d["complete_defaults"]
     assert d["scenarios"]["available"] + len(d["scenarios"]["not_available"]) == d["complete_defaults"]
     assert sum(d["tornado_top_assumption"].values()) == d["complete_defaults"]
+    # Reverse DCF on every priced company with a full default: every solved
+    # value gives back the close within a cent, and the count of companies
+    # priced above their own three-year growth is the companies' own rows.
+    rv = d["reverse_dcf"]
+    assert rv["priced"] == len(d["priced"]) == 50
+    assert rv["worst_plug_back_gap"] < 0.01
+    assert rv["growth_solved"] + len(rv["growth_no_solution"]) == rv["priced"]
+    above = [t for t, r in rv["companies"].items() if r["implied_growth"] is not None
+             and r["own_growth_3y"] is not None and r["implied_growth"] > r["own_growth_3y"]]
+    assert rv["priced_above_own_growth"] == len(above)
 
 
 def test_benchmark_reports_the_assistant_section(wh):

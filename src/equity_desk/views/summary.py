@@ -67,6 +67,17 @@ def _pct(x, digits: int = 1): return NOT_AVAILABLE if x is None else f"{x * 100:
 def _ps(x): return NOT_AVAILABLE if x is None else f"${x:,.2f}"
 
 
+def _implied(im) -> str:
+    """A reverse DCF value: the solved growth or margin, 'no solution in
+    range', or not available without a close."""
+    if im is None:
+        return NOT_AVAILABLE
+    return _pct(im.value) if im.solved else NO_SOLUTION
+
+
+NO_SOLUTION = "no solution in range"
+
+
 def _date(key: str, d: str | None) -> str:
     return fig(key, d or NOT_AVAILABLE)
 
@@ -262,7 +273,12 @@ def valuation_card(s: sm.Summary) -> str:
                   ("WACC; terminal growth", f'{fig("wacc", _pct(v.wacc, 2))}; '
                                             f'{fig("terminal-growth", _pct(v.terminal_growth, 2))}'),
                   ("Revenue growth; operating margin", f'{fig("growth", _pct(v.revenue_growth, 2))}; '
-                                                       f'{fig("margin", _pct(v.operating_margin, 2))}')]
+                                                       f'{fig("margin", _pct(v.operating_margin, 2))}'),
+                  ("Close implies (reverse DCF): growth; margin",
+                   f'{fig("implied-growth", _implied(v.implied_growth))}; '
+                   f'{fig("implied-margin", _implied(v.implied_margin))}'),
+                  ("Own last three years: growth; margin",
+                   f'{fig("own-growth", _pct(v.own_growth))}; {fig("own-margin", _pct(v.own_margin))}')]
     dl = "".join(f"<dt>{k}</dt><dd>{val}</dd>" for k, val in items)
     why = (f'<p class="sum-note">DCF not available: {escape(v.dcf_reason)}.</p>'
            if v.dcf_reason else "")

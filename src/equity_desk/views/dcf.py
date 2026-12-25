@@ -1,5 +1,6 @@
 """DCF card: assumption sliders, the result panel with its sensitivity grid,
-the football field of value by method (football.py), the bear, base and bull
+the reverse DCF (the growth and margin the close implies), the football field
+of value by method (football.py), the bear, base and bull
 scenarios and the tornado (scenarios.py), and the 3D value surface with the
 price drawn as a plane (surface.py)."""
 
@@ -204,9 +205,49 @@ def dcf_panel(inputs: val.Inputs, overrides: dict[str, float | None]) -> html.Di
         summary.append(("Implied return on new investment (growth / reinvestment rate)",
                         pct(a.revenue_growth / a.reinvestment_rate)))
     parts.append(definition_list(summary, "snapshot", id="dcf-summary"))
+    parts.append(reverse_dcf_block(inputs, a))
     parts.append(html.H6("Sensitivity: value per share", className="mt-2"))
     parts.append(_grid_table(val.sensitivity(inputs.base, a)))
     return html.Div(parts)
+
+
+def _implied_cell(im: val.Implied | None) -> str:
+    if im is None:
+        return queries.NOT_AVAILABLE
+    return pct(im.value) if im.solved else "no solution in range"
+
+
+def reverse_dcf_block(inputs: val.Inputs, a: val.Assumptions) -> html.Div:
+    """What the close implies: the revenue growth (margin at the slider) and the
+    operating margin (growth at the slider) at which the DCF value equals the
+    close, every other assumption at the sliders, beside the slider, the
+    default and the company's own last three years."""
+    rec = inputs.record or val.Record(None, "not available", None, "not available")
+    rv = val.reverse_dcf(inputs.base, a, inputs.price, rec)
+    head = html.Thead(html.Tr([html.Th("Assumption")] + [
+        html.Th(h, className="text-end") for h in
+        ("Close implies", "Slider", "Default", "Own last three years")]))
+    rows = []
+    for key, im, own in (("revenue_growth", rv.growth, rec.growth),
+                         ("operating_margin", rv.margin, rec.margin)):
+        rows.append(html.Tr([html.Th(val.SPECS_BY_KEY[key].label)] + [
+            html.Td(x, className="text-end") for x in
+            (_implied_cell(im), pct(getattr(a, key)), pct(inputs.defaults[key].value), pct(own))]))
+    if inputs.price is None:
+        notes = [rv.reason]
+    else:
+        lo_g, hi_g, _ = val.REVERSE_RANGES["revenue_growth"]
+        lo_m, hi_m, _ = val.REVERSE_RANGES["operating_margin"]
+        notes = [rv.growth_sentence(), rv.margin_sentence(),
+                 f"Each is solved by bisection (to a bracket narrower than {val.REVERSE_TOLERANCE:g}) "
+                 f"with the other assumptions at the sliders, searching growth from {pct(lo_g)} to {pct(hi_g)} a "
+                 f"year and margin from {pct(lo_m)} to {pct(hi_m)}; the close is "
+                 f"${inputs.price:,.2f} on {inputs.price_date}."]
+    return html.Div([
+        html.H6("Reverse DCF: what the close already expects", className="mt-2"),
+        dbc.Table([head, html.Tbody(rows)], **{**FIN_TABLE, "hover": False}, id="dcf-reverse-table"),
+        html.Div([html.P(n, className="small mb-1") for n in notes], id="dcf-reverse-note"),
+    ], id="dcf-reverse")
 
 
 SURFACE_VIEWS = [

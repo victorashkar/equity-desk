@@ -13,8 +13,9 @@ What it does:
   latest fiscal year or the TTM (with TTM growth), a price chart with indicators, the five nearest
   peers (each with the reason), and a DCF at the weighted average cost of capital with explained
   sliders, a sensitivity grid, a football field against peer multiples and the traded price, bear,
-  base and bull scenarios from the company's own years, a tornado of each assumption's effect
-  and, under the DCF, the three statements projected year by year from its assumptions, which must balance
+  base and bull scenarios from the company's own years, a tornado of each assumption's effect,
+  a reverse DCF (the five-year revenue growth and the operating margin at which the value equals the
+  close, beside the company's own last three years) and, under the DCF, the three statements projected year by year from its assumptions, which must balance
   (finance filers get a residual income value on book equity instead, and banks a net interest margin on the average interest-earning assets read from their 10-K's average balance table); next to each ratio a strip chart places the company among its SIC division (every company a dot, the median marked) with its percentile, and the screener filters on that percentile; the DCF card lists each line from enterprise value to equity value (debt, operating leases, preferred stock, minority interests, cash and short-term investments) with its tag and accession, and can discount at mid-year; revised figures are marked with their filing history, and a Revisions tab ranks the largest.
 - **Download model**: a button on the DCF card (and on the residual income card) writes the valuation at the
   chosen slider positions to an Excel workbook: an Inputs sheet with every assumption and filed starting figure,
@@ -175,7 +176,7 @@ The DCF, compare, football field and tornado captures were taken before the stoc
    (sorted last, dropped only on request); the DCF discounts five years of
    free cash flow at a WACC (end- or mid-year), bridges enterprise value to equity value
    (`bridge.py`), with defaults from the filings and prices, a 3D view against the
-   close (`surface.py`), a football field beside peer multiples (`multiples.py`), scenarios and a tornado; `summary.py` gathers the printable one-page summary.
+   close (`surface.py`), a football field beside peer multiples (`multiples.py`), scenarios, a tornado and a reverse DCF solved by bisection; `summary.py` gathers the printable one-page summary.
 6. **Backtest** (`backtest.py`): the default DCF on each past 10-K, with
    only what was public on the filing date, against the close 2 years later.
 7. **Search and answer** (`search.py`, `assistant.py`): TF-IDF over the
@@ -308,7 +309,7 @@ flowchart LR
 
 ## Results
 
-Every number here was produced on 25 December 2026 on commit `804f2c2` with no uncommitted code or
+Every number here was produced on 25 December 2026 on commit `bdc3998` with no uncommitted code or
 data, on an Apple M3 Ultra (28 cores, 96 GB) under macOS 26.5.1, Python 3.11.16. Each results file
 repeats this under `"run"`. Counts and scores are the same on any machine (CI recomputes them);
 timings are from this machine only.
@@ -335,10 +336,10 @@ timings are from this machine only.
 | dbt schema tests | 174 of 175 pass; 1 warn-only list of 1 net margin above 100% (CME 2017) for review |
 | Daily prices: every stored row, end date and split event against the raw Yahoo file | 248,999 of 248,999 rows, 102 of 102 end dates, 41 of 41 splits; 7 one-day moves above 40% flagged (AppLovin once, Carvana six times), no gaps |
 | Yahoo download of ten years (range=10y) for 102 series at most 2 requests per second | 102 requests in 50.7 s on 2026-12-24, at most 2 in any one second; the offline rebuild from the cache recorded in fetch_stats.json made 0 requests in 3.9 s and wrote the same files byte for byte |
-| Warehouse build from the extract | median 4,713 ms with ten years of prices (3,188 ms with five) |
+| Warehouse build from the extract | median 4,568 ms with ten years of prices (3,188 ms with five) |
 | Freshness | all five source tables 3 days old on 2026-12-25; nothing stale |
-| All queries behind one Company view | median 9.2 ms |
-| One screener refresh on all 100 companies | median 3.7 ms, p95 4.0 ms |
+| All queries behind one Company view | median 9.4 ms |
+| One screener refresh on all 100 companies | median 3.9 ms, p95 4.2 ms |
 
 The concepts most often missing are gross profit (73 companies), R&D (60) and cost of
 revenue (46), mostly banks, insurers and service companies whose statements have no such
@@ -356,10 +357,11 @@ growth with eight (`test_ttm_growth.py`) and Duke's TTM through the XBRL-file fa
 | Companies whose WACC beta is regressed on 60 monthly returns on SPY | 99 of 100 (5 before); median 1.00, 0.14 to 3.64, AMD and Carvana kept at the slider's 2.5 |
 | DCF with every default taken from the filings or stored prices | 50 of 100 companies (42 with prices for five; Philip Morris and Southern tag no stock-based compensation and need none, as their margins already hold it) |
 | Residual income for the 24 finance filers (SIC 60 to 67), defaults from the filings | 20 of 24 get a value; grid centre equals the base case for 20 of 20; value below the close for 19 of 20 (JPMorgan $179.34, 1.31x book, against $308.99, 2.26x) |
-| One DCF slider move (DCF, grid, scenarios, tornado, peer multiples, 52-week range) | median 19.2 ms with ten years of prices (16.7 ms with five) |
+| One DCF slider move (DCF, grid, scenarios, tornado, peer multiples, 52-week range) | median 19.1 ms with ten years of prices (16.7 ms with five) |
 | Enterprise to equity value bridge (leases, preferred stock, minority interests, short-term investments) against debt and cash alone: values that move by more than 5% | DCF 8 of 50 (AMD, AMT, AMZN, CSCO, SPGI, TSLA, TXN, WMB); peer-median value per share on EV/Revenue 7 of 69, EV/EBIT 6 of 50, EV/EBITDA 9 of 40; mid-year discounting adds a median 5.12% to the DCF |
 | Stock-based compensation counted once (default on): against the double count before issue #113, and against added back (off) | inside the operating margin for 39 of the 50 full default DCFs, a separate line for 11 (ABBV, AMD, AVGO, INTC, MAR, MSFT, PWR, TMO, TSLA, TXN, UNP); removing the double count changed 37 default values, 26 by more than 5%, median +9.8% (Amazon $2.80 to $37.25, Synopsys -$25.67 to $142.08, Coca-Cola $56.28 to $58.35); on against off: more than 5% for 35 of 48, median -9.0%, largest AMD ($19.70 to $8.05) and Synopsys ($309.83 to $142.08); the latest 10-K's diluted share count sits a median 1.1% above the cover page (more than 5% for 11 companies; McDonald's 716.4 is millions tagged as single shares and is flagged) |
 | Bear, base and bull scenarios (at least 5 filed growth rates and margins); tornado centred on the base DCF | 50 of the 50 companies with a full default DCF; 50 of 50; largest swing beta for 17, equity risk premium 14, operating margin 14, reinvestment rate 3, stock-based compensation 2 |
+| Reverse DCF on the defaults: revenue growth (five years) and operating margin at which the value equals the close, by bisection to 10^-10 | of the 50 priced companies with a full default, growth solved for 47 (median 25.6% a year; AMD, INTC, TSLA out of range) and margin for 41; priced above their own three-year growth 37 of 47, above their own three-year margin 33 of 41; every solved value gives back the close within $0.0000026 |
 | Backtest: default DCF on each past 10-K, only what was public that day, against the close two years later | 318 cases from 53 companies filed 2017 to 2024, median absolute gap 51.9%; DCF below the later price in 209 of 318 (stock pay inside the margin for 250; added back on the 302 that tag it: 49.0%, 196 below; under the double count: 302 cases, 53.5%; with five years of prices: 217 cases filed from December 2019, 64.6%) |
 | The same 318 cases before the WACC (beta 1, no debt, no working capital, stock pay counted once) | median absolute gap 54.4%; DCF below the later price in 241 of 318 (five years: 55.9% on 217) |
 | Market-implied terminal growth inside the sensitivity grid (1.5% to 3.5%) | 85 of 318 cases (27%); the later price lies within the grid's 25 values in 162 (five years: 37 of 217, 17%) |
@@ -382,8 +384,8 @@ Apple's defaults give $144.73 (WACC 10.24%) against a $342.01 close, Coca-Cola's
 | Measure | Result |
 |---|---|
 | Passage search on the committed extract (3,708 passages): right passage in the top 5, 22 hand-labelled queries | 19 of 22 (21 of 22 filtered to the company) |
-| Search latency, committed extract | median 0.90 ms, p95 1.05 ms |
-| Search latency, all 100 companies (100,206 passages, the four Exhibit 13 documents included) | median 21.1 ms, p95 26.1 ms |
+| Search latency, committed extract | median 0.92 ms, p95 1.13 ms |
+| Search latency, all 100 companies (100,206 passages, the four Exhibit 13 documents included) | median 21.4 ms, p95 26.1 ms |
 | 40 hand-written questions, no model: figures, refusals, not found | 12 of 12, 10 of 10, 8 of 8 |
 | 40 hand-written questions: passage questions answered from the labelled section | 5 of 10 |
 
@@ -415,13 +417,13 @@ today's price?") match no refusal pattern and get "Not in the stored data." inst
 
 ### Accessibility
 
-`python scripts/a11y_check.py` starts the app on the committed extract, opens it in headless Chrome and fails on any fault; the "accessibility" job of the CI workflow runs it on every push and pull request. The committed run was made on commit `39a1bef` with no uncommitted changes, in Chrome 159.0.8154.113 with axe-core 4.14.1, on Coca-Cola. The same job runs `python scripts/print_summaries.py`: all 100 printable summaries print to one page on A4 and on Letter, a page opened in the dark theme prints with the light theme's page and card colours, Coca-Cola's and JPMorgan's pages are no wider than a 375, 768 or 1280 px screen, and axe-core finds no serious or critical violation on them in either theme. `tests/test_design_tokens.py` computes the contrast of every text colour and chart mark of the summary's stylesheet, in print (the light tokens) and in both screen themes: text at least 4.5:1, chart marks at least 3:1 (the lowest, the peer-multiple bars on the light card, 3.17:1).
+`python scripts/a11y_check.py` starts the app on the committed extract, opens it in headless Chrome and fails on any fault; the "accessibility" job of the CI workflow runs it on every push and pull request. The committed run was made on commit `eadc982` with no uncommitted changes, in Chrome 159.0.8154.113 with axe-core 4.14.1, on Coca-Cola. The same job runs `python scripts/print_summaries.py`: all 100 printable summaries print to one page on A4 and on Letter, a page opened in the dark theme prints with the light theme's page and card colours, Coca-Cola's and JPMorgan's pages are no wider than a 375, 768 or 1280 px screen, and axe-core finds no serious or critical violation on them in either theme. `tests/test_design_tokens.py` computes the contrast of every text colour and chart mark of the summary's stylesheet, in print (the light tokens) and in both screen themes: text at least 4.5:1, chart marks at least 3:1 (the lowest, the peer-multiple bars on the light card, 3.17:1).
 
 | Check | Result |
 |---|---|
 | axe-core on the 8 tabs in the dark and light theme, with the chart data tables opened by a click (13 on Company, 6 on Compare) | 0 serious or critical violations in 16 of 16 runs; 12 moderate (a heading level skipped, `heading-order`) |
 | Before this work, same check | every one of the 16 runs had serious or critical violations: no page language, unnamed tabs, pager buttons and sliders, focusable hidden dropdown inputs, scrolling tables out of keyboard reach |
-| Tab order at 375, 768 and 1280 px on every tab (24 pages, 1,769 Tab stops) | no positive tabindex; no step back up the page except into the next column |
+| Tab order at 375, 768 and 1280 px on every tab (24 pages, 1,770 Tab stops) | no positive tabindex; no step back up the page except into the next column |
 | Keyboard-only walk: skip link, then Tab to each of the 11 DCF sliders, right and left arrow | all 11 reached, named and moved, the DCF line recomputed after each move, in 120 Tab presses |
 
 The walk found one real fault: Dash's number box beside each slider committed its value rounded to the step when focus left it, so tabbing past Coca-Cola's revenue growth moved it from 3.689% to 3.5% and changed the DCF. The valuation sliders no longer have the box, and the walk fails if a value changes before its arrow key is pressed.

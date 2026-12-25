@@ -42,6 +42,14 @@ def test_benchmark_numbers_in_the_readme_match_results_benchmark_json():
             f"for {ri['value_below_close']} of {ri['valued']} (JPMorgan ${jpm['per_share']:,.2f}, "
             f"{jpm['implied_pb']:.2f}x book, against ${jpm['close']:,.2f}, "
             f"{jpm['market_pb']:.2f}x)") in RESULTS
+    rv = b["dcf"]["reverse_dcf"]
+    assert (f"of the {rv['priced']} priced companies with a full default, growth solved for "
+            f"{rv['growth_solved']} (median {rv['median_implied_growth']:.1%} a year; "
+            f"{', '.join(rv['growth_no_solution'])} out of range) and margin for "
+            f"{rv['margin_solved']}; priced above their own three-year growth "
+            f"{rv['priced_above_own_growth']} of {rv['growth_compared']}, above their own "
+            f"three-year margin {rv['priced_above_own_margin']} of {rv['margin_compared']}; every "
+            f"solved value gives back the close within ${rv['worst_plug_back_gap']:.7f}") in RESULTS
     bt = b["valuation_backtest"]
     assert f"median absolute gap {bt['median_abs_gap']:.1%}" in RESULTS
     assert f"{bt['inside_grid']} of {bt['cases']} cases" in RESULTS

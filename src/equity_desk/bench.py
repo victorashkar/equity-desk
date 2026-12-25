@@ -25,7 +25,11 @@
    share against the latest close where a price is stored, for how many the
    bear, base and bull scenarios have enough filed years, a check that every
    tornado is centred on the base case, which assumption tops each tornado,
-   and the time of one slider move (recompute the DCF, the grid, the
+   the reverse DCF (for how many priced companies the close implies a revenue
+   growth and an operating margin inside the searched range, how many are
+   priced above their own three-year growth and margin, and the largest gap
+   between the close and the DCF at a solved value), and the time of one
+   slider move (recompute the DCF, the grid, the
    scenarios, the tornado and the peer check).
    Residual income: for how many finance filers (SIC 60 to 67) the residual
    income model gets a value from its defaults, the reason for each that does
@@ -708,6 +712,7 @@ def dcf_summary(con, rounds: int = 200) -> dict:
     the DCF does not need."""
     complete, missing, grid_ok, priced = [], {}, 0, {}
     scen, tornado_ok, top = {"available": 0, "not_available": []}, 0, {}
+    rev_rows, rev_worst = {}, 0.0
     inputs = {t: val.company_inputs(con, t) for t in config.COMPANIES}
     for t, i in inputs.items():
         gaps = list(i.missing_base) + [k for k, d in i.defaults.items() if d.value is None]
@@ -731,6 +736,16 @@ def dcf_summary(con, rounds: int = 200) -> dict:
         tornado_ok += tor.base_value == r.per_share
         top[tor.bars[0].key] = top.get(tor.bars[0].key, 0) + 1
         if i.price is not None:
+            rv = val.reverse_dcf(i.base, a, i.price, i.record)
+            rev_rows[t] = {
+                "implied_growth": round(rv.growth.value, 4) if rv.growth.solved else None,
+                "implied_margin": round(rv.margin.value, 4) if rv.margin.solved else None,
+                "own_growth_3y": None if i.record.growth is None else round(i.record.growth, 4),
+                "own_margin_3y": None if i.record.margin is None else round(i.record.margin, 4)}
+            for im in (rv.growth, rv.margin):
+                if im.solved:
+                    back = val.dcf(i.base, replace(a, **{im.key: im.value})).per_share
+                    rev_worst = max(rev_worst, abs(back - i.price))
             priced[t] = {"dcf_per_share": round(r.per_share, 2), "close": round(i.price, 2),
                          "close_date": i.price_date, "gap": round(r.per_share / i.price - 1, 4),
                          "discount_rate": round(a.discount_rate, 4),
@@ -756,7 +771,36 @@ def dcf_summary(con, rounds: int = 200) -> dict:
             "grid_centre_equals_base": grid_ok, "priced": priced,
             "scenarios": scen, "tornado_centre_equals_base": tornado_ok,
             "tornado_top_assumption": dict(sorted(top.items(), key=lambda kv: -kv[1])),
-            "slider_recompute": _ms_stats(times)}
+            "slider_recompute": _ms_stats(times),
+            "reverse_dcf": reverse_dcf_summary(rev_rows, rev_worst)}
+
+
+def reverse_dcf_summary(rows: dict[str, dict], worst: float) -> dict:
+    """How the growth and margin each close implies compare with the company's
+    own last three years, over the priced companies with every default."""
+    g = {t: r for t, r in rows.items() if r["implied_growth"] is not None}
+    m = {t: r for t, r in rows.items() if r["implied_margin"] is not None}
+    g_cmp = {t: r for t, r in g.items() if r["own_growth_3y"] is not None}
+    m_cmp = {t: r for t, r in m.items() if r["own_margin_3y"] is not None}
+    above_g = sorted(t for t, r in g_cmp.items() if r["implied_growth"] > r["own_growth_3y"])
+    above_m = sorted(t for t, r in m_cmp.items() if r["implied_margin"] > r["own_margin_3y"])
+    return {"priced": len(rows), "growth_solved": len(g), "margin_solved": len(m),
+            "growth_no_solution": sorted(set(rows) - set(g)),
+            "margin_no_solution": sorted(set(rows) - set(m)),
+            "growth_compared": len(g_cmp), "priced_above_own_growth": len(above_g),
+            "margin_compared": len(m_cmp), "priced_above_own_margin": len(above_m),
+            "median_implied_growth": round(statistics.median(r["implied_growth"] for r in g.values()), 4)
+            if g else None,
+            "worst_plug_back_gap": worst, "companies": rows}
+
+
+def reverse_dcf_report(rv: dict) -> str:
+    return (f"  reverse DCF on {rv['priced']} priced companies: the close implies a growth for "
+            f"{rv['growth_solved']} (median {rv['median_implied_growth']:.1%} a year) and a margin "
+            f"for {rv['margin_solved']}; priced above their own three-year growth: "
+            f"{rv['priced_above_own_growth']} of {rv['growth_compared']}, above their own margin: "
+            f"{rv['priced_above_own_margin']} of {rv['margin_compared']}; worst plug-back gap "
+            f"${rv['worst_plug_back_gap']:.2e}")
 
 
 BRIDGE_CHANGE = 0.05      # a value "changes" when the full bridge moves it by more than 5%
@@ -1262,6 +1306,8 @@ def report(r: dict) -> str:
         f"  one slider move (DCF, grid, scenarios, tornado, peer multiples): median {d['slider_recompute']['p50_ms']} ms, "
         f"p95 {d['slider_recompute']['p95_ms']} ms (n={d['slider_recompute']['n']})",
     ]
+    if "reverse_dcf" in d:
+        lines.append(reverse_dcf_report(d["reverse_dcf"]))
     for t, v in d["priced"].items():
         lines.append(f"  {t}: default DCF ${v['dcf_per_share']:,.2f} against close ${v['close']:,.2f} "
                      f"on {v['close_date']} ({v['gap']:+.1%}), terminal value {v['terminal_share']:.0%} of EV")
