@@ -491,6 +491,20 @@ step adds trading, broker connections or investment advice.
   traces 26 figures, 4 loans figures and 14 10-Ks with no table (44
   checks, 413,468 in all). Interactive Brokers, with no total row, stays
   "not available".
+- After 1.0.0 (issue #115): a reverse DCF. `valuation.solve_implied` walks
+  revenue growth from -50% to +100% a year (and operating margin from -100%
+  to +100%) in 1-point steps, finds the first step across which the DCF
+  value passes the close and halves it until narrower than 10^-10 (27
+  halvings), the other assumptions at the sliders; a range the value never
+  crosses reads "no solution in range" with the value at both ends. The DCF
+  card shows the implied growth and margin beside the slider, the default
+  and the company's own last three years, with a sentence, and re-solves on
+  every slider move; the printable summary prints them at the defaults. A
+  toy company priced at its closed form recovers growth of 7.73% to 10^-6;
+  every solved value of the 50 priced companies with a full default gives
+  back the close within a cent (largest gap $0.0000026). The close implies
+  a growth in range for 47 of them (median 25.6% a year), above their own
+  three-year growth for 37 of 47, and a margin for 41.
 
 ## Planned, in order
 

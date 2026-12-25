@@ -1,7 +1,7 @@
 {
   "run": {
-    "commit": "39a1bef04cbda01afbeab5986c5cfc87fa2ac2a6",
-    "uncommitted_changes": false,
+    "commit": "bdc39989d283ad6437c1a83e0b043cb22598c97e",
+    "uncommitted_changes": true,
     "browser": "Chrome/159.0.8154.113",
     "ticker": "KO",
     "themes": [
@@ -143,7 +143,7 @@
       "faults": []
     },
     "Company 375": {
-      "stops": 176,
+      "stops": 177,
       "faults": []
     },
     "Compare 375": {

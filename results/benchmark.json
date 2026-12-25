@@ -1,7 +1,7 @@
 {
   "run": {
     "command": "python -m equity_desk.bench",
-    "started_at": "2026-12-25T11:32:28-08:00",
+    "started_at": "2026-12-25T12:51:40-08:00",
     "machine": {
       "os": "macOS 26.5.1",
       "arch": "arm64",
@@ -17,7 +17,7 @@
       "scikit-learn": "1.9.1",
       "networkx": "3.6.1"
     },
-    "commit": "804f2c2e27b9",
+    "commit": "bdc39989d283",
     "uncommitted_code_or_data": false
   },
   "extract_retrieved": "2026-12-24",
@@ -4632,9 +4632,338 @@
       "sbc_rate": 2
     },
     "slider_recompute": {
-      "p50_ms": 19.24,
-      "p95_ms": 20.78,
+      "p50_ms": 19.12,
+      "p95_ms": 20.58,
       "n": 200
+    },
+    "reverse_dcf": {
+      "priced": 50,
+      "growth_solved": 47,
+      "margin_solved": 41,
+      "growth_no_solution": [
+        "AMD",
+        "INTC",
+        "TSLA"
+      ],
+      "margin_no_solution": [
+        "AMD",
+        "CSX",
+        "DUK",
+        "INTC",
+        "MCD",
+        "NVDA",
+        "SO",
+        "TSLA",
+        "TXN"
+      ],
+      "growth_compared": 47,
+      "priced_above_own_growth": 37,
+      "margin_compared": 41,
+      "priced_above_own_margin": 33,
+      "median_implied_growth": 0.2559,
+      "worst_plug_back_gap": 2.6195100417680806e-06,
+      "companies": {
+        "AAPL": {
+          "implied_growth": 0.2979,
+          "implied_margin": 0.7606,
+          "own_growth_3y": 0.077,
+          "own_margin_3y": 0.3222
+        },
+        "MSFT": {
+          "implied_growth": 0.3744,
+          "implied_margin": 0.905,
+          "own_growth_3y": 0.1612,
+          "own_margin_3y": 0.4579
+        },
+        "NVDA": {
+          "implied_growth": 0.4859,
+          "implied_margin": null,
+          "own_growth_3y": 1.0005,
+          "own_margin_3y": 0.601
+        },
+        "AMZN": {
+          "implied_growth": 0.7166,
+          "implied_margin": 0.9315,
+          "own_growth_3y": 0.1173,
+          "own_margin_3y": 0.0961
+        },
+        "AVGO": {
+          "implied_growth": 0.5373,
+          "implied_margin": 0.9182,
+          "own_growth_3y": 0.4381,
+          "own_margin_3y": 0.422
+        },
+        "TSLA": {
+          "implied_growth": null,
+          "implied_margin": null,
+          "own_growth_3y": 0.0519,
+          "own_margin_3y": 0.0702
+        },
+        "WMT": {
+          "implied_growth": 0.3581,
+          "implied_margin": 0.1529,
+          "own_growth_3y": 0.0527,
+          "own_margin_3y": 0.0422
+        },
+        "MU": {
+          "implied_growth": 0.3235,
+          "implied_margin": 0.7073,
+          "own_growth_3y": 1.0465,
+          "own_margin_3y": 0.5643
+        },
+        "AMD": {
+          "implied_growth": null,
+          "implied_margin": null,
+          "own_growth_3y": 0.1364,
+          "own_margin_3y": 0.0721
+        },
+        "CSCO": {
+          "implied_growth": 0.3127,
+          "implied_margin": 0.6706,
+          "own_growth_3y": 0.0357,
+          "own_margin_3y": 0.2262
+        },
+        "ABBV": {
+          "implied_growth": 0.2049,
+          "implied_margin": 0.4533,
+          "own_growth_3y": 0.0175,
+          "own_margin_3y": 0.2152
+        },
+        "COST": {
+          "implied_growth": 0.4268,
+          "implied_margin": 0.1615,
+          "own_growth_3y": 0.0776,
+          "own_margin_3y": 0.0376
+        },
+        "PG": {
+          "implied_growth": 0.0271,
+          "implied_margin": 0.2379,
+          "own_growth_3y": 0.02,
+          "own_margin_3y": 0.23
+        },
+        "KO": {
+          "implied_growth": 0.1324,
+          "implied_margin": 0.3793,
+          "own_growth_3y": 0.0369,
+          "own_margin_3y": 0.2491
+        },
+        "HD": {
+          "implied_growth": 0.1051,
+          "implied_margin": 0.1949,
+          "own_growth_3y": 0.0152,
+          "own_margin_3y": 0.1344
+        },
+        "UNH": {
+          "implied_growth": -0.083,
+          "implied_margin": 0.0237,
+          "own_growth_3y": 0.1135,
+          "own_margin_3y": 0.0686
+        },
+        "INTC": {
+          "implied_growth": null,
+          "implied_margin": null,
+          "own_growth_3y": -0.0571,
+          "own_margin_3y": -0.0861
+        },
+        "PM": {
+          "implied_growth": 0.0394,
+          "implied_margin": 0.2846,
+          "own_growth_3y": 0.0857,
+          "own_margin_3y": 0.3505
+        },
+        "TXN": {
+          "implied_growth": 0.8868,
+          "implied_margin": null,
+          "own_growth_3y": -0.0407,
+          "own_margin_3y": 0.3701
+        },
+        "RTX": {
+          "implied_growth": 0.1788,
+          "implied_margin": 0.1155,
+          "own_growth_3y": 0.0972,
+          "own_margin_3y": 0.0814
+        },
+        "TMO": {
+          "implied_growth": 0.2596,
+          "implied_margin": 0.4766,
+          "own_growth_3y": -0.0027,
+          "own_margin_3y": 0.1684
+        },
+        "CAT": {
+          "implied_growth": 0.3337,
+          "implied_margin": 0.5063,
+          "own_growth_3y": 0.0438,
+          "own_margin_3y": 0.1865
+        },
+        "AMGN": {
+          "implied_growth": 0.118,
+          "implied_margin": 0.2468,
+          "own_growth_3y": 0.1177,
+          "own_margin_3y": 0.2464
+        },
+        "NFLX": {
+          "implied_growth": 0.2727,
+          "implied_margin": 0.4593,
+          "own_growth_3y": 0.1264,
+          "own_margin_3y": 0.2604
+        },
+        "DIS": {
+          "implied_growth": 0.1323,
+          "implied_margin": 0.2642,
+          "own_growth_3y": 0.0481,
+          "own_margin_3y": 0.1835
+        },
+        "MCD": {
+          "implied_growth": 0.2559,
+          "implied_margin": null,
+          "own_growth_3y": 0.0506,
+          "own_margin_3y": 0.4566
+        },
+        "TMUS": {
+          "implied_growth": -0.058,
+          "implied_margin": 0.1307,
+          "own_growth_3y": 0.0353,
+          "own_margin_3y": 0.2036
+        },
+        "UNP": {
+          "implied_growth": 0.2067,
+          "implied_margin": 0.9364,
+          "own_growth_3y": -0.0049,
+          "own_margin_3y": 0.393
+        },
+        "T": {
+          "implied_growth": -0.141,
+          "implied_margin": 0.0801,
+          "own_growth_3y": 0.0134,
+          "own_margin_3y": 0.18
+        },
+        "SPGI": {
+          "implied_growth": 0.2165,
+          "implied_margin": 0.5884,
+          "own_growth_3y": 0.1111,
+          "own_margin_3y": 0.3824
+        },
+        "CRM": {
+          "implied_growth": 0.1407,
+          "implied_margin": 0.2177,
+          "own_growth_3y": 0.0982,
+          "own_margin_3y": 0.1798
+        },
+        "UBER": {
+          "implied_growth": 0.2691,
+          "implied_margin": 0.1036,
+          "own_growth_3y": 0.1773,
+          "own_margin_3y": 0.0711
+        },
+        "LOW": {
+          "implied_growth": 0.0303,
+          "implied_margin": 0.17,
+          "own_growth_3y": -0.0385,
+          "own_margin_3y": 0.1255
+        },
+        "MCK": {
+          "implied_growth": 0.0192,
+          "implied_margin": 0.0073,
+          "own_growth_3y": 0.1339,
+          "own_margin_3y": 0.0136
+        },
+        "SBUX": {
+          "implied_growth": 0.3276,
+          "implied_margin": 0.4085,
+          "own_growth_3y": 0.0176,
+          "own_margin_3y": 0.1082
+        },
+        "BKNG": {
+          "implied_growth": 0.0732,
+          "implied_margin": 0.2042,
+          "own_growth_3y": 0.1635,
+          "own_margin_3y": 0.3085
+        },
+        "SO": {
+          "implied_growth": 0.4589,
+          "implied_margin": null,
+          "own_growth_3y": 0.0031,
+          "own_margin_3y": 0.2475
+        },
+        "MAR": {
+          "implied_growth": 0.3703,
+          "implied_margin": 0.438,
+          "own_growth_3y": 0.0802,
+          "own_margin_3y": 0.157
+        },
+        "CVS": {
+          "implied_growth": -0.0458,
+          "implied_margin": 0.0121,
+          "own_growth_3y": 0.0763,
+          "own_margin_3y": 0.0238
+        },
+        "MRSH": {
+          "implied_growth": 0.0336,
+          "implied_margin": 0.1814,
+          "own_growth_3y": 0.092,
+          "own_margin_3y": 0.2335
+        },
+        "ICE": {
+          "implied_growth": 0.1725,
+          "implied_margin": 0.5064,
+          "own_growth_3y": 0.0947,
+          "own_margin_3y": 0.377
+        },
+        "PWR": {
+          "implied_growth": 0.6434,
+          "implied_margin": 0.2255,
+          "own_growth_3y": 0.186,
+          "own_margin_3y": 0.0559
+        },
+        "DUK": {
+          "implied_growth": 0.4953,
+          "implied_margin": null,
+          "own_growth_3y": 0.0344,
+          "own_margin_3y": 0.2611
+        },
+        "CEG": {
+          "implied_growth": 0.3813,
+          "implied_margin": 0.458,
+          "own_growth_3y": 0.0147,
+          "own_margin_3y": 0.1222
+        },
+        "WM": {
+          "implied_growth": 0.1458,
+          "implied_margin": 0.228,
+          "own_growth_3y": 0.0856,
+          "own_margin_3y": 0.1765
+        },
+        "AMT": {
+          "implied_growth": 0.146,
+          "implied_margin": 0.6655,
+          "own_growth_3y": 0.0334,
+          "own_margin_3y": 0.4057
+        },
+        "SNPS": {
+          "implied_growth": 0.4987,
+          "implied_margin": 0.3817,
+          "own_growth_3y": 0.2249,
+          "own_margin_3y": 0.1437
+        },
+        "WMB": {
+          "implied_growth": 0.2694,
+          "implied_margin": 0.9601,
+          "own_growth_3y": 0.0291,
+          "own_margin_3y": 0.3551
+        },
+        "CSX": {
+          "implied_growth": 0.2447,
+          "implied_margin": null,
+          "own_growth_3y": -0.0174,
+          "own_margin_3y": 0.3526
+        },
+        "RCL": {
+          "implied_growth": 0.4626,
+          "implied_margin": 0.6061,
+          "own_growth_3y": 0.2659,
+          "own_margin_3y": 0.2462
+        }
+      }
     }
   },
   "residual_income": {
@@ -25156,7 +25485,7 @@
       "passages": 3708,
       "vocabulary": 109785,
       "load_s": 0.009,
-      "index_build_s": 0.295,
+      "index_build_s": 0.301,
       "retrieval": {
         "queries": 22,
         "k": 5,
@@ -25221,9 +25550,9 @@
       },
       "latency": {
         "searches": 440,
-        "median_ms": 0.9,
-        "p95_ms": 1.05,
-        "max_ms": 1.27
+        "median_ms": 0.92,
+        "p95_ms": 1.13,
+        "max_ms": 1.37
       }
     },
     "universe": {
@@ -25308,11 +25637,11 @@
       "p-msft-copilot"
     ],
     "latency_ms": {
-      "median": 1.26,
-      "p95": 3.24,
-      "max": 7.85
+      "median": 1.24,
+      "p95": 3.09,
+      "max": 8.24
     },
-    "setup_s": 0.313
+    "setup_s": 0.312
   },
   "peers": {
     "companies": 100,
@@ -25472,7 +25801,7 @@
         "in_group": 59
       }
     },
-    "fit_ms": 25.6,
+    "fit_ms": 25.5,
     "graph_build_ms": 4.0
   },
   "freshness": {
@@ -25695,18 +26024,18 @@
   },
   "speed": {
     "warehouse_build": {
-      "p50_ms": 4713.26,
-      "p95_ms": 4751.98,
+      "p50_ms": 4568.48,
+      "p95_ms": 4590.21,
       "n": 5
     },
     "company_view_queries": {
-      "p50_ms": 9.23,
-      "p95_ms": 11.05,
+      "p50_ms": 9.38,
+      "p95_ms": 11.41,
       "n": 100
     },
     "screener_refresh": {
-      "p50_ms": 3.69,
-      "p95_ms": 4.02,
+      "p50_ms": 3.85,
+      "p95_ms": 4.22,
       "n": 200,
       "universe": 100,
       "result_sizes": {
