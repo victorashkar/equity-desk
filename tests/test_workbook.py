@@ -14,7 +14,8 @@ income model:
 3. no cell holds a typed-in result: outside the Inputs sheet every number is
    a formula (the year numbers 1..5 heading the columns aside), every typed
    number on Inputs has a defined name, and no formula reads the Sources sheet;
-4. every input carries its source and every filed one its accession.
+4. every input carries its source and every filed one its accession, and the
+   card's button writes the file.
 """
 
 import io
@@ -30,6 +31,7 @@ from equity_desk import projection as pj
 from equity_desk import valuation as val
 from equity_desk import workbook as xw
 from equity_desk.views.dcf import overrides_from_sliders, slider_state
+from equity_desk.views.download import download_model
 from equity_desk.views.residual import overrides_from_ri_sliders, ri_slider_state
 
 CENT = 0.005
@@ -328,7 +330,7 @@ def test_jpmorgan_residual_income_workbook_equals_the_app(wh, tmp_path):
     grid_matches(calc2, val.ri_sensitivity(inputs.book_equity, inputs.shares, a2), "no limit")
 
 
-# ---------------------------------------------------------------- 3. sources
+# ---------------------------------------------------------------- 3. sources and the button
 
 def test_inputs_carry_their_tags_accessions_and_explanations(wh):
     data = xw.company_dcf_xlsx(wh, "KO", {})
@@ -357,3 +359,15 @@ def test_inputs_carry_their_tags_accessions_and_explanations(wh):
 def inputs_value(wh, key):
     return val.company_inputs(wh, "KO").defaults[key].value
 
+
+def test_download_button_writes_the_file_or_says_why_not(wh):
+    from equity_desk.app import create_app
+    app = create_app(wh, llm=None)
+    assert any("dcf-download.data" in k for k in app.callback_map)
+    assert any("ri-download.data" in k for k in app.callback_map)
+    sent, note = download_model(wh, "KO", {}, "dcf")
+    assert sent["filename"] == "KO-dcf-model.xlsx" and sent["base64"] and "Wrote" in note
+    sent, note = download_model(wh, "JPM", {}, "ri")
+    assert sent["filename"] == "JPM-residual-income-model.xlsx"
+    sent, note = download_model(wh, "JPM", {}, "dcf")
+    assert sent is None and note == "No model to download: the latest filing lacks long term debt."

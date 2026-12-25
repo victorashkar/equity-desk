@@ -17,6 +17,7 @@ from . import theme
 from .common import (FIN_TABLE, definition_list, live_region, none_figure, pct, per_share,
                      risk_free_line, slider_label)
 from .chart_data import graph_with_data
+from .download import download_button
 
 
 # What every DCF callback listens to: the eleven sliders, the mid-year switch
@@ -370,6 +371,7 @@ def dcf_card() -> dbc.Card:
                     label="Count stock-based compensation as a cost: subtract it from free cash "
                           "flow at the slider's share of revenue (on by default; off adds it back "
                           "as non-cash, as reported free cash flow does)"),
+                download_button("dcf", "DCF"),
             ], lg=4),
             dbc.Col([live_region("dcf-live"), html.Div(id="dcf-result")], lg=8),
         ]), dbc.Row(dbc.Col([
