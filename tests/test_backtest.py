@@ -190,10 +190,18 @@ def test_apple_fy2022_case_uses_only_what_was_public_on_the_filing_date(backtest
     assert c["implied_terminal_growth"] == pytest.approx(0.0635, abs=5e-5)
     assert c["no_sbc_per_share"] > c["dcf_per_share"]
     assert not c["inside_grid"]
-    # The DCF before the WACC (beta 1, no debt weight, no working capital): $150.95,
-    # $149.40 before the bridge: + 24,658m / 15,908,118,000 shares = + $1.55.
-    assert round(c["previous_per_share"], 2) == 150.95
-    assert c["previous_per_share"] - 149.40 == pytest.approx(24_658e6 / 15_908_118_000, abs=0.006)
+    # The DCF before the WACC (beta 1, no debt weight, no working capital) keeps
+    # stock pay counted. With it added back it was $150.95 ($149.40 before the
+    # bridge: + 24,658m / 15,908,118,000 shares = + $1.55). Stock pay at 2.2977%
+    # of revenue, discounted at 4.02% + 1 x 5% = 9.02%: years 1-5 on revenue
+    # 394,328m growing 14.87% are worth $53,134m, the perpetuity from year 6 at
+    # 2.5% $184,960m, together $14.97 a share, so $150.95 - $14.97 = $135.98.
+    assert round(c["previous_per_share"], 2) == 135.98
+    s, g, r = c["assumptions"]["sbc_rate"], c["assumptions"]["revenue_growth"], 0.0402 + 0.05
+    stock_pay = sum(s * 394_328e6 * (1 + g) ** t / (1 + r) ** t for t in range(1, 6))
+    stock_pay += s * 394_328e6 * (1 + g) ** 5 * 1.025 / (r - 0.025) / (1 + r) ** 5
+    assert stock_pay / 1e6 == pytest.approx(53_134 + 184_960, abs=1)
+    assert 150.95 - stock_pay / 15_908_118_000 == pytest.approx(c["previous_per_share"], abs=0.006)
 
 
 def test_walmart_shares_before_the_2024_split_are_tripled(backtest):

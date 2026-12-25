@@ -62,7 +62,9 @@ share of revenue (the last three fiscal years known on the filing date), as
 in the app. A case whose filings by then tag no stock-based compensation is
 skipped with that reason, as for any other missing default. Each case also
 keeps the value with stock pay added back (the switch off) on the same
-inputs, so the report compares the median gap with and without it.
+inputs, so the report compares the median gap with and without it. The
+value before the WACC (beta 1, no debt weight, no working capital) keeps
+stock pay counted, so it isolates the WACC.
 
 Run:  python -m equity_desk.backtest
 """
@@ -188,7 +190,7 @@ class Case:
     split_factor: float
     dcf_per_share: float
     weights: str               # "market" (close on the filing date) or "book" (no close stored)
-    previous_per_share: float  # the DCF before the WACC: beta 1, no debt weight, no working capital
+    previous_per_share: float  # before the WACC: beta 1, no debt weight, no working capital (stock pay counted)
     previous_gap: float
     no_sbc_per_share: float    # the same DCF with stock-based compensation added back (switch off)
     no_sbc_gap: float
@@ -266,9 +268,9 @@ def run_company(company_facts: dict, ticker: str, closes: list[tuple[str, float]
                 "so the DCF has no finite value"]})
             continue
         res = val.dcf(base, a)
-        # The method before the WACC, on the same inputs, for comparison.
-        prev = val.dcf(base, replace(a, beta=1.0, debt_weight=0.0, working_capital_rate=0.0,
-                                     count_sbc=False))
+        # The method before the WACC, on the same inputs, for comparison. Stock
+        # pay stays counted, so the comparison isolates the WACC.
+        prev = val.dcf(base, replace(a, beta=1.0, debt_weight=0.0, working_capital_rate=0.0))
         no_sbc = val.dcf(base, replace(a, count_sbc=False))
         grid = val.sensitivity(base, a)
         cells = [v for row in grid.values for v in row if v is not None]
@@ -414,7 +416,7 @@ def report(b: dict) -> str:
             f"gap {b['median_abs_gap_no_sbc']:.1%} (median gap {b['median_gap_no_sbc']:+.1%}), below "
             f"the later price in {b['no_sbc_below_later_price']} of {b['cases']}; median stock pay "
             f"{b['median_sbc_rate']:.2%} of revenue",
-            f"  before the WACC (beta 1, no debt weight, no working capital, stock pay added back) on "
+            f"  before the WACC (beta 1, no debt weight, no working capital, stock pay counted) on "
             f"the same cases: median "
             f"absolute gap {b['median_abs_gap_previous']:.1%}, below the later price in "
             f"{b['previous_below_later_price']} of {b['cases']}",
