@@ -15,7 +15,7 @@ from .. import valuation as val
 from ..queries import fmt
 from . import theme
 from .common import (FIN_TABLE, definition_list, live_region, none_figure, pct, per_share,
-                     slider_label)
+                     risk_free_line, slider_label)
 from .chart_data import graph_with_data
 
 
@@ -137,6 +137,7 @@ def dcf_panel(inputs: val.Inputs, overrides: dict[str, float | None]) -> html.Di
         parts.append(html.P("No 10-year Treasury yield is stored, so there is no discount rate.",
                             className="small"))
         return html.Div(parts)
+    parts.append(risk_free_line(inputs, "dcf-risk-free"))
     a = inputs.assumptions(overrides)
     parts.append(html.P(wacc_text(inputs, overrides), className="small mb-2", id="dcf-wacc"))
     if inputs.base is None:

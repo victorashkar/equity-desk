@@ -33,6 +33,17 @@ def definition_list(items: list[tuple[str, str]], className: str, **kwargs) -> h
 FIN_TABLE = dict(size="sm", hover=True, responsive=True, className="fin-table")
 
 
+def risk_free_line(inputs, element_id: str):
+    """The risk-free rate's yield, its date and its age against the latest
+    stored close; a warning when it is stale (valuation.risk_free_note)."""
+    from .. import valuation as val
+    text, stale = val.risk_free_note(inputs.risk_free, inputs.risk_free_date,
+                                     inputs.latest_close_date)
+    if stale:
+        return dbc.Alert(text, color="warning", className="small py-2", id=element_id)
+    return html.P(text, className="small mb-2", id=element_id)
+
+
 def field_label(text: str, for_id: str, visible: bool = False) -> html.Label:
     """A <label for=...> naming a control. Hidden ones are read by screen
     readers only, where a heading or the layout already names the control

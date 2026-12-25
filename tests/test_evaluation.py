@@ -216,6 +216,38 @@ def test_valuation_inputs_match_the_raw_files(wh):
                         "enterprise_value", "pe", "ev_ebit", "fcf_yield")) == 900
     # and a beta for each, recomputed from the raw price files
     assert fam.groups["beta"] == [100, 100]
+    # The rate each of the 100 DCFs discounts with is line 2 of
+    # treasury/yield_curve_2026.csv (12/21/2026, 10 Yr 5.02), and none is stale.
+    assert fam.groups["risk-free rate traced to its Treasury row"] == [100, 100]
+    assert fam.groups["risk-free rate stale flag"] == [100, 100]
+
+
+def test_the_rate_is_traced_to_its_row_and_a_wrong_rate_or_flag_is_caught(wh, monkeypatch):
+    assert E.raw_ten_year_row(config.EXTRACT_DIR, "2026-12-21") == (
+        "treasury/yield_curve_2026.csv", 2, pytest.approx(0.0502, abs=1e-12))
+    assert E.raw_ten_year_row(config.EXTRACT_DIR, "2026-12-26") is None   # a Saturday
+    assert E.raw_latest_close_date(config.EXTRACT_DIR) == "2026-12-23"
+    assert E.weekdays_after("2026-12-21", "2026-12-23") == 2
+    from equity_desk import valuation as val
+    real = val.company_inputs
+
+    def off_by_a_basis_point(con, ticker):
+        inp = real(con, ticker)
+        if ticker == "KO":
+            inp.risk_free += 0.0001
+        if ticker == "AAPL":
+            inp.latest_close_date = "2027-01-06"      # 12 business days: stale
+        return inp
+
+    monkeypatch.setattr(val, "company_inputs", off_by_a_basis_point)
+    facts = E._facts(wh)
+    fam = E.valuation_checks(wh, E.traced_values(facts, E.load_raw()), E.load_raw(),
+                             config.EXTRACT_DIR, facts)
+    bad = {(f["ticker"], f["input"]) for f in fam.failures}
+    assert ("KO", "risk-free rate traced to its Treasury row") in bad
+    assert ("AAPL", "risk-free rate stale flag") in bad
+    row = next(f for f in fam.failures if f["ticker"] == "KO" and f["input"].startswith("risk-free"))
+    assert (row["file"], row["line"]) == ("treasury/yield_curve_2026.csv", 2)
 
 
 def test_every_stored_price_traces_to_its_raw_file(wh, tmp_path):

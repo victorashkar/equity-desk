@@ -8,9 +8,11 @@ import json
 import socket
 from datetime import date
 
+import duckdb
 import pytest
 
 from equity_desk import config, fetch, pipeline
+from equity_desk import valuation as val
 from equity_desk.ingest import Fetched
 from equity_desk.refresh import refresh
 
@@ -86,8 +88,14 @@ def test_offline_run_on_2027_01_04_reports_the_missing_2027_file(tmp_path, monke
     v = out["steps"]["validate"]
     assert v["treasury_files"] == 10 and v["treasury_missing_years"] == [2027]
     assert "no Treasury curve file for 2027" in pipeline.format_validation(v)
-    # The run went on to the end.
+    # The run went on to the end; on the committed extract (closes to
+    # 2026-12-23, yield of 2026-12-21) the yield is 2 business days behind.
     assert out["report"]["tables"]
+    con = duckdb.connect(str(tmp_path / "wh.duckdb"), read_only=True)
+    inputs = val.company_inputs(con, "KO")
+    con.close()
+    assert (inputs.risk_free_date, inputs.latest_close_date) == ("2026-12-21", "2026-12-23")
+    assert inputs.risk_free_age == 2 and not inputs.risk_free_stale
 
 
 def test_today_lists_no_missing_year_on_the_committed_extract():

@@ -52,7 +52,10 @@ tables, and compares them with what the warehouse holds.
   valuation  For every company, the DCF's starting figures (revenue, debt,
              cash, cover-page shares), the 10-year Treasury yield and the four
              default assumptions recomputed from the raw facts by the rules in
-             valuation.py, and the beta from the raw price files; for the
+             valuation.py, and the beta from the raw price files; the rate the
+             DCF discounts with traced to its row (file and line) in the raw
+             Treasury CSV, with its date, and the stale flag recomputed from
+             that date and the latest close in the raw price files; for the
              priced companies, the close, the split factors, market value,
              enterprise value, P/E, EV/EBIT and FCF yield of the valuation
              snapshot recomputed from the raw price file, the raw split file
@@ -141,7 +144,7 @@ import re
 import sys
 import time
 from dataclasses import dataclass, field
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
 from . import assistant as asst
@@ -151,7 +154,7 @@ from .bench import (PCT_TOL, TTM_USD, USD_TOL, add_average_balances, python_rati
 from .concepts import (BRIDGE_CONCEPTS, CONCEPTS, CONCEPTS_BY_KEY, CORE_CONCEPTS, PROVISION_PARTS,
                        TEMPORARY_EQUITY, TOTAL_EQUITY_WITH_NCI, TOTAL_PROVISION)
 from .fetch import ANNUAL_FORMS, EARLIEST_QUARTER_END, QUARTERLY_FORMS, SEC_FACTS
-from .valuation import DEBT_SPREAD, HISTORY_YEARS, SPECS_BY_KEY, STATUTORY_TAX
+from .valuation import DEBT_SPREAD, HISTORY_YEARS, SPECS_BY_KEY, STALE_RATE_BUSINESS_DAYS, STATUTORY_TAX
 from .xbrl_instance import extension_years
 
 QUESTIONS_FILE = config.DATA_DIR / "eval_questions.json"
@@ -681,6 +684,34 @@ def raw_ten_year(extract_dir: Path) -> tuple[float, str]:
     return best[0], str(best[1])
 
 
+def raw_ten_year_row(extract_dir: Path, on: str) -> tuple[str, int, float] | None:
+    """The row of the raw Treasury CSV holding the 10-year par yield of the
+    ISO date `on`: the file, its line number (the header is line 1) and the
+    yield as a fraction; None if no row has that date and a 10-year yield."""
+    day = date.fromisoformat(on)
+    p = extract_dir / "treasury" / f"yield_curve_{day.year}.csv"
+    if not p.exists():
+        return None
+    with p.open() as fh:
+        for line, rec in enumerate(csv.DictReader(fh), start=2):
+            if rec.get("10 Yr") and datetime.strptime(rec["Date"], "%m/%d/%Y").date() == day:
+                return str(p.relative_to(extract_dir)), line, float(rec["10 Yr"]) / 100
+    return None
+
+
+def raw_latest_close_date(extract_dir: Path) -> str | None:
+    """Latest date with a close in the raw stock and ETF price files."""
+    dates = [_close(p)[1] for p in (extract_dir / "prices" / f"{s}.csv"
+                                    for s in config.PRICE_STOCKS + config.ETFS) if p.exists()]
+    return max(dates) if dates else None
+
+
+def weekdays_after(first: str, last: str) -> int:
+    """Monday-to-Friday days d with first < d <= last, counted day by day."""
+    a, b = date.fromisoformat(first), date.fromisoformat(last)
+    return sum((a + timedelta(days=k)).weekday() < 5 for k in range(1, (b - a).days + 1))
+
+
 def _clip(x: float, key: str) -> float:
     s = SPECS_BY_KEY[key]
     return min(max(x, s.low), s.high)
@@ -833,11 +864,25 @@ def valuation_checks(con, values, raw: dict[str, RawFacts], extract_dir: Path,
     rf, rf_date = raw_ten_year(extract_dir)
     got = val.risk_free_rate(con)
     fam.add(got == (rf, rf_date), input="risk_free", app=got, raw=(rf, rf_date))
+    # The rate each DCF discounts with, back to its row in the Treasury CSV,
+    # and the stale flag from that date and the latest raw close.
+    rf_row = raw_ten_year_row(extract_dir, rf_date)
+    last_close = raw_latest_close_date(extract_dir)
+    stale = weekdays_after(rf_date, last_close) > STALE_RATE_BUSINESS_DAYS if last_close else False
     for ticker in config.COMPANIES:
         years = values.get(ticker, {})
         fy = max(years) if years else None
         last = years.get(fy, {})
         inp = val.company_inputs(con, ticker)
+        a = inp.assumptions({})
+        used = a.risk_free if a is not None else inp.risk_free
+        fam.add(rf_row is not None and used == rf_row[2] and inp.risk_free_date == rf_date,
+                ticker=ticker, input="risk-free rate traced to its Treasury row",
+                app=(used, inp.risk_free_date), raw=rf_row and (rf_row[2], rf_date),
+                file=rf_row and rf_row[0], line=rf_row and rf_row[1])
+        fam.add(inp.latest_close_date == last_close and inp.risk_free_stale == stale,
+                ticker=ticker, input="risk-free rate stale flag",
+                app=(inp.latest_close_date, inp.risk_free_stale), raw=(last_close, stale))
         # The cover-page count, times the splits since its date: the stored
         # closes are restated for every later split.
         cov = raw_cover_shares(raw[ticker], splits.get(ticker, []))

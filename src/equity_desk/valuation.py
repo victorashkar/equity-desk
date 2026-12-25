@@ -61,6 +61,7 @@ are the business, but book equity and the return earned on it do.
 from __future__ import annotations
 
 from dataclasses import dataclass, field, replace
+from datetime import date, timedelta
 
 from . import bridge
 from .prices import split_factor, stored_splits
@@ -74,6 +75,10 @@ BETA_MONTHS = 60                # monthly returns in the beta regression
 MARKET_SYMBOL = "SPY"           # the market in the beta regression: an S&P 500 index fund
 DEFAULT_BETA = 1.0              # average market risk, used when the closes are not stored
 DEBT_SPREAD = 0.015             # added to the Treasury yield when interest expense is not tagged
+# The 10-year yield is stale when it is more than this many business days
+# (Monday to Friday) older than the latest stored stock or ETF close: two
+# weeks of trading without a new curve means a Treasury file is missing.
+STALE_RATE_BUSINESS_DAYS = 10
 # Grid steps around the base case: WACC +-0.5 and +-1 point, terminal growth
 # +-0.5 and +-1 point. The centre cell is the base case itself.
 RATE_STEPS = (-0.01, -0.005, 0.0, 0.005, 0.01)
@@ -739,6 +744,21 @@ class Inputs:
     # The bridge from enterprise value to equity value, each line with its
     # tag and accession or 'not available' (bridge.lines).
     bridge: list = field(default_factory=list)
+    # The latest stored stock or ETF close of any symbol, which the yield's
+    # date is measured against (latest_close_date).
+    latest_close_date: str | None = None
+
+    @property
+    def risk_free_age(self) -> int | None:
+        """Business days from the yield's date to the latest stored close."""
+        if self.risk_free_date is None or self.latest_close_date is None:
+            return None
+        return business_days_between(self.risk_free_date, self.latest_close_date)
+
+    @property
+    def risk_free_stale(self) -> bool:
+        age = self.risk_free_age
+        return age is not None and age > STALE_RATE_BUSINESS_DAYS
 
     @property
     def is_financial(self) -> bool:
@@ -1109,6 +1129,44 @@ def risk_free_rate(con) -> tuple[float, str] | None:
     return row[0] / 100, str(row[1])
 
 
+def latest_close_date(con) -> str | None:
+    """Date of the latest stored stock or ETF close (crypto trades at weekends
+    and on holidays, so it is left out)."""
+    row = con.execute("SELECT max(date) FROM raw.prices "
+                      "WHERE asset_class IN ('stock', 'etf')").fetchone()
+    return str(row[0]) if row and row[0] is not None else None
+
+
+def business_days_between(earlier: str, later: str) -> int:
+    """Weekdays after `earlier` up to and including `later` (no holiday
+    calendar): Tuesday 2026-12-01 to Tuesday 2026-12-15 is 10."""
+    d, end = date.fromisoformat(earlier), date.fromisoformat(later)
+    n = 0
+    while d < end:
+        d += timedelta(days=1)
+        n += d.weekday() < 5
+    return n
+
+
+def risk_free_note(rate: float | None, rate_date: str | None,
+                   close_date: str | None) -> tuple[str, bool]:
+    """The sentence the DCF and residual income cards show about the
+    risk-free rate, and whether the rate is stale."""
+    if rate is None or rate_date is None:
+        return "No 10-year Treasury yield is stored, so there is no risk-free rate.", False
+    head = f"Risk-free rate: 10-year Treasury par yield {rate * 100:.2f}% of {rate_date}"
+    if close_date is None:
+        return head + " (no stored close to measure its age against).", False
+    age = business_days_between(rate_date, close_date)
+    days = f"{age} business day{'' if age == 1 else 's'}"
+    if age > STALE_RATE_BUSINESS_DAYS:
+        return (f"{head}. Stale: {days} older than the latest stored close of {close_date} "
+                f"(the limit is {STALE_RATE_BUSINESS_DAYS}), so a Treasury curve file is "
+                f"missing; fetch the curves (python -m equity_desk.fetch --treasury-only) "
+                "before relying on this value."), True
+    return f"{head}, {days} before the latest stored close of {close_date}.", False
+
+
 def stored_closes(con, symbol: str) -> list[tuple[str, float]]:
     """(ISO date, close) of every stored day of one symbol, oldest first."""
     return [(str(d), c) for d, c in con.execute(
@@ -1148,4 +1206,5 @@ def company_inputs(con, ticker: str) -> Inputs:
                   defaults=defaults_from_filings(rows, market), beta_fit=beta,
                   shares_split_factor=factor, history=filed_history(rows),
                   shares=shares[0] if shares else None, book_equity=last.get("equity"),
-                  ri_defaults=ri_defaults_from_filings(rows, market), bridge=lines)
+                  ri_defaults=ri_defaults_from_filings(rows, market), bridge=lines,
+                  latest_close_date=latest_close_date(con))
