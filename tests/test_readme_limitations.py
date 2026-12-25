@@ -204,13 +204,18 @@ def test_net_interest_margin_limitation(wh):
     read = sorted({f["ticker"] for f in stored["figures"]})
     assert f"read for {len(read)} of {len(stored['documents'])} finance filers" in LIMITS
     years = {t: sorted(f["fiscal_year"] for f in stored["figures"] if f["ticker"] == t) for t in read}
-    assert years["JPM"] == [2025] and years["BNY"] == [2024, 2025]
-    assert "JPMorgan 2025 only, BNY 2024 and 2025" in LIMITS
+    assert years["JPM"] == [2025] and years["BNY"] == years["MS"] == [2024, 2025]
+    assert "JPMorgan 2025 only, BNY and Morgan Stanley 2024 and 2025" in LIMITS
+    assert years["GS"] == [2023, 2024, 2025]
     from_exhibit = sorted({f["ticker"] for f in stored["figures"] if f["exhibit"]})
     assert from_exhibit == ["BNY", "WFC"]
     assert "Wells Fargo's and BNY's from the 10-K's Exhibit 13" in LIMITS
-    for t in ("GS", "MS", "IBKR"):
-        assert t not in read
+    assert "GS" in read and "MS" in read and "IBKR" not in read
+    assert "or none (Interactive Brokers), reads \"not available\"" in LIMITS
+    # Morgan Stanley's margin next to the spread it prints
+    nim = wh.execute("SELECT value FROM mart.ratios WHERE ticker='MS' AND fiscal_year=2025 "
+                     "AND ratio='net_interest_margin'").fetchone()[0]
+    assert f"its {nim * 100:.2f}% is checked only by hand" in LIMITS
     # Wells Fargo 2023 on reported net interest income against the printed 3.06%
     nim = wh.execute("SELECT value FROM mart.ratios WHERE ticker='WFC' AND fiscal_year=2023 "
                      "AND ratio='net_interest_margin'").fetchone()[0]
