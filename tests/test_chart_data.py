@@ -24,6 +24,7 @@ from equity_desk.views import chart_data as cd
 from equity_desk.views.company import price_figure
 from equity_desk.views.compare import COMPARE_FIGURES, compare_panel
 from equity_desk.views.dcf import dcf_surface
+from equity_desk.views.history import history_panel
 from equity_desk.views.football import football
 from equity_desk.views.scenarios import dcf_scenarios
 from equity_desk.views.trends import TREND_FIGURES, trends_panel
@@ -189,6 +190,10 @@ def figures(wh) -> dict:
     from equity_desk import projection as pj
     from equity_desk.views.projection import projection_outputs
     out["projection-chart"] = projection_outputs(inputs, pj.company_rows(wh, "KO"), {}, dark=True)[1]
+    # Valuation history: Coca-Cola's P/E, and Intel's, whose latest months
+    # are losses (gaps, 'not available' in the table, no latest marker).
+    out["history-chart KO"] = history_panel(wh, "KO", "pe", True)[0]
+    out["history-chart INTC"] = history_panel(wh, "INTC", "pe", False)[0]
     panel = compare_panel(wh, ["KO", "PM", "MRK", "JNJ"], {}, dark=True)
     out.update(zip(COMPARE_FIGURES, panel[-len(COMPARE_FIGURES):]))
     return {k: as_browser(f) for k, f in out.items()}
@@ -202,7 +207,7 @@ def test_every_chart_with_a_toggle_is_checked(figures):
                                  "trend-free_cash_flow KO", "trend-margins KO", "trend-margins JNJ",
                                  "bridge KO", "bridge JNJ", "dcf-football", "dcf-tornado",
                                  "dcf-surface rate_growth", "dcf-surface growth_margin",
-                                 *COMPARE_FIGURES])
+                                 "history-chart KO", "history-chart INTC", *COMPARE_FIGURES])
 def test_data_table_equals_the_traces_value_for_value(figures, key):
     fig = figures[key]
     n = check(fig, cd.CHARTS[key.split(" ")[0]])
@@ -240,6 +245,27 @@ def test_hand_checked_rows(figures):
                 and r[1][0].startswith("Beta"))
     assert [c[0] for c in beta[2:]] == ["58.35", "23.98", "0.04", "82.33"]
     assert float(beta[2][1]) + float(beta[3][1]) == pytest.approx(float(beta[5][1]), abs=1e-9)
+
+
+def test_valuation_history_table(figures):
+    # Coca-Cola's P/E at 30 May 2025 is 28.7776 (worked by hand in
+    # tests/test_multiples_history.py); December 2016 and January 2017 come
+    # before the first stored 10-K was filed, so they read 'not available'.
+    spec = cd.CHARTS["history-chart"]
+    main, latest = read(figures["history-chart KO"], spec)
+    assert main["heads"] == ["Month end", "25th percentile (times)", "75th percentile (times)",
+                             "Median (times)", "P/E (times)", "P/E: Period of the figures",
+                             "P/E: Note"]
+    may = next(r for r in main["rows"] if r[0][0] == "2025-05-30")
+    assert value(may[4]) == pytest.approx(28.7776, abs=5e-5)
+    assert may[5][0] == "TTM to 2025-03-28"
+    assert may[6][0] == "figures filed by 2025-05-01; shares as of 2025-04-29"
+    assert [value(r[4]) for r in main["rows"][:2]] == [None, None]
+    assert latest["heads"][:2] == ["Month end", "Latest (times)"] and len(latest["rows"]) == 1
+    # Intel's latest month is a loss: no latest marker, a gap with its reason.
+    (intc,) = read(figures["history-chart INTC"], spec)
+    assert intc["rows"][-1][4] == (queries.NOT_AVAILABLE, "")
+    assert intc["rows"][-1][6][0] == "not available (loss: net income not positive)"
 
 
 def test_missing_figures_read_not_available(figures):
