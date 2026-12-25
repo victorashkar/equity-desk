@@ -392,11 +392,11 @@ today's price?") match no refusal pattern and get "Not in the stored data." inst
 
 ### Accessibility
 
-`python scripts/a11y_check.py` starts the app on the committed extract, opens it in headless Chrome and fails on any fault; the "accessibility" job of the CI workflow runs it on every push and pull request. The committed run was made on commit `ecd5f97` with no uncommitted changes, in Chrome 159.0.8154.113 with axe-core 4.14.1, on Coca-Cola.
+`python scripts/a11y_check.py` starts the app on the committed extract, opens it in headless Chrome and fails on any fault; the "accessibility" job of the CI workflow runs it on every push and pull request. The committed run was made on commit `46a1967` with no uncommitted changes, in Chrome 159.0.8154.113 with axe-core 4.14.1, on Coca-Cola.
 
 | Check | Result |
 |---|---|
-| axe-core on the 8 tabs in the dark and light theme, every chart's data table open | 0 serious or critical violations in 16 of 16 runs; 12 moderate (a heading level skipped, `heading-order`) |
+| axe-core on the 8 tabs in the dark and light theme, with the chart data tables opened by a click (12 on Company, 6 on Compare) | 0 serious or critical violations in 16 of 16 runs; 12 moderate (a heading level skipped, `heading-order`) |
 | Before this work, same check | every one of the 16 runs had serious or critical violations: no page language, unnamed tabs, pager buttons and sliders, focusable hidden dropdown inputs, scrolling tables out of keyboard reach |
 | Tab order at 375, 768 and 1280 px on every tab (24 pages, 1,721 Tab stops) | no positive tabindex; no step back up the page except into the next column |
 | Keyboard-only walk: skip link, then Tab to each of the 10 DCF sliders, right and left arrow | all 10 reached, named and moved, the DCF line recomputed after each move, in 118 Tab presses |

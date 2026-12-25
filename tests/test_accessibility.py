@@ -141,6 +141,13 @@ def test_the_committed_browser_run_passed():
     assert re.fullmatch(r"[0-9a-f]{40}", r["run"]["commit"]) and not r["run"]["uncommitted_changes"]
     assert len(r["axe"]) == 2 * len(TABS) == 16
     assert all(v["serious_or_critical"] == 0 for v in r["axe"].values())
+    # The data tables were open, opened by clicking their summaries: the
+    # Company tab's 12 (price, three trends, margins, bridge, football field,
+    # tornado, and the 3D view's two surfaces and two point sets) and the
+    # Compare tab's 6.
+    for theme in ("dark", "light"):
+        assert r["axe"][f"Company {theme}"]["data_tables_open"] == 12
+        assert r["axe"][f"Compare {theme}"]["data_tables_open"] == 6
     assert len(r["tab_order"]) == 3 * len(TABS)
     assert all(v["faults"] == [] for v in r["tab_order"].values())
     walk_ = r["keyboard_walk"]
@@ -170,6 +177,8 @@ def test_readme_quotes_the_committed_run():
     assert f"in {browser} with axe-core {r['axe_version']}" in section
     runs, moderate = len(r["axe"]), sum(v["violations"] for v in r["axe"].values())
     assert f"0 serious or critical violations in {runs} of {runs} runs; {moderate} moderate" in section
+    company, compare = (r["axe"][f"{t} dark"]["data_tables_open"] for t in ("Company", "Compare"))
+    assert f"opened by a click ({company} on Company, {compare} on Compare)" in section
     stops = sum(v["stops"] for v in r["tab_order"].values())
     assert f"({len(r['tab_order'])} pages, {stops:,} Tab stops)" in section
     walk_ = r["keyboard_walk"]

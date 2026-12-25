@@ -1,6 +1,6 @@
 {
   "run": {
-    "commit": "ecd5f97363cc4e8f89024644ae81f568489f69bb",
+    "commit": "46a19671a0866cd9edb903a1b496293807b91c08",
     "uncommitted_changes": false,
     "browser": "Chrome/159.0.8154.113",
     "ticker": "KO",
@@ -19,6 +19,7 @@
     "Screener dark": {
       "violations": 1,
       "serious_or_critical": 0,
+      "data_tables_open": 0,
       "by_rule": {
         "heading-order": "moderate"
       }
@@ -26,6 +27,7 @@
     "Company dark": {
       "violations": 1,
       "serious_or_critical": 0,
+      "data_tables_open": 12,
       "by_rule": {
         "heading-order": "moderate"
       }
@@ -33,16 +35,19 @@
     "Compare dark": {
       "violations": 0,
       "serious_or_critical": 0,
+      "data_tables_open": 6,
       "by_rule": {}
     },
     "Revisions dark": {
       "violations": 0,
       "serious_or_critical": 0,
+      "data_tables_open": 0,
       "by_rule": {}
     },
     "Watchlist dark": {
       "violations": 1,
       "serious_or_critical": 0,
+      "data_tables_open": 0,
       "by_rule": {
         "heading-order": "moderate"
       }
@@ -50,6 +55,7 @@
     "Library dark": {
       "violations": 1,
       "serious_or_critical": 0,
+      "data_tables_open": 0,
       "by_rule": {
         "heading-order": "moderate"
       }
@@ -57,6 +63,7 @@
     "Ask dark": {
       "violations": 1,
       "serious_or_critical": 0,
+      "data_tables_open": 0,
       "by_rule": {
         "heading-order": "moderate"
       }
@@ -64,6 +71,7 @@
     "Learn dark": {
       "violations": 1,
       "serious_or_critical": 0,
+      "data_tables_open": 0,
       "by_rule": {
         "heading-order": "moderate"
       }
@@ -71,6 +79,7 @@
     "Screener light": {
       "violations": 1,
       "serious_or_critical": 0,
+      "data_tables_open": 0,
       "by_rule": {
         "heading-order": "moderate"
       }
@@ -78,6 +87,7 @@
     "Company light": {
       "violations": 1,
       "serious_or_critical": 0,
+      "data_tables_open": 12,
       "by_rule": {
         "heading-order": "moderate"
       }
@@ -85,16 +95,19 @@
     "Compare light": {
       "violations": 0,
       "serious_or_critical": 0,
+      "data_tables_open": 6,
       "by_rule": {}
     },
     "Revisions light": {
       "violations": 0,
       "serious_or_critical": 0,
+      "data_tables_open": 0,
       "by_rule": {}
     },
     "Watchlist light": {
       "violations": 1,
       "serious_or_critical": 0,
+      "data_tables_open": 0,
       "by_rule": {
         "heading-order": "moderate"
       }
@@ -102,6 +115,7 @@
     "Library light": {
       "violations": 1,
       "serious_or_critical": 0,
+      "data_tables_open": 0,
       "by_rule": {
         "heading-order": "moderate"
       }
@@ -109,6 +123,7 @@
     "Ask light": {
       "violations": 1,
       "serious_or_critical": 0,
+      "data_tables_open": 0,
       "by_rule": {
         "heading-order": "moderate"
       }
@@ -116,6 +131,7 @@
     "Learn light": {
       "violations": 1,
       "serious_or_critical": 0,
+      "data_tables_open": 0,
       "by_rule": {
         "heading-order": "moderate"
       }
