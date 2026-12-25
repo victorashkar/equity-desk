@@ -489,9 +489,10 @@ def lesson_dcf(con, ticker: str) -> Lesson:
     intro = [
         "A discounted cash flow (DCF) values a company as the cash it will hand out in future, "
         "with each future dollar worth less today. Here the next five years of free cash flow "
-        "come from revenue growth, operating margin, tax and reinvestment, less the pay the "
-        "company hands staff in shares (stock-based compensation, a real cost even though no "
-        "cash leaves: the new shares dilute today's owners); after year five the cash flow "
+        "come from revenue growth, operating margin, tax and reinvestment. The pay the "
+        "company hands staff in shares (stock-based compensation) is a real cost even though no "
+        "cash leaves, since the new shares dilute today's owners, and it is counted once: the "
+        "operating margin is already after it; after year five the cash flow "
         "grows at a constant terminal growth rate forever.",
         "Free cash flow belongs to lenders and shareholders together, so it is discounted at the "
         "weighted average cost of capital (WACC): the return shareholders ask for (10-year "
@@ -557,14 +558,15 @@ def lesson_dcf(con, ticker: str) -> Lesson:
                                  revenue, "usd", rev_cite if t == 1 else []))
             ex.steps.append(Step(f"Year {t} free cash flow",
                                  "revenue x margin x (1 - tax) x (1 - reinvestment) - "
-                                 "working capital share x revenue increase - stock-based "
-                                 "compensation share x revenue",
+                                 "working capital share x revenue increase - stock pay line "
+                                 "share x revenue (0 when the margin already holds stock pay, "
+                                 "negative when it is added back)",
                                  f"{show(revenue, 'usd')} x {show(a.operating_margin, 'pct2')} x "
                                  f"(1 - {show(a.tax_rate, 'pct2')}) x (1 - {show(a.reinvestment_rate, 'pct2')})"
                                  f" - {show(w, 'pct2')} x ({show(revenue, 'usd')} - {show(prev, 'usd')})"
                                  f" - {show(s, 'pct2')} x {show(revenue, 'usd')}"
                                  f" = {show(fcf, 'usd')}", fcf, "usd",
-                                 [f"stock-based compensation: {inputs.defaults['sbc_rate'].how}"]
+                                 [f"stock pay: {_stock_pay_how(a, inputs)}"]
                                  if t == 1 else []))
             ex.steps.append(Step(f"Year {t} present value", f"FCF / (1 + WACC)^{t}",
                                  f"{show(fcf, 'usd')} / (1 + {show(r, 'pct2')})^{t} = "
@@ -575,7 +577,7 @@ def lesson_dcf(con, ticker: str) -> Lesson:
     fcf6 = ((nopat5 * (1 - a.reinvestment_rate) - s * revenue) * (1 + g_t)
             - w * revenue * g_t)
     ex.steps.append(Step("Year 6 free cash flow",
-                         "(NOPAT year 5 x (1 - reinvestment) - stock-based compensation share x "
+                         "(NOPAT year 5 x (1 - reinvestment) - stock pay line share x "
                          "revenue year 5) x (1 + g) - working capital share x revenue year 5 x g",
                          f"({show(nopat5, 'usd')} x (1 - {show(a.reinvestment_rate, 'pct2')}) - "
                          f"{show(s, 'pct2')} x {show(revenue, 'usd')}) x (1 + {show(g_t, 'pct2')})"
@@ -743,6 +745,14 @@ def lesson_multiples(con, ticker: str) -> Lesson:
 _BRIDGE = (("long_term_debt", -1), ("short_term_debt", -1), ("preferred_stock", -1),
            ("noncontrolling_interests", -1), ("redeemable_noncontrolling_interests", -1),
            ("cash", +1), ("short_term_investments", +1))
+
+
+def _stock_pay_how(a, inputs) -> str:
+    """How stock pay enters this lesson's free cash flow (valuation.Assumptions.sbc_share)."""
+    if a.count_sbc and a.sbc_in_margin:
+        return ("counted once inside the operating margin (GAAP operating income is after the "
+                "expense), so the line is 0; share of revenue " + inputs.defaults["sbc_rate"].how)
+    return inputs.defaults["sbc_rate"].how
 
 
 def _bridge_terms(f: dict, y: int) -> tuple[list[tuple[str, int, float]], list[str]]:

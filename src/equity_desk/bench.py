@@ -703,7 +703,9 @@ def screener_speed(con, rounds: int = 200) -> dict:
 
 
 def dcf_summary(con, rounds: int = 200) -> dict:
-    """Run the default DCF for every company; time one slider move."""
+    """Run the default DCF for every company; time one slider move. 'missing'
+    counts every default the filings do not give, including a stock pay share
+    the DCF does not need."""
     complete, missing, grid_ok, priced = [], {}, 0, {}
     scen, tornado_ok, top = {"available": 0, "not_available": []}, 0, {}
     inputs = {t: val.company_inputs(con, t) for t in config.COMPANIES}
@@ -711,8 +713,11 @@ def dcf_summary(con, rounds: int = 200) -> dict:
         gaps = list(i.missing_base) + [k for k, d in i.defaults.items() if d.value is None]
         for g in gaps:
             missing[g] = missing.get(g, 0) + 1
+        # An untagged stock pay share is a gap only where the DCF uses it (the
+        # margin already holds stock pay where depreciation is tagged).
+        needed = [g for g in gaps if g != "sbc_rate" or i.needs_sbc_rate()]
         a = i.assumptions()
-        if gaps or a is None:
+        if needed or a is None:
             continue
         complete.append(t)
         r = val.dcf(i.base, a)
@@ -822,58 +827,111 @@ def bridge_report(b: dict) -> str:
     return "\n".join(lines)
 
 
-SBC_CHANGE = 0.05         # a value "moves" when counting stock pay changes it by more than 5%
+SBC_CHANGE = 0.05         # a value "moves" when a stock pay rule changes it by more than 5%
 
 
 def sbc_effect(con) -> dict:
-    """What counting stock-based compensation as a cost does to the default
-    DCF of every company that has one with the switch off: how many values
-    move by more than 5%, the median move, the largest, and the companies the
-    switch leaves without a default because their filings tag no stock pay.
-    Also how far the latest 10-K's diluted count is from the cover page."""
-    rows, untagged, gaps, not_comparable = {}, [], {}, []
+    """Stock-based compensation in the default DCF of every company.
+
+    The switch: the value with stock pay counted as a cost (on, the
+    default) against added back (off), for every company that has both; how
+    many move by more than 5%, the median move and the largest.
+
+    The double count fixed by issue 113: where the operating margin already
+    holds the stock pay expense (reinvestment from capex and depreciation),
+    the DCF used to subtract it again. For every company with a default DCF
+    and a stock pay share, the value under that old rule against the value
+    now, how many move by more than 5% and the median move; and the
+    companies that had no default because they tag no stock pay, which the
+    margin rule no longer needs. Also how far the latest 10-K's diluted count
+    is from the cover page."""
+    rows, fix, valued, in_margin, gained, needs_tag = {}, {}, [], [], [], []
+    gaps, not_comparable = {}, []
     for t in config.COMPANIES:
         i = val.company_inputs(con, t)
-        off = i.assumptions({val.COUNT_SBC: False})
-        if i.base is None or off is None or off.discount_rate <= off.terminal_growth:
-            continue
-        old = val.dcf(i.base, off).per_share
         on = i.assumptions()
-        if on is None:
-            untagged.append(t)
+        if i.base is None or on is None or on.discount_rate <= on.terminal_growth:
+            if i.base is not None and i.defaults and i.missing_assumptions() == \
+                    [val.SPECS_BY_KEY["sbc_rate"]]:
+                needs_tag.append(t)
             continue
-        new = val.dcf(i.base, on).per_share
-        rows[t] = {"sbc_rate": round(on.sbc_rate, 5), "without": round(old, 2), "with": round(new, 2),
-                   "change": round(new / old - 1, 4) if old > 0 else None}
-        dil = i.dilution(val.dcf(i.base, on).equity_value)
+        new = val.dcf(i.base, on)
+        valued.append(t)
+        if i.sbc_in_margin:
+            in_margin.append(t)
+        s = i.defaults["sbc_rate"].value
+        if s is None:
+            gained.append(t)
+        else:
+            old = val.dcf(i.base, replace(on, sbc_in_margin=False, count_sbc=True)).per_share
+            fix[t] = {"sbc_rate": round(s, 5), "double_counted": round(old, 2),
+                      "counted_once": round(new.per_share, 2),
+                      "change": round(new.per_share / old - 1, 4) if old > 0 else None}
+        off = i.assumptions({val.COUNT_SBC: False})
+        if off is not None and off.discount_rate > off.terminal_growth:
+            added = val.dcf(i.base, off).per_share
+            rows[t] = {"sbc_rate": round(off.sbc_rate, 5), "without": round(added, 2),
+                       "with": round(new.per_share, 2),
+                       "change": round(new.per_share / added - 1, 4) if added > 0 else None}
+        dil = i.dilution(new.equity_value)
         if dil is not None and dil.comparable:
             gaps[t] = round(dil.gap, 4)
         elif dil is not None:
             not_comparable.append(t)
-    changes = [r["change"] for r in rows.values() if r["change"] is not None]
-    moved = sorted(t for t, r in rows.items() if r["change"] is not None
-                   and abs(r["change"]) > SBC_CHANGE)
+
+    def moved(d):
+        return sorted(t for t, r in d.items() if r["change"] is not None and abs(r["change"]) > SBC_CHANGE)
+
+    def median(d):
+        xs = [r["change"] for r in d.values() if r["change"] is not None]
+        return round(statistics.median(xs), 4) if xs else None
+
+    fixed = {t: r for t, r in fix.items() if r["double_counted"] != r["counted_once"]}
     top = sorted(rows, key=lambda t: rows[t]["change"] if rows[t]["change"] is not None else 0)[:5]
-    return {"threshold": SBC_CHANGE, "compared": len(rows), "moved": len(moved), "tickers": moved,
-            "median_change": round(statistics.median(changes), 4) if changes else None,
+    # Largest rise relative to the size of the old value (which can be negative).
+    top_fix = sorted(fixed, key=lambda t: -(fixed[t]["counted_once"] - fixed[t]["double_counted"])
+                     / abs(fixed[t]["double_counted"]))[:5]
+    return {"threshold": SBC_CHANGE, "compared": len(rows), "moved": len(moved(rows)),
+            "tickers": moved(rows), "median_change": median(rows),
             "largest": {t: rows[t] for t in top},
-            "no_default_without_tag": untagged,
             "values": rows,
+            "with_default": len(valued),
+            "sbc_in_margin": len(in_margin), "sbc_line": sorted(t for t in valued if t not in in_margin),
+            "double_count_fixed": len(fixed), "double_count_moved": len(moved(fixed)),
+            "double_count_tickers": moved(fixed), "double_count_median_change": median(fixed),
+            "double_count_largest": {t: fixed[t] for t in top_fix},
+            "double_count_values": fixed,
+            "default_gained": gained,
+            "no_default_without_tag": needs_tag,
             "dilution_gap_median": round(statistics.median(gaps.values()), 4) if gaps else None,
             "dilution_gap_above_5pct": sorted(t for t, g in gaps.items() if abs(g) > 0.05),
             "dilution_compared": len(gaps), "dilution_not_comparable": not_comparable}
 
 
+def _usd(x: float) -> str:
+    return f"-${-x:,.2f}" if x < 0 else f"${x:,.2f}"
+
+
 def sbc_report(b: dict) -> str:
-    lines = [f"Stock-based compensation counted as a cost (default on) against added back: default "
-             f"DCF value moves by more than {b['threshold']:.0%} for {b['moved']} of {b['compared']} "
-             f"companies, median change {b['median_change']:+.1%}"]
-    lines.append("  largest: " + ", ".join(
-        f"{t} {v['change']:+.1%} ({v['sbc_rate']:.1%} of revenue, ${v['without']:,.2f} to "
-        f"${v['with']:,.2f})" for t, v in b["largest"].items()))
+    lines = [f"Stock-based compensation counted once: inside the operating margin for "
+             f"{b['sbc_in_margin']} of {b['with_default']} default DCFs, a separate line for "
+             f"{', '.join(b['sbc_line']) or 'none'}"]
+    lines.append(f"  the double count removed (issue 113): {b['double_count_fixed']} default values "
+                 f"change, {b['double_count_moved']} by more than {b['threshold']:.0%}, median "
+                 f"{b['double_count_median_change']:+.1%}; largest: " + ", ".join(
+                     f"{t} {_usd(v['double_counted'])} to {_usd(v['counted_once'])} "
+                     f"({v['sbc_rate']:.1%} of revenue)" for t, v in b["double_count_largest"].items()))
+    if b["default_gained"]:
+        lines.append("  a default DCF without a stock pay tag, as the margin already holds it: "
+                     + ", ".join(b["default_gained"]))
+    lines.append(f"  counted (default on) against added back (off): value moves by more than "
+                 f"{b['threshold']:.0%} for {b['moved']} of {b['compared']} companies, median change "
+                 f"{b['median_change']:+.1%}; largest: " + ", ".join(
+                     f"{t} {v['change']:+.1%} ({v['sbc_rate']:.1%} of revenue, {_usd(v['without'])} to "
+                     f"{_usd(v['with'])})" for t, v in b["largest"].items()))
     if b["no_default_without_tag"]:
-        lines.append("  no default with the switch on (no stock-based compensation tagged in the "
-                     "last three fiscal years): " + ", ".join(b["no_default_without_tag"]))
+        lines.append("  no default because stock pay is a separate line and untagged: "
+                     + ", ".join(b["no_default_without_tag"]))
     lines.append(f"  latest 10-K diluted share count against the cover page: median "
                  f"{b['dilution_gap_median']:+.1%} over {b['dilution_compared']} companies; more than "
                  f"5% apart for {', '.join(b['dilution_gap_above_5pct']) or 'none'}"

@@ -150,9 +150,9 @@ def dcf_panel(inputs: val.Inputs, overrides: dict[str, float | None]) -> html.Di
         return html.Div(parts)
     if a is None:
         need = [s.label.lower() for s in inputs.missing_assumptions(overrides)]
-        extra = (" Stock-based compensation can also be left out with the switch under the "
-                 "sliders." if "sbc_rate" in {s.key for s in inputs.missing_assumptions(overrides)}
-                 else "")
+        extra = (" Stock-based compensation is needed here because it is a separate line "
+                 "(see the switch under the sliders)."
+                 if "sbc_rate" in {s.key for s in inputs.missing_assumptions(overrides)} else "")
         parts.append(html.P("Set " + ", ".join(need) + " with the slider to run the DCF; the "
                             "filings give no default (see the note under the slider)." + extra,
                             className="small"))
@@ -166,17 +166,14 @@ def dcf_panel(inputs: val.Inputs, overrides: dict[str, float | None]) -> html.Di
                                                     for y in r.years]))
     lines = [("Revenue", "revenue"), ("After-tax operating profit", "nopat"),
              ("Capex beyond depreciation", "capital"), ("Increase in working capital", "working_capital"),
-             ("Stock-based compensation", "sbc"), ("Free cash flow", "fcf"), ("Present value", "pv")]
+             (stock_pay_label(a), "sbc"), ("Free cash flow", "fcf"), ("Present value", "pv")]
     body = [html.Tr([html.Td(label)] + [html.Td(f"{getattr(y, k) / 1e6:,.0f}", className="text-end")
                                         for y in r.years]) for label, k in lines]
     parts.append(dbc.Table([head, html.Tbody(body)], **{**FIN_TABLE, "hover": False}))
     b = inputs.base
     timing = ("mid-year: year t discounted by (1 + WACC)^(t - 0.5)" if a.mid_year else
               "end of year: year t discounted by (1 + WACC)^t")
-    stock_pay = (f"subtracted at {pct(a.sbc_rate, 2)} of revenue each year: paid in new shares, "
-                 "so a cost to today's owners" if a.count_sbc else
-                 "not subtracted (switch off): free cash flow adds stock pay back as non-cash, "
-                 "so the value assumes the shares it is paid in cost owners nothing")
+    stock_pay = stock_pay_text(a)
     parts.append(definition_list([
         ("Cash flow timing", timing),
         ("Stock-based compensation", stock_pay),
@@ -334,6 +331,30 @@ def dcf_live_text(inputs: val.Inputs, overrides: dict[str, float | None]) -> str
     return text + "."
 
 
+def stock_pay_label(a: val.Assumptions) -> str:
+    """The DCF table's stock pay row: what the line does on these assumptions."""
+    return "Stock pay (negative: added back)" if a.sbc_share < 0 else "Stock-based compensation"
+
+
+def stock_pay_text(a: val.Assumptions) -> str:
+    """One sentence on how stock pay enters the free cash flow: a cost counted
+    once with the switch on, added back as non-cash with it off."""
+    if a.count_sbc and a.sbc_in_margin:
+        return ("a cost, counted once inside the operating margin: GAAP operating income is "
+                "already after the stock pay expense, so no separate line is subtracted")
+    if a.count_sbc:
+        return (f"subtracted at {pct(a.sbc_rate, 2)} of revenue each year: the reinvestment rate "
+                "comes from reported free cash flow, which adds stock pay back, so it is counted "
+                "once here")
+    if a.sbc_in_margin:
+        return (f"added back at {pct(a.sbc_rate, 2)} of revenue each year (switch off), as the "
+                "cash flow statement does: the value assumes the shares staff are paid in cost "
+                "owners nothing")
+    return ("left added back (switch off): the reinvestment rate comes from reported free cash "
+            "flow, which already adds stock pay back, so the value assumes the shares staff are "
+            "paid in cost owners nothing")
+
+
 def dcf_outputs(inputs: val.Inputs, overrides: dict[str, float | None]) -> tuple:
     """What one slider move redraws: the panel, and the sentence for the
     live region that a screen reader announces after the move."""
@@ -368,9 +389,9 @@ def dcf_card() -> dbc.Card:
                           "value is multiplied by (1 + WACC)^0.5"),
                 dbc.Switch(
                     id="dcf-sbc", value=True, className="small",
-                    label="Count stock-based compensation as a cost: subtract it from free cash "
-                          "flow at the slider's share of revenue (on by default; off adds it back "
-                          "as non-cash, as reported free cash flow does)"),
+                    label="Count stock-based compensation as a cost, once (on by default: the "
+                          "operating margin is already after it; off adds the slider's share of "
+                          "revenue back as non-cash, as reported free cash flow does)"),
                 download_button("dcf", "DCF"),
             ], lg=4),
             dbc.Col([live_region("dcf-live"), html.Div(id="dcf-result")], lg=8),

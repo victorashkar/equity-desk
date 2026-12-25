@@ -193,15 +193,18 @@ def test_toy_dcf_worked_by_hand_and_equal_to_the_app(tmp_path):
     no_typed_results(calc)
     # Year 1 by hand (as tests/test_projection.py): revenue 1,100, NOPAT
     # 1,100 x 20% x 75% = 165, capex beyond depreciation 33, working capital
-    # 10% x 100 = 10, stock pay 1% x 1,100 = 11, so free cash flow 111;
+    # 10% x 100 = 10; the margin already holds the 1% stock pay expense, so no
+    # stock pay line and free cash flow 165 - 33 - 10 = 122;
     # interest 5% x 400 = 20, net income (220 - 20) x 75% = 150, dividends 75.
     year1 = {"P_revenue": 1100, "P_nopat": 165, "P_net_capex": 33, "P_change_wc": 10,
-             "P_stock_pay": 11, "P_dcf_fcf": 111, "P_interest": 20, "P_net_income": 150,
-             "P_dividends": 75, "P_debt": 440, "P_balance_gap": 0}
+             "P_stock_pay": 0, "P_dcf_fcf": 122, "P_sbc_addback": 0, "P_buyback": 0,
+             "P_interest": 20, "P_net_income": 150, "P_dividends": 75, "P_debt": 440,
+             "P_balance_gap": 0}
     for name, want in year1.items():
         assert calc.get(name)[0] == pytest.approx(want, abs=1e-9), name
     # WACC = 4% + 1 x 5% = 9% (no debt weight); year 1 discounted by 1 / 1.09.
     assert calc.get("WACC") == pytest.approx(0.09, abs=1e-15)
+    assert calc.get("SBCShare") == 0 and calc.get("SBCInMargin") == 1
     assert calc.value("DCF", "C13") == pytest.approx(1 / 1.09, rel=1e-15)
     a = inputs.assumptions({})
     checked = dcf_matches(calc, inputs.base, a, [TOY])
@@ -211,11 +214,30 @@ def test_toy_dcf_worked_by_hand_and_equal_to_the_app(tmp_path):
         val.dcf(inputs.base, a, 0.08, 0.03).per_share, abs=CENT)
 
 
+def test_toy_stock_pay_switch_off_adds_it_back(tmp_path):
+    # Switch off: 1% x 1,100 = 11 added back, the line -11, free cash flow
+    # 122 + 11 = 133, operating cash flow 150 + 55 + 11 - 10 = 206; equity
+    # 500 + 150 - 75 + 11 = 586, and the books still balance.
+    inputs = toy_inputs()
+    over = {val.COUNT_SBC: False}
+    calc = recalc(xw.dcf_workbook(inputs, over, [TOY]), tmp_path)
+    evaluated_without_error(calc)
+    a = inputs.assumptions(over)
+    assert dcf_matches(calc, inputs.base, a, [TOY]) == LINES
+    year1 = {"P_stock_pay": -11, "P_sbc_addback": 11, "P_buyback": 0, "P_dcf_fcf": 133,
+             "P_operating_cash_flow": 206, "P_equity": 586, "P_balance_gap": 0}
+    for name, want in year1.items():
+        assert calc.get(name)[0] == pytest.approx(want, abs=1e-9), name
+    assert calc.get("SBCShare") == pytest.approx(-0.01, abs=1e-15)
+
+
 def test_toy_switches_and_no_depreciation_line(tmp_path):
     # Mid-year discounting on, stock pay off, and no depreciation tagged: the
+    # reinvestment rate then comes from reported free cash flow (rule 2), which
+    # already adds stock pay back, so there is no line either way round. The
     # workbook follows the switches and says 'not available' where the card does.
     row = {k: v for k, v in TOY.items() if k != "depreciation"}
-    inputs = toy_inputs()
+    inputs = toy_inputs(sbc_in_margin=False)
     over = {val.MID_YEAR: True, val.COUNT_SBC: False}
     calc = recalc(xw.dcf_workbook(inputs, over, [row]), tmp_path)
     evaluated_without_error(calc)
@@ -224,6 +246,11 @@ def test_toy_switches_and_no_depreciation_line(tmp_path):
     dcf_matches(calc, inputs.base, a, [row])
     assert calc.get("P_stock_pay") == [0.0] * 5
     assert calc.get("P_capex") == [xw.NA] * 5
+    # Rule 2 with the switch on: 1% x 1,100 = 11 bought back, free cash flow 111.
+    calc = recalc(xw.dcf_workbook(inputs, {}, [row]), tmp_path, "on.xlsx")
+    assert dcf_matches(calc, inputs.base, inputs.assumptions({}), [row])
+    assert (calc.get("P_stock_pay")[0], calc.get("P_buyback")[0], calc.get("P_dcf_fcf")[0]) == \
+        pytest.approx((11, 11, 111), abs=1e-9)
 
 
 def test_toy_grid_shows_where_the_rate_does_not_exceed_growth(tmp_path):
@@ -282,7 +309,23 @@ def test_coca_cola_workbook_equals_the_app_to_the_cent(wh, tmp_path):
     no_typed_results(calc)
     a = inputs.assumptions(over)
     rows = pj.company_rows(wh, "KO")
-    assert dcf_matches(calc, inputs.base, a, rows) == LINES
+    assert dcf_matches(calc, inputs.base, a, rows) == LINES == 34   # 170 projected numbers
+    assert len(calc.formula_cells) == 262 and len(calc.wb.defined_names) == 95   # README
+    assert round(calc.get("ValuePerShare"), 2) == 58.35
+
+
+def test_coca_cola_workbook_with_stock_pay_added_back_equals_the_app(wh, tmp_path):
+    # The switch off: the stock pay slider's share of revenue added back, the
+    # card's value at those slider positions and the workbook's to the cent
+    # ($60.43 with every slider at its step, $60.42 at the unrounded defaults).
+    inputs, values = ko_sliders(wh)
+    over = overrides_from_sliders(values, False, False)
+    calc = recalc(xw.company_dcf_xlsx(wh, "KO", over), tmp_path)
+    evaluated_without_error(calc)
+    a = inputs.assumptions(over)
+    assert dcf_matches(calc, inputs.base, a, pj.company_rows(wh, "KO")) == LINES
+    assert round(calc.get("ValuePerShare"), 2) == 60.43
+    assert calc.get("P_sbc_addback")[0] == pytest.approx(-calc.get("P_stock_pay")[0])
 
 
 def test_coca_cola_changed_input_cell_equals_the_app_at_that_slider(wh, tmp_path):
@@ -300,6 +343,8 @@ def test_coca_cola_changed_input_cell_equals_the_app_at_that_slider(wh, tmp_path
         a = inputs.assumptions(over)
         want = val.dcf(inputs.base, a).per_share
         assert calc.get("ValuePerShare") == pytest.approx(want, abs=CENT)
+        if name == "Growth":
+            assert round(want, 2) == 65.63   # HOW_IT_WORKS
         assert calc.get("ValuePerShare") != pytest.approx(
             val.dcf(inputs.base, inputs.assumptions(overrides_from_sliders(values))).per_share, abs=CENT)
         dcf_matches(calc, inputs.base, a, pj.company_rows(wh, "KO"))

@@ -459,15 +459,21 @@ step adds trading, broker connections or investment advice.
   printed); `scripts/print_summaries.py`, in the CI accessibility job, prints
   all 100 to PDF in headless Chrome and finds one page each on A4 and on
   Letter.
-- Open (found by issue 104): the DCF counts stock pay twice for the 37 of
-  48 companies whose reinvestment rate comes from capex and depreciation.
-  Its operating margin is GAAP operating income / revenue, already after the
-  stock pay expense, and the switch subtracts stock pay again. The fix is
-  to count it once for every company: with the switch on, no separate line
-  where the margin already holds the expense; with it off, add the expense
-  back as reported free cash flow does. Every default value, the backtest,
-  the scenarios and the README figures of issue 103 would change, so it is
-  its own issue; until then the Projection card names the double count.
+- After 1.0.0 (issue 113, found by issue 104): stock pay counted once. The
+  operating margin is GAAP operating income / revenue, already after the
+  stock pay expense, so where the reinvestment rate comes from capex and
+  depreciation (39 of the 50 companies with a full default DCF) the switch
+  on now takes no separate line and the switch off adds the expense back as
+  non-cash, as the cash flow statement does; where depreciation is untagged
+  (11) the reinvestment rate comes from reported free cash flow and the
+  line stays as before. The DCF, grid, 3D view, scenarios, tornado,
+  backtest, projected statements, workbook (`SBCInMargin`, `SBCShare`) and
+  printable summary share the rule. 37 default values changed, 26 by more
+  than 5%, median +9.8% (Coca-Cola $56.28 to $58.35, recomputed by hand in
+  docs/WORKED_EXAMPLE.md); Philip Morris and Southern have a default DCF
+  again (50 of 100); the backtest has 318 cases from 53 companies with a
+  median gap of 51.9% (302 cases, 53.5% before). A toy company gives the
+  closed-form value with the switch on and off under both rules.
 
 ## Planned, in order
 

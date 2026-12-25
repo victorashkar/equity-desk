@@ -378,7 +378,7 @@ FCF_ROWS = (
     ("nopat", "NOPAT (operating income after tax)", USD_M),
     ("net_capex", "Capex beyond depreciation (NOPAT x reinvestment rate)", USD_M),
     ("change_wc", "Increase in working capital", USD_M),
-    ("stock_pay", "Stock-based compensation", USD_M),
+    ("stock_pay", "Stock pay line (negative: added back)", USD_M),
     ("dcf_fcf", "Free cash flow (the DCF's)", USD_M),
 )
 STATEMENT_ROWS = (
@@ -389,6 +389,7 @@ STATEMENT_ROWS = (
     ("net_income", "Net income", USD_M),
     ("Cash flow statement", None, None),
     ("depreciation", "Depreciation and amortisation", USD_M),
+    ("sbc_addback", "Stock pay added back (non-cash)", USD_M),
     ("operating_cash_flow", "Operating cash flow", USD_M),
     ("capex", "Capex", USD_M),
     ("investing_cash_flow", "Investing cash flow", USD_M),
@@ -450,9 +451,17 @@ def _dcf_inputs(wb: Workbook, inputs: val.Inputs, a: val.Assumptions, rows: list
     inp.add("MidYear", "Mid-year discounting (1 = on)", _yes(a.mid_year), FLAG, "switch",
             "the DCF card's switch", "",
             "1: cash arrives through each year, so year t is discounted by (1 + WACC)^(t - 0.5).")
-    inp.add("CountSBC", "Count stock-based compensation (1 = on)", _yes(a.count_sbc), FLAG,
-            "switch", "the DCF card's switch", "",
-            "1: stock pay at the slider's share of revenue is subtracted from free cash flow.")
+    inp.add("CountSBC", "Count stock-based compensation as a cost, once (1 = on)", _yes(a.count_sbc),
+            FLAG, "switch", "the DCF card's switch", "",
+            "1: stock pay is a cost counted once; 0: it is added back as non-cash, as the cash "
+            "flow statement does.")
+    in_margin_how = ("reinvestment rate from capex and depreciation: the margin is GAAP operating "
+                     "income / revenue, after the stock pay expense" if a.sbc_in_margin else
+                     "reinvestment rate from reported free cash flow, which adds stock pay back")
+    inp.add("SBCInMargin", "Operating margin already holds stock pay (1 = yes)", _yes(a.sbc_in_margin),
+            FLAG, "rule", in_margin_how, "",
+            "1: with CountSBC = 1 there is no separate stock pay line, with 0 the slider's share "
+            "is added back. 0: with CountSBC = 1 the share is subtracted, with 0 there is no line.")
 
     b = inputs.base
     inp.section(f"Starting figures and bridge (FY{fy} 10-K, dollars)")
@@ -576,7 +585,7 @@ def _projection_sheet(wb: Workbook, inputs: val.Inputs, proj: pj.Projection) -> 
           lambda c, p: f"={R('nopat', c)}*ReinvestmentRate")
     write("change_wc", "Increase in working capital (w x revenue growth)", USD_M, None,
           lambda c, p: f"=WCRate*({R('revenue', c)}-{R('revenue', p)})")
-    write("stock_pay", "Stock-based compensation (s x revenue)", USD_M, None,
+    write("stock_pay", "Stock pay line (s* x revenue; negative: added back)", USD_M, None,
           lambda c, p: f"=SBCShare*{R('revenue', c)}")
     write("dcf_fcf", "Free cash flow (the DCF's)", USD_M, None,
           lambda c, p: f"={R('nopat', c)}-{R('net_capex', c)}-{R('change_wc', c)}-{R('stock_pay', c)}",
@@ -597,11 +606,14 @@ def _projection_sheet(wb: Workbook, inputs: val.Inputs, proj: pj.Projection) -> 
     write("income_tax", "Income tax", USD_M, None, lambda c, p: f"=TaxRate*{R('pretax_income', c)}")
     write("net_income", "Net income", USD_M, None,
           lambda c, p: f"={R('pretax_income', c)}-{R('income_tax', c)}", total=True)
+    write("sbc_addback", "Stock pay added back (non-cash; when the line is negative)", USD_M, None,
+          lambda c, p: f"=MAX(-{R('stock_pay', c)},0)")
     if split:
         write("depreciation", "Depreciation and amortisation", USD_M, None,
               lambda c, p: f"=DepreciationRate*{R('revenue', c)}")
         write("operating_cash_flow", "Operating cash flow", USD_M, None,
-              lambda c, p: f"={R('net_income', c)}+{R('depreciation', c)}-{R('change_wc', c)}")
+              lambda c, p: f"={R('net_income', c)}+{R('depreciation', c)}+{R('sbc_addback', c)}"
+                           f"-{R('change_wc', c)}")
         write("capex", "Capex (depreciation + capex beyond it)", USD_M, None,
               lambda c, p: f"={R('depreciation', c)}+{R('net_capex', c)}")
         write("investing_cash_flow", "Investing cash flow", USD_M, None,
@@ -613,13 +625,13 @@ def _projection_sheet(wb: Workbook, inputs: val.Inputs, proj: pj.Projection) -> 
     write("new_debt", "New debt", USD_M, None, lambda c, p: f"={R('debt', c)}-{R('debt', p)}")
     write("dividends", "Dividends (payout x net income, none in a loss year)", USD_M, None,
           lambda c, p: f"=IF({R('net_income', c)}>0,PayoutRatio*{R('net_income', c)},0)")
-    write("buyback", "Shares bought back (stock pay)", USD_M, None,
-          lambda c, p: f"={R('stock_pay', c)}")
+    write("buyback", "Shares bought back (stock pay; when the line is positive)", USD_M, None,
+          lambda c, p: f"=MAX({R('stock_pay', c)},0)")
     write("financing_cash_flow", "Financing cash flow", USD_M, None,
           lambda c, p: f"={R('new_debt', c)}-{R('dividends', c)}-{R('buyback', c)}")
     write("change_in_cash", "Change in cash", USD_M, None,
-          lambda c, p: f"={R('net_income', c)}-{R('net_capex', c)}-{R('change_wc', c)}"
-                       f"+{R('financing_cash_flow', c)}", total=True)
+          lambda c, p: f"={R('net_income', c)}+{R('sbc_addback', c)}-{R('net_capex', c)}"
+                       f"-{R('change_wc', c)}+{R('financing_cash_flow', c)}", total=True)
     write("cash", "Cash", USD_M, "=Cash0", lambda c, p: f"={R('cash', p)}+{R('change_in_cash', c)}")
     write("working_capital", "Working capital (non-cash)", USD_M,
           "=(CurrentAssets0-Cash0)-(CurrentLiabilities0-ShortTermDebt0)",
@@ -635,14 +647,15 @@ def _projection_sheet(wb: Workbook, inputs: val.Inputs, proj: pj.Projection) -> 
     write("debt", "Debt (debt to revenue x revenue)", USD_M, "=LongTermDebt0+ShortTermDebt0",
           lambda c, p: f"=DebtToRevenue*{R('revenue', c)}")
     write("equity", "Shareholders' equity", USD_M, "=Equity0",
-          lambda c, p: f"={R('equity', p)}+{R('net_income', c)}-{R('dividends', c)}-{R('buyback', c)}")
+          lambda c, p: f"={R('equity', p)}+{R('net_income', c)}+{R('sbc_addback', c)}"
+                       f"-{R('dividends', c)}-{R('buyback', c)}")
     write("total_debt_and_equity", "Debt + equity", USD_M, f"={R('debt', Y0)}+{R('equity', Y0)}",
           lambda c, p: f"={R('debt', c)}+{R('equity', c)}", total=True)
     write("balance_gap", "Assets - (debt + equity): 0 when the statements link", USD_M1,
           f"={R('total_assets', Y0)}-{R('total_debt_and_equity', Y0)}",
           lambda c, p: f"={R('total_assets', c)}-{R('total_debt_and_equity', c)}")
     write("unlevered_fcf", "Unlevered free cash flow (NOPAT - capex beyond depreciation - "
-                           "working capital - stock pay)", USD_M, None,
+                           "working capital - stock pay line)", USD_M, None,
           lambda c, p: f"={R('nopat', c)}-{R('net_capex', c)}-{R('change_wc', c)}-{R('stock_pay', c)}")
     write("roe", "Return on opening equity", PCT, None,
           lambda c, p: f'=IF({R("equity", p)}>0,{R("net_income", c)}/{R("equity", p)},"{NA}")')
@@ -676,8 +689,8 @@ def _dcf_sheet(wb: Workbook, inputs: val.Inputs, prows: dict[str, int]) -> None:
          PCT4, "AfterTaxCostOfDebt")
     line(6, "WACC = equity weight x cost of equity + debt weight x after-tax cost of debt",
          "=(1-DebtWeight)*CostOfEquity+DebtWeight*AfterTaxCostOfDebt", PCT4, "WACC", bold=True)
-    line(7, "Stock pay subtracted, share of revenue (0 with the switch off)",
-         "=IF(CountSBC=1,SBCRate,0)", PCT4, "SBCShare")
+    line(7, "Stock pay line s*, share of revenue: counted once (on) or added back (off)",
+         "=IF(SBCInMargin=1,IF(CountSBC=1,0,-SBCRate),IF(CountSBC=1,SBCRate,0))", PCT4, "SBCShare")
     line(8, "Discounting shift in years (0.5 with mid-year discounting)", "=0.5*MidYear", "0.0",
          "Shift")
 
@@ -700,7 +713,7 @@ def _dcf_sheet(wb: Workbook, inputs: val.Inputs, prows: dict[str, int]) -> None:
 
     s.put("A16", "Terminal value", bold=True)
     line(17, "Present value of years 1-5", f"=SUM({first}14:{last}14)", USD_M, "PVYears")
-    line(18, "Year-5 cash before working capital = NOPAT x (1 - reinvestment) - stock pay",
+    line(18, "Year-5 cash before working capital = NOPAT x (1 - reinvestment) - stock pay line",
          f"={nopat5}*(1-ReinvestmentRate)-SBCShare*{rev5}", USD_M, "TerminalCash")
     line(19, "Year-5 working capital = w x revenue", f"=WCRate*{rev5}", USD_M, "TerminalWC")
     line(20, "Terminal value = (cash x (1 + g) - working capital x g) / (WACC - g)",

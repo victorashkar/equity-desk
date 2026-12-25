@@ -265,11 +265,15 @@ def test_compare_callback_fills_every_part(wh):
     out = compare_panel(wh, ["KO", "PM"], {"KO": "COCA COLA CO"})
     assert out[0] == "Comparing KO, PM."
     dcf = str(out[6])
-    # KO's default DCF is $56.28 against the $92.78 close (docs/WORKED_EXAMPLE.md):
-    # 56.28 / 92.78 - 1 = -39.3%. PM tags no stock-based compensation, so its
-    # default DCF waits for that assumption.
-    assert "$56.28" in dcf and "$92.78 on 2026-12-21" in dcf and "39.3% below the close" in dcf
-    assert "no default for stock-based compensation to revenue" in dcf
+    # KO's default DCF is $58.35 against the $92.78 close (docs/WORKED_EXAMPLE.md):
+    # 58.35 / 92.78 - 1 = -37.1%. PM tags no stock-based compensation, but its
+    # operating margin already holds the expense, so with the switch on its
+    # default DCF runs without it (issue 113).
+    assert "$58.35" in dcf and "$92.78 on 2026-12-21" in dcf and "37.1% below the close" in dcf
+    assert "$232.69" in dcf and "no default for" not in dcf
+    # J&J tags no operating income in its latest 10-K, so its DCF waits.
+    jnj = str(compare_panel(wh, ["KO", "JNJ"], {})[6])
+    assert "no default for operating margin, reinvestment rate" in jnj
     short = compare_panel(wh, ["KO"], {})
     assert short[0] == "Pick at least 2 companies to compare (KO is picked)."
 

@@ -121,7 +121,8 @@ def test_no_close_gives_no_gap():
 #   debt weight 0% (floor) / 5%: WACC 95% x 9% + 5% x 6% x 75% = 8.775%: 150 / 8.775% / 100 = 17.09
 #   cost of debt 5% / 7% and working capital -2% / 2%: no debt and no growth, so no effect
 #   terminal growth 0% (floor) / 0.5%; revenue growth -2% / 2%: the closed form above
-#   stock-based compensation 0% (floor) / 1% of revenue 1000: FCF 150 or 140, 140 / 9% / 100 = 15.56
+#   stock-based compensation 0% (floor) / 1%: no effect, as the 20% margin is already after
+#   the stock pay expense and the switch is on, so it is counted once there (issue 113)
 EXPECTED = {
     "revenue_growth": (-0.02, 0.02, closed_form(g=-0.02), closed_form(g=0.02)),
     "operating_margin": (0.18, 0.22, 15.0, 165 / 0.09 / 100),
@@ -133,7 +134,7 @@ EXPECTED = {
     "cost_of_debt": (0.05, 0.07, 150 / 0.09 / 100, 150 / 0.09 / 100),
     "debt_weight": (0.0, 0.05, 150 / 0.09 / 100, 150 / 0.08775 / 100),
     "terminal_growth": (0.0, 0.005, 150 / 0.09 / 100, closed_form(gt=0.005)),
-    "sbc_rate": (0.0, 0.01, 150 / 0.09 / 100, 140 / 0.09 / 100),
+    "sbc_rate": (0.0, 0.01, 150 / 0.09 / 100, 150 / 0.09 / 100),
 }
 
 
@@ -146,7 +147,13 @@ def test_every_tornado_bar_equals_the_closed_form():
         assert (b.low_input, b.high_input) == pytest.approx((lo_in, hi_in), abs=1e-15), b.key
         assert b.low_value == pytest.approx(lo_v, rel=1e-12), b.key
         assert b.high_value == pytest.approx(hi_v, rel=1e-12), b.key
-        assert b.reason == ""
+        assert (b.reason == "") == (b.key != "sbc_rate"), b.key
+    # With the margin before stock pay (reinvestment from reported free cash
+    # flow) the line is subtracted: 1% of revenue 1000 gives FCF 140,
+    # 140 / 9% / 100 = 15.56.
+    t2 = val.tornado(TOY_BASE, replace(toy(), sbc_in_margin=False))
+    bar = next(b for b in t2.bars if b.key == "sbc_rate")
+    assert bar.high_value == pytest.approx(140 / 0.09 / 100, rel=1e-12) and bar.reason == ""
 
 
 def test_tornado_bars_sorted_by_swing_and_centred_on_the_base_dcf():
@@ -159,7 +166,7 @@ def test_tornado_bars_sorted_by_swing_and_centred_on_the_base_dcf():
     assert t.bars[2].key == "operating_margin"
     assert t.bars[2].swing == pytest.approx(10 / 3, rel=1e-12)
     # Inputs without effect come last, with no swing.
-    assert {b.key for b in t.bars[-2:]} == {"working_capital_rate", "cost_of_debt"}
+    assert {b.key for b in t.bars[-3:]} == {"working_capital_rate", "cost_of_debt", "sbc_rate"}
     assert t.bars[-1].swing == pytest.approx(0.0, abs=1e-12)
     # The base every bar starts from is the base DCF.
     assert t.base_value == val.dcf(TOY_BASE, a).per_share
@@ -215,12 +222,12 @@ def test_scenarios_and_tornado_are_in_the_dcf_card_and_follow_the_sliders(wh):
     s = val.scenarios(inputs.history, inputs.base, inputs.assumptions(), inputs.price)
     for r in s.rows:
         assert f"${r.per_share:,.2f}" in text and f"{r.gap * 100:.1f}%" in text
-    # Largest swing at the top: beta, from $42.79 to $79.50 around the $56.28 base.
+    # Largest swing at the top: beta, from $44.43 to $82.33 around the $58.35 base.
     t = val.tornado(inputs.base, inputs.assumptions())
     assert fig.layout.yaxis.categoryarray[0].startswith("Beta (0.04 to 0.44)")
     assert [d.name for d in fig.data] == ["Input at the low end", "Input at the high end"]
-    assert note.startswith("Beta moves the value most: from $42.79 to $79.50")
-    assert "against a base of $56.28" in note and round(t.base_value, 2) == 56.28
+    assert note.startswith("Beta moves the value most: from $44.43 to $82.33")
+    assert "against a base of $58.35" in note and round(t.base_value, 2) == 58.35
     # The bars start at the base DCF and end at each value.
     low = fig.data[0]
     assert set(low.base) == {t.base_value}

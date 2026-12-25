@@ -43,7 +43,7 @@ where net claims are the DCF's bridge, debt + preferred stock +
 noncontrolling interests - cash - short-term investments (bridge.py), and
 (1 + r)^5 becomes (1 + r)^4.5 with mid-year discounting
 
-With C = NOPAT_5 x (1 - reinvestment rate) - stock-based compensation share
+With C = NOPAT_5 x (1 - reinvestment rate) - the stock pay line's share s*
 x revenue_5 and W = working capital share x revenue_5, year 6 cash flow is C x (1 + g) - W x g, and TV* = that / (r - g)
 solves to
 
@@ -57,14 +57,16 @@ terminal growth gives the price and g* is None. The case is
 sensitivity grid (base terminal growth -1 to +1 point), i.e. when moving
 terminal growth inside the grid alone could reach the later price.
 
-Stock-based compensation is subtracted from free cash flow at its default
-share of revenue (the last three fiscal years known on the filing date), as
-in the app. A case whose filings by then tag no stock-based compensation is
-skipped with that reason, as for any other missing default. Each case also
-keeps the value with stock pay added back (the switch off) on the same
-inputs, so the report compares the median gap with and without it. The
-value before the WACC (beta 1, no debt weight, no working capital) keeps
-stock pay counted, so it isolates the WACC.
+Stock-based compensation is a cost counted once, as in the app: inside the
+operating margin where the reinvestment rate comes from capex and
+depreciation, otherwise subtracted at its default share of revenue (the last
+three fiscal years known on the filing date); a case of the second kind
+whose filings by then tag no stock-based compensation is skipped with that
+reason. Each case also keeps the value with stock pay added back (the switch
+off) on the same inputs where stock pay is tagged, so the report compares
+the median gap with and without it. The value before the WACC (beta 1, no
+debt weight, no working capital) keeps stock pay counted, so it isolates the
+WACC.
 
 Run:  python -m equity_desk.backtest
 """
@@ -192,8 +194,10 @@ class Case:
     weights: str               # "market" (close on the filing date) or "book" (no close stored)
     previous_per_share: float  # before the WACC: beta 1, no debt weight, no working capital (stock pay counted)
     previous_gap: float
-    no_sbc_per_share: float    # the same DCF with stock-based compensation added back (switch off)
-    no_sbc_gap: float
+    # The same DCF with stock-based compensation added back (switch off);
+    # None when the filings by then tag no stock pay to add back.
+    no_sbc_per_share: float | None
+    no_sbc_gap: float | None
     later_date: str
     later_price: float
     gap: float
@@ -204,6 +208,7 @@ class Case:
     price_in_grid_values: bool   # later price between the lowest and highest of the 25 grid cells
     terminal_share: float
     assumptions: dict
+    sbc_in_margin: bool          # stock pay inside the margin (rule 1), else a separate line
     restated: list[str]          # "FY2021 revenue": first-reported input that differs today
 
 
@@ -248,7 +253,11 @@ def run_company(company_facts: dict, ticker: str, closes: list[tuple[str, float]
                             price=then[0] if then else None, price_date=then[1] if then else None,
                             shares=sh[0] * factor if sh else None, beta=beta)
         defaults = val.defaults_from_filings(rows, market) if rows else {}
-        why += [f"{k}: {d.how}" for k, d in defaults.items() if d.value is None]
+        in_margin = val.sbc_in_margin(rows)
+        # With the switch on the stock pay share is needed only where the
+        # reinvestment rate comes from reported free cash flow (rule 2).
+        why += [f"{k}: {d.how}" for k, d in defaults.items() if d.value is None
+                and not (k == "sbc_rate" and in_margin)]
         last = rows[-1] if rows else {}
         needed = ("revenue", "long_term_debt", "short_term_debt", "cash")
         why += [f"{k} not available for FY{fy}" for k in needed if last.get(k) is None]
@@ -260,7 +269,10 @@ def run_company(company_facts: dict, ticker: str, closes: list[tuple[str, float]
             skipped.append({"ticker": ticker, "fiscal_year": fy, "filed": filed, "reasons": why})
             continue
         base, _ = val.make_base(last, sh[0] * factor)
-        a = val.Assumptions(risk_free=rf[0], **{s.key: defaults[s.key].value for s in val.SPECS})
+        sbc_known = defaults["sbc_rate"].value is not None
+        a = val.Assumptions(risk_free=rf[0], sbc_in_margin=in_margin,
+                            **{s.key: defaults[s.key].value for s in val.SPECS if s.key != "sbc_rate"},
+                            sbc_rate=defaults["sbc_rate"].value if sbc_known else 0.0)
         if a.discount_rate <= a.terminal_growth:
             # A perpetuity growing as fast as its discount rate has no finite value.
             skipped.append({"ticker": ticker, "fiscal_year": fy, "filed": filed, "reasons": [
@@ -271,7 +283,10 @@ def run_company(company_facts: dict, ticker: str, closes: list[tuple[str, float]
         # The method before the WACC, on the same inputs, for comparison. Stock
         # pay stays counted, so the comparison isolates the WACC.
         prev = val.dcf(base, replace(a, beta=1.0, debt_weight=0.0, working_capital_rate=0.0))
-        no_sbc = val.dcf(base, replace(a, count_sbc=False))
+        # With the switch off an untagged share would add back nothing, so
+        # those cases have no value with stock pay added back.
+        off = replace(a, count_sbc=False)
+        no_sbc = val.dcf(base, off) if sbc_known or not off.uses_sbc_rate else None
         grid = val.sensitivity(base, a)
         cells = [v for row in grid.values for v in row if v is not None]
         g_star = implied_terminal_growth(res, base, later[0])
@@ -284,14 +299,16 @@ def run_company(company_facts: dict, ticker: str, closes: list[tuple[str, float]
             debt_weight_how=defaults["debt_weight"].how, shares=base.shares, split_factor=factor,
             dcf_per_share=res.per_share, weights="market" if then else "book",
             previous_per_share=prev.per_share, previous_gap=prev.per_share / later[0] - 1,
-            no_sbc_per_share=no_sbc.per_share, no_sbc_gap=no_sbc.per_share / later[0] - 1,
+            no_sbc_per_share=no_sbc.per_share if no_sbc else None,
+            no_sbc_gap=no_sbc.per_share / later[0] - 1 if no_sbc else None,
             later_date=later[1], later_price=later[0],
             gap=res.per_share / later[0] - 1, implied_terminal_growth=g_star,
             grid_growth_low=lo, grid_growth_high=hi,
             inside_grid=g_star is not None and lo - 1e-12 <= g_star <= hi + 1e-12,
             price_in_grid_values=min(cells) <= later[0] <= max(cells),
             terminal_share=res.terminal_share,
-            assumptions={s.key: defaults[s.key].value for s in val.SPECS}, restated=restated))
+            assumptions={s.key: defaults[s.key].value for s in val.SPECS}, restated=restated,
+            sbc_in_margin=in_margin))
     return cases, skipped
 
 
@@ -358,6 +375,8 @@ def summarise(cases: list[Case], skipped: list[dict]) -> dict:
     n = len(cases)
     abs_gaps = [abs(c.gap) for c in cases]
     implied = [c.implied_terminal_growth for c in cases if c.implied_terminal_growth is not None]
+    off = [c for c in cases if c.no_sbc_gap is not None]
+    rates = [c.assumptions["sbc_rate"] for c in cases if c.assumptions["sbc_rate"] is not None]
     return {
         "horizon_years": HORIZON_YEARS,
         "cases": n,
@@ -367,10 +386,12 @@ def summarise(cases: list[Case], skipped: list[dict]) -> dict:
         "median_gap": statistics.median(c.gap for c in cases) if n else None,
         "median_abs_gap_previous": statistics.median(abs(c.previous_gap) for c in cases) if n else None,
         "previous_below_later_price": sum(c.previous_gap < 0 for c in cases),
-        "median_abs_gap_no_sbc": statistics.median(abs(c.no_sbc_gap) for c in cases) if n else None,
-        "median_gap_no_sbc": statistics.median(c.no_sbc_gap for c in cases) if n else None,
-        "no_sbc_below_later_price": sum(c.no_sbc_gap < 0 for c in cases),
-        "median_sbc_rate": statistics.median(c.assumptions["sbc_rate"] for c in cases) if n else None,
+        "cases_no_sbc": len(off),
+        "median_abs_gap_no_sbc": statistics.median(abs(c.no_sbc_gap) for c in off) if off else None,
+        "median_gap_no_sbc": statistics.median(c.no_sbc_gap for c in off) if off else None,
+        "no_sbc_below_later_price": sum(c.no_sbc_gap < 0 for c in off),
+        "median_sbc_rate": statistics.median(rates) if rates else None,
+        "cases_sbc_in_margin": sum(c.sbc_in_margin for c in cases),
         "dcf_below_later_price": sum(c.gap < 0 for c in cases),
         "inside_grid": sum(c.inside_grid for c in cases),
         "share_inside_grid": sum(c.inside_grid for c in cases) / n if n else None,
@@ -412,9 +433,13 @@ def report(b: dict) -> str:
         lines += [
             f"  median absolute gap {b['median_abs_gap']:.1%} (median gap {b['median_gap']:+.1%}); "
             f"DCF below the later price in {b['dcf_below_later_price']} of {b['cases']}",
-            f"  stock-based compensation added back (switch off) on the same cases: median absolute "
+            f"  stock-based compensation counted once: inside the operating margin for "
+            f"{b['cases_sbc_in_margin']} of {b['cases']} cases (reinvestment from capex and "
+            f"depreciation), a separate line for the rest",
+            f"  stock-based compensation added back (switch off) on the {b['cases_no_sbc']} cases "
+            f"that tag it: median absolute "
             f"gap {b['median_abs_gap_no_sbc']:.1%} (median gap {b['median_gap_no_sbc']:+.1%}), below "
-            f"the later price in {b['no_sbc_below_later_price']} of {b['cases']}; median stock pay "
+            f"the later price in {b['no_sbc_below_later_price']} of {b['cases_no_sbc']}; median stock pay "
             f"{b['median_sbc_rate']:.2%} of revenue",
             f"  before the WACC (beta 1, no debt weight, no working capital, stock pay counted) on "
             f"the same cases: median "
