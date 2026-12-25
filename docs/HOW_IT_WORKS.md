@@ -1745,6 +1745,49 @@ off. `python scripts/capture_views.py` opens every tab at 375, 768 and 1280
 px wide and measures the page: in the run that made the README pictures no
 tab was wider than its screen.
 
+### Using the app without a mouse or without sight
+
+A chart is a picture: someone using a screen reader (software that reads the
+page aloud) hears nothing useful from it, and an analyst often wants the
+numbers behind it anyway. So under every chart there is a **Show data**
+switch. Opened, it shows a table of exactly what the chart draws: for the
+price chart one row per trading day with the open, high, low and close and
+each indicator; for the trend charts one row per year with the XBRL tag and
+accession number of each figure; for the football field, the tornado and the
+bridge one row per bar with where it starts and how long it is; for the 3D
+view the full grid of values. The column headers give the units (US$ per
+share, US$ millions, percent) and a line under the table says where the
+numbers come from. The table is not typed separately: it is read off the same
+chart data the browser draws, and a test reads every table back and checks
+each value against the chart, value for value (2,510 trading days x 12 values
+for Apple's price chart, for example). A missing figure reads "not available"
+in the table, as it does everywhere else.
+
+The rest of the page works from the keyboard. The first press of Tab shows a
+**Skip to main content** link that jumps past the top bar; Tab then moves
+through the page in the order it is laid out, and the left and right arrow
+keys move between the tabs. Whatever has focus is drawn with a 2 px ring in
+its own colour (amber in the dark theme, burnt orange in the light one), at
+least 3:1 against the background as the accessibility guidelines ask for
+non-text marks; the weakest pair is 5.05:1 (the light ring on a card). Every
+slider, filter box and drop-down has a name a screen reader reads out
+("Revenue growth per year, percent"), and when an arrow key moves a DCF
+slider, the line above the result ("DCF value $58.35 per share at a WACC of
+5.88%, -37.1% from the close ...") is read out again with the new value.
+
+How this is checked: `python scripts/a11y_check.py` opens the app in the same
+headless Chrome the screenshots use and runs **axe-core**, a widely used
+open-source accessibility checker, on all eight tabs in both themes, with
+every data table open; it fails on any problem axe rates "serious" or
+"critical". It also lists the Tab stops at 375, 768 and 1280 px and checks
+they follow the layout, and it presses Tab and the arrow keys the way a
+keyboard user would through the ten DCF sliders. That walk found a real
+fault: tabbing through a small number box beside each slider quietly rounded
+its value (Coca-Cola's revenue growth went from 3.689% to 3.5%, which
+changed the DCF), so the box was removed. What this does not prove: no person
+has used the app with a real screen reader, and an automatic checker catches
+only part of what makes a page hard to use.
+
 ## 11. The filing library: reading and searching the filings themselves
 
 Numbers say what happened; the text of a 10-K says why, and what management

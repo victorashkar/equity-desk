@@ -159,3 +159,20 @@ def test_the_committed_browser_run_passed():
     assert f"axe-core {r['axe_version']}" in readme and "MPL-2.0" in readme
     digest = hashlib.sha256((vendor / "axe.min.js").read_bytes()).hexdigest()
     assert digest in readme
+
+
+def test_readme_quotes_the_committed_run():
+    r = json.loads((ROOT / "results" / "a11y.json").read_text())
+    readme = " ".join((ROOT / "README.md").read_text(encoding="utf-8").split())
+    section = readme[readme.index("### Accessibility"):readme.index("### Peers")]
+    browser = r["run"]["browser"].replace("Chrome/", "Chrome ")
+    assert f"commit `{r['run']['commit'][:7]}` with no uncommitted changes" in section
+    assert f"in {browser} with axe-core {r['axe_version']}" in section
+    runs, moderate = len(r["axe"]), sum(v["violations"] for v in r["axe"].values())
+    assert f"0 serious or critical violations in {runs} of {runs} runs; {moderate} moderate" in section
+    stops = sum(v["stops"] for v in r["tab_order"].values())
+    assert f"({len(r['tab_order'])} pages, {stops:,} Tab stops)" in section
+    walk_ = r["keyboard_walk"]
+    assert f"all {len(walk_['sliders'])} reached" in section
+    assert f"in {walk_['tab_presses']} Tab presses" in section
+

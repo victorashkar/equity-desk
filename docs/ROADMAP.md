@@ -358,6 +358,22 @@ step adds trading, broker connections or investment advice.
   read from its FY2021 to FY2024 10-Ks' inline XBRL, each year from the
   newest 10-K that prints it (8,310, 17,382, -3,894 and 5,145 $m, each the
   printed total less policyholder benefits).
+- After 1.0.0 (issue #94): every tab usable by keyboard and screen reader,
+  with a data table behind every chart. `views/chart_data.py` turns each
+  Plotly figure (price and indicators, trends, waterfall, football field,
+  tornado, 3D surface, the six Compare charts) into HTML tables with units in
+  the headers and the source under them, built only while its 'Show data'
+  toggle is open; tests/test_chart_data.py reads every table back and checks
+  it against the figure's traces value for value. A skip link, a focus ring
+  from the new `--ed-focus` token (5.05:1 or more, checked in
+  tests/test_design_tokens.py), a label on every slider, filter and dropdown,
+  tab panels with arrow keys, and a live region for the recomputed DCF and
+  residual income value. `scripts/a11y_check.py` runs vendored axe-core
+  4.14.1 (MPL-2.0) over the 8 tabs in both themes (0 serious or critical
+  violations), a tab-order check at 375, 768 and 1280 px and a keyboard walk
+  through the 10 DCF sliders, in a CI job that fails on any fault; the walk
+  found that Dash's number box beside each slider rounded the value when
+  tabbed past, and the box was removed.
 
 ## Planned, in order
 
