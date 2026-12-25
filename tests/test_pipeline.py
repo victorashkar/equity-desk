@@ -20,11 +20,12 @@ def no_network(monkeypatch):
 def test_validate_passes_on_the_committed_extract():
     out = pipeline.validate()
     # 1 ticker map + 100 companies x (facts, submissions) + 13 10-Q XBRL
-    # instances (the fallback for seven companies) + 1 file of 10-K extension
-    # tags (Citigroup's other-assets provision) + 10 Treasury years (2017-2026)
-    # + 104 price files (100 companies, SPY, QQQ, two crypto pairs) + 25 split
-    # files (one per stock with a split event in its ten years) = 354.
-    assert out["manifest_files"] == 1 + 200 + 13 + 1 + 10 + 104 + 25
+    # instances (the fallback for seven companies) + 5 files of 10-K extension
+    # tags (Citigroup's other-assets provision, from its FY2021 to FY2025
+    # 10-Ks) + 10 Treasury years (2017-2026) + 104 price files (100 companies,
+    # SPY, QQQ, two crypto pairs) + 25 split files (one per stock with a split
+    # event in its ten years) = 358.
+    assert out["manifest_files"] == 1 + 200 + 13 + 5 + 10 + 104 + 25
     assert out["companies"] == 100
     assert out["treasury_files"] == 10
     assert out["price_symbols"] == 104
@@ -119,13 +120,13 @@ def test_validate_stops_on_an_unreadable_manifest(extract_copy):
 
 
 def test_merge_manifest_replaces_only_its_own_part(extract_copy):
-    """A market run must keep the 215 SEC entries (201, the 13 10-Q XBRL
-    instance files and Citigroup's 10-K extension file) and drop the old price
+    """A market run must keep the 219 SEC entries (201, the 13 10-Q XBRL
+    instance files and Citigroup's five 10-K extension files) and drop the old price
     and Treasury entries it replaces."""
     new = [{"file": "prices/SPY.csv", "url": "u", "retrieved_at": "2026-12-23T23:00:00Z", "licence": "l"}]
     m = merge_manifest(extract_copy, ("prices/", "treasury/"), new)
     names = [f["file"] for f in m["files"]]
-    assert sum(n.startswith("sec/") for n in names) == 215
+    assert sum(n.startswith("sec/") for n in names) == 219
     assert [n for n in names if not n.startswith("sec/")] == ["prices/SPY.csv"]
     assert json.loads((extract_copy / "manifest.json").read_text())["files"] == m["files"]
 

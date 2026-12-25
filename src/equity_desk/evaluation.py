@@ -22,8 +22,10 @@ tables, and compares them with what the warehouse holds.
              alone is stored as reported, two or more as derived. Value, tag,
              derived flag and accession must match, missing must be missing in
              both, and a part read from a 10-K's extension tags must come from
-             the latest 10-K of the submissions list, the file's URL naming
-             that 10-K's primary document and every row its accession.
+             the latest 10-K of the submissions list (the file's URL naming
+             that 10-K's primary document) or from an earlier 10-K filed
+             before it that is the newest file for some year, its URL in its
+             own accession's folder; every row names the file's accession.
   ratio      Every ratio row (mart.ratios), including the ones that are
              missing, is recomputed in Python from the values found in the
              raw facts (bench.python_ratios). Within 0.0001, or $1 for free
@@ -141,6 +143,7 @@ from .concepts import (BRIDGE_CONCEPTS, CONCEPTS, CONCEPTS_BY_KEY, CORE_CONCEPTS
                        TEMPORARY_EQUITY, TOTAL_EQUITY_WITH_NCI, TOTAL_PROVISION)
 from .fetch import ANNUAL_FORMS, EARLIEST_QUARTER_END, QUARTERLY_FORMS, SEC_FACTS
 from .valuation import DEBT_SPREAD, HISTORY_YEARS, SPECS_BY_KEY, STATUTORY_TAX
+from .xbrl_instance import extension_years
 
 QUESTIONS_FILE = config.DATA_DIR / "eval_questions.json"
 SCORES_FILE = config.ROOT / "results" / "eval_scores.json"
@@ -411,20 +414,35 @@ def provision_checks(facts: list[dict], raw: dict[str, RawFacts],
                 problem = None
             fam.add(problem is None, ticker=ticker, fiscal_year=year, problem=problem,
                     value=f["value"] if f else None)
+        subs = json.loads((extract_dir / "sec" / f"submissions_{ticker}.json").read_text())
+        tenks = [x for x in subs["filings"] if x["form"] == "10-K"]
+        latest = max(tenks, key=lambda x: x["filingDate"]) if tenks else None
+        newest_by_year: dict[int, str] = {}
+        for ext in sorted(r.extensions, key=lambda e: e["filed"]):
+            for year in extension_years(ext["facts"]):
+                newest_by_year[year] = ext["accession"]
         for ext in r.extensions:
-            subs = json.loads((extract_dir / "sec" / f"submissions_{ticker}.json").read_text())
-            tenks = [x for x in subs["filings"] if x["form"] == "10-K"]
-            latest = max(tenks, key=lambda x: x["filingDate"]) if tenks else None
-            url = (f"https://www.sec.gov/Archives/edgar/data/{r.cik}/"
-                   f"{latest['accessionNumber'].replace('-', '')}/{latest['primaryDocument']}"
-                   if latest else None)
             rows = [row for units in ext["facts"].values() for rs in units.values() for row in rs]
-            ok = (latest is not None and ext["accession"] == latest["accessionNumber"]
-                  and ext["source_url"] == url and ext["filed"] == latest["filingDate"]
-                  and all(row["accn"] == ext["accession"] for row in rows))
+            folder = (f"https://www.sec.gov/Archives/edgar/data/{r.cik}/"
+                      f"{ext['accession'].replace('-', '')}/")
+            if latest is not None and ext["accession"] == latest["accessionNumber"]:
+                # the latest 10-K: as the submissions list names it
+                ok = (ext["source_url"] == folder + latest["primaryDocument"]
+                      and ext["filed"] == latest["filingDate"])
+            else:
+                # an earlier 10-K (filing.files pages of the submissions, not
+                # in the trimmed list): filed before the latest, a 10-K, its
+                # document in its own accession's folder, and the newest
+                # file for at least one year it supplies
+                ok = (latest is not None and ext["form"] == "10-K"
+                      and ext["filed"] < latest["filingDate"]
+                      and ext["source_url"].startswith(folder) and ext["source_url"].endswith(".htm")
+                      and ext["accession"] in newest_by_year.values())
+            ok = ok and all(row["accn"] == ext["accession"] for row in rows)
             fam.add(ok, ticker=ticker, fiscal_year=None, value=None,
-                    problem=None if ok else f"extension file {ext['accession']} is not the latest "
-                                            f"10-K's document or its rows name another filing")
+                    problem=None if ok else f"extension file {ext['accession']} is not a 10-K "
+                                            f"document of the company, adds no year, or its rows "
+                                            f"name another filing")
     return fam
 
 
