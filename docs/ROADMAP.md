@@ -474,6 +474,23 @@ step adds trading, broker connections or investment advice.
   again (50 of 100); the backtest has 318 cases from 53 companies with a
   median gap of 51.9% (302 cases, 53.5% before). A toy company gives the
   closed-form value with the switch on and off under both rules.
+- After 1.0.0 (issue #114, README "Next steps" item 2): Goldman Sachs's and
+  Morgan Stanley's average balance tables. `average_balances.py` reads a
+  total labelled "Interest-earning assets" with its cells on the line, and
+  a bare "Total" under a cell-less "Interest earning assets" heading with
+  no other total between them; a row of one balance per year is accepted
+  only when "average balance" stands within three lines above the year
+  header, so Goldman Sachs's interest table is not read as balances. 26
+  figures from 10 of 24 finance filers (21 before, unchanged): Goldman
+  Sachs 0.82%, 0.51% and 0.44% for 2025 to 2023, equal to its printed net
+  yield; Morgan Stanley 1.01% and 0.95%, worked by hand from the table
+  (it prints a 0.9% spread, not a margin). The percentile mart ranks them
+  last and second last of the 10 finance filers with a 2025 margin.
+  tests/test_average_balances.py parses committed passages of both 10-Ks
+  and checks that relabelled totals read "not available"; the table family
+  traces 26 figures, 4 loans figures and 14 10-Ks with no table (44
+  checks, 413,468 in all). Interactive Brokers, with no total row, stays
+  "not available".
 
 ## Planned, in order
 
