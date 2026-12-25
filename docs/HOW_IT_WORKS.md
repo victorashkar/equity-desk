@@ -966,8 +966,8 @@ fiscal year's revenue:
 | After-tax operating profit (NOPAT) | revenue x operating margin x (1 - tax rate) |
 | Capex beyond depreciation | NOPAT x reinvestment rate |
 | Increase in working capital | working capital share x (revenue - last year's revenue) |
-| Stock-based compensation | stock-based compensation share x revenue (switch on, the default) |
-| Free cash flow (FCF) | NOPAT - capex beyond depreciation - increase in working capital - stock-based compensation |
+| Stock pay line | none where the operating margin already holds the stock pay expense (switch on, the default); see below |
+| Free cash flow (FCF) | NOPAT - capex beyond depreciation - increase in working capital - stock pay line |
 
 "Free" cash flow is what is left for the people who financed the company,
 lenders and shareholders, after the business has paid its costs and taxes and
@@ -989,18 +989,45 @@ suppliers and customers finance more than its stock and receivables tie up
 (-6.70% of revenue over FY2024-FY2026), so for Apple growth releases cash
 instead.
 
-**Stock-based compensation: pay in shares is still pay.** Many companies
-pay part of their staff's wages in shares and options. Because no cash
-leaves the company, the cash flow statement adds this stock-based
-compensation back to profit, so free cash flow as usually reported
-(operating cash flow - capital spending) leaves it out. But it is not free:
-each new share given to an employee is a slice of the company that today's
-shareholders no longer own. Valuing the cash flow before stock pay and then
-dividing by today's shares would treat the staff as working for nothing.
-The standard analyst correction, which the card makes by default, is to
-count stock pay as a cost like any other wage:
+**Stock-based compensation: pay in shares is still pay, and it is counted
+once.** Many companies pay part of their staff's wages in shares and
+options. Because no cash leaves the company, the cash flow statement adds
+this stock-based compensation back to profit, so free cash flow as usually
+reported (operating cash flow - capital spending) leaves it out. But it is
+not free: each new share given to an employee is a slice of the company
+that today's shareholders no longer own. Valuing the cash flow before stock
+pay and then dividing by today's shares would treat the staff as working
+for nothing. So the card counts stock pay as a cost like any other wage
+(the switch "Count stock-based compensation as a cost", on by default).
 
-    stock-based compensation in year t = revenue in year t x stock-based compensation share
+The question is where the cost already sits. The operating margin is
+operating income / revenue from the income statement, and under US
+accounting rules (GAAP) operating income is already after the stock pay
+expense: Coca-Cola's 10-K, for example, says its stock-based compensation
+expense "was recorded in the line item selling, general and administrative
+expenses" (docs/WORKED_EXAMPLE.md, step 4). So the cost is already inside
+NOPAT, and subtracting it again would charge the same wage twice. A plain
+example: a shop sells 1,000, pays its staff 150 in cash and 50 in shares,
+and has no other costs. Its operating income is 1,000 - 150 - 50 = 800,
+already after the 50. Subtracting the 50 again would value it as if it
+earned 750.
+
+The card therefore follows one rule, counting the cost once:
+
+| Reinvestment rate comes from | Switch on (the default) | Switch off |
+|---|---|---|
+| capex - depreciation (depreciation tagged) | no stock pay line: the margin holds it | stock pay added back: + share x revenue |
+| 1 - reported free cash flow / NOPAT (depreciation not tagged) | stock pay subtracted: - share x revenue | no line: reported free cash flow already adds it back |
+
+The second row is the exception. When depreciation is not tagged the
+reinvestment rate is worked out from reported free cash flow, which the
+cash flow statement has already lifted by adding stock pay back; so there
+the switch on takes it out once, and the switch off leaves it in. Of the
+50 companies with a complete default DCF, 39 are in the first row and 11
+in the second (Microsoft, Broadcom, Tesla, AMD, AbbVie, Intel, Texas
+Instruments, Thermo Fisher, Union Pacific, Marriott and Quanta Services).
+
+    stock pay share = stock-based compensation / revenue, last three fiscal years
 
 The default share is the company's own stock-based compensation (the
 `ShareBasedCompensation` add-back on the cash flow statement, or, if that
@@ -1011,12 +1038,21 @@ $140,756m, docs/WORKED_EXAMPLE.md step 4) and large for software companies
 (Microsoft 4.09%, Salesforce 8.29%, Snowflake 38.20%). Microsoft's FY2026
 figure, $12,405m, is the "Stock-based compensation expense" line of the cash
 flow statement in its 10-K and the `ShareBasedCompensation` value under the
-same accession in the SEC file; a test checks both. When the filings tag
-neither line (Philip Morris, Southern, Chevron, Verizon among the
-industrials), the slider starts empty and says "not available", and the DCF
-waits until you set a share or turn the switch "Count stock-based
-compensation as a cost" off. With the switch off the card adds stock pay
-back, as reported free cash flow does, and the slider is ignored.
+same accession in the SEC file; a test checks both. The share is needed
+only where it changes the value: with the switch off in the first row, or
+on in the second. When the filings tag neither line (Philip Morris,
+Southern, Chevron, Verizon among the industrials) the slider starts empty
+and says "not available"; Philip Morris and Southern still get a default
+DCF with the switch on, as their margins already hold the expense, and wait
+for a share only if you turn it off.
+
+**A double count, now removed.** Until issue 113 the switch on subtracted
+the share for every company, including the first row, so for 37 of the
+then 48 companies with a full default DCF stock pay was charged twice: once
+inside the margin and once as a line. The three statements behind the DCF
+(below) exposed it, because they show the operating income the margin
+comes from. For Coca-Cola the double count took $2.07 a share off ($56.28
+instead of $58.35).
 
 Counting the cost once is enough: the card divides by today's cover-page
 share count, not by a count that includes shares still to be issued, which
@@ -1031,9 +1067,13 @@ is a tagging error, not a dilution (McDonald's 10-K tags 716.4 diluted
 shares, its figure in millions), and the note says so instead of showing a
 value on it.
 
-Across the 48 companies with a complete default DCF, counting stock pay
-moves the value by more than 5% for 35 and by a median of -9.9%; Synopsys,
-whose stock pay is 11.0% of revenue, goes from $142.08 to a negative value.
+Across the 48 companies with a complete default DCF and a tagged share,
+turning the switch on (the default) instead of off moves the value by more
+than 5% for 35 and by a median of -9.0%; Synopsys, whose stock pay is 11.0%
+of revenue, goes from $309.83 with it added back to $142.08 with it counted.
+Removing the double count changed 37 default values, 26 of them by more
+than 5%, by a median of +9.8% (Amazon from $2.80 to $37.25, Synopsys from
+-$25.67 to $142.08).
 
 **Step 2: the discount rate, a weighted average cost of capital (WACC).**
 Free cash flow is paid to two groups who want different returns, so the
@@ -1122,8 +1162,8 @@ half a year, (1 + WACC)^0.5, year 2 one and a half years, and so on. The
 terminal value moves half a year earlier too. Every present value, and so
 the enterprise value, is then exactly (1 + WACC)^0.5 times the end-of-year
 one: at Coca-Cola's 5.88% WACC that is 1.0290, 2.9% more. The switch is off
-by default; across the 48 companies with a complete default DCF it raises
-the median value by 5.2%. The card names which timing it used.
+by default; across the 50 companies with a complete default DCF it raises
+the median value by 5.1%. The card names which timing it used.
 
 **Step 4: the terminal value.** The company does not stop after five years.
 From year 6 on, revenue and free cash flow are assumed to grow at the
@@ -1132,10 +1172,10 @@ steady rate is
 
     terminal value = FCF in year 6 / (WACC - terminal growth)
 
-where FCF in year 6 = (NOPAT in year 5 x (1 - reinvestment rate) - stock-based
-compensation share x revenue in year 5) x (1 + terminal growth) - working
+where FCF in year 6 = (NOPAT in year 5 x (1 - reinvestment rate) - stock pay
+line's share x revenue in year 5) x (1 + terminal growth) - working
 capital share x revenue in year 5 x terminal growth: working capital and
-stock pay grow with revenue at the terminal rate too. This is
+any stock pay line grow with revenue at the terminal rate too. This is
 only defined when the WACC is above the terminal growth rate; otherwise the
 card says it is not computed. The terminal value is worth something at the
 end of year 5, so it is discounted five years like the year-5 cash flow.
@@ -1191,10 +1231,10 @@ whose debt tag includes them, so it is left out and stated here instead.
 
 The share count is from the cover page of the latest 10-K or 10-Q, as in
 the valuation snapshot. Against the old bridge, debt minus cash only, the
-default DCF moves by more than 5% for 9 of the 48 companies with a complete
-default (Tesla, Texas Instruments and AMD most, through their short-term
-investments; American Tower and Williams the other way, through minority
-interests).
+default DCF moves by more than 5% for 8 of the 50 companies with a complete
+default (AMD, Amazon, Cisco, S&P Global, Tesla and Texas Instruments
+through their short-term investments; American Tower and Williams the other
+way, through minority interests).
 
 **Where the defaults come from.**
 
@@ -1233,7 +1273,9 @@ available" and the card says which figure is missing.
   more than its capital spending, a rate of -1.6%, which the slider shows as
   its minimum, 0%.
 - Working capital share -6.70% = -$86,208m / $1,286,030m over FY2024-FY2026.
-- Stock-based compensation 2.98% = $38,340m / $1,286,030m over FY2024-FY2026.
+- Stock-based compensation 2.98% = $38,340m / $1,286,030m over FY2024-FY2026,
+  already inside the operating margin (Apple tags depreciation), so with the
+  switch on there is no stock pay line.
 - WACC 10.24% (step 2); terminal growth 2.5%.
 
 | | Year 1 | Year 2 | Year 3 | Year 4 | Year 5 |
@@ -1241,45 +1283,46 @@ available" and the card says which figure is missing.
 | Revenue | 515,711 | 555,427 | 598,202 | 644,272 | 693,889 |
 | NOPAT | 137,913 | 148,534 | 159,973 | 172,293 | 185,562 |
 | Increase in working capital | -2,472 | -2,662 | -2,867 | -3,088 | -3,326 |
-| Stock-based compensation | 15,375 | 16,559 | 17,834 | 19,207 | 20,687 |
-| Free cash flow | 125,010 | 134,638 | 145,007 | 156,174 | 168,202 |
+| Free cash flow | 140,385 | 151,197 | 162,841 | 175,382 | 188,888 |
 | Discount factor | 0.9071 | 0.8229 | 0.7464 | 0.6771 | 0.6142 |
-| Present value | 113,399 | 110,788 | 108,237 | 105,744 | 103,310 |
+| Present value | 127,345 | 124,413 | 121,548 | 118,750 | 116,015 |
 
-Growth releases working capital, but stock pay of 2.98% of revenue takes
-more than that back. Present value of years 1-5: $541,477m. Year 6 cash
-flow: (185,562 - 2.98% x 693,889) x 1.025 + 6.70% x 693,889 x 2.5% =
-$170,160m; terminal value 170,160 / (10.24% - 2.5%) = $2,198,545m, worth
-$1,350,348m today (71% of the total). Enterprise value $1,891,825m, minus
-debt $80,111m plus cash $36,305m and current marketable securities $20,417m
-gives equity of $1,868,436m, or **$128.57** for each of the 14,532m shares
-($144.73 with the stock pay switch off; Apple tags no preferred stock or minority interest, and
-its $12,912m of operating lease liabilities are listed but not deducted). Apple closed at
+Growth releases working capital, so free cash flow is a little above NOPAT.
+Present value of years 1-5: $608,072m. Year 6 cash flow: 185,562 x 1.025 +
+6.70% x 693,889 x 2.5% = $191,364m; terminal value 191,364 / (10.24% - 2.5%)
+= $2,472,508m, worth $1,518,616m today (71% of the total). Enterprise value
+$2,126,688m, minus debt $80,111m plus cash $36,305m and current marketable
+securities $20,417m gives equity of $2,103,299m, or **$144.73** for each of
+the 14,532m shares ($160.90 with the stock pay switch off, which adds the
+2.98% back; $128.57 under the old double count. Apple tags no preferred
+stock or minority interest, and its $12,912m of operating lease liabilities
+are listed but not deducted). Apple closed at
 $342.01 that day.
 
 How to read the gap: the market price implies much more optimistic
 assumptions than these defaults. With the equity risk premium at 3% instead
-of 5% (a WACC of 8.15%) the value rises to $177.76, and at 2% (7.11%) to
-$219.08. Apple's 7.7% growth with no reinvestment is itself generous: growth
+of 5% (a WACC of 8.15%) the value rises to $200.05, and at 2% (7.11%) to
+$246.52. Apple's 7.7% growth with no reinvestment is itself generous: growth
 usually has to be paid for. Where the reinvestment rate is above zero the
 card shows the "implied return on new investment" (growth / reinvestment
 rate); if that number is far above what the company earns on its capital
 today (its ROIC), the assumptions do not fit together.
 
-Across the 100 companies, the filings and prices give every default for 48
-(50 before stock-based compensation, which Philip Morris and Southern do not
-tag; 42 when prices were stored for five companies only, because without a
-close the debt weight falls back on book equity, which is negative for
-nine). For the others the most common gaps are no reinvestment rate (33: no
+Across the 100 companies, the filings and prices give every default for 50
+(Philip Morris and Southern among them, which tag no stock-based
+compensation but need no share, as their margins already hold it; 42 when
+prices were stored for five companies only, because without a close the
+debt weight falls back on book equity, which is negative for nine). For the others the most common gaps are no reinvestment rate (33: no
 operating income or tax line), no working capital share and no operating
 margin (25 each: banks, insurers and some drug and industrial companies),
 no debt weight (24: no debt line, or no share count for a market value), no
 short-term debt line (18), no cost of debt (17), no cover-page share count
 (15; Alphabet, for example, reports its share classes separately), no
-long-term debt line (14) and no stock-based compensation (8). Of the 48 with
-a full default DCF, 41 come out below the latest close, by a median of 69.8%
-(Apple $128.57 vs $342.01, Microsoft $213.85 vs $458.76, Coca-Cola $56.28 vs
-$92.78, Walmart $22.50 vs $121.66, Nvidia $62.15 vs $140.81). The defaults are a mechanical starting
+long-term debt line (14) and no stock-based compensation (8, each also
+missing another default). Of the 50 with a full default DCF, 42 come out
+below the latest close, by a median of 66.8% (Apple $144.73 vs $342.01,
+Microsoft $213.85 vs $458.76, Coca-Cola $58.35 vs $92.78, Walmart $31.30 vs
+$121.66, Nvidia $67.38 vs $140.81). The defaults are a mechanical starting
 point, not a fair value.
 
 **Banks and insurers: the residual income model.** For a bank, borrowing
@@ -1428,37 +1471,37 @@ margin the firm is worth 1,597.5, so at 100% it would be worth 7,987.5, and
 the margin the $200 price needs is 2,200 / 7,987.5 = 27.54%. The tests check
 both numbers and that the DCF at them gives exactly $200.
 
-**Apple on the defaults** (close $342.01 on 21 December 2026, DCF $128.57).
-The WACC surface runs from $91.13 to $227.09 a share, so the whole surface
+**Apple on the defaults** (close $342.01 on 21 December 2026, DCF $144.73).
+The WACC surface runs from $102.66 to $255.43 a share, so the whole surface
 lies under the price plane: none of its 221 points reaches the price. At the
-10.24% WACC the price would need terminal growth of 7.74%, far above
+10.24% WACC the price would need terminal growth of 7.40%, far above
 long-run growth of the economy. The growth and margin surface (growth -2.3%
 to 17.7%, margin 22.2% to 42.2%) also stays under the plane, and at 7.7%
-growth the price would need an operating margin of 79.7%, against the 32.2%
+growth the price would need an operating margin of 76.1%, against the 32.2%
 Apple earned over FY2024-FY2026. By hand: the price needs a firm worth
 $342.01 x 14,532m shares + $80,111m debt - $36,305m cash - $20,417m
-current marketable securities = $4,993,541m. Stock pay (2.98% of revenue)
-and working capital do not depend on the margin, so the firm's value is a
-straight line in it: at a 0% margin it is -$214,928m (the stock pay
-outweighs the cash its suppliers finance as revenue grows) and at 100%
-$6,324,192m, so the margin must be (4,993,541 + 214,928) / (6,324,192 +
-214,928) = 79.7%.
+current marketable securities = $4,993,541m. Working capital does not depend
+on the margin, and stock pay is inside it, so the firm's value is a
+straight line in the margin: at a 0% margin it is $19,935m (the cash its
+suppliers finance as revenue grows) and at 100% $6,559,055m, so the margin
+must be (4,993,541 - 19,935) / (6,559,055 - 19,935) = 76.1%.
 
 Move the equity risk premium to 2% (a 7.11% WACC) and the picture changes:
-the surface runs from $128.40 to $877.64, 34 of its 221 points (15.4%) are
+the surface runs from $144.59 to $986.73, 48 of its 221 points (21.7%) are
 worth at least the price, and at 7.11% the price needs terminal growth of
-4.31%, just past the surface's 4% edge (the orange line runs at lower
-WACCs). On the growth and margin surface 41 of 441 points (9.3%) reach the
-price; at 7.7% growth it needs a 48.3% margin. The two pictures are
+3.92%, inside the surface's 1% to 4%, where the orange line crosses the
+slider's WACC. On the growth and margin surface 71 of 441 points (16.1%)
+reach the price; at 7.7% growth it needs a 44.7% margin. The two pictures are
 [docs/dcf-surface-rate-growth.png](dcf-surface-rate-growth.png) and
 [docs/dcf-surface-growth-margin.png](dcf-surface-growth-margin.png), taken
 from the app by `python scripts/capture_valuation_3d.py`, which moves the real
 slider.
 
 For the other hand-checked companies on their defaults: at its 10.28% WACC
-Microsoft's price needs 6.48% terminal growth or an 84.2% margin (it earned
-45.8%), Walmart's at 7.41% needs 6.10% or 15.2% (4.2%), and Coca-Cola's at
-5.88% needs 3.76% or 38.1% (24.9%). Coca-Cola is the one of the five whose
+Microsoft's price needs 7.12% terminal growth or a 90.5% margin (it earned
+45.8%; its reinvestment rate comes from reported free cash flow, so its 4.09%
+stock pay is a separate line), Walmart's at 7.41% needs 6.11% or 15.3%
+(4.2%), and Coca-Cola's at 5.88% needs 3.75% or 37.9% (24.9%). Coca-Cola is the one of the five whose
 surface reaches its price on the defaults (52 of 221 points), because its
 low beta puts its WACC 4.1 points below the old Treasury + 5%. Read this as
 "the market prices in a lower discount rate, faster growth for longer, or
@@ -1470,7 +1513,7 @@ Steep is normal. Near the corner where the WACC comes close to terminal
 growth the value shoots up, because the terminal value divides by their
 difference. On Apple's defaults the lowest rate shown (8.24%) stays 4.24
 points above the highest growth (4%); with a 2% premium the gap is only 1.11
-points, which is where Apple's $986.72 comes from. Coca-Cola's 5.88% WACC
+points, which is where Apple's $986.73 comes from. Coca-Cola's 5.88% WACC
 puts its lowest rate (3.88%) a hair below 4% growth, so that corner is empty
 and its surface reaches $1,598.58 next to it. A point where the rate is not
 above growth is left empty. Computing a surface takes a median 1.0 ms (rates
@@ -1556,7 +1599,7 @@ filed history, what would a share be worth?
 - With fewer than 5 growth rates or 5 margins the table says "not available"
   and how many years there are: a quartile of three numbers means little.
   BlackRock has four stored fiscal years, so three growth rates, and gets no
-  scenarios. All 48 companies with a full default DCF have enough years
+  scenarios. All 50 companies with a full default DCF have enough years
   (the benchmark counts them; README, Results).
 
 Growth and margin are taken separately, so the bear case pairs a weak growth
@@ -1564,7 +1607,7 @@ year with a weak margin year even if they were different years. That makes
 it a deliberately unkind case, not a forecast. Coca-Cola's history includes
 2017 and 2018, when it sold its company-owned bottlers and revenue fell much
 more than profit; its bear case (-5.28% growth, 22.24% margin) values a
-share at $29.47, its base case at $56.69 and its bull case at $78.95
+share at $30.83, its base case at $58.69 and its bull case at $81.54
 against a $92.78 close. [WORKED_EXAMPLE.md](WORKED_EXAMPLE.md), step 10,
 works this out from the ten 10-K figures.
 
@@ -1577,8 +1620,10 @@ little wrong about one input, how much does the value change?
   rate and working capital by 2 percentage points, the reinvestment rate and
   the debt weight by 5 points, the equity risk premium, the cost of debt and
   stock-based compensation by 1 point, terminal growth by half a point and
-  beta by 0.2. With the stock pay switch off its row has no swing and says
-  why. A step that
+  beta by 0.2. Where the stock pay share is not a separate line (the switch
+  on for a company whose margin already holds it, or off for one whose
+  reinvestment comes from reported free cash flow) its row has no swing and
+  says why. A step that
   would leave the slider's range stops at its end (a debt weight of 0% cannot
   go lower).
 - Each row is two bars that start at the base DCF value: a blue one to the
@@ -1596,8 +1641,8 @@ The steps are round amounts an analyst might argue about, not equally likely
 moves: a 2-point change in margin is a small change for a software company
 and a big one for a grocer. So a long bar means "this input is worth getting
 right", not "this input is the most uncertain". For Coca-Cola on the
-defaults, beta tops the chart: 0.04 to 0.44 moves the value from $79.50 to
-$42.79, because its low beta of 0.24 puts the WACC only 3.38 points above
+defaults, beta tops the chart: 0.04 to 0.44 moves the value from $82.33 to
+$44.43, because its low beta of 0.24 puts the WACC only 3.38 points above
 terminal growth, where every change in the rate is magnified. Terminal growth
 is second and the sales forecast only third. The debt weight raises the
 value as it goes up because the model keeps the cost of equity and of debt
@@ -1634,15 +1679,16 @@ checked twice: on made-up monthly returns built to give exactly 1.5
 (covariance 382.5 over variance 255, in hundredths of a percent squared),
 and on Coca-Cola's 61 month-end closes, stored as a test fixture and
 recomputed by hand (0.028425 / 0.119418 = 0.238). The grid centre is checked
-against the base case for every company with a full default DCF (42 of 42),
+against the base case for every company with a full default DCF (50 of 50),
 and Apple's defaults are checked against the figures above. One slider move
 (DCF, grid, scenarios, tornado, the four peer multiples and the 52-week
-range) takes a median 19.5 ms (16.7 ms when five years of closes were
+range) takes a median 21.2 ms (16.7 ms when five years of closes were
 stored); reading the five peers' figures and closes, with their bridge
 lines, is most of it. Every
-tornado of the 48 companies with a full default DCF is centred on its base
-DCF; the operating margin tops 16 of them, beta 15, the equity risk premium
-12, stock-based compensation 3 and the reinvestment rate 2.
+tornado of the 50 companies with a full default DCF is centred on its base
+DCF; beta tops 17 of them, the equity risk premium and the operating margin
+14 each, the reinvestment rate 3 and stock-based compensation 2 (two of the
+11 companies where it is a separate line).
 
 ### The three statements behind the DCF
 
@@ -1720,31 +1766,31 @@ interest, so the change in cash is unlevered free cash flow - interest x
 because the projection carries forward only operating income and not the
 $3,890m of interest income, bottler profits and other income between
 operating income and income before tax in FY2025. Return on opening equity
-starts at 27.3% and drifts to 24.8% by FY2030, and cash climbs from 21.4% of
-revenue to 44.7%: debt grows with revenue and 72.83% of profit is paid out,
+starts at 27.3% and drifts to 24.1% by FY2030, and cash climbs from 21.4% of
+revenue to 47.4%: debt grows with revenue and 72.83% of profit is paid out,
 so the cash the business makes has nowhere to go. A real Coca-Cola would
 buy back shares or repay debt. The DCF value does not depend on that,
 since it values the free cash flow, but the statements show what the
 defaults leave idle. McDonald's, whose equity is negative, gets no return
 on equity until the projected profits make its opening equity positive.
 
-**A double count the statements exposed.** The DCF's stock pay switch (on
-by default) subtracts stock-based compensation from free cash flow as if it
-were paid in cash. The statements show it as cash spent buying back the
-shares given to staff, which keeps the share count flat as the DCF's
-division by today's shares assumes. But the operating margin the DCF starts
-from is GAAP operating income / revenue, and GAAP operating income is
-already after the stock pay expense. So where the reinvestment rate comes
-from capex and depreciation (37 of the 48 companies with a full default
-DCF), the DCF counts stock pay twice: once inside the margin and once as
-the buyback. Where depreciation is not tagged, the reinvestment rate comes
-from free cash flow as reported, which adds stock pay back, and the
-subtraction counts it once, as intended. The projection follows the DCF
-so the two agree to the dollar, prints the buyback as its own line and
-says which case applies; turning the switch off removes the line. Fixing
-the DCF so that stock pay is counted once for every company changes every
-default value, the backtest and the scenarios, and is listed in
-docs/ROADMAP.md.
+**Stock pay, counted once.** The operating margin the DCF starts from is
+GAAP operating income / revenue, and GAAP operating income is already after
+the stock pay expense, so where the reinvestment rate comes from capex and
+depreciation (39 of the 50 companies with a full default DCF) the
+statements show no separate stock pay line: the cost sits in operating
+income, and the shares given to staff dilute the owners instead of using
+cash. Turning the switch off adds the expense back as a non-cash item in
+operating cash flow and to equity, as a real cash flow statement does,
+and the DCF adds the same amount to free cash flow. Where depreciation is
+not tagged (the other 11) the reinvestment rate comes from free cash flow
+as reported, which already adds stock pay back; there the switch on shows
+the cost as cash spent buying back the shares given to staff, which keeps
+the share count flat as the DCF's division by today's shares assumes. The
+card says which case applies. Until issue 113 the DCF subtracted the
+buyback for every company, counting stock pay twice for the first group;
+these statements, by showing the operating income the margin comes from,
+are where the double count was found.
 
 **What it leaves out.** Cash earns no interest (so interest does not
 depend on cash and nothing has to be solved in a loop); income between
@@ -1757,13 +1803,15 @@ loss earns a tax credit at the tax rate, as the DCF's NOPAT does.
 `tests/test_projection.py`: revenue 1,000 growing 10%, margin 20%, tax 25%,
 5% cost of debt on 400 of debt, depreciation 5% of revenue, half of profit
 paid out. Year 1: operating income 220, interest 20, net income 150;
-depreciation 55, capex 88, working capital 10, dividends 75, stock pay 11,
-new debt 40; cash up 61 to 211; net assets 211 + 110 + 333 + 350 = 1,004 =
-debt 440 + equity 564; unlevered free cash flow 111, the DCF's. Then all 48
-companies with a full default DCF: every projected year balances (the
-largest gap is $0.0002, a rounding of the floating point), each year's cash
-is last year's plus the cash flow total, and the unlevered free cash flow
-equals the DCF's exactly in all 240 company-years. Coca-Cola's FY2026
+depreciation 55, capex 88, working capital 10, dividends 75, new debt 40,
+and no stock pay line, as the margin already holds it; cash up 72 to 222;
+net assets 222 + 110 + 333 + 350 = 1,015 = debt 440 + equity 575; unlevered
+free cash flow 122, the DCF's. With the switch off the 11 of stock pay
+(1.0% of revenue) is added back: operating cash flow 206, equity 586. Then
+all 50 companies with a full default DCF: every projected year balances
+(the largest gap is $0.0002, a rounding of the floating point), each year's
+cash is last year's plus the cash flow total, and the unlevered free cash
+flow equals the DCF's exactly in all 250 company-years. Coca-Cola's FY2026
 column is checked figure by figure against WORKED_EXAMPLE.md.
 
 ### The model as a spreadsheet you can audit
@@ -1809,11 +1857,11 @@ workbook disagree, one of them is wrong. `tests/test_workbook.py` runs every
 formula of the exported file through the `formulas` package, a Python
 program that calculates Excel formulas the way Excel does and shares no
 code with this project, and compares the results with the app. For
-Coca-Cola at the card's default sliders the workbook has 257 formula cells;
-its value per share ($56.28), all 25 grid cells and all 165 projected
-numbers equal the app's to the cent (the largest difference is $0.00005, on
+Coca-Cola at the card's default sliders the workbook has 262 formula cells;
+its value per share ($58.35), all 25 grid cells and all 170 projected
+numbers equal the app's to the cent (the largest difference is $0.00004, on
 lines of billions of dollars, from the order a computer adds decimals in).
-Typing 6% into the growth cell gives $63.33, which is what the card shows
+Typing 6% into the growth cell gives $65.63, which is what the card shows
 with the growth slider at 6.0. JPMorgan's residual income workbook gives
 $179.34, and $191.43 with ROE typed as 15%, both the card's. A toy company
 is worked by hand in the test: revenue 1,000 growing 10% gives 1,100 in
@@ -1911,15 +1959,16 @@ company that listed after 2016 (Uber, Constellation Energy).
 **Which cases.** Stored daily prices run from December 2016 to December
 2026. A 10-K counts when there is a closing price within a week before the
 date two years after filing, so filings from 2016 to December 2024 qualify:
-797 company-years. 495 are skipped, each with its reason, most because the
+797 company-years. 479 are skipped, each with its reason, most because the
 filings lack a line the default DCF needs (216 have no operating income or
 revenue line, which banks and some others do not tag; 97 lack a line for the
 reinvestment rate; 65 a short-term debt line for working capital; 38, mostly
 10-Ks for fiscal 2016, lack the previous year's revenue the growth default
-needs, as the facts kept start with fiscal 2016; 16 only because the
-filings by then tag no stock-based compensation: Philip Morris, Southern
-Copper, Southern and Verizon). That leaves 302 cases from 51 companies, filed from
-March 2017 to December 2024. Where a company split its shares after a
+needs, as the facts kept start with fiscal 2016). That leaves 318 cases from
+53 companies, filed from March 2017 to December 2024. Under the double count
+(section 8) 16 more were skipped only because the filings by then tagged no
+stock-based compensation (Philip Morris, Southern Copper, Southern and
+Verizon); their margins already hold the expense, so they are cases again. Where a company split its shares after a
 cover-page date (Walmart 3-for-1 in 2024, Nvidia 10-for-1, Amazon 20-for-1
 and 10 more companies), the stored prices are adjusted for it, so that share
 count is multiplied by the split ratio.
@@ -1946,47 +1995,49 @@ average debt $122,394m = 2.39%, or 2.01% after 16.20% tax; debt weight
 $120,069m / ($120,069m + 15,908m shares x $155.74 close = $2,477,530m) =
 4.62%; WACC = 95.38% x 10.18% + 4.62% x 2.01% = 9.80%. Stock-based
 compensation as known that day: (6,829 + 7,906 + 9,038) / 1,034,660 = 2.30%
-of revenue over FY2020 to FY2022. With debt $120,069m
+of revenue over FY2020 to FY2022, already inside the operating margin (Apple
+tagged depreciation), so no separate line. With debt $120,069m
 and cash $23,646m plus current marketable securities $24,658m (the bridge,
-section 8), the DCF gave $120.63 per share ($133.91 with stock pay added
-back, $135.98 before the WACC). Apple closed at $233.40 on 28 October 2024: a
-gap of -48.3% (-42.6% with stock pay added back, -41.7% before the WACC). With
+section 8), the DCF gave $133.91 per share ($147.19 with stock pay added
+back, $150.95 before the WACC; $120.63 under the double count). Apple closed
+at $233.40 on 28 October 2024: a gap of -42.6% (-36.9% with stock pay added
+back, -35.3% before the WACC). With
 only five years of prices stored (and debt and cash as the whole bridge),
 this case had beta 1, a WACC of 8.70% and $158.47 (-32.1%): the regressed
 beta moved it further from the later price.
 
 For the implied growth: at $233.40 the shares are worth $3,712,955m. Add debt,
-subtract cash and marketable securities and subtract the $492,625m that years
-1 to 5 are worth today (after $51,968m of stock pay), then undo five years of
-discounting (divide by 0.6265): the price needs a terminal value of
-$5,254,839m at the end of year 5. The year-6 cash flow is the year-5 cash
-flow before working capital, $170,078m ($188,197m less 2.30% x $788,583m
-of year-5 revenue = $18,119m of stock pay), times (1 + g), less working
-capital of -1.64% x year-5 revenue ($-12,965m) times g; the terminal value is
-that over (9.80% - g). Solving for g:
+subtract cash and marketable securities and subtract the $544,593m that years
+1 to 5 are worth today, then undo five years of discounting (divide by
+0.6265): the price needs a terminal value of $5,171,887m at the end of year
+5. The year-6 cash flow is the year-5 cash flow before working capital, NOPAT
+of $188,197m (nothing reinvested, stock pay inside the margin), times
+(1 + g), less working capital of -1.64% x year-5 revenue of $788,583m
+($-12,965m) times g; the terminal value is that over (9.80% - g). Solving
+for g:
 
-    g = (5,254,839 x 0.0980 - 170,078) / (5,254,839 + 170,078 + 12,965) = 6.35%
+    g = (5,171,887 x 0.0980 - 188,197) / (5,171,887 + 188,197 + 12,965) = 5.93%
 
-6.35% is above the grid's 3.5% (5.93% with stock pay added back), so this
-case is outside the grid, and even the grid's most generous cell (8.80% and
-3.5%) stays below the price.
+5.93% is above the grid's 3.5% (6.35% under the double count), so this case
+is outside the grid, and even the grid's most generous cell (8.80% and 3.5%)
+stays below the price.
 
 **What came out** (from `python -m equity_desk.bench`; `python -m equity_desk.backtest`
-prints all 302 cases and every skipped one), with the same cases before the
-WACC (Treasury + 5%, no debt, no working capital, stock pay still counted)
-for comparison:
+prints all 318 cases and every skipped one), with the same cases before the
+WACC (Treasury + 5%, no debt, no working capital, stock pay still counted
+once) for comparison:
 
 | Filed in | Cases | 10-year yield | WACC | Median gap, either way | Before the WACC | Implied growth inside the grid |
 |---|---|---|---|---|---|---|
-| 2017 | 12 | 2.05% to 2.46% | 6.19% to 7.30% | 50.6% | 56.8% | 3 |
-| 2018 | 36 | 2.73% to 3.20% | 5.27% to 7.82% | 47.0% | 49.8% | 7 |
-| 2019 | 42 | 1.57% to 2.76% | 5.45% to 7.71% | 46.7% | 50.5% | 4 |
-| 2020 | 39 | 0.55% to 1.70% | 4.65% to 6.64% | 53.3% | 53.0% | 15 |
-| 2021 | 41 | 1.07% to 1.74% | 5.03% to 7.03% | 51.1% | 45.9% | 13 |
-| 2022 | 43 | 1.81% to 4.02% | 3.53% to 11.96% | 69.5% | 53.8% | 9 |
-| 2023 | 43 | 3.39% to 4.78% | 4.55% to 13.87% | 62.2% | 66.2% | 6 |
-| 2024 | 46 | 3.73% to 4.52% | 4.98% to 15.80% | 53.1% | 71.0% | 9 |
-| All | 302 | | | 53.5% | 57.4% | 66 (22%) |
+| 2017 | 12 | 2.05% to 2.46% | 6.19% to 7.30% | 47.2% | 53.7% | 4 |
+| 2018 | 37 | 2.73% to 3.20% | 5.27% to 7.82% | 43.0% | 46.7% | 9 |
+| 2019 | 43 | 1.57% to 2.76% | 5.45% to 7.71% | 47.4% | 47.4% | 8 |
+| 2020 | 43 | 0.55% to 1.70% | 4.65% to 6.64% | 48.0% | 50.7% | 16 |
+| 2021 | 44 | 1.07% to 1.74% | 5.01% to 7.03% | 52.5% | 44.8% | 14 |
+| 2022 | 46 | 1.78% to 4.02% | 3.53% to 11.96% | 69.0% | 53.5% | 10 |
+| 2023 | 45 | 3.39% to 4.78% | 4.55% to 13.87% | 67.7% | 61.7% | 10 |
+| 2024 | 48 | 3.73% to 4.52% | 4.98% to 15.80% | 49.9% | 66.9% | 14 |
+| All | 318 | | | 51.9% | 54.4% | 85 (27%) |
 
 **Before and after the ten years of prices.** With five years stored (closes
 from December 2021) the backtest had 217 cases, all filed from December
@@ -2001,40 +2052,43 @@ was $791.49 against $168.22 two years later). Those 78 filings had a median
 gap of 88.4% against 47.1% before the WACC.
 
 Now every case uses market weights and the WACC narrows the median gap,
-57.4% to 53.5%. The split by beta:
+54.4% to 51.9%. The split by beta:
 
 | Beta | Cases | Filed | Beta range (median) | Median gap | Before the WACC | Inside the grid |
 |---|---|---|---|---|---|---|
-| Regressed on the 60 monthly returns before the filing | 130 | 2021-12-13 to 2024-12-20 | 0.35 to 2.36 (0.96) | 60.4% | 63.6% | 24 |
-| 1, fewer than 60 returns stored before the filing | 172 | 2017-03-23 to 2024-02-27 | 1 | 50.3% | 50.7% | 42 |
+| Regressed on the 60 monthly returns before the filing | 137 | 2021-12-13 to 2024-12-20 | 0.35 to 2.36 (0.93) | 58.3% | 60.8% | 34 |
+| 1, fewer than 60 returns stored before the filing | 181 | 2017-03-23 to 2024-02-27 | 1 | 50.2% | 48.0% | 51 |
 
 So the improvement comes mostly from the market weights, not the betas: on
 the cases with a regressed beta the WACC moves the median gap only a little
-from where Treasury + 5% had it (60.4% against 63.6%), and for single
-companies it can go either way (Apple FY2022 above moved from -41.7% to
--48.3%). A beta
+from where Treasury + 5% had it (58.3% against 60.8%), and for single
+companies it can go either way (Apple FY2022 above moved from -35.3% to
+-42.6%). A beta
 measured on five past years says how a share moved with the market then; it
 does not make a two-year-later price easier to hit.
 
-The default DCF was below the later price in 214 of 302 cases (242 before
+The default DCF was below the later price in 209 of 318 cases (241 before
 the WACC). For the 2022 to 2024 filings the regressed betas spread the WACC
 from 3.5% to 15.8%, and the later prices were mostly higher: the market was
 discounting these companies at a lower rate, or expecting more growth than
 the last three years showed, than the defaults assume. The market-implied
-terminal growth lies inside the grid's 1.5% to 3.5% in 66 of 302 cases
-(22%), and the later price lies somewhere among the grid's 25 values in 149.
+terminal growth lies inside the grid's 1.5% to 3.5% in 85 of 318 cases
+(27%), and the later price lies somewhere among the grid's 25 values in 162.
 
-**Stock pay in the backtest.** Each case also keeps the value with stock pay
-added back (the switch off) on the same inputs. The median stock pay is
-0.89% of revenue; adding it back narrows the median gap from 53.5% to 49.7%
-and leaves the DCF below the later price in 202 cases instead of 214. Before
-stock pay was counted the backtest had 318 cases (16 more, from the four
-companies above) and a median gap of 50.3%. A smaller gap is not a reason to
-leave stock pay out: the gap measures how far the defaults sat from a later
+**Stock pay in the backtest.** Stock pay is counted once, as on the card:
+inside the operating margin for 250 of the 318 cases, a separate line for
+the 68 whose filings then tagged no depreciation. Each case that tags stock
+pay (302) also keeps the value with it added back (the switch off) on the
+same inputs. The median stock pay is 0.89% of revenue; adding it back
+narrows the median gap on those cases to 49.0% and leaves the DCF below the
+later price in 196 of 302. Under the double count the backtest had 302 cases
+and a median gap of 53.5% (214 below the later price); before stock pay was
+counted at all, 318 cases and 50.3%. A smaller gap is not a reason to leave
+stock pay out: the gap measures how far the defaults sat from a later
 price, which these defaults mostly undershoot, and adding back a real cost
 moves any undershooting value up.
 
-**How to read it.** 302 cases from 51 large companies that are still large
+**How to read it.** 318 cases from 53 large companies that are still large
 today, with two-year windows that overlap, is a bigger sample than 20 but
 still not an independent one: it describes how these defaults behaved on
 these companies from 2017 to 2026, not how a DCF does in general. The later price leaves out
@@ -2137,8 +2191,8 @@ least 3:1 against the background as the accessibility guidelines ask for
 non-text marks; the weakest pair is 5.05:1 (the light ring on a card). Every
 slider, filter box and drop-down has a name a screen reader reads out
 ("Revenue growth per year, percent"), and when an arrow key moves a DCF
-slider, the line above the result ("DCF value $56.28 per share at a WACC of
-5.88%, -39.3% from the close ...") is read out again with the new value.
+slider, the line above the result ("DCF value $58.35 per share at a WACC of
+5.88%, -37.1% from the close ...") is read out again with the new value.
 
 How this is checked: `python scripts/a11y_check.py` opens the app in the same
 headless Chrome the screenshots use and runs **axe-core**, a widely used
@@ -2900,7 +2954,7 @@ same reason they are not ranked.
 
 **Default DCF against the close.** Each company's DCF with every assumption
 at its default from the filings and prices (section 8), next to the last
-stored close: Coca-Cola $56.28 against $92.78, 39.3% below. A company whose
+stored close: Coca-Cola $58.35 against $92.78, 37.1% below. A company whose
 filings lack a line the DCF needs, such as operating income, shows "not
 available" with the missing default named. These values are starting points,
 not fair values.
@@ -2951,7 +3005,7 @@ result with the figure the app shows elsewhere: the ratio table, the
 valuation snapshot, the DCF card and the chart indicators. A badge says how
 many agree ("3 of 3 checks match the app"). `python -m equity_desk.learn
 --check` does this for every lesson and every company; on the stored data all
-1,566 comparisons agree, over 460 worked examples (the DCF lesson also
+1,574 comparisons agree, over 462 worked examples (the DCF lesson also
 works the WACC and checks it against the card's). When an input is missing
 (Johnson & Johnson tags no operating income, so it has no ROIC), the lesson
 says which line is missing and shows no example. It never fills the gap.
@@ -3077,11 +3131,11 @@ Two kinds of number come out of these runs, and they deserve different
 trust:
 
 - **Counts and scores** (15,984 of 15,984 ratios agree, 83.3% coverage, a
-  median gap of 53.5% in the backtest, 356 of 356 faithful answers, 20.4% of
+  median gap of 51.9% in the backtest, 356 of 356 faithful answers, 20.4% of
   peers in the same industry) depend only on the data and the code. Anyone
   who runs the command on the same commit gets the same number, and the
   automated tests on GitHub recompute most of them on every change.
-- **Timings** (3.7 ms for a screener refresh, 19.5 ms for a DCF slider
+- **Timings** (3.7 ms for a screener refresh, 21.2 ms for a DCF slider
   move) depend on the computer. On a slower laptop they will be larger.
   Re-running on the same machine moved them by a few percent: the screener
   refresh was 3.9 ms in an earlier run, then 3.5 ms, 3.6 ms, 3.6 ms, 3.5 ms, 3.6 ms and 3.7 ms.

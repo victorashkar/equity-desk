@@ -49,7 +49,7 @@ Research and education only. Not investment advice. The app does not forecast pr
 
 How each number is built, without code, is in [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md).
 [docs/WORKED_EXAMPLE.md](docs/WORKED_EXAMPLE.md) works Coca-Cola's FY2025 10-K by hand, from the filed figures to the
-ratios, multiples, WACC and DCF value ($56.28 a share, stock-based compensation counted as a cost), each step checked by a test against the SEC file and code.
+ratios, multiples, WACC and DCF value ($58.35 a share, stock-based compensation counted once, as a cost inside operating income), each step checked by a test against the SEC file and code.
 
 ## Problem
 
@@ -118,14 +118,14 @@ companies.
 | Price chart, valuation snapshot, the close in the DCF and the football field's 52-week range | 100 of 100 companies |
 | Screener P/E, EV/EBIT and FCF yield, latest fiscal year (TTM) | 97 (84), 52 (50) and 75 (71) companies (5, 4 and 5 with prices for five); the rest lack diluted EPS, a cover-page share count, operating income or a debt line, and read "not available" |
 | WACC beta regressed on 60 monthly returns on SPY | 99 companies; Constellation Energy, listed in January 2022, has 59 and gets beta 1 |
-| DCF value per share with every default from the filings and prices | 48 of 100 companies with every default; the others once the missing assumptions are set |
-| Valuation backtest | 51 companies, 302 cases (the other 49 lack a line the default DCF needs in every year, such as operating income, or tag no stock-based compensation); 130 with a beta regressed on the 60 monthly returns before the filing |
+| DCF value per share with every default from the filings and prices | 50 of 100 companies with every default; the others once the missing assumptions are set |
+| Valuation backtest | 53 companies, 318 cases (the other 47 lack a line the default DCF needs in every year, such as operating income); 137 with a beta regressed on the 60 monthly returns before the filing |
 
 ## Screenshots
 
 Headless Chrome captures of the app on the committed files by `python scripts/capture_views.py`, `capture_compare.py`, `capture_football.py`, `capture_tornado.py`, `capture_revisions.py`, `capture_ttm.py`, `capture_trends.py`, `capture_residual.py` and `capture_percentiles.py`,
 with the 97,203 passages of the 200 filings in `data/library` (taken before the four Exhibit 13 documents were added; the library now holds 100,206); colours come from `assets/tokens.css`.
-The DCF, compare, football field and tornado captures were taken before stock-based compensation was counted as a cost (issue #103): they show the values with stock pay added back (Coca-Cola $58.35) and ten sliders. With the switch on, as it is by default now, Coca-Cola's base DCF is $56.28, its grid runs $33.75 to $143.71, its scenarios are $29.47, $56.69 and $78.95, the tornado has eleven rows with beta still on top ($79.50 to $42.79), and Philip Morris, which tags no stock-based compensation, has no default DCF until that slider is set or the switch is turned off.
+The DCF, compare, football field and tornado captures were taken before the stock pay switch was added (issue #103) and show ten sliders. Their values are today's defaults all the same: Coca-Cola's stock pay is counted once inside its operating margin, so its base DCF is $58.35, its grid runs $35.09 to $148.60, its scenarios are $30.83, $58.69 and $81.54 and beta tops the tornado ($82.33 to $44.43), as captured. Between issues #103 and #113 the switch counted stock pay twice for Coca-Cola and gave $56.28.
 
 ![Company view, dark theme: Apple's income statement and ratios for FY2024 to FY2026 with an explain link on every line, the daily price chart with the 50-day average, RSI and MACD panels, the valuation snapshot at the $342.01 close of 2026-12-21, recent filings and the five nearest peers](docs/screenshots/company-dark.png)
 
@@ -145,7 +145,7 @@ The DCF, compare, football field and tornado captures were taken before stock-ba
 | Trailing twelve months | Coca-Cola's income statement and ratios for FY2023 to FY2025 with a TTM column to 2 Oct 2026 (TTM revenue $51,054m, operating margin 30.0% against 28.7% for FY2025), the table scrolled to it with the line names held; the screener on the TTM of all 100 companies with TTM revenue, operating income and net income growth, windows ending 2026-09-26 to 2026-12-03 | [ttm-company-dark.png](docs/ttm-company-dark.png), [ttm-screener-dark.png](docs/ttm-screener-dark.png) | [ttm-company-light.png](docs/ttm-company-light.png), [ttm-screener-light.png](docs/ttm-screener-light.png) |
 | Revision history | Microsoft's last 10 fiscal years with a "rev" marker on each figure a later 10-K changed; FY2017 net income opened: first filed as $21,204m (2017-08-02), $25,489m since the FY2018 10-K restated it for the revenue standard (+20.2%), the step chart and the three 10-Ks with EDGAR links | [revision-history-dark.png](docs/revision-history-dark.png) | [revision-history-light.png](docs/revision-history-light.png) |
 | Trends and bridge | Coca-Cola's revenue, operating income and free cash flow for FY2016 to FY2025 with the TTM to 2 Oct 2026 hatched last ($51,054m revenue), gross, operating and net margin on one axis, and the FY2025 bridge from revenue $47,941m to free cash flow $5,296m (R&D a gap marked "not available"; the dark capture shows the hover of the derived $1,261m step with its tags and accession); the same card on a 375 px phone (docs/HOW_IT_WORKS.md, sec. 3) | [trends-dark.png](docs/trends-dark.png), [trends-phone-dark.png](docs/trends-phone-dark.png) | [trends-light.png](docs/trends-light.png), [trends-phone-light.png](docs/trends-phone-light.png) |
-| Projection (three statements) | Coca-Cola's FY2025 10-K beside five projected years on the DCF's defaults: income statement, cash flow statement and net balance sheet, the balance gap ($0.00 every year), unlevered free cash flow equal to the DCF's ($8,959m in FY2026), cash rising from 21.4% to 44.6% of revenue (44.7% at full precision; the sliders hold each default to two decimals), each assumption with its source, and the chart of cash, debt and equity; on a 375 px phone the table scrolls sideways with the line names held (docs/WORKED_EXAMPLE.md, step 13) | [projection-dark.png](docs/projection-dark.png), [projection-phone-dark.png](docs/projection-phone-dark.png) | [projection-light.png](docs/projection-light.png), [projection-phone-light.png](docs/projection-phone-light.png) |
+| Projection (three statements) | Coca-Cola's FY2025 10-K beside five projected years on the DCF's defaults: income statement, cash flow statement and net balance sheet, the balance gap ($0.00 every year), unlevered free cash flow equal to the DCF's ($9,248m in FY2026), no stock pay line in the projected years as the operating margin already holds it, cash rising from 21.4% to 47.4% of revenue, each assumption with its source, and the chart of cash, debt and equity; on a 375 px phone the table scrolls sideways with the line names held (docs/WORKED_EXAMPLE.md, step 13) | [projection-dark.png](docs/projection-dark.png), [projection-phone-dark.png](docs/projection-phone-dark.png) | [projection-light.png](docs/projection-light.png), [projection-phone-light.png](docs/projection-phone-light.png) |
 | Printable summary | Coca-Cola under print media at A4 width, from a dark-theme page (light colours, no controls): FY2021 to FY2025 revenue $38,655m to $47,941m, free cash flow $5,296m in FY2025, operating margin 28.7% at the 61st percentile of 19, the DCF $56.28 (grid $33.75 to $143.71; bear $29.47, base $56.69, bull $78.95), the football field against the $92.78 close; JPMorgan on paper, a bank whose margins, free cash flow and DCF read "not available" (no long-term debt line in its FY2025 10-K) beside residual income $179.34 and a P/E range of $246.39 to $382.22; Coca-Cola at 1280 px (light) and 768 px (dark), JPMorgan at 375 px and 1280 px (dark), the tables scrolling inside their cards on the phone (docs/HOW_IT_WORKS.md, sec. 8) | [summary-ko-768-dark.png](docs/summary-ko-768-dark.png), [summary-jpm-375-dark.png](docs/summary-jpm-375-dark.png), [summary-jpm-1280-dark.png](docs/summary-jpm-1280-dark.png) | [summary-ko-print.png](docs/summary-ko-print.png), [summary-jpm-print.png](docs/summary-jpm-print.png), [summary-ko-1280-light.png](docs/summary-ko-1280-light.png) |
 | Percentile in industry | Coca-Cola's ratio table with a strip per ratio: the Manufacturing division's companies as dots on FY2025 (lowest left, highest right, a ring at an end for a value beyond 1.5 interquartile ranges), the median tick and Coca-Cola as the larger accent dot, with its percentile and the count ranked (operating margin 28.7%, 61st percentile of 19; debt to equity 80th of 21); free cash flow, a dollar amount, has no strip; the same table on a 375 px phone (docs/HOW_IT_WORKS.md, sec. 3) | [percentiles-dark.png](docs/percentiles-dark.png), [percentiles-phone-dark.png](docs/percentiles-phone-dark.png) | [percentiles-light.png](docs/percentiles-light.png), [percentiles-phone-light.png](docs/percentiles-phone-light.png) |
 
@@ -308,7 +308,7 @@ flowchart LR
 
 ## Results
 
-Every number here was produced on 25 December 2026 on commit `42905ec` with no uncommitted code or
+Every number here was produced on 25 December 2026 on commit `585ed9a` with no uncommitted code or
 data, on an Apple M3 Ultra (28 cores, 96 GB) under macOS 26.5.1, Python 3.11.16. Each results file
 repeats this under `"run"`. Counts and scores are the same on any machine (CI recomputes them);
 timings are from this machine only.
@@ -335,10 +335,10 @@ timings are from this machine only.
 | dbt schema tests | 174 of 175 pass; 1 warn-only list of 1 net margin above 100% (CME 2017) for review |
 | Daily prices: every stored row, end date and split event against the raw Yahoo file | 248,999 of 248,999 rows, 102 of 102 end dates, 41 of 41 splits; 7 one-day moves above 40% flagged (AppLovin once, Carvana six times), no gaps |
 | Yahoo download of ten years (range=10y) for 102 series at most 2 requests per second | 102 requests in 50.7 s on 2026-12-24, at most 2 in any one second; the offline rebuild from the cache recorded in fetch_stats.json made 0 requests in 3.9 s and wrote the same files byte for byte |
-| Warehouse build from the extract | median 4,671 ms with ten years of prices (3,188 ms with five) |
+| Warehouse build from the extract | median 4,664 ms with ten years of prices (3,188 ms with five) |
 | Freshness | all five source tables 3 days old on 2026-12-25; nothing stale |
 | All queries behind one Company view | median 8.9 ms |
-| One screener refresh on all 100 companies | median 3.7 ms, p95 4.0 ms |
+| One screener refresh on all 100 companies | median 3.7 ms, p95 4.1 ms |
 
 The concepts most often missing are gross profit (73 companies), R&D (60) and cost of
 revenue (46), mostly banks, insurers and service companies whose statements have no such
@@ -354,36 +354,36 @@ growth with eight (`test_ttm_growth.py`) and Duke's TTM through the XBRL-file fa
 |---|---|
 | Companies with a P/E, EV/EBIT and FCF yield in the screener (latest fiscal year) | 97, 52 and 75 of 100 (5, 4 and 5 with prices for five companies) |
 | Companies whose WACC beta is regressed on 60 monthly returns on SPY | 99 of 100 (5 before); median 1.00, 0.14 to 3.64, AMD and Carvana kept at the slider's 2.5 |
-| DCF with every default taken from the filings or stored prices | 48 of 100 companies (42 with prices for five; Philip Morris and Southern drop out because they tag no stock-based compensation) |
+| DCF with every default taken from the filings or stored prices | 50 of 100 companies (42 with prices for five; Philip Morris and Southern tag no stock-based compensation and need none, as their margins already hold it) |
 | Residual income for the 24 finance filers (SIC 60 to 67), defaults from the filings | 20 of 24 get a value; grid centre equals the base case for 20 of 20; value below the close for 19 of 20 (JPMorgan $179.34, 1.31x book, against $308.99, 2.26x) |
-| One DCF slider move (DCF, grid, scenarios, tornado, peer multiples, 52-week range) | median 19.5 ms with ten years of prices (16.7 ms with five) |
-| Enterprise to equity value bridge (leases, preferred stock, minority interests, short-term investments) against debt and cash alone: values that move by more than 5% | DCF 9 of 48 (AMD, AMT, CRM, CSCO, DIS, SPGI, TSLA, TXN, WMB); peer-median value per share on EV/Revenue 7 of 69, EV/EBIT 6 of 50, EV/EBITDA 9 of 40; mid-year discounting adds a median 5.20% to the DCF |
-| Stock-based compensation counted as a cost (default on) against added back | DCF moves by more than 5% for 35 of 48, median -9.9%; largest Synopsys ($142.08 to -$25.67, 11.0% of revenue), Amazon, AMD, Salesforce, Uber; the latest 10-K's diluted share count sits a median 1.1% above the cover page (more than 5% for 11 companies; McDonald's 716.4 is millions tagged as single shares and is flagged) |
-| Bear, base and bull scenarios (at least 5 filed growth rates and margins); tornado centred on the base DCF | 48 of the 48 companies with a full default DCF; 48 of 48; largest swing operating margin for 16, beta 15, equity risk premium 12, stock-based compensation 3, reinvestment rate 2 |
-| Backtest: default DCF on each past 10-K, only what was public that day, against the close two years later | 302 cases from 51 companies filed 2017 to 2024, median absolute gap 53.5%; DCF below the later price in 214 of 302 (with stock pay added back on the same cases: 49.7%, 202 below; before stock pay was counted: 318 cases, 50.3%; with five years of prices: 217 cases filed from December 2019, 64.6%) |
-| The same 302 cases before the WACC (beta 1, no debt, no working capital, stock pay counted) | median absolute gap 57.4%; DCF below the later price in 242 of 302 (five years: 55.9% on 217) |
-| Market-implied terminal growth inside the sensitivity grid (1.5% to 3.5%) | 66 of 302 cases (22%); the later price lies within the grid's 25 values in 149 (five years: 37 of 217, 17%) |
-| Backtest cases with market weights and a regressed beta | market weights for 302 of 302 (139 of 217 before); beta regressed on the 60 monthly returns before the filing for 130, filed from 2021-12-13 (median 0.96, 0.35 to 2.36), against 0 before |
+| One DCF slider move (DCF, grid, scenarios, tornado, peer multiples, 52-week range) | median 21.2 ms with ten years of prices (16.7 ms with five) |
+| Enterprise to equity value bridge (leases, preferred stock, minority interests, short-term investments) against debt and cash alone: values that move by more than 5% | DCF 8 of 50 (AMD, AMT, AMZN, CSCO, SPGI, TSLA, TXN, WMB); peer-median value per share on EV/Revenue 7 of 69, EV/EBIT 6 of 50, EV/EBITDA 9 of 40; mid-year discounting adds a median 5.12% to the DCF |
+| Stock-based compensation counted once (default on): against the double count before issue #113, and against added back (off) | inside the operating margin for 39 of the 50 full default DCFs, a separate line for 11 (ABBV, AMD, AVGO, INTC, MAR, MSFT, PWR, TMO, TSLA, TXN, UNP); removing the double count changed 37 default values, 26 by more than 5%, median +9.8% (Amazon $2.80 to $37.25, Synopsys -$25.67 to $142.08, Coca-Cola $56.28 to $58.35); on against off: more than 5% for 35 of 48, median -9.0%, largest AMD ($19.70 to $8.05) and Synopsys ($309.83 to $142.08); the latest 10-K's diluted share count sits a median 1.1% above the cover page (more than 5% for 11 companies; McDonald's 716.4 is millions tagged as single shares and is flagged) |
+| Bear, base and bull scenarios (at least 5 filed growth rates and margins); tornado centred on the base DCF | 50 of the 50 companies with a full default DCF; 50 of 50; largest swing beta for 17, equity risk premium 14, operating margin 14, reinvestment rate 3, stock-based compensation 2 |
+| Backtest: default DCF on each past 10-K, only what was public that day, against the close two years later | 318 cases from 53 companies filed 2017 to 2024, median absolute gap 51.9%; DCF below the later price in 209 of 318 (stock pay inside the margin for 250; added back on the 302 that tag it: 49.0%, 196 below; under the double count: 302 cases, 53.5%; with five years of prices: 217 cases filed from December 2019, 64.6%) |
+| The same 318 cases before the WACC (beta 1, no debt, no working capital, stock pay counted once) | median absolute gap 54.4%; DCF below the later price in 241 of 318 (five years: 55.9% on 217) |
+| Market-implied terminal growth inside the sensitivity grid (1.5% to 3.5%) | 85 of 318 cases (27%); the later price lies within the grid's 25 values in 162 (five years: 37 of 217, 17%) |
+| Backtest cases with market weights and a regressed beta | market weights for 318 of 318 (139 of 217 before); beta regressed on the 60 monthly returns before the filing for 137, filed from 2021-12-13 (median 0.93, 0.35 to 2.36), against 0 before |
 
 The exported workbook is a second implementation of the model. `tests/test_workbook.py` recalculates every
 formula cell with the [`formulas`](https://pypi.org/project/formulas/) package, an independent Python
 implementation of Excel's calculation, and compares the result with the app. Coca-Cola's DCF workbook at the
-card's default slider positions has 257 formula cells and 93 defined names; its value per share, $56.28, all 25
-grid cells and all 165 projected numbers (33 lines over five years) equal the app's, the largest difference
-$0.00005 on a line of billions. Typing 6% into the revenue growth input cell gives $63.33, the card's value with
+card's default slider positions has 262 formula cells and 95 defined names; its value per share, $58.35, all 25
+grid cells and all 170 projected numbers (34 lines over five years) equal the app's, the largest difference
+$0.00004 on a line of billions. Typing 6% into the revenue growth input cell gives $65.63, the card's value with
 the slider at 6.0. JPMorgan's residual income workbook (83 formula cells) gives $179.34, and $191.43 with ROE
 typed as 15%, both equal to the card's. A toy company worked by hand in the test comments is checked the same way.
 
-With ten years of prices every case weights debt against the market value of equity on its filing date, and the WACC now narrows the median gap (57.4% to 53.5%) where with five years it widened it (55.9% to 64.6%, because 78 filings fell back to book weights). On the 130 cases with a regressed beta the WACC narrows it a little (63.6% before it, 60.4% with it) and on the 172 earlier filings with beta 1 barely moves it (50.7% and 50.3%). Counting stock pay as a cost widens the gap (49.7% to 53.5%): two years later the market paid more than these defaults, and stock pay lowers them further. That is not evidence against counting it, since the gap measures distance from a later price, not accuracy; HOW_IT_WORKS section 9.
-Apple's defaults give $128.57 (WACC 10.24%) against a $342.01 close, Coca-Cola's $56.28 against $92.78: starting points, not fair values.
+With ten years of prices every case weights debt against the market value of equity on its filing date, and the WACC narrows the median gap (54.4% to 51.9%) where with five years it widened it (55.9% to 64.6%, because 78 filings fell back to book weights). On the 137 cases with a regressed beta the WACC narrows it a little (60.8% before it, 58.3% with it) and on the 181 earlier filings with beta 1 widens it a little (48.0% to 50.2%). With stock pay added back the 302 cases that tag it give 49.0%: two years later the market paid more than these defaults, and adding back a real cost moves an undershooting value up. That is not evidence against counting it, since the gap measures distance from a later price, not accuracy; HOW_IT_WORKS section 9.
+Apple's defaults give $144.73 (WACC 10.24%) against a $342.01 close, Coca-Cola's $58.35 against $92.78: starting points, not fair values.
 
 ### Search and assistant
 
 | Measure | Result |
 |---|---|
 | Passage search on the committed extract (3,708 passages): right passage in the top 5, 22 hand-labelled queries | 19 of 22 (21 of 22 filtered to the company) |
-| Search latency, committed extract | median 0.91 ms, p95 1.09 ms |
-| Search latency, all 100 companies (100,206 passages, the four Exhibit 13 documents included) | median 21.2 ms, p95 26.1 ms |
+| Search latency, committed extract | median 0.92 ms, p95 1.10 ms |
+| Search latency, all 100 companies (100,206 passages, the four Exhibit 13 documents included) | median 21.6 ms, p95 26.4 ms |
 | 40 hand-written questions, no model: figures, refusals, not found | 12 of 12, 10 of 10, 8 of 8 |
 | 40 hand-written questions: passage questions answered from the labelled section | 5 of 10 |
 
@@ -477,13 +477,13 @@ Planned work is in [docs/ROADMAP.md](docs/ROADMAP.md), the design in [docs/DESIG
 
 Every count below is recomputed by `tests/test_readme_limitations.py` from the files in `results/` or from the warehouse built on the committed extract.
 
-- Prices start in December 2016, so the backtest has 302 cases from 51 companies (217 with five years; the other 49 companies lack a line the default DCF needs or tag no stock-based compensation), on overlapping two-year windows, without dividends, with survivor bias. All 102 Yahoo series were fetched on 2026-12-24 keeping the end of the files they replaced: the five fixture companies and the ETFs end on 2026-12-21, the other 95 on 2026-12-23.
+- Prices start in December 2016, so the backtest has 318 cases from 53 companies (217 with five years; the other 47 companies lack a line the default DCF needs, such as operating income), on overlapping two-year windows, without dividends, with survivor bias. All 102 Yahoo series were fetched on 2026-12-24 keeping the end of the files they replaced: the five fixture companies and the ETFs end on 2026-12-21, the other 95 on 2026-12-23.
 - 15 companies (among them Alphabet, Meta, Visa, Mastercard and Berkshire Hathaway, most with two share classes) have no cover-page share count: a P/E but no EV/EBIT or FCF yield.
 - Yahoo restates closes for spin-offs (GE, RTX, Merck, IBM, AT&T, S&P Global, Comcast) and stock dividends as fractional splits; the app uses the same ratio, an approximation for a spin-off (S&P Global's FY2025 EPS is divided by 1.057).
-- Beta needs 60 monthly closes: Constellation Energy has 59 and gets beta 1, as do 172 of the 302 backtest cases (every 10-K filed before 2021-12-13, and 4 of Uber and Constellation). With five years of prices every case had beta 1 and the WACC made the backtest worse (64.6% against 55.9%); now it makes it better overall (53.5% against 57.4% before it), and the 130 cases with a regressed beta are slightly better (60.4% against 63.6%). Apple tags no interest expense (cost of debt = Treasury + 1.5 points).
+- Beta needs 60 monthly closes: Constellation Energy has 59 and gets beta 1, as do 181 of the 318 backtest cases (every 10-K filed before 2021-12-13, and 4 of Uber and Constellation). With five years of prices every case had beta 1 and the WACC made the backtest worse (64.6% against 55.9%); now it makes it better overall (51.9% against 54.4% before it), and the 137 cases with a regressed beta are slightly better (58.3% against 60.8%). Apple tags no interest expense (cost of debt = Treasury + 1.5 points).
 - Residual income (SIC 60 to 67): 20 of 24 valued (4 lack one cover-page share count); payout counts dividends, not buybacks; equity includes preferred; REIT payout held at 100%.
 - The screener's default period is each company's latest fiscal year, which is FY2026 for 23 companies and FY2025 for 77, so a screen compares years that end up to a year apart (the TTM period fixes this for most). Ratios on negative or tiny equity are shown as computed: nine companies with negative equity have a negative debt to equity, and AbbVie's FY2025 ROE is 15,367% on average equity of $27.5m.
-- The projected statements carry forward operating income only (no interest on cash, no income between operating income and pre-tax income, no buybacks beyond the DCF's stock pay line), hold every balance sheet line other than cash, working capital, net PP&E, debt and equity at its latest amount, and follow the DCF in counting stock pay twice for 37 of the 48 companies with a full default (Next steps, 1). ICE tags no net PP&E, so its amount stays in the other line.
+- The projected statements carry forward operating income only (no interest on cash, no income between operating income and pre-tax income, no buybacks beyond the DCF's stock pay line, which exists only for the 11 companies whose reinvestment rate comes from reported free cash flow), and hold every balance sheet line other than cash, working capital, net PP&E, debt and equity at its latest amount. ICE tags no net PP&E, so its amount stays in the other line.
 - A bank's gross margin is "not available" by design. Citigroup's tagged 2016 to 2018 provision includes $101m (2018) of policyholder benefits; 2019 to 2025 come from its FY2021 to FY2025 10-Ks.
 - Net interest margin uses the 10-K's average balance table, read for 8 of 24 finance filers (JPMorgan 2025 only, BNY 2024 and 2025; Wells Fargo's and BNY's from the 10-K's Exhibit 13); GS, MS and IBKR read "not available". On reported net interest income it sits below taxable-equivalent margins (Bank of America 1.99% vs 2.01%, Wells Fargo 2023 3.03% vs 3.06%); Schwab's is 0.03 points above its printed 2.74%. AmEx tags no loans total, and Wells Fargo none since 2022: its 2024 and 2025 loans are read from its Exhibit 13 balance sheet, so its provision to average loans exists for 2025 only.
 - Peers compare only the ratios the dictionary can compute: Interactive Brokers and Welltower report 7 of the 17 ratios and get no peers, and financial companies are compared on fewer ratios than the rest (a median of 10 of the 17 ratios for the 24 finance, insurance and real-estate companies against 13 for the other 76).
@@ -552,7 +552,7 @@ and a zero debt makes debt to equity look excellent. Every missing figure is
 therefore shown as "not available", sorts last in the screener and fails a
 filter only when the user asks, and the DCF card leaves an assumption empty
 with the reason instead of guessing; that is why the default DCF is complete
-for 48 of the 100 companies. A derived figure is labelled as derived and
+for 50 of the 100 companies. A derived figure is labelled as derived and
 shows its formula. The same habit applies to checks: the 44 accounting
 identities that fail in the evaluation suite are listed with both sides
 rather than dropped, because they show where a filer's tagging leaves a line
@@ -562,9 +562,6 @@ out.
 
 These follow from the limitations above, in the order I would do them:
 
-1. Count stock pay once in the DCF: the projected statements show that the operating
-   margin is already after the stock pay expense, so the switch counts it twice for the 37
-   of 48 companies whose reinvestment rate comes from capex and depreciation.
-2. Time a scheduled Airflow run with real downloads.
-3. Read Goldman Sachs's and Morgan Stanley's average balance tables, whose total row is
+1. Time a scheduled Airflow run with real downloads.
+2. Read Goldman Sachs's and Morgan Stanley's average balance tables, whose total row is
    labelled otherwise, so they get a net interest margin too.
