@@ -41,7 +41,7 @@ ROWS = (
     ("Net income", "net_income", "m"),
     ("Cash flow statement", None, ""),
     ("Depreciation and amortisation", "depreciation", "m"),
-    ("Change in working capital", "change_wc", "m"),
+    ("Increase in working capital", "change_wc", "m"),
     ("Operating cash flow", "operating_cash_flow", "m"),
     ("Capex", "capex", "m"),
     ("Capex less depreciation", "net_capex", "m"),
@@ -127,8 +127,10 @@ def assumption_rows(inputs: val.Inputs, overrides: dict, p: pj.Projection) -> li
         if key == "sbc_rate" and (overrides or {}).get(val.COUNT_SBC) is False:
             out.append((spec.label, "0% (switch off)", "the DCF's stock pay switch is off"))
             continue
+        # A slider holds its default rounded to its step, so a move is a
+        # difference of more than half a step.
         moved = (overrides or {}).get(key) is not None and default.value is not None \
-            and abs(overrides[key] - default.value) > 1e-12
+            and abs(overrides[key] - default.value) > spec.step / 2
         source = ("DCF slider, moved from its default; default: " if moved
                   else "DCF slider; default: ") + default.how
         out.append((spec.label, pct(v, 2), source))
@@ -144,7 +146,7 @@ def assumption_table(rows: list[tuple[str, str, str]]) -> dbc.Table:
                                html.Th("Value", scope="col", className="text-end"),
                                html.Th("Source", scope="col")]))
     body = [html.Tr([html.Th(a, scope="row"), html.Td(v, className="text-end"),
-                     html.Td(s, className="small")]) for a, v, s in rows]
+                     html.Td(s, className="small proj-source")]) for a, v, s in rows]
     return dbc.Table([head, html.Tbody(body)], **{**FIN_TABLE, "hover": False},
                      id="projection-assumptions")
 
@@ -181,9 +183,10 @@ def notes(p: pj.Projection, inputs: val.Inputs) -> list[str]:
                      "counts it a second time (docs/HOW_IT_WORKS.md, section 8); turn the stock "
                      "pay switch off to see the statements without it.")
         out.append(line)
-    out.append(f"FY{fy} is the 10-K as filed (its net income includes other income and costs "
-               "below operating income that the projection does not carry forward); the "
-               "subtotals it does not tag are not available. Interest is not earned on cash.")
+    out.append(f"FY{fy} is the 10-K as filed: its net income includes other income and costs "
+               "below operating income that the projection does not carry forward, its shares "
+               "bought back are all the repurchases it reports, and the subtotals it does not "
+               "tag are not available. Interest is not earned on cash.")
     return out
 
 
@@ -247,7 +250,7 @@ def projection_card() -> dbc.Card:
             graph_with_data("projection-chart", {"displaylogo": False}),
             html.Div(id="projection-result", className="mt-2"),
         ]),
-    ], className="mt-3")
+    ], className="mt-3", id="projection-card")
 
 
 def register(app, db) -> None:

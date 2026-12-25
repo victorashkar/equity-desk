@@ -277,3 +277,4 @@ body, .ed-navbar, .card, .card-header, .nav-tabs .nav-link, .fin-table td, .fin-
   border-bottom: 1px solid var(--ed-border); }
 #projection-table th[scope="col"]:nth-child(2), #projection-table tr > td:nth-child(2) {
   border-right: 1px solid var(--ed-border); }
+.fin-table td.proj-source { white-space: normal; min-width: 16rem; }

@@ -206,3 +206,39 @@ def test_card_is_in_the_company_view_under_the_dcf(wh):
     app = create_app(wh, llm=None)
     assert any("projection-result.children" in k and "projection-chart.figure" in k
                for k in app.callback_map)
+
+
+# ------------------------------------------------------------ docs/WORKED_EXAMPLE.md, step 13
+def test_worked_example_step_13_is_the_apps_first_projected_year(wh):
+    """Every figure step 13 prints for Coca-Cola's FY2026 column is the app's,
+    rounded to the US$ million as printed, and its inputs are the stored facts."""
+    from pathlib import Path
+    doc = (Path(__file__).resolve().parents[1] / "docs" / "WORKED_EXAMPLE.md").read_text()
+    step = doc[doc.index("## Step 13."):doc.index("## Where to see")]
+    rows = {r["fiscal_year"]: r for r in pj.company_rows(wh, "KO")}
+    for fy, ni, div in ((2023, 10_714, 7_952), (2024, 10_631, 8_359), (2025, 13_107, 8_779)):
+        assert (rows[fy]["net_income"], rows[fy]["dividends_paid"]) == (ni * M, div * M)
+    assert rows[2025]["ppe_net"] == 9_613 * M
+    p = pj.company_projection(wh, "KO")
+    d = {x.key: x.value for x in p.drivers}
+    assert (round(d["depreciation_rate"] * 100, 2), round(d["payout_ratio"] * 100, 2),
+            round(d["debt_to_revenue"] * 100, 2), d["other_net_assets"]) == (2.31, 72.83, 94.89, 54_912 * M)
+    y0, y1 = p.columns[0], p.columns[1]
+    assert y0.working_capital == 2_866 * M
+    printed = {
+        "revenue": "49,710", "operating_income": "12,384", "interest": "1,672",
+        "pretax_income": "10,712", "income_tax": "1,916", "net_income": "8,796",
+        "depreciation": "1,149", "capex": "2,129", "operating_cash_flow": "10,005",
+        "new_debt": "1,678", "dividends": "6,406", "buyback": "289",
+        "financing_cash_flow": "-5,017", "change_in_cash": "2,858", "cash": "13,128",
+        "working_capital": "2,806", "ppe": "10,594", "total_assets": "81,440", "debt": "47,170",
+        "equity": "34,270", "total_debt_and_equity": "81,440", "nopat": "10,169",
+        "unlevered_fcf": "8,959"}
+    for attr, text in printed.items():
+        assert f"{getattr(y1, attr) / M:,.0f}" == text, attr
+        assert text in step, attr
+    assert round(y1.change_wc / M) == -60 and round(y1.roe * 100, 1) == 27.3 and "27.3%" in step
+    y5 = p.columns[5]
+    assert f"{y5.cash / M:,.0f}" == "25,656" and round(y5.cash_to_revenue * 100, 1) == 44.7
+    assert "25,656" in step and "44.7%" in step and "21.4%" in step
+    assert abs(y1.balance_gap) < 0.01

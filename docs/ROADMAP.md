@@ -418,6 +418,29 @@ step adds trading, broker connections or investment advice.
   backtest's median gap with and without stock pay (53.5% and 49.7% on 302
   cases); the evaluation suite traces the default and the diluted count to
   the raw rows (411,637 checks).
+- After 1.0.0 (issue 104): the three statements projected behind the DCF.
+  `projection.py` turns the DCF's assumptions into five years of income
+  statement, cash flow statement and net balance sheet from the latest
+  10-K, with cash taken only from the cash flow statement, net PP&E (a new
+  concept, `ppe_net`, tagged by 96 of 100 companies) rolled by capex less
+  depreciation, dividends at the three-year payout and debt at its last ratio
+  to revenue. A Projection card under the DCF shows the filed year beside
+  the five projected years, each assumption's source and a chart of cash,
+  debt and equity with its data table. On all 48 companies with a full
+  default DCF every projected year balances within $1 (largest gap
+  $0.0002), each year's cash change is the cash flow total and the unlevered
+  free cash flow equals the DCF's exactly; a toy company is worked by hand
+  in tests/test_projection.py and Coca-Cola's FY2026 in
+  docs/WORKED_EXAMPLE.md, step 13.
+- Open (found by issue 104): the DCF counts stock pay twice for the 37 of
+  48 companies whose reinvestment rate comes from capex and depreciation.
+  Its operating margin is GAAP operating income / revenue, already after the
+  stock pay expense, and the switch subtracts stock pay again. The fix is
+  to count it once for every company: with the switch on, no separate line
+  where the margin already holds the expense; with it off, add the expense
+  back as reported free cash flow does. Every default value, the backtest,
+  the scenarios and the README figures of issue 103 would change, so it is
+  its own issue; until then the Projection card names the double count.
 
 ## Planned, in order
 

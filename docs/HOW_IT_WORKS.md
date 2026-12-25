@@ -1644,6 +1644,128 @@ tornado of the 48 companies with a full default DCF is centred on its base
 DCF; the operating margin tops 16 of them, beta 15, the equity risk premium
 12, stock-based compensation 3 and the reinvestment rate 2.
 
+### The three statements behind the DCF
+
+The DCF values one number a year, free cash flow. That hides whether the
+assumptions describe a business that makes sense: does cash pile up with
+nowhere to go, does debt run away from equity, does the return on equity
+drift to something no company earns? An analyst answers that by projecting
+the three statements together, linked so that every dollar shows up in
+each statement it touches. The Projection card under the DCF does that for
+the five projected years, starting from the latest 10-K, and follows the
+DCF's sliders and switches.
+
+**How the statements link, in plain English.**
+
+1. *The income statement.* Revenue and operating income are the DCF's
+   (revenue growing at the growth slider, times the operating margin).
+   Interest is the cost of debt slider times the debt at the start of the
+   year. Tax is the tax rate on what is left. What remains is net income.
+2. *The cash flow statement starts from net income.* It adds back
+   depreciation, because depreciation is a cost on the income statement
+   but no cash leaves that year; subtracts the extra cash tied up in
+   working capital; subtracts capex; adds new borrowing; and subtracts the
+   dividends and the shares bought back. The total is the change in cash.
+3. *The balance sheet takes its cash from the cash flow statement*, never
+   from a formula of its own. Net property, plant and equipment grows by
+   capex and shrinks by depreciation. Working capital grows by the amount
+   the cash flow statement subtracted. Equity grows by net income and
+   shrinks by dividends and buybacks. Debt is whatever the cash flow
+   statement borrowed.
+
+Because cash is the only plug and it comes from the cash flow statement,
+the balance sheet balances only if each of those links is right: a dollar
+of net income that reached equity but not cash, or capex that left cash
+but never reached PP&E, would show as a gap. The card prints the gap for
+every year, and the tests require it to be under $1.
+
+**Where each assumption comes from.** Seven are the DCF's sliders
+(growth, margin, tax, reinvestment, working capital, stock pay, cost of
+debt), so a slider move changes the DCF and the statements together. Three
+are read from the filings by stated rules:
+
+- depreciation is its share of revenue over the last three fiscal years,
+  and capex is that depreciation plus the DCF's "capex beyond
+  depreciation" (NOPAT x reinvestment rate), so capex - depreciation is
+  exactly what the DCF reinvests;
+- dividends are net income times the payout ratio of the last three years
+  (dividends paid / net income; none in a loss year; 0%, said so, when no
+  dividends are tagged, as at Amazon or Netflix);
+- debt stays at its last ratio to revenue, so the company borrows more as
+  it grows, and pays interest on the debt it starts each year with.
+
+Everything else on the balance sheet (goodwill, brands, investments,
+leases, deferred taxes, minority interests, other liabilities) is one line,
+"other assets less other liabilities", held at its latest amount: equity +
+debt - cash - working capital - net PP&E. The balance sheet is shown net:
+supplier bills and other operating liabilities are set against the assets
+they pay for inside working capital, so the liabilities left are the debt.
+Net PP&E is a new line in the concept dictionary,
+`PropertyPlantAndEquipmentNet`, or the total with finance lease assets
+some companies tag since 2019; 96 of the 100 companies tag it. Where it is
+not tagged (ICE), the latest amount stays inside the other line and the
+PP&E line shows only what is added after.
+
+**The link to the DCF.** The cash the business makes before paying lenders
+and shareholders, unlevered free cash flow, is NOPAT + depreciation - capex
+- the increase in working capital - stock pay. With capex built as above,
+that is NOPAT - capex beyond depreciation - working capital - stock pay:
+the DCF's free cash flow, line for line, and the tests require the two to
+be equal exactly, not just close. Net income is NOPAT less the after-tax
+interest, so the change in cash is unlevered free cash flow - interest x
+(1 - tax rate) + new debt - dividends.
+
+**What it shows.** For Coca-Cola on the defaults (WORKED_EXAMPLE.md, step
+13), FY2026 net income is $8,796m against $13,107m filed for FY2025,
+because the projection carries forward only operating income and not the
+$3,890m of interest income, bottler profits and other income between
+operating income and income before tax in FY2025. Return on opening equity
+starts at 27.3% and drifts to 24.8% by FY2030, and cash climbs from 21.4% of
+revenue to 44.7%: debt grows with revenue and 72.83% of profit is paid out,
+so the cash the business makes has nowhere to go. A real Coca-Cola would
+buy back shares or repay debt. The DCF value does not depend on that,
+since it values the free cash flow, but the statements show what the
+defaults leave idle. McDonald's, whose equity is negative, gets no return
+on equity until the projected profits make its opening equity positive.
+
+**A double count the statements exposed.** The DCF's stock pay switch (on
+by default) subtracts stock-based compensation from free cash flow as if it
+were paid in cash. The statements show it as cash spent buying back the
+shares given to staff, which keeps the share count flat as the DCF's
+division by today's shares assumes. But the operating margin the DCF starts
+from is GAAP operating income / revenue, and GAAP operating income is
+already after the stock pay expense. So where the reinvestment rate comes
+from capex and depreciation (37 of the 48 companies with a full default
+DCF), the DCF counts stock pay twice: once inside the margin and once as
+the buyback. Where depreciation is not tagged, the reinvestment rate comes
+from free cash flow as reported, which adds stock pay back, and the
+subtraction counts it once, as intended. The projection follows the DCF
+so the two agree to the dollar, prints the buyback as its own line and
+says which case applies; turning the switch off removes the line. Fixing
+the DCF so that stock pay is counted once for every company changes every
+default value, the backtest and the scenarios, and is listed in
+docs/ROADMAP.md.
+
+**What it leaves out.** Cash earns no interest (so interest does not
+depend on cash and nothing has to be solved in a loop); income between
+operating income and income before tax is not projected; buybacks beyond
+the stock pay line, acquisitions and other investing are not projected;
+net income is to all owners, minority interests included; and a projected
+loss earns a tax credit at the tax rate, as the DCF's NOPAT does.
+
+**How it is checked.** A toy company is worked by hand for two years in
+`tests/test_projection.py`: revenue 1,000 growing 10%, margin 20%, tax 25%,
+5% cost of debt on 400 of debt, depreciation 5% of revenue, half of profit
+paid out. Year 1: operating income 220, interest 20, net income 150;
+depreciation 55, capex 88, working capital 10, dividends 75, stock pay 11,
+new debt 40; cash up 61 to 211; net assets 211 + 110 + 333 + 350 = 1,004 =
+debt 440 + equity 564; unlevered free cash flow 111, the DCF's. Then all 48
+companies with a full default DCF: every projected year balances (the
+largest gap is $0.0002, a rounding of the floating point), each year's cash
+is last year's plus the cash flow total, and the unlevered free cash flow
+equals the DCF's exactly in all 240 company-years. Coca-Cola's FY2026
+column is checked figure by figure against WORKED_EXAMPLE.md.
+
 ## 9. Testing the DCF against what happened later
 
 A DCF can be made to say anything, so the project measures how its default
