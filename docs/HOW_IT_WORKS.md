@@ -1766,6 +1766,66 @@ is last year's plus the cash flow total, and the unlevered free cash flow
 equals the DCF's exactly in all 240 company-years. Coca-Cola's FY2026
 column is checked figure by figure against WORKED_EXAMPLE.md.
 
+### The model as a spreadsheet you can audit
+
+Analysts hand in and check valuations as spreadsheets. The **Download model
+(.xlsx)** button under the DCF sliders writes the DCF you are looking at,
+with the sliders where you left them, to an Excel workbook (a bank or
+insurer gets its residual income model from the same button on its card).
+The point is that the workbook does not contain the app's answers pasted in
+as numbers: it contains the calculation.
+
+**What is in it.**
+
+- *Inputs.* One row per input: the eleven slider assumptions, the 10-year
+  Treasury yield, the two switches (1 = on), the latest 10-K's revenue,
+  debt, cash, the other bridge lines and the share count, and the
+  projection's two rules (depreciation to revenue, payout ratio). Each row
+  says where the number comes from: whether it is the company default or a
+  value you set, the rule and the figures it used, the XBRL tags, and the
+  accession numbers of the 10-Ks behind it. Inputs are blue, and each has
+  a name (`Growth`, `Margin`, `TaxRate`, `Revenue0`, `Shares`...) that the
+  formulas use, so `=Revenue0*(1+Growth)` reads like the formula in this
+  document.
+- *Projection.* Revenue, NOPAT, capex beyond depreciation, working capital,
+  stock pay and free cash flow for years 1 to 5, then the three statements
+  of the section above, every cell a formula on the Inputs.
+- *DCF.* Cost of equity, the WACC, each year's discount factor and present
+  value, the terminal value, the bridge from enterprise value to equity
+  value, and the value per share.
+- *Sensitivity.* The 5 x 5 grid of value per share. Each cell is a whole
+  DCF in one formula at its row's WACC and its column's terminal growth.
+- *Sources.* Every stored filing fact behind the inputs (tag, accession,
+  form, filing date, SEC URL), the Treasury yield and the close.
+
+The only typed numbers are on the Inputs sheet (and the year numbers 1 to 5
+heading the columns). Change the growth input from 3.69% to 6% and every
+other sheet follows; Excel and LibreOffice recalculate when the file opens.
+Amounts are stored in dollars and shown in millions.
+
+**Why it is also a test.** A spreadsheet written from the same formulas is a
+second, separate implementation of the model: if the Python code and the
+workbook disagree, one of them is wrong. `tests/test_workbook.py` runs every
+formula of the exported file through the `formulas` package, a Python
+program that calculates Excel formulas the way Excel does and shares no
+code with this project, and compares the results with the app. For
+Coca-Cola at the card's default sliders the workbook has 257 formula cells;
+its value per share ($56.28), all 25 grid cells and all 165 projected
+numbers equal the app's to the cent (the largest difference is $0.00005, on
+lines of billions of dollars, from the order a computer adds decimals in).
+Typing 6% into the growth cell gives $63.33, which is what the card shows
+with the growth slider at 6.0. JPMorgan's residual income workbook gives
+$179.34, and $191.43 with ROE typed as 15%, both the card's. A toy company
+is worked by hand in the test: revenue 1,000 growing 10% gives 1,100 in
+year 1, NOPAT 1,100 x 20% x 75% = 165, free cash flow 165 - 33 - 10 - 11 =
+111, the WACC 4% + 1 x 5% = 9%. The test also checks that no cell outside
+Inputs holds a typed number, so no result has been pasted in.
+
+**What it does not do.** The rules behind the defaults (a three-year sum,
+the median ROE) are worked in Python and typed into Inputs with their
+working spelled out, not rebuilt from the filed history with formulas. The
+workbook was checked with the `formulas` package, not opened in Excel here.
+
 ## 9. Testing the DCF against what happened later
 
 A DCF can be made to say anything, so the project measures how its default
