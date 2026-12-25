@@ -203,7 +203,7 @@ def test_python_recomputation_matches_the_fixture(fx):
 def test_benchmark_recomputes_every_percentile_on_the_extract(wh):
     from equity_desk import config
     p = bench.reconcile_percentiles(wh, config.EXTRACT_DIR)
-    assert p["rows"] == p["python_rows"] == 2500       # 100 x (14 FY + 11 TTM ratios)
+    assert p["rows"] == p["python_rows"] == 2600       # 100 x (15 FY + 11 TTM ratios)
     assert p["mismatch_count"] == 0, p["mismatches"]
     assert p["ranked"] > 1800
 
