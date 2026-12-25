@@ -231,6 +231,7 @@ flowchart LR
         SCR[screener<br/>filters, missing kept, sort last]
         IND[indicators<br/>SMA, EMA, RSI, MACD, Bollinger]
         VAL[valuation<br/>DCF at the WACC, sensitivity grid,<br/>scenarios, tornado;<br/>residual income for banks]
+        PROJ[projection<br/>three statements behind<br/>the DCF, balance check]
         MULT[multiples<br/>peer EV/Revenue, EV/EBIT,<br/>EV/EBITDA, P/E; football field]
         BRG[bridge<br/>EV to equity: debt, leases,<br/>preferred, minority, cash]
         SURF[surface<br/>3D value surfaces,<br/>implied growth and margin]
@@ -281,6 +282,7 @@ flowchart LR
     DB --> PCT --> SCR & APP
     IND & SCR --> APP
     VAL --> SURF & BT
+    DB & VAL --> PROJ --> APP
     BRG --> VAL & MULT
     VAL & SURF & MULT --> APP
     SRCH --> ASK

@@ -157,3 +157,52 @@ def test_every_company_with_a_default_dcf_balances_and_matches_its_dcf(wh):
         assert p.cash_links, t
         done.append(t)
     assert len(done) == 48
+
+
+# ------------------------------------------------------------ the Projection card
+def _text(component) -> str:
+    """Every string inside a Dash component tree."""
+    if component is None:
+        return ""
+    if isinstance(component, (str, int, float)):
+        return str(component)
+    if isinstance(component, (list, tuple)):
+        return " ".join(t for t in (_text(c) for c in component) if t)
+    return _text(getattr(component, "children", None))
+
+
+def test_card_shows_the_filed_year_beside_five_projected_years_with_sources(wh):
+    from equity_desk.views.projection import projection_outputs
+    inputs = val.company_inputs(wh, "KO")
+    body, fig = projection_outputs(inputs, pj.company_rows(wh, "KO"), {}, dark=True)
+    text = _text(body)
+    assert "FY2025 filed" in text and "FY2030P projected" in text
+    assert "equals the DCF's free cash flow exactly in all five years" in text
+    # Each assumption names its source: the DCF slider's default rule or a projection rule.
+    assert "DCF slider; default: operating income" in text
+    assert "dividends paid $25,090m / net income $34,452m, FY2023-FY2025" in text
+    assert "depreciation and amortisation $3,253m / revenue $140,756m, FY2023-FY2025" in text
+    # Coca-Cola tags depreciation, so the note names the stock pay double count.
+    assert "counts it a second time" in text
+    assert [t.name for t in fig.data] == ["Cash", "Debt", "Shareholders' equity"]
+    assert list(fig.data[0].x) == ["FY2025", "FY2026P", "FY2027P", "FY2028P", "FY2029P", "FY2030P"]
+    assert fig.data[0].y[0] == pytest.approx(10_270)       # $10,270m cash, FY2025 10-K
+    # A slider move reaches the card: a 10% margin lowers every projected year's cash.
+    _, low = projection_outputs(inputs, pj.company_rows(wh, "KO"), {"operating_margin": 0.10})
+    assert all(a < b for a, b in zip(low.data[0].y[1:], fig.data[0].y[1:]))
+
+
+def test_card_says_why_when_there_is_no_projection(wh):
+    from equity_desk.views.projection import projection_outputs
+    # Johnson & Johnson does not tag operating income, so its DCF waits for a margin.
+    body, fig = projection_outputs(val.company_inputs(wh, "JNJ"), pj.company_rows(wh, "JNJ"), {})
+    assert "Projection not available: the DCF has no value yet" in _text(body) and fig.data == ()
+    body, _ = projection_outputs(val.company_inputs(wh, "JPM"), pj.company_rows(wh, "JPM"), {})
+    assert "residual income card" in _text(body)
+
+
+def test_card_is_in_the_company_view_under_the_dcf(wh):
+    from equity_desk.app import create_app
+    app = create_app(wh, llm=None)
+    assert any("projection-result.children" in k and "projection-chart.figure" in k
+               for k in app.callback_map)

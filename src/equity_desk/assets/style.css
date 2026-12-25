@@ -270,3 +270,10 @@ body, .ed-navbar, .card, .card-header, .nav-tabs .nav-link, .fin-table td, .fin-
   .cmp-narrow { display: block; }
   .cmp-cards, .cmp-grid { grid-template-columns: 1fr; }
 }
+
+/* Projection card: a section head (income statement, cash flow, balance
+   sheet) spans the row; the filed year is set apart from the projected ones. */
+.fin-table th.proj-section { color: var(--ed-muted); font-weight: 600; padding-top: var(--ed-space-2);
+  border-bottom: 1px solid var(--ed-border); }
+#projection-table th[scope="col"]:nth-child(2), #projection-table tr > td:nth-child(2) {
+  border-right: 1px solid var(--ed-border); }
