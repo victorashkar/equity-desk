@@ -1120,6 +1120,48 @@ def library_summary(con, extract_dir: Path) -> dict:
     return out
 
 
+def multiples_history_summary(con) -> dict:
+    """What mart.multiples_history holds: month ends, the basis of each, how
+    many carry each multiple, and where each company's latest P/E sits in its
+    own history (multiples_history.summarise)."""
+    from . import multiples_history as mh
+    rows, basis = con.execute(
+        "SELECT count(*), count(DISTINCT ticker) FROM mart.multiples_history").fetchone(), \
+        dict(con.execute("SELECT coalesce(basis, 'none'), count(*) FROM mart.multiples_history "
+                         "GROUP BY 1").fetchall())
+    out = {"rows": rows[0], "companies": rows[1], "basis": basis,
+           "first_ttm": str(con.execute("SELECT min(month_end) FROM mart.multiples_history "
+                                        "WHERE basis = 'TTM'").fetchone()[0])}
+    for key, _ in mh.MULTIPLES:
+        out[key] = {"with_value": con.execute(
+            f"SELECT count({key}) FROM mart.multiples_history").fetchone()[0],
+            "reasons": dict(con.execute(
+                f"SELECT {key}_reason, count(*) FROM mart.multiples_history "
+                f"WHERE {key}_reason IS NOT NULL GROUP BY 1 ORDER BY 2 DESC").fetchall())}
+    below = above = summarised = 0
+    for (t,) in con.execute("SELECT DISTINCT ticker FROM mart.multiples_history ORDER BY 1").fetchall():
+        s = mh.summarise(mh.history(con, t), "pe")
+        if s.median is None or s.latest is None:
+            continue
+        summarised += 1
+        below += s.latest < s.median
+        above += s.latest > s.median
+    out["latest_pe"] = {"companies_with_summary": summarised, "below_own_median": below,
+                        "above_own_median": above}
+    return out
+
+
+def multiples_history_report(m: dict) -> str:
+    lp = m["latest_pe"]
+    return (f"Multiples history: {m['rows']:,} month ends of {m['companies']} companies "
+            f"({m['basis'].get('TTM', 0):,} on TTM figures from {m['first_ttm']}, "
+            f"{m['basis'].get('FY', 0):,} on the latest fiscal year, {m['basis'].get('none', 0)} "
+            f"before any 10-K filed); P/E at {m['pe']['with_value']:,}, EV/EBIT at "
+            f"{m['ev_ebit']['with_value']:,}, EV/revenue at {m['ev_revenue']['with_value']:,}; "
+            f"latest P/E below its own median for {lp['below_own_median']} of "
+            f"{lp['companies_with_summary']} companies, above for {lp['above_own_median']}")
+
+
 def freshness(con, as_of: date) -> dict:
     """Rows and age in days of every source table on `as_of`, against the
     limits of the scheduled refresh, and each symbol's latest close."""
@@ -1160,6 +1202,7 @@ def run(extract_dir: Path = config.EXTRACT_DIR, as_of: date | None = None) -> di
         "bridge": bridge_effect(con),
         "stock_based_compensation": sbc_effect(con),
         "market": market_coverage(con),
+        "multiples_history": multiples_history_summary(con),
         "valuation_backtest": backtest.run(con, extract_dir),
         "library": library_summary(con, extract_dir),
         "assistant": asst.measure(con),
@@ -1327,6 +1370,8 @@ def report(r: dict) -> str:
                      + (f" against close ${v['close']:,.2f} (P/B {v['market_pb']:.2f}x)"
                         if "close" in v else ""))
     lines.append(market_report(r["market"]))
+    if "multiples_history" in r:
+        lines.append(multiples_history_report(r["multiples_history"]))
     lines.append(backtest.report(r["valuation_backtest"]))
     lines.append(library_report(r["library"]))
     lines.append(asst.report(r["assistant"]))

@@ -268,15 +268,20 @@ def test_schema_tests_pass_on_the_extract(tmp_path):
     one row per company and year, the ticker known, the figure present and
     positive, the passage kept. One more (issue #103) makes 174: stock-based
     compensation in fundamentals_wide is never negative. One more (issue
-    #104) makes 175: net PP&E in fundamentals_wide is never negative."""
+    #104) makes 175: net PP&E in fundamentals_wide is never negative. 31
+    for the month-end multiples (issue #116) make 206: 22 on
+    multiples_history (the key, the last close of each month, nothing filed
+    after the month end used and nothing filed by then skipped, the three
+    formulas, a reason for every missing multiple, column checks), 6 on
+    stg_figure_vintages and 3 on stg_cover_shares."""
     db = _computed_warehouse(tmp_path)
     out = pipeline.schema_tests(db, "2026-12-22", tmp_path / "dbt")
     assert out["ran"] is True
-    assert (out["tests"], out["pass"], out["warn"], out["fail"], out["error"]) == (175, 174, 1, 0, 0)
+    assert (out["tests"], out["pass"], out["warn"], out["fail"], out["error"]) == (206, 205, 1, 0, 0)
     assert out["failed"] == []
     assert out["warned"] == ["net_margin_above_1_for_review (1 rows)"]
     assert pipeline.format_schema_tests(out).startswith(
-        "dbt schema tests: 175 run, 174 pass, 1 warn, 0 fail, 0 error")
+        "dbt schema tests: 206 run, 205 pass, 1 warn, 0 fail, 0 error")
 
 
 @needs_dbt

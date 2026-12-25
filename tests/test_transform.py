@@ -20,7 +20,8 @@ from equity_desk.warehouse import build
 from conftest import FIXED_TODAY
 
 MARTS = ["fundamentals_wide", "ratios", "valuation_snapshot", "freshness", "revisions",
-         "fundamentals_quarterly", "ttm", "ratios_ttm", "ttm_growth", "ratio_percentiles"]
+         "fundamentals_quarterly", "ttm", "ratios_ttm", "ttm_growth", "ratio_percentiles",
+         "multiples_history"]
 
 HAS_DBT = bool(shutil.which("dbt") or Path(sys.executable).with_name("dbt").exists())
 needs_dbt = pytest.mark.skipif(not HAS_DBT, reason="dbt-duckdb not installed")
@@ -47,7 +48,8 @@ def test_build_order_puts_dependencies_first_and_finds_cycles():
     order = build_order(models)
     assert set(order) == {"stg_companies", "stg_fundamentals", "stg_prices",
                           "stg_shares_outstanding", "stg_quarterly_fundamentals",
-                          "stg_average_balances", "stg_printed_loans", *MARTS}
+                          "stg_average_balances", "stg_printed_loans", "stg_figure_vintages",
+                          "stg_cover_shares", *MARTS}
     for name in order:
         for dep in models[name].refs:
             assert order.index(dep) < order.index(name), (dep, name)

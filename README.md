@@ -33,9 +33,9 @@ What it does:
 - **Watchlists, a Learn tab** with six short lessons worked on stored figures, and a dark/light theme.
 - **Keyboard and screen reader**: a "Show data" toggle under every chart (price, indicators, trends, waterfall, football field, tornado, 3D surface, projection, Compare) opens the plotted numbers as a table with units and sources, checked by a test against the chart's traces value for value; a skip link, a focus ring in its own colour, a label on every slider, filter and dropdown, and a spoken line when a slider move changes the DCF. Vendored axe-core checks every tab in both themes in CI.
 
-The ratios, multiples, trailing twelve-month (TTM) figures, table ages, revision history and each ratio's percentile within its industry are dbt-duckdb models in [src/equity_desk/dbt](src/equity_desk/dbt) (seven staging views and ten
-marts: `fundamentals_wide`, `ratios`, `valuation_snapshot`, `freshness`, `revisions`, `fundamentals_quarterly`, `ttm`, `ratios_ttm`, `ttm_growth`, `ratio_percentiles`), formulas stored as text, checked by 175 dbt schema tests (unique keys, not null, relationships, margin and bank ratio ranges, stock-based compensation never negative, one figure per bank and year read from the average balance tables or an Exhibit 13 balance sheet, change = latest - first on revisions, one row per fiscal quarter, TTM
-only over four contiguous quarters and TTM growth over eight, percentiles from 0 to 1 and the count of companies ranked). Each refresh and
+The ratios, multiples, trailing twelve-month (TTM) figures, table ages, revision history, each ratio's percentile within its industry and each company's multiples at every month end are dbt-duckdb models in [src/equity_desk/dbt](src/equity_desk/dbt) (nine staging views and eleven
+marts: `fundamentals_wide`, `ratios`, `valuation_snapshot`, `freshness`, `revisions`, `fundamentals_quarterly`, `ttm`, `ratios_ttm`, `ttm_growth`, `ratio_percentiles`, `multiples_history`), formulas stored as text, checked by 206 dbt schema tests (unique keys, not null, relationships, margin and bank ratio ranges, stock-based compensation never negative, one figure per bank and year read from the average balance tables or an Exhibit 13 balance sheet, change = latest - first on revisions, one row per fiscal quarter, TTM
+only over four contiguous quarters and TTM growth over eight, percentiles from 0 to 1 and the count of companies ranked, and on the month-end multiples one row per company and month, nothing filed after the month end used and nothing filed by then skipped). Each refresh and
 Airflow run runs them after building the marts (the `schema_tests` step) and stops on a failed test. Two Apache Airflow DAGs keep the data current: weekly for SEC
 fundamentals and filing text, daily for prices and Treasury yields.
 
@@ -225,11 +225,12 @@ flowchart LR
         NORM[xbrl_normalise<br/>one value per concept and year,<br/>latest filing wins]
         QTR[quarterly<br/>fiscal quarter calendar,<br/>Q4 = year - three 10-Qs]
         XI[xbrl_instance<br/>10-Q XBRL file where<br/>company facts stop early]
+        PIT[point_in_time<br/>each figure's values and the<br/>filing date each became public]
         AB[average_balances<br/>banks' average balance tables:<br/>average interest-earning assets]
         PR[prices<br/>gap, jump, split checks]
         WH[warehouse<br/>build schemas, load, compute]
         TR[transform<br/>run dbt model files,<br/>or dbt build]
-        DBT[dbt/<br/>stg_* views, ratios,<br/>valuation_snapshot, freshness,<br/>revisions, quarterly, ttm,<br/>ratios_ttm, ttm_growth,<br/>ratio_percentiles,<br/>175 schema tests]
+        DBT[dbt/<br/>stg_* views, ratios,<br/>valuation_snapshot, freshness,<br/>revisions, quarterly, ttm,<br/>ratios_ttm, ttm_growth,<br/>ratio_percentiles,<br/>multiples_history,<br/>206 schema tests]
     end
 
     subgraph Analytics[Analytics]
@@ -253,6 +254,7 @@ flowchart LR
         CMP[compare<br/>two to four companies: ratios,<br/>best and worst, indexed revenue]
         PCT[percentiles<br/>rank in SIC division,<br/>strips, screener filter]
         SUMM[summary<br/>one-page company summary:<br/>stored figures only]
+        MH[multiples_history<br/>own P/E, EV/EBIT, EV/revenue<br/>by month end: median, band]
     end
 
     subgraph UI[Dash app]
@@ -279,7 +281,8 @@ flowchart LR
     EXT --> NORM & QTR & PR
     CON --> NORM & QTR
     EXT --> XI --> QTR
-    NORM & QTR & PR & PAS --> WH
+    NORM & QTR --> PIT
+    NORM & QTR & PIT & PR & PAS --> WH
     PAS --> AB --> WH
     WH --> TR --> DBT --> DB
     WH --> DB
@@ -288,6 +291,7 @@ flowchart LR
     TRD --> APP
     DB & VAL --> CMP --> APP
     DB --> PCT --> SCR & APP
+    DB --> MH --> APP & EVAL
     IND & SCR --> APP
     VAL --> SURF & BT
     DB & VAL --> PROJ --> APP

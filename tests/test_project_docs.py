@@ -78,7 +78,7 @@ def test_closing_sections_exist_in_order():
 
 def test_readme_summary_names_the_dbt_marts_and_their_tests():
     """The summary above the first heading says where the ratios are computed:
-    the dbt project, its ten marts (each a model file that exists), the number
+    the dbt project, its eleven marts (each a model file that exists), the number
     of schema tests (counted from the model YAML) and the pipeline step and CI
     step that run them."""
     yaml = pytest.importorskip("yaml")   # comes with dbt-core (the dbt extra)
@@ -87,13 +87,14 @@ def test_readme_summary_names_the_dbt_marts_and_their_tests():
     dbt_dir = ROOT / "src" / "equity_desk" / "dbt"
     assert "dbt-duckdb models in [src/equity_desk/dbt](src/equity_desk/dbt)" in summary
     marts = ("fundamentals_wide", "ratios", "valuation_snapshot", "freshness", "revisions",
-             "fundamentals_quarterly", "ttm", "ratios_ttm", "ttm_growth", "ratio_percentiles")
+             "fundamentals_quarterly", "ttm", "ratios_ttm", "ttm_growth", "ratio_percentiles",
+             "multiples_history")
     for mart in marts:
         assert f"`{mart}`" in summary
         assert (dbt_dir / "models" / "marts" / f"{mart}.sql").exists()
     assert len(list((dbt_dir / "models" / "marts").glob("*.sql"))) == len(marts)
-    assert len(list((dbt_dir / "models" / "staging").glob("stg_*.sql"))) == 7
-    assert "seven staging views and ten marts" in " ".join(summary.split())
+    assert len(list((dbt_dir / "models" / "staging").glob("stg_*.sql"))) == 9
+    assert "nine staging views and eleven marts" in " ".join(summary.split())
 
     def count(node: dict) -> int:
         n = len(node.get("data_tests", []))
@@ -106,7 +107,7 @@ def test_readme_summary_names_the_dbt_marts_and_their_tests():
             tests += count(model)
         for source in doc.get("sources", []):
             tests += sum(count(t) for t in source.get("tables", []))
-    assert tests == 175
+    assert tests == 206
     assert f"checked by {tests} dbt schema tests" in summary.replace("\n", " ")
     assert "`schema_tests` step" in summary
     assert "dbt build --project-dir src/equity_desk/dbt" in CI

@@ -100,6 +100,18 @@ tables, and compares them with what the warehouse holds.
              against the raw split file. (The raw files are the CSVs fetch.py writes from each
              Yahoo response; tests/test_fetch_prices.py compares them with
              the cached responses where data/raw is present.)
+  multiples_history
+             Every row of mart.multiples_history (each company's P/E,
+             EV/EBIT and EV/revenue at every month end), missing ones
+             included, recomputed by multiples_history.recompute: the month
+             ends and closes from the raw price file, the facts cut to those
+             filed by the month end and normalised again, the four-quarter
+             sums, contiguity and basis, the cover-page count filed by then
+             from the raw company facts, the split factor from the raw split
+             file, the bridge and the three multiples written again in Python.
+             Four checks a row: the inputs (month end, close, basis, period
+             end, the figures, debt, cash, other claims, shares, split
+             factor, market cap and enterprise value) and each multiple.
   revision   Every row of mart.revisions (each reported figure's first and
              latest value) is rebuilt from the raw facts of its tag and fiscal
              year (10-K rows, full-year flows, balance-sheet dates that end a
@@ -153,6 +165,7 @@ from pathlib import Path
 
 from . import assistant as asst
 from . import config
+from . import multiples_history as mh
 from .bench import (PCT_TOL, TTM_USD, USD_TOL, add_average_balances, add_printed_loans, python_ratios,
                     python_ttm_growth, python_ttm_ratios)
 from .concepts import (BRIDGE_CONCEPTS, CONCEPTS, DCF_CONCEPTS, CONCEPTS_BY_KEY, CORE_CONCEPTS, PROVISION_PARTS,
@@ -1508,6 +1521,41 @@ def revision_checks(con, raw: dict[str, RawFacts], extract_dir: Path) -> Family:
     return fam
 
 
+HISTORY_INPUTS = ("close", "revenue", "operating_income", "net_income", "total_debt", "cash",
+                  "other_claims", "shares", "split_factor", "market_cap", "enterprise_value")
+
+
+def multiples_history_checks(con, extract_dir: Path = config.EXTRACT_DIR) -> Family:
+    """mart.multiples_history against multiples_history.recompute, row by row."""
+    fam = Family("multiples_history", "item")
+    for t in config.COMPANIES:
+        stored = {r["month_end"].isoformat(): r for r in mh.history(con, t)}
+        raw_rows = mh.recompute(t, extract_dir)
+        for extra in sorted(set(stored) - {r["month_end"] for r in raw_rows}):
+            fam.add(False, item="inputs", ticker=t, month_end=extra,
+                    problem="month end in the mart, not in the raw price file")
+        for r in raw_rows:
+            m = stored.get(r["month_end"])
+            where = {"ticker": t, "month_end": r["month_end"]}
+            if m is None:
+                fam.add(False, item="inputs", **where, problem="month end missing from the mart")
+                continue
+            problems = [f"{k}: mart {m[k]!r}, raw {r.get(k)!r}" for k in HISTORY_INPUTS
+                        if not _close_enough(m[k], r.get(k), 0.0)]
+            if m["basis"] != r["basis"] or (m["period_end"].isoformat() if m["period_end"] else None) \
+                    != r["period_end"]:
+                problems.append(f"basis: mart {m['basis']} {m['period_end']}, "
+                                f"raw {r['basis']} {r['period_end']}")
+            if (m["shares_as_of"].isoformat() if m["shares_as_of"] else None) != r["shares_as_of"]:
+                problems.append(f"shares_as_of: mart {m['shares_as_of']}, raw {r['shares_as_of']}")
+            fam.add(not problems, item="inputs", **where, problem="; ".join(problems) or None)
+            for key, _ in mh.MULTIPLES:
+                ok = _close_enough(m[key], r[key], 0.0)
+                fam.add(ok, item=key, **where,
+                        problem=None if ok else f"mart {m[key]!r}, raw {r[key]!r}")
+    return fam
+
+
 def run_checks(con, extract_dir: Path = config.EXTRACT_DIR) -> dict[str, Family]:
     raw = load_raw(extract_dir)
     facts = _facts(con)
@@ -1526,7 +1574,8 @@ def run_checks(con, extract_dir: Path = config.EXTRACT_DIR) -> dict[str, Family]
             "quarter": quarter,
             "ttm_ratio": ttm_ratio_checks(con, q_values),
             "ttm_growth": ttm_growth_checks(con, q_values),
-            "price": price_checks(con, extract_dir)}
+            "price": price_checks(con, extract_dir),
+            "multiples_history": multiples_history_checks(con, extract_dir)}
 
 
 # ============================================================ question set
@@ -1829,7 +1878,7 @@ GATED = ("faithfulness", "answer_accuracy", "refusal_accuracy", "unanswerable_ac
          "check_pass_rate", "check_pass_rate_fact", "check_pass_rate_ratio",
          "check_pass_rate_identity", "check_pass_rate_valuation", "check_pass_rate_revision",
          "check_pass_rate_quarter", "check_pass_rate_ttm_ratio", "check_pass_rate_ttm_growth",
-         "check_pass_rate_price")
+         "check_pass_rate_price", "check_pass_rate_multiples_history")
 GATED_COUNTS = ("questions", "checks")
 
 

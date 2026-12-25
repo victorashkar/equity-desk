@@ -181,3 +181,44 @@ models:
           - accepted_range:
               arguments:
                 min_value: 1
+
+  - name: stg_figure_vintages
+    description: >
+      Every value the lines a multiple reads have had and the filing date it
+      became public (point_in_time.py). A figure gets a row when it first
+      appears and each time a later filing changes its value.
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [ticker, basis, concept, period_end, known_from]
+      - expression_is_true:
+          name: figure_vintage_filed_on_or_before_it_is_known
+          arguments:
+            expression: "filed <= known_from and period_end < known_from"
+    columns:
+      - name: ticker
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_companies')
+                field: ticker
+      - name: basis
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [quarter, year]
+      - name: value
+        data_tests: [not_null]
+
+  - name: stg_cover_shares
+    description: Every cover-page share count of a 10-K or 10-Q, with its date and filing date.
+    columns:
+      - name: ticker
+        data_tests: [not_null]
+      - name: shares
+        data_tests:
+          - not_null
+          - accepted_range:
+              arguments:
+                min_value: 1
