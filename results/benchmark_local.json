@@ -1,7 +1,7 @@
 {
   "run": {
     "command": "python -m equity_desk.bench --local",
-    "started_at": "2026-12-25T12:52:31-08:00",
+    "started_at": "2026-12-25T14:38:17-08:00",
     "machine": {
       "os": "macOS 26.5.1",
       "arch": "arm64",
@@ -17,7 +17,7 @@
       "scikit-learn": "1.9.1",
       "networkx": "3.6.1"
     },
-    "commit": "bdc39989d283",
+    "commit": "dd7794037d4f",
     "uncommitted_code_or_data": false
   },
   "warehouse": "data/equity_desk.duckdb",
@@ -27,8 +27,8 @@
     "documents": 200,
     "passages": 100206,
     "vocabulary": 1556151,
-    "load_s": 0.234,
-    "index_build_s": 9.084,
+    "load_s": 0.232,
+    "index_build_s": 9.208,
     "retrieval": {
       "queries": 22,
       "k": 5,
@@ -93,9 +93,9 @@
     },
     "latency": {
       "searches": 440,
-      "median_ms": 21.42,
-      "p95_ms": 26.12,
-      "max_ms": 28.87
+      "median_ms": 21.72,
+      "p95_ms": 26.71,
+      "max_ms": 29.14
     }
   },
   "assistant": {
@@ -130,11 +130,11 @@
       "p-msft-copilot"
     ],
     "latency_ms": {
-      "median": 1.5,
-      "p95": 25.43,
-      "max": 28.28
+      "median": 1.38,
+      "p95": 25.23,
+      "max": 27.43
     },
-    "setup_s": 9.267
+    "setup_s": 9.383
   },
   "explanations": {
     "companies": 100,
@@ -144,8 +144,8 @@
     "citing_the_figure": 4045,
     "citing_the_printed_passage": 1874,
     "failures": [],
-    "median_ms": 3.32,
-    "seconds": 16.0
+    "median_ms": 3.42,
+    "seconds": 16.5
   },
   "freshness": {
     "as_of": "2026-12-25",

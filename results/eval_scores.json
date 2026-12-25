@@ -1,7 +1,7 @@
 {
   "run": {
     "command": "python -m equity_desk.evaluation --freeze",
-    "started_at": "2026-12-25T12:53:27-08:00",
+    "started_at": "2026-12-25T14:36:23-08:00",
     "machine": {
       "os": "macOS 26.5.1",
       "arch": "arm64",
@@ -17,7 +17,7 @@
       "scikit-learn": "1.9.1",
       "networkx": "3.6.1"
     },
-    "commit": "bdc39989d283",
+    "commit": "dd7794037d4f",
     "uncommitted_code_or_data": false
   },
   "extract_retrieved": "2026-12-22",
@@ -26,7 +26,7 @@
     "answer_accuracy": 0.964481,
     "refusal_accuracy": 0.863636,
     "unanswerable_accuracy": 1.0,
-    "check_pass_rate": 0.999894,
+    "check_pass_rate": 0.999904,
     "check_pass_rate_fact": 1.0,
     "check_pass_rate_provision": 1.0,
     "check_pass_rate_table": 1.0,
@@ -37,12 +37,13 @@
     "check_pass_rate_quarter": 1.0,
     "check_pass_rate_ttm_ratio": 1.0,
     "check_pass_rate_ttm_growth": 1.0,
-    "check_pass_rate_price": 1.0
+    "check_pass_rate_price": 1.0,
+    "check_pass_rate_multiples_history": 1.0
   },
   "counts": {
     "questions": 540,
-    "checks": 413468,
-    "checks_passed": 413424
+    "checks": 460480,
+    "checks_passed": 460436
   },
   "checks": {
     "fact": {
@@ -1454,6 +1455,30 @@
         "split": {
           "checked": 41,
           "passed": 41
+        }
+      },
+      "failures": []
+    },
+    "multiples_history": {
+      "checked": 47012,
+      "passed": 47012,
+      "pass_rate": 1.0,
+      "by_item": {
+        "ev_ebit": {
+          "checked": 11753,
+          "passed": 11753
+        },
+        "ev_revenue": {
+          "checked": 11753,
+          "passed": 11753
+        },
+        "inputs": {
+          "checked": 11753,
+          "passed": 11753
+        },
+        "pe": {
+          "checked": 11753,
+          "passed": 11753
         }
       },
       "failures": []

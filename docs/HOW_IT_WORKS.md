@@ -1787,7 +1787,7 @@ recomputed by hand (0.028425 / 0.119418 = 0.238). The grid centre is checked
 against the base case for every company with a full default DCF (50 of 50),
 and Apple's defaults are checked against the figures above. One slider move
 (DCF, grid, scenarios, tornado, the four peer multiples and the 52-week
-range) takes a median 19.1 ms (16.7 ms when five years of closes were
+range) takes a median 20.0 ms (16.7 ms when five years of closes were
 stored); reading the five peers' figures and closes, with their bridge
 lines, is most of it. Every
 tornado of the 50 companies with a full default DCF is centred on its base
@@ -2748,7 +2748,7 @@ segment's sales, goes to the passage search.
   2025, while its revenue was read from a tag that covers commissions and
   fees only; reading its net revenue instead (section 2) cleared them.
 
-## 14. The evaluation suite: 413,468 checks and 540 questions
+## 14. The evaluation suite: 460,480 checks and 540 questions
 
 Section 13 lists tests written for one case at a time. The evaluation suite
 (`python -m equity_desk.evaluation`) checks everything at once, and its
@@ -2759,8 +2759,8 @@ unnoticed. A better score is allowed; it is kept by running the command again
 with `--freeze`.
 
 To see this for yourself, run `python -m equity_desk.evaluation --check`. It
-takes about 5 seconds and prints, among other lines, "Financial checks:
-413,424 of 413,468 pass" and "Questions: 540", then "No score below
+takes about 15 seconds and prints, among other lines, "Financial checks:
+460,436 of 460,480 pass" and "Questions: 540", then "No score below
 results/eval_scores.json." Those totals are the `counts` at the top of that
 file. The automatic build runs the same command in the step called
 "Evaluation suite" in `.github/workflows/ci.yml`. If any score, or the number
@@ -2905,6 +2905,16 @@ database, and compare.
   the eight quarters join up, the three year-earlier TTM figures, the three
   growths and the two margins, recomputed by a separate Python function from
   the quarterly figures worked out from the SEC files.
+
+- **Month-end multiples (47,012 checks, all pass).** For every company and
+  month end (11,753), the multiples are worked out again from the raw files
+  by separate Python code: the last close of the month from the price file,
+  the SEC facts cut to those filed by that day and put through the same
+  rules as section 2, the four quarters added up and checked to join, the
+  choice between the TTM and the latest 10-K, the cover-page count filed by
+  then, the split factor from the price data's split file, the enterprise
+  value and the three multiples. Four checks a month end: the inputs, P/E,
+  EV/EBIT and EV/revenue, "not available" ones included.
 
 ### Part 2: 540 questions for the Ask tab
 
@@ -3332,10 +3342,10 @@ trust:
   peers in the same industry) depend only on the data and the code. Anyone
   who runs the command on the same commit gets the same number, and the
   automated tests on GitHub recompute most of them on every change.
-- **Timings** (3.9 ms for a screener refresh, 19.1 ms for a DCF slider
+- **Timings** (3.7 ms for a screener refresh, 20.0 ms for a DCF slider
   move) depend on the computer. On a slower laptop they will be larger.
   Re-running on the same machine moved them by a few percent: the screener
-  refresh was 3.9 ms in an earlier run, then 3.5 ms, 3.6 ms, 3.6 ms, 3.5 ms, 3.6 ms, 3.7 ms, 3.7 ms and 3.9 ms.
+  refresh was 3.9 ms in an earlier run, then 3.5 ms, 3.6 ms, 3.6 ms, 3.5 ms, 3.6 ms, 3.7 ms, 3.7 ms, 3.9 ms and 3.7 ms.
 
 Re-running everything on 23 December 2026, after the bank lines were added,
 changed the counts the new tags touch (coverage, facts, the question set,
