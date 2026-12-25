@@ -489,6 +489,183 @@ def scenarios(history: History | None, base: Base, a: Assumptions,
     return Scenarios(True, how, gy, my, rows)
 
 
+# ---------------------------------------------------------------- reverse DCF: what the price already expects
+#
+# The DCF turns assumptions into a value; the reverse DCF turns the close into
+# an assumption. Holding every other assumption at the slider, it finds the
+# five-year revenue growth at which the DCF value per share equals the latest
+# close, and separately the operating margin at which it does (growth back at
+# the slider). Analysts read a price this way: "to be worth $X the company has
+# to grow 9% a year for five years; it grew 5% a year over the last three".
+#
+# The search is a bracketed bisection over a stated range, wider than the
+# sliders because a price often asks for more than a slider allows: revenue
+# growth from -50% to +100% a year, operating margin from -100% to +100% (a
+# margin above all of revenue is impossible, so a price out of reach there
+# cannot be met by margin alone). The range is walked in 1-point steps to find the first step across which value - close
+# changes sign (the value rises or falls through the close); bisection then
+# halves that bracket until it is narrower than REVERSE_TOLERANCE. Each halving
+# keeps the half whose ends still straddle the close, so the answer is always
+# inside a bracket that holds a solution. If value - close has the same sign
+# at every step the price is out of reach inside the range: 'no solution in
+# range', with the value at both ends so the reader sees which way it misses.
+# The value is a straight line in the margin and, for a business with positive
+# cash flow, rises with growth, so in practice there is one crossing at most;
+# where there is more than one (cash-burning or working-capital-heavy cases)
+# the lowest is shown and the count is given.
+
+REVERSE_TOLERANCE = 1e-10      # bisection stops when the bracket is narrower than this (a fraction)
+# (low, high, scan step) searched for each assumption, as fractions.
+REVERSE_RANGES = {"revenue_growth": (-0.50, 1.00, 0.01), "operating_margin": (-1.00, 1.00, 0.01)}
+
+
+@dataclass(frozen=True)
+class Implied:
+    """The value of one assumption at which the DCF value per share equals
+    the close, with the others held."""
+    key: str
+    value: float | None              # None: no solution in range, or not computed
+    low: float                       # the range searched (REVERSE_RANGES)
+    high: float
+    value_at_low: float | None       # DCF value per share at each end
+    value_at_high: float | None
+    crossings: int = 0               # slider steps across which the value passes the close
+    steps: int = 0                   # bisection halvings
+    reason: str = ""                 # why there is no value
+
+    @property
+    def solved(self) -> bool:
+        return self.value is not None
+
+
+def solve_implied(base: Base, a: Assumptions, key: str, price: float,
+                  low: float | None = None, high: float | None = None,
+                  tol: float = REVERSE_TOLERANCE) -> Implied:
+    """The `key` assumption (revenue_growth or operating_margin) at which the
+    DCF value per share equals `price`, everything else at `a`; searched over
+    [low, high], REVERSE_RANGES by default."""
+    r_lo, r_hi, step = REVERSE_RANGES[key]
+    lo = r_lo if low is None else low
+    hi = r_hi if high is None else high
+    if a.discount_rate <= a.terminal_growth:
+        return Implied(key, None, lo, hi, None, None,
+                       reason=f"the WACC {a.discount_rate:.2%} is not above terminal growth "
+                              f"{a.terminal_growth:.2%}")
+
+    def gap(x: float) -> float:
+        return dcf(base, replace(a, **{key: x})).per_share - price
+
+    n = max(1, round((hi - lo) / step))
+    xs = [lo + (hi - lo) * i / n for i in range(n + 1)]
+    gs = [gap(x) for x in xs]
+    v_lo, v_hi = gs[0] + price, gs[-1] + price
+    brackets = [(xs[i], xs[i + 1], gs[i], gs[i + 1]) for i in range(n)
+                if gs[i] == 0 or (gs[i] < 0) != (gs[i + 1] < 0)]
+    if gs[-1] == 0:
+        brackets.append((xs[-1], xs[-1], 0.0, 0.0))
+    if not brackets:
+        where = "below" if gs[0] < 0 else "above"
+        return Implied(key, None, lo, hi, v_lo, v_hi,
+                       reason=f"no solution in range: from {_pct(lo)} to {_pct(hi)} the value "
+                              f"runs from {_dollars(v_lo)} to {_dollars(v_hi)} a share, always {where} "
+                              f"the close of {_dollars(price)}")
+    a_x, b_x, a_g, _ = brackets[0]
+    steps = 0
+    if a_g == 0:
+        b_x = a_x
+    while b_x - a_x > tol:
+        mid = (a_x + b_x) / 2
+        m_g = gap(mid)
+        steps += 1
+        if m_g == 0:
+            a_x = b_x = mid
+        elif (m_g < 0) == (a_g < 0):
+            a_x, a_g = mid, m_g
+        else:
+            b_x = mid
+    return Implied(key, (a_x + b_x) / 2, lo, hi, v_lo, v_hi, len(brackets), steps)
+
+
+@dataclass(frozen=True)
+class Record:
+    """The company's own three-year record the implied values are read
+    against: revenue growth per year (compound) and operating margin (total
+    operating income / total revenue), each with its span or why missing."""
+    growth: float | None
+    growth_how: str
+    margin: float | None
+    margin_how: str
+
+
+def three_year_record(rows: list[dict]) -> Record:
+    """From fiscal-year rows (oldest first, with revenue_cagr_3y): the
+    compound revenue growth of the last three fiscal years and the operating
+    margin over them, unclipped (the slider defaults keep them within range)."""
+    if not rows:
+        return Record(None, "no fiscal year is stored", None, "no fiscal year is stored")
+    last = rows[-1]
+    fy = last["fiscal_year"]
+    g = last.get("revenue_cagr_3y")
+    g_how = (f"revenue growth per year over FY{fy - 3}-FY{fy}" if g is not None else
+             f"not available: revenue for FY{fy - 3} or FY{fy} is not stored")
+    recent = [r for r in rows if r["fiscal_year"] > fy - HISTORY_YEARS
+              and r.get("operating_income") is not None and r.get("revenue")]
+    if len(recent) == HISTORY_YEARS:
+        m = sum(r["operating_income"] for r in recent) / sum(r["revenue"] for r in recent)
+        m_how = f"operating income / revenue over FY{fy - HISTORY_YEARS + 1}-FY{fy}"
+    else:
+        m, m_how = None, (f"not available: {len(recent)} of FY{fy - HISTORY_YEARS + 1}-FY{fy} "
+                          "have both operating income and revenue")
+    return Record(g, g_how, m, m_how)
+
+
+@dataclass(frozen=True)
+class ReverseDCF:
+    price: float | None
+    growth: Implied | None           # None without a close
+    margin: Implied | None
+    record: Record
+    reason: str = ""                 # why nothing was solved
+
+    def growth_sentence(self) -> str:
+        if self.growth is None:
+            return self.reason
+        if not self.growth.solved:
+            head = f"Revenue growth: {self.growth.reason}"
+        else:
+            head = f"The price implies {_pct(self.growth.value)} revenue growth a year for five years"
+        if self.record.growth is None:
+            return f"{head}; the company's three-year growth is {self.record.growth_how}."
+        return (f"{head}; the company grew {_pct(self.record.growth)} a year over three years "
+                f"({self.record.growth_how.removeprefix('revenue growth per year over ')}).")
+
+    def margin_sentence(self) -> str:
+        if self.margin is None:
+            return self.reason
+        if not self.margin.solved:
+            head = f"Operating margin: {self.margin.reason}"
+        else:
+            head = f"The price implies a {_pct(self.margin.value)} operating margin"
+        if self.record.margin is None:
+            return f"{head}; the company's three-year margin is {self.record.margin_how}."
+        return (f"{head}; the company earned {_pct(self.record.margin)} over three years "
+                f"({self.record.margin_how.removeprefix('operating income / revenue over ')}).")
+
+
+def reverse_dcf(base: Base, a: Assumptions, price: float | None,
+                record: Record | None = None) -> ReverseDCF:
+    """Implied revenue growth (margin at `a`) and implied operating margin
+    (growth at `a`) for the close, beside the company's own record."""
+    record = record or Record(None, "not available", None, "not available")
+    if price is None:
+        return ReverseDCF(None, None, None, record,
+                          "Not available: no stored close, so there is no price to read back.")
+    if price <= 0:
+        return ReverseDCF(price, None, None, record, "Not available: the close is not positive.")
+    return ReverseDCF(price, solve_implied(base, a, "revenue_growth", price),
+                      solve_implied(base, a, "operating_margin", price), record)
+
+
 # ---------------------------------------------------------------- tornado: one assumption at a time
 #
 # Each assumption moves by a stated step either side of its slider value
@@ -841,6 +1018,9 @@ class Inputs:
     # stock pay expense (Assumptions.sbc_in_margin): False only when the
     # reinvestment default comes from reported free cash flow (rule 2).
     sbc_in_margin: bool = True
+    # The company's own three-year revenue growth and operating margin, which
+    # the reverse DCF's implied values are read against.
+    record: Record | None = None
 
     @property
     def risk_free_age(self) -> int | None:
@@ -984,6 +1164,10 @@ def _pct(x: float) -> str:
 
 def _pct2(x: float) -> str:
     return f"{x * 100:.2f}%"
+
+
+def _dollars(x: float) -> str:
+    return f"-${-x:,.2f}" if x < 0 else f"${x:,.2f}"
 
 
 def _m(x: float) -> str:
@@ -1437,4 +1621,4 @@ def company_inputs(con, ticker: str) -> Inputs:
                   diluted_fiscal_year=last.get("fiscal_year") if diluted else None,
                   diluted_accession=diluted[1] if diluted else None,
                   diluted_split_factor=diluted[2] if diluted else 1.0,
-                  sbc_in_margin=sbc_in_margin(rows))
+                  sbc_in_margin=sbc_in_margin(rows), record=three_year_record(rows))

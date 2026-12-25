@@ -116,6 +116,13 @@ class Valuation:
     ri_grid_high: float | None = None
     cost_of_equity: float | None = None
     roe: float | None = None
+    # Reverse DCF at the default assumptions: the growth and margin the close
+    # implies (None: no close, or no solution in range, see the Implied) and
+    # the company's own last three years.
+    implied_growth: val.Implied | None = None
+    implied_margin: val.Implied | None = None
+    own_growth: float | None = None
+    own_margin: float | None = None
 
     @property
     def gap(self) -> float | None:
@@ -213,7 +220,7 @@ def valuation(inputs: val.Inputs) -> Valuation:
     """The DCF at the default assumptions, its grid and scenarios, and the
     residual income value for a finance filer."""
     a = inputs.assumptions({})
-    dcf = reason = wacc = tg = growth = margin = lo = hi = None
+    dcf = reason = wacc = tg = growth = margin = lo = hi = implied_g = implied_m = None
     scen: tuple[Scenario, ...] = ()
     scen_reason = None
     if inputs.base is None:
@@ -228,6 +235,8 @@ def valuation(inputs: val.Inputs) -> Valuation:
         dcf = val.dcf(inputs.base, a).per_share
         wacc, tg, growth, margin = a.discount_rate, a.terminal_growth, a.revenue_growth, a.operating_margin
         lo, hi = _grid_range(val.sensitivity(inputs.base, a))
+        rv = val.reverse_dcf(inputs.base, a, inputs.price, inputs.record)
+        implied_g, implied_m = rv.growth, rv.margin
         s = val.scenarios(inputs.history, inputs.base, a, inputs.price)
         if s.available:
             scen = tuple(Scenario(r.name, r.percentile, r.revenue_growth, r.operating_margin,
@@ -252,7 +261,10 @@ def valuation(inputs: val.Inputs) -> Valuation:
                 ri_reason = str(e)
     return Valuation(inputs.fiscal_year, inputs.price, inputs.price_date, inputs.risk_free,
                      inputs.risk_free_date, dcf, reason, wacc, tg, growth, margin, lo, hi, scen,
-                     scen_reason, inputs.is_financial, ri, ri_reason, ri_lo, ri_hi, coe, roe)
+                     scen_reason, inputs.is_financial, ri, ri_reason, ri_lo, ri_hi, coe, roe,
+                     implied_g, implied_m,
+                     inputs.record.growth if inputs.record else None,
+                     inputs.record.margin if inputs.record else None)
 
 
 def football(con, inputs: val.Inputs, v: Valuation, peer_tickers: list[str]

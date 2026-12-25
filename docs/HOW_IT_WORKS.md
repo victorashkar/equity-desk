@@ -1713,6 +1713,98 @@ DCF; beta tops 17 of them, the equity risk premium and the operating margin
 14 each, the reinvestment rate 3 and stock-based compensation 2 (two of the
 11 companies where it is a separate line).
 
+### Reverse DCF: what the price already expects
+
+The DCF goes from assumptions to a value. An analyst reading a share price
+often goes the other way: "the market pays $92.78 for Coca-Cola; what does
+the business have to do to be worth that?". The reverse DCF answers that for
+the two assumptions people argue about most, one at a time:
+
+- **Implied revenue growth.** Keep every slider where it is, including the
+  operating margin, and find the yearly revenue growth over the five
+  explicit years at which the DCF value per share equals the latest close.
+- **Implied operating margin.** Put growth back at its slider and find the
+  operating margin at which the value equals the close.
+
+The card under the DCF result shows both next to the slider value, the
+default and what the company actually did over its last three fiscal years
+(compound revenue growth, and total operating income over total revenue),
+and says it in a sentence, for example "the price implies 13.2% revenue
+growth a year for five years; the company grew 3.7% a year over three years
+(FY2022-FY2025)". Move any other slider and both are solved again. The
+printable summary prints the same pair at the default assumptions.
+
+The 3D view in the section above already shows the margin the price needs
+and the terminal growth it needs. What it does not show is the growth of the
+next five years, which is where most of the argument about a company is.
+
+**How it is solved: bisection.** There is no neat formula for the growth,
+because growth enters every year as (1 + g) to the power 1 to 5. So the code
+searches, the way you would by hand with a calculator:
+
+1. Walk the range in 1-point steps (growth from -50% to +100% a year, margin
+   from -100% to +100%) and work out the DCF value at each step. Find the
+   first step where the value goes from below the close to above it (or the
+   other way). The answer lies inside that step.
+2. Try the middle of the step. If the value there is still on the same side
+   of the close as the left end, the answer is in the right half; otherwise
+   in the left half. Keep that half.
+3. Repeat until the step is narrower than 0.0000000001 (10^-10, a
+   hundred-millionth of a percentage point). From a 1-point step that takes
+   27 halvings.
+
+Each halving keeps a piece that still has the close between its two ends,
+so the search cannot wander off. If the value never crosses the close
+anywhere in the range, the card says "no solution in range" and gives the
+value at both ends, so you see which way it misses: even 100% growth a year
+for five years, or a 100% operating margin, would not reach the price on
+these other assumptions. The ranges are wider than the sliders on purpose:
+a price often asks for more than a slider allows, and "the price implies 30%
+a year" is still an answer worth reading. A margin above 100% of revenue is
+impossible, so a price out of reach at 100% cannot be met by margin alone.
+
+**Coca-Cola, by hand** (close $92.78 on 21 December 2026, default DCF $58.35
+at a 5.88% WACC, defaults 3.7% growth and 24.9% margin). On the 1-point walk
+the value is $91.77 at 13% growth and $96.06 at 14%, so the answer is
+between them. The middle, 13.5%, gives $93.90, above the close, so keep 13%
+to 13.5%; its middle, 13.25%, gives $92.83, still above, so keep 13% to
+13.25%; and so on. After 27 halvings the growth is 13.24%: the price asks
+Coca-Cola to grow revenue 13.2% a year for five years, against 3.7% a year
+over FY2022-FY2025. With growth back at 3.7%, the price asks for a 37.9%
+operating margin, against 24.9% over FY2023-FY2025 (the same 37.9% the 3D
+view finds with its straight-line formula). Put 13.24% into the growth
+slider and the card shows $92.78.
+
+**How it is tested.** A toy company with no tax, reinvestment, working
+capital, debt or cash and terminal growth 0 has a closed form: when revenue
+grows at exactly the discount rate r, every year's cash flow is worth the
+same today, R x m, and the terminal value is worth R x m / r, so the firm is
+worth R x m x (5 + 1 / r). With revenue 1,000, a 20% margin, r = 7.73% and
+100 shares, a close of $35.873221 must imply growth of exactly 7.73%; the
+test recovers it to within 10^-6 (in fact within 10^-10). The same toy's
+margin is checked against the straight-line formula. For every one of the 50
+priced companies with a full default, each solved value is put back into the
+DCF and must give the close within one cent (the largest gap is $0.0000026);
+where there is no solution, the test checks that the value at both ends of
+the range is on the same side of the close. A toy priced at $10,000 a share
+checks the "no solution in range" wording. On the printable summary each
+printed implied value is checked by putting the two ends of its rounding
+interval into the DCF: the close must lie between the two values.
+
+**What it says across the companies.** On the defaults the close implies a
+growth rate inside the range for 47 of the 50 priced companies with a full
+default (median 25.6% a year); for 37 of those 47 that is faster than the
+company grew over its own last three years. A margin is implied for 41, and
+for 33 of them it is above the company's own three-year margin. Read this as
+the section above does: the defaults are mechanical (a beta from five years
+of returns, a 5% premium, five years then 2.5% for ever), and a market that
+discounts at a lower rate or expects growth to last longer than five years
+shows up here as "growth well above history". AMD, Intel and Tesla have no
+implied growth in range: Intel's default cash flow is negative, so faster
+growth lowers its value, and AMD's and Tesla's values stay far below their
+closes at any growth from -50% to +100%. `python -m equity_desk.bench`
+prints these counts.
+
 ### The three statements behind the DCF
 
 The DCF values one number a year, free cash flow. That hides whether the

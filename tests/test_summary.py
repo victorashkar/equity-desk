@@ -126,6 +126,26 @@ def same(text: str, expected: float | None, unit: str) -> None:
         raise AssertionError(unit)
 
 
+def check_implied(text: str, inputs: val.Inputs, a: val.Assumptions, key: str,
+                  close: float | None) -> None:
+    """A printed reverse DCF value, checked by plugging it back: the DCF value
+    at the two ends of its rounding interval lies either side of the close, so
+    the exact solution rounds to what is printed. 'No solution in range' is
+    checked the same way at the two ends of the searched range."""
+    def value(x: float) -> float:
+        from dataclasses import replace
+        return val.dcf(inputs.base, replace(a, **{key: x})).per_share - close
+    if close is None:
+        assert text == NA
+        return
+    if text == sv.NO_SOLUTION:
+        lo, hi, _ = val.REVERSE_RANGES[key]
+        assert (value(lo) < 0) == (value(hi) < 0)
+        return
+    got, tol = percent(text)
+    assert (value(got - tol) < 0) != (value(got + tol) < 0), (key, text)
+
+
 # ---------------------------------------------------------------- the check of every figure
 
 def check_every_figure(con, ticker: str, figs: dict[str, str], peers: list[str]) -> set[str]:
@@ -228,6 +248,18 @@ def check_every_figure(con, ticker: str, figs: dict[str, str], peers: list[str])
             same(text, a.revenue_growth, "pct")
         elif key == "margin":
             same(text, a.operating_margin, "pct")
+        elif key in ("implied-growth", "implied-margin"):
+            check_implied(text, inputs, a, "revenue_growth" if key == "implied-growth"
+                          else "operating_margin", close)
+        elif key == "own-growth":
+            same(text, ratios.get(("revenue_cagr_3y", max(revenue))), "pct")
+        elif key == "own-margin":
+            fy = max(revenue)
+            got = con.execute("SELECT count(*), sum(operating_income), sum(revenue) FROM "
+                              "mart.fundamentals_wide WHERE ticker = ? AND fiscal_year > ? AND "
+                              "operating_income IS NOT NULL AND revenue IS NOT NULL",
+                              [ticker, fy - 3]).fetchone()
+            same(text, got[1] / got[2] if got[0] == 3 else None, "pct")
         elif head == "scenario":
             row = next((r for r in scen.rows if r.name == parts[1]), None) if scen else None
             if row is None:
