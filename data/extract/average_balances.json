@@ -1,6 +1,6 @@
 {
  "concept": "average_interest_earning_assets",
- "rule": "average_balances.py: the 'Total interest-earning assets' (or 'Total earning assets') row of the average balance table in the latest 10-K, or in its Exhibit 13 when the 10-K's own document has none",
+ "rule": "average_balances.py: the 'Total interest-earning assets' (or 'Total earning assets', 'Interest-earning assets', or 'Total' under an 'Interest-earning assets' heading) row of the average balance table in the latest 10-K, or in its Exhibit 13 when the 10-K's own document has none",
  "documents": [
   {
    "ticker": "AMT",
@@ -8,7 +8,7 @@
    "url": "https://www.sec.gov/Archives/edgar/data/1053507/000105350726000035/amt-20251231.htm",
    "retrieved_at": "2026-12-22T18:24:47Z",
    "found": false,
-   "reason": "no row labelled total interest-earning assets or total earning assets",
+   "reason": "no row labelled total interest-earning assets, total earning assets or interest-earning assets, and no 'Total' under an interest-earning assets heading",
    "exhibit": ""
   },
   {
@@ -35,7 +35,7 @@
    "url": "https://www.sec.gov/Archives/edgar/data/2012383/000119312526071966/blk-20251231.htm",
    "retrieved_at": "2026-12-22T18:24:12Z",
    "found": false,
-   "reason": "no row labelled total interest-earning assets or total earning assets",
+   "reason": "no row labelled total interest-earning assets, total earning assets or interest-earning assets, and no 'Total' under an interest-earning assets heading",
    "exhibit": ""
   },
   {
@@ -53,7 +53,7 @@
    "url": "https://www.sec.gov/Archives/edgar/data/1067983/000119312526083899/brka-20251231.htm",
    "retrieved_at": "2026-12-22T18:23:31Z",
    "found": false,
-   "reason": "no row labelled total interest-earning assets or total earning assets",
+   "reason": "no row labelled total interest-earning assets, total earning assets or interest-earning assets, and no 'Total' under an interest-earning assets heading",
    "exhibit": ""
   },
   {
@@ -62,7 +62,7 @@
    "url": "https://www.sec.gov/Archives/edgar/data/1393818/000119312526082531/d48618d10k.htm",
    "retrieved_at": "2026-12-22T18:24:16Z",
    "found": false,
-   "reason": "no row labelled total interest-earning assets or total earning assets",
+   "reason": "no row labelled total interest-earning assets, total earning assets or interest-earning assets, and no 'Total' under an interest-earning assets heading",
    "exhibit": ""
   },
   {
@@ -80,7 +80,7 @@
    "url": "https://www.sec.gov/Archives/edgar/data/1156375/000115637526000009/cme-20251231.htm",
    "retrieved_at": "2026-12-22T18:24:28Z",
    "found": false,
-   "reason": "no row labelled total interest-earning assets or total earning assets",
+   "reason": "no row labelled total interest-earning assets, total earning assets or interest-earning assets, and no 'Total' under an interest-earning assets heading",
    "exhibit": ""
   },
   {
@@ -98,7 +98,7 @@
    "url": "https://www.sec.gov/Archives/edgar/data/1101239/000110123926000032/eqix-20251231.htm",
    "retrieved_at": "2026-12-22T18:24:35Z",
    "found": false,
-   "reason": "no row labelled total interest-earning assets or total earning assets",
+   "reason": "no row labelled total interest-earning assets, total earning assets or interest-earning assets, and no 'Total' under an interest-earning assets heading",
    "exhibit": ""
   },
   {
@@ -106,8 +106,8 @@
    "accession": "0000886982-26-000091",
    "url": "https://www.sec.gov/Archives/edgar/data/886982/000088698226000091/gs-20251231.htm",
    "retrieved_at": "2026-12-22T18:24:00Z",
-   "found": false,
-   "reason": "no row labelled total interest-earning assets or total earning assets",
+   "found": true,
+   "reason": "",
    "exhibit": ""
   },
   {
@@ -116,7 +116,7 @@
    "url": "https://www.sec.gov/Archives/edgar/data/1381197/000138119726000062/ibkr-20251231.htm",
    "retrieved_at": "2026-12-22T18:24:18Z",
    "found": false,
-   "reason": "no row labelled total interest-earning assets or total earning assets",
+   "reason": "no row labelled total interest-earning assets, total earning assets or interest-earning assets, and no 'Total' under an interest-earning assets heading",
    "exhibit": ""
   },
   {
@@ -125,7 +125,7 @@
    "url": "https://www.sec.gov/Archives/edgar/data/1571949/000157194926000004/ice-20251231.htm",
    "retrieved_at": "2026-12-22T18:24:40Z",
    "found": false,
-   "reason": "no row labelled total interest-earning assets or total earning assets",
+   "reason": "no row labelled total interest-earning assets, total earning assets or interest-earning assets, and no 'Total' under an interest-earning assets heading",
    "exhibit": ""
   },
   {
@@ -143,7 +143,7 @@
    "url": "https://www.sec.gov/Archives/edgar/data/62709/000006270926000022/mrsh-20251231.htm",
    "retrieved_at": "2026-12-22T18:24:39Z",
    "found": false,
-   "reason": "no row labelled total interest-earning assets or total earning assets",
+   "reason": "no row labelled total interest-earning assets, total earning assets or interest-earning assets, and no 'Total' under an interest-earning assets heading",
    "exhibit": ""
   },
   {
@@ -151,8 +151,8 @@
    "accession": "0000895421-26-000086",
    "url": "https://www.sec.gov/Archives/edgar/data/895421/000089542126000086/ms-20251231.htm",
    "retrieved_at": "2026-12-22T18:23:55Z",
-   "found": false,
-   "reason": "no row labelled total interest-earning assets or total earning assets",
+   "found": true,
+   "reason": "",
    "exhibit": ""
   },
   {
@@ -161,7 +161,7 @@
    "url": "https://www.sec.gov/Archives/edgar/data/80661/000008066126000086/pgr-20251231.htm",
    "retrieved_at": "2026-12-22T18:24:20Z",
    "found": false,
-   "reason": "10-K: no row labelled total interest-earning assets or total earning assets; EX-13: no row labelled total interest-earning assets or total earning assets",
+   "reason": "10-K: no row labelled total interest-earning assets, total earning assets or interest-earning assets, and no 'Total' under an interest-earning assets heading; EX-13: no row labelled total interest-earning assets, total earning assets or interest-earning assets, and no 'Total' under an interest-earning assets heading",
    "exhibit": "EX-13"
   },
   {
@@ -170,7 +170,7 @@
    "url": "https://www.sec.gov/Archives/edgar/data/1045609/000119312526051453/pld-20251231.htm",
    "retrieved_at": "2026-12-22T18:24:21Z",
    "found": false,
-   "reason": "no row labelled total interest-earning assets or total earning assets",
+   "reason": "no row labelled total interest-earning assets, total earning assets or interest-earning assets, and no 'Total' under an interest-earning assets heading",
    "exhibit": ""
   },
   {
@@ -188,7 +188,7 @@
    "url": "https://www.sec.gov/Archives/edgar/data/1063761/000110465926019419/spg-20251231x10k.htm",
    "retrieved_at": "2026-12-22T18:24:51Z",
    "found": false,
-   "reason": "no row labelled total interest-earning assets or total earning assets",
+   "reason": "no row labelled total interest-earning assets, total earning assets or interest-earning assets, and no 'Total' under an interest-earning assets heading",
    "exhibit": ""
   },
   {
@@ -197,7 +197,7 @@
    "url": "https://www.sec.gov/Archives/edgar/data/731766/000073176626000062/unh-20251231.htm",
    "retrieved_at": "2026-12-22T18:23:51Z",
    "found": false,
-   "reason": "no row labelled total interest-earning assets or total earning assets",
+   "reason": "no row labelled total interest-earning assets, total earning assets or interest-earning assets, and no 'Total' under an interest-earning assets heading",
    "exhibit": ""
   },
   {
@@ -206,7 +206,7 @@
    "url": "https://www.sec.gov/Archives/edgar/data/766704/000076670426000010/well-20251231.htm",
    "retrieved_at": "2026-12-22T18:24:06Z",
    "found": false,
-   "reason": "no row labelled total interest-earning assets or total earning assets",
+   "reason": "no row labelled total interest-earning assets, total earning assets or interest-earning assets, and no 'Total' under an interest-earning assets heading",
    "exhibit": ""
   },
   {
@@ -501,6 +501,66 @@
    "exhibit": ""
   },
   {
+   "ticker": "GS",
+   "fiscal_year": 2023,
+   "value": 1436463000000.0,
+   "accession": "0000886982-26-000091",
+   "form": "10-K",
+   "filing_date": "2026-02-25",
+   "report_date": "2025-12-31",
+   "url": "https://www.sec.gov/Archives/edgar/data/886982/000088698226000091/gs-20251231.htm",
+   "section": "8",
+   "section_label": "Item 8. Financial Statements and Supplementary Data",
+   "passage_id": "0000886982-26-000091:1391",
+   "line": "Interest-earning assets | 1,662,383 | 1,572,252 | 1,436,463",
+   "header": "$ in millions | 2025 | 2024 | 2023",
+   "layout": "balance only",
+   "column": 2,
+   "printed": "1,436,463",
+   "unit": 1000000,
+   "exhibit": ""
+  },
+  {
+   "ticker": "GS",
+   "fiscal_year": 2024,
+   "value": 1572252000000.0,
+   "accession": "0000886982-26-000091",
+   "form": "10-K",
+   "filing_date": "2026-02-25",
+   "report_date": "2025-12-31",
+   "url": "https://www.sec.gov/Archives/edgar/data/886982/000088698226000091/gs-20251231.htm",
+   "section": "8",
+   "section_label": "Item 8. Financial Statements and Supplementary Data",
+   "passage_id": "0000886982-26-000091:1391",
+   "line": "Interest-earning assets | 1,662,383 | 1,572,252 | 1,436,463",
+   "header": "$ in millions | 2025 | 2024 | 2023",
+   "layout": "balance only",
+   "column": 1,
+   "printed": "1,572,252",
+   "unit": 1000000,
+   "exhibit": ""
+  },
+  {
+   "ticker": "GS",
+   "fiscal_year": 2025,
+   "value": 1662383000000.0,
+   "accession": "0000886982-26-000091",
+   "form": "10-K",
+   "filing_date": "2026-02-25",
+   "report_date": "2025-12-31",
+   "url": "https://www.sec.gov/Archives/edgar/data/886982/000088698226000091/gs-20251231.htm",
+   "section": "8",
+   "section_label": "Item 8. Financial Statements and Supplementary Data",
+   "passage_id": "0000886982-26-000091:1391",
+   "line": "Interest-earning assets | 1,662,383 | 1,572,252 | 1,436,463",
+   "header": "$ in millions | 2025 | 2024 | 2023",
+   "layout": "balance only",
+   "column": 0,
+   "printed": "1,662,383",
+   "unit": 1000000,
+   "exhibit": ""
+  },
+  {
    "ticker": "JPM",
    "fiscal_year": 2025,
    "value": 3834359000000.0,
@@ -517,6 +577,46 @@
    "layout": "by year",
    "column": 0,
    "printed": "3,834,359",
+   "unit": 1000000,
+   "exhibit": ""
+  },
+  {
+   "ticker": "MS",
+   "fiscal_year": 2024,
+   "value": 904583000000.0,
+   "accession": "0000895421-26-000086",
+   "form": "10-K",
+   "filing_date": "2026-02-19",
+   "report_date": "2025-12-31",
+   "url": "https://www.sec.gov/Archives/edgar/data/895421/000089542126000086/ms-20251231.htm",
+   "section": "full",
+   "section_label": "Full text (no item headings found)",
+   "passage_id": "0000895421-26-000086:932",
+   "line": "Total | $997,371 | $59,063 | 5.9% | $904,583 | $54,135 | 6.0%",
+   "header": "2025 | 2024",
+   "layout": "by year",
+   "column": 3,
+   "printed": "$904,583",
+   "unit": 1000000,
+   "exhibit": ""
+  },
+  {
+   "ticker": "MS",
+   "fiscal_year": 2025,
+   "value": 997371000000.0,
+   "accession": "0000895421-26-000086",
+   "form": "10-K",
+   "filing_date": "2026-02-19",
+   "report_date": "2025-12-31",
+   "url": "https://www.sec.gov/Archives/edgar/data/895421/000089542126000086/ms-20251231.htm",
+   "section": "full",
+   "section_label": "Full text (no item headings found)",
+   "passage_id": "0000895421-26-000086:932",
+   "line": "Total | $997,371 | $59,063 | 5.9% | $904,583 | $54,135 | 6.0%",
+   "header": "2025 | 2024",
+   "layout": "by year",
+   "column": 0,
+   "printed": "$997,371",
    "unit": 1000000,
    "exhibit": ""
   },

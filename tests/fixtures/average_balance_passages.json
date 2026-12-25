@@ -855,5 +855,211 @@
     "url": "https://www.sec.gov/Archives/edgar/data/1390777/000139077726000033/bk-20251231_d2.htm"
    }
   ]
+ },
+ "GS": {
+  "document": {
+   "accession": "0000886982-26-000091",
+   "cik": 886982,
+   "filing_date": "2026-02-25",
+   "form": "10-K",
+   "html_bytes": 9611284,
+   "passages": 1447,
+   "primary_document": "gs-20251231.htm",
+   "report_date": "2025-12-31",
+   "retrieved_at": "2026-12-22T18:24:00Z",
+   "sections": [
+    "cover",
+    "1",
+    "1A",
+    "1B",
+    "1C",
+    "2",
+    "3",
+    "4",
+    "5",
+    "7",
+    "7A",
+    "8",
+    "9",
+    "9A",
+    "9B",
+    "9C",
+    "10",
+    "11",
+    "12",
+    "13",
+    "14",
+    "15"
+   ],
+   "ticker": "GS",
+   "url": "https://www.sec.gov/Archives/edgar/data/886982/000088698226000091/gs-20251231.htm",
+   "words": 170644
+  },
+  "passages": [
+   {
+    "accession": "0000886982-26-000091",
+    "filing_date": "2026-02-25",
+    "form": "10-K",
+    "passage_id": "0000886982-26-000091:1390",
+    "report_date": "2025-12-31",
+    "section": "8",
+    "section_label": "Item 8. Financial Statements and Supplementary Data",
+    "seq": 1390,
+    "text": "The graph and table above assume $100 was invested on December 31, 2020 in each of the firm’s common stock, the S&P 500 and the S&P 500 Financials, and the dividends were reinvested without payment of any commissions. The performance shown represents past performance and should not be considered an indication of future performance.\nStatistical Disclosures\nDistribution of Assets, Liabilities and Shareholders’ Equity\nThe tables below present information about average balances, interest and average interest rates.\nAverage Balance for the\nYear Ended December\n$ in millions | 2025 | 2024 | 2023\nAssets\nU.S. | $100,327 | $110,144 | $129,718\nNon-U.S. | 66,644 | 96,783 | 127,250\nDeposits with banks | 166,971 | 206,927 | 256,968\nU.S. | 223,820 | 242,469 | 214,772\nNon-U.S. | 138,927 | 148,594 | 158,347\nCollateralized agreements | 362,747 | 391,063 | 373,119\nU.S. | 326,468 | 288,793 | 205,013",
+    "ticker": "GS",
+    "url": "https://www.sec.gov/Archives/edgar/data/886982/000088698226000091/gs-20251231.htm"
+   },
+   {
+    "accession": "0000886982-26-000091",
+    "filing_date": "2026-02-25",
+    "form": "10-K",
+    "passage_id": "0000886982-26-000091:1391",
+    "report_date": "2025-12-31",
+    "section": "8",
+    "section_label": "Item 8. Financial Statements and Supplementary Data",
+    "seq": 1391,
+    "text": "Non-U.S. | 235,435 | 196,305 | 146,655\nTrading assets | 561,903 | 485,098 | 351,668\nU.S. | 181,821 | 151,248 | 123,828\nNon-U.S. | 16,779 | 14,625 | 15,003\nInvestments | 198,600 | 165,873 | 138,831\nU.S. | 194,452 | 168,198 | 156,349\nNon-U.S. | 18,064 | 16,514 | 19,112\nLoans | 212,516 | 184,712 | 175,461\nU.S. | 98,421 | 81,030 | 85,373\nNon-U.S. | 61,225 | 57,549 | 55,043\nOther interest-earning assets | 159,646 | 138,579 | 140,416\nInterest-earning assets | 1,662,383 | 1,572,252 | 1,436,463\nCash and due from banks | 4,969 | 5,681 | 6,372\nOther non-interest-earning assets | 112,185 | 100,915 | 109,042\nAssets | $1,779,537 | $1,678,848 | $1,551,877\nLiabilities\nU.S. | $357,627 | $332,750 | $307,686\nNon-U.S. | 109,261 | 96,184 | 82,321\nInterest-bearing deposits | 466,888 | 428,934 | 390,007\nU.S. | 175,358 | 202,997 | 154,341",
+    "ticker": "GS",
+    "url": "https://www.sec.gov/Archives/edgar/data/886982/000088698226000091/gs-20251231.htm"
+   },
+   {
+    "accession": "0000886982-26-000091",
+    "filing_date": "2026-02-25",
+    "form": "10-K",
+    "passage_id": "0000886982-26-000091:1392",
+    "report_date": "2025-12-31",
+    "section": "8",
+    "section_label": "Item 8. Financial Statements and Supplementary Data",
+    "seq": 1392,
+    "text": "Non-U.S. | 114,803 | 113,693 | 93,697\nCollateralized financings | 290,161 | 316,690 | 248,038\nU.S. | 78,265 | 58,696 | 62,254\nNon-U.S. | 93,029 | 79,147 | 76,057\nTrading liabilities | 171,294 | 137,843 | 138,311\nU.S. | 46,361 | 52,398 | 47,878\nNon-U.S. | 39,345 | 35,746 | 27,166\nShort-term borrowings | 85,706 | 88,144 | 75,044\nU.S. | 213,175 | 193,173 | 197,442\nNon-U.S. | 67,373 | 54,435 | 45,611\nLong-term borrowings | 280,548 | 247,608 | 243,053\nU.S. | 144,899 | 145,407 | 149,883\nNon-U.S. | 91,633 | 88,223 | 94,915\nOther interest-bearing liabilities | 236,532 | 233,630 | 244,798\nInterest-bearing liabilities | 1,531,129 | 1,452,849 | 1,339,251\nNon-interest-bearing deposits | 5,753 | 5,029 | 4,733\nOther non-interest-bearing liabilities | 118,922 | 101,766 | 91,194\nLiabilities | 1,655,804 | 1,559,644 | 1,435,178\nShareholders’ equity\nPreferred stock | 15,007 | 12,430 | 10,895",
+    "ticker": "GS",
+    "url": "https://www.sec.gov/Archives/edgar/data/886982/000088698226000091/gs-20251231.htm"
+   },
+   {
+    "accession": "0000886982-26-000091",
+    "filing_date": "2026-02-25",
+    "form": "10-K",
+    "passage_id": "0000886982-26-000091:1393",
+    "report_date": "2025-12-31",
+    "section": "8",
+    "section_label": "Item 8. Financial Statements and Supplementary Data",
+    "seq": 1393,
+    "text": "Common stock | 108,726 | 106,774 | 105,804\nShareholders’ equity | 123,733 | 119,204 | 116,699\nLiabilities and shareholders’ equity | $1,779,537 | $1,678,848 | $1,551,877\nPercentage attributable to non-U.S. operations\nInterest-earning assets | 32.31% | 33.73% | 36.30%\nInterest-bearing liabilities | 33.66% | 32.17% | 31.34%\nGoldman Sachs 2025 Form 10-K\nTHE GOLDMAN SACHS GROUP, INC. AND SUBSIDIARIES\nSupplemental Financial Information\nInterest for the\nYear Ended December\n$ in millions | 2025 | 2024 | 2023\nAssets\nU.S. | $4,289 | $5,861 | $7,074\nNon-U.S. | 1,670 | 3,421 | 3,875\nDeposits with banks | 5,959 | 9,282 | 10,949\nU.S. | 12,983 | 13,947 | 11,301\nNon-U.S. | 5,714 | 5,948 | 5,104\nCollateralized agreements | 18,697 | 19,895 | 16,405\nU.S. | 10,610 | 9,459 | 5,717\nNon-U.S. | 6,536 | 4,857 | 2,743\nTrading assets | 17,146 | 14,316 | 8,460",
+    "ticker": "GS",
+    "url": "https://www.sec.gov/Archives/edgar/data/886982/000088698226000091/gs-20251231.htm"
+   },
+   {
+    "accession": "0000886982-26-000091",
+    "filing_date": "2026-02-25",
+    "form": "10-K",
+    "passage_id": "0000886982-26-000091:1394",
+    "report_date": "2025-12-31",
+    "section": "8",
+    "section_label": "Item 8. Financial Statements and Supplementary Data",
+    "seq": 1394,
+    "text": "U.S. | 6,962 | 5,333 | 3,055\nNon-U.S. | 635 | 665 | 801\nInvestments | 7,597 | 5,998 | 3,856\nU.S. | 15,423 | 14,814 | 13,332\nNon-U.S. | 1,193 | 1,348 | 1,573\nLoans | 16,616 | 16,162 | 14,905\nU.S. | 9,208 | 9,431 | 8,266\nNon-U.S. | 5,150 | 6,313 | 5,674\nOther interest-earning assets | 14,358 | 15,744 | 13,940\nInterest-earning assets | $80,373 | $81,397 | $68,515\nLiabilities\nU.S. | $14,367 | $15,800 | $13,658\nNon-U.S. | 4,026 | 4,482 | 3,352\nInterest-bearing deposits | 18,393 | 20,282 | 17,010\nU.S. | 11,544 | 11,953 | 8,750\nNon-U.S. | 5,466 | 5,409 | 3,955\nCollateralized financings | 17,010 | 17,362 | 12,705\nU.S. | 1,899 | 1,319 | 969\nNon-U.S. | 2,093 | 1,592 | 1,484\nTrading liabilities | 3,992 | 2,911 | 2,453\nU.S. | 1,023 | 1,745 | 1,200",
+    "ticker": "GS",
+    "url": "https://www.sec.gov/Archives/edgar/data/886982/000088698226000091/gs-20251231.htm"
+   },
+   {
+    "accession": "0000886982-26-000091",
+    "filing_date": "2026-02-25",
+    "form": "10-K",
+    "passage_id": "0000886982-26-000091:1395",
+    "report_date": "2025-12-31",
+    "section": "8",
+    "section_label": "Item 8. Financial Statements and Supplementary Data",
+    "seq": 1395,
+    "text": "Non-U.S. | 313 | 367 | 122\nShort-term borrowings | 1,336 | 2,112 | 1,322\nU.S. | 9,880 | 10,728 | 10,838\nNon-U.S. | 235 | 282 | 246\nLong-term borrowings | 10,115 | 11,010 | 11,084\nU.S. | 9,696 | 11,870 | 11,228\nNon-U.S. | 6,272 | 7,794 | 6,362\nOther interest-bearing liabilities | 15,968 | 19,664 | 17,590\nInterest-bearing liabilities | $66,814 | $73,341 | $62,164\nNet interest income\nU.S. | $11,066 | $5,430 | $2,102\nNon-U.S. | 2,493 | 2,626 | 4,249\nNet interest income | $13,559 | $8,056 | $6,351\nAverage Rate for the\nYear Ended December\n2025 | 2024 | 2023\nAssets\nU.S. | 4.28% | 5.32% | 5.45%\nNon-U.S. | 2.51% | 3.53% | 3.05%\nDeposits with banks | 3.57% | 4.49% | 4.26%\nU.S. | 5.80% | 5.75% | 5.26%\nNon-U.S. | 4.11% | 4.00% | 3.22%",
+    "ticker": "GS",
+    "url": "https://www.sec.gov/Archives/edgar/data/886982/000088698226000091/gs-20251231.htm"
+   },
+   {
+    "accession": "0000886982-26-000091",
+    "filing_date": "2026-02-25",
+    "form": "10-K",
+    "passage_id": "0000886982-26-000091:1396",
+    "report_date": "2025-12-31",
+    "section": "8",
+    "section_label": "Item 8. Financial Statements and Supplementary Data",
+    "seq": 1396,
+    "text": "Collateralized agreements | 5.15% | 5.09% | 4.40%\nU.S. | 3.25% | 3.28% | 2.79%\nNon-U.S. | 2.78% | 2.47% | 1.87%\nTrading assets | 3.05% | 2.95% | 2.41%\nU.S. | 3.83% | 3.53% | 2.47%\nNon-U.S. | 3.78% | 4.55% | 5.34%\nInvestments | 3.83% | 3.62% | 2.78%\nU.S. | 7.93% | 8.81% | 8.53%\nNon-U.S. | 6.60% | 8.16% | 8.23%\nLoans | 7.82% | 8.75% | 8.49%\nU.S. | 9.36% | 11.64% | 9.68%\nNon-U.S. | 8.41% | 10.97% | 10.31%\nOther interest-earning assets | 8.99% | 11.36% | 9.93%\nInterest-earning assets | 4.83% | 5.18% | 4.77%\nLiabilities\nU.S. | 4.02% | 4.75% | 4.44%\nNon-U.S. | 3.68% | 4.66% | 4.07%\nInterest-bearing deposits\n3.94% | 4.73% | 4.36%\nU.S. | 6.58% | 5.89% | 5.67%\nNon-U.S. | 4.76% | 4.76% | 4.22%\nCollateralized financings | 5.86% | 5.48% | 5.12%",
+    "ticker": "GS",
+    "url": "https://www.sec.gov/Archives/edgar/data/886982/000088698226000091/gs-20251231.htm"
+   },
+   {
+    "accession": "0000886982-26-000091",
+    "filing_date": "2026-02-25",
+    "form": "10-K",
+    "passage_id": "0000886982-26-000091:1397",
+    "report_date": "2025-12-31",
+    "section": "8",
+    "section_label": "Item 8. Financial Statements and Supplementary Data",
+    "seq": 1397,
+    "text": "U.S. | 2.43% | 2.25% | 1.56%\nNon-U.S. | 2.25% | 2.01% | 1.95%\nTrading liabilities | 2.33% | 2.11% | 1.77%\nU.S. | 2.21% | 3.33% | 2.51%\nNon-U.S. | 0.80% | 1.03% | 0.45%\nShort-term borrowings | 1.56% | 2.40% | 1.76%\nU.S. | 4.63% | 5.55% | 5.49%\nNon-U.S. | 0.35% | 0.52% | 0.54%\nLong-term borrowings | 3.61% | 4.45% | 4.56%\nU.S. | 6.69% | 8.16% | 7.49%\nNon-U.S. | 6.84% | 8.83% | 6.70%\nOther interest-bearing liabilities | 6.75% | 8.42% | 7.19%\nInterest-bearing liabilities | 4.36% | 5.05% | 4.64%\nInterest rate spread | 0.47% | 0.13% | 0.13%\nU.S. | 0.98% | 0.52% | 0.23%\nNon-U.S. | 0.46% | 0.50% | 0.81%\nNet yield on interest-earning assets | 0.82% | 0.51% | 0.44%\nIn the tables above:",
+    "ticker": "GS",
+    "url": "https://www.sec.gov/Archives/edgar/data/886982/000088698226000091/gs-20251231.htm"
+   }
+  ]
+ },
+ "MS": {
+  "document": {
+   "accession": "0000895421-26-000086",
+   "cik": 895421,
+   "filing_date": "2026-02-19",
+   "form": "10-K",
+   "html_bytes": 9714831,
+   "passages": 985,
+   "primary_document": "ms-20251231.htm",
+   "report_date": "2025-12-31",
+   "retrieved_at": "2026-12-22T18:23:55Z",
+   "sections": [
+    "full"
+   ],
+   "ticker": "MS",
+   "url": "https://www.sec.gov/Archives/edgar/data/895421/000089542126000086/ms-20251231.htm",
+   "words": 121392
+  },
+  "passages": [
+   {
+    "accession": "0000895421-26-000086",
+    "filing_date": "2026-02-19",
+    "form": "10-K",
+    "passage_id": "0000895421-26-000086:931",
+    "report_date": "2025-12-31",
+    "section": "full",
+    "section_label": "Full text (no item headings found)",
+    "seq": 931,
+    "text": "December 2025 Form 10-K\nFinancial Data Supplement (Unaudited)\nAverage Balances and Interest Rates and Net Interest Income\n2025 | 2024\n$ in millions | Average\nDaily\nBalance | Interest | Average\nRate | Average\nDaily\nBalance | Interest | Average\nRate\nInterest earning assets\nCash and cash equivalents:\nU.S. | $54,637 | $1,732 | 3.2% | $47,751 | $2,004 | 4.2%\nNon-U.S. | 45,666 | 834 | 1.8% | 43,406 | 1,064 | 2.5%\nInvestment securities2\n162,840 | 5,328 | 3.3% | 156,920 | 5,161 | 3.3%\nLoans2\n257,513 | 13,995 | 5.4% | 226,454 | 13,771 | 6.1%\nSecurities purchased under agreements to resell3:\nU.S. | 72,438 | 9,919 | 13.7% | 65,222 | 7,332 | 11.2%\nNon-U.S. | 41,126 | 4,629 | 11.3% | 47,735 | 5,084 | 10.7%\nSecurities borrowed4:\nU.S. | 120,273 | 6,396 | 5.3% | 110,024 | 4,985 | 4.5%",
+    "ticker": "MS",
+    "url": "https://www.sec.gov/Archives/edgar/data/895421/000089542126000086/ms-20251231.htm"
+   },
+   {
+    "accession": "0000895421-26-000086",
+    "filing_date": "2026-02-19",
+    "form": "10-K",
+    "passage_id": "0000895421-26-000086:932",
+    "report_date": "2025-12-31",
+    "section": "full",
+    "section_label": "Full text (no item headings found)",
+    "seq": 932,
+    "text": "Non-U.S. | 18,854 | 227 | 1.2% | 18,224 | 406 | 2.2%\nTrading assets, net of Trading liabilities:\nU.S.\n114,215 | 5,259 | 4.6% | 106,063 | 5,016 | 4.7%\nNon-U.S.\n24,088 | 983 | 4.1% | 14,385 | 908 | 6.3%\nCustomer receivables and Other:\nU.S.\n66,830 | 7,630 | 11.4% | 52,510 | 6,223 | 11.9%\nNon-U.S.\n18,891 | 2,131 | 11.3% | 15,889 | 2,181 | 13.7%\nTotal | $997,371 | $59,063 | 5.9% | $904,583 | $54,135 | 6.0%\nInterest bearing liabilities\nDeposits2\n$384,412 | $10,626 | 2.8% | $350,487 | $10,368 | 3.0%\nBorrowings2,5\n307,055 | 12,556 | 4.1% | 265,473 | 13,242 | 5.0%\nSecurities sold under agreements to repurchase6,8:\nU.S. | 20,260 | 7,784 | 38.4% | 18,442 | 5,336 | 28.9%\nNon-U.S. | 50,834 | 5,090 | 10.0% | 52,135 | 5,451 | 10.5%\nSecurities loaned7,8:",
+    "ticker": "MS",
+    "url": "https://www.sec.gov/Archives/edgar/data/895421/000089542126000086/ms-20251231.htm"
+   },
+   {
+    "accession": "0000895421-26-000086",
+    "filing_date": "2026-02-19",
+    "form": "10-K",
+    "passage_id": "0000895421-26-000086:933",
+    "report_date": "2025-12-31",
+    "section": "full",
+    "section_label": "Full text (no item headings found)",
+    "seq": 933,
+    "text": "U.S. | 9,844 | 2,152 | 21.9% | 9,499 | 108 | 1.1%\nNon-U.S. | 7,025 | 924 | 13.2% | 6,853 | 928 | 13.5%\nCustomer payables and Other:\nU.S. | 133,680 | 6,801 | 5.1% | 128,853 | 6,478 | 5.0%\nNon-U.S. | 65,411 | 3,084 | 4.7% | 61,237 | 3,613 | 5.9%\nTotal | $978,521 | $49,017 | 5.0% | $892,979 | $45,524 | 5.1%\nNet interest income and net interest rate spread | $10,046 | 0.9% | $8,611 | 0.9%\nEffect of Volume and Rate Changes on Net Interest Income\n2025 versus 2024\nIncrease (Decrease)\nDue to Change in:\n$ in millions | Volume | Rate | Net Change\nInterest earning assets\nCash and cash equivalents:\nU.S. | $289 | $(561) | $(272)\nNon-U.S. | 55 | (285) | (230)\nInvestment securities2\n195 | (28) | 167\nLoans2\n1,889 | (1,665) | 224",
+    "ticker": "MS",
+    "url": "https://www.sec.gov/Archives/edgar/data/895421/000089542126000086/ms-20251231.htm"
+   }
+  ]
  }
 }

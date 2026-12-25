@@ -407,7 +407,12 @@ that row from the stored 10-K text (section 11) by a rule you can follow by
 hand (`average_balances.py`):
 
 1. Find the row labelled "Total interest-earning assets" or "Total earning
-   assets" (footnote marks such as "(e)" ignored).
+   assets" (footnote marks such as "(e)" ignored). Two brokers label it
+   otherwise, and each label is a rule of its own: Goldman Sachs writes
+   "Interest-earning assets" (no "Total"), and Morgan Stanley heads the
+   asset rows "Interest earning assets" and closes them with a bare
+   "Total" (only the first "Total" under that heading counts, so its
+   liabilities' "Total" below is not read).
 2. Above it, find the row of years that heads the table (for example
    "(Dollars in millions) | 2025 | 2024 | 2023"), and check that the table
    speaks of an "average balance" and says its unit ("in millions").
@@ -415,7 +420,12 @@ hand (`average_balances.py`):
    balance, interest and yield side by side, so the 2025 balance is the
    first number, 2024's the fourth, 2023's the seventh. Citigroup prints all
    three balances first, then all three interest figures, then the rates, so
-   its balances are the first three numbers.
+   its balances are the first three numbers. Goldman Sachs prints three
+   tables one under another (average balances, then interest, then rates),
+   so its row holds only the balances, one per year; this shape is
+   accepted only when the words "average balance" stand just above the row
+   of years, so the interest table's "Interest-earning assets | $80,373"
+   is never taken for a balance.
 4. Keep the figure with the 10-K's accession number, the passage and the
    line as printed, marked as read from the table, not from XBRL.
 
@@ -427,10 +437,10 @@ $2,262,513 | $2,235,278 | $142,970 | ...", so for 2025:
   basis": it adds $106m to net interest income for tax-free interest, and
   (59,792 + 106) / 2,426,751 = 2.468%.
 
-The rule finds the table in 8 of the 24 finance filers' latest 10-Ks
+The rule finds the table in 10 of the 24 finance filers' latest 10-Ks
 (JPMorgan, Bank of America, Citigroup, Capital One, American Express,
-Schwab, Wells Fargo and BNY; 21 figures, 2023 to 2025 where the table shows
-three years). Wells Fargo and BNY do not print their discussion in the 10-K
+Schwab, Wells Fargo, BNY, Goldman Sachs and Morgan Stanley; 26 figures,
+2023 to 2025 where the table shows three years). Wells Fargo and BNY do not print their discussion in the 10-K
 itself: Item 7 says "see the Annual Report", which is filed with the 10-K as
 Exhibit 13. The library therefore also stores that exhibit (section 11), and
 when the 10-K's own text has no table the same rule is run on the exhibit;
@@ -444,9 +454,22 @@ the same as the app. Schwab's 2.77% stays 0.03
 above its printed 2.74%: its rates are not the printed interest divided by
 the printed balance (14,843 / 424,233 = 3.50% against 3.47% printed for the
 asset yield too), so the difference is in how Schwab averages, not in the
-reading. Where the table is not found the margin is "not available": Goldman
-Sachs, Morgan Stanley
-and Interactive Brokers label the total row differently. Each ratio has a
+reading.
+
+Goldman Sachs's row reads "Interest-earning assets | 1,662,383 | 1,572,252 |
+1,436,463" (the six asset rows above it add up to 1,662,383), so its 2025
+margin is 13,559 / 1,662,383 = **0.82%**, exactly the "Net yield on
+interest-earning assets" it prints (0.51% and 0.44% for 2024 and 2023 too).
+Morgan Stanley's reads "Total | $997,371 | $59,063 | 5.9% | $904,583 | ...":
+10,046 / 997,371 = **1.01%** for 2025 and 0.95% for 2024. Morgan Stanley
+prints no margin, only a "net interest rate spread" of 0.9% (the 5.9% asset
+yield minus the 5.0% paid on its liabilities), so its figure is checked by
+hand against the table's own interest lines rather than a printed margin. A
+broker's margin is far below a lender's (Capital One 7.84%) because most of
+its interest-earning assets are low-spread resale agreements and securities
+borrowed. Where no row passes, the margin is "not available": Interactive
+Brokers prints its interest-earning balances with no total row, and a total
+under any label not listed above is not read either. Each ratio has a
 dbt rule that fails the build outside a wide range (-5% to 25% for the
 provision ratio, -5% to 15% for net interest income to assets, 0% to 15% for
 net interest margin).
@@ -1682,7 +1705,7 @@ recomputed by hand (0.028425 / 0.119418 = 0.238). The grid centre is checked
 against the base case for every company with a full default DCF (50 of 50),
 and Apple's defaults are checked against the figures above. One slider move
 (DCF, grid, scenarios, tornado, the four peer multiples and the 52-week
-range) takes a median 21.2 ms (16.7 ms when five years of closes were
+range) takes a median 19.2 ms (16.7 ms when five years of closes were
 stored); reading the five peers' figures and closes, with their bridge
 lines, is most of it. Every
 tornado of the 50 companies with a full default DCF is centred on its base
@@ -2468,7 +2491,7 @@ segment's sales, goes to the passage search.
   table above. The tests fail if the database disagrees.
 - **Full reconciliation.** The benchmark recomputes every ratio for every year
   of all 100 companies (15,984 values) a second time with separate code and
-  compares the two. All 15,984 agree, including the 5,698 that are "not
+  compares the two. All 15,984 agree, including the 5,693 that are "not
   available" in both. The same is done for the trailing twelve-month figures
   and ratios, growth included, at every quarter end: 34,455 of 34,455 agree,
   10,670 of them "not available" in both because a quarter is missing.
@@ -2551,7 +2574,7 @@ segment's sales, goes to the passage search.
   2025, while its revenue was read from a tag that covers commissions and
   fees only; reading its net revenue instead (section 2) cleared them.
 
-## 14. The evaluation suite: 413,465 checks and 540 questions
+## 14. The evaluation suite: 413,468 checks and 540 questions
 
 Section 13 lists tests written for one case at a time. The evaluation suite
 (`python -m equity_desk.evaluation`) checks everything at once, and its
@@ -2563,7 +2586,7 @@ with `--freeze`.
 
 To see this for yourself, run `python -m equity_desk.evaluation --check`. It
 takes about 5 seconds and prints, among other lines, "Financial checks:
-413,421 of 413,465 pass" and "Questions: 540", then "No score below
+413,424 of 413,468 pass" and "Questions: 540", then "No score below
 results/eval_scores.json." Those totals are the `counts` at the top of that
 file. The automatic build runs the same command in the step called
 "Evaluation suite" in `.github/workflows/ci.yml`. If any score, or the number
@@ -2591,20 +2614,20 @@ database, and compare.
   available" when a usual part is missing. Each of Citigroup's five
   extension files must be a 10-K of Citigroup in its own filing folder: the
   latest 10-K, or an earlier one that is the newest source of some year.
-- **Average interest-earning assets and printed loans (41 checks, all
-  pass).** Each of the 21 figures read from a bank's average balance table,
+- **Average interest-earning assets and printed loans (44 checks, all
+  pass).** Each of the 26 figures read from a bank's average balance table,
   and each of the 4 loans figures read from an Exhibit 13 balance sheet, is
   found again: the passage with its id in the committed library, the printed
   line in that passage, the number at the stored column read again by
   separate code, the unit and the row of years, in the company's latest
   10-K; a figure read from Exhibit 13 (Wells Fargo's and BNY's) must come
-  from that 10-K's exhibit file, which names the exhibit. Each of the 16
+  from that 10-K's exhibit file, which names the exhibit. Each of the 14
   finance filers' 10-Ks listed as having no table is read again by the rule,
   with its exhibit where it has one, and must still give nothing.
 - **Ratios (15,984 checks, all pass).** Every ratio of every year is
   recomputed from the figures found in the SEC file (net interest margin
   from the figures that passed the table checks). A ratio that is "not
-  available" must be uncomputable from the file too (5,698 of them).
+  available" must be uncomputable from the file too (5,693 of them).
 - **Accounting identities (3,329 checks, 3,285 pass).** Rules that any set of
   accounts obeys, tested only where the company tagged every line itself, on
   the numbers of one 10-K:
@@ -3122,8 +3145,8 @@ be checked.
 
 Each file starts with a `run` block. For the run behind the current README
 it says: command `python -m equity_desk.bench`, started 25 December 2026 at
-00:06, an Apple M3 Ultra with 28 cores and 96 GB of memory, macOS 26.5.1,
-Python 3.11.16, and commit `42905ec` with no uncommitted changes. That last
+11:32, an Apple M3 Ultra with 28 cores and 96 GB of memory, macOS 26.5.1,
+Python 3.11.16, and commit `804f2c2` with no uncommitted changes. That last
 part matters: if someone edits the code and measures before saving the edit
 in git, the record says so and a test fails.
 
@@ -3135,10 +3158,10 @@ trust:
   peers in the same industry) depend only on the data and the code. Anyone
   who runs the command on the same commit gets the same number, and the
   automated tests on GitHub recompute most of them on every change.
-- **Timings** (3.7 ms for a screener refresh, 21.2 ms for a DCF slider
+- **Timings** (3.7 ms for a screener refresh, 19.2 ms for a DCF slider
   move) depend on the computer. On a slower laptop they will be larger.
   Re-running on the same machine moved them by a few percent: the screener
-  refresh was 3.9 ms in an earlier run, then 3.5 ms, 3.6 ms, 3.6 ms, 3.5 ms, 3.6 ms and 3.7 ms.
+  refresh was 3.9 ms in an earlier run, then 3.5 ms, 3.6 ms, 3.6 ms, 3.5 ms, 3.6 ms, 3.7 ms and 3.7 ms.
 
 Re-running everything on 23 December 2026, after the bank lines were added,
 changed the counts the new tags touch (coverage, facts, the question set,

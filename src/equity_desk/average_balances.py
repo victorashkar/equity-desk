@@ -18,6 +18,17 @@ The rule, written so it can be checked by hand:
      "(1)", is "Total interest-earning assets", "Total interest earning
      assets" or "Total earning assets". When the label stands alone on its
      line, the cells are on the next line (American Express prints them so).
+     Two other labels count, each only with its cells on its own line:
+       2a. "Interest-earning assets" (or "Interest earning assets"), the
+           total as Goldman Sachs labels it, under its loans and "Other
+           interest-earning assets" rows.
+       2b. "Total", when the nearest line above it that is labelled
+           "Interest-earning assets" (or "Interest earning assets") stands
+           alone as a heading with no cells, and no other line labelled
+           "Total..." lies between them: Morgan Stanley heads the asset half
+           of its table so and closes it with a bare "Total" row (its
+           liabilities' "Total" has the assets' "Total" between it and the
+           heading, so it is not read).
   3. Header. The nearest line above the row whose cells are all years
      (after at most one leading label cell, as in "(Dollars in millions) |
      2025 | 2024 | 2023"); year-only lines next to each other count as one
@@ -34,6 +45,10 @@ The rule, written so it can be checked by hand:
        * N = Y with each year repeated k times: the columns run measure by
          measure, every year's balance first, then interest, then rate
          (Citigroup); the balance of the j-th year is cell j.
+       * N = Y with distinct years, and a line at most 3 lines above the
+         header reads "average balance": the table prints only the average
+         balances, with interest and rates in tables of their own below
+         (Goldman Sachs); the balance of the j-th year is cell j.
      Any other shape is not used.
   6. The header's latest year must be the 10-K's fiscal year; the first row
      that passes 2 to 6 is the figure, and the other years the same row
@@ -43,9 +58,9 @@ The rule, written so it can be checked by hand:
      library holds one (library.py stores it for Wells Fargo, BNY,
      Progressive and IBM, which put their MD&A and statements there). A
      figure read from it names the exhibit and the exhibit's URL.
-A 10-K where no row passes in either document reads "not available": Goldman
-Sachs, Morgan Stanley and Interactive Brokers label the total otherwise
-("Interest-earning assets", "Total", no label).
+A 10-K where no row passes in either document reads "not available":
+Interactive Brokers prints its interest-earning balances with no total row,
+and a total under any label not listed in rule 2 is not read.
 
 Loans from an Exhibit 13 balance sheet. Wells Fargo tags its loans only by
 portfolio (with a dimension), so the company facts hold no loans total for
@@ -96,6 +111,8 @@ LOANS_LABELS = ("loans", "total loans")
 ASSETS_WITHIN = 5          # lines from the balance sheet heading to "Assets"
 TOTAL_LABELS = ("total interest-earning assets", "total interest earning assets",
                 "total earning assets")
+BARE_LABELS = ("interest-earning assets", "interest earning assets")   # rule 2a, and 2b's heading
+BALANCE_ONLY_WITHIN = 3   # lines above the header searched for "average balance" (rule 5)
 HEADER_WINDOW = 80        # lines above the row searched for the year header
 TABLE_WINDOW = 15         # lines above the header searched for "average balance" and the unit
 FINANCE_SIC = (6000, 6799)
@@ -123,7 +140,7 @@ class Figure:
     passage_id: str           # the passage holding the row's numbers
     line: str                 # the row as printed (label and cells)
     header: str               # the year header as printed (its lines joined by a newline)
-    layout: str               # "by year" or "by measure"
+    layout: str               # "by year", "by measure" or "balance only"
     column: int               # 0-based index of the balance among the row's numeric cells
                               # (amounts and percentages; blanks, dashes and the label skipped)
     printed: str              # the cell as printed
@@ -155,8 +172,8 @@ def cell_value(cell: str) -> tuple[float, bool] | None:
     if not c or c.lower() in _DASHES:
         return None
     m = _NUMBER.match(c.replace(" ", ""))
-    if not m:
-        return None
+    if not m or not m.group(1).strip(","):
+        return None                                   # text, or commas alone
     v = float(m.group(1).replace(",", ""))
     if c.startswith("(") or c.startswith("$(") or c.startswith("-"):
         v = -v
@@ -212,15 +229,45 @@ def _table_unit(lines: list[str], lo: int, hi: int) -> tuple[bool, int | None]:
     return average_balance, unit
 
 
-def balances(years: list[int], cells: list[tuple[str, float, bool]]) -> tuple[str, dict[int, int]] | None:
-    """The layout and {year: cell index} of the average balances, or None."""
+def balances(years: list[int], cells: list[tuple[str, float, bool]], balance_only: bool = False
+             ) -> tuple[str, dict[int, int]] | None:
+    """The layout and {year: cell index} of the average balances, or None.
+    `balance_only`: the lines just above the header name the table an average
+    balance table (rule 5, third shape)."""
     n, distinct = len(cells), list(dict.fromkeys(years))
     if len(distinct) == len(years) and n == 3 * len(years):
         return "by year", {y: 3 * j for j, y in enumerate(years)}
+    if balance_only and len(distinct) == len(years) and n == len(years):
+        return "balance only", {y: j for j, y in enumerate(years)}
     if n == len(years) and len(years) % len(distinct) == 0 and len(distinct) < len(years) \
             and years == distinct * (len(years) // len(distinct)):
         return "by measure", {y: j for j, y in enumerate(distinct)}
     return None
+
+
+def is_total_row(lines: list[str], i: int) -> bool:
+    """Whether line i is a total interest-earning assets row by rule 2: a
+    total label, a bare "Interest-earning assets" with its cells (2a), or a
+    "Total" closing a block headed "Interest-earning assets" (2b)."""
+    label = label_of(lines[i])
+    if label in TOTAL_LABELS:
+        return True
+    if label not in BARE_LABELS and label != "total" or not numeric_cells(lines[i]):
+        return False                                  # 2a and 2b need cells on the line
+    if label in BARE_LABELS:
+        return True
+    for k in range(i - 1, max(-1, i - HEADER_WINDOW), -1):
+        above = label_of(lines[k])
+        if above.startswith("total"):
+            return False
+        if above in BARE_LABELS:
+            return not numeric_cells(lines[k])
+    return False
+
+
+def _balance_only(lines: list[str], start: int) -> bool:
+    return any("average balance" in lines[k].lower()
+               for k in range(max(0, start - BALANCE_ONLY_WITHIN), start))
 
 
 def fiscal_year(report_date: str) -> int:
@@ -239,7 +286,7 @@ def read_document(doc: dict, passages: list[dict]) -> tuple[list[Figure], str]:
     year = fiscal_year(doc["report_date"])
     seen_label = False
     for i, ln in enumerate(lines):
-        if label_of(ln) not in TOTAL_LABELS:
+        if not is_total_row(lines, i):
             continue
         seen_label = True
         row = i
@@ -251,7 +298,7 @@ def read_document(doc: dict, passages: list[dict]) -> tuple[list[Figure], str]:
             continue
         start, years, header = head
         has_avg, unit = _table_unit(lines, start - TABLE_WINDOW, i)
-        layout = balances(years, cells)
+        layout = balances(years, cells, _balance_only(lines, start))
         if not has_avg or unit is None or layout is None or max(years) != year:
             continue
         kind, cols = layout
@@ -266,7 +313,8 @@ def read_document(doc: dict, passages: list[dict]) -> tuple[list[Figure], str]:
                 for y, c in sorted(cols.items(), reverse=True)], ""
     return [], ("a total interest-earning assets row was found but no year header, average "
                 "balance heading and unit fit it" if seen_label else
-                "no row labelled total interest-earning assets or total earning assets")
+                "no row labelled total interest-earning assets, total earning assets or "
+                "interest-earning assets, and no 'Total' under an interest-earning assets heading")
 
 
 def read_balance_sheet_loans(doc: dict, passages: list[dict]) -> list[Figure]:
@@ -373,8 +421,9 @@ def write(figures: list[Figure], outcomes: list[Outcome],
           path: Path = config.EXTRACT_DIR / OUT_FILE, loans: list[Figure] | None = None) -> dict:
     out = {"concept": CONCEPT,
            "rule": "average_balances.py: the 'Total interest-earning assets' (or 'Total earning "
-                   "assets') row of the average balance table in the latest 10-K, or in its "
-                   "Exhibit 13 when the 10-K's own document has none",
+                   "assets', 'Interest-earning assets', or 'Total' under an 'Interest-earning "
+                   "assets' heading) row of the average balance table in the latest 10-K, or in "
+                   "its Exhibit 13 when the 10-K's own document has none",
            "documents": [asdict(o) for o in sorted(outcomes, key=lambda o: o.ticker)],
            "figures": [asdict(f) for f in sorted(figures, key=lambda f: (f.ticker, f.fiscal_year))],
            "loans_rule": "average_balances.py: the 'Loans' row of the consolidated balance sheet "
