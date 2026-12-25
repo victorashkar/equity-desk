@@ -1705,7 +1705,7 @@ recomputed by hand (0.028425 / 0.119418 = 0.238). The grid centre is checked
 against the base case for every company with a full default DCF (50 of 50),
 and Apple's defaults are checked against the figures above. One slider move
 (DCF, grid, scenarios, tornado, the four peer multiples and the 52-week
-range) takes a median 21.2 ms (16.7 ms when five years of closes were
+range) takes a median 19.2 ms (16.7 ms when five years of closes were
 stored); reading the five peers' figures and closes, with their bridge
 lines, is most of it. Every
 tornado of the 50 companies with a full default DCF is centred on its base
@@ -2491,7 +2491,7 @@ segment's sales, goes to the passage search.
   table above. The tests fail if the database disagrees.
 - **Full reconciliation.** The benchmark recomputes every ratio for every year
   of all 100 companies (15,984 values) a second time with separate code and
-  compares the two. All 15,984 agree, including the 5,698 that are "not
+  compares the two. All 15,984 agree, including the 5,693 that are "not
   available" in both. The same is done for the trailing twelve-month figures
   and ratios, growth included, at every quarter end: 34,455 of 34,455 agree,
   10,670 of them "not available" in both because a quarter is missing.
@@ -2574,7 +2574,7 @@ segment's sales, goes to the passage search.
   2025, while its revenue was read from a tag that covers commissions and
   fees only; reading its net revenue instead (section 2) cleared them.
 
-## 14. The evaluation suite: 413,465 checks and 540 questions
+## 14. The evaluation suite: 413,468 checks and 540 questions
 
 Section 13 lists tests written for one case at a time. The evaluation suite
 (`python -m equity_desk.evaluation`) checks everything at once, and its
@@ -2586,7 +2586,7 @@ with `--freeze`.
 
 To see this for yourself, run `python -m equity_desk.evaluation --check`. It
 takes about 5 seconds and prints, among other lines, "Financial checks:
-413,421 of 413,465 pass" and "Questions: 540", then "No score below
+413,424 of 413,468 pass" and "Questions: 540", then "No score below
 results/eval_scores.json." Those totals are the `counts` at the top of that
 file. The automatic build runs the same command in the step called
 "Evaluation suite" in `.github/workflows/ci.yml`. If any score, or the number
@@ -2627,7 +2627,7 @@ database, and compare.
 - **Ratios (15,984 checks, all pass).** Every ratio of every year is
   recomputed from the figures found in the SEC file (net interest margin
   from the figures that passed the table checks). A ratio that is "not
-  available" must be uncomputable from the file too (5,698 of them).
+  available" must be uncomputable from the file too (5,693 of them).
 - **Accounting identities (3,329 checks, 3,285 pass).** Rules that any set of
   accounts obeys, tested only where the company tagged every line itself, on
   the numbers of one 10-K:
@@ -3145,8 +3145,8 @@ be checked.
 
 Each file starts with a `run` block. For the run behind the current README
 it says: command `python -m equity_desk.bench`, started 25 December 2026 at
-00:06, an Apple M3 Ultra with 28 cores and 96 GB of memory, macOS 26.5.1,
-Python 3.11.16, and commit `42905ec` with no uncommitted changes. That last
+11:32, an Apple M3 Ultra with 28 cores and 96 GB of memory, macOS 26.5.1,
+Python 3.11.16, and commit `804f2c2` with no uncommitted changes. That last
 part matters: if someone edits the code and measures before saving the edit
 in git, the record says so and a test fails.
 
@@ -3158,10 +3158,10 @@ trust:
   peers in the same industry) depend only on the data and the code. Anyone
   who runs the command on the same commit gets the same number, and the
   automated tests on GitHub recompute most of them on every change.
-- **Timings** (3.7 ms for a screener refresh, 21.2 ms for a DCF slider
+- **Timings** (3.7 ms for a screener refresh, 19.2 ms for a DCF slider
   move) depend on the computer. On a slower laptop they will be larger.
   Re-running on the same machine moved them by a few percent: the screener
-  refresh was 3.9 ms in an earlier run, then 3.5 ms, 3.6 ms, 3.6 ms, 3.5 ms, 3.6 ms and 3.7 ms.
+  refresh was 3.9 ms in an earlier run, then 3.5 ms, 3.6 ms, 3.6 ms, 3.5 ms, 3.6 ms, 3.7 ms and 3.7 ms.
 
 Re-running everything on 23 December 2026, after the bank lines were added,
 changed the counts the new tags touch (coverage, facts, the question set,

@@ -1,7 +1,7 @@
 {
   "run": {
     "command": "python -m equity_desk.evaluation --freeze",
-    "started_at": "2026-12-25T10:10:21-08:00",
+    "started_at": "2026-12-25T11:34:16-08:00",
     "machine": {
       "os": "macOS 26.5.1",
       "arch": "arm64",
@@ -17,7 +17,7 @@
       "scikit-learn": "1.9.1",
       "networkx": "3.6.1"
     },
-    "commit": "585ed9a4a8d8",
+    "commit": "804f2c2e27b9",
     "uncommitted_code_or_data": false
   },
   "extract_retrieved": "2026-12-22",
@@ -41,8 +41,8 @@
   },
   "counts": {
     "questions": 540,
-    "checks": 413465,
-    "checks_passed": 413421
+    "checks": 413468,
+    "checks_passed": 413424
   },
   "checks": {
     "fact": {
@@ -286,8 +286,8 @@
       "failures": []
     },
     "table": {
-      "checked": 41,
-      "passed": 41,
+      "checked": 44,
+      "passed": 44,
       "pass_rate": 1.0,
       "by_ticker": {
         "AMT": {
@@ -335,8 +335,8 @@
           "passed": 1
         },
         "GS": {
-          "checked": 1,
-          "passed": 1
+          "checked": 3,
+          "passed": 3
         },
         "IBKR": {
           "checked": 1,
@@ -355,8 +355,8 @@
           "passed": 1
         },
         "MS": {
-          "checked": 1,
-          "passed": 1
+          "checked": 2,
+          "passed": 2
         },
         "PGR": {
           "checked": 1,
