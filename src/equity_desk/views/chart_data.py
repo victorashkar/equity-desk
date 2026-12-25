@@ -100,6 +100,12 @@ CHARTS: dict[str, ChartSpec] = {
         "stored with its accession) and the five years projected from the DCF's assumptions "
         "(projection.py); the statements and each assumption's source are in the table below "
         "the chart.", "Fiscal year", "US$ millions", 0, extras=((0, "Basis"),)),
+    "history-chart": ChartSpec(
+        "Valuation history by month end", "mart.multiples_history: the last stored close of "
+        "each month (Yahoo Finance), the 10-K and 10-Q figures (SEC EDGAR XBRL) and the "
+        "cover-page share count filed by that day, the split factor from the stored split "
+        "events; the median and percentiles are of the month ends shown.",
+        "Month end", "times", extras=((0, "Period of the figures"), (1, "Note"))),
     "cmp-index": ChartSpec("Revenue, indexed to the first common year", RATIO_SOURCE,
                            "Fiscal year", "index, first common year = 100", 1,
                            extras=((0, "Revenue"),)),

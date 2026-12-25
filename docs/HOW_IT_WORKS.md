@@ -815,6 +815,88 @@ $9,906m term debt due within a year + $1,997m commercial paper, less cash
 $36,305m, gives EV $5,013,958m; divided by FY2026 operating income $158,063m,
 EV/EBIT = **31.7x**.
 
+### The company against its own past: valuation history
+
+"Coca-Cola trades at 27 times earnings" means little alone. One standard
+check is to set it against the company's own past: is that high or low for
+this business? The Company view's **Valuation history** card draws P/E,
+EV/EBIT or EV/revenue at every month end of the ten stored years, with the
+company's own median, the band where the middle half of its month ends lie
+(the 25th to 75th percentile), and the latest value marked with its
+percentile in that history (0 the cheapest month end, 100 the dearest).
+
+**The trap: using numbers nobody had yet.** A multiple at 30 April 2025 has
+to be worked out from the close that day and only the filings public that
+day. The stored figures cannot simply be reused, for two reasons:
+
+- A company files its quarter a month or more after the quarter ends.
+  Coca-Cola's quarter to 28 March 2025 was filed on **1 May 2025**, one day
+  after the April month end. On 30 April nobody knew it yet.
+- The stored figures keep the latest filing's value (section 2), and next
+  year's 10-Q repeats each quarter as a comparison, sometimes restated. Using
+  that value at an earlier date would give the past knowledge it did not have.
+
+So the project keeps every value each figure has had and the day it became
+public (`point_in_time.py`): for each date the company filed a 10-K or 10-Q,
+it reruns the same rules as section 2 on only the facts filed by that day,
+and notes each figure the first time it appears and each time its value
+changes. The `multiples_history` table then takes, at each month end, the
+latest value of each figure filed on or before that day (an "as-of" join on
+the filing date). The tests check that Coca-Cola's quarter filed on 1 May is
+not used on 30 April, and is used if the same filing is dated 30 April.
+
+**Which twelve months.** The trailing twelve months to the latest quarter
+filed by that day (section 3), when its four quarters join up; before four
+quarters are filed (the stored 10-Q figures start with quarters of 2021),
+the latest fiscal year from the 10-K. Coca-Cola's points switch to TTM at
+the end of February 2022.
+
+**Which share count.** The cover-page count of the latest 10-K or 10-Q
+filed by that day. The close is in today's shares (Yahoo restates past
+closes after a split), so a count dated before a later split is multiplied
+by that split. Walmart in January 2024: the close is $55.08 (a third of the
+price that day, because of the 3-for-1 split on 26 February 2024) and the
+count is the 10-Q's 2,692,233,703 shares from before the split, so it is
+multiplied by 3.
+
+**Worked by hand: Coca-Cola, two month ends** (the arithmetic is in
+`tests/test_multiples_history.py`):
+
+| | 30 April 2025 | 30 May 2025 |
+|---|---|---|
+| Close | $72.55 | $72.10 |
+| Latest quarter filed | Q4 2024 (10-K of 20 February) | Q1 2025 (10-Q of 1 May) |
+| TTM net income | 3,177 + 2,411 + 2,848 + 2,195 = $10,631m | 2,411 + 2,848 + 2,195 + 3,330 = $10,784m |
+| Shares (cover page) | 4,301,000,395 (10-K) | 4,304,266,738 (10-Q) |
+| Split factor | 1 (no split since 2012) | 1 |
+| Market cap | $312,038m | $310,338m |
+| P/E = market cap / net income | **29.4x** | **28.8x** |
+
+P/E here is market cap over net income rather than price over EPS, because
+quarterly EPS does not add up to a year. EV/EBIT and EV/revenue use the same
+enterprise value as section 4 (debt and cash at the same quarter end; the
+other claims from the latest 10-K).
+
+**Not available.** A loss gives no P/E (a negative P/E is not "cheap"), an
+operating loss no EV/EBIT, and a missing line or share count none either; the
+point is a gap in the line, with the reason in its hover and in "Show data".
+Companies with several share classes (Alphabet, Meta, Visa, Berkshire and a
+few others) give no single cover-page count, so they have no history at all.
+
+**How to read the card.** Coca-Cola's P/E at the latest close is 27.3x, the
+46th percentile of its 119 month ends with a value; the median is 27.7x and
+the middle half lies between 25.2x and 30.5x: about where it has usually
+been. Twelve month ends from February 2018 to January 2019 sit far above the
+rest (up to 171.9x) because
+the US tax reform charge cut FY2017 net income to $1,248m; the chart stops its
+axis above the band and says so, and the values are in "Show data". Across
+the 81 companies with at least a year of P/E history and a P/E today, 46 are
+below their own median and 35 above.
+
+What it does not say: a multiple below its past can be right (slower growth,
+higher interest rates, a business that has changed). It is one cross-check
+beside the DCF and the peers, not a forecast.
+
 ## 5. Price data checks
 
 The app does not change prices, but it checks them and records what it finds:
@@ -1705,7 +1787,7 @@ recomputed by hand (0.028425 / 0.119418 = 0.238). The grid centre is checked
 against the base case for every company with a full default DCF (50 of 50),
 and Apple's defaults are checked against the figures above. One slider move
 (DCF, grid, scenarios, tornado, the four peer multiples and the 52-week
-range) takes a median 19.1 ms (16.7 ms when five years of closes were
+range) takes a median 20.0 ms (16.7 ms when five years of closes were
 stored); reading the five peers' figures and closes, with their bridge
 lines, is most of it. Every
 tornado of the 50 companies with a full default DCF is centred on its base
@@ -2666,7 +2748,7 @@ segment's sales, goes to the passage search.
   2025, while its revenue was read from a tag that covers commissions and
   fees only; reading its net revenue instead (section 2) cleared them.
 
-## 14. The evaluation suite: 413,468 checks and 540 questions
+## 14. The evaluation suite: 460,480 checks and 540 questions
 
 Section 13 lists tests written for one case at a time. The evaluation suite
 (`python -m equity_desk.evaluation`) checks everything at once, and its
@@ -2677,8 +2759,8 @@ unnoticed. A better score is allowed; it is kept by running the command again
 with `--freeze`.
 
 To see this for yourself, run `python -m equity_desk.evaluation --check`. It
-takes about 5 seconds and prints, among other lines, "Financial checks:
-413,424 of 413,468 pass" and "Questions: 540", then "No score below
+takes about 15 seconds and prints, among other lines, "Financial checks:
+460,436 of 460,480 pass" and "Questions: 540", then "No score below
 results/eval_scores.json." Those totals are the `counts` at the top of that
 file. The automatic build runs the same command in the step called
 "Evaluation suite" in `.github/workflows/ci.yml`. If any score, or the number
@@ -2823,6 +2905,16 @@ database, and compare.
   the eight quarters join up, the three year-earlier TTM figures, the three
   growths and the two margins, recomputed by a separate Python function from
   the quarterly figures worked out from the SEC files.
+
+- **Month-end multiples (47,012 checks, all pass).** For every company and
+  month end (11,753), the multiples are worked out again from the raw files
+  by separate Python code: the last close of the month from the price file,
+  the SEC facts cut to those filed by that day and put through the same
+  rules as section 2, the four quarters added up and checked to join, the
+  choice between the TTM and the latest 10-K, the cover-page count filed by
+  then, the split factor from the price data's split file, the enterprise
+  value and the three multiples. Four checks a month end: the inputs, P/E,
+  EV/EBIT and EV/revenue, "not available" ones included.
 
 ### Part 2: 540 questions for the Ask tab
 
@@ -3250,10 +3342,10 @@ trust:
   peers in the same industry) depend only on the data and the code. Anyone
   who runs the command on the same commit gets the same number, and the
   automated tests on GitHub recompute most of them on every change.
-- **Timings** (3.9 ms for a screener refresh, 19.1 ms for a DCF slider
+- **Timings** (3.7 ms for a screener refresh, 20.0 ms for a DCF slider
   move) depend on the computer. On a slower laptop they will be larger.
   Re-running on the same machine moved them by a few percent: the screener
-  refresh was 3.9 ms in an earlier run, then 3.5 ms, 3.6 ms, 3.6 ms, 3.5 ms, 3.6 ms, 3.7 ms, 3.7 ms and 3.9 ms.
+  refresh was 3.9 ms in an earlier run, then 3.5 ms, 3.6 ms, 3.6 ms, 3.5 ms, 3.6 ms, 3.7 ms, 3.7 ms, 3.9 ms and 3.7 ms.
 
 Re-running everything on 23 December 2026, after the bank lines were added,
 changed the counts the new tags touch (coverage, facts, the question set,

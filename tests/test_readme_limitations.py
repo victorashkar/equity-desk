@@ -175,6 +175,26 @@ def test_companies_without_a_cover_page_share_count(wh):
     assert snap["META"][0] is not None and snap["META"][1] is None
 
 
+def test_valuation_history_limitation(wh):
+    no_cap = {t for (t,) in wh.execute(
+        "SELECT ticker FROM mart.multiples_history GROUP BY ticker "
+        "HAVING count(market_cap) = 0").fetchall()}
+    no_count = {t for (t,) in wh.execute(
+        "SELECT ticker FROM raw.companies WHERE ticker NOT IN "
+        "(SELECT ticker FROM raw.shares_outstanding)").fetchall()}
+    assert no_cap == no_count and len(no_cap) == 15
+    assert "no point for those same 15 companies" in LIMITS
+    first, early = wh.execute(
+        "SELECT min(month_end), count(DISTINCT ticker) FILTER (WHERE month_end <= DATE '2022-03-31') "
+        "FROM mart.multiples_history WHERE basis = 'TTM'").fetchone()
+    assert f"(the first on {first.isoformat()}, {early} companies by March 2022)" in LIMITS
+    pe, ev_ebit = wh.execute("SELECT count(pe), count(ev_ebit) FROM mart.multiples_history "
+                             "WHERE ticker = 'BKNG'").fetchone()
+    assert pe == 0 and ev_ebit > 0 and "Booking tags no net income" in LIMITS
+    (last,) = wh.execute("SELECT max(filed) FROM raw.cover_shares WHERE ticker = 'BLK'").fetchone()
+    assert f"none after the 10-Q filed on {last.isoformat()}" in LIMITS
+
+
 def test_fractional_splits_are_spin_offs_and_stock_dividends(wh):
     rows = wh.execute("SELECT symbol, CAST(date AS VARCHAR), ratio FROM raw.stock_splits "
                       "WHERE ratio <> round(ratio) ORDER BY symbol, date").fetchall()

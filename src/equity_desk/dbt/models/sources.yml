@@ -17,6 +17,10 @@ sources:
         description: Split events in the stored price responses (ratio = new shares per old share).
       - name: shares_outstanding
         description: Latest cover-page share count (dei:EntityCommonStockSharesOutstanding).
+      - name: cover_shares
+        description: >
+          Every cover-page share count of a 10-K or 10-Q, with the date it is
+          given for (as_of) and its filing date.
       - name: treasury_yields
         description: US Treasury daily par yield curve, one row per date and tenor.
       - name: filing_passages
@@ -41,6 +45,11 @@ sources:
           The chosen value per company, concept and fiscal quarter (quarterly.py):
           10-Q quarters, the fourth quarter derived as the fiscal year minus the
           first three, with the formula and the accession of every input.
+      - name: figure_vintages
+        description: >
+          Every value the lines a multiple reads have had, per company, basis
+          (quarter or fiscal year), line and period end, with the filing date
+          from which it was public (point_in_time.py).
       - name: fiscal_quarters
         description: Each company's fiscal quarter calendar, from its 10-Q and 10-K periods.
         data_tests:

@@ -4,11 +4,13 @@ Schemas:
   raw      what the sources published, one row per fact, price or yield, and
            the filing passages (library.py)
   staging  the chosen value per concept and fiscal year, and per concept and
-           fiscal quarter with the quarter calendar (written here), and typed
-           views over the raw tables (dbt staging models)
+           fiscal quarter with the quarter calendar, every value the figures
+           a multiple reads have had with the date each became public
+           (written here), and typed views over the raw tables (dbt staging models)
   mart     ratios with formula text, trailing twelve-month figures and
-           ratios, the valuation snapshot, data freshness and each figure's
-           revisions between first and latest filing
+           ratios, the valuation snapshot, each company's multiples at every
+           month end from what was public then, data freshness and each
+           figure's revisions between first and latest filing
            (dbt mart models)
 
 Python does the parts that need JSON handling (normalising XBRL); every ratio
@@ -31,6 +33,7 @@ import pandas as pd
 
 from . import config
 from . import average_balances
+from . import point_in_time
 from .concepts import CONCEPTS
 from .fetch import SEC_SUBMISSIONS
 from .library import passage_files, read_passage_file
@@ -54,10 +57,15 @@ QUARTER_FACT_COLUMNS = ["ticker", "concept", "tag", "fiscal_year", "fiscal_quart
                         "period_end", "value", "unit", "accession", "form", "filed", "source_url",
                         "derived", "formula", "retrieved_at"]
 
+VINTAGE_COLUMNS = ["ticker", "basis", "concept", "fiscal_year", "fiscal_quarter", "period_start",
+                   "period_end", "value", "tag", "accession", "form", "filed", "known_from",
+                   "derived"]
+COVER_SHARE_COLUMNS = ["ticker", "as_of", "shares", "accession", "form", "filed"]
+
 
 def _load_fundamentals(con, extract_dir: Path, manifest: dict) -> None:
     history, chosen, companies, filings, shares = [], [], [], [], []
-    quarters, quarter_facts = [], []
+    quarters, quarter_facts, vintages, cover_shares = [], [], [], []
     # A quarterly value read from a 10-Q's own XBRL instance, or an annual
     # one from a 10-K's extension tags, keeps that file's retrieval date;
     # every other one the company facts'.
@@ -66,8 +74,14 @@ def _load_fundamentals(con, extract_dir: Path, manifest: dict) -> None:
         facts_file = f"sec/companyfacts_{ticker}.json"
         retrieved = manifest[facts_file]["retrieved_at"]
         company_facts = json.loads((extract_dir / facts_file).read_text())
-        n = normalise(load_annual_facts(extract_dir, ticker), ticker)
-        qn = normalise_quarters(load_company_facts(extract_dir, ticker), ticker)
+        annual_facts = load_annual_facts(extract_dir, ticker)
+        quarter_input = load_company_facts(extract_dir, ticker)
+        n = normalise(annual_facts, ticker)
+        qn = normalise_quarters(quarter_input, ticker)
+        # Every value each figure a multiple reads has had, and the filing
+        # date it became public (point_in_time.py), for mart.multiples_history.
+        vintages += [v.as_dict() for v in point_in_time.vintages(quarter_input, annual_facts, ticker)]
+        cover_shares += [c.as_dict() for c in point_in_time.cover_shares(company_facts, ticker)]
         quarters += [q.as_dict() for q in qn.quarters]
         quarter_facts += [{**f.as_dict(), "retrieved_at": retrieved_by_url.get(f.source_url, retrieved)}
                           for f in qn.chosen]
@@ -110,6 +124,15 @@ def _load_fundamentals(con, extract_dir: Path, manifest: dict) -> None:
     con.execute("CREATE OR REPLACE TABLE raw.filings AS SELECT * FROM filings_df")
     con.register("shares_df", pd.DataFrame(shares))
     con.execute("CREATE OR REPLACE TABLE raw.shares_outstanding AS SELECT * FROM shares_df")
+
+    con.register("vintages_df", pd.DataFrame(vintages, columns=VINTAGE_COLUMNS))
+    con.execute("CREATE OR REPLACE TABLE staging.figure_vintages AS SELECT * REPLACE ("
+                "CAST(fiscal_quarter AS INTEGER) AS fiscal_quarter, "
+                "CAST(period_start AS DATE) AS period_start, CAST(period_end AS DATE) AS period_end, "
+                "CAST(filed AS DATE) AS filed, CAST(known_from AS DATE) AS known_from) FROM vintages_df")
+    con.register("cover_shares_df", pd.DataFrame(cover_shares, columns=COVER_SHARE_COLUMNS))
+    con.execute("CREATE OR REPLACE TABLE raw.cover_shares AS SELECT * REPLACE ("
+                "CAST(as_of AS DATE) AS as_of, CAST(filed AS DATE) AS filed) FROM cover_shares_df")
 
     con.register("quarters_df", pd.DataFrame(quarters, columns=QUARTER_COLUMNS))
     con.execute("CREATE OR REPLACE TABLE staging.fiscal_quarters AS SELECT * REPLACE ("

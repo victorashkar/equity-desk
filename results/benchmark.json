@@ -1,7 +1,7 @@
 {
   "run": {
     "command": "python -m equity_desk.bench",
-    "started_at": "2026-12-25T12:51:40-08:00",
+    "started_at": "2026-12-25T14:36:54-08:00",
     "machine": {
       "os": "macOS 26.5.1",
       "arch": "arm64",
@@ -17,7 +17,7 @@
       "scikit-learn": "1.9.1",
       "networkx": "3.6.1"
     },
-    "commit": "bdc39989d283",
+    "commit": "dd7794037d4f",
     "uncommitted_code_or_data": false
   },
   "extract_retrieved": "2026-12-24",
@@ -4632,8 +4632,8 @@
       "sbc_rate": 2
     },
     "slider_recompute": {
-      "p50_ms": 19.12,
-      "p95_ms": 20.58,
+      "p50_ms": 20.03,
+      "p95_ms": 21.47,
       "n": 200
     },
     "reverse_dcf": {
@@ -6113,6 +6113,51 @@
         "eps_split_factor": 1.057
       }
     ]
+  },
+  "multiples_history": {
+    "rows": 11753,
+    "companies": 100,
+    "basis": {
+      "FY": 5615,
+      "none": 381,
+      "TTM": 5757
+    },
+    "first_ttm": "2021-11-30",
+    "pe": {
+      "with_value": 8907,
+      "reasons": {
+        "no cover-page share count filed by this date": 1631,
+        "loss: net income not positive": 634,
+        "no 10-K or 10-Q figures filed by this date": 381,
+        "net income not filed for this period": 200
+      }
+    },
+    "ev_ebit": {
+      "with_value": 5474,
+      "reasons": {
+        "operating income not filed for this period": 2706,
+        "no cover-page share count filed by this date": 1631,
+        "debt or cash not filed for this period": 1158,
+        "operating loss: operating income not positive": 397,
+        "no 10-K or 10-Q figures filed by this date": 381,
+        "enterprise value not positive": 6
+      }
+    },
+    "ev_revenue": {
+      "with_value": 7261,
+      "reasons": {
+        "debt or cash not filed for this period": 2183,
+        "no cover-page share count filed by this date": 1631,
+        "no 10-K or 10-Q figures filed by this date": 381,
+        "revenue not filed for this period": 291,
+        "enterprise value not positive": 6
+      }
+    },
+    "latest_pe": {
+      "companies_with_summary": 81,
+      "below_own_median": 46,
+      "above_own_median": 35
+    }
   },
   "valuation_backtest": {
     "horizon_years": 2,
@@ -25484,8 +25529,8 @@
       "documents": 10,
       "passages": 3708,
       "vocabulary": 109785,
-      "load_s": 0.009,
-      "index_build_s": 0.301,
+      "load_s": 0.008,
+      "index_build_s": 0.304,
       "retrieval": {
         "queries": 22,
         "k": 5,
@@ -25550,9 +25595,9 @@
       },
       "latency": {
         "searches": 440,
-        "median_ms": 0.92,
-        "p95_ms": 1.13,
-        "max_ms": 1.37
+        "median_ms": 0.89,
+        "p95_ms": 1.08,
+        "max_ms": 1.33
       }
     },
     "universe": {
@@ -25638,10 +25683,10 @@
     ],
     "latency_ms": {
       "median": 1.24,
-      "p95": 3.09,
-      "max": 8.24
+      "p95": 3.32,
+      "max": 8.18
     },
-    "setup_s": 0.312
+    "setup_s": 0.32
   },
   "peers": {
     "companies": 100,
@@ -25801,8 +25846,8 @@
         "in_group": 59
       }
     },
-    "fit_ms": 25.5,
-    "graph_build_ms": 4.0
+    "fit_ms": 51.2,
+    "graph_build_ms": 4.2
   },
   "freshness": {
     "as_of": "2026-12-25",
@@ -26024,18 +26069,18 @@
   },
   "speed": {
     "warehouse_build": {
-      "p50_ms": 4568.48,
-      "p95_ms": 4590.21,
+      "p50_ms": 9232.82,
+      "p95_ms": 9355.67,
       "n": 5
     },
     "company_view_queries": {
-      "p50_ms": 9.38,
-      "p95_ms": 11.41,
+      "p50_ms": 9.54,
+      "p95_ms": 10.65,
       "n": 100
     },
     "screener_refresh": {
-      "p50_ms": 3.85,
-      "p95_ms": 4.22,
+      "p50_ms": 3.7,
+      "p95_ms": 4.01,
       "n": 200,
       "universe": 100,
       "result_sizes": {

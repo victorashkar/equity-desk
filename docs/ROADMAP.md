@@ -505,6 +505,25 @@ step adds trading, broker connections or investment advice.
   back the close within a cent (largest gap $0.0000026). The close implies
   a growth in range for 47 of them (median 25.6% a year), above their own
   three-year growth for 37 of 47, and a margin for 41.
+- After 1.0.0 (issue #116): each company's own valuation history.
+  `point_in_time.py` reruns the quarterly and annual normalisers on the
+  facts filed by each 10-K and 10-Q date and keeps every value each figure
+  a multiple reads has had, with the filing date it became public
+  (staging.figure_vintages, 20,437 rows), and every cover-page share count
+  (raw.cover_shares). A dbt mart, `multiples_history`, gives P/E, EV/EBIT
+  and EV/revenue at the last close of every month (11,753 month ends of 100
+  companies) by an ASOF join on the filing date: TTM where four contiguous
+  quarters are filed, else the latest 10-K, the latest cover-page count put
+  on the close's basis by later splits, 'not available' with the reason on
+  a loss, a missing line or no share count. 31 schema tests (206 in all)
+  include the key and the no-look-ahead rule both ways: nothing filed after
+  the month end is used and nothing filed by then is skipped. The Company
+  view's Valuation history card draws one multiple against its own median
+  and interquartile band with the latest value's percentile, and a 'Show
+  data' table. Coca-Cola's P/E at 30 April and 30 May 2025 (29.35, 28.78)
+  is worked by hand, the 10-Q filed on 1 May 2025 is shown not to be used
+  on 30 April, and Walmart's January 2024 count is put on the post-split
+  basis; the evaluation suite recomputes every row from the raw files.
 
 ## Planned, in order
 

@@ -8,14 +8,7 @@ filings do not contain is shown as "not available", never estimated.
 
 What it does:
 
-- **Screener and Company view**: statements, ratios with their formulas and a trailing twelve-month
-  (TTM) column from the 10-Qs, trend charts with a revenue to free cash flow bridge, a screener on the
-  latest fiscal year or the TTM (with TTM growth), a price chart with indicators, the five nearest
-  peers (each with the reason), and a DCF at the weighted average cost of capital with explained
-  sliders, a sensitivity grid, a football field against peer multiples and the traded price, bear,
-  base and bull scenarios from the company's own years, a tornado of each assumption's effect,
-  a reverse DCF (the five-year revenue growth and the operating margin at which the value equals the
-  close, beside the company's own last three years) and, under the DCF, the three statements projected year by year from its assumptions, which must balance
+- **Screener and Company view**: statements, ratios with their formulas and a trailing twelve-month (TTM) column from the 10-Qs, trend charts with a revenue to free cash flow bridge, a screener on the latest fiscal year or the TTM (with TTM growth), a price chart with indicators, the five nearest peers (each with the reason), and a DCF at the weighted average cost of capital with explained sliders, a sensitivity grid, a football field against peer multiples and the traded price, bear, base and bull scenarios from the company's own years, a tornado of each assumption's effect, a reverse DCF (the five-year revenue growth and the operating margin at which the value equals the close, beside the company's own last three years), a valuation history card (P/E, EV/EBIT and EV/revenue at every month end of the ten stored years from only the 10-K and 10-Q figures filed by that day, against the company's own median and interquartile band, the latest value's percentile in its own history) and, under the DCF, the three statements projected year by year from its assumptions, which must balance
   (finance filers get a residual income value on book equity instead, and banks a net interest margin on the average interest-earning assets read from their 10-K's average balance table); next to each ratio a strip chart places the company among its SIC division (every company a dot, the median marked) with its percentile, and the screener filters on that percentile; the DCF card lists each line from enterprise value to equity value (debt, operating leases, preferred stock, minority interests, cash and short-term investments) with its tag and accession, and can discount at mid-year; revised figures are marked with their filing history, and a Revisions tab ranks the largest.
 - **Download model**: a button on the DCF card (and on the residual income card) writes the valuation at the
   chosen slider positions to an Excel workbook: an Inputs sheet with every assumption and filed starting figure,
@@ -31,17 +24,14 @@ What it does:
   guidance, forecasts or advice get a fixed refusal. It works without any AI model and can use a
   local Ollama model if one is installed.
 - **Watchlists, a Learn tab** with six short lessons worked on stored figures, and a dark/light theme.
-- **Keyboard and screen reader**: a "Show data" toggle under every chart (price, indicators, trends, waterfall, football field, tornado, 3D surface, projection, Compare) opens the plotted numbers as a table with units and sources, checked by a test against the chart's traces value for value; a skip link, a focus ring in its own colour, a label on every slider, filter and dropdown, and a spoken line when a slider move changes the DCF. Vendored axe-core checks every tab in both themes in CI.
+- **Keyboard and screen reader**: a "Show data" toggle under every chart (price, indicators, trends, waterfall, valuation history, football field, tornado, 3D surface, projection, Compare) opens the plotted numbers as a table with units and sources, checked by a test against the chart's traces value for value; a skip link, a focus ring in its own colour, a label on every slider, filter and dropdown, and a spoken line when a slider move changes the DCF. Vendored axe-core checks every tab in both themes in CI.
 
-The ratios, multiples, trailing twelve-month (TTM) figures, table ages, revision history and each ratio's percentile within its industry are dbt-duckdb models in [src/equity_desk/dbt](src/equity_desk/dbt) (seven staging views and ten
-marts: `fundamentals_wide`, `ratios`, `valuation_snapshot`, `freshness`, `revisions`, `fundamentals_quarterly`, `ttm`, `ratios_ttm`, `ttm_growth`, `ratio_percentiles`), formulas stored as text, checked by 175 dbt schema tests (unique keys, not null, relationships, margin and bank ratio ranges, stock-based compensation never negative, one figure per bank and year read from the average balance tables or an Exhibit 13 balance sheet, change = latest - first on revisions, one row per fiscal quarter, TTM
-only over four contiguous quarters and TTM growth over eight, percentiles from 0 to 1 and the count of companies ranked). Each refresh and
-Airflow run runs them after building the marts (the `schema_tests` step) and stops on a failed test. Two Apache Airflow DAGs keep the data current: weekly for SEC
+The ratios, multiples, trailing twelve-month (TTM) figures, table ages, revision history, each ratio's percentile within its industry and each company's multiples at every month end are dbt-duckdb models in [src/equity_desk/dbt](src/equity_desk/dbt) (nine staging views and eleven marts: `fundamentals_wide`, `ratios`, `valuation_snapshot`, `freshness`, `revisions`, `fundamentals_quarterly`, `ttm`, `ratios_ttm`, `ttm_growth`, `ratio_percentiles`, `multiples_history`), formulas stored as text, checked by 206 dbt schema tests (unique keys, not null, relationships, margin and bank ratio ranges, stock-based compensation never negative, one figure per bank and year read from the average balance tables or an Exhibit 13 balance sheet, change = latest - first on revisions, one row per fiscal quarter, TTM only over four contiguous quarters and TTM growth over eight, percentiles from 0 to 1 and the count of companies ranked, and on the month-end multiples one row per company and month, nothing filed after the month end used and nothing filed by then skipped). Each refresh and Airflow run runs them after building the marts (the `schema_tests` step) and stops on a failed test. Two Apache Airflow DAGs keep the data current: weekly for SEC
 fundamentals and filing text, daily for prices and Treasury yields.
 
 An evaluation suite checks every stored figure (yearly and quarterly), ratio (TTM too),
 valuation input and daily price, and the accounting identities where tagged, against the
-original SEC and Yahoo files (413,468 checks) and scores the assistant on 540 questions. The scores are frozen in
+original SEC and Yahoo files (460,480 checks) and scores the assistant on 540 questions. The scores are frozen in
 [results/eval_scores.json](results/eval_scores.json); `python -m equity_desk.evaluation
 --check` exits 1 if any score or count is below that file, and the "Evaluation suite" step
 of [.github/workflows/ci.yml](.github/workflows/ci.yml) runs it on every push and pull request.
@@ -124,7 +114,7 @@ companies.
 
 ## Screenshots
 
-Headless Chrome captures of the app on the committed files by `python scripts/capture_views.py`, `capture_compare.py`, `capture_football.py`, `capture_tornado.py`, `capture_revisions.py`, `capture_ttm.py`, `capture_trends.py`, `capture_residual.py` and `capture_percentiles.py`,
+Headless Chrome captures of the app on the committed files by `python scripts/capture_views.py`, `capture_compare.py`, `capture_football.py`, `capture_tornado.py`, `capture_revisions.py`, `capture_ttm.py`, `capture_trends.py`, `capture_residual.py`, `capture_percentiles.py` and `capture_history.py`,
 with the 97,203 passages of the 200 filings in `data/library` (taken before the four Exhibit 13 documents were added; the library now holds 100,206); colours come from `assets/tokens.css`.
 The DCF, compare, football field and tornado captures were taken before the stock pay switch was added (issue #103) and show ten sliders. Their values are today's defaults all the same: Coca-Cola's stock pay is counted once inside its operating margin, so its base DCF is $58.35, its grid runs $35.09 to $148.60, its scenarios are $30.83, $58.69 and $81.54 and beta tops the tornado ($82.33 to $44.43), as captured. Between issues #103 and #113 the switch counted stock pay twice for Coca-Cola and gave $56.28.
 
@@ -149,6 +139,7 @@ The DCF, compare, football field and tornado captures were taken before the stoc
 | Projection (three statements) | Coca-Cola's FY2025 10-K beside five projected years on the DCF's defaults: income statement, cash flow statement and net balance sheet, the balance gap ($0.00 every year), unlevered free cash flow equal to the DCF's ($9,248m in FY2026), no stock pay line in the projected years as the operating margin already holds it, cash rising from 21.4% to 47.4% of revenue, each assumption with its source, and the chart of cash, debt and equity; on a 375 px phone the table scrolls sideways with the line names held (docs/WORKED_EXAMPLE.md, step 13) | [projection-dark.png](docs/projection-dark.png), [projection-phone-dark.png](docs/projection-phone-dark.png) | [projection-light.png](docs/projection-light.png), [projection-phone-light.png](docs/projection-phone-light.png) |
 | Printable summary | Coca-Cola under print media at A4 width, from a dark-theme page (light colours, no controls): FY2021 to FY2025 revenue $38,655m to $47,941m, free cash flow $5,296m in FY2025, operating margin 28.7% at the 61st percentile of 19, the DCF $58.35 (grid $35.09 to $148.60; bear $30.83, base $58.69, bull $81.54), the football field against the $92.78 close; JPMorgan on paper, a bank whose margins, free cash flow and DCF read "not available" (no long-term debt line in its FY2025 10-K) beside residual income $179.34 and a P/E range of $246.39 to $382.22; Coca-Cola at 1280 px (light) and 768 px (dark), JPMorgan at 375 px and 1280 px (dark), the tables scrolling inside their cards on the phone (docs/HOW_IT_WORKS.md, sec. 8) | [summary-ko-768-dark.png](docs/summary-ko-768-dark.png), [summary-jpm-375-dark.png](docs/summary-jpm-375-dark.png), [summary-jpm-1280-dark.png](docs/summary-jpm-1280-dark.png) | [summary-ko-print.png](docs/summary-ko-print.png), [summary-jpm-print.png](docs/summary-jpm-print.png), [summary-ko-1280-light.png](docs/summary-ko-1280-light.png) |
 | Percentile in industry | Coca-Cola's ratio table with a strip per ratio: the Manufacturing division's companies as dots on FY2025 (lowest left, highest right, a ring at an end for a value beyond 1.5 interquartile ranges), the median tick and Coca-Cola as the larger accent dot, with its percentile and the count ranked (operating margin 28.7%, 61st percentile of 19; debt to equity 80th of 21); free cash flow, a dollar amount, has no strip; the same table on a 375 px phone (docs/HOW_IT_WORKS.md, sec. 3) | [percentiles-dark.png](docs/percentiles-dark.png), [percentiles-phone-dark.png](docs/percentiles-phone-dark.png) | [percentiles-light.png](docs/percentiles-light.png), [percentiles-phone-light.png](docs/percentiles-phone-light.png) |
+| Valuation history | Coca-Cola's P/E at every month end from December 2016 from the filings public that day (the first two months gaps, before the first stored 10-K was filed): 27.3x at the 2026-12-21 close, the 46th percentile of its 119 month ends, against a median of 27.7x and a middle half of 25.2x to 30.5x (the shaded band); the 12 month ends after the 2017 tax charge (up to 171.9x) are counted above the chart, off its axis; the dark capture shows the hover of 30 May 2025 (TTM to 28 March 2025, filed 1 May 2025); the same card on a 375 px phone (docs/HOW_IT_WORKS.md, sec. 4) | [history-dark.png](docs/history-dark.png), [history-phone-dark.png](docs/history-phone-dark.png) | [history-light.png](docs/history-light.png), [history-phone-light.png](docs/history-phone-light.png) |
 
 ![DCF football field, light theme: Coca-Cola's DCF range, the four peer-multiple ranges (EV/EBITDA a single point on Verizon) and the 52-week range against the $58.35 base DCF and the $92.78 close, with the EV/EBIT hover listing Union Pacific 20.2x, Verizon 11.9x and the three peers without tagged operating income](docs/dcf-football-light.png)
 
@@ -167,10 +158,7 @@ The DCF, compare, football field and tornado captures were taken before the stoc
    from 2021 follow the same rules (Q4 = year minus three 10-Qs;
    `xbrl_instance.py` fills 10-Qs the company facts lack, and reads the one
    provision part Citigroup tags only under its own extension tag from its 10-K).
-4. **Model and check** (`warehouse.py`, `dbt/`, `transform.py`): DuckDB with
-   `raw`, `staging` and `mart` schemas; ratios, multiples, TTM sums and growth
-   (window functions over four and eight quarters) are SQL with their formula text,
-   and a NULL input gives a NULL ratio.
+4. **Model and check** (`warehouse.py`, `dbt/`, `transform.py`): DuckDB with `raw`, `staging` and `mart` schemas; ratios, multiples, TTM sums and growth (window functions over four and eight quarters) are SQL with their formula text, and a NULL input gives a NULL ratio. `point_in_time.py` keeps every value each figure a multiple reads has had with the day it was filed, so the month-end multiples (`multiples_history`) take only what was public on each day.
 5. **Show** (`app.py` wires the tabs; `views/` builds each tab's tables,
    cards and charts): the screener keeps missing values as "not available"
    (sorted last, dropped only on request); the DCF discounts five years of
@@ -225,11 +213,12 @@ flowchart LR
         NORM[xbrl_normalise<br/>one value per concept and year,<br/>latest filing wins]
         QTR[quarterly<br/>fiscal quarter calendar,<br/>Q4 = year - three 10-Qs]
         XI[xbrl_instance<br/>10-Q XBRL file where<br/>company facts stop early]
+        PIT[point_in_time<br/>each figure's values and the<br/>filing date each became public]
         AB[average_balances<br/>banks' average balance tables:<br/>average interest-earning assets]
         PR[prices<br/>gap, jump, split checks]
         WH[warehouse<br/>build schemas, load, compute]
         TR[transform<br/>run dbt model files,<br/>or dbt build]
-        DBT[dbt/<br/>stg_* views, ratios,<br/>valuation_snapshot, freshness,<br/>revisions, quarterly, ttm,<br/>ratios_ttm, ttm_growth,<br/>ratio_percentiles,<br/>175 schema tests]
+        DBT[dbt/<br/>stg_* views, ratios,<br/>valuation_snapshot, freshness,<br/>revisions, quarterly, ttm,<br/>ratios_ttm, ttm_growth,<br/>ratio_percentiles,<br/>multiples_history,<br/>206 schema tests]
     end
 
     subgraph Analytics[Analytics]
@@ -253,6 +242,7 @@ flowchart LR
         CMP[compare<br/>two to four companies: ratios,<br/>best and worst, indexed revenue]
         PCT[percentiles<br/>rank in SIC division,<br/>strips, screener filter]
         SUMM[summary<br/>one-page company summary:<br/>stored figures only]
+        MH[multiples_history<br/>own P/E, EV/EBIT, EV/revenue<br/>by month end: median, band]
     end
 
     subgraph UI[Dash app]
@@ -279,7 +269,8 @@ flowchart LR
     EXT --> NORM & QTR & PR
     CON --> NORM & QTR
     EXT --> XI --> QTR
-    NORM & QTR & PR & PAS --> WH
+    NORM & QTR --> PIT
+    NORM & QTR & PIT & PR & PAS --> WH
     PAS --> AB --> WH
     WH --> TR --> DBT --> DB
     WH --> DB
@@ -288,6 +279,7 @@ flowchart LR
     TRD --> APP
     DB & VAL --> CMP --> APP
     DB --> PCT --> SCR & APP
+    DB --> MH --> APP & EVAL
     IND & SCR --> APP
     VAL --> SURF & BT
     DB & VAL --> PROJ --> APP
@@ -309,7 +301,7 @@ flowchart LR
 
 ## Results
 
-Every number here was produced on 25 December 2026 on commit `bdc3998` with no uncommitted code or
+Every number here was produced on 25 December 2026 on commit `dd77940` with no uncommitted code or
 data, on an Apple M3 Ultra (28 cores, 96 GB) under macOS 26.5.1, Python 3.11.16. Each results file
 repeats this under `"run"`. Counts and scores are the same on any machine (CI recomputes them);
 timings are from this machine only.
@@ -333,13 +325,13 @@ timings are from this machine only.
 | XBRL concept coverage, latest fiscal year, 25 core concepts, 100 companies | 83.3% (80.4% from reported tags only; 71 values derived); 4 companies have all 25; bank lines: net interest income for 12, provision for credit losses for 16, loans for 14 |
 | Derived total liabilities against the reported figure | within 1% in 693 of 704 company-years |
 | Provision for credit losses: the tagged total, else the sum of the tagged parts (loans, lending commitments, held-to-maturity securities, other assets) | FY2025 of the 12 finance filers that report one matches the 10-K (`tests/test_provision_rule.py`; table in docs/HOW_IT_WORKS.md, sec. 2); Citigroup 9,497 + 202 + 12 + 467 = $10,178m, the 467 read from its 10-K's inline XBRL; parts within 1% of a tagged total in 15 of 17 company-years |
-| dbt schema tests | 174 of 175 pass; 1 warn-only list of 1 net margin above 100% (CME 2017) for review |
+| dbt schema tests | 205 of 206 pass; 1 warn-only list of 1 net margin above 100% (CME 2017) for review |
 | Daily prices: every stored row, end date and split event against the raw Yahoo file | 248,999 of 248,999 rows, 102 of 102 end dates, 41 of 41 splits; 7 one-day moves above 40% flagged (AppLovin once, Carvana six times), no gaps |
 | Yahoo download of ten years (range=10y) for 102 series at most 2 requests per second | 102 requests in 50.7 s on 2026-12-24, at most 2 in any one second; the offline rebuild from the cache recorded in fetch_stats.json made 0 requests in 3.9 s and wrote the same files byte for byte |
-| Warehouse build from the extract | median 4,568 ms with ten years of prices (3,188 ms with five) |
+| Warehouse build from the extract | median 9,233 ms with ten years of prices and every figure's filing-date vintages (4,568 ms before the vintages, 3,188 ms with five years of prices) |
 | Freshness | all five source tables 3 days old on 2026-12-25; nothing stale |
-| All queries behind one Company view | median 9.4 ms |
-| One screener refresh on all 100 companies | median 3.9 ms, p95 4.2 ms |
+| All queries behind one Company view | median 9.5 ms |
+| One screener refresh on all 100 companies | median 3.7 ms, p95 4.0 ms |
 
 The concepts most often missing are gross profit (73 companies), R&D (60) and cost of
 revenue (46), mostly banks, insurers and service companies whose statements have no such
@@ -357,9 +349,10 @@ growth with eight (`test_ttm_growth.py`) and Duke's TTM through the XBRL-file fa
 | Companies whose WACC beta is regressed on 60 monthly returns on SPY | 99 of 100 (5 before); median 1.00, 0.14 to 3.64, AMD and Carvana kept at the slider's 2.5 |
 | DCF with every default taken from the filings or stored prices | 50 of 100 companies (42 with prices for five; Philip Morris and Southern tag no stock-based compensation and need none, as their margins already hold it) |
 | Residual income for the 24 finance filers (SIC 60 to 67), defaults from the filings | 20 of 24 get a value; grid centre equals the base case for 20 of 20; value below the close for 19 of 20 (JPMorgan $179.34, 1.31x book, against $308.99, 2.26x) |
-| One DCF slider move (DCF, grid, scenarios, tornado, peer multiples, 52-week range) | median 19.1 ms with ten years of prices (16.7 ms with five) |
+| One DCF slider move (DCF, grid, scenarios, tornado, peer multiples, 52-week range) | median 20.0 ms with ten years of prices (16.7 ms with five) |
 | Enterprise to equity value bridge (leases, preferred stock, minority interests, short-term investments) against debt and cash alone: values that move by more than 5% | DCF 8 of 50 (AMD, AMT, AMZN, CSCO, SPGI, TSLA, TXN, WMB); peer-median value per share on EV/Revenue 7 of 69, EV/EBIT 6 of 50, EV/EBITDA 9 of 40; mid-year discounting adds a median 5.12% to the DCF |
 | Stock-based compensation counted once (default on): against the double count before issue #113, and against added back (off) | inside the operating margin for 39 of the 50 full default DCFs, a separate line for 11 (ABBV, AMD, AVGO, INTC, MAR, MSFT, PWR, TMO, TSLA, TXN, UNP); removing the double count changed 37 default values, 26 by more than 5%, median +9.8% (Amazon $2.80 to $37.25, Synopsys -$25.67 to $142.08, Coca-Cola $56.28 to $58.35); on against off: more than 5% for 35 of 48, median -9.0%, largest AMD ($19.70 to $8.05) and Synopsys ($309.83 to $142.08); the latest 10-K's diluted share count sits a median 1.1% above the cover page (more than 5% for 11 companies; McDonald's 716.4 is millions tagged as single shares and is flagged) |
+| Month-end multiples (dbt `multiples_history`), from only the figures and cover-page count filed by each month end | 11,753 month ends of 100 companies: 5,757 on TTM figures (from 2021-11-30), 5,615 on the latest fiscal year, 381 before any stored 10-K was filed; P/E at 8,907 (634 losses), EV/EBIT at 5,474, EV/revenue at 7,261; latest P/E below the company's own median for 46 of 81 companies with a year of history, above for 35; every row recomputed from the raw files by the evaluation suite (47,012 of 47,012 checks) |
 | Bear, base and bull scenarios (at least 5 filed growth rates and margins); tornado centred on the base DCF | 50 of the 50 companies with a full default DCF; 50 of 50; largest swing beta for 17, equity risk premium 14, operating margin 14, reinvestment rate 3, stock-based compensation 2 |
 | Reverse DCF on the defaults: revenue growth (five years) and operating margin at which the value equals the close, by bisection to 10^-10 | of the 50 priced companies with a full default, growth solved for 47 (median 25.6% a year; AMD, INTC, TSLA out of range) and margin for 41; priced above their own three-year growth 37 of 47, above their own three-year margin 33 of 41; every solved value gives back the close within $0.0000026 |
 | Backtest: default DCF on each past 10-K, only what was public that day, against the close two years later | 318 cases from 53 companies filed 2017 to 2024, median absolute gap 51.9%; DCF below the later price in 209 of 318 (stock pay inside the margin for 250; added back on the 302 that tag it: 49.0%, 196 below; under the double count: 302 cases, 53.5%; with five years of prices: 217 cases filed from December 2019, 64.6%) |
@@ -384,8 +377,8 @@ Apple's defaults give $144.73 (WACC 10.24%) against a $342.01 close, Coca-Cola's
 | Measure | Result |
 |---|---|
 | Passage search on the committed extract (3,708 passages): right passage in the top 5, 22 hand-labelled queries | 19 of 22 (21 of 22 filtered to the company) |
-| Search latency, committed extract | median 0.92 ms, p95 1.13 ms |
-| Search latency, all 100 companies (100,206 passages, the four Exhibit 13 documents included) | median 21.4 ms, p95 26.1 ms |
+| Search latency, committed extract | median 0.89 ms, p95 1.08 ms |
+| Search latency, all 100 companies (100,206 passages, the four Exhibit 13 documents included) | median 21.7 ms, p95 26.7 ms |
 | 40 hand-written questions, no model: figures, refusals, not found | 12 of 12, 10 of 10, 8 of 8 |
 | 40 hand-written questions: passage questions answered from the labelled section | 5 of 10 |
 
@@ -395,10 +388,10 @@ Explanations of the 36 lines and 16 ratios for each of the 100 companies (5,200)
 ### Evaluation suite
 
 `python -m equity_desk.evaluation --check` reruns everything on the
-committed extract (about 5 s) and prints, among other lines:
+committed extract (about 15 s) and prints, among other lines:
 
 ```
-Financial checks: 413,424 of 413,468 pass (99.99%)
+Financial checks: 460,436 of 460,480 pass (99.99%)
 Questions: 540 (366 answerable)
 No score below results/eval_scores.json.
 ```
@@ -417,14 +410,14 @@ today's price?") match no refusal pattern and get "Not in the stored data." inst
 
 ### Accessibility
 
-`python scripts/a11y_check.py` starts the app on the committed extract, opens it in headless Chrome and fails on any fault; the "accessibility" job of the CI workflow runs it on every push and pull request. The committed run was made on commit `eadc982` with no uncommitted changes, in Chrome 159.0.8154.113 with axe-core 4.14.1, on Coca-Cola. The same job runs `python scripts/print_summaries.py`: all 100 printable summaries print to one page on A4 and on Letter, a page opened in the dark theme prints with the light theme's page and card colours, Coca-Cola's and JPMorgan's pages are no wider than a 375, 768 or 1280 px screen, and axe-core finds no serious or critical violation on them in either theme. `tests/test_design_tokens.py` computes the contrast of every text colour and chart mark of the summary's stylesheet, in print (the light tokens) and in both screen themes: text at least 4.5:1, chart marks at least 3:1 (the lowest, the peer-multiple bars on the light card, 3.17:1).
+`python scripts/a11y_check.py` starts the app on the committed extract, opens it in headless Chrome and fails on any fault; the "accessibility" job of the CI workflow runs it on every push and pull request. The committed run was made on commit `1f66d30` with no uncommitted changes, in Chrome 159.0.8154.113 with axe-core 4.14.1, on Coca-Cola. The same job runs `python scripts/print_summaries.py`: all 100 printable summaries print to one page on A4 and on Letter, a page opened in the dark theme prints with the light theme's page and card colours, Coca-Cola's and JPMorgan's pages are no wider than a 375, 768 or 1280 px screen, and axe-core finds no serious or critical violation on them in either theme. `tests/test_design_tokens.py` computes the contrast of every text colour and chart mark of the summary's stylesheet, in print (the light tokens) and in both screen themes: text at least 4.5:1, chart marks at least 3:1 (the lowest, the peer-multiple bars on the light card, 3.17:1).
 
 | Check | Result |
 |---|---|
-| axe-core on the 8 tabs in the dark and light theme, with the chart data tables opened by a click (13 on Company, 6 on Compare) | 0 serious or critical violations in 16 of 16 runs; 12 moderate (a heading level skipped, `heading-order`) |
+| axe-core on the 8 tabs in the dark and light theme, with the chart data tables opened by a click (15 on Company, 6 on Compare) | 0 serious or critical violations in 16 of 16 runs; 12 moderate (a heading level skipped, `heading-order`) |
 | Before this work, same check | every one of the 16 runs had serious or critical violations: no page language, unnamed tabs, pager buttons and sliders, focusable hidden dropdown inputs, scrolling tables out of keyboard reach |
-| Tab order at 375, 768 and 1280 px on every tab (24 pages, 1,770 Tab stops) | no positive tabindex; no step back up the page except into the next column |
-| Keyboard-only walk: skip link, then Tab to each of the 11 DCF sliders, right and left arrow | all 11 reached, named and moved, the DCF line recomputed after each move, in 120 Tab presses |
+| Tab order at 375, 768 and 1280 px on every tab (24 pages, 1,806 Tab stops) | no positive tabindex; no step back up the page except into the next column |
+| Keyboard-only walk: skip link, then Tab to each of the 11 DCF sliders, right and left arrow | all 11 reached, named and moved, the DCF line recomputed after each move, in 132 Tab presses |
 
 The walk found one real fault: Dash's number box beside each slider committed its value rounded to the step when focus left it, so tabbing past Coca-Cola's revenue growth moved it from 3.689% to 3.5% and changed the DCF. The valuation sliders no longer have the box, and the walk fails if a value changes before its arrow key is pressed.
 
@@ -449,7 +442,7 @@ pytest      # offline, no Ollama; dbt tests skip without the dbt extra, tests/te
 python -m equity_desk.refresh --offline  # build data/equity_desk.duckdb from the extract
 python -m equity_desk.app                # open http://127.0.0.1:8050
 python -m equity_desk.bench              # writes results/benchmark.json
-python -m equity_desk.evaluation --check # 413,468 checks and 540 questions; fails if a score drops
+python -m equity_desk.evaluation --check # 460,480 checks and 540 questions; fails if a score drops
 
 # dbt models and schema tests on the warehouse file
 pip install -e ".[dbt]"
@@ -481,6 +474,7 @@ Every count below is recomputed by `tests/test_readme_limitations.py` from the f
 
 - Prices start in December 2016, so the backtest has 318 cases from 53 companies (217 with five years; the other 47 companies lack a line the default DCF needs, such as operating income), on overlapping two-year windows, without dividends, with survivor bias. All 102 Yahoo series were fetched on 2026-12-24 keeping the end of the files they replaced: the five fixture companies and the ETFs end on 2026-12-21, the other 95 on 2026-12-23.
 - 15 companies (among them Alphabet, Meta, Visa, Mastercard and Berkshire Hathaway, most with two share classes) have no cover-page share count: a P/E but no EV/EBIT or FCF yield.
+- The valuation history has no point for those same 15 companies at any month end (no market cap), and its 10-Q figures start with quarters of 2021, so until a company's first four quarters are filed (the first on 2021-11-30, 86 companies by March 2022) each point rests on the latest 10-K and the switch to the TTM can show as a step in the line. Booking tags no net income the dictionary reads, so it has EV/EBIT and EV/revenue history but no P/E. A cover-page count stays in use until the next one is filed: BlackRock's company facts give none after the 10-Q filed on 2025-05-07.
 - Yahoo restates closes for spin-offs (GE, RTX, Merck, IBM, AT&T, S&P Global, Comcast) and stock dividends as fractional splits; the app uses the same ratio, an approximation for a spin-off (S&P Global's FY2025 EPS is divided by 1.057).
 - Beta needs 60 monthly closes: Constellation Energy has 59 and gets beta 1, as do 181 of the 318 backtest cases (every 10-K filed before 2021-12-13, and 4 of Uber and Constellation). With five years of prices every case had beta 1 and the WACC made the backtest worse (64.6% against 55.9%); now it makes it better overall (51.9% against 54.4% before it), and the 137 cases with a regressed beta are slightly better (58.3% against 60.8%). Apple tags no interest expense (cost of debt = Treasury + 1.5 points).
 - Residual income (SIC 60 to 67): 20 of 24 valued (4 lack one cover-page share count); payout counts dividends, not buybacks; equity includes preferred; REIT payout held at 100%.

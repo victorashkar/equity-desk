@@ -338,6 +338,133 @@ models:
               name: ttm_growth_operating_margin_between_minus_5_and_1
               arguments: {min_value: -5, max_value: 1}
 
+  - name: multiples_history
+    description: >
+      Each company's P/E, EV/EBIT and EV/revenue at every month end (the last
+      stored close of each calendar month) from only the 10-K and 10-Q
+      figures filed on or before that day: an ASOF join on the filing date
+      over stg_figure_vintages, four-quarter sums where four contiguous
+      quarters are filed (else the latest fiscal year), the latest cover-page
+      share count filed by then on the close's basis by the later splits.
+      A loss, a missing line or a missing share count leaves the multiple
+      NULL with the reason.
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [ticker, month_end]
+      - expression_is_true:
+          name: multiples_history_month_end_is_the_last_close_of_its_month
+          arguments:
+            expression: >
+              not exists (select 1 from {{ ref('stg_prices') }} p
+                where p.symbol = multiples_history.ticker
+                and date_trunc('month', p.date) = date_trunc('month', multiples_history.month_end)
+                and p.date > multiples_history.month_end)
+      # No look-ahead: nothing filed after the month end is used ...
+      - expression_is_true:
+          name: multiples_history_figures_filed_by_the_month_end
+          arguments:
+            expression: "figures_known_from is null or figures_known_from <= month_end"
+      - expression_is_true:
+          name: multiples_history_share_count_filed_by_the_month_end
+          arguments:
+            expression: "shares_filed is null or (shares_filed <= month_end and shares_as_of <= shares_filed)"
+      - expression_is_true:
+          name: multiples_history_period_ends_before_the_month_end
+          arguments:
+            expression: "period_end is null or period_end < month_end"
+      # ... and nothing filed by then is skipped: no later quarter (TTM) or
+      # fiscal year had been filed, and no later cover-page count. (An FY row
+      # may have later quarters filed: fewer than four contiguous ones.)
+      - expression_is_true:
+          name: multiples_history_no_later_period_filed_by_the_month_end
+          arguments:
+            expression: >
+              basis is null or not exists (select 1 from {{ ref('stg_figure_vintages') }} v
+                where v.ticker = multiples_history.ticker
+                and v.concept in ('revenue', 'operating_income', 'net_income')
+                and v.known_from <= multiples_history.month_end
+                and v.period_end > multiples_history.period_end
+                and (v.basis = 'year' or multiples_history.basis = 'TTM'))
+      - expression_is_true:
+          name: multiples_history_no_later_share_count_filed_by_the_month_end
+          arguments:
+            expression: >
+              not exists (select 1 from {{ ref('stg_cover_shares') }} s
+                where s.ticker = multiples_history.ticker
+                and s.filed <= multiples_history.month_end
+                and (multiples_history.shares_filed is null or s.filed > multiples_history.shares_filed))
+      - expression_is_true:
+          name: multiples_history_figures_are_the_latest_vintage_by_the_month_end
+          arguments:
+            expression: >
+              basis is distinct from 'FY' or (select v.value is not distinct from multiples_history.net_income
+                from {{ ref('stg_figure_vintages') }} v
+                where v.ticker = multiples_history.ticker and v.basis = 'year'
+                and v.concept = 'net_income' and v.period_end = multiples_history.period_end
+                and v.known_from <= multiples_history.month_end
+                order by v.known_from desc limit 1) is not false
+      # The formulas, recomputed from the row's own inputs.
+      - expression_is_true:
+          name: multiples_history_market_cap_is_close_x_shares_x_split_factor
+          arguments:
+            expression: "market_cap is null or abs(market_cap - close * shares * split_factor) <= 1e-6 * market_cap"
+      - expression_is_true:
+          name: multiples_history_pe_is_market_cap_over_positive_net_income
+          arguments:
+            expression: >
+              (pe is null and (net_income is null or net_income <= 0 or market_cap is null))
+              or (net_income > 0 and abs(pe - market_cap / net_income) < 1e-9 * pe)
+      - expression_is_true:
+          name: multiples_history_ev_ebit_is_ev_over_positive_operating_income
+          arguments:
+            expression: >
+              (ev_ebit is null and (operating_income is null or operating_income <= 0
+                                    or enterprise_value is null or enterprise_value <= 0))
+              or (operating_income > 0 and abs(ev_ebit - enterprise_value / operating_income) < 1e-9 * ev_ebit)
+      - expression_is_true:
+          name: multiples_history_ev_revenue_is_ev_over_positive_revenue
+          arguments:
+            expression: >
+              (ev_revenue is null and (revenue is null or revenue <= 0
+                                       or enterprise_value is null or enterprise_value <= 0))
+              or (revenue > 0 and abs(ev_revenue - enterprise_value / revenue) < 1e-9 * ev_revenue)
+      - expression_is_true:
+          name: multiples_history_every_missing_multiple_has_a_reason
+          arguments:
+            expression: >
+              (pe is null) = (pe_reason is not null) and (ev_ebit is null) = (ev_ebit_reason is not null)
+              and (ev_revenue is null) = (ev_revenue_reason is not null)
+    columns:
+      - name: ticker
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_companies')
+                field: ticker
+      - name: month_end
+        data_tests: [not_null]
+      - name: close
+        data_tests:
+          - not_null
+          - accepted_range:
+              arguments: {min_value: 0}
+      - name: basis
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [TTM, FY]
+      - name: split_factor
+        data_tests:
+          - not_null
+          - accepted_range:
+              arguments: {min_value: 0}
+      - name: pe
+        data_tests:
+          - accepted_range:
+              arguments: {min_value: 0}
+
   - name: valuation_snapshot
     description: >
       Market multiples on the latest stored close against the latest fiscal
