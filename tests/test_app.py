@@ -193,10 +193,12 @@ def test_peers_card_lists_peers_with_reasons(wh):
     # Interactive Brokers reports 7 of the 17 ratios (no loans tagged, so no
     # provision to average loans), too few to be compared; the card says why.
     # Wells Fargo reported 7 of the 15 before the bank ratios; with net interest
-    # income to average assets it has 8 and its nearest peers are banks.
+    # income to average assets it has 8 and its nearest peers are banks; with
+    # provision to average loans on the loans of its Exhibit 13 balance sheet
+    # (issue #102), BNY comes second.
     assert "No peers" in str(peers_card(model, "IBKR"))
     wfc = str(peers_card(model, "WFC"))
-    assert "No peers" not in wfc and [p.ticker for p in model.peers["WFC"]][:2] == ["BAC", "C"]
+    assert "No peers" not in wfc and [p.ticker for p in model.peers["WFC"]][:2] == ["BAC", "BNY"]
 
 
 def test_3d_view_is_in_the_dcf_card_and_follows_the_sliders(wh):

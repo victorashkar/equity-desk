@@ -252,7 +252,7 @@ The twelve finance filers that report a provision, FY2025, checked in
 | Welltower | (9.4) | loans tag | income statement, p. 85 |
 | Schwab | 15 | loans part | allowance note, p. 82 (inside other revenue) |
 | Berkshire Hathaway | 385 | loans tag | Note 7, p. K-83 |
-| Wells Fargo, BNY | 3,658; (32) | tagged total | Exhibit 13, not downloaded; SEC JSON only |
+| Wells Fargo, BNY | 3,658; (32) | tagged total | income statement in Exhibit 13 (stored in the library) |
 
 The test names each page and accession in its comments; the evaluation suite
 recomputes every provision from the raw SEC rows by the same four steps (161
@@ -427,22 +427,49 @@ $2,262,513 | $2,235,278 | $142,970 | ...", so for 2025:
   basis": it adds $106m to net interest income for tax-free interest, and
   (59,792 + 106) / 2,426,751 = 2.468%.
 
-The rule finds the table in 6 of the 24 finance filers' 10-Ks (JPMorgan,
-Bank of America, Citigroup, Capital One, American Express, Schwab; 16
-figures, 2023 to 2025 where the table shows three years). For the five
-banks every margin is within 0.02 points of the one they print once it is
-put on the same basis (Bank of America's 1.99% becomes 2.01%, as printed,
-after its $609m taxable-equivalent adjustment). Schwab's 2.77% stays 0.03
+The rule finds the table in 8 of the 24 finance filers' latest 10-Ks
+(JPMorgan, Bank of America, Citigroup, Capital One, American Express,
+Schwab, Wells Fargo and BNY; 21 figures, 2023 to 2025 where the table shows
+three years). Wells Fargo and BNY do not print their discussion in the 10-K
+itself: Item 7 says "see the Annual Report", which is filed with the 10-K as
+Exhibit 13. The library therefore also stores that exhibit (section 11), and
+when the 10-K's own text has no table the same rule is run on the exhibit;
+the figure then names "Exhibit 13" and links to the exhibit's file. For the
+seven banks every margin is within 0.02 points of the one they print once it
+is put on the same basis (Bank of America's 1.99% becomes 2.01%, as printed,
+after its $609m taxable-equivalent adjustment; Wells Fargo's 2025 2.62%
+becomes 2.64% after its $303m: (47,484 + 303) / 1,812,031 = 2.637%). BNY
+prints its margin on reported net interest income, 4,944 / 373,096 = 1.33%,
+the same as the app. Schwab's 2.77% stays 0.03
 above its printed 2.74%: its rates are not the printed interest divided by
 the printed balance (14,843 / 424,233 = 3.50% against 3.47% printed for the
 asset yield too), so the difference is in how Schwab averages, not in the
-reading. Where the table is not found the margin is "not available": Wells
-Fargo and BNY print their discussion in an annual report attached as an
-exhibit, which the library does not store, and Goldman Sachs, Morgan Stanley
+reading. Where the table is not found the margin is "not available": Goldman
+Sachs, Morgan Stanley
 and Interactive Brokers label the total row differently. Each ratio has a
 dbt rule that fails the build outside a wide range (-5% to 25% for the
 provision ratio, -5% to 15% for net interest income to assets, 0% to 15% for
 net interest margin).
+
+**Wells Fargo's loans.** Provision to average loans needs the loans total at
+two year ends. Since 2022 Wells Fargo tags its loans in XBRL only by
+portfolio (commercial, consumer and so on), never the total, so the ratio was
+"not available". Its balance sheet in Exhibit 13 prints the total on one
+line, "Loans (includes assets pledged as collateral of $1,161 and $461) |
+986,167 | 912,745", and the app reads that line by a second stated rule: the
+"Consolidated Balance Sheet" heading followed by an "Assets" line (so the
+contents page, which also names the statement, is skipped), the years and
+"in millions" between them, and the first line labelled "Loans" before
+"Total assets". The printed figure is used only where no tagged figure
+exists, and the statement shows it as "printed in the EX-13 balance sheet".
+So for 2025:
+
+- Provision to average loans = 3,658 / ((986,167 + 912,745) / 2) =
+  3,658 / 949,456 = **0.39%**. 2024 stays "not available": this 10-K prints
+  no 2023 balance sheet.
+
+BNY prints its balance sheet in its exhibit too, and its printed loans
+(80,615 and 71,570) equal the ones it tags, which checks the rule.
 
 **When a line is not tagged.** Walmart does not tag "gross profit". Gross margin
 is then computed as (revenue - cost of sales) / revenue, and the formula shown in
@@ -1829,7 +1856,18 @@ company's SEC list are shown in the tab with their dates and links, marked
 The cut-up text of all 200 filings (97,203 passages) is saved in the project
 folder `data/library/` and kept in the repository, so anyone who downloads the
 project can search exactly the text the README's Library picture searched,
-without fetching anything. The ten filings of the five hand-checked companies
+without fetching anything.
+
+**Exhibit 13.** Four companies (Wells Fargo, BNY, Progressive and IBM) answer
+"Item 7. Management's discussion" in their 10-K with a pointer to their
+annual report, which they file with the 10-K as Exhibit 13. For each latest
+10-K the app reads the filing's index page at the SEC, which lists every
+document of the filing with its type, and when one is of type EX-13 it
+stores that document too, as one section called "Exhibit 13 (Annual
+Report)" with the same accession number (4 documents, 3,003 passages; the
+library then holds 100,206). A search result or an Ask answer from it is
+cited as, for example, "10-K 0000072971-26-000133, Exhibit 13 (Annual
+Report)", and the Library's section filter has an entry for it. The ten filings of the five hand-checked companies
 are also copied to `data/extract/filings/` for quick tests.
 
 Do not confuse these 200 filings with the 2,839 filing *records* in the
@@ -1939,9 +1977,10 @@ words: "how many employees" finds the table "number of employees was
 approximately" before the sentence that says "138,200 employees". The tool is
 a fast way to the right page, not an answer.
 
-A search over the five companies takes a median 0.90 ms; over all 97,203
-passages of the 100 companies a median 20 ms, after a one-off index build of
-about 10 seconds when the app starts.
+A search over the five companies takes a median 0.94 ms; over all 100,206
+passages of the 100 companies (the four Exhibit 13 documents included) a
+median 23 ms, after a one-off index build of about 10 seconds when the app
+starts.
 
 ## 12. The Ask tab: an assistant that has to show its sources
 
@@ -2059,7 +2098,7 @@ segment's sales, goes to the passage search.
   table above. The tests fail if the database disagrees.
 - **Full reconciliation.** The benchmark recomputes every ratio for every year
   of all 100 companies (15,984 values) a second time with separate code and
-  compares the two. All 15,984 agree, including the 5,704 that are "not
+  compares the two. All 15,984 agree, including the 5,698 that are "not
   available" in both. The same is done for the trailing twelve-month figures
   and ratios, growth included, at every quarter end: 34,455 of 34,455 agree,
   10,670 of them "not available" in both because a quarter is missing.
@@ -2108,7 +2147,7 @@ segment's sales, goes to the passage search.
 - **Automatic sanity checks on every table (dbt).** The ratio and valuation
   formulas are kept in one place, as small SQL files managed by a tool called
   dbt. Next to each table is a list of rules the data must obey, and every
-  build checks all 167 of them (166 must hold; one only raises a flag, see
+  build checks all 173 of them (172 must hold; one only raises a flag, see
   below), and so does every scheduled refresh, right after the tables are
   rebuilt (section 17). Some are bookkeeping: each company has exactly
   one value per line item and year, every ticker in the ratio table is a
@@ -2142,7 +2181,7 @@ segment's sales, goes to the passage search.
   2025, while its revenue was read from a tag that covers commissions and
   fees only; reading its net revenue instead (section 2) cleared them.
 
-## 14. The evaluation suite: 409,620 checks and 540 questions
+## 14. The evaluation suite: 409,627 checks and 540 questions
 
 Section 13 lists tests written for one case at a time. The evaluation suite
 (`python -m equity_desk.evaluation`) checks everything at once, and its
@@ -2154,7 +2193,7 @@ with `--freeze`.
 
 To see this for yourself, run `python -m equity_desk.evaluation --check`. It
 takes about 5 seconds and prints, among other lines, "Financial checks:
-409,576 of 409,620 pass" and "Questions: 540", then "No score below
+409,583 of 409,627 pass" and "Questions: 540", then "No score below
 results/eval_scores.json." Those totals are the `counts` at the top of that
 file. The automatic build runs the same command in the step called
 "Evaluation suite" in `.github/workflows/ci.yml`. If any score, or the number
@@ -2182,17 +2221,20 @@ database, and compare.
   available" when a usual part is missing. Each of Citigroup's five
   extension files must be a 10-K of Citigroup in its own filing folder: the
   latest 10-K, or an earlier one that is the newest source of some year.
-- **Average interest-earning assets (34 checks, all pass).** Each of the 16
-  figures read from a bank's average balance table is found again: the
-  passage with its id in the committed library, the printed line in that
-  passage, the number at the stored column read again by separate code, the
-  unit and the row of years, in the company's latest 10-K. Each of the 18
-  finance filers' 10-Ks listed as having no table is read again by the rule
-  and must still give nothing.
+- **Average interest-earning assets and printed loans (41 checks, all
+  pass).** Each of the 21 figures read from a bank's average balance table,
+  and each of the 4 loans figures read from an Exhibit 13 balance sheet, is
+  found again: the passage with its id in the committed library, the printed
+  line in that passage, the number at the stored column read again by
+  separate code, the unit and the row of years, in the company's latest
+  10-K; a figure read from Exhibit 13 (Wells Fargo's and BNY's) must come
+  from that 10-K's exhibit file, which names the exhibit. Each of the 16
+  finance filers' 10-Ks listed as having no table is read again by the rule,
+  with its exhibit where it has one, and must still give nothing.
 - **Ratios (15,984 checks, all pass).** Every ratio of every year is
   recomputed from the figures found in the SEC file (net interest margin
   from the figures that passed the table checks). A ratio that is "not
-  available" must be uncomputable from the file too (5,704 of them).
+  available" must be uncomputable from the file too (5,698 of them).
 - **Accounting identities (3,329 checks, 3,285 pass).** Rules that any set of
   accounts obeys, tested only where the company tagged every line itself, on
   the numbers of one 10-K:
@@ -2452,10 +2494,10 @@ the peers were picked at random, how often would one share the company's
 2-digit SIC code? For Microsoft, 17 of the 92 companies it can be compared
 with are in major group 73, so a random peer would match 17 / 92 = 18% of the
 time, and five random peers about 0.9 on average. Averaged over every
-company, random peers would match 8.1% of the time. The similarity peers
-match 98 of 490 times, 20.0%, about 2.5 times as often. In none of 1,000
+company, random peers would match 8.0% of the time. The similarity peers
+match 100 of 490 times, 20.4%, about 2.6 times as often. In none of 1,000
 reshuffles of the SIC codes across companies did the peers match that often,
-so the link is not luck. But it is far from the 65.1% that a peer list built
+so the link is not luck. But it is far from the 65.5% that a peer list built
 from the industry code first could reach (many companies are the only one in
 their major group).
 
@@ -2474,7 +2516,9 @@ Brokers, JPMorgan, Morgan Stanley, Welltower, Wells Fargo) fell below the 8
 needed to be compared at all. The two bank ratios lift the median to 10 and
 leave two without peers. Banks now find each other: 56 of their 110 peer
 places go to another finance company, against 30 of 90 before. Wells Fargo's
-nearest are Bank of America, Citigroup, BNY, Schwab and American Express.
+nearest are Bank of America, BNY, Citigroup, Goldman Sachs and JPMorgan
+(Schwab and American Express before its provision to average loans was
+computed from the loans in its Exhibit 13 balance sheet).
 
 **Where it fails.** Interactive Brokers and Welltower still report too few
 ratios (7 of 17) and get no peers; the Company view says so. Latest fiscal
@@ -2653,7 +2697,7 @@ Each chain runs the same steps:
 4. **Compute**: work out the ratios and multiples (sections 3 and 4) and
    how old each kind of data is. These formulas are the dbt files described
    in section 13, not code inside the app.
-5. **Schema tests**: check the tables step 4 just made against the 167 dbt
+5. **Schema tests**: check the tables step 4 just made against the 173 dbt
    rules of section 13 (one value per company and year, one row per company
    and fiscal quarter, every ticker a known company, gross margin between
    -100% and 100%, a trailing twelve-month figure only over four contiguous
@@ -2708,7 +2752,7 @@ be checked.
 Each file starts with a `run` block. For the run behind the current README
 it says: command `python -m equity_desk.bench`, started 24 December 2026 at
 21:11, an Apple M3 Ultra with 28 cores and 96 GB of memory, macOS 26.5.1,
-Python 3.11.16, and commit `9d48bec` with no uncommitted changes. That last
+Python 3.11.16, and commit `0fe7c49` with no uncommitted changes. That last
 part matters: if someone edits the code and measures before saving the edit
 in git, the record says so and a test fails.
 
@@ -2716,7 +2760,7 @@ Two kinds of number come out of these runs, and they deserve different
 trust:
 
 - **Counts and scores** (15,984 of 15,984 ratios agree, 83.3% coverage, a
-  median gap of 50.3% in the backtest, 356 of 356 faithful answers, 20.0% of
+  median gap of 50.3% in the backtest, 356 of 356 faithful answers, 20.4% of
   peers in the same industry) depend only on the data and the code. Anyone
   who runs the command on the same commit gets the same number, and the
   automated tests on GitHub recompute most of them on every change.

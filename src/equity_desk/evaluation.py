@@ -31,9 +31,13 @@ tables, and compares them with what the warehouse holds.
              passage in the committed library (data/library): the latest
              10-K's accession, the passage id, the printed line in the
              passage, the cell at the stored column read again, the unit
-             and the year header; and every finance filer's 10-K listed as
-             not found still gives nothing when the rule is run again. Net
-             interest margin in the ratio family divides by these traced
+             and the year header (a figure read from Exhibit 13, as for Wells
+             Fargo and BNY, must come from that 10-K's exhibit file, which
+             names the exhibit); the loans read from an Exhibit 13 balance
+             sheet the same way; and every finance filer's 10-K listed as
+             not found still gives nothing when the rule is run again on the
+             10-K and its exhibit. Net interest margin and Wells Fargo's
+             provision to average loans in the ratio family use these traced
              figures only.
   ratio      Every ratio row (mart.ratios), including the ones that are
              missing, is recomputed in Python from the values found in the
@@ -149,8 +153,8 @@ from pathlib import Path
 
 from . import assistant as asst
 from . import config
-from .bench import (PCT_TOL, TTM_USD, USD_TOL, add_average_balances, python_ratios, python_ttm_growth,
-                    python_ttm_ratios)
+from .bench import (PCT_TOL, TTM_USD, USD_TOL, add_average_balances, add_printed_loans, python_ratios,
+                    python_ttm_growth, python_ttm_ratios)
 from .concepts import (BRIDGE_CONCEPTS, CONCEPTS, CONCEPTS_BY_KEY, CORE_CONCEPTS, PROVISION_PARTS,
                        TEMPORARY_EQUITY, TOTAL_EQUITY_WITH_NCI, TOTAL_PROVISION)
 from .fetch import ANNUAL_FORMS, EARLIEST_QUARTER_END, QUARTERLY_FORMS, SEC_FACTS
@@ -479,76 +483,94 @@ def _printed_cells(line: str) -> list[float | None]:
 
 
 def table_checks(con, extract_dir: Path = config.EXTRACT_DIR,
-                 library_dir: Path = config.LIBRARY_DIR) -> tuple[Family, dict[str, dict[int, float]]]:
-    """Every average interest-earning assets figure read from a 10-K's average
-    balance table, traced to its passage in the committed library, and every
-    finance filer's 10-K the table was not found in.
+                 library_dir: Path = config.LIBRARY_DIR
+                 ) -> tuple[Family, dict[str, dict[int, float]], dict[str, dict[int, float]]]:
+    """Every average interest-earning assets figure read from a 10-K's (or its
+    Exhibit 13's) average balance table, and every loans figure read from an
+    Exhibit 13 balance sheet, traced to its passage in the committed library,
+    and every finance filer's 10-K the table was not found in.
 
     A figure passes when: the warehouse row equals the file's (value,
     accession, passage); its document is the company's latest 10-K in the
-    submissions list; the passage with its id belongs to that accession; the
+    submissions list (for an exhibit, the exhibit file of that 10-K, which
+    names the exhibit); the passage with its id belongs to that accession; the
     printed line (the row, or the label and the next line) is in the passage
     text; the cell at the stored column, read again by _printed_cells, times
     the stated unit is the value; the passage says "millions" for a unit of
     1,000,000; and the header's years, found in the same document, include the
     fiscal year. A 10-K listed as not found passes when the rule, run again on
-    its passages, still finds nothing. Returns the family and {ticker: {year:
-    value}} of the figures that passed, for the ratio checks."""
+    its passages and on those of its exhibit, still finds nothing. Returns the
+    family, {ticker: {year: value}} of the average balances that passed and
+    the same for the loans, for the ratio checks."""
     from .average_balances import load as load_balances, read_document
     from .library import read_passage_file
     fam = Family("table", "ticker")
     data = load_balances(extract_dir)
-    stored = {(t, y): (v, a, pid) for t, y, v, a, pid in con.execute(
-        "SELECT ticker, fiscal_year, value, accession, passage_id FROM raw.average_balances").fetchall()}
     traced: dict[str, dict[int, float]] = {}
+    traced_loans: dict[str, dict[int, float]] = {}
     docs: dict[str, tuple[dict, list[dict]]] = {}
 
-    def document(ticker: str, accession: str):
-        key = f"{ticker}_10-K_{accession}"
+    def document(ticker: str, accession: str, exhibit: str = ""):
+        key = f"{ticker}_10-K_{accession}" + (f"_{exhibit}" if exhibit else "")
         if key not in docs:
             path = library_dir / f"{key}.jsonl.gz"
             docs[key] = read_passage_file(path) if path.exists() else (None, [])
         return docs[key]
 
-    for f in data["figures"]:
-        t, y = f["ticker"], f["fiscal_year"]
-        problem = None
-        subs = json.loads((extract_dir / "sec" / f"submissions_{t}.json").read_text())
-        tenks = [x for x in subs["filings"] if x["form"] == "10-K"]
-        latest = max(tenks, key=lambda x: x["filingDate"]) if tenks else None
-        doc, passages = document(t, f["accession"])
-        passage = next((p for p in passages if p["passage_id"] == f["passage_id"]), None)
-        lines = [ln for p in sorted(passages, key=lambda p: p["seq"]) for ln in p["text"].split("\n")]
-        numbers_line = f["line"].split(" | ", 1)[1] if (
-            passage is not None and f["line"] not in passage["text"].split("\n")) else f["line"]
-        cells = _printed_cells(numbers_line)
-        if stored.get((t, y)) != (f["value"], f["accession"], f["passage_id"]):
-            problem = "the warehouse row differs from the file"
-        elif latest is None or latest["accessionNumber"] != f["accession"]:
-            problem = "not the latest 10-K in the submissions list"
-        elif doc is None or passage is None or passage["accession"] != f["accession"]:
-            problem = "passage not found in the committed library"
-        elif numbers_line not in passage["text"].split("\n"):
-            problem = "the printed line is not in the passage"
-        elif (f["column"] >= len(cells) or cells[f["column"]] is None
-              or abs(cells[f["column"]] * f["unit"] - f["value"]) > 0.5):
-            problem = "the cell read again does not give the value"
-        elif f["unit"] != 1_000_000 or not any("millions" in ln.lower() for ln in lines):
-            problem = "unit not stated as millions"
-        elif not all(h in lines for h in f["header"].split("\n")) or str(y) not in f["header"]:
-            problem = "the header is not in the document or lacks the fiscal year"
-        fam.add(problem is None, ticker=t, fiscal_year=y, value=f["value"], problem=problem)
-        if problem is None:
-            traced.setdefault(t, {})[y] = f["value"]
+    for kind, table, figures, out in (
+            ("average interest-earning assets", "average_balances", data["figures"], traced),
+            ("loans", "printed_loans", data.get("loans", []), traced_loans)):
+        stored = {(t, y): (v, a, pid) for t, y, v, a, pid in con.execute(
+            f"SELECT ticker, fiscal_year, value, accession, passage_id FROM raw.{table}").fetchall()}
+        for f in figures:
+            t, y, exhibit = f["ticker"], f["fiscal_year"], f.get("exhibit", "")
+            problem = None
+            subs = json.loads((extract_dir / "sec" / f"submissions_{t}.json").read_text())
+            tenks = [x for x in subs["filings"] if x["form"] == "10-K"]
+            latest = max(tenks, key=lambda x: x["filingDate"]) if tenks else None
+            doc, passages = document(t, f["accession"], exhibit)
+            passage = next((p for p in passages if p["passage_id"] == f["passage_id"]), None)
+            lines = [ln for p in sorted(passages, key=lambda p: p["seq"]) for ln in p["text"].split("\n")]
+            numbers_line = f["line"].split(" | ", 1)[1] if (
+                passage is not None and f["line"] not in passage["text"].split("\n")) else f["line"]
+            cells = _printed_cells(numbers_line)
+            if stored.get((t, y)) != (f["value"], f["accession"], f["passage_id"]):
+                problem = "the warehouse row differs from the file"
+            elif latest is None or latest["accessionNumber"] != f["accession"]:
+                problem = "not the latest 10-K in the submissions list"
+            elif doc is None or passage is None or passage["accession"] != f["accession"]:
+                problem = "passage not found in the committed library"
+            elif exhibit and (doc.get("exhibit") != exhibit or doc["url"] != f["url"]
+                              or not passage["section_label"].startswith("Exhibit 13")):
+                problem = "the exhibit is not named on the document and passage"
+            elif kind == "loans" and not exhibit:
+                problem = "a loans figure is read only from an Exhibit 13 balance sheet"
+            elif numbers_line not in passage["text"].split("\n"):
+                problem = "the printed line is not in the passage"
+            elif (f["column"] >= len(cells) or cells[f["column"]] is None
+                  or abs(cells[f["column"]] * f["unit"] - f["value"]) > 0.5):
+                problem = "the cell read again does not give the value"
+            elif f["unit"] != 1_000_000 or not any("millions" in ln.lower() for ln in lines):
+                problem = "unit not stated as millions"
+            elif not all(h in lines for h in f["header"].split("\n")) or str(y) not in f["header"]:
+                problem = "the header is not in the document or lacks the fiscal year"
+            fam.add(problem is None, ticker=t, fiscal_year=y, value=f["value"], problem=problem,
+                    figure=kind, exhibit=exhibit or None)
+            if problem is None:
+                out.setdefault(t, {})[y] = f["value"]
     for d in data["documents"]:
         if d["found"]:
             continue
-        doc, passages = document(d["ticker"], d["accession"])
-        ok = doc is not None and not read_document(doc, passages)[0]
+        main, passages = document(d["ticker"], d["accession"])
+        ok = main is not None and not read_document(main, passages)[0]
+        if ok and d.get("exhibit"):
+            ex, ex_passages = document(d["ticker"], d["accession"], d["exhibit"])
+            ok = ex is not None and not read_document(ex, ex_passages)[0]
         fam.add(ok, ticker=d["ticker"], fiscal_year=None, value=None,
                 problem=None if ok else "listed as not found, but the rule finds a figure "
-                                        "or the 10-K is not in the library")
-    return fam, traced
+                                        "or the 10-K is not in the library",
+                figure="average interest-earning assets", exhibit=d.get("exhibit") or None)
+    return fam, traced, traced_loans
 
 
 # ============================================================ ratio checks
@@ -573,14 +595,19 @@ def traced_values(facts: list[dict], raw: dict[str, RawFacts]) -> dict[str, dict
 
 def ratio_checks(con, values: dict[str, dict[int, dict[str, float]]],
                  finance: set[str] | None = None,
-                 average: dict[str, dict[int, float]] | None = None) -> Family:
-    """`average`: the average interest-earning assets that passed the table
-    checks, {ticker: {year: USD}}; worked out here when not given."""
+                 average: dict[str, dict[int, float]] | None = None,
+                 loans: dict[str, dict[int, float]] | None = None) -> Family:
+    """`average` and `loans`: the average interest-earning assets and the
+    Exhibit 13 loans that passed the table checks, {ticker: {year: USD}};
+    worked out here when not given."""
     fam = Family("ratio", "ratio")
     finance = finance_filers() if finance is None else finance
-    average = table_checks(con)[1] if average is None else average
+    if average is None or loans is None:
+        _, average, loans = table_checks(con)
     for t, by_year in average.items():
         add_average_balances(values.get(t, {}), by_year)
+    for t, by_year in loans.items():
+        add_printed_loans(values.get(t, {}), by_year)
     expected = {t: python_ratios(v, t in finance) for t, v in values.items()}
     for ticker, year, name, sql in con.execute(
             "SELECT ticker, fiscal_year, ratio, value FROM mart.ratios ORDER BY ALL").fetchall():
@@ -1466,14 +1493,14 @@ def run_checks(con, extract_dir: Path = config.EXTRACT_DIR) -> dict[str, Family]
     raw = load_raw(extract_dir)
     facts = _facts(con)
     values = traced_values(facts, raw)
-    table, average = table_checks(con, extract_dir)
+    table, average, loans = table_checks(con, extract_dir)
     quarter, q_values = quarter_checks(con, raw, extract_dir)
     valuation = valuation_checks(con, values, raw, extract_dir, facts)
     ttm_valuation_checks(con, valuation, q_values, extract_dir, raw, values)
     return {"fact": fact_checks(facts, raw),
             "provision": provision_checks(facts, raw, extract_dir),
             "table": table,
-            "ratio": ratio_checks(con, values, finance_filers(extract_dir), average),
+            "ratio": ratio_checks(con, values, finance_filers(extract_dir), average, loans),
             "identity": identity_checks(facts, raw),
             "valuation": valuation,
             "revision": revision_checks(con, raw, extract_dir),

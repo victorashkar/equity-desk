@@ -263,15 +263,18 @@ def test_schema_tests_pass_on_the_extract(tmp_path):
     interest-earning assets read from the banks' tables (issue #93) make 167:
     seven on stg_average_balances (one row per company and year, the ticker
     known, the figure present and positive, the passage and line kept) and
-    the 0% to 15% range of net interest margin."""
+    the 0% to 15% range of net interest margin. Six on stg_printed_loans,
+    the loans read from an Exhibit 13 balance sheet (issue #102), make 173:
+    one row per company and year, the ticker known, the figure present and
+    positive, the passage kept."""
     db = _computed_warehouse(tmp_path)
     out = pipeline.schema_tests(db, "2026-12-22", tmp_path / "dbt")
     assert out["ran"] is True
-    assert (out["tests"], out["pass"], out["warn"], out["fail"], out["error"]) == (167, 166, 1, 0, 0)
+    assert (out["tests"], out["pass"], out["warn"], out["fail"], out["error"]) == (173, 172, 1, 0, 0)
     assert out["failed"] == []
     assert out["warned"] == ["net_margin_above_1_for_review (1 rows)"]
     assert pipeline.format_schema_tests(out).startswith(
-        "dbt schema tests: 167 run, 166 pass, 1 warn, 0 fail, 0 error")
+        "dbt schema tests: 173 run, 172 pass, 1 warn, 0 fail, 0 error")
 
 
 @needs_dbt

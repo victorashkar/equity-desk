@@ -38,10 +38,36 @@ The rule, written so it can be checked by hand:
   6. The header's latest year must be the 10-K's fiscal year; the first row
      that passes 2 to 6 is the figure, and the other years the same row
      shows are kept too.
-A 10-K where no row passes reads "not available": Wells Fargo and BNY print
-their MD&A in an exhibit, not in the primary document the library stores,
-and Goldman Sachs, Morgan Stanley and Interactive Brokers label the total
-otherwise ("Interest-earning assets", "Total", no label).
+  7. Exhibit 13. When the 10-K's own document has no row that passes, the
+     annual report exhibit of the same 10-K is read by the same rule, if the
+     library holds one (library.py stores it for Wells Fargo, BNY,
+     Progressive and IBM, which put their MD&A and statements there). A
+     figure read from it names the exhibit and the exhibit's URL.
+A 10-K where no row passes in either document reads "not available": Goldman
+Sachs, Morgan Stanley and Interactive Brokers label the total otherwise
+("Interest-earning assets", "Total", no label).
+
+Loans from an Exhibit 13 balance sheet. Wells Fargo tags its loans only by
+portfolio (with a dimension), so the company facts hold no loans total for
+it and provision to average loans was not available. Its Exhibit 13 prints
+the consolidated balance sheet, and the loans line is read from it by a
+second rule, applied only to the annual report exhibits in the library:
+  B1. Heading: a line that reads "Consolidated Balance Sheet" (or "...Sheets")
+      followed within 5 lines by a line that reads "Assets" (the contents
+      page names the statement too, but no "Assets" line follows it there).
+  B2. Years: every year (19xx or 20xx) in the lines between the heading and
+      "Assets", in order ("Dec 31, | 2025 | Dec 31, | 2024" gives 2025,
+      2024); the latest must be the 10-K's fiscal year, and "millions" in
+      those lines gives the unit.
+  B3. Row: the first line between "Assets" and the line labelled "Total
+      assets" whose label, without a parenthetical ("(includes assets
+      pledged as collateral of ...)") and footnote marks, is "loans" or
+      "total loans"; when the label stands alone, the cells are on the next
+      line. It must hold one amount per year, the j-th year's in cell j.
+A loans figure read this way is used only where the company facts hold no
+loans value for that company and year (dbt model fundamentals_wide), so the
+tagged figure always wins: BNY's printed loans, $80,615m and $71,570m, equal
+its tagged ones and are only a check of the rule.
 
 Every figure keeps the accession, section, passage id and the line as
 printed, so the evaluation suite (evaluation.table_checks) can find the line
@@ -64,6 +90,10 @@ from .library import passage_files, read_passage_file
 
 OUT_FILE = "average_balances.json"
 CONCEPT = "average_interest_earning_assets"
+LOANS_CONCEPT = "loans"
+BALANCE_SHEET_HEADINGS = ("consolidated balance sheet", "consolidated balance sheets")
+LOANS_LABELS = ("loans", "total loans")
+ASSETS_WITHIN = 5          # lines from the balance sheet heading to "Assets"
 TOTAL_LABELS = ("total interest-earning assets", "total interest earning assets",
                 "total earning assets")
 HEADER_WINDOW = 80        # lines above the row searched for the year header
@@ -73,6 +103,8 @@ FINANCE_SIC = (6000, 6799)
 _FOOTNOTE = re.compile(r"(\s*\(\s*[a-z0-9]{1,2}\s*\))+$")
 _YEAR = re.compile(r"^(19|20)\d\d$")
 _NUMBER = re.compile(r"^\(?-?\$?\s*\(?([\d,]+(?:\.\d+)?)\)?\s*(%?)\)?$")
+_PAREN = re.compile(r"\s*\([^)]*\)")
+_ANY_YEAR = re.compile(r"\b((?:19|20)\d\d)\b")
 _DASHES = {"—", "–", "-", "—", "n/a", "nm", "**"}
 
 
@@ -96,6 +128,7 @@ class Figure:
                               # (amounts and percentages; blanks, dashes and the label skipped)
     printed: str              # the cell as printed
     unit: int                 # 1_000_000 for "in millions"
+    exhibit: str = ""         # "EX-13" when read from the annual report exhibit
 
 
 @dataclass(frozen=True)
@@ -106,6 +139,7 @@ class Outcome:
     retrieved_at: str
     found: bool
     reason: str
+    exhibit: str = ""         # the exhibit the figures were read from, or that was also read
 
 
 def label_of(line: str) -> str:
@@ -228,11 +262,56 @@ def read_document(doc: dict, passages: list[dict]) -> tuple[list[Figure], str]:
         return [Figure(doc["ticker"], y, cells[c][1] * unit, doc["accession"], doc["form"],
                        doc["filing_date"], doc["report_date"], doc["url"], p["section"],
                        p["section_label"], p["passage_id"], printed, header, kind, c,
-                       cells[c][0], unit)
+                       cells[c][0], unit, doc.get("exhibit", ""))
                 for y, c in sorted(cols.items(), reverse=True)], ""
     return [], ("a total interest-earning assets row was found but no year header, average "
                 "balance heading and unit fit it" if seen_label else
                 "no row labelled total interest-earning assets or total earning assets")
+
+
+def read_balance_sheet_loans(doc: dict, passages: list[dict]) -> list[Figure]:
+    """The loans line of the consolidated balance sheet in an annual report
+    exhibit (rules B1 to B3), one figure per year the sheet prints."""
+    lines: list[str] = []
+    where: list[dict] = []
+    for p in sorted(passages, key=lambda p: p["seq"]):
+        for ln in p["text"].split("\n"):
+            lines.append(ln)
+            where.append(p)
+    year = fiscal_year(doc["report_date"])
+    for h, ln in enumerate(lines):
+        if ln.strip().lower() not in BALANCE_SHEET_HEADINGS:
+            continue
+        assets = next((k for k in range(h + 1, min(len(lines), h + 1 + ASSETS_WITHIN))
+                       if lines[k].strip().lower() == "assets"), None)
+        if assets is None:
+            continue
+        head = lines[h + 1:assets]
+        years = [int(y) for ln2 in head for y in _ANY_YEAR.findall(ln2)]
+        joined = " ".join(head).lower()
+        unit = 1_000_000 if "millions" in joined else 1_000_000_000 if "billions" in joined else None
+        if not years or max(years) != year or unit is None or len(set(years)) != len(years):
+            continue
+        for i in range(assets + 1, len(lines)):
+            label = label_of(lines[i])
+            if label.startswith("total assets"):
+                break
+            if _PAREN.sub("", label).strip() not in LOANS_LABELS:
+                continue
+            row, cells = i, numeric_cells(lines[i])
+            if not cells and i + 1 < len(lines):
+                row, cells = i + 1, numeric_cells(lines[i + 1])
+            if len(cells) != len(years) or any(c[2] for c in cells):
+                break
+            p = where[row]
+            printed = lines[i] if row == i else f"{lines[i]} | {lines[row]}"
+            header = "\n".join(lines[h:assets])
+            return [Figure(doc["ticker"], y, cells[j][1] * unit, doc["accession"], doc["form"],
+                           doc["filing_date"], doc["report_date"], doc["url"], p["section"],
+                           p["section_label"], p["passage_id"], printed, header, "balance sheet",
+                           j, cells[j][0], unit, doc.get("exhibit", ""))
+                    for j, y in enumerate(years)]
+    return []
 
 
 def finance_tickers(extract_dir: Path = config.EXTRACT_DIR) -> set[str]:
@@ -248,27 +327,60 @@ def finance_tickers(extract_dir: Path = config.EXTRACT_DIR) -> set[str]:
 
 def read_library(library_dir: Path = config.LIBRARY_DIR, tickers: set[str] | None = None
                  ) -> tuple[list[Figure], list[Outcome]]:
-    """Every finance filer's latest 10-K in the library, read by the rule."""
+    """Every finance filer's latest 10-K in the library, read by the rule:
+    the 10-K's own document first, then its Exhibit 13 (rule 7)."""
     tickers = finance_tickers() if tickers is None else tickers
-    figures, outcomes = [], []
+    by_filing: dict[tuple[str, str], list[tuple[dict, list[dict]]]] = {}
     for path in passage_files([library_dir]):
         doc, rows = read_passage_file(path)
         if doc["form"] != "10-K" or doc["ticker"] not in tickers:
             continue
-        got, reason = read_document(doc, rows)
-        figures += got
-        outcomes.append(Outcome(doc["ticker"], doc["accession"], doc["url"], doc["retrieved_at"],
-                                bool(got), reason))
+        by_filing.setdefault((doc["ticker"], doc["accession"]), []).append((doc, rows))
+    figures, outcomes = [], []
+    for docs in by_filing.values():
+        docs.sort(key=lambda d: d[0].get("exhibit", ""))        # the 10-K itself first
+        reasons = []
+        for doc, rows in docs:
+            got, reason = read_document(doc, rows)
+            if got:
+                figures += got
+                outcomes.append(Outcome(doc["ticker"], doc["accession"], doc["url"],
+                                        doc["retrieved_at"], True, "", doc.get("exhibit", "")))
+                break
+            reasons.append(f"{doc.get('exhibit') or '10-K'}: {reason}" if len(docs) > 1 else reason)
+        else:
+            main, _ = docs[0]
+            outcomes.append(Outcome(main["ticker"], main["accession"], main["url"],
+                                    main["retrieved_at"], False, "; ".join(reasons),
+                                    docs[-1][0].get("exhibit", "")))
     return figures, outcomes
 
 
+def read_exhibit_loans(library_dir: Path = config.LIBRARY_DIR, tickers: set[str] | None = None
+                       ) -> list[Figure]:
+    """Loans read from the balance sheet of every finance filer's annual
+    report exhibit in the library (rules B1 to B3)."""
+    tickers = finance_tickers() if tickers is None else tickers
+    out = []
+    for path in passage_files([library_dir]):
+        doc, rows = read_passage_file(path)
+        if doc["form"] == "10-K" and doc.get("exhibit") and doc["ticker"] in tickers:
+            out += read_balance_sheet_loans(doc, rows)
+    return out
+
+
 def write(figures: list[Figure], outcomes: list[Outcome],
-          path: Path = config.EXTRACT_DIR / OUT_FILE) -> dict:
+          path: Path = config.EXTRACT_DIR / OUT_FILE, loans: list[Figure] | None = None) -> dict:
     out = {"concept": CONCEPT,
            "rule": "average_balances.py: the 'Total interest-earning assets' (or 'Total earning "
-                   "assets') row of the average balance table in the latest 10-K",
+                   "assets') row of the average balance table in the latest 10-K, or in its "
+                   "Exhibit 13 when the 10-K's own document has none",
            "documents": [asdict(o) for o in sorted(outcomes, key=lambda o: o.ticker)],
-           "figures": [asdict(f) for f in sorted(figures, key=lambda f: (f.ticker, f.fiscal_year))]}
+           "figures": [asdict(f) for f in sorted(figures, key=lambda f: (f.ticker, f.fiscal_year))],
+           "loans_rule": "average_balances.py: the 'Loans' row of the consolidated balance sheet "
+                         "in the annual report exhibit (Exhibit 13) of the latest 10-K, used only "
+                         "where the company facts hold no loans value",
+           "loans": [asdict(f) for f in sorted(loans or [], key=lambda f: (f.ticker, f.fiscal_year))]}
     path.write_text(json.dumps(out, indent=1, ensure_ascii=False) + "\n")
     return out
 
@@ -277,7 +389,7 @@ def load(extract_dir: Path = config.EXTRACT_DIR) -> dict:
     """The stored file, or an empty one when it has not been written."""
     path = extract_dir / OUT_FILE
     if not path.exists():
-        return {"concept": CONCEPT, "documents": [], "figures": []}
+        return {"concept": CONCEPT, "documents": [], "figures": [], "loans": []}
     return json.loads(path.read_text())
 
 
@@ -289,20 +401,31 @@ def by_company(extract_dir: Path = config.EXTRACT_DIR) -> dict[str, dict[int, fl
     return out
 
 
+def loans_by_company(extract_dir: Path = config.EXTRACT_DIR) -> dict[str, dict[int, float]]:
+    """{ticker: {fiscal year: loans in USD}} read from Exhibit 13 balance sheets."""
+    out: dict[str, dict[int, float]] = {}
+    for f in load(extract_dir).get("loans", []):
+        out.setdefault(f["ticker"], {})[f["fiscal_year"]] = f["value"]
+    return out
+
+
 def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--library", type=Path, default=config.LIBRARY_DIR)
     ap.add_argument("--out", type=Path, default=config.EXTRACT_DIR / OUT_FILE)
     a = ap.parse_args(argv)
     figures, outcomes = read_library(a.library)
-    write(figures, outcomes, a.out)
+    loans = read_exhibit_loans(a.library)
+    write(figures, outcomes, a.out, loans)
     for o in sorted(outcomes, key=lambda o: o.ticker):
         got = [f for f in figures if f.ticker == o.ticker]
         print(f"{o.ticker:6s} {o.accession}  " + (", ".join(
-            f"{f.fiscal_year}: {f.printed} ({f.layout}, {f.section})" for f in got)
+            f"{f.fiscal_year}: {f.printed} ({f.layout}, {f.exhibit or f.section})" for f in got)
             if got else "not available: " + o.reason))
+    for f in loans:
+        print(f"{f.ticker:6s} {f.accession}  loans {f.fiscal_year}: {f.printed} ({f.exhibit} balance sheet)")
     print(f"{len({f.ticker for f in figures})} of {len(outcomes)} finance filers' 10-Ks: "
-          f"{len(figures)} figures -> {a.out}")
+          f"{len(figures)} figures, {len(loans)} loans figures -> {a.out}")
 
 
 if __name__ == "__main__":

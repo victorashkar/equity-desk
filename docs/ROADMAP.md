@@ -386,6 +386,22 @@ step adds trading, broker connections or investment advice.
   The evaluation suite traces the rate of each of the 100 DCFs to its row in
   the Treasury CSV and recomputes the stale flag (409,620 checks). Timing a
   scheduled run with real downloads stays open.
+- After 1.0.0 (issue #102, README "Next steps" item 2): Wells Fargo's and
+  BNY's Exhibit 13. `library.py` reads the filing index page of each latest
+  10-K through the same rate-limited, cached client and stores a document of
+  type EX-13 or EX-13.n as its own passage file with the exhibit named
+  (Wells Fargo, BNY, Progressive, IBM: 3,003 passages); `average_balances.py`
+  runs its rule on the exhibit when the 10-K's own text has no table (21
+  figures from 8 of 24 finance filers) and reads the loans line of an
+  Exhibit 13 balance sheet, used only where the company facts have no loans
+  value (Wells Fargo 2024 and 2025). tests/test_average_balances.py parses
+  committed passages of both exhibits: every margin within 0.02 points of
+  the printed one on the printed basis, Wells Fargo's 2023 0.028 under on
+  reported net interest income, 0.024 of it the stated $420m adjustment;
+  search finds a passage of each exhibit cited as "Exhibit 13 (Annual
+  Report)"; the table family traces the 21 average balance and 4 loans figures and
+  re-reads the 16 10-Ks with no table (41 checks). Goldman Sachs and Morgan Stanley, whose total row is labelled
+  otherwise, stay open.
 
 ## Planned, in order
 

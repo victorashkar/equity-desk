@@ -404,9 +404,11 @@ def _ratio_source(con, ticker: str, company: str, key: str, year: int) -> Source
         "GROUP BY f.accession ORDER BY f.accession DESC",
         [ticker, years, RATIO_INPUTS[key]]).fetchall()
     if key == "net_interest_margin":
-        # the denominator was read from the 10-K's average balance table
+        # the denominator was read from the 10-K's (or its Exhibit 13's)
+        # average balance table
         accs += [r for r in con.execute(
-            "SELECT accession, 'MD&A table of 10-K', url FROM raw.average_balances "
+            "SELECT accession, CASE WHEN coalesce(exhibit, '') = '' THEN 'MD&A table of 10-K' "
+            "ELSE 'MD&A table of 10-K ' || exhibit END, url FROM raw.average_balances "
             "WHERE ticker=? AND fiscal_year=?", [ticker, year]).fetchall()
             if r[0] not in {a for a, _, _ in accs}]
     label, kind = queries.RATIO_LABELS[key]
@@ -489,7 +491,9 @@ def _passage_source(p: dict, company: str, quote: str | None) -> Source:
             f"(accession {p['accession']}): {p['text']}")
     sentence = (f"{company}'s {p['form']} filed {p['filing_date']} says: “{quote}” {{id}}."
                 if quote else "")
-    nums = numbers_in(f"{p['filing_date']} {p['text']}")
+    # The section label is part of the citation ("Exhibit 13 (Annual
+    # Report)"), so its numbers may be repeated in the answer.
+    nums = numbers_in(f"{p['filing_date']} {p['section_label']} {p['text']}")
     return Source("", "passage", p["ticker"], company,
                   f"{p['ticker']} {p['form']} filed {p['filing_date']}, {p['section_label']}",
                   cite, text, p["url"], nums, [p["accession"]], sentence, section=p["section"],

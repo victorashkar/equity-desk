@@ -185,6 +185,18 @@ def add_average_balances(values: dict[int, dict[str, float]],
     return values
 
 
+def add_printed_loans(values: dict[int, dict[str, float]],
+                      loans: dict[int, float]) -> dict[int, dict[str, float]]:
+    """Put each year's loans read from an Exhibit 13 balance sheet ({fiscal
+    year: USD}) into `values`, only for years the facts hold and only where
+    the facts have no loans value (the tagged figure wins, as in
+    fundamentals_wide)."""
+    for y, v in loans.items():
+        if y in values and "loans" not in values[y]:
+            values[y]["loans"] = v
+    return values
+
+
 TTM_FLOWS = ("revenue", "cost_of_revenue", "gross_profit", "operating_income", "pretax_income",
              "income_tax", "net_income", "operating_cash_flow", "capex")
 
@@ -389,12 +401,14 @@ def reconcile(con, extract_dir: Path) -> dict:
     finance = {t for t, sic in con.execute("SELECT ticker, sic FROM raw.companies").fetchall()
                if sic and 6000 <= int(sic) <= 6799}
     average = average_balances.by_company(extract_dir)
+    loans = average_balances.loans_by_company(extract_dir)
     for ticker in config.COMPANIES:
         n = normalise(load_annual_facts(extract_dir, ticker), ticker)
         values: dict[int, dict[str, float]] = {}
         for f in n.chosen:
             values.setdefault(f.fiscal_year, {})[f.concept] = f.value
         add_average_balances(values, average.get(ticker, {}))
+        add_printed_loans(values, loans.get(ticker, {}))
         expected = python_ratios(values, ticker in finance)
         rows = con.execute("SELECT fiscal_year, ratio, value FROM mart.ratios WHERE ticker=?",
                            [ticker]).fetchall()
@@ -485,6 +499,7 @@ def _percentile_inputs(con, extract_dir: Path) -> list[dict]:
         return None if None in parts else parts[0] + parts[1] + parts[2] - parts[3]
 
     average = average_balances.by_company(extract_dir)
+    loans = average_balances.loans_by_company(extract_dir)
     for ticker in config.COMPANIES:
         division = sic_division(sic.get(ticker))
         n = normalise(load_annual_facts(extract_dir, ticker), ticker)
@@ -492,6 +507,7 @@ def _percentile_inputs(con, extract_dir: Path) -> list[dict]:
         for f in n.chosen:
             values.setdefault(f.fiscal_year, {})[f.concept] = f.value
         add_average_balances(values, average.get(ticker, {}))
+        add_printed_loans(values, loans.get(ticker, {}))
         if values:
             fy = max(values)
             ratios = python_ratios(values, ticker in finance)

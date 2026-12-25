@@ -78,7 +78,9 @@ def test_watchlist_series():
 
 
 def test_library_timings():
-    assert f"(about {BENCH['library']['universe']['last_fetch']['seconds']:.0f} seconds)" in LIMITS
+    last = BENCH['library']['universe']['last_fetch']
+    assert (f"(about {last['seconds']:.0f} seconds in the last run, which made "
+            f"{last['network_requests']} network requests") in LIMITS
     assert f"about {LOCAL['library']['index_build_s']:.0f} seconds building the index" in LIMITS
 
 
@@ -194,3 +196,30 @@ def test_revision_limitation_counts(wh):
     assert splits == (41, 25)
     assert "(41 events in 25 companies since December 2016)" in LIMITS
     assert f"the {c['other']:,} other revisions rather than the {c['stock_split']} split effects" in LIMITS
+
+
+def test_net_interest_margin_limitation(wh):
+    from equity_desk import average_balances as ab
+    stored = ab.load()
+    read = sorted({f["ticker"] for f in stored["figures"]})
+    assert f"read for {len(read)} of {len(stored['documents'])} finance filers" in LIMITS
+    years = {t: sorted(f["fiscal_year"] for f in stored["figures"] if f["ticker"] == t) for t in read}
+    assert years["JPM"] == [2025] and years["BNY"] == [2024, 2025]
+    assert "JPMorgan 2025 only, BNY 2024 and 2025" in LIMITS
+    from_exhibit = sorted({f["ticker"] for f in stored["figures"] if f["exhibit"]})
+    assert from_exhibit == ["BNY", "WFC"]
+    assert "Wells Fargo's and BNY's from the 10-K's Exhibit 13" in LIMITS
+    for t in ("GS", "MS", "IBKR"):
+        assert t not in read
+    # Wells Fargo 2023 on reported net interest income against the printed 3.06%
+    nim = wh.execute("SELECT value FROM mart.ratios WHERE ticker='WFC' AND fiscal_year=2023 "
+                     "AND ratio='net_interest_margin'").fetchone()[0]
+    assert f"Wells Fargo 2023 {nim * 100:.2f}% vs 3.06%" in LIMITS
+    # its loans: none tagged since 2022, 2024 and 2025 printed in Exhibit 13
+    tagged = wh.execute("SELECT max(fiscal_year) FROM staging.fundamentals WHERE ticker='WFC' "
+                        "AND concept='loans'").fetchone()[0]
+    assert tagged == 2021 and "Wells Fargo none since 2022" in LIMITS
+    assert sorted(f["fiscal_year"] for f in stored["loans"] if f["ticker"] == "WFC") == [2024, 2025]
+    ratio = dict(wh.execute("SELECT fiscal_year, value FROM mart.ratios WHERE ticker='WFC' AND "
+                            "ratio='provision_to_average_loans' AND value IS NOT NULL").fetchall())
+    assert max(ratio) == 2025 and 2024 not in ratio and "for 2025 only" in LIMITS

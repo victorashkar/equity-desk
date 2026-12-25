@@ -130,11 +130,15 @@ def fetch(scope: str, extract_dir: Path = config.EXTRACT_DIR, raw_dir: Path = co
         if scope in ("fundamentals", "all"):
             lib = build_library(extract_dir=extract_dir, library_dir=library_dir, raw_dir=raw_dir)
             out["library"] = {k: lib["stats"][k] for k in ("documents", "passages", "failures")}
-            # Average interest-earning assets from the banks' new 10-K text.
+            # Average interest-earning assets from the banks' new 10-K text
+            # (or its Exhibit 13), and loans from an Exhibit 13 balance sheet.
             from . import average_balances as ab
-            figures, outcomes = ab.read_library(library_dir, ab.finance_tickers(extract_dir))
-            ab.write(figures, outcomes, extract_dir / ab.OUT_FILE)
-            out["average_balances"] = {"figures": len(figures), "documents": len(outcomes)}
+            finance = ab.finance_tickers(extract_dir)
+            figures, outcomes = ab.read_library(library_dir, finance)
+            loans = ab.read_exhibit_loans(library_dir, finance)
+            ab.write(figures, outcomes, extract_dir / ab.OUT_FILE, loans)
+            out["average_balances"] = {"figures": len(figures), "documents": len(outcomes),
+                                       "loans": len(loans)}
     out["seconds"] = round(time.perf_counter() - t, 2)
     return out
 

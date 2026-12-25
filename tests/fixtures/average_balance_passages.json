@@ -629,5 +629,231 @@
     "url": "https://www.sec.gov/Archives/edgar/data/72971/000007297126000133/wfc-20251231_d2.htm"
    }
   ]
+ },
+ "WFC-EX-13": {
+  "document": {
+   "accession": "0000072971-26-000133",
+   "cik": 72971,
+   "exhibit": "EX-13",
+   "filing_date": "2026-02-24",
+   "form": "10-K",
+   "html_bytes": 11595733,
+   "passages": 1044,
+   "primary_document": "wfc-20251231.htm",
+   "report_date": "2025-12-31",
+   "retrieved_at": "2026-12-25T06:03:41Z",
+   "sections": [
+    "EX-13"
+   ],
+   "ticker": "WFC",
+   "url": "https://www.sec.gov/Archives/edgar/data/72971/000007297126000133/wfc-20251231.htm",
+   "words": 125519
+  },
+  "passages": [
+   {
+    "accession": "0000072971-26-000133",
+    "filing_date": "2026-02-24",
+    "form": "10-K",
+    "passage_id": "0000072971-26-000133:EX-13:18",
+    "report_date": "2025-12-31",
+    "section": "EX-13",
+    "section_label": "Exhibit 13 (Annual Report)",
+    "seq": 18,
+    "text": "Markets net interest income | 737 | 396 | 1,068\nNet interest income excluding Markets | $46,747 | 47,280 | 51,307\nWells Fargo & Company\nEarnings Performance (continued)\nTable 4 presents the individual components of net interest income and net interest margin. Net interest income and net interest margin are presented on a taxable-equivalent basis in\nTable 4 to consistently reflect income from taxable and tax-exempt assets. The calculation for taxable-equivalent basis was based on a federal statutory tax rate of 21%.\nTable 4: Average Balances, Yields and Rates Paid (Taxable-Equivalent Basis) (1)\nYear ended December 31,\n2025 | 2024 | 2023\n($ in millions)\nAverage\nbalance | Interest\nincome/\nexpense\nAverage interest rates\nAverage\nbalance | Interest\nincome/\nexpense\nAverage interest rates\nAverage\nbalance | Interest\nincome/\nexpense | Average interest rates\nAssets",
+    "ticker": "WFC",
+    "url": "https://www.sec.gov/Archives/edgar/data/72971/000007297126000133/wfc-20251231.htm"
+   },
+   {
+    "accession": "0000072971-26-000133",
+    "filing_date": "2026-02-24",
+    "form": "10-K",
+    "passage_id": "0000072971-26-000133:EX-13:19",
+    "report_date": "2025-12-31",
+    "section": "EX-13",
+    "section_label": "Exhibit 13 (Annual Report)",
+    "seq": 19,
+    "text": "Interest-earning deposits with banks | $147,793 | 5,757 | 3.90% | $189,261 | 9,182 | 4.85% | $149,401 | 6,973 | 4.67%\nFederal funds sold and securities borrowed or purchased under resale agreements | 122,113 | 5,046 | 4.13 | 79,128 | 4,021 | 5.08 | 69,878 | 3,374 | 4.83\nTrading assets (2) | 167,647 | 6,710 | 4.00 | 138,446 | 5,552 | 4.01 | 120,024 | 4,246 | 3.54\nAvailable-for-sale debt securities | 194,053 | 8,910 | 4.59 | 154,866 | 6,592 | 4.26 | 142,743 | 5,365 | 3.76\nHeld-to-maturity debt securities | 224,054 | 5,243 | 2.34 | 254,048 | 6,623 | 2.61 | 275,441 | 7,246 | 2.63\nLoans:\nCommercial and industrial – U.S. | 335,405 | 20,886 | 6.23 | 307,909 | 21,742 | 7.06 | 307,953 | 20,941 | 6.80",
+    "ticker": "WFC",
+    "url": "https://www.sec.gov/Archives/edgar/data/72971/000007297126000133/wfc-20251231.htm"
+   },
+   {
+    "accession": "0000072971-26-000133",
+    "filing_date": "2026-02-24",
+    "form": "10-K",
+    "passage_id": "0000072971-26-000133:EX-13:20",
+    "report_date": "2025-12-31",
+    "section": "EX-13",
+    "section_label": "Exhibit 13 (Annual Report)",
+    "seq": 20,
+    "text": "Commercial and industrial – Non-U.S. | 66,899 | 4,053 | 6.06 | 64,803 | 4,630 | 7.14 | 74,410 | 5,043 | 6.78\nCommercial real estate\n132,750 | 8,117 | 6.11 | 144,763 | 9,879 | 6.82 | 153,761 | 10,210 | 6.64\nLease financing | 15,609 | 906 | 5.81 | 16,428 | 914 | 5.56 | 15,386 | 749 | 4.87\nTotal commercial loans | 550,663 | 33,962 | 6.17 | 533,903 | 37,165 | 6.96 | 551,510 | 36,943 | 6.70\nResidential mortgage\n245,646 | 9,103 | 3.71 | 255,027 | 9,316 | 3.65 | 264,931 | 9,313 | 3.51\nCredit card | 56,262 | 7,081 | 12.59 | 53,665 | 6,858 | 12.78 | 48,202 | 6,246 | 12.96\nAuto | 44,106 | 2,439 | 5.53 | 44,535 | 2,291 | 5.14 | 51,116 | 2,415 | 4.72",
+    "ticker": "WFC",
+    "url": "https://www.sec.gov/Archives/edgar/data/72971/000007297126000133/wfc-20251231.htm"
+   },
+   {
+    "accession": "0000072971-26-000133",
+    "filing_date": "2026-02-24",
+    "form": "10-K",
+    "passage_id": "0000072971-26-000133:EX-13:21",
+    "report_date": "2025-12-31",
+    "section": "EX-13",
+    "section_label": "Exhibit 13 (Annual Report)",
+    "seq": 21,
+    "text": "Other consumer | 30,814 | 2,265 | 7.35 | 28,246 | 2,379 | 8.42 | 28,157 | 2,349 | 8.34\nTotal consumer loans | 376,828 | 20,888 | 5.54 | 381,473 | 20,844 | 5.46 | 392,406 | 20,323 | 5.18\nTotal loans | 927,491 | 54,850 | 5.91 | 915,376 | 58,009 | 6.34 | 943,916 | 57,266 | 6.07\nEquity securities (2) | 12,072 | 291 | 2.41 | 11,986 | 386 | 3.22 | 12,059 | 342 | 2.83\nOther interest-earning assets (2) | 16,808 | 810 | 4.81 | 13,084 | 751 | 5.71 | 13,825 | 726 | 5.17\nTotal interest-earning assets | $1,812,031 | 87,617 | 4.84% | $1,756,195 | 91,116 | 5.19% | $1,727,287 | 85,538 | 4.95%\nCash and due from banks | 28,483 | — | 28,193 | — | 27,463 | —",
+    "ticker": "WFC",
+    "url": "https://www.sec.gov/Archives/edgar/data/72971/000007297126000133/wfc-20251231.htm"
+   },
+   {
+    "accession": "0000072971-26-000133",
+    "filing_date": "2026-02-24",
+    "form": "10-K",
+    "passage_id": "0000072971-26-000133:EX-13:24",
+    "report_date": "2025-12-31",
+    "section": "EX-13",
+    "section_label": "Exhibit 13 (Annual Report)",
+    "seq": 24,
+    "text": "Total interest-bearing liabilities | $1,385,805 | 39,830 | 2.87% | $1,317,907 | 43,100 | 3.27% | $1,240,992 | 32,743 | 2.64%\nNoninterest-bearing deposits\n360,047 | — | 352,379 | — | 399,737 | —\nOther noninterest-bearing liabilities | 56,930 | — | 62,532 | — | 59,886 | —\nTotal noninterest-bearing liabilities | $416,977 | — | 414,911 | — | 459,623 | —\nTotal liabilities\n$1,802,782 | 39,830 | 1,732,818 | 43,100 | 1,700,615 | 32,743\nTotal equity | 183,476 | — | 183,879 | — | 184,860 | —\nTotal liabilities and equity\n$1,986,258 | 39,830 | 1,916,697 | 43,100 | 1,885,475 | 32,743\nInterest rate spread on a taxable-equivalent basis (3) | 1.97% | 1.92% | 2.31%\nNet interest margin and net interest income on a taxable-equivalent basis (3)\n$47,787 | 2.64% | $48,016 | 2.73% | $52,795 | 3.06%",
+    "ticker": "WFC",
+    "url": "https://www.sec.gov/Archives/edgar/data/72971/000007297126000133/wfc-20251231.htm"
+   },
+   {
+    "accession": "0000072971-26-000133",
+    "filing_date": "2026-02-24",
+    "form": "10-K",
+    "passage_id": "0000072971-26-000133:EX-13:26",
+    "report_date": "2025-12-31",
+    "section": "EX-13",
+    "section_label": "Exhibit 13 (Annual Report)",
+    "seq": 26,
+    "text": "(2)In fourth quarter 2025, we changed the presentation of certain items on our consolidated balance sheet, including trading assets and liabilities and short-term borrowings, with corresponding changes to our consolidated statement of income. Prior period balances have been revised to conform with the current period presentation. For additional information, see Note 1 (Summary of Significant Accounting Policies) to Financial Statements in this Report.\n(3)Includes taxable-equivalent adjustments of $303 million, $340 million, and $420 million for the years ended December 31, 2025, 2024, and 2023, respectively, predominantly related to tax-exempt income on certain loans and securities.\nWells Fargo & Company\nTable 5 allocates the changes in net interest income on a taxable-equivalent basis to changes in either average balances or average rates for both interest-earning assets and interest-bearing liabilities. Because of the numerous simultaneous volume and rate changes during any period, it is not possible to precisely",
+    "ticker": "WFC",
+    "url": "https://www.sec.gov/Archives/edgar/data/72971/000007297126000133/wfc-20251231.htm"
+   },
+   {
+    "accession": "0000072971-26-000133",
+    "filing_date": "2026-02-24",
+    "form": "10-K",
+    "passage_id": "0000072971-26-000133:EX-13:482",
+    "report_date": "2025-12-31",
+    "section": "EX-13",
+    "section_label": "Exhibit 13 (Annual Report)",
+    "seq": 482,
+    "text": "Net income before noncontrolling interests\n$21,358 | 19,965 | 19,029\nOther comprehensive income (loss), net of tax:\nNet change in debt securities | 4,468 | (292) | 1,271\nNet change in derivatives and hedging activities | 937 | (268) | 411\nOther | 98 | (36) | 102\nOther comprehensive income (loss), net of tax\n5,503 | (596) | 1,784\nTotal comprehensive income before noncontrolling interests | 26,861 | 19,369 | 20,813\nLess: Other comprehensive income from noncontrolling interests | — | — | 2\nLess: Net income (loss) from noncontrolling interests\n20 | 243 | (113)\nWells Fargo comprehensive income | $26,841 | 19,126 | 20,924\nThe accompanying notes are an integral part of these statements.\nWells Fargo & Company\nWells Fargo & Company and Subsidiaries\nConsolidated Balance Sheet\n(in millions, except shares) | Dec 31,\n2025 | Dec 31,\n2024\nAssets",
+    "ticker": "WFC",
+    "url": "https://www.sec.gov/Archives/edgar/data/72971/000007297126000133/wfc-20251231.htm"
+   },
+   {
+    "accession": "0000072971-26-000133",
+    "filing_date": "2026-02-24",
+    "form": "10-K",
+    "passage_id": "0000072971-26-000133:EX-13:483",
+    "report_date": "2025-12-31",
+    "section": "EX-13",
+    "section_label": "Exhibit 13 (Annual Report)",
+    "seq": 483,
+    "text": "Cash and due from banks | $39,182 | 37,080\nInterest-earning deposits with banks | 135,028 | 166,281\nFederal funds sold and securities borrowed or purchased under resale agreements | 193,929 | 105,330\nTrading assets (includes assets pledged as collateral of $145,519 and $95,916) (1)\n227,935 | 168,595\nAvailable-for-sale debt securities (amortized cost of $215,775 and $170,607, and includes assets pledged as collateral of $563 and $3,078)\n213,573 | 162,978\nHeld-to-maturity debt securities (fair value $175,797 and $193,779)\n208,023 | 234,948\nLoans (includes assets pledged as collateral of $1,161 and $461)\n986,167 | 912,745\nAllowance for loan losses | (13,797) | (14,183)\nNet loans | 972,370 | 898,562\nPremises and equipment, net | 11,395 | 10,297\nGoodwill | 24,967 | 25,167\nEquity securities (including $2,008 and $3,052 carried at fair value) (1)\n40,932 | 41,374\nOther assets (includes $6,996 and $8,404 carried at fair value) (1)\n81,297 | 79,233",
+    "ticker": "WFC",
+    "url": "https://www.sec.gov/Archives/edgar/data/72971/000007297126000133/wfc-20251231.htm"
+   }
+  ]
+ },
+ "BNY-EX-13": {
+  "document": {
+   "accession": "0001390777-26-000033",
+   "cik": 1390777,
+   "exhibit": "EX-13",
+   "filing_date": "2026-02-25",
+   "form": "10-K",
+   "html_bytes": 7213839,
+   "passages": 1059,
+   "primary_document": "bk-20251231_d2.htm",
+   "report_date": "2025-12-31",
+   "retrieved_at": "2026-12-25T06:03:42Z",
+   "sections": [
+    "EX-13"
+   ],
+   "ticker": "BNY",
+   "url": "https://www.sec.gov/Archives/edgar/data/1390777/000139077726000033/bk-20251231_d2.htm",
+   "words": 126247
+  },
+  "passages": [
+   {
+    "accession": "0001390777-26-000033",
+    "filing_date": "2026-02-25",
+    "form": "10-K",
+    "passage_id": "0001390777-26-000033:EX-13:28",
+    "report_date": "2025-12-31",
+    "section": "EX-13",
+    "section_label": "Exhibit 13 (Annual Report)",
+    "seq": 28,
+    "text": "higher federal funds sold and securities purchased under resale agreements and securities balances, partially offset by lower interest-bearing deposits with the Federal Reserve and other central banks.\nAverage non-U.S. dollar deposits comprised approximately 25% of our average total deposits in 2025 and 2024. Approximately 50% of the average non-U.S. dollar deposits in 2025 and 2024 were euro-denominated.\nBNY 7\nResults of Operations (continued)\nAverage balances and interest rates | 2025 | 2024\n(dollars in millions) | Average balance | Interest | Average rate | Average balance | Interest | Average rate\nAssets\nInterest-earning assets:\nInterest-bearing deposits with the Federal Reserve and other central banks:\nDomestic offices | $61,180 | $2,649 | 4.33% | $59,432 | $3,148 | 5.30%\nForeign offices | 33,223 | 847 | 2.55 | 40,554 | 1,467 | 3.62",
+    "ticker": "BNY",
+    "url": "https://www.sec.gov/Archives/edgar/data/1390777/000139077726000033/bk-20251231_d2.htm"
+   },
+   {
+    "accession": "0001390777-26-000033",
+    "filing_date": "2026-02-25",
+    "form": "10-K",
+    "passage_id": "0001390777-26-000033:EX-13:29",
+    "report_date": "2025-12-31",
+    "section": "EX-13",
+    "section_label": "Exhibit 13 (Annual Report)",
+    "seq": 29,
+    "text": "Total interest-bearing deposits with the Federal Reserve and other central banks | 94,403 | 3,496 | 3.70 | 99,986 | 4,615 | 4.62\nInterest-bearing deposits with banks | 10,929 | 325 | 2.98 | 10,991 | 434 | 3.94\nFederal funds sold and securities purchased under resale agreements (a)\n41,239 | 12,208 | 29.60 | 31,306 | 10,915 | 34.86\nLoans:\nDomestic offices | 67,748 | 3,916 | 5.78 | 63,108 | 4,107 | 6.51\nForeign offices | 4,848 | 230 | 4.74 | 5,033 | 287 | 5.70\nTotal loans (b)\n72,596 | 4,146 | 5.71 | 68,141 | 4,394 | 6.45\nSecurities:\nU.S. government obligations | 30,367 | 1,078 | 3.55 | 27,826 | 1,022 | 3.67\nU.S. government agency obligations | 62,277 | 2,075 | 3.33 | 62,855 | 2,058 | 3.27\nOther securities:",
+    "ticker": "BNY",
+    "url": "https://www.sec.gov/Archives/edgar/data/1390777/000139077726000033/bk-20251231_d2.htm"
+   },
+   {
+    "accession": "0001390777-26-000033",
+    "filing_date": "2026-02-25",
+    "form": "10-K",
+    "passage_id": "0001390777-26-000033:EX-13:30",
+    "report_date": "2025-12-31",
+    "section": "EX-13",
+    "section_label": "Exhibit 13 (Annual Report)",
+    "seq": 30,
+    "text": "Domestic offices | 15,923 | 815 | 5.12 | 17,560 | 951 | 5.42\nForeign offices | 38,119 | 1,123 | 2.94 | 29,620 | 911 | 3.07\nTotal other securities | 54,042 | 1,938 | 3.59 | 47,180 | 1,862 | 3.95\nTotal investment securities | 146,686 | 5,091 | 3.47 | 137,861 | 4,942 | 3.58\nTrading securities (primarily domestic) (c)\n7,243 | 361 | 4.98 | 5,459 | 309 | 5.66\nTotal securities (c)\n153,929 | 5,452 | 3.54 | 143,320 | 5,251 | 3.66\nTotal interest-earning assets (c)\n$373,096 | $25,627 | 6.87% | $353,744 | $25,609 | 7.24%\nNoninterest-earning assets | 62,795 | 59,590\nTotal assets | $435,891 | $413,334\nLiabilities and equity\nInterest-bearing liabilities:\nInterest-bearing deposits:\nDomestic offices\n$149,978 | $4,886 | 3.26% | $141,279 | $5,791 | 4.10%\nForeign offices | 98,023 | 2,174 | 2.22 | 92,926 | 2,856 | 3.07",
+    "ticker": "BNY",
+    "url": "https://www.sec.gov/Archives/edgar/data/1390777/000139077726000033/bk-20251231_d2.htm"
+   },
+   {
+    "accession": "0001390777-26-000033",
+    "filing_date": "2026-02-25",
+    "form": "10-K",
+    "passage_id": "0001390777-26-000033:EX-13:32",
+    "report_date": "2025-12-31",
+    "section": "EX-13",
+    "section_label": "Exhibit 13 (Annual Report)",
+    "seq": 32,
+    "text": "Total The Bank of New York Mellon Corporation shareholders’ equity | 43,188 | 40,756\nNoncontrolling interests | 442 | 205\nTotal liabilities and equity | $435,891 | $413,334\nNet interest income (FTE) – Non-GAAP (c)(d)\n$4,945 | $4,314\nNet interest margin (FTE) – Non-GAAP (c)(d)\n1.33% | 1.22%\nLess: Tax equivalent adjustment | 1 | 2\nNet interest income – GAAP | $4,944 | $4,312\nNet interest margin – GAAP | 1.33% | 1.22%\nPercentage of assets attributable to foreign offices | 22% | 23%\nPercentage of liabilities attributable to foreign offices | 28% | 28%",
+    "ticker": "BNY",
+    "url": "https://www.sec.gov/Archives/edgar/data/1390777/000139077726000033/bk-20251231_d2.htm"
+   },
+   {
+    "accession": "0001390777-26-000033",
+    "filing_date": "2026-02-25",
+    "form": "10-K",
+    "passage_id": "0001390777-26-000033:EX-13:652",
+    "report_date": "2025-12-31",
+    "section": "EX-13",
+    "section_label": "Exhibit 13 (Annual Report)",
+    "seq": 652,
+    "text": "Other comprehensive loss attributable to noncontrolling interests | (6) | 2 | —\nComprehensive income applicable to shareholders of The Bank of New York Mellon Corporation | $7,170 | $4,767 | $4,375\n(a) Other comprehensive income (loss) attributable to The Bank of New York Mellon Corporation shareholders was $1,621 million for the year ended Dec. 31, 2025, $237 million for the year ended Dec. 31, 2024 and $1,073 million for the year ended Dec. 31, 2023.\nSee accompanying Notes to Consolidated Financial Statements.\nBNY 123\nThe Bank of New York Mellon Corporation (and its subsidiaries)\nConsolidated Balance Sheet\nDec. 31,\n(dollars in millions, except per share amounts) | 2025 | 2024\nAssets\nCash and due from banks, net of allowance for credit losses of $19 and $23\n$5,111 | $4,178\nInterest-bearing deposits with the Federal Reserve and other central banks | 116,009 | 89,546",
+    "ticker": "BNY",
+    "url": "https://www.sec.gov/Archives/edgar/data/1390777/000139077726000033/bk-20251231_d2.htm"
+   },
+   {
+    "accession": "0001390777-26-000033",
+    "filing_date": "2026-02-25",
+    "form": "10-K",
+    "passage_id": "0001390777-26-000033:EX-13:653",
+    "report_date": "2025-12-31",
+    "section": "EX-13",
+    "section_label": "Exhibit 13 (Annual Report)",
+    "seq": 653,
+    "text": "Interest-bearing deposits with banks, net of allowance for credit losses of $3 and $1 (includes restricted of $2,848 and $1,399)\n10,397 | 9,612\nFederal funds sold and securities purchased under resale agreements | 44,892 | 41,146\nSecurities:\nHeld-to-maturity, at amortized cost, net of allowance for credit losses of less than $1 and less than $1 (fair value of $45,377 and $44,020)\n48,094 | 48,596\nAvailable-for-sale, at fair value (amortized cost of $102,422 and $89,627, net of allowance for credit losses of $— and $—)\n102,106 | 88,031\nTotal securities | 150,200 | 136,627\nTrading assets | 14,276 | 13,981\nLoans | 80,615 | 71,570\nAllowance for credit losses | (245) | (294)\nNet loans | 80,370 | 71,276\nPremises and equipment | 3,581 | 3,266\nAccrued interest receivable | 1,435 | 1,293\nGoodwill | 16,767 | 16,598\nIntangible assets | 2,822 | 2,851",
+    "ticker": "BNY",
+    "url": "https://www.sec.gov/Archives/edgar/data/1390777/000139077726000033/bk-20251231_d2.htm"
+   }
+  ]
  }
 }

@@ -177,7 +177,7 @@ def _load_treasury(con, extract_dir: Path, manifest: dict) -> None:
 
 DOCUMENT_COLUMNS = ["ticker", "cik", "form", "accession", "filing_date", "report_date",
                     "primary_document", "url", "retrieved_at", "html_bytes", "sections",
-                    "passages", "words"]
+                    "passages", "words", "exhibit"]
 PASSAGE_COLUMNS = ["passage_id", "ticker", "form", "accession", "filing_date", "report_date",
                    "section", "section_label", "seq", "text", "url", "retrieved_at"]
 
@@ -190,12 +190,13 @@ def _load_filing_text(con, dirs: list[Path]) -> None:
         doc, rows = read_passage_file(path)
         if doc["ticker"] not in config.COMPANIES:
             continue
-        docs.append({**doc, "sections": ", ".join(doc["sections"])})
+        docs.append({**doc, "sections": ", ".join(doc["sections"]), "exhibit": doc.get("exhibit")})
         passages += [{**r, "retrieved_at": doc["retrieved_at"]} for r in rows]
     con.register("documents_df", pd.DataFrame(docs, columns=DOCUMENT_COLUMNS))
     con.execute("CREATE OR REPLACE TABLE raw.filing_documents AS "
                 "SELECT * REPLACE (CAST(filing_date AS DATE) AS filing_date, "
-                "CAST(report_date AS DATE) AS report_date) FROM documents_df")
+                "CAST(report_date AS DATE) AS report_date, CAST(exhibit AS VARCHAR) AS exhibit) "
+                "FROM documents_df")
     con.register("passages_df", pd.DataFrame(passages, columns=PASSAGE_COLUMNS))
     con.execute("CREATE OR REPLACE TABLE raw.filing_passages AS "
                 "SELECT * REPLACE (CAST(filing_date AS DATE) AS filing_date, "
@@ -204,24 +205,30 @@ def _load_filing_text(con, dirs: list[Path]) -> None:
 
 AVERAGE_BALANCE_COLUMNS = ["ticker", "fiscal_year", "value", "accession", "form", "filing_date",
                            "report_date", "url", "section", "section_label", "passage_id", "line",
-                           "header", "layout", "column", "printed", "unit", "retrieved_at"]
+                           "header", "layout", "column", "printed", "unit", "exhibit",
+                           "retrieved_at"]
 
 
 def _load_average_balances(con, extract_dir: Path) -> None:
     """Average interest-earning assets read from the banks' average balance
     tables (average_balances.py), one row per company and fiscal year, each
-    with the accession, passage and line it was read from. An empty table
+    with the accession, passage and line it was read from, and the loans
+    read from an Exhibit 13 balance sheet (raw.printed_loans). Empty tables
     when the file has not been written."""
     data = average_balances.load(extract_dir)
     retrieved = {d["accession"]: d["retrieved_at"] for d in data["documents"]}
     rows = [{**f, "retrieved_at": retrieved.get(f["accession"])} for f in data["figures"]
             if f["ticker"] in config.COMPANIES]
-    con.register("avg_balances_df", pd.DataFrame(rows, columns=AVERAGE_BALANCE_COLUMNS))
-    con.execute("CREATE OR REPLACE TABLE raw.average_balances AS SELECT * REPLACE ("
-                "CAST(fiscal_year AS INTEGER) AS fiscal_year, CAST(value AS DOUBLE) AS value, "
-                "CAST(filing_date AS DATE) AS filing_date, CAST(report_date AS DATE) AS report_date, "
-                "CAST(\"column\" AS INTEGER) AS \"column\", CAST(unit AS BIGINT) AS unit) "
-                "FROM avg_balances_df")
+    loans = [{**f, "retrieved_at": retrieved.get(f["accession"])} for f in data.get("loans", [])
+             if f["ticker"] in config.COMPANIES]
+    for table, df_name, got in (("average_balances", "avg_balances_df", rows),
+                                ("printed_loans", "printed_loans_df", loans)):
+        con.register(df_name, pd.DataFrame(got, columns=AVERAGE_BALANCE_COLUMNS))
+        con.execute(f"CREATE OR REPLACE TABLE raw.{table} AS SELECT * REPLACE ("
+                    "CAST(fiscal_year AS INTEGER) AS fiscal_year, CAST(value AS DOUBLE) AS value, "
+                    "CAST(filing_date AS DATE) AS filing_date, CAST(report_date AS DATE) AS report_date, "
+                    "CAST(\"column\" AS INTEGER) AS \"column\", CAST(unit AS BIGINT) AS unit, "
+                    f"CAST(exhibit AS VARCHAR) AS exhibit) FROM {df_name}")
 
 
 def load(con: duckdb.DuckDBPyConnection, extract_dir: Path = config.EXTRACT_DIR,

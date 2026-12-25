@@ -86,6 +86,13 @@ def statement(con, ticker: str, statement_name: str, years: list[int],
         "SELECT concept, fiscal_year, value, tag, accession FROM staging.fundamentals "
         "WHERE ticker=? AND fiscal_year IN (SELECT unnest(?))", [ticker, years]).fetchall()
     by_key = {(c, y): (v, t, a) for c, y, v, t, a in facts}
+    # Loans the company facts lack, read from the Exhibit 13 balance sheet
+    # (Wells Fargo): the source names the printed line instead of a tag.
+    if any(c[0] == "loans" for c in concepts):
+        for y, v, ex, a in con.execute(
+                "SELECT fiscal_year, loans, exhibit, accession FROM staging.stg_printed_loans "
+                "WHERE ticker=? AND fiscal_year IN (SELECT unnest(?))", [ticker, years]).fetchall():
+            by_key.setdefault(("loans", y), (v, f"printed in the {ex} balance sheet ('Loans' line)", a))
     out = []
     for concept, label, explain, unit, core in concepts:
         if not core and not any((concept, y) in by_key for y in years):
@@ -249,7 +256,8 @@ def coverage(con) -> Coverage:
                          "ON p.symbol = c.ticker ORDER BY 1").fetchall()
     others = con.execute("SELECT DISTINCT symbol, asset_class FROM raw.prices WHERE symbol NOT IN "
                          "(SELECT ticker FROM raw.companies) ORDER BY asset_class DESC, symbol").fetchall()
-    text = con.execute("SELECT count(DISTINCT ticker), count(*), coalesce(sum(passages), 0) "
+    text = con.execute("SELECT count(DISTINCT ticker), count(DISTINCT accession), "
+                       "coalesce(sum(passages), 0) "
                        "FROM raw.filing_documents").fetchone()
     return Coverage(
         companies=con.execute("SELECT count(*) FROM raw.companies").fetchone()[0],
@@ -262,7 +270,7 @@ def coverage(con) -> Coverage:
 
 def has_filing_text(con, ticker: str) -> int:
     """Number of this company's filings whose text is loaded (0 = none)."""
-    return con.execute("SELECT count(*) FROM raw.filing_documents WHERE ticker=?",
+    return con.execute("SELECT count(DISTINCT accession) FROM raw.filing_documents WHERE ticker=?",
                        [ticker]).fetchone()[0]
 
 
@@ -286,7 +294,10 @@ def library_filings(con, ticker: str | None) -> list[dict]:
     cur = con.execute(f"""
         SELECT f.ticker, f.form, f.filing_date, f.report_date, f.accession, f.url,
                d.passages, d.sections
-        FROM raw.filings f LEFT JOIN raw.filing_documents d USING (accession)
+        FROM raw.filings f LEFT JOIN (
+            SELECT accession, sum(passages) AS passages,
+                   string_agg(sections, ', ' ORDER BY coalesce(exhibit, '')) AS sections
+            FROM raw.filing_documents GROUP BY accession) d USING (accession)
         {where}
         ORDER BY f.filing_date DESC, f.ticker""", [ticker] if ticker else [])
     return [dict(zip([c[0] for c in cur.description], r)) for r in cur.fetchall()]
