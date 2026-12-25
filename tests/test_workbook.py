@@ -1,0 +1,359 @@
+"""The exported valuation workbook (workbook.py), recalculated by an
+independent evaluator.
+
+openpyxl writes formulas without results, so every test here runs the
+workbook through the `formulas` package, a Python implementation of Excel's
+calculation that shares no code with valuation.py or projection.py. For a
+toy company worked by hand, for Coca-Cola and for JPMorgan Chase's residual
+income model:
+
+1. the value per share, every sensitivity grid cell and every projected line
+   equal the app's to the cent;
+2. changing one input cell and recalculating gives the app's value at that
+   slider position;
+3. no cell holds a typed-in result: outside the Inputs sheet every number is
+   a formula (the year numbers 1..5 heading the columns aside), every typed
+   number on Inputs has a defined name, and no formula reads the Sources sheet;
+4. every input carries its source and every filed one its accession.
+"""
+
+import io
+import re
+from pathlib import Path
+
+import formulas
+import openpyxl
+import pytest
+from openpyxl.utils import get_column_letter, range_boundaries
+
+from equity_desk import projection as pj
+from equity_desk import valuation as val
+from equity_desk import workbook as xw
+from equity_desk.views.dcf import overrides_from_sliders, slider_state
+from equity_desk.views.residual import overrides_from_ri_sliders, ri_slider_state
+
+CENT = 0.005
+# Every labelled line of the Projection sheet: the free cash flow build and the statements.
+LINES = sum(label is not None for _, label, _ in xw.FCF_ROWS + xw.STATEMENT_ROWS)
+
+
+# ---------------------------------------------------------------- the evaluator
+
+class Calc:
+    """A workbook recalculated by `formulas`: values by sheet and cell, and
+    by defined name."""
+
+    def __init__(self, data: bytes, path: Path):
+        path.write_bytes(data)
+        self.wb = openpyxl.load_workbook(path)
+        sol = formulas.ExcelModel().loads(str(path)).finish().calculate()
+        self.values = {}
+        for k, v in sol.items():
+            m = re.match(r"'\[[^\]]+\](.+)'!([A-Z]+\d+)$", k)
+            if m:
+                self.values[(m.group(1), m.group(2))] = v.value[0][0]
+        self.formula_cells = [(ws.title, c.coordinate) for ws in self.wb for row in ws.iter_rows()
+                              for c in row if isinstance(c.value, str) and c.value.startswith("=")]
+
+    def cells(self, name: str) -> list[tuple[str, str]]:
+        text = self.wb.defined_names[name].attr_text
+        sheet, ref = text.rsplit("!", 1)
+        sheet = sheet.strip("'")
+        c1, r1, c2, r2 = range_boundaries(ref.replace("$", ""))
+        return [(sheet, f"{get_column_letter(c)}{r}") for r in range(r1, r2 + 1)
+                for c in range(c1, c2 + 1)]
+
+    def get(self, name: str):
+        out = [self.value(*c) for c in self.cells(name)]
+        return out[0] if len(out) == 1 else out
+
+    def value(self, sheet: str, ref: str):
+        v = self.values[(sheet.upper(), ref)]
+        return v if isinstance(v, str) else float(v)
+
+
+def recalc(data: bytes, tmp_path: Path, name: str = "model.xlsx") -> Calc:
+    return Calc(data, tmp_path / name)
+
+
+def set_input(data: bytes, name: str, value: float) -> bytes:
+    """The workbook with one Inputs cell typed over, as a reader would."""
+    wb = openpyxl.load_workbook(io.BytesIO(data))
+    sheet, ref = wb.defined_names[name].attr_text.rsplit("!", 1)
+    wb[sheet.strip("'")][ref.replace("$", "")].value = value
+    buf = io.BytesIO()
+    wb.save(buf)
+    return buf.getvalue()
+
+
+def grid_matches(calc: Calc, grid: val.Grid, none_text: str):
+    cells = calc.get("SensitivityGrid")
+    flat = [v for row in grid.values for v in row]
+    assert len(cells) == len(flat) == 25
+    for got, want in zip(cells, flat):
+        if want is None:
+            assert got == none_text
+        else:
+            assert got == pytest.approx(want, abs=CENT)
+
+
+def dcf_matches(calc: Calc, base: val.Base, a: val.Assumptions, rows: list[dict] | None):
+    """Value per share, the grid and every projected line against the app."""
+    r = val.dcf(base, a)
+    assert calc.get("ValuePerShare") == pytest.approx(r.per_share, abs=CENT)
+    assert calc.get("EnterpriseValue") == pytest.approx(r.enterprise_value, abs=CENT)
+    assert calc.get("WACC") == pytest.approx(a.wacc, abs=1e-15)
+    assert calc.get("DCF_FCF") == pytest.approx([y.fcf for y in r.years], abs=CENT)
+    grid_matches(calc, val.sensitivity(base, a), "rate <= growth")
+    if rows is None:
+        return
+    p = pj.project(rows, base, a)
+    checked = 0
+    for key, _, _ in xw.FCF_ROWS + xw.STATEMENT_ROWS:
+        if _ is None or f"P_{key}" not in calc.wb.defined_names:
+            continue
+        got = calc.get(f"P_{key}")
+        want = [getattr(c, key) for c in p.projected]
+        for g, w in zip(got, want):
+            if w is None:
+                assert g == xw.NA, key
+            elif key in ("roe", "debt_to_equity", "cash_to_revenue"):
+                assert g == pytest.approx(w, rel=1e-12), key
+            else:
+                assert g == pytest.approx(w, abs=CENT), key
+        checked += 1
+    return checked
+
+
+def no_typed_results(calc: Calc):
+    """Outside Inputs and Sources every number is a formula, except the year
+    numbers heading the projected columns; every typed number on Inputs is a
+    named input in column C; no formula reads Sources."""
+    named = {c for n in calc.wb.defined_names for c in calc.cells(n) if c[0] == "Inputs"}
+    for ws in calc.wb:
+        for row in ws.iter_rows():
+            for c in row:
+                v = c.value
+                if isinstance(v, str) and v.startswith("="):
+                    assert "Sources" not in v, (ws.title, c.coordinate)
+                    continue
+                if not isinstance(v, (int, float)) or isinstance(v, bool):
+                    continue
+                if ws.title == "Inputs":
+                    assert (ws.title, c.coordinate) in named, c.coordinate
+                elif ws.title != "Sources":
+                    assert c.row == 4 and v in range(1, 6), (ws.title, c.coordinate, v)
+
+
+def evaluated_without_error(calc: Calc):
+    for sheet, ref in calc.formula_cells:
+        v = calc.values[(sheet.upper(), ref)]
+        assert not (isinstance(v, str) and v.startswith("#")) and \
+            not isinstance(v, formulas.functions.XlError), (sheet, ref, v)
+
+
+# ---------------------------------------------------------------- 1. the toy company, by hand
+
+# The toy company of tests/test_projection.py: revenue 1,000, current assets
+# 400, current liabilities 250 (100 short-term debt), long-term debt 300, cash
+# 150, net PP&E 300, equity 500, depreciation 50, net income 120, dividends 60.
+TOY = {"fiscal_year": 2025, "revenue": 1000.0, "operating_income": 200.0, "depreciation": 50.0,
+       "net_income": 120.0, "dividends_paid": 60.0, "cash": 150.0, "current_assets": 400.0,
+       "current_liabilities": 250.0, "short_term_debt": 100.0, "long_term_debt": 300.0,
+       "ppe_net": 300.0, "equity": 500.0}
+TOY_DEFAULTS = {"revenue_growth": 0.10, "operating_margin": 0.20, "tax_rate": 0.25,
+                "reinvestment_rate": 0.20, "working_capital_rate": 0.10, "beta": 1.0,
+                "equity_risk_premium": 0.05, "cost_of_debt": 0.05, "debt_weight": 0.0,
+                "terminal_growth": 0.02, "sbc_rate": 0.01}
+
+
+def toy_inputs(**changes) -> val.Inputs:
+    base = val.Base(revenue=1000.0, total_debt=400.0, cash=150.0, shares=100.0)
+    i = val.Inputs(ticker="TOY", name="Toy company", sic="2086", fiscal_year=2025, base=base,
+                   missing_base=[], shares_as_of="2026-01-31", price=None, price_date=None,
+                   risk_free=0.04, risk_free_date="2026-12-01",
+                   defaults={k: val.Default(v, "toy default") for k, v in TOY_DEFAULTS.items()},
+                   shares=100.0, book_equity=1_000.0,
+                   ri_defaults={"roe": val.Default(0.12, "toy"),
+                                "payout_ratio": val.Default(0.5, "toy"),
+                                "cost_of_equity": val.Default(0.10, "toy"),
+                                "fade": val.Default(0.20, "toy")})
+    for k, v in changes.items():
+        setattr(i, k, v)
+    return i
+
+
+def test_toy_dcf_worked_by_hand_and_equal_to_the_app(tmp_path):
+    inputs = toy_inputs()
+    data = xw.dcf_workbook(inputs, {}, [TOY])
+    calc = recalc(data, tmp_path)
+    evaluated_without_error(calc)
+    no_typed_results(calc)
+    # Year 1 by hand (as tests/test_projection.py): revenue 1,100, NOPAT
+    # 1,100 x 20% x 75% = 165, capex beyond depreciation 33, working capital
+    # 10% x 100 = 10, stock pay 1% x 1,100 = 11, so free cash flow 111;
+    # interest 5% x 400 = 20, net income (220 - 20) x 75% = 150, dividends 75.
+    year1 = {"P_revenue": 1100, "P_nopat": 165, "P_net_capex": 33, "P_change_wc": 10,
+             "P_stock_pay": 11, "P_dcf_fcf": 111, "P_interest": 20, "P_net_income": 150,
+             "P_dividends": 75, "P_debt": 440, "P_balance_gap": 0}
+    for name, want in year1.items():
+        assert calc.get(name)[0] == pytest.approx(want, abs=1e-9), name
+    # WACC = 4% + 1 x 5% = 9% (no debt weight); year 1 discounted by 1 / 1.09.
+    assert calc.get("WACC") == pytest.approx(0.09, abs=1e-15)
+    assert calc.value("DCF", "C13") == pytest.approx(1 / 1.09, rel=1e-15)
+    a = inputs.assumptions({})
+    checked = dcf_matches(calc, inputs.base, a, [TOY])
+    assert checked == LINES       # every projected line of the card
+    # The grid's corner where WACC 8% is above growth 3%: a whole DCF.
+    assert calc.get("SensitivityGrid")[4] == pytest.approx(
+        val.dcf(inputs.base, a, 0.08, 0.03).per_share, abs=CENT)
+
+
+def test_toy_switches_and_no_depreciation_line(tmp_path):
+    # Mid-year discounting on, stock pay off, and no depreciation tagged: the
+    # workbook follows the switches and says 'not available' where the card does.
+    row = {k: v for k, v in TOY.items() if k != "depreciation"}
+    inputs = toy_inputs()
+    over = {val.MID_YEAR: True, val.COUNT_SBC: False}
+    calc = recalc(xw.dcf_workbook(inputs, over, [row]), tmp_path)
+    evaluated_without_error(calc)
+    a = inputs.assumptions(over)
+    assert a.mid_year and not a.count_sbc
+    dcf_matches(calc, inputs.base, a, [row])
+    assert calc.get("P_stock_pay") == [0.0] * 5
+    assert calc.get("P_capex") == [xw.NA] * 5
+
+
+def test_toy_grid_shows_where_the_rate_does_not_exceed_growth(tmp_path):
+    # WACC 4% + 0.3 x 5% = 5.5%, growth 4%: the WACC - 1 point row meets
+    # growth 4.5% and 5%, where the card says 'rate <= growth'.
+    inputs = toy_inputs()
+    over = {"beta": 0.3, "terminal_growth": 0.04}
+    calc = recalc(xw.dcf_workbook(inputs, over, [TOY]), tmp_path)
+    a = inputs.assumptions(over)
+    grid = val.sensitivity(inputs.base, a)
+    assert sum(v is None for row in grid.values for v in row) > 0
+    grid_matches(calc, grid, "rate <= growth")
+
+
+def test_toy_bank_residual_income_by_hand(tmp_path):
+    # Book equity 1,000 on 100 shares, ROE 12%, half paid out, cost of equity
+    # 10%, fade 20%: year 1 residual income (12% - 10%) x 1,000 = 20; q =
+    # 1.06 x 0.8 = 0.848.
+    inputs = toy_inputs(sic="6021")
+    calc = recalc(xw.ri_workbook(inputs, {}), tmp_path)
+    evaluated_without_error(calc)
+    no_typed_results(calc)
+    assert calc.get("RI_residual_income")[0] == pytest.approx(20, abs=1e-9)
+    assert calc.get("Persistence") == pytest.approx(0.848, abs=1e-15)
+    a = inputs.ri_assumptions({})
+    r = val.residual_income(1_000, 100, a)
+    assert calc.get("ValuePerShare") == pytest.approx(r.per_share, abs=CENT)
+    assert calc.get("RI_pv") == pytest.approx([y.pv for y in r.years], abs=CENT)
+    grid_matches(calc, val.ri_sensitivity(1_000, 100, a), "no limit")
+
+
+def test_no_model_when_the_card_has_no_value():
+    inputs = toy_inputs()
+    with pytest.raises(xw.NotAvailable, match="WACC must be above"):
+        xw.dcf_workbook(inputs, {"terminal_growth": 0.04, "beta": 0.0}, [TOY])
+    inputs.defaults["operating_margin"] = val.Default(None, "not available")
+    with pytest.raises(xw.NotAvailable, match="operating margin"):
+        xw.dcf_workbook(inputs, {}, [TOY])
+
+
+# ---------------------------------------------------------------- 2. Coca-Cola and JPMorgan
+
+def ko_sliders(wh):
+    """The DCF card's sliders as Coca-Cola's page loads them."""
+    inputs = val.company_inputs(wh, "KO")
+    values, _ = slider_state(inputs)
+    return inputs, values
+
+
+def test_coca_cola_workbook_equals_the_app_to_the_cent(wh, tmp_path):
+    inputs, values = ko_sliders(wh)
+    over = overrides_from_sliders(values, False, True)
+    data = xw.company_dcf_xlsx(wh, "KO", over)
+    calc = recalc(data, tmp_path)
+    evaluated_without_error(calc)
+    no_typed_results(calc)
+    a = inputs.assumptions(over)
+    rows = pj.company_rows(wh, "KO")
+    assert dcf_matches(calc, inputs.base, a, rows) == LINES
+
+
+def test_coca_cola_changed_input_cell_equals_the_app_at_that_slider(wh, tmp_path):
+    # Revenue growth typed as 6% in the workbook against the card with the
+    # growth slider moved to 6.0, and the WACC's beta moved to 0.80 the same way.
+    inputs, values = ko_sliders(wh)
+    data = xw.company_dcf_xlsx(wh, "KO", overrides_from_sliders(values))
+    keys = [s.key for s in val.SPECS]
+    for key, name, slider, typed in (("revenue_growth", "Growth", 6.0, 0.06),
+                                     ("beta", "Beta", 0.8, 0.8)):
+        moved = list(values)
+        moved[keys.index(key)] = slider
+        over = overrides_from_sliders(moved)
+        calc = recalc(set_input(data, name, typed), tmp_path, f"{name}.xlsx")
+        a = inputs.assumptions(over)
+        want = val.dcf(inputs.base, a).per_share
+        assert calc.get("ValuePerShare") == pytest.approx(want, abs=CENT)
+        assert calc.get("ValuePerShare") != pytest.approx(
+            val.dcf(inputs.base, inputs.assumptions(overrides_from_sliders(values))).per_share, abs=CENT)
+        dcf_matches(calc, inputs.base, a, pj.company_rows(wh, "KO"))
+
+
+def test_jpmorgan_residual_income_workbook_equals_the_app(wh, tmp_path):
+    inputs = val.company_inputs(wh, "JPM")
+    values, _ = ri_slider_state(inputs)
+    over = overrides_from_ri_sliders(values, inputs)
+    calc = recalc(xw.company_ri_xlsx(wh, "JPM", over), tmp_path)
+    evaluated_without_error(calc)
+    no_typed_results(calc)
+    a = inputs.ri_assumptions(over)
+    r = val.residual_income(inputs.book_equity, inputs.shares, a)
+    assert calc.get("ValuePerShare") == pytest.approx(r.per_share, abs=CENT)
+    for key in ("opening_book", "net_income", "dividends", "closing_book", "residual_income", "pv"):
+        assert calc.get(f"RI_{key}") == pytest.approx([getattr(y, key) for y in r.years], abs=CENT)
+    grid_matches(calc, val.ri_sensitivity(inputs.book_equity, inputs.shares, a), "no limit")
+
+    # ROE typed as 15% against the card with the ROE slider at 15.
+    moved = list(values)
+    moved[[s.key for s in val.RI_SPECS].index("roe")] = 15.0
+    a2 = inputs.ri_assumptions(overrides_from_ri_sliders(moved, inputs))
+    data = set_input(xw.company_ri_xlsx(wh, "JPM", over), "ROE", 0.15)
+    calc2 = recalc(data, tmp_path, "roe.xlsx")
+    want = val.residual_income(inputs.book_equity, inputs.shares, a2).per_share
+    assert calc2.get("ValuePerShare") == pytest.approx(want, abs=CENT)
+    grid_matches(calc2, val.ri_sensitivity(inputs.book_equity, inputs.shares, a2), "no limit")
+
+
+# ---------------------------------------------------------------- 3. sources
+
+def test_inputs_carry_their_tags_accessions_and_explanations(wh):
+    data = xw.company_dcf_xlsx(wh, "KO", {})
+    wb = openpyxl.load_workbook(io.BytesIO(data))
+    ws = wb["Inputs"]
+    rows = {r[0].value: [c.value for c in r] for r in ws.iter_rows() if r[0].value}
+    assert wb.sheetnames == ["Inputs", "Projection", "DCF", "Sensitivity", "Sources"]
+    for s in val.SPECS:
+        name, label, value, unit, source, acc, explain = rows[xw.DCF_NAMES[s.key]]
+        assert label == s.label and explain == s.explain and source
+        assert value == pytest.approx(inputs_value(wh, s.key))
+    # Revenue is the FY2025 10-K's Revenues fact with its accession.
+    rev = rows["Revenue0"]
+    assert rev[2] == 47_941_000_000 and rev[4].startswith("Revenues (FY2025 10-K")
+    assert rev[5] == "0001628280-26-010047"
+    assert "0001628280-26-010047 (FY2025)" in rows["Margin"][5]
+    assert "OperatingIncomeLoss" in rows["Margin"][4]
+    assert rows["Shares"][5] == "0001628280-26-067844"
+    src = wb["Sources"]
+    assert any(c.value == "0001628280-26-010047" for c in src["E"])
+    # Number formats: percentages for rates, millions for amounts.
+    assert ws[wb.defined_names["Growth"].attr_text.split("!")[1].replace("$", "")].number_format == xw.PCT4
+    assert wb.calculation.fullCalcOnLoad
+
+
+def inputs_value(wh, key):
+    return val.company_inputs(wh, "KO").defaults[key].value
+
