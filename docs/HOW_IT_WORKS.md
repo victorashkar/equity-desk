@@ -1826,6 +1826,63 @@ the median ROE) are worked in Python and typed into Inputs with their
 working spelled out, not rebuilt from the filed history with formulas. The
 workbook was checked with the `formulas` package, not opened in Excel here.
 
+### The one-page summary
+
+The app spreads one company over many cards: statements, ratios, the DCF,
+the football field. When you want to hand one company's picture to someone,
+or file it, the **Printable one-page summary** link in the Company view
+opens a page at `/summary/<TICKER>` that pulls together the figures an
+analyst's tear sheet would show, and prints on one sheet of A4 or Letter.
+
+**What is on it, and where each number comes from.**
+
+- *Business line.* The SIC code and description the company gave the SEC
+  (Coca-Cola: 2080, Beverages) and its SIC division (Manufacturing), the
+  group its ratios are ranked in.
+- *Five fiscal years.* Revenue, gross, operating and net margin, free cash
+  flow (operating cash flow less capital expenditure) and the free cash flow
+  margin, from the same tables as the Company view. Coca-Cola's FY2025:
+  revenue $47,941m, free cash flow $7,408m - $2,112m = $5,296m, which is
+  11.0% of revenue.
+- *Key ratios.* The latest fiscal year's margins, returns, growth and
+  leverage, each with its percentile in the SIC division ("61st of 19":
+  above about 61% of the other ranked companies in the division), and the division's
+  median beside it, so you can see what "normal" is for the industry.
+- *Valuation.* The DCF at the defaults the app derives from the filings
+  (not at sliders you moved in the app), the low and high of its
+  sensitivity grid, the gap to the latest close, and the bear, base and bull
+  values, whose growth and margin are the 25th, 50th and 75th percentile of
+  the company's own years. A bank or insurer also gets the residual income
+  value, because the Company view values it that way.
+- *Football field.* The same rows as the DCF card: the DCF across its grid,
+  the four peer multiples and the 52-week traded range, each with its range
+  written out, against the close.
+- *Data age and sources.* The 10-Ks the five years were read from, the
+  Treasury yield and its date, and each stored table's retrieval date and
+  age in days.
+
+Nothing on the page is typed in or estimated. If a figure is not stored it
+prints "not available": JPMorgan, a bank, files no gross profit, operating
+income, capital expenditure or long-term debt line, so its margins, free
+cash flow and DCF read "not available" while its residual income value
+($179.34) and P/E range are printed.
+
+**How it is checked.** Each number on the page is tagged with what it is.
+`tests/test_summary.py` fetches the page for Coca-Cola and JPMorgan from the
+app, reads every tagged number back from the page, and compares it with the
+warehouse tables and the valuation code, to the precision printed. It also
+fails if any other digit appears on the page outside a short list of fixed
+words, so a number cannot slip onto the page without a check. To prove the
+page fits, a script opens all 100 companies' pages in headless Chrome, prints
+each to PDF on A4 and on Letter, and counts the pages: one each, in CI on
+every push.
+
+**On paper.** Printing uses the light theme's colours whatever theme you
+have on screen (dark backgrounds waste ink and photocopy badly), hides the
+buttons, and never splits a card across a page break. The two charts are
+drawn as SVG, shapes rather than pixels, so they stay sharp at whatever
+resolution the printer uses.
+
 ## 9. Testing the DCF against what happened later
 
 A DCF can be made to say anything, so the project measures how its default

@@ -1,0 +1,447 @@
+{
+  "run": {
+    "commit": "6abdb6482e189abc2283484d3602187913691a2a",
+    "uncommitted_changes": false,
+    "browser": "Chrome/159.0.8154.113",
+    "companies": 100,
+    "papers": [
+      "A4",
+      "Letter"
+    ],
+    "margin_mm": 10
+  },
+  "pages": {
+    "AAPL": {
+      "A4": 1,
+      "Letter": 1
+    },
+    "ABBV": {
+      "A4": 1,
+      "Letter": 1
+    },
+    "ABNB": {
+      "A4": 1,
+      "Letter": 1
+    },
+    "ADP": {
+      "A4": 1,
+      "Letter": 1
+    },
+    "AMD": {
+      "A4": 1,
+      "Letter": 1
+    },
+    "AMGN": {
+      "A4": 1,
+      "Letter": 1
+    },
+    "AMT": {
+      "A4": 1,
+      "Letter": 1
+    },
+    "AMZN": {
+      "A4": 1,
+      "Letter": 1
+    },
+    "ANET": {
+      "A4": 1,
+      "Letter": 1
+    },
+    "APP": {
+      "A4": 1,
+      "Letter": 1
+    },
+    "AVGO": {
+      "A4": 1,
+      "Letter": 1
+    },
+    "AXP": {
+      "A4": 1,
+      "Letter": 1
+    },
+    "BAC": {
+      "A4": 1,
+      "Letter": 1
+    },
+    "BKNG": {
+      "A4": 1,
+      "Letter": 1
+    },
+    "BLK": {
+      "A4": 1,
+      "Letter": 1
+    },
+    "BNY": {
+      "A4": 1,
+      "Letter": 1
+    },
+    "BRK-B": {
+      "A4": 1,
+      "Letter": 1
+    },
+    "BX": {
+      "A4": 1,
+      "Letter": 1
+    },
+    "C": {
+      "A4": 1,
+      "Letter": 1
+    },
+    "CAT": {
+      "A4": 1,
+      "Letter": 1
+    },
+    "CDNS": {
+      "A4": 1,
+      "Letter": 1
+    },
+    "CEG": {
+      "A4": 1,
+      "Letter": 1
+    },
+    "CMCSA": {
+      "A4": 1,
+      "Letter": 1
+    },
+    "CME": {
+      "A4": 1,
+      "Letter": 1
+    },
+    "COF": {
+      "A4": 1,
+      "Letter": 1
+    },
+    "COST": {
+      "A4": 1,
+      "Letter": 1
+    },
+    "CRM": {
+      "A4": 1,
+      "Letter": 1
+    },
+    "CRWD": {
+      "A4": 1,
+      "Letter": 1
+    },
+    "CSCO": {
+      "A4": 1,
+      "Letter": 1
+    },
+    "CSX": {
+      "A4": 1,
+      "Letter": 1
+    },
+    "CVNA": {
+      "A4": 1,
+      "Letter": 1
+    },
+    "CVS": {
+      "A4": 1,
+      "Letter": 1
+    },
+    "CVX": {
+      "A4": 1,
+      "Letter": 1
+    },
+    "DIS": {
+      "A4": 1,
+      "Letter": 1
+    },
+    "DUK": {
+      "A4": 1,
+      "Letter": 1
+    },
+    "EQIX": {
+      "A4": 1,
+      "Letter": 1
+    },
+    "GE": {
+      "A4": 1,
+      "Letter": 1
+    },
+    "GOOGL": {
+      "A4": 1,
+      "Letter": 1
+    },
+    "GS": {
+      "A4": 1,
+      "Letter": 1
+    },
+    "HCA": {
+      "A4": 1,
+      "Letter": 1
+    },
+    "HD": {
+      "A4": 1,
+      "Letter": 1
+    },
+    "IBKR": {
+      "A4": 1,
+      "Letter": 1
+    },
+    "IBM": {
+      "A4": 1,
+      "Letter": 1
+    },
+    "ICE": {
+      "A4": 1,
+      "Letter": 1
+    },
+    "INTC": {
+      "A4": 1,
+      "Letter": 1
+    },
+    "JNJ": {
+      "A4": 1,
+      "Letter": 1
+    },
+    "JPM": {
+      "A4": 1,
+      "Letter": 1
+    },
+    "KO": {
+      "A4": 1,
+      "Letter": 1
+    },
+    "LLY": {
+      "A4": 1,
+      "Letter": 1
+    },
+    "LOW": {
+      "A4": 1,
+      "Letter": 1
+    },
+    "MA": {
+      "A4": 1,
+      "Letter": 1
+    },
+    "MAR": {
+      "A4": 1,
+      "Letter": 1
+    },
+    "MCD": {
+      "A4": 1,
+      "Letter": 1
+    },
+    "MCK": {
+      "A4": 1,
+      "Letter": 1
+    },
+    "META": {
+      "A4": 1,
+      "Letter": 1
+    },
+    "MRK": {
+      "A4": 1,
+      "Letter": 1
+    },
+    "MRSH": {
+      "A4": 1,
+      "Letter": 1
+    },
+    "MS": {
+      "A4": 1,
+      "Letter": 1
+    },
+    "MSFT": {
+      "A4": 1,
+      "Letter": 1
+    },
+    "MU": {
+      "A4": 1,
+      "Letter": 1
+    },
+    "NEE": {
+      "A4": 1,
+      "Letter": 1
+    },
+    "NEM": {
+      "A4": 1,
+      "Letter": 1
+    },
+    "NET": {
+      "A4": 1,
+      "Letter": 1
+    },
+    "NFLX": {
+      "A4": 1,
+      "Letter": 1
+    },
+    "NVDA": {
+      "A4": 1,
+      "Letter": 1
+    },
+    "ORCL": {
+      "A4": 1,
+      "Letter": 1
+    },
+    "PANW": {
+      "A4": 1,
+      "Letter": 1
+    },
+    "PG": {
+      "A4": 1,
+      "Letter": 1
+    },
+    "PGR": {
+      "A4": 1,
+      "Letter": 1
+    },
+    "PLD": {
+      "A4": 1,
+      "Letter": 1
+    },
+    "PLTR": {
+      "A4": 1,
+      "Letter": 1
+    },
+    "PM": {
+      "A4": 1,
+      "Letter": 1
+    },
+    "PWR": {
+      "A4": 1,
+      "Letter": 1
+    },
+    "RCL": {
+      "A4": 1,
+      "Letter": 1
+    },
+    "RTX": {
+      "A4": 1,
+      "Letter": 1
+    },
+    "SBUX": {
+      "A4": 1,
+      "Letter": 1
+    },
+    "SCCO": {
+      "A4": 1,
+      "Letter": 1
+    },
+    "SCHW": {
+      "A4": 1,
+      "Letter": 1
+    },
+    "SNOW": {
+      "A4": 1,
+      "Letter": 1
+    },
+    "SNPS": {
+      "A4": 1,
+      "Letter": 1
+    },
+    "SO": {
+      "A4": 1,
+      "Letter": 1
+    },
+    "SPG": {
+      "A4": 1,
+      "Letter": 1
+    },
+    "SPGI": {
+      "A4": 1,
+      "Letter": 1
+    },
+    "T": {
+      "A4": 1,
+      "Letter": 1
+    },
+    "TJX": {
+      "A4": 1,
+      "Letter": 1
+    },
+    "TMO": {
+      "A4": 1,
+      "Letter": 1
+    },
+    "TMUS": {
+      "A4": 1,
+      "Letter": 1
+    },
+    "TSLA": {
+      "A4": 1,
+      "Letter": 1
+    },
+    "TXN": {
+      "A4": 1,
+      "Letter": 1
+    },
+    "UBER": {
+      "A4": 1,
+      "Letter": 1
+    },
+    "UNH": {
+      "A4": 1,
+      "Letter": 1
+    },
+    "UNP": {
+      "A4": 1,
+      "Letter": 1
+    },
+    "UPS": {
+      "A4": 1,
+      "Letter": 1
+    },
+    "V": {
+      "A4": 1,
+      "Letter": 1
+    },
+    "VZ": {
+      "A4": 1,
+      "Letter": 1
+    },
+    "WELL": {
+      "A4": 1,
+      "Letter": 1
+    },
+    "WFC": {
+      "A4": 1,
+      "Letter": 1
+    },
+    "WM": {
+      "A4": 1,
+      "Letter": 1
+    },
+    "WMB": {
+      "A4": 1,
+      "Letter": 1
+    },
+    "WMT": {
+      "A4": 1,
+      "Letter": 1
+    }
+  },
+  "faults": [],
+  "widths": {
+    "KO 375": 375,
+    "KO 768": 768,
+    "KO 1280": 1280,
+    "JPM 375": 375,
+    "JPM 768": 768,
+    "JPM 1280": 1280
+  },
+  "axe": {
+    "KO light": {
+      "violations": 0,
+      "serious_or_critical": 0,
+      "by_rule": {}
+    },
+    "KO dark": {
+      "violations": 0,
+      "serious_or_critical": 0,
+      "by_rule": {}
+    },
+    "JPM light": {
+      "violations": 0,
+      "serious_or_critical": 0,
+      "by_rule": {}
+    },
+    "JPM dark": {
+      "violations": 0,
+      "serious_or_critical": 0,
+      "by_rule": {}
+    }
+  },
+  "passed": true
+}

@@ -452,3 +452,16 @@ def test_pdf_page_counter_on_hand_made_files():
     assert pdf_page_count(nested) == 3
     assert pdf_page_count(no_tree) == 1
 
+
+
+def test_print_report_says_one_page_for_every_company():
+    # results/summary_print.json is written by scripts/print_summaries.py
+    # (run in CI's accessibility job, which fails on any page count above 1).
+    import json
+    from pathlib import Path
+    report = json.loads((Path(__file__).resolve().parents[1] / "results" /
+                         "summary_print.json").read_text())
+    assert report["passed"] is True and report["faults"] == []
+    assert len(report["pages"]) == report["run"]["companies"] == 100
+    assert {n for c in report["pages"].values() for n in c.values()} == {1}
+    assert set(next(iter(report["pages"].values()))) == {"A4", "Letter"}
