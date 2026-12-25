@@ -1,6 +1,6 @@
 {
  "concept": "average_interest_earning_assets",
- "rule": "average_balances.py: the 'Total interest-earning assets' (or 'Total earning assets') row of the average balance table in the latest 10-K",
+ "rule": "average_balances.py: the 'Total interest-earning assets' (or 'Total earning assets') row of the average balance table in the latest 10-K, or in its Exhibit 13 when the 10-K's own document has none",
  "documents": [
   {
    "ticker": "AMT",
@@ -8,7 +8,8 @@
    "url": "https://www.sec.gov/Archives/edgar/data/1053507/000105350726000035/amt-20251231.htm",
    "retrieved_at": "2026-12-22T18:24:47Z",
    "found": false,
-   "reason": "no row labelled total interest-earning assets or total earning assets"
+   "reason": "no row labelled total interest-earning assets or total earning assets",
+   "exhibit": ""
   },
   {
    "ticker": "AXP",
@@ -16,7 +17,8 @@
    "url": "https://www.sec.gov/Archives/edgar/data/4962/000000496226000080/axp-20251231.htm",
    "retrieved_at": "2026-12-22T18:24:05Z",
    "found": true,
-   "reason": ""
+   "reason": "",
+   "exhibit": ""
   },
   {
    "ticker": "BAC",
@@ -24,7 +26,8 @@
    "url": "https://www.sec.gov/Archives/edgar/data/70858/000007085826000157/bac-20251231.htm",
    "retrieved_at": "2026-12-22T18:23:49Z",
    "found": true,
-   "reason": ""
+   "reason": "",
+   "exhibit": ""
   },
   {
    "ticker": "BLK",
@@ -32,15 +35,17 @@
    "url": "https://www.sec.gov/Archives/edgar/data/2012383/000119312526071966/blk-20251231.htm",
    "retrieved_at": "2026-12-22T18:24:12Z",
    "found": false,
-   "reason": "no row labelled total interest-earning assets or total earning assets"
+   "reason": "no row labelled total interest-earning assets or total earning assets",
+   "exhibit": ""
   },
   {
    "ticker": "BNY",
    "accession": "0001390777-26-000033",
-   "url": "https://www.sec.gov/Archives/edgar/data/1390777/000139077726000033/bk-20251231.htm",
-   "retrieved_at": "2026-12-22T18:24:44Z",
-   "found": false,
-   "reason": "no row labelled total interest-earning assets or total earning assets"
+   "url": "https://www.sec.gov/Archives/edgar/data/1390777/000139077726000033/bk-20251231_d2.htm",
+   "retrieved_at": "2026-12-25T06:03:42Z",
+   "found": true,
+   "reason": "",
+   "exhibit": "EX-13"
   },
   {
    "ticker": "BRK-B",
@@ -48,7 +53,8 @@
    "url": "https://www.sec.gov/Archives/edgar/data/1067983/000119312526083899/brka-20251231.htm",
    "retrieved_at": "2026-12-22T18:23:31Z",
    "found": false,
-   "reason": "no row labelled total interest-earning assets or total earning assets"
+   "reason": "no row labelled total interest-earning assets or total earning assets",
+   "exhibit": ""
   },
   {
    "ticker": "BX",
@@ -56,7 +62,8 @@
    "url": "https://www.sec.gov/Archives/edgar/data/1393818/000119312526082531/d48618d10k.htm",
    "retrieved_at": "2026-12-22T18:24:16Z",
    "found": false,
-   "reason": "no row labelled total interest-earning assets or total earning assets"
+   "reason": "no row labelled total interest-earning assets or total earning assets",
+   "exhibit": ""
   },
   {
    "ticker": "C",
@@ -64,7 +71,8 @@
    "url": "https://www.sec.gov/Archives/edgar/data/831001/000083100126000011/c-20251231.htm",
    "retrieved_at": "2026-12-22T18:24:08Z",
    "found": true,
-   "reason": ""
+   "reason": "",
+   "exhibit": ""
   },
   {
    "ticker": "CME",
@@ -72,7 +80,8 @@
    "url": "https://www.sec.gov/Archives/edgar/data/1156375/000115637526000009/cme-20251231.htm",
    "retrieved_at": "2026-12-22T18:24:28Z",
    "found": false,
-   "reason": "no row labelled total interest-earning assets or total earning assets"
+   "reason": "no row labelled total interest-earning assets or total earning assets",
+   "exhibit": ""
   },
   {
    "ticker": "COF",
@@ -80,7 +89,8 @@
    "url": "https://www.sec.gov/Archives/edgar/data/927628/000092762826000024/cof-20251231.htm",
    "retrieved_at": "2026-12-22T18:24:36Z",
    "found": true,
-   "reason": ""
+   "reason": "",
+   "exhibit": ""
   },
   {
    "ticker": "EQIX",
@@ -88,7 +98,8 @@
    "url": "https://www.sec.gov/Archives/edgar/data/1101239/000110123926000032/eqix-20251231.htm",
    "retrieved_at": "2026-12-22T18:24:35Z",
    "found": false,
-   "reason": "no row labelled total interest-earning assets or total earning assets"
+   "reason": "no row labelled total interest-earning assets or total earning assets",
+   "exhibit": ""
   },
   {
    "ticker": "GS",
@@ -96,7 +107,8 @@
    "url": "https://www.sec.gov/Archives/edgar/data/886982/000088698226000091/gs-20251231.htm",
    "retrieved_at": "2026-12-22T18:24:00Z",
    "found": false,
-   "reason": "no row labelled total interest-earning assets or total earning assets"
+   "reason": "no row labelled total interest-earning assets or total earning assets",
+   "exhibit": ""
   },
   {
    "ticker": "IBKR",
@@ -104,7 +116,8 @@
    "url": "https://www.sec.gov/Archives/edgar/data/1381197/000138119726000062/ibkr-20251231.htm",
    "retrieved_at": "2026-12-22T18:24:18Z",
    "found": false,
-   "reason": "no row labelled total interest-earning assets or total earning assets"
+   "reason": "no row labelled total interest-earning assets or total earning assets",
+   "exhibit": ""
   },
   {
    "ticker": "ICE",
@@ -112,7 +125,8 @@
    "url": "https://www.sec.gov/Archives/edgar/data/1571949/000157194926000004/ice-20251231.htm",
    "retrieved_at": "2026-12-22T18:24:40Z",
    "found": false,
-   "reason": "no row labelled total interest-earning assets or total earning assets"
+   "reason": "no row labelled total interest-earning assets or total earning assets",
+   "exhibit": ""
   },
   {
    "ticker": "JPM",
@@ -120,7 +134,8 @@
    "url": "https://www.sec.gov/Archives/edgar/data/19617/000162828026008131/jpm-20251231.htm",
    "retrieved_at": "2026-12-22T18:23:36Z",
    "found": true,
-   "reason": ""
+   "reason": "",
+   "exhibit": ""
   },
   {
    "ticker": "MRSH",
@@ -128,7 +143,8 @@
    "url": "https://www.sec.gov/Archives/edgar/data/62709/000006270926000022/mrsh-20251231.htm",
    "retrieved_at": "2026-12-22T18:24:39Z",
    "found": false,
-   "reason": "no row labelled total interest-earning assets or total earning assets"
+   "reason": "no row labelled total interest-earning assets or total earning assets",
+   "exhibit": ""
   },
   {
    "ticker": "MS",
@@ -136,7 +152,8 @@
    "url": "https://www.sec.gov/Archives/edgar/data/895421/000089542126000086/ms-20251231.htm",
    "retrieved_at": "2026-12-22T18:23:55Z",
    "found": false,
-   "reason": "no row labelled total interest-earning assets or total earning assets"
+   "reason": "no row labelled total interest-earning assets or total earning assets",
+   "exhibit": ""
   },
   {
    "ticker": "PGR",
@@ -144,7 +161,8 @@
    "url": "https://www.sec.gov/Archives/edgar/data/80661/000008066126000086/pgr-20251231.htm",
    "retrieved_at": "2026-12-22T18:24:20Z",
    "found": false,
-   "reason": "no row labelled total interest-earning assets or total earning assets"
+   "reason": "10-K: no row labelled total interest-earning assets or total earning assets; EX-13: no row labelled total interest-earning assets or total earning assets",
+   "exhibit": "EX-13"
   },
   {
    "ticker": "PLD",
@@ -152,7 +170,8 @@
    "url": "https://www.sec.gov/Archives/edgar/data/1045609/000119312526051453/pld-20251231.htm",
    "retrieved_at": "2026-12-22T18:24:21Z",
    "found": false,
-   "reason": "no row labelled total interest-earning assets or total earning assets"
+   "reason": "no row labelled total interest-earning assets or total earning assets",
+   "exhibit": ""
   },
   {
    "ticker": "SCHW",
@@ -160,7 +179,8 @@
    "url": "https://www.sec.gov/Archives/edgar/data/316709/000031670926000009/schw-20251231.htm",
    "retrieved_at": "2026-12-22T18:24:14Z",
    "found": true,
-   "reason": ""
+   "reason": "",
+   "exhibit": ""
   },
   {
    "ticker": "SPG",
@@ -168,7 +188,8 @@
    "url": "https://www.sec.gov/Archives/edgar/data/1063761/000110465926019419/spg-20251231x10k.htm",
    "retrieved_at": "2026-12-22T18:24:51Z",
    "found": false,
-   "reason": "no row labelled total interest-earning assets or total earning assets"
+   "reason": "no row labelled total interest-earning assets or total earning assets",
+   "exhibit": ""
   },
   {
    "ticker": "UNH",
@@ -176,7 +197,8 @@
    "url": "https://www.sec.gov/Archives/edgar/data/731766/000073176626000062/unh-20251231.htm",
    "retrieved_at": "2026-12-22T18:23:51Z",
    "found": false,
-   "reason": "no row labelled total interest-earning assets or total earning assets"
+   "reason": "no row labelled total interest-earning assets or total earning assets",
+   "exhibit": ""
   },
   {
    "ticker": "WELL",
@@ -184,15 +206,17 @@
    "url": "https://www.sec.gov/Archives/edgar/data/766704/000076670426000010/well-20251231.htm",
    "retrieved_at": "2026-12-22T18:24:06Z",
    "found": false,
-   "reason": "no row labelled total interest-earning assets or total earning assets"
+   "reason": "no row labelled total interest-earning assets or total earning assets",
+   "exhibit": ""
   },
   {
    "ticker": "WFC",
    "accession": "0000072971-26-000133",
-   "url": "https://www.sec.gov/Archives/edgar/data/72971/000007297126000133/wfc-20251231_d2.htm",
-   "retrieved_at": "2026-12-22T18:24:02Z",
-   "found": false,
-   "reason": "no row labelled total interest-earning assets or total earning assets"
+   "url": "https://www.sec.gov/Archives/edgar/data/72971/000007297126000133/wfc-20251231.htm",
+   "retrieved_at": "2026-12-25T06:03:41Z",
+   "found": true,
+   "reason": "",
+   "exhibit": "EX-13"
   }
  ],
  "figures": [
@@ -213,7 +237,8 @@
    "layout": "by year",
    "column": 6,
    "printed": "$161,933",
-   "unit": 1000000
+   "unit": 1000000,
+   "exhibit": ""
   },
   {
    "ticker": "AXP",
@@ -232,7 +257,8 @@
    "layout": "by year",
    "column": 3,
    "printed": "$186,461",
-   "unit": 1000000
+   "unit": 1000000,
+   "exhibit": ""
   },
   {
    "ticker": "AXP",
@@ -251,7 +277,8 @@
    "layout": "by year",
    "column": 0,
    "printed": "$206,348",
-   "unit": 1000000
+   "unit": 1000000,
+   "exhibit": ""
   },
   {
    "ticker": "BAC",
@@ -270,7 +297,8 @@
    "layout": "by year",
    "column": 6,
    "printed": "2,753,600",
-   "unit": 1000000
+   "unit": 1000000,
+   "exhibit": ""
   },
   {
    "ticker": "BAC",
@@ -289,7 +317,8 @@
    "layout": "by year",
    "column": 3,
    "printed": "2,898,868",
-   "unit": 1000000
+   "unit": 1000000,
+   "exhibit": ""
   },
   {
    "ticker": "BAC",
@@ -308,7 +337,48 @@
    "layout": "by year",
    "column": 0,
    "printed": "3,024,272",
-   "unit": 1000000
+   "unit": 1000000,
+   "exhibit": ""
+  },
+  {
+   "ticker": "BNY",
+   "fiscal_year": 2024,
+   "value": 353744000000.0,
+   "accession": "0001390777-26-000033",
+   "form": "10-K",
+   "filing_date": "2026-02-25",
+   "report_date": "2025-12-31",
+   "url": "https://www.sec.gov/Archives/edgar/data/1390777/000139077726000033/bk-20251231_d2.htm",
+   "section": "EX-13",
+   "section_label": "Exhibit 13 (Annual Report)",
+   "passage_id": "0001390777-26-000033:EX-13:30",
+   "line": "Total interest-earning assets (c) | $373,096 | $25,627 | 6.87% | $353,744 | $25,609 | 7.24%",
+   "header": "Average balances and interest rates | 2025 | 2024",
+   "layout": "by year",
+   "column": 3,
+   "printed": "$353,744",
+   "unit": 1000000,
+   "exhibit": "EX-13"
+  },
+  {
+   "ticker": "BNY",
+   "fiscal_year": 2025,
+   "value": 373096000000.0,
+   "accession": "0001390777-26-000033",
+   "form": "10-K",
+   "filing_date": "2026-02-25",
+   "report_date": "2025-12-31",
+   "url": "https://www.sec.gov/Archives/edgar/data/1390777/000139077726000033/bk-20251231_d2.htm",
+   "section": "EX-13",
+   "section_label": "Exhibit 13 (Annual Report)",
+   "passage_id": "0001390777-26-000033:EX-13:30",
+   "line": "Total interest-earning assets (c) | $373,096 | $25,627 | 6.87% | $353,744 | $25,609 | 7.24%",
+   "header": "Average balances and interest rates | 2025 | 2024",
+   "layout": "by year",
+   "column": 0,
+   "printed": "$373,096",
+   "unit": 1000000,
+   "exhibit": "EX-13"
   },
   {
    "ticker": "C",
@@ -327,7 +397,8 @@
    "layout": "by measure",
    "column": 2,
    "printed": "$2,235,278",
-   "unit": 1000000
+   "unit": 1000000,
+   "exhibit": ""
   },
   {
    "ticker": "C",
@@ -346,7 +417,8 @@
    "layout": "by measure",
    "column": 1,
    "printed": "$2,262,513",
-   "unit": 1000000
+   "unit": 1000000,
+   "exhibit": ""
   },
   {
    "ticker": "C",
@@ -365,7 +437,8 @@
    "layout": "by measure",
    "column": 0,
    "printed": "$2,426,751",
-   "unit": 1000000
+   "unit": 1000000,
+   "exhibit": ""
   },
   {
    "ticker": "COF",
@@ -384,7 +457,8 @@
    "layout": "by year",
    "column": 6,
    "printed": "441,238",
-   "unit": 1000000
+   "unit": 1000000,
+   "exhibit": ""
   },
   {
    "ticker": "COF",
@@ -403,7 +477,8 @@
    "layout": "by year",
    "column": 3,
    "printed": "453,481",
-   "unit": 1000000
+   "unit": 1000000,
+   "exhibit": ""
   },
   {
    "ticker": "COF",
@@ -422,7 +497,8 @@
    "layout": "by year",
    "column": 0,
    "printed": "546,685",
-   "unit": 1000000
+   "unit": 1000000,
+   "exhibit": ""
   },
   {
    "ticker": "JPM",
@@ -441,7 +517,8 @@
    "layout": "by year",
    "column": 0,
    "printed": "3,834,359",
-   "unit": 1000000
+   "unit": 1000000,
+   "exhibit": ""
   },
   {
    "ticker": "SCHW",
@@ -460,7 +537,8 @@
    "layout": "by year",
    "column": 6,
    "printed": "471,065",
-   "unit": 1000000
+   "unit": 1000000,
+   "exhibit": ""
   },
   {
    "ticker": "SCHW",
@@ -479,7 +557,8 @@
    "layout": "by year",
    "column": 3,
    "printed": "425,417",
-   "unit": 1000000
+   "unit": 1000000,
+   "exhibit": ""
   },
   {
    "ticker": "SCHW",
@@ -498,7 +577,151 @@
    "layout": "by year",
    "column": 0,
    "printed": "424,233",
-   "unit": 1000000
+   "unit": 1000000,
+   "exhibit": ""
+  },
+  {
+   "ticker": "WFC",
+   "fiscal_year": 2023,
+   "value": 1727287000000.0,
+   "accession": "0000072971-26-000133",
+   "form": "10-K",
+   "filing_date": "2026-02-24",
+   "report_date": "2025-12-31",
+   "url": "https://www.sec.gov/Archives/edgar/data/72971/000007297126000133/wfc-20251231.htm",
+   "section": "EX-13",
+   "section_label": "Exhibit 13 (Annual Report)",
+   "passage_id": "0000072971-26-000133:EX-13:21",
+   "line": "Total interest-earning assets | $1,812,031 | 87,617 | 4.84% | $1,756,195 | 91,116 | 5.19% | $1,727,287 | 85,538 | 4.95%",
+   "header": "2025 | 2024 | 2023",
+   "layout": "by year",
+   "column": 6,
+   "printed": "$1,727,287",
+   "unit": 1000000,
+   "exhibit": "EX-13"
+  },
+  {
+   "ticker": "WFC",
+   "fiscal_year": 2024,
+   "value": 1756195000000.0,
+   "accession": "0000072971-26-000133",
+   "form": "10-K",
+   "filing_date": "2026-02-24",
+   "report_date": "2025-12-31",
+   "url": "https://www.sec.gov/Archives/edgar/data/72971/000007297126000133/wfc-20251231.htm",
+   "section": "EX-13",
+   "section_label": "Exhibit 13 (Annual Report)",
+   "passage_id": "0000072971-26-000133:EX-13:21",
+   "line": "Total interest-earning assets | $1,812,031 | 87,617 | 4.84% | $1,756,195 | 91,116 | 5.19% | $1,727,287 | 85,538 | 4.95%",
+   "header": "2025 | 2024 | 2023",
+   "layout": "by year",
+   "column": 3,
+   "printed": "$1,756,195",
+   "unit": 1000000,
+   "exhibit": "EX-13"
+  },
+  {
+   "ticker": "WFC",
+   "fiscal_year": 2025,
+   "value": 1812031000000.0,
+   "accession": "0000072971-26-000133",
+   "form": "10-K",
+   "filing_date": "2026-02-24",
+   "report_date": "2025-12-31",
+   "url": "https://www.sec.gov/Archives/edgar/data/72971/000007297126000133/wfc-20251231.htm",
+   "section": "EX-13",
+   "section_label": "Exhibit 13 (Annual Report)",
+   "passage_id": "0000072971-26-000133:EX-13:21",
+   "line": "Total interest-earning assets | $1,812,031 | 87,617 | 4.84% | $1,756,195 | 91,116 | 5.19% | $1,727,287 | 85,538 | 4.95%",
+   "header": "2025 | 2024 | 2023",
+   "layout": "by year",
+   "column": 0,
+   "printed": "$1,812,031",
+   "unit": 1000000,
+   "exhibit": "EX-13"
+  }
+ ],
+ "loans_rule": "average_balances.py: the 'Loans' row of the consolidated balance sheet in the annual report exhibit (Exhibit 13) of the latest 10-K, used only where the company facts hold no loans value",
+ "loans": [
+  {
+   "ticker": "BNY",
+   "fiscal_year": 2024,
+   "value": 71570000000.0,
+   "accession": "0001390777-26-000033",
+   "form": "10-K",
+   "filing_date": "2026-02-25",
+   "report_date": "2025-12-31",
+   "url": "https://www.sec.gov/Archives/edgar/data/1390777/000139077726000033/bk-20251231_d2.htm",
+   "section": "EX-13",
+   "section_label": "Exhibit 13 (Annual Report)",
+   "passage_id": "0001390777-26-000033:EX-13:653",
+   "line": "Loans | 80,615 | 71,570",
+   "header": "Consolidated Balance Sheet\nDec. 31,\n(dollars in millions, except per share amounts) | 2025 | 2024",
+   "layout": "balance sheet",
+   "column": 1,
+   "printed": "71,570",
+   "unit": 1000000,
+   "exhibit": "EX-13"
+  },
+  {
+   "ticker": "BNY",
+   "fiscal_year": 2025,
+   "value": 80615000000.0,
+   "accession": "0001390777-26-000033",
+   "form": "10-K",
+   "filing_date": "2026-02-25",
+   "report_date": "2025-12-31",
+   "url": "https://www.sec.gov/Archives/edgar/data/1390777/000139077726000033/bk-20251231_d2.htm",
+   "section": "EX-13",
+   "section_label": "Exhibit 13 (Annual Report)",
+   "passage_id": "0001390777-26-000033:EX-13:653",
+   "line": "Loans | 80,615 | 71,570",
+   "header": "Consolidated Balance Sheet\nDec. 31,\n(dollars in millions, except per share amounts) | 2025 | 2024",
+   "layout": "balance sheet",
+   "column": 0,
+   "printed": "80,615",
+   "unit": 1000000,
+   "exhibit": "EX-13"
+  },
+  {
+   "ticker": "WFC",
+   "fiscal_year": 2024,
+   "value": 912745000000.0,
+   "accession": "0000072971-26-000133",
+   "form": "10-K",
+   "filing_date": "2026-02-24",
+   "report_date": "2025-12-31",
+   "url": "https://www.sec.gov/Archives/edgar/data/72971/000007297126000133/wfc-20251231.htm",
+   "section": "EX-13",
+   "section_label": "Exhibit 13 (Annual Report)",
+   "passage_id": "0000072971-26-000133:EX-13:483",
+   "line": "Loans (includes assets pledged as collateral of $1,161 and $461) | 986,167 | 912,745",
+   "header": "Consolidated Balance Sheet\n(in millions, except shares) | Dec 31,\n2025 | Dec 31,\n2024",
+   "layout": "balance sheet",
+   "column": 1,
+   "printed": "912,745",
+   "unit": 1000000,
+   "exhibit": "EX-13"
+  },
+  {
+   "ticker": "WFC",
+   "fiscal_year": 2025,
+   "value": 986167000000.0,
+   "accession": "0000072971-26-000133",
+   "form": "10-K",
+   "filing_date": "2026-02-24",
+   "report_date": "2025-12-31",
+   "url": "https://www.sec.gov/Archives/edgar/data/72971/000007297126000133/wfc-20251231.htm",
+   "section": "EX-13",
+   "section_label": "Exhibit 13 (Annual Report)",
+   "passage_id": "0000072971-26-000133:EX-13:483",
+   "line": "Loans (includes assets pledged as collateral of $1,161 and $461) | 986,167 | 912,745",
+   "header": "Consolidated Balance Sheet\n(in millions, except shares) | Dec 31,\n2025 | Dec 31,\n2024",
+   "layout": "balance sheet",
+   "column": 0,
+   "printed": "986,167",
+   "unit": 1000000,
+   "exhibit": "EX-13"
   }
  ]
 }

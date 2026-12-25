@@ -252,7 +252,7 @@ The twelve finance filers that report a provision, FY2025, checked in
 | Welltower | (9.4) | loans tag | income statement, p. 85 |
 | Schwab | 15 | loans part | allowance note, p. 82 (inside other revenue) |
 | Berkshire Hathaway | 385 | loans tag | Note 7, p. K-83 |
-| Wells Fargo, BNY | 3,658; (32) | tagged total | Exhibit 13, not downloaded; SEC JSON only |
+| Wells Fargo, BNY | 3,658; (32) | tagged total | income statement in Exhibit 13 (stored in the library) |
 
 The test names each page and accession in its comments; the evaluation suite
 recomputes every provision from the raw SEC rows by the same four steps (161
@@ -427,22 +427,49 @@ $2,262,513 | $2,235,278 | $142,970 | ...", so for 2025:
   basis": it adds $106m to net interest income for tax-free interest, and
   (59,792 + 106) / 2,426,751 = 2.468%.
 
-The rule finds the table in 6 of the 24 finance filers' 10-Ks (JPMorgan,
-Bank of America, Citigroup, Capital One, American Express, Schwab; 16
-figures, 2023 to 2025 where the table shows three years). For the five
-banks every margin is within 0.02 points of the one they print once it is
-put on the same basis (Bank of America's 1.99% becomes 2.01%, as printed,
-after its $609m taxable-equivalent adjustment). Schwab's 2.77% stays 0.03
+The rule finds the table in 8 of the 24 finance filers' latest 10-Ks
+(JPMorgan, Bank of America, Citigroup, Capital One, American Express,
+Schwab, Wells Fargo and BNY; 21 figures, 2023 to 2025 where the table shows
+three years). Wells Fargo and BNY do not print their discussion in the 10-K
+itself: Item 7 says "see the Annual Report", which is filed with the 10-K as
+Exhibit 13. The library therefore also stores that exhibit (section 11), and
+when the 10-K's own text has no table the same rule is run on the exhibit;
+the figure then names "Exhibit 13" and links to the exhibit's file. For the
+seven banks every margin is within 0.02 points of the one they print once it
+is put on the same basis (Bank of America's 1.99% becomes 2.01%, as printed,
+after its $609m taxable-equivalent adjustment; Wells Fargo's 2025 2.62%
+becomes 2.64% after its $303m: (47,484 + 303) / 1,812,031 = 2.637%). BNY
+prints its margin on reported net interest income, 4,944 / 373,096 = 1.33%,
+the same as the app. Schwab's 2.77% stays 0.03
 above its printed 2.74%: its rates are not the printed interest divided by
 the printed balance (14,843 / 424,233 = 3.50% against 3.47% printed for the
 asset yield too), so the difference is in how Schwab averages, not in the
-reading. Where the table is not found the margin is "not available": Wells
-Fargo and BNY print their discussion in an annual report attached as an
-exhibit, which the library does not store, and Goldman Sachs, Morgan Stanley
+reading. Where the table is not found the margin is "not available": Goldman
+Sachs, Morgan Stanley
 and Interactive Brokers label the total row differently. Each ratio has a
 dbt rule that fails the build outside a wide range (-5% to 25% for the
 provision ratio, -5% to 15% for net interest income to assets, 0% to 15% for
 net interest margin).
+
+**Wells Fargo's loans.** Provision to average loans needs the loans total at
+two year ends. Since 2022 Wells Fargo tags its loans in XBRL only by
+portfolio (commercial, consumer and so on), never the total, so the ratio was
+"not available". Its balance sheet in Exhibit 13 prints the total on one
+line, "Loans (includes assets pledged as collateral of $1,161 and $461) |
+986,167 | 912,745", and the app reads that line by a second stated rule: the
+"Consolidated Balance Sheet" heading followed by an "Assets" line (so the
+contents page, which also names the statement, is skipped), the years and
+"in millions" between them, and the first line labelled "Loans" before
+"Total assets". The printed figure is used only where no tagged figure
+exists, and the statement shows it as "printed in the EX-13 balance sheet".
+So for 2025:
+
+- Provision to average loans = 3,658 / ((986,167 + 912,745) / 2) =
+  3,658 / 949,456 = **0.39%**. 2024 stays "not available": this 10-K prints
+  no 2023 balance sheet.
+
+BNY prints its balance sheet in its exhibit too, and its printed loans
+(80,615 and 71,570) equal the ones it tags, which checks the rule.
 
 **When a line is not tagged.** Walmart does not tag "gross profit". Gross margin
 is then computed as (revenue - cost of sales) / revenue, and the formula shown in
@@ -1829,7 +1856,18 @@ company's SEC list are shown in the tab with their dates and links, marked
 The cut-up text of all 200 filings (97,203 passages) is saved in the project
 folder `data/library/` and kept in the repository, so anyone who downloads the
 project can search exactly the text the README's Library picture searched,
-without fetching anything. The ten filings of the five hand-checked companies
+without fetching anything.
+
+**Exhibit 13.** Four companies (Wells Fargo, BNY, Progressive and IBM) answer
+"Item 7. Management's discussion" in their 10-K with a pointer to their
+annual report, which they file with the 10-K as Exhibit 13. For each latest
+10-K the app reads the filing's index page at the SEC, which lists every
+document of the filing with its type, and when one is of type EX-13 it
+stores that document too, as one section called "Exhibit 13 (Annual
+Report)" with the same accession number (4 documents, 3,003 passages; the
+library then holds 100,206). A search result or an Ask answer from it is
+cited as, for example, "10-K 0000072971-26-000133, Exhibit 13 (Annual
+Report)", and the Library's section filter has an entry for it. The ten filings of the five hand-checked companies
 are also copied to `data/extract/filings/` for quick tests.
 
 Do not confuse these 200 filings with the 2,839 filing *records* in the

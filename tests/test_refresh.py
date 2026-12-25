@@ -16,7 +16,7 @@ def test_offline_refresh_builds_without_network(tmp_path, monkeypatch):
     assert list(out["steps"]) == ["validate", "load", "compute", "schema_tests", "index"]
     schema = out["steps"]["schema_tests"]
     if schema["ran"]:          # the dbt extra is installed (CI's test job)
-        assert (schema["tests"], schema["fail"], schema["error"]) == (167, 0, 0)
+        assert (schema["tests"], schema["fail"], schema["error"]) == (173, 0, 0)
         assert (tmp_path / "dbt_target" / "target" / "run_results.json").exists()
     else:
         assert schema["reason"].startswith("dbt-duckdb is not installed")

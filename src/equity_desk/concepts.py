@@ -50,8 +50,11 @@ universe, not guessed from the taxonomy:
   since the credit loss standard of 2020 (JPMorgan, Bank of America, Morgan
   Stanley, Citigroup, Schwab, Capital One, BNY), NotesReceivableGross by
   Goldman Sachs, and LoansAndLeasesReceivableNetOfDeferredIncome before 2020.
-  Wells Fargo and American Express tag their loans only by portfolio
-  (with a dimension), so their loan totals are not in the company facts.
+  Wells Fargo (since fiscal 2022) and American Express tag their loans only
+  by portfolio (with a dimension), so those loan totals are not in the
+  company facts. Wells Fargo's 2024 and 2025 totals are read instead from
+  the balance sheet its 10-K prints in Exhibit 13 (average_balances.py) and
+  used only for the ratios and the statement line, marked as printed.
 """
 
 from __future__ import annotations

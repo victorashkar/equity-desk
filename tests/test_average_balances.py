@@ -5,7 +5,11 @@ tests/fixtures/average_balance_passages.json holds, for six finance filers,
 the passages of their latest 10-K (data/library) from just above the year
 header of the average balance table to its total interest-earning assets row,
 cut unchanged, and four passages of Wells Fargo's 10-K, whose Items 7 and 8
-point to the Annual Report exhibit instead of printing the MD&A.
+point to the Annual Report exhibit instead of printing the MD&A. "WFC-EX-13"
+and "BNY-EX-13" hold passages of the Exhibit 13 of the same 10-Ks
+(data/library/*_EX-13.jsonl.gz), cut the same way: the average balance
+table to its total row, the printed margin, and the consolidated balance
+sheet from its heading to the loans line.
 
 Printed figures, USD millions, typed by hand from each 10-K:
 
@@ -34,11 +38,27 @@ Printed figures, USD millions, typed by hand from each 10-K:
   SCHW "Total interest-earning assets | 424,233 | ... | 425,417 | ... | 471,065";
        "Net interest margin increased to 2.74% in 2025, from 2.12% in 2024";
        "Net yield on interest-earning assets | 2.74% | 2.12% | 1.98%".
+  WFC  Exhibit 13, "Table 4: Average Balances, Yields and Rates Paid
+       (Taxable-Equivalent Basis)":
+       Total interest-earning assets | $1,812,031 | ... | $1,756,195 | ... | $1,727,287
+       "Net interest margin and net interest income on a taxable-equivalent
+       basis (3) / $47,787 | 2.64% | $48,016 | 2.73% | $52,795 | 3.06%";
+       footnote (3): "taxable-equivalent adjustments of $303 million, $340
+       million, and $420 million". Consolidated Balance Sheet: "Loans
+       (includes assets pledged as collateral of $1,161 and $461) / 986,167 |
+       912,745".
+  BNY  Exhibit 13.1, "Average balances and interest rates | 2025 | 2024":
+       Total interest-earning assets (c) / $373,096 | ... | $353,744 | ...
+       "Net interest margin – GAAP | 1.33% | 1.22%" (on net interest income
+       - GAAP, $4,944 and $4,312). 2023 is in a second table of its own,
+       whose year is not the 10-K's, so it is not read (as for JPMorgan).
+       Consolidated Balance Sheet: "Loans | 80,615 | 71,570".
 
 Net interest income (InterestIncomeExpenseNet, the stored XBRL figure):
 JPM 95,443; BAC 60,096 / 56,060 / 56,931; C 59,792 / 54,095 / 54,900;
 COF 42,878 / 31,208 / 29,241; AXP 17,364 / 15,543 / 13,134;
-SCHW 11,750 / 9,144 / 9,427 (2025 / 2024 / 2023).
+SCHW 11,750 / 9,144 / 9,427; WFC 47,484 / 47,676 / 52,375; BNY 4,944 / 4,312
+(2025 / 2024 / 2023).
 """
 
 import json
@@ -60,7 +80,12 @@ PRINTED_ASSETS = {
     "COF": {2025: 546_685, 2024: 453_481, 2023: 441_238},
     "AXP": {2025: 206_348, 2024: 186_461, 2023: 161_933},
     "SCHW": {2025: 424_233, 2024: 425_417, 2023: 471_065},
+    "WFC": {2025: 1_812_031, 2024: 1_756_195, 2023: 1_727_287},
+    "BNY": {2025: 373_096, 2024: 353_744},
 }
+# The two banks whose table is in Exhibit 13 of the 10-K, and the fixture key
+# holding the exhibit's passages.
+EXHIBIT = {"WFC": "WFC-EX-13", "BNY": "BNY-EX-13"}
 NII = {
     "JPM": {2025: 95_443},
     "BAC": {2025: 60_096, 2024: 56_060, 2023: 56_931},
@@ -68,6 +93,8 @@ NII = {
     "COF": {2025: 42_878, 2024: 31_208, 2023: 29_241},
     "AXP": {2025: 17_364, 2024: 15_543, 2023: 13_134},
     "SCHW": {2025: 11_750, 2024: 9_144, 2023: 9_427},
+    "WFC": {2025: 47_484, 2024: 47_676, 2023: 52_375},
+    "BNY": {2025: 4_944, 2024: 4_312},
 }
 # The margin each 10-K prints, in percent, with the taxable-equivalent
 # adjustment it states (USD millions; 0 where the printed margin is on
@@ -78,12 +105,19 @@ PRINTED_MARGIN = {
     ("C", 2025): (2.47, 106, 2), ("C", 2024): (2.40, 94, 2),
     ("COF", 2025): (7.84, 0, 2), ("COF", 2024): (6.88, 0, 2), ("COF", 2023): (6.63, 0, 2),
     ("AXP", 2025): (8.4, 0, 1), ("AXP", 2024): (8.3, 0, 1), ("AXP", 2023): (8.1, 0, 1),
+    ("WFC", 2025): (2.64, 303, 2), ("WFC", 2024): (2.73, 340, 2), ("WFC", 2023): (3.06, 420, 2),
+    ("BNY", 2025): (1.33, 0, 2), ("BNY", 2024): (1.22, 0, 2),
 }
+# Where the margin on reported net interest income is more than 0.02 points
+# from the printed taxable-equivalent one: the gap, and the part of it that is
+# the stated adjustment (adjustment / average interest-earning assets).
+TE_GAPS = {("BAC", 2025): (0.023, 0.020), ("WFC", 2023): (0.028, 0.024)}
 SCHWAB_PRINTED = {2025: 2.74, 2024: 2.12, 2023: 1.98}
 
 
 def read(ticker):
-    return ab.read_document(FIXTURE[ticker]["document"], FIXTURE[ticker]["passages"])
+    key = EXHIBIT.get(ticker, ticker)
+    return ab.read_document(FIXTURE[key]["document"], FIXTURE[key]["passages"])
 
 
 # ------------------------------------------------------------ the parser
@@ -93,11 +127,13 @@ def test_parser_reads_the_printed_total_from_the_committed_passages(ticker):
     assert reason == ""
     assert {f.fiscal_year: f.value for f in figures} == {
         y: v * M for y, v in PRINTED_ASSETS[ticker].items()}
-    doc = FIXTURE[ticker]["document"]
+    key = EXHIBIT.get(ticker, ticker)
+    doc = FIXTURE[key]["document"]
     for f in figures:
         # every figure names its filing and the passage holding the row
         assert (f.accession, f.form, f.url) == (doc["accession"], "10-K", doc["url"])
-        assert f.passage_id in {p["passage_id"] for p in FIXTURE[ticker]["passages"]}
+        assert f.exhibit == ("EX-13" if ticker in EXHIBIT else "")
+        assert f.passage_id in {p["passage_id"] for p in FIXTURE[key]["passages"]}
         assert f.unit == M and f.printed.replace("$", "").replace(",", "") == str(
             PRINTED_ASSETS[ticker][f.fiscal_year])
 
@@ -107,9 +143,11 @@ def test_layouts_by_year_and_by_measure():
     # every rate; the others print balance, interest and yield year by year.
     assert {f.layout for f in read("C")[0]} == {"by measure"}
     assert [f.column for f in read("C")[0]] == [0, 1, 2]
-    for t in ("BAC", "COF", "AXP", "SCHW"):
+    for t in ("BAC", "COF", "AXP", "SCHW", "WFC"):
         assert [f.column for f in read(t)[0]] == [0, 3, 6]
         assert {f.layout for f in read(t)[0]} == {"by year"}
+    # BNY prints 2025 and 2024 side by side, 2023 in a table of its own.
+    assert [(f.fiscal_year, f.column) for f in read("BNY")[0]] == [(2025, 0), (2024, 3)]
     # JPMorgan prints one table per year: only 2025 is read from it.
     assert [(f.fiscal_year, f.column) for f in read("JPM")[0]] == [(2025, 0)]
 
@@ -129,12 +167,84 @@ def test_schwab_first_total_row_is_read():
     assert f.line == "Total interest-earning assets | 424,233 | 14,843 | 3.47% | 425,417 | 15,071 | 3.51% | 471,065 | 15,565 | 3.28%"
 
 
-def test_bank_without_the_table_is_not_available():
-    figures, reason = read("WFC")
+def test_wells_fargo_10k_document_has_no_table_its_exhibit_has():
+    figures, reason = ab.read_document(FIXTURE["WFC"]["document"], FIXTURE["WFC"]["passages"])
     assert figures == [] and reason.startswith("no row labelled")
-    # Its Item 7 points elsewhere, which is why.
+    # Its Item 7 points to the Annual Report, filed as Exhibit 13 of the same 10-K.
     text = " ".join(p["text"] for p in FIXTURE["WFC"]["passages"])
     assert "Information in response to this Item 7 can be found in the 2025 Annual Report" in text
+    ex = FIXTURE["WFC-EX-13"]["document"]
+    assert (ex["accession"], ex["exhibit"]) == (FIXTURE["WFC"]["document"]["accession"], "EX-13")
+    f = read("WFC")[0][0]
+    assert f.line.startswith("Total interest-earning assets | $1,812,031 | 87,617 | 4.84%")
+    assert f.section_label == "Exhibit 13 (Annual Report)"
+    assert f.passage_id.startswith("0000072971-26-000133:EX-13:")
+    # BNY: the label stands alone and the cells follow, as for American Express
+    b = read("BNY")[0][0]
+    assert b.line == "Total interest-earning assets (c) | $373,096 | $25,627 | 6.87% | $353,744 | $25,609 | 7.24%"
+    assert b.header == "Average balances and interest rates | 2025 | 2024"
+
+
+def test_printed_margins_are_in_the_committed_exhibit_passages():
+    wfc = " ".join(p["text"] for p in FIXTURE["WFC-EX-13"]["passages"])
+    assert "$47,787 | 2.64% | $48,016 | 2.73% | $52,795 | 3.06%" in wfc
+    assert "taxable-equivalent adjustments of $303 million, $340 million, and $420 million" in wfc
+    bny = " ".join(p["text"] for p in FIXTURE["BNY-EX-13"]["passages"])
+    assert "Net interest margin – GAAP | 1.33% | 1.22%" in bny
+    assert "Net interest income – GAAP | $4,944 | $4,312" in bny
+
+
+# ------------------------------------------------------------ loans from Exhibit 13
+PRINTED_LOANS = {"WFC": {2025: 986_167, 2024: 912_745}, "BNY": {2025: 80_615, 2024: 71_570}}
+
+
+@pytest.mark.parametrize("ticker", PRINTED_LOANS)
+def test_loans_are_read_from_the_exhibit_balance_sheet(ticker):
+    fx = FIXTURE[EXHIBIT[ticker]]
+    got = ab.read_balance_sheet_loans(fx["document"], fx["passages"])
+    assert {f.fiscal_year: f.value for f in got} == {y: v * M for y, v in PRINTED_LOANS[ticker].items()}
+    assert {f.layout for f in got} == {"balance sheet"} and [f.column for f in got] == [0, 1]
+    assert all(f.exhibit == "EX-13" and f.header.startswith("Consolidated Balance Sheet") for f in got)
+
+
+def test_contents_page_and_other_lines_are_not_the_loans_line():
+    doc = FIXTURE["WFC-EX-13"]["document"]
+    # The contents page names the balance sheet, but no "Assets" line follows.
+    toc = [{"seq": 0, "passage_id": "x:0", "section": "EX-13", "section_label": "Exhibit 13",
+            "text": "Consolidated Balance Sheet\n24 | Other Comprehensive Income\nLoans | 1 | 2"}]
+    assert ab.read_balance_sheet_loans(doc, toc) == []
+    # "Net loans" and "Loans held for sale" are not the loans line.
+    sheet = [{"seq": 0, "passage_id": "x:0", "section": "EX-13", "section_label": "Exhibit 13",
+              "text": "Consolidated Balance Sheet\n(in millions) | 2025 | 2024\nAssets\n"
+                      "Loans held for sale | 5 | 6\nNet loans | 7 | 8\nTotal assets | 9 | 10\n"
+                      "Loans | 1 | 2"}]
+    assert ab.read_balance_sheet_loans(doc, sheet) == []
+
+
+def test_bny_printed_loans_equal_its_tagged_loans(wh):
+    # BNY tags its loans total, so the tagged figure is used; the printed one
+    # is the same number, a check that the rule reads the right line.
+    tagged = dict(wh.execute("SELECT fiscal_year, value FROM staging.fundamentals WHERE "
+                             "ticker='BNY' AND concept='loans' AND fiscal_year >= 2024").fetchall())
+    assert tagged == {y: v * M for y, v in PRINTED_LOANS["BNY"].items()}
+
+
+def test_wells_fargo_provision_to_average_loans_uses_the_printed_loans(wh):
+    # Wells Fargo has tagged no loans total since fiscal 2022 (NotesReceivableGross
+    # up to 2021), so its 2025 provision to average loans divides by the two
+    # balance sheet figures of its Exhibit 13:
+    # 3,658 / ((986,167 + 912,745) / 2) = 3,658 / 949,456 = 0.385%.
+    # 2024 needs the 2023 balance, which this 10-K does not print: not available.
+    assert wh.execute("SELECT max(fiscal_year) FROM staging.fundamentals WHERE ticker='WFC' "
+                      "AND concept='loans'").fetchone()[0] == 2021
+    got = dict(wh.execute("SELECT fiscal_year, value FROM mart.ratios WHERE ticker='WFC' AND "
+                          "ratio='provision_to_average_loans' AND fiscal_year >= 2024").fetchall())
+    assert got[2025] == pytest.approx(3_658 / 949_456, abs=1e-12)
+    assert round(got[2025] * 100, 3) == 0.385 and got[2024] is None
+    rows = {r.concept: r for r in queries.statement(wh, "WFC", "balance", [2024, 2025])}
+    assert rows["loans"].values == {2024: "$912,745m", 2025: "$986,167m"}
+    assert rows["loans"].sources[2025] == ("printed in the EX-13 balance sheet ('Loans' line), "
+                                           "0000072971-26-000133")
 
 
 def test_cells_labels_and_headers():
@@ -187,10 +297,18 @@ def test_margins_match_the_printed_figures_by_hand():
       AXP 2025  17,364 /   206,348 = 8.415% -> 8.4                                (8.4)
       AXP 2024  15,543 /   186,461 = 8.336% -> 8.3                                (8.3)
       AXP 2023  13,134 /   161,933 = 8.111% -> 8.1                                (8.1)
+      WFC 2025  47,484 / 1,812,031 = 2.620%; + 303: 47,787 / 1,812,031 = 2.637%  (2.64)
+      WFC 2024  47,676 / 1,756,195 = 2.715%; + 340: 48,016 / 1,756,195 = 2.734%  (2.73)
+      WFC 2023  52,375 / 1,727,287 = 3.032%; + 420: 52,795 / 1,727,287 = 3.057%  (3.06)
+      BNY 2025   4,944 /   373,096 = 1.325%                                       (1.33)
+      BNY 2024   4,312 /   353,744 = 1.219%                                       (1.22)
 
     On reported net interest income, as the app shows it, Bank of America's
-    2025 margin is 0.023 points under the printed 2.01%, all of it the
-    taxable-equivalent adjustment; the others are within 0.02 as shown.
+    2025 margin is 0.023 points under the printed 2.01% and Wells Fargo's
+    2023 margin 0.028 under the printed 3.06%, almost all of each the stated
+    taxable-equivalent adjustment (609 / 3,024,272 = 0.020 points; 420 /
+    1,727,287 = 0.024 points); the others are within 0.02 as shown. BNY
+    prints its margin on GAAP net interest income, so no adjustment is added.
     Citigroup prints no margin for 2023 in this 10-K, so that year is not
     compared."""
     for (t, y), (printed, fte, decimals) in PRINTED_MARGIN.items():
@@ -198,9 +316,10 @@ def test_margins_match_the_printed_figures_by_hand():
         on_printed_basis = round((NII[t][y] + fte) / PRINTED_ASSETS[t][y] * 100, 2 if decimals == 2 else 1)
         assert abs(on_printed_basis - printed) <= 0.02 + 1e-9, (t, y, on_printed_basis, printed)
         gap = abs(ours - printed)
-        if (t, y) == ("BAC", 2025):
-            assert gap == pytest.approx(0.023, abs=0.001)
-            assert fte / PRINTED_ASSETS[t][y] * 100 == pytest.approx(0.020, abs=0.001)
+        if (t, y) in TE_GAPS:
+            want_gap, want_te = TE_GAPS[(t, y)]
+            assert gap == pytest.approx(want_gap, abs=0.001)
+            assert fte / PRINTED_ASSETS[t][y] * 100 == pytest.approx(want_te, abs=0.001)
         elif decimals == 2:
             assert gap <= 0.02, (t, y, ours, printed)
         else:
@@ -236,15 +355,22 @@ def test_warehouse_margin_is_nii_over_the_table_figure(wh):
 
 
 def test_not_available_where_no_table_was_read(wh):
-    # Wells Fargo prints its MD&A in an exhibit; Goldman Sachs labels its row
-    # "Interest-earning assets"; an industrial company is not a lender.
-    for t in ("WFC", "GS", "AAPL"):
+    # Goldman Sachs labels its row "Interest-earning assets", Morgan Stanley
+    # prints no such total; an industrial company is not a lender.
+    for t in ("GS", "MS", "AAPL"):
         v = wh.execute("SELECT value FROM mart.ratios WHERE ticker=? AND fiscal_year=2025 AND "
                        "ratio='net_interest_margin'", [t]).fetchone()[0]
         assert v is None
-    rows = {r["ratio"]: r for r in queries.ratios(wh, "WFC", [2023, 2024, 2025])}
+    rows = {r["ratio"]: r for r in queries.ratios(wh, "GS", [2023, 2024, 2025])}
     assert rows["net_interest_margin"]["values"][2025] == queries.NOT_AVAILABLE
     assert rows["nii_to_average_assets"]["values"][2025] != queries.NOT_AVAILABLE
+    # BNY's 2023 sits in a table of its own: that year alone is not available.
+    rows = {r["ratio"]: r for r in queries.ratios(wh, "BNY", [2023, 2024, 2025])}
+    assert rows["net_interest_margin"]["values"][2023] == queries.NOT_AVAILABLE
+    assert rows["net_interest_margin"]["values"][2025] == "1.3%"
+    rows = {r["ratio"]: r for r in queries.ratios(wh, "WFC", [2023, 2024, 2025])}
+    assert [rows["net_interest_margin"]["values"][y] for y in (2023, 2024, 2025)] == [
+        "3.0%", "2.7%", "2.6%"]
 
 
 def test_stored_figure_keeps_its_source(wh):
@@ -258,14 +384,35 @@ def test_stored_figure_keeps_its_source(wh):
 
 # ------------------------------------------------------------ the evaluation
 def test_evaluation_traces_every_figure_to_its_passage(wh):
-    fam, traced = E.table_checks(wh)
+    fam, traced, loans = E.table_checks(wh)
     stored = json.loads((config.EXTRACT_DIR / ab.OUT_FILE).read_text())
     assert fam.failures == []
-    # 16 figures of six filers, and 18 finance filers' 10-Ks with none
-    assert len(stored["figures"]) == 16 and sum(not d["found"] for d in stored["documents"]) == 18
-    assert fam.checked == 16 + 18
+    # 21 figures of eight filers (Wells Fargo's and BNY's from Exhibit 13),
+    # 4 loans figures from the two exhibits' balance sheets, and 16 finance
+    # filers' 10-Ks with none (Progressive's read in its 10-K and its exhibit)
+    assert len(stored["figures"]) == 21 and sum(not d["found"] for d in stored["documents"]) == 16
+    assert len(stored["loans"]) == 4
+    assert fam.checked == 21 + 4 + 16
     assert {t: sorted(v) for t, v in traced.items()} == {
         t: sorted(PRINTED_ASSETS[t]) for t in PRINTED_ASSETS}
+    assert loans == {t: {y: v * M for y, v in by.items()} for t, by in PRINTED_LOANS.items()}
+    assert {f["exhibit"] for f in stored["figures"] if f["ticker"] in EXHIBIT} == {"EX-13"}
+    # per company [checked, passed]: three margins' and two loans' figures for
+    # Wells Fargo, two of each for BNY, all traced to an Exhibit 13 passage
+    assert fam.groups["WFC"] == [5, 5] and fam.groups["BNY"] == [4, 4]
+
+
+def test_evaluation_catches_an_exhibit_figure_pointed_at_the_10k(wh, tmp_path):
+    import shutil
+    extract = tmp_path / "extract"
+    shutil.copytree(config.EXTRACT_DIR, extract)
+    path = extract / ab.OUT_FILE
+    data = json.loads(path.read_text())
+    i = next(k for k, f in enumerate(data["figures"]) if f["ticker"] == "WFC")
+    data["figures"][i]["exhibit"] = ""         # claim the row is in the 10-K's own document
+    path.write_text(json.dumps(data))
+    fam, traced, _ = E.table_checks(wh, extract)
+    assert [f["problem"] for f in fam.failures] == ["passage not found in the committed library"]
 
 
 def test_evaluation_catches_a_changed_figure(wh, tmp_path):
@@ -276,7 +423,7 @@ def test_evaluation_catches_a_changed_figure(wh, tmp_path):
     data = json.loads(path.read_text())
     data["figures"][0]["column"] = 1           # point at the interest column
     path.write_text(json.dumps(data))
-    fam, traced = E.table_checks(wh, extract)
+    fam, traced, _ = E.table_checks(wh, extract)
     assert [f["problem"] for f in fam.failures] == ["the cell read again does not give the value"]
     t, y = data["figures"][0]["ticker"], data["figures"][0]["fiscal_year"]
     assert y not in traced.get(t, {})
@@ -284,5 +431,5 @@ def test_evaluation_catches_a_changed_figure(wh, tmp_path):
 
 def test_committed_file_is_what_the_parser_writes(tmp_path):
     figures, outcomes = ab.read_library()
-    out = ab.write(figures, outcomes, tmp_path / ab.OUT_FILE)
+    out = ab.write(figures, outcomes, tmp_path / ab.OUT_FILE, ab.read_exhibit_loans())
     assert out == json.loads((config.EXTRACT_DIR / ab.OUT_FILE).read_text())

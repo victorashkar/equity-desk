@@ -47,7 +47,7 @@ def test_build_order_puts_dependencies_first_and_finds_cycles():
     order = build_order(models)
     assert set(order) == {"stg_companies", "stg_fundamentals", "stg_prices",
                           "stg_shares_outstanding", "stg_quarterly_fundamentals",
-                          "stg_average_balances", *MARTS}
+                          "stg_average_balances", "stg_printed_loans", *MARTS}
     for name in order:
         for dep in models[name].refs:
             assert order.index(dep) < order.index(name), (dep, name)

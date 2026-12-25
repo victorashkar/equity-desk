@@ -37,6 +37,30 @@ models:
       - name: line
         data_tests: [not_null]
 
+  - name: stg_printed_loans
+    description: >
+      Loans read from the consolidated balance sheet of a bank's Exhibit 13,
+      with the passage and line it came from.
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [ticker, fiscal_year]
+    columns:
+      - name: ticker
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_companies')
+                field: ticker
+      - name: loans
+        data_tests:
+          - not_null
+          - accepted_range:
+              arguments: {min_value: 1}
+      - name: passage_id
+        data_tests: [not_null]
+
   - name: stg_fundamentals
     description: >
       The chosen value per company, concept and fiscal year. The normalisation

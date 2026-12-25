@@ -24,8 +24,13 @@ sources:
       - name: average_balances
         description: >
           Average interest-earning assets read from the average balance table
-          of a bank's latest 10-K (average_balances.py), with the accession,
-          passage id and line as printed.
+          of a bank's latest 10-K or its Exhibit 13 (average_balances.py), with
+          the accession, passage id and line as printed.
+      - name: printed_loans
+        description: >
+          Loans read from the consolidated balance sheet of a bank's Exhibit 13
+          (average_balances.py), with the accession, passage id and line as
+          printed; used only where the company facts hold no loans value.
   - name: normalised
     schema: staging
     tables:

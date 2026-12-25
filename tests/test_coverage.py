@@ -37,9 +37,12 @@ def test_coverage_of_the_committed_extract(wh):
 def test_coverage_matches_the_files():
     prices = sorted(p.stem for p in (config.EXTRACT_DIR / "prices").glob("*.csv"))
     assert prices == sorted(PRICED + ("QQQ", "SPY", "BTCUSDT", "ETHUSDT"))
-    # The committed library of all 100 companies: two filings each.
+    # The committed library of all 100 companies: two filings each, and the
+    # Exhibit 13 of four of the 10-Ks (Wells Fargo, BNY, Progressive, IBM).
     lib = sorted(config.LIBRARY_DIR.glob("*.jsonl.gz"))
-    assert len(lib) == 200 and len({p.name.split("_")[0] for p in lib}) == 100
+    assert len(lib) == 204 and len({p.name.split("_")[0] for p in lib}) == 100
+    assert sorted(p.name.split("_")[0] for p in lib if p.name.endswith("_EX-13.jsonl.gz")) == [
+        "BNY", "IBM", "PGR", "WFC"]
 
 
 def test_company_data_line_says_what_is_missing(wh, wh_unpriced):
@@ -121,10 +124,13 @@ def test_readme_coverage_table_matches_the_data(wh):
     bench = json.loads((config.ROOT / "results" / "benchmark.json").read_text())
     lib = passage_files([config.LIBRARY_DIR])
     passages = sum(len(read_passage_file(p)[1]) for p in lib)
+    filings = len({p.name.split("_")[2].removesuffix(".jsonl.gz") for p in lib})
+    exhibits = sum(p.name.endswith("_EX-13.jsonl.gz") for p in lib)
     fund = next(v for k, v in rows.items() if k.startswith("XBRL fundamentals"))
     assert fund == f"{cov.companies} of {cov.companies} companies"
     text = next(v for k, v in rows.items() if k.startswith("Filing text"))
-    assert f"100 of 100 companies in `data/library` ({len(lib)} filings, {passages:,} passages)" in text
+    assert (f"100 of 100 companies in `data/library` ({filings} filings, {passages:,} passages; "
+            f"for {exhibits} of the 10-Ks also the Exhibit 13 annual report)") in text
     assert f"5 hand-checked ones ({cov.text_filings} filings, {cov.passages:,} passages)" in text
     prices = rows["Daily prices"]
     assert prices.startswith(f"{cov.symbols} symbols: all {len(cov.priced)} companies")

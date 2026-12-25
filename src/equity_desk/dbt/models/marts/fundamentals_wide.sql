@@ -1,5 +1,8 @@
 -- One row per company and fiscal year, one column per concept.
 -- A concept the filings do not report stays NULL (shown as "not available").
+-- One exception: loans the company facts lack are taken from the loans line
+-- of the Exhibit 13 balance sheet (stg_printed_loans) when one was read
+-- (Wells Fargo, which tags its loans only by portfolio).
 SELECT
     ticker,
     fiscal_year,
@@ -26,7 +29,8 @@ SELECT
     max(value) FILTER (WHERE concept = 'cash')                         AS cash,
     max(value) FILTER (WHERE concept = 'current_assets')               AS current_assets,
     max(value) FILTER (WHERE concept = 'total_assets')                 AS total_assets,
-    max(value) FILTER (WHERE concept = 'loans')                        AS loans,
+    coalesce(max(value) FILTER (WHERE concept = 'loans'),
+             max(pl.loans))                                            AS loans,
     max(value) FILTER (WHERE concept = 'current_liabilities')          AS current_liabilities,
     max(value) FILTER (WHERE concept = 'total_liabilities')            AS total_liabilities,
     max(value) FILTER (WHERE concept = 'long_term_debt')               AS long_term_debt,
@@ -39,5 +43,8 @@ SELECT
     max(value) FILTER (WHERE concept = 'preferred_stock')              AS preferred_stock,
     max(value) FILTER (WHERE concept = 'noncontrolling_interests')     AS noncontrolling_interests,
     max(value) FILTER (WHERE concept = 'redeemable_noncontrolling_interests') AS redeemable_noncontrolling_interests
-FROM {{ ref('stg_fundamentals') }}
+FROM {{ ref('stg_fundamentals') }} f
+LEFT JOIN (SELECT ticker AS pl_ticker, fiscal_year AS pl_year, loans
+           FROM {{ ref('stg_printed_loans') }}) pl
+       ON pl.pl_ticker = f.ticker AND pl.pl_year = f.fiscal_year
 GROUP BY ticker, fiscal_year
