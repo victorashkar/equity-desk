@@ -444,6 +444,21 @@ step adds trading, broker connections or investment advice.
   one input cell (Coca-Cola's growth at 6%: $63.33; JPMorgan's ROE at 15%:
   $191.43) against the card at that slider, and checks that only the
   Inputs sheet holds typed numbers.
+- After 1.0.0 (issue 106): a printable one-page summary per company at
+  `/summary/<TICKER>`, linked from the Company view. `summary.py` gathers
+  the SEC business line (SIC code and division), five fiscal years of
+  revenue, margins and free cash flow, the key ratios with their division
+  percentile and median, the DCF at its defaults with the bear, base and
+  bull values (residual income for a finance filer), the football field
+  and the filings and table ages behind them; `views/summary.py` lays them
+  out as one HTML page on the design tokens, its two charts inline SVG. A
+  print block gives every theme the light tokens on paper, hides the
+  controls and keeps each card whole. tests/test_summary.py reads every
+  number printed for Coca-Cola and JPMorgan back from the HTML and checks it
+  against the marts and the valuation module (and that no other digit is
+  printed); `scripts/print_summaries.py`, in the CI accessibility job, prints
+  all 100 to PDF in headless Chrome and finds one page each on A4 and on
+  Letter.
 - Open (found by issue 104): the DCF counts stock pay twice for the 37 of
   48 companies whose reinvestment rate comes from capex and depreciation.
   Its operating margin is GAAP operating income / revenue, already after the

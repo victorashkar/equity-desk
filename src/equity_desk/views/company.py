@@ -330,7 +330,11 @@ def company_view(companies: list[dict], symbol_options: list[dict]) -> html.Div:
                      dcc.Dropdown(id="ticker", clearable=False, value=companies[0]["ticker"],
                                   options=company_options(companies))], md=4),
             dbc.Col([html.Div(id="company-meta", className="small text-muted pt-2"),
-                     html.Div(id="company-data", className="small text-muted")], md=8),
+                     html.Div(id="company-data", className="small text-muted"),
+                     # The printable one-page summary; its href follows the
+                     # ticker and the theme (app._summary_link).
+                     html.A("Printable one-page summary", id="summary-link", href="/summary/",
+                            target="_blank", className="small")], md=8),
         ], className="mb-3"),
         dbc.Row([
             dbc.Col([

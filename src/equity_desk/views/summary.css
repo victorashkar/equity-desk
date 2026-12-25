@@ -1,0 +1,101 @@
+/* The printable Summary view (views/summary.py), built only from the design
+   tokens in tokens.css (no colour is written here). The page is inlined with
+   tokens.css before it and, after it, a print block that gives every theme
+   the light theme's colours on paper.
+
+   Screen: one column below 768 px, then the five-year card across the top
+   and two columns under it; tables scroll sideways inside their card rather
+   than widen the page.
+   Print: the same two columns sized to fit one page of A4 or Letter
+   (the area both share, 190 x 259 mm inside 10 mm margins), no controls,
+   no card split across a page break. */
+
+.summary-page { margin: 0; background: var(--ed-surface); color: var(--ed-text);
+  font-family: var(--ed-font-sans); font-size: var(--ed-text-md); line-height: 1.35;
+  -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.summary-page a { color: var(--ed-accent); }
+.sum-wrap { max-width: 80rem; margin: 0 auto; padding: var(--ed-space-4); }
+
+/* ------------------------------------------------ header and controls */
+.sum-head h1 { font-size: var(--ed-text-xl); margin: var(--ed-space-2) 0 var(--ed-space-1); }
+.sum-ticker { color: var(--ed-muted); font-weight: 500; }
+.sum-line { margin: 0 0 var(--ed-space-3); color: var(--ed-muted); }
+.sum-strong { color: var(--ed-text); font-weight: 600; }
+.sum-controls { display: flex; flex-wrap: wrap; gap: var(--ed-space-3); align-items: center; }
+.sum-controls button { font: inherit; color: var(--ed-on-accent); background: var(--ed-accent);
+  border: 1px solid var(--ed-accent); border-radius: var(--ed-radius-md);
+  padding: var(--ed-space-1) var(--ed-space-3); cursor: pointer; }
+.summary-page :focus-visible { outline: 2px solid var(--ed-focus); outline-offset: 2px; }
+
+/* ------------------------------------------------ cards */
+.sum-grid { display: grid; gap: var(--ed-space-3); grid-template-columns: minmax(0, 1fr); }
+.sum-col { display: grid; gap: var(--ed-space-3); align-content: start; min-width: 0; }
+.sum-card { background: var(--ed-raised); border: 1px solid var(--ed-border);
+  border-radius: var(--ed-radius-lg); padding: var(--ed-space-3); min-width: 0;
+  break-inside: avoid; page-break-inside: avoid; }
+.sum-card h2 { font-size: var(--ed-text-base); margin: 0 0 var(--ed-space-2); }
+.sum-note { font-size: var(--ed-text-xs); color: var(--ed-muted); margin: var(--ed-space-1) 0; }
+.na { color: var(--ed-na); font-style: italic; }
+.sum-foot { font-size: var(--ed-text-xs); color: var(--ed-muted); margin-top: var(--ed-space-3); }
+
+/* ------------------------------------------------ tables and lists */
+.sum-scroll { overflow-x: auto; }
+.sum-table { width: 100%; border-collapse: collapse; font-size: var(--ed-text-sm);
+  font-variant-numeric: tabular-nums; }
+.sum-table th, .sum-table td { padding: 0.125rem var(--ed-space-2); text-align: left;
+  border-bottom: 1px solid var(--ed-border); white-space: nowrap; }
+.sum-table thead th { color: var(--ed-muted); font-weight: 600; }
+.sum-table tbody th { font-weight: 500; }
+.sum-table .num { text-align: right; }
+.sum-dl { display: grid; grid-template-columns: auto 1fr; gap: 0 var(--ed-space-3);
+  margin: 0 0 var(--ed-space-2); font-size: var(--ed-text-sm); }
+.sum-dl dt { color: var(--ed-muted); }
+.sum-dl dd { margin: 0; font-variant-numeric: tabular-nums; }
+.sum-list { margin: 0 0 var(--ed-space-1); padding-left: var(--ed-space-4);
+  font-size: var(--ed-text-xs); overflow-wrap: anywhere; }
+
+/* ------------------------------------------------ charts */
+.sum-chart { display: block; margin-top: var(--ed-space-1); }
+.sum-chart .bar-revenue { fill: var(--ed-accent); }
+.sum-chart .bar-fcf { fill: var(--ed-chart-operating); }
+.sum-chart .zero { stroke: var(--ed-border-strong); stroke-width: 1; }
+.sum-chart .axis { fill: var(--ed-muted); font-size: 11px; }
+.key { display: inline-block; width: 0.7em; height: 0.7em; margin: 0 var(--ed-space-1) 0 var(--ed-space-2);
+  border-radius: var(--ed-radius-sm); vertical-align: baseline; }
+.key:first-child { margin-left: 0; }
+.key-revenue { background: var(--ed-accent); }
+.key-fcf { background: var(--ed-chart-operating); }
+.key-dcf { border-top: 2px dashed var(--ed-accent); height: 0; border-radius: 0; }
+.key-close { border-top: 2px solid var(--ed-chart-2); height: 0; border-radius: 0; }
+.ff-row { margin-bottom: var(--ed-space-1); }
+.ff-text { font-size: var(--ed-text-sm); font-variant-numeric: tabular-nums; }
+.ff-name { font-weight: 600; }
+.ff-bar { display: block; }
+.ff-bar .ff-dcf, .sum-ff rect.ff-dcf { fill: var(--ed-accent); }
+.ff-bar .ff-multiple { fill: var(--ed-chart-1); }
+.ff-bar .ff-traded { fill: var(--ed-chart-band); }
+.ff-bar .ff-mid { stroke: var(--ed-text); stroke-width: 2; }
+.ff-bar line.ff-dcf { stroke: var(--ed-accent); stroke-width: 1.5; stroke-dasharray: 4 3; }
+.ff-bar line.ff-close { stroke: var(--ed-chart-2); stroke-width: 2; }
+
+/* ------------------------------------------------ tablet and desktop */
+@media (min-width: 768px) {
+  .sum-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #sum-history { grid-column: 1 / -1; }
+}
+
+/* ------------------------------------------------ print */
+@page { margin: 10mm; }
+@media print {
+  html { font-size: 11px; }
+  .sum-wrap { max-width: none; padding: 0; width: 190mm; }
+  .sum-controls { display: none; }
+  .sum-head h1 { margin-top: 0; }
+  .sum-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--ed-space-2); }
+  .sum-col { gap: var(--ed-space-2); }
+  #sum-history { grid-column: 1 / -1; }
+  .sum-card { padding: var(--ed-space-2); border-radius: var(--ed-radius-md); }
+  .sum-scroll { overflow: visible; }
+  .sum-table tbody th { white-space: normal; }
+  a { text-decoration: none; }
+}

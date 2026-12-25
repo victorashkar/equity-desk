@@ -20,6 +20,7 @@ What it does:
   chosen slider positions to an Excel workbook: an Inputs sheet with every assumption and filed starting figure,
   its tag, accession and explanation, and Projection, DCF, Sensitivity and Sources sheets in which every other
   number is a formula, so a reader can change an input and follow the calculation.
+- **Printable summary**: a link in the Company view opens `/summary/<TICKER>`, one page that prints on a single A4 or Letter sheet: the SEC business line (SIC code and division), five fiscal years of revenue, margins and free cash flow, the key ratios with their percentile and median in the SIC division, the DCF at its default assumptions with the bear, base and bull values (residual income for a finance filer), the football field, and the filings, retrieval dates and data age behind it. On paper it takes the light theme's colours, hides its controls and never splits a card; its two charts are inline SVG, so they print as vectors. A missing figure prints "not available". `python scripts/print_summaries.py` prints all 100 to PDF in headless Chrome: one page each on A4 and on Letter ([results/summary_print.json](results/summary_print.json)).
 - **Compare**: two to four companies side by side: latest fiscal-year and TTM ratios with formulas, best and worst marked
   (a missing figure is "not available" and never ranked), revenue indexed to the first common year, margin and return
   small multiples on shared axes and each default DCF against its close; the selection is in the address (`/?compare=KO,PM`).
@@ -28,12 +29,10 @@ What it does:
   its source, an answer whose numbers are not in the cited sources is rejected, and questions about
   guidance, forecasts or advice get a fixed refusal. It works without any AI model and can use a
   local Ollama model if one is installed.
-- **Watchlists, a Learn tab** with six short lessons worked on stored
-  figures, and a dark/light theme.
+- **Watchlists, a Learn tab** with six short lessons worked on stored figures, and a dark/light theme.
 - **Keyboard and screen reader**: a "Show data" toggle under every chart (price, indicators, trends, waterfall, football field, tornado, 3D surface, projection, Compare) opens the plotted numbers as a table with units and sources, checked by a test against the chart's traces value for value; a skip link, a focus ring in its own colour, a label on every slider, filter and dropdown, and a spoken line when a slider move changes the DCF. Vendored axe-core checks every tab in both themes in CI.
 
-The ratios, multiples, trailing twelve-month (TTM) figures, table ages
-revision history and each ratio's percentile within its industry are dbt-duckdb models in [src/equity_desk/dbt](src/equity_desk/dbt) (seven staging views and ten
+The ratios, multiples, trailing twelve-month (TTM) figures, table ages, revision history and each ratio's percentile within its industry are dbt-duckdb models in [src/equity_desk/dbt](src/equity_desk/dbt) (seven staging views and ten
 marts: `fundamentals_wide`, `ratios`, `valuation_snapshot`, `freshness`, `revisions`, `fundamentals_quarterly`, `ttm`, `ratios_ttm`, `ttm_growth`, `ratio_percentiles`), formulas stored as text, checked by 175 dbt schema tests (unique keys, not null, relationships, margin and bank ratio ranges, stock-based compensation never negative, one figure per bank and year read from the average balance tables or an Exhibit 13 balance sheet, change = latest - first on revisions, one row per fiscal quarter, TTM
 only over four contiguous quarters and TTM growth over eight, percentiles from 0 to 1 and the count of companies ranked). Each refresh and
 Airflow run runs them after building the marts (the `schema_tests` step) and stops on a failed test. Two Apache Airflow DAGs keep the data current: weekly for SEC
@@ -46,8 +45,7 @@ original SEC and Yahoo files (413,465 checks) and scores the assistant on 540 qu
 --check` exits 1 if any score or count is below that file, and the "Evaluation suite" step
 of [.github/workflows/ci.yml](.github/workflows/ci.yml) runs it on every push and pull request.
 
-Research and education only. Not investment advice. The app does not forecast prices,
-does not say what happened after "similar" past moments, and does not trade.
+Research and education only. Not investment advice. The app does not forecast prices, does not say what happened after "similar" past moments, and does not trade.
 
 How each number is built, without code, is in [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md).
 [docs/WORKED_EXAMPLE.md](docs/WORKED_EXAMPLE.md) works Coca-Cola's FY2025 10-K by hand, from the filed figures to the
@@ -148,6 +146,7 @@ The DCF, compare, football field and tornado captures were taken before stock-ba
 | Revision history | Microsoft's last 10 fiscal years with a "rev" marker on each figure a later 10-K changed; FY2017 net income opened: first filed as $21,204m (2017-08-02), $25,489m since the FY2018 10-K restated it for the revenue standard (+20.2%), the step chart and the three 10-Ks with EDGAR links | [revision-history-dark.png](docs/revision-history-dark.png) | [revision-history-light.png](docs/revision-history-light.png) |
 | Trends and bridge | Coca-Cola's revenue, operating income and free cash flow for FY2016 to FY2025 with the TTM to 2 Oct 2026 hatched last ($51,054m revenue), gross, operating and net margin on one axis, and the FY2025 bridge from revenue $47,941m to free cash flow $5,296m (R&D a gap marked "not available"; the dark capture shows the hover of the derived $1,261m step with its tags and accession); the same card on a 375 px phone (docs/HOW_IT_WORKS.md, sec. 3) | [trends-dark.png](docs/trends-dark.png), [trends-phone-dark.png](docs/trends-phone-dark.png) | [trends-light.png](docs/trends-light.png), [trends-phone-light.png](docs/trends-phone-light.png) |
 | Projection (three statements) | Coca-Cola's FY2025 10-K beside five projected years on the DCF's defaults: income statement, cash flow statement and net balance sheet, the balance gap ($0.00 every year), unlevered free cash flow equal to the DCF's ($8,959m in FY2026), cash rising from 21.4% to 44.6% of revenue (44.7% at full precision; the sliders hold each default to two decimals), each assumption with its source, and the chart of cash, debt and equity; on a 375 px phone the table scrolls sideways with the line names held (docs/WORKED_EXAMPLE.md, step 13) | [projection-dark.png](docs/projection-dark.png), [projection-phone-dark.png](docs/projection-phone-dark.png) | [projection-light.png](docs/projection-light.png), [projection-phone-light.png](docs/projection-phone-light.png) |
+| Printable summary | Coca-Cola under print media at A4 width, from a dark-theme page (light colours, no controls): FY2021 to FY2025 revenue $38,655m to $47,941m, free cash flow $5,296m in FY2025, operating margin 28.7% at the 61st percentile of 19, the DCF $56.28 (grid $33.75 to $143.71; bear $29.47, base $56.69, bull $78.95), the football field against the $92.78 close; JPMorgan on paper, a bank whose margins, free cash flow and DCF read "not available" (no long-term debt line in its FY2025 10-K) beside residual income $179.34 and a P/E range of $246.39 to $382.22; Coca-Cola at 1280 px (light) and 768 px (dark), JPMorgan at 375 px and 1280 px (dark), the tables scrolling inside their cards on the phone (docs/HOW_IT_WORKS.md, sec. 8) | [summary-ko-768-dark.png](docs/summary-ko-768-dark.png), [summary-jpm-375-dark.png](docs/summary-jpm-375-dark.png), [summary-jpm-1280-dark.png](docs/summary-jpm-1280-dark.png) | [summary-ko-print.png](docs/summary-ko-print.png), [summary-jpm-print.png](docs/summary-jpm-print.png), [summary-ko-1280-light.png](docs/summary-ko-1280-light.png) |
 | Percentile in industry | Coca-Cola's ratio table with a strip per ratio: the Manufacturing division's companies as dots on FY2025 (lowest left, highest right, a ring at an end for a value beyond 1.5 interquartile ranges), the median tick and Coca-Cola as the larger accent dot, with its percentile and the count ranked (operating margin 28.7%, 61st percentile of 19; debt to equity 80th of 21); free cash flow, a dollar amount, has no strip; the same table on a 375 px phone (docs/HOW_IT_WORKS.md, sec. 3) | [percentiles-dark.png](docs/percentiles-dark.png), [percentiles-phone-dark.png](docs/percentiles-phone-dark.png) | [percentiles-light.png](docs/percentiles-light.png), [percentiles-phone-light.png](docs/percentiles-phone-light.png) |
 
 ![DCF football field, light theme: Coca-Cola's DCF range, the four peer-multiple ranges (EV/EBITDA a single point on Verizon) and the 52-week range against the $58.35 base DCF and the $92.78 close, with the EV/EBIT hover listing Union Pacific 20.2x, Verizon 11.9x and the three peers without tagged operating income](docs/dcf-football-light.png)
@@ -176,7 +175,7 @@ The DCF, compare, football field and tornado captures were taken before stock-ba
    (sorted last, dropped only on request); the DCF discounts five years of
    free cash flow at a WACC (end- or mid-year), bridges enterprise value to equity value
    (`bridge.py`), with defaults from the filings and prices, a 3D view against the
-   close (`surface.py`), a football field beside peer multiples (`multiples.py`), scenarios and a tornado.
+   close (`surface.py`), a football field beside peer multiples (`multiples.py`), scenarios and a tornado; `summary.py` gathers the printable one-page summary.
 6. **Backtest** (`backtest.py`): the default DCF on each past 10-K, with
    only what was public on the filing date, against the close 2 years later.
 7. **Search and answer** (`search.py`, `assistant.py`): TF-IDF over the
@@ -252,6 +251,7 @@ flowchart LR
         TRD[trends<br/>fiscal-year and TTM series,<br/>revenue to FCF bridge]
         CMP[compare<br/>two to four companies: ratios,<br/>best and worst, indexed revenue]
         PCT[percentiles<br/>rank in SIC division,<br/>strips, screener filter]
+        SUMM[summary<br/>one-page company summary:<br/>stored figures only]
     end
 
     subgraph UI[Dash app]
@@ -282,7 +282,7 @@ flowchart LR
     PAS --> AB --> WH
     WH --> TR --> DBT --> DB
     WH --> DB
-    DB --> Q & VAL & MULT & PEER & LEARN & SRCH & ASK
+    DB --> Q & VAL & MULT & PEER & LEARN & SRCH & ASK & SUMM
     Q --> SCR & APP & TRD
     TRD --> APP
     DB & VAL --> CMP --> APP
@@ -292,7 +292,8 @@ flowchart LR
     DB & VAL --> PROJ --> APP
     VAL & PROJ --> XLS --> APP
     BRG --> VAL & MULT
-    VAL & SURF & MULT --> APP
+    VAL & SURF & MULT & SUMM --> APP
+    VAL & MULT & PCT --> SUMM
     SRCH --> ASK
     OLL -.-> ASK
     ASK --> LEARN & APP
@@ -318,6 +319,7 @@ timings are from this machine only.
 | `python -m equity_desk.bench --local` (full filing library of 100 companies) | [results/benchmark_local.json](results/benchmark_local.json) |
 | `python -m equity_desk.evaluation --freeze` | [results/eval_scores.json](results/eval_scores.json) |
 | `python scripts/a11y_check.py` (headless Chrome, its own commit below) | [results/a11y.json](results/a11y.json) |
+| `python scripts/print_summaries.py` (headless Chrome; every summary to PDF on A4 and Letter, its own commit in the file) | [results/summary_print.json](results/summary_print.json) |
 
 ### Data and pipeline
 
@@ -413,7 +415,7 @@ today's price?") match no refusal pattern and get "Not in the stored data." inst
 
 ### Accessibility
 
-`python scripts/a11y_check.py` starts the app on the committed extract, opens it in headless Chrome and fails on any fault; the "accessibility" job of the CI workflow runs it on every push and pull request. The committed run was made on commit `c8d729a` with no uncommitted changes, in Chrome 159.0.8154.113 with axe-core 4.14.1, on Coca-Cola.
+`python scripts/a11y_check.py` starts the app on the committed extract, opens it in headless Chrome and fails on any fault; the "accessibility" job of the CI workflow runs it on every push and pull request. The committed run was made on commit `c8d729a` with no uncommitted changes, in Chrome 159.0.8154.113 with axe-core 4.14.1, on Coca-Cola. The same job runs `python scripts/print_summaries.py`: all 100 printable summaries print to one page on A4 and on Letter, a page opened in the dark theme prints with the light theme's page and card colours, Coca-Cola's and JPMorgan's pages are no wider than a 375, 768 or 1280 px screen, and axe-core finds no serious or critical violation on them in either theme. `tests/test_design_tokens.py` computes the contrast of every text colour and chart mark of the summary's stylesheet, in print (the light tokens) and in both screen themes: text at least 4.5:1, chart marks at least 3:1 (the lowest, the peer-multiple bars on the light card, 3.17:1).
 
 | Check | Result |
 |---|---|
@@ -496,7 +498,7 @@ Every count below is recomputed by `tests/test_readme_limitations.py` from the f
 - The evaluation suite's 500 generated questions come from templates, so they measure the assistant on those phrasings and the 40 hand-written ones, not on free-form questions, in the extractive mode only. The gate compares with the frozen scores, so a check that already fails (the 44 identities) stays allowed.
 - The Airflow DAGs were run offline only, so a scheduled run with real downloads has not been timed. The Treasury curves fetched run from 2017 to the year of the run date, and the DCF and residual income cards give the date of the 10-year yield and call it stale when it is more than 10 business days older than the latest stored close; business days are Monday to Friday, with no holiday calendar.
 - The exported workbook is recalculated in the tests by the `formulas` package only. It was not opened in Microsoft Excel or run through LibreOffice here; openpyxl saves formulas without their results and the file asks to be recalculated on opening, so a viewer that does not calculate (a file preview, pandas) shows empty cells. The Sources sheet lists the stored records behind the inputs; the assumption rules themselves (three-year sums, the median ROE) are computed in Python and typed into Inputs with their working, not rebuilt as formulas.
-- Accessibility is checked by axe-core and a scripted keyboard walk, not by a person with a screen reader such as NVDA or VoiceOver. The charts stay unreadable without sight; the data table under each is the alternative (the watchlist sparklines and a revision's step chart have none, their numbers sit beside them). `assets/a11y.js` adds labels and tab-bar keys Dash 4 and dash-bootstrap-components leave out, so a library upgrade can undo it (the CI check would then fail).
+- The printable summary shows the DCF at the defaults derived from the filings, not at sliders moved in the Company view, and its one-page fit is checked in headless Chrome only; Firefox and Safari print with their own engines and were not tried. Accessibility is checked by axe-core and a scripted keyboard walk, not by a person with a screen reader such as NVDA or VoiceOver. The charts stay unreadable without sight; the data table under each is the alternative (the watchlist sparklines and a revision's step chart have none, their numbers sit beside them). `assets/a11y.js` adds labels and tab-bar keys Dash 4 and dash-bootstrap-components leave out, so a library upgrade can undo it (the CI check would then fail).
 
 ## What I learned
 

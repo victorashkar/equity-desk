@@ -376,3 +376,66 @@ def test_lowest_contrast_is_the_one_the_docs_state():
     assert (round(lowest[0], 2),) + lowest[1:] == (5.03, "light", "positive", "raised")
     how = (SRC.parents[1] / "docs" / "HOW_IT_WORKS.md").read_text(encoding="utf-8")
     assert "the weakest pair is 5.03:1" in how
+
+
+# ---------------------------------------------------------------- the printable summary
+#
+# On paper the summary page takes the light theme's tokens whichever theme is
+# on screen (views/summary.print_tokens_css), so the print colours are the
+# light values. Every text colour summary.css sets must reach 4.5:1 on both
+# grounds it can sit on, and every chart mark (an SVG fill or stroke, or a
+# legend key) 3:1 on the card (WCAG 2.2, 1.4.11 non-text contrast), in print
+# and in both screen themes.
+#
+# Worked by hand: the free cash flow bars, chart-operating #e0640f, on the
+# light card #f5f7f9.
+#   #e0640f = (224, 100, 15) -> 0.8784, 0.3922, 0.0588
+#     -> linear 0.74540, 0.12744, 0.00478
+#     L = 0.2126 x 0.74540 + 0.7152 x 0.12744 + 0.0722 x 0.00478
+#       = 0.15847 + 0.09114 + 0.00034 = 0.24996
+#   #f5f7f9: L = 0.92774 (worked above)
+#   ratio = (0.92774 + 0.05) / (0.24996 + 0.05) = 0.97774 / 0.29996 = 3.26
+
+SUMMARY = (SRC / "views" / "summary.css").read_text(encoding="utf-8")
+
+
+def _summary_colours(pattern: str) -> set[str]:
+    return set(re.findall(pattern, strip_comments(SUMMARY)))
+
+
+def test_summary_print_colours_are_the_light_tokens():
+    from equity_desk.views.summary import print_tokens_css
+    css = print_tokens_css()
+    assert css.startswith("@media print { [data-bs-theme] {")
+    assert dict(re.findall(r"--ed-([\w-]+):\s*([^;]+);", css)) == THEME_TOKENS["light"]
+
+
+def test_summary_text_and_marks_are_readable_in_print_and_on_screen():
+    assert luminance("#e0640f") == pytest.approx(0.24996, abs=5e-6)
+    assert round(contrast("#e0640f", "#f5f7f9"), 2) == 3.26
+    text = _summary_colours(r"(?<![-\w])color:\s*var\(--ed-([\w-]+)\)")
+    marks = (_summary_colours(r"(?:fill|stroke):\s*var\(--ed-([\w-]+)\)")
+             | _summary_colours(r"\.key-[\w-]+ \{[^}]*?(?:background|border-top):[^;]*var\(--ed-([\w-]+)\)"))
+    assert {"text", "muted", "na", "accent", "on-accent"} <= text
+    assert {"accent", "chart-operating", "chart-1", "chart-band", "text"} <= marks
+    low = {}
+    for name in ("light", "dark"):          # light is also the print theme
+        t = THEME_TOKENS[name]
+        for fg in text - {"on-accent"}:
+            for bg in SURFACES:
+                if contrast(t[fg], t[bg]) < 4.5:
+                    low[name, fg, bg] = round(contrast(t[fg], t[bg]), 2)
+        if contrast(t["on-accent"], t["accent"]) < 4.5:      # the Print button
+            low[name, "on-accent", "accent"] = round(contrast(t["on-accent"], t["accent"]), 2)
+        for fg in marks - {"border-strong"}:                 # the zero line is not a mark
+            if contrast(t[fg], t["raised"]) < 3.0:
+                low[name, fg, "raised"] = round(contrast(t[fg], t["raised"]), 2)
+    assert low == {}
+    lowest = min(contrast(THEME_TOKENS["light"][fg], THEME_TOKENS["light"]["raised"])
+                 for fg in marks - {"border-strong"})
+    assert round(lowest, 2) == 3.17            # chart-1, the peer-multiple bars
+
+
+def test_summary_css_uses_only_defined_tokens():
+    used = set(re.findall(r"var\(--ed-([\w-]+)\)", SUMMARY))
+    assert used and sorted(used - (set(ROOT_TOKENS) | set(COLOURS))) == []
