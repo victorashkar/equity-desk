@@ -489,8 +489,10 @@ def lesson_dcf(con, ticker: str) -> Lesson:
     intro = [
         "A discounted cash flow (DCF) values a company as the cash it will hand out in future, "
         "with each future dollar worth less today. Here the next five years of free cash flow "
-        "come from revenue growth, operating margin, tax and reinvestment; after year five the "
-        "cash flow grows at a constant terminal growth rate forever.",
+        "come from revenue growth, operating margin, tax and reinvestment, less the pay the "
+        "company hands staff in shares (stock-based compensation, a real cost even though no "
+        "cash leaves: the new shares dilute today's owners); after year five the cash flow "
+        "grows at a constant terminal growth rate forever.",
         "Free cash flow belongs to lenders and shareholders together, so it is discounted at the "
         "weighted average cost of capital (WACC): the return shareholders ask for (10-year "
         "Treasury yield + beta x equity risk premium) and the after-tax interest rate lenders "
@@ -509,7 +511,7 @@ def lesson_dcf(con, ticker: str) -> Lesson:
     a = inputs.assumptions()
     if inputs.base is None or a is None:
         why = [m.replace("_", " ") for m in inputs.missing_base]
-        why += [s.label for s in val.SPECS if inputs.defaults[s.key].value is None]
+        why += [s.label for s in inputs.missing_assumptions()]
         lesson.missing = ("No default DCF for this company: missing " + ", ".join(why) +
                           ". Set the assumptions in the Company tab to run it.")
         return lesson
@@ -521,7 +523,7 @@ def lesson_dcf(con, ticker: str) -> Lesson:
     f = facts(con, ticker, [y])
     ex = Example(ticker, _company(con, ticker), f"defaults from {_period(con, ticker, y)}")
     g, g_t = a.revenue_growth, a.terminal_growth
-    w = a.working_capital_rate
+    w, s = a.working_capital_rate, a.sbc_share
     # Worked here from the inputs and checked against valuation.Assumptions.wacc below.
     ke = a.risk_free + a.beta * a.equity_risk_premium
     kd = a.cost_of_debt * (1 - a.tax_rate)
@@ -546,7 +548,7 @@ def lesson_dcf(con, ticker: str) -> Lesson:
         prev = revenue
         revenue = prev * (1 + g)
         nopat = revenue * a.operating_margin * (1 - a.tax_rate)
-        fcf = nopat * (1 - a.reinvestment_rate) - w * (revenue - prev)
+        fcf = nopat * (1 - a.reinvestment_rate) - w * (revenue - prev) - s * revenue
         df = 1 / (1 + r) ** t
         pv_sum += fcf * df
         if t in (1, val.YEARS):
@@ -555,25 +557,30 @@ def lesson_dcf(con, ticker: str) -> Lesson:
                                  revenue, "usd", rev_cite if t == 1 else []))
             ex.steps.append(Step(f"Year {t} free cash flow",
                                  "revenue x margin x (1 - tax) x (1 - reinvestment) - "
-                                 "working capital share x revenue increase",
+                                 "working capital share x revenue increase - stock-based "
+                                 "compensation share x revenue",
                                  f"{show(revenue, 'usd')} x {show(a.operating_margin, 'pct2')} x "
                                  f"(1 - {show(a.tax_rate, 'pct2')}) x (1 - {show(a.reinvestment_rate, 'pct2')})"
                                  f" - {show(w, 'pct2')} x ({show(revenue, 'usd')} - {show(prev, 'usd')})"
-                                 f" = {show(fcf, 'usd')}", fcf, "usd"))
+                                 f" - {show(s, 'pct2')} x {show(revenue, 'usd')}"
+                                 f" = {show(fcf, 'usd')}", fcf, "usd",
+                                 [f"stock-based compensation: {inputs.defaults['sbc_rate'].how}"]
+                                 if t == 1 else []))
             ex.steps.append(Step(f"Year {t} present value", f"FCF / (1 + WACC)^{t}",
                                  f"{show(fcf, 'usd')} / (1 + {show(r, 'pct2')})^{t} = "
                                  f"{show(fcf * df, 'usd')}", fcf * df, "usd"))
         fcf5, df5, nopat5 = fcf, df, nopat
     ex.steps.append(Step("Present value of years 1-5", "sum of the five present values",
                          f"= {show(pv_sum, 'usd')}", pv_sum, "usd"))
-    fcf6 = nopat5 * (1 + g_t) * (1 - a.reinvestment_rate) - w * revenue * g_t
+    fcf6 = ((nopat5 * (1 - a.reinvestment_rate) - s * revenue) * (1 + g_t)
+            - w * revenue * g_t)
     ex.steps.append(Step("Year 6 free cash flow",
-                         "NOPAT year 5 x (1 + g) x (1 - reinvestment) - working capital share x "
-                         "revenue year 5 x g",
-                         f"{show(nopat5, 'usd')} x (1 + {show(g_t, 'pct2')}) x (1 - "
-                         f"{show(a.reinvestment_rate, 'pct2')}) - {show(w, 'pct2')} x "
-                         f"{show(revenue, 'usd')} x {show(g_t, 'pct2')} = {show(fcf6, 'usd')}",
-                         fcf6, "usd"))
+                         "(NOPAT year 5 x (1 - reinvestment) - stock-based compensation share x "
+                         "revenue year 5) x (1 + g) - working capital share x revenue year 5 x g",
+                         f"({show(nopat5, 'usd')} x (1 - {show(a.reinvestment_rate, 'pct2')}) - "
+                         f"{show(s, 'pct2')} x {show(revenue, 'usd')}) x (1 + {show(g_t, 'pct2')})"
+                         f" - {show(w, 'pct2')} x {show(revenue, 'usd')} x {show(g_t, 'pct2')} = "
+                         f"{show(fcf6, 'usd')}", fcf6, "usd"))
     tv = fcf6 / (r - g_t)
     ex.steps.append(Step("Terminal value (end of year 5)", "FCF year 6 / (WACC - g)",
                          f"{show(fcf6, 'usd')} / ({show(r, 'pct2')} - "
@@ -604,6 +611,9 @@ def lesson_dcf(con, ticker: str) -> Lesson:
     ex.checks.append(Check("Value per share from valuation.dcf", per_share, result.per_share))
     ex.checks.append(Check("Centre of the sensitivity grid", per_share, val.sensitivity(b, a).centre))
     ex.notes.append(f"Terminal value is {show(pv_tv / ev, 'pct')} of the enterprise value.")
+    dil = inputs.dilution(equity)
+    if dil is not None:
+        ex.notes.append(dil.note())
     if inputs.price is not None:
         ex.notes.append(f"The close on {inputs.price_date} was {show(inputs.price, 'price')}; "
                         f"on these defaults the DCF gives {show(per_share, 'price')}.")

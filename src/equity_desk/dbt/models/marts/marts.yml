@@ -40,6 +40,13 @@ models:
         data_tests: [not_null]
       - name: period_end
         data_tests: [not_null]
+      # Stock-based compensation is a non-cash expense added back on the cash
+      # flow statement: never negative (issue #103).
+      - name: share_based_compensation
+        data_tests:
+          - accepted_range:
+              name: share_based_compensation_not_negative
+              arguments: {min_value: 0}
 
   - name: ratios
     description: Ratios per company and fiscal year in long form, each with its formula as text.

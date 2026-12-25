@@ -53,6 +53,8 @@ the latest one that still shows it.
 | Operating cash flow | `NetCashProvidedByUsedInOperatingActivities` | | | 7,408 |
 | Capital expenditure | `PaymentsToAcquirePropertyPlantAndEquipment` | 1,852 | 2,064 | 2,112 |
 | Depreciation and amortisation | `DepreciationDepletionAndAmortization` | 1,128 | 1,075 | 1,050 |
+| Stock-based compensation | `ShareBasedCompensation` | 254 | 286 | 279 |
+| Diluted weighted shares (millions) | `WeightedAverageNumberOfDilutedSharesOutstanding` | | | 4,313 |
 | Shareholders' equity | `StockholdersEquity` | | 24,856 | 32,169 |
 | Cash | `CashAndCashEquivalentsAtCarryingValue` | 9,366 | 10,828 | 10,270 |
 | Long-term debt | `LongTermDebtAndCapitalLeaseObligations` | | 42,375 | 42,119 |
@@ -146,6 +148,21 @@ HOW_IT_WORKS section 8.
 | Cost of debt (before tax) | interest expense 1,654 / average debt (44,522 + 45,492) / 2 = 1,654 / 45,007 | 3.67% |
 | Debt weight | debt 45,492 / (45,492 + market value of equity 399,130.5) | 10.23% |
 | Terminal growth | a round 2.5%, not from the filings | 2.5% |
+| Stock-based compensation to revenue | (254 + 286 + 279) / (45,754 + 47,061 + 47,941) = 819 / 140,756 | 0.58% |
+
+**Stock-based compensation** is pay in shares and options instead of cash.
+The cash flow statement in Item 8 of the 10-K adds it back to net income
+among the "Adjustments to reconcile consolidated net income to net cash
+provided by operating activities" (Stock-based compensation expense | 279 |
+286 | 254 for 2025, 2024 and 2023), because no cash left the company. It is
+still a cost to the shareholders: the staff are paid in new shares, and each
+new share takes a slice of the company. So the DCF subtracts it, at its
+three-year share of revenue: 819 / 140,756 = 0.5819%, rounded 0.58%. A
+switch under the sliders adds it back; for Coca-Cola that is worth $2.07 a
+share (step 7), little because it pays only 0.58 cents of every sales
+dollar in stock. For a software company it is far more: Microsoft's
+three-year share is 4.09% (12,405 + 11,974 + 10,734 = 35,113 over its
+revenue), Salesforce's 8.29%.
 
 The reinvestment rate needs each year's NOPAT at that year's own tax rate:
 
@@ -221,7 +238,9 @@ Start from fiscal 2025 revenue of 47,941 and apply, year by year:
     NOPAT             = revenue x 24.91% x (1 - 17.88%)
     capex beyond depreciation = NOPAT x 9.64%
     working capital   = -3.38% x (revenue - last year's revenue)
+    stock-based compensation = revenue x 0.58%
     FCF               = NOPAT - capex beyond depreciation - working capital
+                        - stock-based compensation
     discount factor   = 1 / 1.0588 ^ year
     present value     = FCF x discount factor
 
@@ -231,28 +250,40 @@ Start from fiscal 2025 revenue of 47,941 and apply, year by year:
 | NOPAT | 10,169 | 10,544 | 10,933 | 11,336 | 11,755 |
 | Capex beyond depreciation | 981 | 1,017 | 1,054 | 1,093 | 1,133 |
 | Working capital | -60 | -62 | -64 | -67 | -69 |
-| Free cash flow | 9,248 | 9,589 | 9,943 | 10,310 | 10,690 |
+| Stock-based compensation | 289 | 300 | 311 | 322 | 334 |
+| Free cash flow | 8,959 | 9,289 | 9,632 | 9,987 | 10,356 |
 | Discount factor | 0.9444 | 0.8920 | 0.8424 | 0.7956 | 0.7514 |
-| Present value | 8,734 | 8,553 | 8,376 | 8,202 | 8,032 |
+| Present value | 8,461 | 8,286 | 8,114 | 7,946 | 7,781 |
 
 The working capital line is negative: growth releases a little cash, so free
 cash flow is slightly above NOPAT less capex.
 
-Present value of years 1 to 5: 41,898.
+Present value of years 1 to 5: 40,588.
 
 ## Step 7. From the business to one share
 
-From year 6 on, revenue grows at the terminal 2.5%, and so does working
-capital:
+From year 6 on, revenue grows at the terminal 2.5%, and so do working
+capital and stock-based compensation:
 
-    year 6 cash flow  = 11,755 x 1.025 x (1 - 9.64%) - (-3.38% x 57,461) x 2.5%
-                      = 10,887 + 49 = 10,935
-    terminal value      = 10,935 / (5.88% - 2.5%) = 323,193   (at the end of year 5)
-    its value today     = 323,193 x 0.7514 = 242,841   (85.3% of the total)
-    enterprise value    = 41,898 + 242,841 = 284,739
-    equity value        = 284,739 - debt 45,492 - noncontrolling interests 2,106
-                          + cash 10,270 + short-term investments 3,602 = 251,013
-    value per share     = 251,013m / 4,301,902,335 shares = $58.35
+    year 6 cash flow  = (11,755 x (1 - 9.64%) - 0.58% x 57,461) x 1.025
+                        - (-3.38% x 57,461) x 2.5%
+                      = 10,544 + 49 = 10,593
+    terminal value      = 10,593 / (5.88% - 2.5%) = 313,065   (at the end of year 5)
+    its value today     = 313,065 x 0.7514 = 235,230   (85.3% of the total)
+    enterprise value    = 40,588 + 235,230 = 275,818
+    equity value        = 275,818 - debt 45,492 - noncontrolling interests 2,106
+                          + cash 10,270 + short-term investments 3,602 = 242,092
+    value per share     = 242,092m / 4,301,902,335 shares = $56.28
+
+With the stock pay switch off (added back, as reported free cash flow does)
+the same steps give $58.35: counting the shares Coca-Cola pays its staff
+takes $2.07 a share off. The share count is the cover page's, the shares in
+issue on 26 October 2026. The 10-K's diluted weighted average count for
+2025 is 4,313m (`WeightedAverageNumberOfDilutedSharesOutstanding`), 0.3%
+more: the options and unvested stock already granted, and buybacks or
+issues since. The DCF card shows that gap in a note: 242,092m / 4,313m =
+$56.13 a share on the diluted count. For Salesforce the same note reads
+20.1% more, since its cover page is dated after a year of buybacks.
 
 The step from enterprise value to equity value is the bridge of
 HOW_IT_WORKS section 8. Coca-Cola's 10-K balance sheet prints each line:
@@ -264,13 +295,13 @@ short-term investments 3,602 (its own subtotal, "Total Cash, Cash
 Equivalents and Short-Term Investments", is 13,872). It has no preferred
 stock. Note 10 gives operating lease liabilities of 1,722: they are listed
 but not deducted, because operating income, and so the free cash flow, is
-already after the 405 of operating lease cost. Before this bridge the value
-was $58.00 (debt and cash only); the minority interests take off $0.49 a
-share and the short-term investments add $0.84.
+already after the 405 of operating lease cost. With debt and cash only the
+value would be $55.93; the minority interests take off $0.49 a share and
+the short-term investments add $0.84.
 
-The close that day was $92.78, so this default value is 37% below the
-market price. Before the WACC the same defaults gave $21.34 at a 10.02%
-discount rate. The WACC is much closer, but the market still expects more
+The close that day was $92.78, so this default value is 39% below the
+market price. Before the WACC (and with stock pay added back) the same
+defaults gave $21.34 at a 10.02% discount rate. The WACC is much closer, but the market still expects more
 than these mechanical defaults (3.69% growth and the last three years'
 24.91% margin); it is not a fair value.
 
@@ -282,17 +313,17 @@ case above.
 
 | WACC \ terminal growth | 1.5% | 2.0% | 2.5% | 3.0% | 3.5% |
 |---|---|---|---|---|---|
-| 4.88% | 60.69 | 71.24 | 86.20 | 109.12 | 148.60 |
-| 5.38% | 51.82 | 59.51 | 69.86 | 84.56 | 107.06 |
-| 5.88% | 44.97 | 50.80 | **58.35** | 68.52 | 82.95 |
-| 6.38% | 39.53 | 44.08 | 49.80 | 57.22 | 67.20 |
-| 6.88% | 35.09 | 38.73 | 43.20 | 48.83 | 56.11 |
+| 4.88% | 58.54 | 68.76 | 83.26 | 105.46 | 143.71 |
+| 5.38% | 49.95 | 57.40 | 67.43 | 81.67 | 103.47 |
+| 5.88% | 43.31 | 48.96 | **56.28** | 66.13 | 80.11 |
+| 6.38% | 38.04 | 42.45 | 48.00 | 55.18 | 64.86 |
+| 6.88% | 33.75 | 37.27 | 41.61 | 47.05 | 54.11 |
 
 To check a cell, change only the WACC (in the discount factors and the
 terminal value) or only the terminal growth (in the year 6 cash flow and the
 terminal value) and repeat step 7. With the WACC this close to terminal
 growth the value is very sensitive: one point less WACC and one point more
-growth gives $148.60, 2.5 times the base case.
+growth gives $143.71, 2.6 times the base case.
 
 ## Step 9. The football field: Coca-Cola on its peers' EV/EBIT
 
@@ -341,7 +372,7 @@ enterprise value, and the same bridge as step 7 gives a value per share:
 | High (Union Pacific) | 20.162x | 277,466.4 | 243,740.4 | $56.66 |
 
 So the EV/EBIT bar runs from $30.25 to $56.66 with a tick at $43.45. The
-whole range sits below the $92.78 close and around the $58.35 DCF: at 31.5x
+whole range sits below the $92.78 close and around the $56.28 DCF: at 31.5x
 (step 3) Coca-Cola trades at a higher multiple of its operating income than
 either peer. Two peers make a thin range; the chart shows it as computed
 and the hover says which peers are missing and why.
@@ -352,7 +383,7 @@ The defaults of step 4 use the last three years. The scenarios ask a wider
 question: what if the next five years look like a weak, a typical or a
 strong year from Coca-Cola's own filed history? The rule (HOW_IT_WORKS
 section 8) takes revenue growth and operating margin at the 25th, 50th and
-75th percentile of every stored fiscal year and keeps the other eight
+75th percentile of every stored fiscal year and keeps the other nine
 assumptions at the sliders (here the defaults of step 4).
 
 The stored years run from fiscal 2016 to 2025. Fiscal 2016 to 2022 each come
@@ -396,12 +427,12 @@ Each pair then goes through steps 6 and 7 with every other input unchanged:
 
 | Scenario | Revenue growth | Operating margin | Value per share | Gap to the $92.78 close |
 |---|---|---|---|---|
-| Bear (25th) | -5.28% | 22.24% | $30.83 | -66.8% |
-| Base (50th) | 2.86% | 26.02% | $58.69 | -36.7% |
-| Bull (75th) | 8.65% | 26.97% | $81.54 | -12.1% |
+| Bear (25th) | -5.28% | 22.24% | $29.47 | -68.2% |
+| Base (50th) | 2.86% | 26.02% | $56.69 | -38.9% |
+| Bull (75th) | 8.65% | 26.97% | $78.95 | -14.9% |
 
-The median year gives almost the same value as the default ($58.69 against
-$58.35): lower growth than the three-year 3.69% but a higher margin. The
+The median year gives almost the same value as the default ($56.69 against
+$56.28): lower growth than the three-year 3.69% but a higher margin. The
 bear case is weak because three of the nine years shrank: 2017 and 2018
 are the years Coca-Cola sold its company-owned bottlers to franchisees,
 which cut revenue more than profit, and 2020 is the pandemic year. A
@@ -413,32 +444,35 @@ bull case stays below the close.
 
 The tornado moves one assumption at a time by a stated step either side of
 its slider value, kept inside the slider's range, and reruns steps 5 to 7
-with the other nine unchanged. Sorted by the swing, the gap between the two
+with the other ten unchanged. Sorted by the swing, the gap between the two
 values:
 
 | Assumption | Low input | High input | Value at low | Value at high | Swing |
 |---|---|---|---|---|---|
-| Beta (+-0.2) | 0.04 | 0.44 | $82.33 | $44.43 | $37.90 |
-| Terminal growth (+-0.5 point) | 2.00% | 3.00% | $50.80 | $68.52 | $17.72 |
-| Revenue growth (+-2 points) | 1.69% | 5.69% | $52.54 | $64.61 | $12.07 |
-| Operating margin (+-2 points) | 22.91% | 26.91% | $53.06 | $63.64 | $10.58 |
-| Equity risk premium (+-1 point) | 4.00% | 6.00% | $62.82 | $54.41 | $8.42 |
-| Reinvestment rate (+-5 points) | 4.64% | 14.64% | $61.99 | $54.70 | $7.29 |
-| Debt weight (+-5 points) | 5.23% | 15.23% | $55.36 | $61.64 | $6.28 |
-| Cost of debt (+-1 point) | 2.67% | 4.67% | $60.04 | $56.74 | $3.30 |
-| Tax rate (+-2 points) | 15.88% | 19.88% | $59.80 | $56.89 | $2.91 |
-| Working capital (+-2 points) | -5.38% | -1.38% | $58.53 | $58.16 | $0.37 |
+| Beta (+-0.2) | 0.04 | 0.44 | $79.50 | $42.79 | $36.71 |
+| Terminal growth (+-0.5 point) | 2.00% | 3.00% | $48.96 | $66.13 | $17.17 |
+| Revenue growth (+-2 points) | 1.69% | 5.69% | $50.65 | $62.34 | $11.70 |
+| Operating margin (+-2 points) | 22.91% | 26.91% | $50.99 | $61.56 | $10.58 |
+| Equity risk premium (+-1 point) | 4.00% | 6.00% | $60.61 | $52.46 | $8.15 |
+| Reinvestment rate (+-5 points) | 4.64% | 14.64% | $59.92 | $52.63 | $7.29 |
+| Debt weight (+-5 points) | 5.23% | 15.23% | $53.38 | $59.46 | $6.08 |
+| Stock-based compensation (+-1 point) | 0.00% | 1.58% | $58.35 | $52.71 | $5.64 |
+| Cost of debt (+-1 point) | 2.67% | 4.67% | $57.91 | $54.72 | $3.20 |
+| Tax rate (+-2 points) | 15.88% | 19.88% | $57.73 | $54.81 | $2.92 |
+| Working capital (+-2 points) | -5.38% | -1.38% | $56.46 | $56.09 | $0.37 |
 
 Two checks by hand. The terminal growth row is the middle row of the grid
-in step 8 (WACC 5.88%): $50.80 at 2.0% and $68.52 at 3.0%. And the beta row:
+in step 8 (WACC 5.88%): $48.96 at 2.0% and $66.13 at 3.0%. And the beta row:
 at beta 0.44 the cost of equity is 5.02% + 0.44 x 5% = 7.21% (to two
 decimals), the WACC 89.77% x 7.21% + 10.23% x 3.02% = 6.78%, and steps 6 and
-7 at that rate give $44.43.
+7 at that rate give $42.79. The stock-based compensation row cannot go
+below 0%, so its low end is the slider's floor: 0%, stock pay added back,
+gives $58.35, the value with the switch off.
 
-Every bar starts at the base DCF of $58.35. The bridge adds the same
+Every bar starts at the base DCF of $56.28. The bridge adds the same
 $0.35 a share to every bar, so the swings are as they were before it. For Coca-Cola the discount rate
-matters most: beta alone swings the value by $37.90, more than the bear to
-bull range of growth and margin together ($50.71). A beta of 0.24 is
+matters most: beta alone swings the value by $36.71, more than the bear to
+bull range of growth and margin together ($49.48). A beta of 0.24 is
 unusually low, and 0.2 either side is a large move in relative terms; that is
 why the first thing to question in this DCF is the beta, not the sales
 forecast. The debt weight row rises with more debt only because the model

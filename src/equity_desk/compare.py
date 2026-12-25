@@ -319,7 +319,7 @@ def default_dcf(con, ticker: str) -> DcfValue:
         reason = "not available: the latest 10-K lacks " + ", ".join(
             k.replace("_", " ") for k in inputs.missing_base)
     elif a is None:
-        missing = [s.label.lower() for s in val.SPECS if inputs.defaults[s.key].value is None]
+        missing = [s.label.lower() for s in inputs.missing_assumptions()]
         reason = ("not available: no default for " + ", ".join(missing) if missing
                   else "not available: no Treasury yield stored")
     elif a.discount_rate <= a.terminal_growth:

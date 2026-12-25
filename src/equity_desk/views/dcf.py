@@ -19,8 +19,10 @@ from .common import (FIN_TABLE, definition_list, live_region, none_figure, pct, 
 from .chart_data import graph_with_data
 
 
-# What every DCF callback listens to: the ten sliders and the mid-year switch.
-DCF_IN = (Input({"type": "dcf", "key": ALL}, "value"), Input("dcf-mid-year", "value"))
+# What every DCF callback listens to: the eleven sliders, the mid-year switch
+# and the stock-based compensation switch.
+DCF_IN = (Input({"type": "dcf", "key": ALL}, "value"), Input("dcf-mid-year", "value"),
+          Input("dcf-sbc", "value"))
 
 
 def dcf_sliders() -> html.Div:
@@ -146,10 +148,12 @@ def dcf_panel(inputs: val.Inputs, overrides: dict[str, float | None]) -> html.Di
                             + ". These are never filled in with zero.", className="small"))
         return html.Div(parts)
     if a is None:
-        need = [s.label.lower() for s in val.SPECS
-                if inputs.defaults[s.key].value is None and overrides.get(s.key) is None]
+        need = [s.label.lower() for s in inputs.missing_assumptions(overrides)]
+        extra = (" Stock-based compensation can also be left out with the switch under the "
+                 "sliders." if "sbc_rate" in {s.key for s in inputs.missing_assumptions(overrides)}
+                 else "")
         parts.append(html.P("Set " + ", ".join(need) + " with the slider to run the DCF; the "
-                            "filings give no default (see the note under the slider).",
+                            "filings give no default (see the note under the slider)." + extra,
                             className="small"))
         return html.Div(parts)
     try:
@@ -161,15 +165,20 @@ def dcf_panel(inputs: val.Inputs, overrides: dict[str, float | None]) -> html.Di
                                                     for y in r.years]))
     lines = [("Revenue", "revenue"), ("After-tax operating profit", "nopat"),
              ("Capex beyond depreciation", "capital"), ("Increase in working capital", "working_capital"),
-             ("Free cash flow", "fcf"), ("Present value", "pv")]
+             ("Stock-based compensation", "sbc"), ("Free cash flow", "fcf"), ("Present value", "pv")]
     body = [html.Tr([html.Td(label)] + [html.Td(f"{getattr(y, k) / 1e6:,.0f}", className="text-end")
                                         for y in r.years]) for label, k in lines]
     parts.append(dbc.Table([head, html.Tbody(body)], **{**FIN_TABLE, "hover": False}))
     b = inputs.base
     timing = ("mid-year: year t discounted by (1 + WACC)^(t - 0.5)" if a.mid_year else
               "end of year: year t discounted by (1 + WACC)^t")
+    stock_pay = (f"subtracted at {pct(a.sbc_rate, 2)} of revenue each year: paid in new shares, "
+                 "so a cost to today's owners" if a.count_sbc else
+                 "not subtracted (switch off): free cash flow adds stock pay back as non-cash, "
+                 "so the value assumes the shares it is paid in cost owners nothing")
     parts.append(definition_list([
         ("Cash flow timing", timing),
+        ("Stock-based compensation", stock_pay),
         ("Present value of years 1-5", fmt(r.pv_fcf, "usd")),
         (f"Terminal value {fmt(r.terminal_value, 'usd')}, today", fmt(r.pv_terminal, "usd")
          + f" ({pct(r.terminal_share)} of enterprise value)"),
@@ -183,6 +192,10 @@ def dcf_panel(inputs: val.Inputs, overrides: dict[str, float | None]) -> html.Di
         (f"Shares outstanding (cover page, {inputs.shares_as_of})", fmt(b.shares, "shares")),
         ("DCF value per share", per_share(r.per_share)),
     ]
+    dil = inputs.dilution(r.equity_value)
+    summary.append(("Diluted share count (latest 10-K)", dil.note() if dil else
+                    f"{queries.NOT_AVAILABLE}: the FY{inputs.fiscal_year} 10-K tags no diluted "
+                    "weighted average share count"))
     if inputs.price is not None:
         summary.append((f"Close on {inputs.price_date}", f"${inputs.price:,.2f} (DCF value is "
                         f"{pct(r.per_share / inputs.price - 1)} from the price)"))
@@ -326,12 +339,16 @@ def dcf_outputs(inputs: val.Inputs, overrides: dict[str, float | None]) -> tuple
     return dcf_panel(inputs, overrides), dcf_live_text(inputs, overrides)
 
 
-def overrides_from_sliders(values: list, mid_year: bool = False) -> dict[str, float | None]:
+def overrides_from_sliders(values: list, mid_year: bool = False,
+                           count_sbc: bool | None = True) -> dict[str, float | None]:
     """Slider values (percent, or a plain number for beta, in the order of
     val.SPECS) as fractions keyed by assumption; None where a slider is empty.
-    The mid-year switch rides along under val.MID_YEAR."""
+    The mid-year switch rides along under val.MID_YEAR and the stock-based
+    compensation switch under val.COUNT_SBC (None, before the switch has
+    drawn, counts as on, its default)."""
     out = {s.key: (None if v is None else v / s.scale) for s, v in zip(val.SPECS, values)}
     out[val.MID_YEAR] = bool(mid_year)
+    out[val.COUNT_SBC] = count_sbc is not False
     return out
 
 
@@ -342,10 +359,18 @@ def dcf_card() -> dbc.Card:
             "(five years of free cash flow plus a terminal value; hover an "
             "assumption for its meaning)", className="small text-muted")]),
         dbc.CardBody([dbc.Row([
-            dbc.Col([dcf_sliders(), dbc.Switch(
-                id="dcf-mid-year", value=False, className="small",
-                label="Mid-year discounting: cash arrives through each year, so every present "
-                      "value is multiplied by (1 + WACC)^0.5")], lg=4),
+            dbc.Col([
+                dcf_sliders(),
+                dbc.Switch(
+                    id="dcf-mid-year", value=False, className="small",
+                    label="Mid-year discounting: cash arrives through each year, so every present "
+                          "value is multiplied by (1 + WACC)^0.5"),
+                dbc.Switch(
+                    id="dcf-sbc", value=True, className="small",
+                    label="Count stock-based compensation as a cost: subtract it from free cash "
+                          "flow at the slider's share of revenue (on by default; off adds it back "
+                          "as non-cash, as reported free cash flow does)"),
+            ], lg=4),
             dbc.Col([live_region("dcf-live"), html.Div(id="dcf-result")], lg=8),
         ]), dbc.Row(dbc.Col([
             html.H6("Football field: value per share by method", className="mt-3"),

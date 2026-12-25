@@ -155,7 +155,7 @@ from . import assistant as asst
 from . import config
 from .bench import (PCT_TOL, TTM_USD, USD_TOL, add_average_balances, add_printed_loans, python_ratios,
                     python_ttm_growth, python_ttm_ratios)
-from .concepts import (BRIDGE_CONCEPTS, CONCEPTS, CONCEPTS_BY_KEY, CORE_CONCEPTS, PROVISION_PARTS,
+from .concepts import (BRIDGE_CONCEPTS, CONCEPTS, DCF_CONCEPTS, CONCEPTS_BY_KEY, CORE_CONCEPTS, PROVISION_PARTS,
                        TEMPORARY_EQUITY, TOTAL_EQUITY_WITH_NCI, TOTAL_PROVISION)
 from .fetch import ANNUAL_FORMS, EARLIEST_QUARTER_END, QUARTERLY_FORMS, SEC_FACTS
 from .valuation import DEBT_SPREAD, HISTORY_YEARS, SPECS_BY_KEY, STALE_RATE_BUSINESS_DAYS, STATUTORY_TAX
@@ -814,6 +814,12 @@ def raw_defaults(years: dict[int, dict[str, float]], risk_free: float | None = N
         avg = d1 if d0 is None else (d0 + d1) / 2
         out["cost_of_debt"] = _clip(interest / avg, "cost_of_debt") if avg > 0 else fallback
 
+    # Stock-based compensation: sum over sum revenue of the recent years with both.
+    sb = [(g(y, "share_based_compensation"), g(y, "revenue")) for y in recent
+          if g(y, "share_based_compensation") is not None and g(y, "revenue")]
+    out["sbc_rate"] = (_clip(sum(a for a, _ in sb) / sum(b for _, b in sb), "sbc_rate")
+                       if sb else None)
+
     equity = price * shares if price is not None and shares is not None else last.get("equity")
     if d1 is None or equity is None or (price is None and equity <= 0):
         out["debt_weight"] = None
@@ -873,13 +879,16 @@ def raw_cover_shares(raw: RawFacts, splits: list[tuple[str, float]]) -> tuple[fl
     return float(top["val"]), top["end"], split_since(splits, top["end"])
 
 
-def raw_eps_filed(facts: list[dict], raw: RawFacts, ticker: str, year: int) -> str | None:
-    """Filing date, in the raw file, of the row behind the stored diluted EPS."""
+def raw_eps_filed(facts: list[dict], raw: RawFacts, ticker: str, year: int,
+                  concept: str = "eps_diluted") -> str | None:
+    """Filing date, in the raw file, of the row behind the stored diluted EPS
+    (or another per-share concept, such as the diluted share count)."""
     f = next((f for f in facts if f["ticker"] == ticker and f["fiscal_year"] == year
-              and f["concept"] == "eps_diluted"), None)
+              and f["concept"] == concept), None)
     if f is None:
         return None
-    rows = raw.period(f["tag"], f["period_end"], f["period_start"], "USD/shares", f["accession"])
+    rows = raw.period(f["tag"], f["period_end"], f["period_start"],
+                      CONCEPTS_BY_KEY[concept].unit, f["accession"])
     return max(r["filed"] for r in rows) if rows else None
 
 
@@ -948,9 +957,19 @@ def valuation_checks(con, values, raw: dict[str, RawFacts], extract_dir: Path,
         close = _close(price_file)[0] if price_file.exists() else None
         mine = raw_defaults(years, rf, close, shares)
         for k in ("revenue_growth", "operating_margin", "tax_rate", "reinvestment_rate",
-                  "working_capital_rate", "cost_of_debt", "debt_weight"):
+                  "working_capital_rate", "cost_of_debt", "debt_weight", "sbc_rate"):
             fam.add(_close_enough(inp.defaults[k].value, mine.get(k), 1e-12), ticker=ticker, input=k,
                     app=inp.defaults[k].value, raw=mine.get(k))
+        # The diluted share count of the dilution note: the latest 10-K's raw
+        # row, times the splits dated after the filing it comes from.
+        dil = last.get("shares_diluted")
+        dfiled = raw_eps_filed(facts or [], raw[ticker], ticker, fy, "shares_diluted") \
+            if dil is not None else None
+        want_dil = dil * split_since(splits.get(ticker, []), dfiled) if dfiled else None
+        fam.add(_close_enough(inp.diluted_shares, want_dil, 0.5)
+                and (want_dil is None or inp.diluted_accession == accn.get("shares_diluted")),
+                ticker=ticker, input="diluted shares (dilution note)",
+                app=(inp.diluted_shares, inp.diluted_accession), raw=want_dil)
         spy_file = extract_dir / "prices" / f"{val.MARKET_SYMBOL}.csv"
         if close is not None and spy_file.exists():
             # Fewer than 60 monthly returns (a company listed since): beta 1;
@@ -1659,7 +1678,7 @@ def generate_questions(con, extract_dir: Path = config.EXTRACT_DIR, seed: int = 
     qs: list[dict] = []
     # 1. statement lines
     for c in CONCEPTS:
-        if c.key in BRIDGE_CONCEPTS:
+        if c.key in BRIDGE_CONCEPTS + DCF_CONCEPTS:
             continue          # added after the set was frozen; traced by the fact family
         kind = UNIT_KIND[c.unit]
         cands = [f for f in facts if f["concept"] == c.key

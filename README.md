@@ -29,7 +29,7 @@ What it does:
 
 The ratios, multiples, trailing twelve-month (TTM) figures, table ages
 revision history and each ratio's percentile within its industry are dbt-duckdb models in [src/equity_desk/dbt](src/equity_desk/dbt) (seven staging views and ten
-marts: `fundamentals_wide`, `ratios`, `valuation_snapshot`, `freshness`, `revisions`, `fundamentals_quarterly`, `ttm`, `ratios_ttm`, `ttm_growth`, `ratio_percentiles`), formulas stored as text, checked by 173 dbt schema tests (unique keys, not null, relationships, margin and bank ratio ranges, one figure per bank and year read from the average balance tables or an Exhibit 13 balance sheet, change = latest - first on revisions, one row per fiscal quarter, TTM
+marts: `fundamentals_wide`, `ratios`, `valuation_snapshot`, `freshness`, `revisions`, `fundamentals_quarterly`, `ttm`, `ratios_ttm`, `ttm_growth`, `ratio_percentiles`), formulas stored as text, checked by 174 dbt schema tests (unique keys, not null, relationships, margin and bank ratio ranges, stock-based compensation never negative, one figure per bank and year read from the average balance tables or an Exhibit 13 balance sheet, change = latest - first on revisions, one row per fiscal quarter, TTM
 only over four contiguous quarters and TTM growth over eight, percentiles from 0 to 1 and the count of companies ranked). Each refresh and
 Airflow run runs them after building the marts (the `schema_tests` step) and stops on a failed test. Two Apache Airflow DAGs keep the data current: weekly for SEC
 fundamentals and filing text, daily for prices and Treasury yields.
@@ -46,7 +46,7 @@ does not say what happened after "similar" past moments, and does not trade.
 
 How each number is built, without code, is in [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md).
 [docs/WORKED_EXAMPLE.md](docs/WORKED_EXAMPLE.md) works Coca-Cola's FY2025 10-K by hand, from the filed figures to the
-ratios, multiples, WACC and DCF value ($58.35 a share), each step checked by a test against the SEC file and code.
+ratios, multiples, WACC and DCF value ($56.28 a share, stock-based compensation counted as a cost), each step checked by a test against the SEC file and code.
 
 ## Problem
 
@@ -57,8 +57,8 @@ formula behind it. Reading the raw SEC data instead is harder than it looks:
 
 - Companies change tags. 41 of the 100 companies here file revenue under more than one
   XBRL tag over the years, so reading one fixed tag makes revenue stop in mid-history.
-- Past figures change. Each 10-K repeats earlier years, and 1,653 of 23,235 reported
-  figures (7.1%) differ between the first filing and the latest, through stock splits,
+- Past figures change. Each 10-K repeats earlier years, and 1,692 of 24,140 reported
+  figures (7.0%) differ between the first filing and the latest, through stock splits,
   restatements and corrected errors.
 - Lines are missing. On the latest fiscal year only 83.3% of 25 core concepts are reported
   or derivable, and only 4 of 100 companies have all 25; a gap filled with zero looks like
@@ -73,7 +73,7 @@ valuation input and assistant answer is checked against the original SEC files.
 One rule for each of the three problems, then a check that goes back to the SEC files
 rather than to the app's own output.
 
-- Tag changes: a dictionary maps 34 concepts to 69 us-gaap tags in priority order (revenue
+- Tag changes: a dictionary maps 35 concepts to 71 us-gaap tags in priority order (revenue
   alone has 6). For each fiscal year the first tag with a value wins and is shown as the
   figure's source, so revenue continues when a company switches tags.
 - Revised figures: only full-year 10-K facts are used, and when a later 10-K reports a
@@ -122,6 +122,7 @@ companies.
 
 Headless Chrome captures of the app on the committed files by `python scripts/capture_views.py`, `capture_compare.py`, `capture_football.py`, `capture_tornado.py`, `capture_revisions.py`, `capture_ttm.py`, `capture_trends.py`, `capture_residual.py` and `capture_percentiles.py`,
 with the 97,203 passages of the 200 filings in `data/library` (taken before the four Exhibit 13 documents were added; the library now holds 100,206); colours come from `assets/tokens.css`.
+The DCF, compare, football field and tornado captures were taken before stock-based compensation was counted as a cost (issue #103): they show the values with stock pay added back (Coca-Cola $58.35) and ten sliders. With the switch on, as it is by default now, Coca-Cola's base DCF is $56.28, its grid runs $33.75 to $143.71, its scenarios are $29.47, $56.69 and $78.95, the tornado has eleven rows with beta still on top ($79.50 to $42.79), and Philip Morris, which tags no stock-based compensation, has no default DCF until that slider is set or the switch is turned off.
 
 ![Company view, dark theme: Apple's income statement and ratios for FY2024 to FY2026 with an explain link on every line, the daily price chart with the 50-day average, RSI and MACD panels, the valuation snapshot at the $342.01 close of 2026-12-21, recent filings and the five nearest peers](docs/screenshots/company-dark.png)
 
@@ -222,7 +223,7 @@ flowchart LR
         PR[prices<br/>gap, jump, split checks]
         WH[warehouse<br/>build schemas, load, compute]
         TR[transform<br/>run dbt model files,<br/>or dbt build]
-        DBT[dbt/<br/>stg_* views, ratios,<br/>valuation_snapshot, freshness,<br/>revisions, quarterly, ttm,<br/>ratios_ttm, ttm_growth,<br/>ratio_percentiles,<br/>173 schema tests]
+        DBT[dbt/<br/>stg_* views, ratios,<br/>valuation_snapshot, freshness,<br/>revisions, quarterly, ttm,<br/>ratios_ttm, ttm_growth,<br/>ratio_percentiles,<br/>174 schema tests]
     end
 
     subgraph Analytics[Analytics]
@@ -319,7 +320,7 @@ timings are from this machine only.
 | XBRL concept coverage, latest fiscal year, 25 core concepts, 100 companies | 83.3% (80.4% from reported tags only; 71 values derived); 4 companies have all 25; bank lines: net interest income for 12, provision for credit losses for 16, loans for 14 |
 | Derived total liabilities against the reported figure | within 1% in 693 of 704 company-years |
 | Provision for credit losses: the tagged total, else the sum of the tagged parts (loans, lending commitments, held-to-maturity securities, other assets) | FY2025 of the 12 finance filers that report one matches the 10-K (`tests/test_provision_rule.py`; table in docs/HOW_IT_WORKS.md, sec. 2); Citigroup 9,497 + 202 + 12 + 467 = $10,178m, the 467 read from its 10-K's inline XBRL; parts within 1% of a tagged total in 15 of 17 company-years |
-| dbt schema tests | 172 of 173 pass; 1 warn-only list of 1 net margin above 100% (CME 2017) for review |
+| dbt schema tests | 173 of 174 pass; 1 warn-only list of 1 net margin above 100% (CME 2017) for review |
 | Daily prices: every stored row, end date and split event against the raw Yahoo file | 248,999 of 248,999 rows, 102 of 102 end dates, 41 of 41 splits; 7 one-day moves above 40% flagged (AppLovin once, Carvana six times), no gaps |
 | Yahoo download of ten years (range=10y) for 102 series at most 2 requests per second | 102 requests in 50.7 s on 2026-12-24, at most 2 in any one second; the offline rebuild from the cache recorded in fetch_stats.json made 0 requests in 3.9 s and wrote the same files byte for byte |
 | Warehouse build from the extract | median 4,653 ms with ten years of prices (3,188 ms with five) |
@@ -464,7 +465,7 @@ Every count below is recomputed by `tests/test_readme_limitations.py` from the f
 - Net interest margin uses the 10-K's average balance table, read for 8 of 24 finance filers (JPMorgan 2025 only, BNY 2024 and 2025; Wells Fargo's and BNY's from the 10-K's Exhibit 13); GS, MS and IBKR read "not available". On reported net interest income it sits below taxable-equivalent margins (Bank of America 1.99% vs 2.01%, Wells Fargo 2023 3.03% vs 3.06%); Schwab's is 0.03 points above its printed 2.74%. AmEx tags no loans total, and Wells Fargo none since 2022: its 2024 and 2025 loans are read from its Exhibit 13 balance sheet, so its provision to average loans exists for 2025 only.
 - Peers compare only the ratios the dictionary can compute: Interactive Brokers and Welltower report 7 of the 17 ratios and get no peers, and financial companies are compared on fewer ratios than the rest (a median of 10 of the 17 ratios for the 24 finance, insurance and real-estate companies against 13 for the other 76).
 - TTM growth starts in late 2022 (2023 for September years like Apple's and BlackRock's new CIK) and is "not available" on a year-earlier loss. Seven companies' 13 latest 10-Qs come from each filing's XBRL file, as the SEC company facts stop early (whole-registrant figures only). TTM gross and operating margin exist for 54 and 75 companies (many 10-Qs leave them untagged); TTM P/E is market cap / TTM net income (EPS does not add up).
-- Splits come from the price data (41 events in 25 companies since December 2016), otherwise from a whole-number ratio: a 3-for-2 split before December 2016 would be among the 1,575 other revisions rather than the 78 split effects.
+- Splits come from the price data (41 events in 25 companies since December 2016), otherwise from a whole-number ratio: a 3-for-2 split before December 2016 would be among the 1,614 other revisions rather than the 78 split effects.
 - The bridge takes balance-sheet book values (preferred stock and minority interests at carrying amount, not market value) and counts an untagged line as none. Finance lease obligations count only where the debt tags include them (Coca-Cola's do; Walmart's $6,761m sit under no debt tag), and TTM multiples take the bridge lines other than debt and cash from the latest 10-K.
 - Derived short-term debt matches reported total current debt within 1% in only 53 of 85 company-years, so debt-based ratios are not strictly comparable across companies. Derived total liabilities differ from the reported figure by more than 1% in 11 of 704 checkable company-years.
 - Yahoo's chart endpoint is unofficial and for personal use; Binance data is under Binance's terms. Neither is a licensed market data feed.
@@ -485,7 +486,7 @@ and `results/benchmark.json` (coverage). `tests/test_tag_drift_revisions.py` rec
 FY2018 report, and `RevenueFromContractWithCustomerExcludingAssessedTax` from
 FY2019, when the new revenue standard (ASC 606) took effect. Across the
 universe, 41 of 100 companies report revenue under more than one tag over
-the years, and 246 of 2,542 company-concept pairs change tag at least once.
+the years, and 248 of 2,636 company-concept pairs change tag at least once.
 A pipeline that reads one fixed tag would show revenue stopping in 2018 for
 these companies. That is why the concept dictionary lists several tags per
 concept in priority order and the app shows the tag it used next to every
@@ -494,9 +495,9 @@ revenue before its `RevenuesNetOfInterestExpense` put its FY2025 net margin at 1
 
 **A figure for a past year is not fixed once it is filed.** Each 10-K repeats
 the previous years as comparative columns, and those repeats do not always
-match what was first filed. 1,653 of 23,235 (7.1%) reported figures (one
+match what was first filed. 1,692 of 24,140 (7.0%) reported figures (one
 per company, concept and year) differ between the first filing and the
-latest one under the same tag, in 93 of the 100 companies. 1,173 of these move by
+latest one under the same tag, in 93 of the 100 companies. 1,201 of these move by
 less than 5%, but some change the meaning of a ratio:
 
 - Stock splits restate every earlier share count and EPS. Amazon's FY2021

@@ -12,7 +12,7 @@ Three parts, each of which fails the run (exit code 1) when it finds a fault:
    only into a column to the right (the next column of a two-column row).
 3. A keyboard-only walk through the DCF card: from the skip link, Tab is
    pressed until focus reaches the first assumption slider; then each of the
-   ten sliders in turn must take focus by Tab with its value as loaded
+   eleven sliders in turn must take focus by Tab with its value as loaded
    (Tab alone must change nothing), carry a label, move by one
    step on the right arrow key (and down again on the left), and the DCF value in
    the live region must change after the move. Before that, Enter on the

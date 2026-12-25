@@ -93,7 +93,7 @@ from . import screener as scr
 from . import multiples as mu
 from . import valuation as val
 from .pipeline import MAX_AGE_DAYS
-from .concepts import BRIDGE_CONCEPTS, CONCEPTS, CORE_CONCEPTS
+from .concepts import BRIDGE_CONCEPTS, CONCEPTS, CORE_CONCEPTS, DCF_CONCEPTS
 from .universe import DIVISION_NAMES, read_universe
 from .warehouse import build
 from .quarterly import normalise_quarters
@@ -600,9 +600,10 @@ def coverage(con) -> dict:
         per_company[ticker] = {"fiscal_year": year, "division": sic_division(sic.get(ticker)),
                                "found": len(found), "derived": derived, "of": len(CORE_CONCEPTS),
                                "missing": missing,
-                               "bank_lines": sorted(c for c, _ in rows
-                                                    if c not in core and c not in BRIDGE_CONCEPTS),
-                               "bridge_lines": sorted(c for c, _ in rows if c in BRIDGE_CONCEPTS)}
+                               "bank_lines": sorted(c for c, _ in rows if c not in core
+                                                    and c not in BRIDGE_CONCEPTS + DCF_CONCEPTS),
+                               "bridge_lines": sorted(c for c, _ in rows if c in BRIDGE_CONCEPTS),
+                               "dcf_lines": sorted(c for c, _ in rows if c in DCF_CONCEPTS)}
     total_found = sum(v["found"] for v in per_company.values())
     total_derived = sum(len(v["derived"]) for v in per_company.values())
     total = sum(v["of"] for v in per_company.values())
@@ -622,18 +623,19 @@ def coverage(con) -> dict:
         d["of"] += v["of"]
     for d in per_division.values():
         d["coverage"] = d["found"] / d["of"]
-    bank_lines, bridge_lines = {}, {}
+    groups = {"bank_lines": {}, "bridge_lines": {}, "dcf_lines": {}}
     for c in CONCEPTS:
         if c.core:
             continue
-        kind = "bridge_lines" if c.key in BRIDGE_CONCEPTS else "bank_lines"
+        kind = ("bridge_lines" if c.key in BRIDGE_CONCEPTS else
+                "dcf_lines" if c.key in DCF_CONCEPTS else "bank_lines")
         having = sorted(t for t, v in per_company.items() if c.key in v[kind])
-        (bridge_lines if kind == "bridge_lines" else bank_lines)[c.key] = {"companies": len(having),
+        groups[kind][c.key] = {"companies": len(having),
                              "finance_division": sum(per_company[t]["division"] == "H" for t in having),
                              "in": having}
     return {"companies": len(per_company), "concepts": len(CORE_CONCEPTS),
-            "overall": total_found / total, "bank_lines": bank_lines,
-            "bridge_lines": bridge_lines,
+            "overall": total_found / total, "bank_lines": groups["bank_lines"],
+            "bridge_lines": groups["bridge_lines"], "dcf_lines": groups["dcf_lines"],
             "overall_reported_only": (total_found - total_derived) / total,
             "derived_values": total_derived, "complete_companies":
                 sum(not v["missing"] for v in per_company.values()),
@@ -820,6 +822,66 @@ def bridge_report(b: dict) -> str:
     return "\n".join(lines)
 
 
+SBC_CHANGE = 0.05         # a value "moves" when counting stock pay changes it by more than 5%
+
+
+def sbc_effect(con) -> dict:
+    """What counting stock-based compensation as a cost does to the default
+    DCF of every company that has one with the switch off: how many values
+    move by more than 5%, the median move, the largest, and the companies the
+    switch leaves without a default because their filings tag no stock pay.
+    Also how far the latest 10-K's diluted count is from the cover page."""
+    rows, untagged, gaps, not_comparable = {}, [], {}, []
+    for t in config.COMPANIES:
+        i = val.company_inputs(con, t)
+        off = i.assumptions({val.COUNT_SBC: False})
+        if i.base is None or off is None or off.discount_rate <= off.terminal_growth:
+            continue
+        old = val.dcf(i.base, off).per_share
+        on = i.assumptions()
+        if on is None:
+            untagged.append(t)
+            continue
+        new = val.dcf(i.base, on).per_share
+        rows[t] = {"sbc_rate": round(on.sbc_rate, 5), "without": round(old, 2), "with": round(new, 2),
+                   "change": round(new / old - 1, 4) if old > 0 else None}
+        dil = i.dilution(val.dcf(i.base, on).equity_value)
+        if dil is not None and dil.comparable:
+            gaps[t] = round(dil.gap, 4)
+        elif dil is not None:
+            not_comparable.append(t)
+    changes = [r["change"] for r in rows.values() if r["change"] is not None]
+    moved = sorted(t for t, r in rows.items() if r["change"] is not None
+                   and abs(r["change"]) > SBC_CHANGE)
+    top = sorted(rows, key=lambda t: rows[t]["change"] if rows[t]["change"] is not None else 0)[:5]
+    return {"threshold": SBC_CHANGE, "compared": len(rows), "moved": len(moved), "tickers": moved,
+            "median_change": round(statistics.median(changes), 4) if changes else None,
+            "largest": {t: rows[t] for t in top},
+            "no_default_without_tag": untagged,
+            "values": rows,
+            "dilution_gap_median": round(statistics.median(gaps.values()), 4) if gaps else None,
+            "dilution_gap_above_5pct": sorted(t for t, g in gaps.items() if abs(g) > 0.05),
+            "dilution_compared": len(gaps), "dilution_not_comparable": not_comparable}
+
+
+def sbc_report(b: dict) -> str:
+    lines = [f"Stock-based compensation counted as a cost (default on) against added back: default "
+             f"DCF value moves by more than {b['threshold']:.0%} for {b['moved']} of {b['compared']} "
+             f"companies, median change {b['median_change']:+.1%}"]
+    lines.append("  largest: " + ", ".join(
+        f"{t} {v['change']:+.1%} ({v['sbc_rate']:.1%} of revenue, ${v['without']:,.2f} to "
+        f"${v['with']:,.2f})" for t, v in b["largest"].items()))
+    if b["no_default_without_tag"]:
+        lines.append("  no default with the switch on (no stock-based compensation tagged in the "
+                     "last three fiscal years): " + ", ".join(b["no_default_without_tag"]))
+    lines.append(f"  latest 10-K diluted share count against the cover page: median "
+                 f"{b['dilution_gap_median']:+.1%} over {b['dilution_compared']} companies; more than "
+                 f"5% apart for {', '.join(b['dilution_gap_above_5pct']) or 'none'}"
+                 + (f"; not on the cover page's scale (tagging error): "
+                    f"{', '.join(b['dilution_not_comparable'])}" if b["dilution_not_comparable"] else ""))
+    return "\n".join(lines)
+
+
 def residual_income_summary(con) -> dict:
     """The residual income model on every finance filer's defaults."""
     valued, not_valued, grid_ok = {}, {}, 0
@@ -994,6 +1056,7 @@ def run(extract_dir: Path = config.EXTRACT_DIR, as_of: date | None = None) -> di
         "dcf": dcf_summary(con),
         "residual_income": residual_income_summary(con),
         "bridge": bridge_effect(con),
+        "stock_based_compensation": sbc_effect(con),
         "market": market_coverage(con),
         "valuation_backtest": backtest.run(con, extract_dir),
         "library": library_summary(con, extract_dir),
@@ -1146,6 +1209,8 @@ def report(r: dict) -> str:
                      f"on {v['close_date']} ({v['gap']:+.1%}), terminal value {v['terminal_share']:.0%} of EV")
     if "bridge" in r:
         lines.append(bridge_report(r["bridge"]))
+    if "stock_based_compensation" in r:
+        lines.append(sbc_report(r["stock_based_compensation"]))
     ri = r["residual_income"]
     lines.append(f"Residual income value from the defaults: {ri['valued']} of {ri['finance_filers']} "
                  f"finance filers (SIC 60 to 67); grid centre equals the base case for "

@@ -43,8 +43,8 @@ where net claims are the DCF's bridge, debt + preferred stock +
 noncontrolling interests - cash - short-term investments (bridge.py), and
 (1 + r)^5 becomes (1 + r)^4.5 with mid-year discounting
 
-With C = NOPAT_5 x (1 - reinvestment rate) and W = working capital share x
-revenue_5, year 6 cash flow is C x (1 + g) - W x g, and TV* = that / (r - g)
+With C = NOPAT_5 x (1 - reinvestment rate) - stock-based compensation share
+x revenue_5 and W = working capital share x revenue_5, year 6 cash flow is C x (1 + g) - W x g, and TV* = that / (r - g)
 solves to
 
   g* = (TV* x r - C) / (TV* + C - W)
@@ -56,6 +56,13 @@ terminal growth gives the price and g* is None. The case is
 "inside the grid" when g* lies within the terminal growth columns of the
 sensitivity grid (base terminal growth -1 to +1 point), i.e. when moving
 terminal growth inside the grid alone could reach the later price.
+
+Stock-based compensation is subtracted from free cash flow at its default
+share of revenue (the last three fiscal years known on the filing date), as
+in the app. A case whose filings by then tag no stock-based compensation is
+skipped with that reason, as for any other missing default. Each case also
+keeps the value with stock pay added back (the switch off) on the same
+inputs, so the report compares the median gap with and without it.
 
 Run:  python -m equity_desk.backtest
 """
@@ -183,6 +190,8 @@ class Case:
     weights: str               # "market" (close on the filing date) or "book" (no close stored)
     previous_per_share: float  # the DCF before the WACC: beta 1, no debt weight, no working capital
     previous_gap: float
+    no_sbc_per_share: float    # the same DCF with stock-based compensation added back (switch off)
+    no_sbc_gap: float
     later_date: str
     later_price: float
     gap: float
@@ -258,7 +267,9 @@ def run_company(company_facts: dict, ticker: str, closes: list[tuple[str, float]
             continue
         res = val.dcf(base, a)
         # The method before the WACC, on the same inputs, for comparison.
-        prev = val.dcf(base, replace(a, beta=1.0, debt_weight=0.0, working_capital_rate=0.0))
+        prev = val.dcf(base, replace(a, beta=1.0, debt_weight=0.0, working_capital_rate=0.0,
+                                     count_sbc=False))
+        no_sbc = val.dcf(base, replace(a, count_sbc=False))
         grid = val.sensitivity(base, a)
         cells = [v for row in grid.values for v in row if v is not None]
         g_star = implied_terminal_growth(res, base, later[0])
@@ -271,6 +282,7 @@ def run_company(company_facts: dict, ticker: str, closes: list[tuple[str, float]
             debt_weight_how=defaults["debt_weight"].how, shares=base.shares, split_factor=factor,
             dcf_per_share=res.per_share, weights="market" if then else "book",
             previous_per_share=prev.per_share, previous_gap=prev.per_share / later[0] - 1,
+            no_sbc_per_share=no_sbc.per_share, no_sbc_gap=no_sbc.per_share / later[0] - 1,
             later_date=later[1], later_price=later[0],
             gap=res.per_share / later[0] - 1, implied_terminal_growth=g_star,
             grid_growth_low=lo, grid_growth_high=hi,
@@ -353,6 +365,10 @@ def summarise(cases: list[Case], skipped: list[dict]) -> dict:
         "median_gap": statistics.median(c.gap for c in cases) if n else None,
         "median_abs_gap_previous": statistics.median(abs(c.previous_gap) for c in cases) if n else None,
         "previous_below_later_price": sum(c.previous_gap < 0 for c in cases),
+        "median_abs_gap_no_sbc": statistics.median(abs(c.no_sbc_gap) for c in cases) if n else None,
+        "median_gap_no_sbc": statistics.median(c.no_sbc_gap for c in cases) if n else None,
+        "no_sbc_below_later_price": sum(c.no_sbc_gap < 0 for c in cases),
+        "median_sbc_rate": statistics.median(c.assumptions["sbc_rate"] for c in cases) if n else None,
         "dcf_below_later_price": sum(c.gap < 0 for c in cases),
         "inside_grid": sum(c.inside_grid for c in cases),
         "share_inside_grid": sum(c.inside_grid for c in cases) / n if n else None,
@@ -394,7 +410,12 @@ def report(b: dict) -> str:
         lines += [
             f"  median absolute gap {b['median_abs_gap']:.1%} (median gap {b['median_gap']:+.1%}); "
             f"DCF below the later price in {b['dcf_below_later_price']} of {b['cases']}",
-            f"  before the WACC (beta 1, no debt weight, no working capital) on the same cases: median "
+            f"  stock-based compensation added back (switch off) on the same cases: median absolute "
+            f"gap {b['median_abs_gap_no_sbc']:.1%} (median gap {b['median_gap_no_sbc']:+.1%}), below "
+            f"the later price in {b['no_sbc_below_later_price']} of {b['cases']}; median stock pay "
+            f"{b['median_sbc_rate']:.2%} of revenue",
+            f"  before the WACC (beta 1, no debt weight, no working capital, stock pay added back) on "
+            f"the same cases: median "
             f"absolute gap {b['median_abs_gap_previous']:.1%}, below the later price in "
             f"{b['previous_below_later_price']} of {b['cases']}",
             f"  market-implied terminal growth inside the grid: {b['inside_grid']} of {b['cases']} "

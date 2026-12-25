@@ -168,7 +168,7 @@ def test_the_full_sec_response_in_the_cache_agrees_with_the_extract():
 def test_bank_lines_are_not_core_and_revenue_tags_keep_their_order():
     assert [c.key for c in CONCEPTS_BY_KEY.values() if not c.core] == [
         "net_interest_income", "provision_for_credit_losses", "operating_lease_cost",
-        "short_term_investments", "loans", "operating_lease_liability", "preferred_stock",
+        "share_based_compensation", "short_term_investments", "loans", "operating_lease_liability", "preferred_stock",
         "redeemable_noncontrolling_interests", "noncontrolling_interests"]
     assert len(CORE_CONCEPTS) == 25
     # Revenues first (JPMorgan tags it with the same value as its net revenue);

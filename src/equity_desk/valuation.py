@@ -9,17 +9,35 @@ The DCF, step by step (year t = 1..5 after the latest fiscal year, year 0):
     NOPAT_t         = revenue_t x operating margin x (1 - tax rate)
     reinvestment_t  = NOPAT_t x reinvestment rate                   (capex beyond depreciation)
                       + w x (revenue_t - revenue_t-1)               (more working capital)
-    FCF_t           = NOPAT_t - reinvestment_t
+    stock pay_t     = s x revenue_t                                 (stock-based compensation)
+    FCF_t           = NOPAT_t - reinvestment_t - stock pay_t
     cost of equity  = 10-year Treasury yield + beta x equity risk premium
     cost of debt    = pre-tax cost of debt x (1 - tax rate)        (interest is deductible)
     WACC r          = (1 - debt weight) x cost of equity + debt weight x after-tax cost of debt
     PV_t            = FCF_t / (1 + r)^t
-    FCF_6           = NOPAT_5 x (1 + g_T) x (1 - reinvestment rate) - w x revenue_5 x g_T
+    FCF_6           = (NOPAT_5 x (1 - reinvestment rate) - s x revenue_5) x (1 + g_T)
+                      - w x revenue_5 x g_T
     terminal value  = FCF_6 / (r - g_T)                            (at the end of year 5)
     enterprise value = sum of PV_t + terminal value / (1 + r)^5
     equity value    = enterprise value - debt - preferred stock - noncontrolling
                       interests + cash + short-term investments    (bridge.py)
     value per share = equity value / shares outstanding (cover page)
+
+s is stock-based compensation as a share of revenue. The cash flow
+statement adds stock pay back to profit because no cash leaves, so free
+cash flow as reported (operating cash flow - capex) leaves it out. It is
+still a cost: the company pays its staff in new shares instead of cash, and
+every new share takes a slice of the value that would otherwise belong to
+today's owners. Counting it as a cost (the switch, on by default) and
+dividing by today's cover-page shares is the standard analyst correction;
+adding it back and dividing by today's shares would value the business as if
+the staff worked for free. With the switch off s counts as 0. The default is
+stock-based compensation / revenue over the last three fiscal years, and is
+'not available' when the filings tag neither ShareBasedCompensation nor
+AllocatedShareBasedCompensationExpense, so the DCF waits for a value or for
+the switch to be turned off. The card also gives the diluted weighted share
+count of the latest 10-K: the gap between it and the cover-page count is the
+options and unvested stock already granted.
 
 The operating lease liability is shown in the bridge but not deducted: the
 free cash flow is already after the whole operating lease cost (US GAAP), so
@@ -154,10 +172,19 @@ SPECS: tuple[Spec, ...] = (
     Spec("terminal_growth", "Terminal growth", 0.0, 0.04, 0.0025,
          "Growth of free cash flow every year after year five, forever. It should not "
          "exceed long-run growth of the economy; default 2.5%. Must be below the WACC."),
+    Spec("sbc_rate", "Stock-based compensation to revenue", 0.0, 0.50, 0.0025,
+         "Pay to employees in shares and options, as a share of sales. The cash flow "
+         "statement adds it back because no cash leaves, but the new shares dilute today's "
+         "owners, so with the switch on it is subtracted from every year's free cash flow. "
+         "Default: stock-based compensation / revenue over the last three fiscal years; not "
+         "available when the filings do not tag it."),
 )
 SPECS_BY_KEY = {s.key: s for s in SPECS}
 # The overrides key of the mid-year discounting switch (off by default).
 MID_YEAR = "mid_year"
+# The overrides key of the stock-based compensation switch (on by default):
+# when off, the sbc_rate slider is ignored and need not be set.
+COUNT_SBC = "count_sbc"
 
 
 @dataclass(frozen=True)
@@ -178,6 +205,13 @@ class Assumptions:
     debt_weight: float = 0.0
     working_capital_rate: float = 0.0
     mid_year: bool = False       # discount each year's cash flow from its middle
+    sbc_rate: float = 0.0        # stock-based compensation / revenue
+    count_sbc: bool = True       # subtract stock-based compensation from free cash flow
+
+    @property
+    def sbc_share(self) -> float:
+        """The share of revenue the DCF subtracts as stock pay: 0 with the switch off."""
+        return self.sbc_rate if self.count_sbc else 0.0
 
     @property
     def cost_of_equity(self) -> float:
@@ -248,6 +282,7 @@ class Year:
     pv: float
     capital: float = 0.0         # NOPAT x reinvestment rate
     working_capital: float = 0.0  # w x (revenue_t - revenue_t-1)
+    sbc: float = 0.0             # stock-based compensation, s x revenue_t
 
 
 @dataclass(frozen=True)
@@ -263,7 +298,7 @@ class DCFResult:
     per_share: float
     # FCF_6 = terminal_cash x (1 + g_T) - terminal_wc x g_T, so the terminal
     # growth a price implies has a closed form (backtest.implied_terminal_growth).
-    terminal_cash: float = 0.0   # NOPAT_5 x (1 - reinvestment rate)
+    terminal_cash: float = 0.0   # NOPAT_5 x (1 - reinvestment rate) - s x revenue_5
     terminal_wc: float = 0.0     # w x revenue_5
     # What the terminal value is multiplied by to bring it to today:
     # 1 / (1 + r)^5, or (1 + r)^0.5 / (1 + r)^5 with the mid-year switch.
@@ -291,11 +326,12 @@ def dcf(base: Base, a: Assumptions, discount_rate: float | None = None,
         nopat = revenue * a.operating_margin * (1 - a.tax_rate)
         capital = nopat * a.reinvestment_rate
         wc = a.working_capital_rate * (revenue - prev)
-        fcf = nopat - capital - wc
+        sbc = a.sbc_share * revenue
+        fcf = nopat - capital - wc - sbc
         df = 1 / (1 + r) ** (t - shift)
-        years.append(Year(t, revenue, nopat, capital + wc, fcf, df, fcf * df, capital, wc))
+        years.append(Year(t, revenue, nopat, capital + wc, fcf, df, fcf * df, capital, wc, sbc))
     pv_fcf = sum(y.pv for y in years)
-    cash5 = years[-1].nopat * (1 - a.reinvestment_rate)
+    cash5 = years[-1].nopat * (1 - a.reinvestment_rate) - a.sbc_share * years[-1].revenue
     wc5 = a.working_capital_rate * years[-1].revenue
     tv = (cash5 * (1 + g_t) - wc5 * g_t) / (r - g_t)
     tv_df = 1 / (1 + r) ** (YEARS - shift)
@@ -423,7 +459,7 @@ def scenarios(history: History | None, base: Base, a: Assumptions,
 # ---------------------------------------------------------------- tornado: one assumption at a time
 #
 # Each assumption moves by a stated step either side of its slider value
-# (kept within the slider's range) while the other nine stay at the sliders.
+# (kept within the slider's range) while the other ten stay at the sliders.
 # The steps are round amounts of a size an analyst would argue about; they
 # are not equally likely moves, so a long bar means "this input is worth
 # getting right", not "this input is the most uncertain".
@@ -439,6 +475,7 @@ TORNADO_STEPS = {
     "cost_of_debt": 0.01,           # +-1 point
     "debt_weight": 0.05,            # +-5 points
     "terminal_growth": 0.005,       # +-0.5 point
+    "sbc_rate": 0.01,               # +-1 point
 }
 
 
@@ -466,8 +503,9 @@ class Tornado:
 
 
 def tornado(base: Base, a: Assumptions, steps: dict[str, float] | None = None) -> Tornado:
-    """One-at-a-time sensitivity of value per share to each of the ten
-    assumptions, sorted by the size of the swing."""
+    """One-at-a-time sensitivity of value per share to each of the eleven
+    assumptions, sorted by the size of the swing. With the stock-based
+    compensation switch off its bar has no swing, and says why."""
     steps = steps or TORNADO_STEPS
     base_value = dcf(base, a).per_share
     bars = []
@@ -483,6 +521,8 @@ def tornado(base: Base, a: Assumptions, steps: dict[str, float] | None = None) -
                 vals.append(None)
                 why.append(f"at the {end} end the WACC {moved.discount_rate:.2%} is not above "
                            f"terminal growth {moved.terminal_growth:.2%}")
+        if s.key == "sbc_rate" and not a.count_sbc:
+            why.append("stock-based compensation is not subtracted (the switch is off)")
         bars.append(Bar(s.key, s.label, lo, hi, vals[0], vals[1], "; ".join(why)))
     bars.sort(key=lambda b: (b.swing is None, -(b.swing or 0.0)))
     return Tornado(base_value, bars)
@@ -747,6 +787,13 @@ class Inputs:
     # The latest stored stock or ETF close of any symbol, which the yield's
     # date is measured against (latest_close_date).
     latest_close_date: str | None = None
+    # The latest 10-K's diluted weighted average share count, on the close's
+    # basis (times the splits after that 10-K was filed), its fiscal year,
+    # accession and split factor; None when the 10-K does not tag it.
+    diluted_shares: float | None = None
+    diluted_fiscal_year: int | None = None
+    diluted_accession: str | None = None
+    diluted_split_factor: float = 1.0
 
     @property
     def risk_free_age(self) -> int | None:
@@ -789,13 +836,88 @@ class Inputs:
         return RIAssumptions(**{s.key: vals[s.key] for s in RI_SPECS})
 
     def assumptions(self, overrides: dict[str, float | None] | None = None) -> Assumptions | None:
-        """Defaults with the user's values on top; None if any is still missing."""
+        """Defaults with the user's values on top; None if any is still missing.
+        With the stock-based compensation switch off (overrides[COUNT_SBC] is
+        False) its share is not needed and counts as 0 if it has no value."""
+        overrides = overrides or {}
+        count = overrides.get(COUNT_SBC) is not False
         vals = {k: d.value for k, d in self.defaults.items()}
-        vals.update({k: v for k, v in (overrides or {}).items() if v is not None})
+        vals.update({k: v for k, v in overrides.items() if v is not None})
+        if not count and vals.get("sbc_rate") is None:
+            vals["sbc_rate"] = 0.0
         if self.risk_free is None or any(vals.get(s.key) is None for s in SPECS):
             return None
-        return Assumptions(risk_free=self.risk_free, mid_year=bool((overrides or {}).get(MID_YEAR)),
-                           **{s.key: vals[s.key] for s in SPECS})
+        return Assumptions(risk_free=self.risk_free, mid_year=bool(overrides.get(MID_YEAR)),
+                           count_sbc=count, **{s.key: vals[s.key] for s in SPECS})
+
+    def missing_assumptions(self, overrides: dict[str, float | None] | None = None) -> list[Spec]:
+        """The assumptions with neither a default nor a slider value, leaving
+        out stock-based compensation when its switch is off."""
+        overrides = overrides or {}
+        return [s for s in SPECS if self.defaults[s.key].value is None and overrides.get(s.key) is None
+                and not (s.key == "sbc_rate" and overrides.get(COUNT_SBC) is False)]
+
+    def dilution(self, equity_value: float) -> "Dilution | None":
+        """The value per share on the diluted share count of the latest 10-K
+        beside the one on the cover-page count; None without both counts."""
+        if self.base is None or self.diluted_shares is None or self.diluted_shares <= 0:
+            return None
+        return Dilution(self.base.shares, self.shares_as_of, self.diluted_shares,
+                        self.diluted_fiscal_year, self.diluted_accession,
+                        equity_value / self.base.shares, equity_value / self.diluted_shares)
+
+
+# A diluted count more than twice or less than half the cover page is not a
+# dilution but a tagging error (Dilution.comparable).
+DILUTION_SCALE = 2.0
+
+
+@dataclass(frozen=True)
+class Dilution:
+    """Cover-page shares against the latest 10-K's diluted weighted average
+    count. The cover page counts shares issued on its date; the diluted count
+    adds the options and unvested stock that would be issued, averaged over
+    the year, so the gap is those awards plus any buybacks or issues between
+    the year and the cover date (Salesforce's FY2026 count is 20% above a
+    cover page dated after its buybacks). The DCF divides by the cover-page
+    count, as the price does; the note shows the value on the other count."""
+    cover_shares: float
+    cover_as_of: str | None
+    diluted_shares: float
+    diluted_fiscal_year: int | None
+    diluted_accession: str | None
+    per_cover_share: float
+    per_diluted_share: float
+
+    @property
+    def gap(self) -> float:
+        """Diluted count / cover-page count - 1."""
+        return self.diluted_shares / self.cover_shares - 1
+
+    @property
+    def comparable(self) -> bool:
+        """Whether the two counts are on one scale: the diluted count within
+        DILUTION_SCALE times the cover page either way. McDonald's FY2025
+        10-K tags 716.4 diluted shares, the figure it prints in millions."""
+        ratio = self.diluted_shares / self.cover_shares
+        return 1 / DILUTION_SCALE <= ratio <= DILUTION_SCALE
+
+    def note(self) -> str:
+        if not self.comparable:
+            return (f"Value per share uses the {self.cover_shares / 1e6:,.1f}m shares on the cover "
+                    f"page ({self.cover_as_of}). The FY{self.diluted_fiscal_year} 10-K tags a diluted "
+                    f"weighted average count of {self.diluted_shares:,.0f} ({self.diluted_accession}), "
+                    f"not within {DILUTION_SCALE:g} times the cover page either way, so it is taken "
+                    "as a tagging error (a figure in millions tagged as units) and no value on it "
+                    "is shown.")
+        more = "more" if self.gap >= 0 else "fewer"
+        return (f"Value per share uses the {self.cover_shares / 1e6:,.1f}m shares on the cover page "
+                f"({self.cover_as_of}). The FY{self.diluted_fiscal_year} 10-K's diluted weighted "
+                f"average count is {self.diluted_shares / 1e6:,.1f}m ({self.diluted_accession}), "
+                f"{abs(self.gap) * 100:.1f}% {more}: options and unvested stock already granted, "
+                f"and shares bought back or issued between the year and the cover date. "
+                f"On that count the value would be ${self.per_diluted_share:,.2f} a share "
+                f"instead of ${self.per_cover_share:,.2f}.")
 
 
 def _clip(x: float, spec: Spec) -> float:
@@ -895,6 +1017,23 @@ def _working_capital_default(recent: list[dict], reinvest_rule: int | None, spec
     return Default(_clip(w, spec), f"(current assets - cash) - (current liabilities - short-term "
                                    f"debt) {_m(wc)} / revenue {_m(rev)}, "
                                    f"{_span([u[0] for u in used])}{note}")
+
+
+def _sbc_default(recent: list[dict], spec: Spec, span: str) -> Default:
+    """Total stock-based compensation / total revenue over the years of the
+    last three that have both lines; not available when none has it."""
+    used = [r for r in recent if r.get("share_based_compensation") is not None
+            and r.get("revenue")]
+    if not used:
+        return Default(None, "not available: the filings tag no stock-based compensation "
+                             f"(ShareBasedCompensation or AllocatedShareBasedCompensationExpense) "
+                             f"in {span}; set a share, or turn the stock pay switch off, to run "
+                             "the DCF")
+    sbc, rev = sum(r["share_based_compensation"] for r in used), sum(r["revenue"] for r in used)
+    s = sbc / rev
+    note = "" if _clip(s, spec) == s else f", {_pct(s)} kept within the slider range"
+    return Default(_clip(s, spec), f"stock-based compensation {_m(sbc)} / revenue {_m(rev)}, "
+                                   f"{_span([r['fiscal_year'] for r in used])}{note}")
 
 
 def _debt(r: dict | None) -> float | None:
@@ -1033,6 +1172,7 @@ def defaults_from_filings(rows: list[dict], market: Market | None = None) -> dic
     out["cost_of_debt"] = _cost_of_debt_default(rows, market, SPECS_BY_KEY["cost_of_debt"])
     out["debt_weight"] = _debt_weight_default(last, market, SPECS_BY_KEY["debt_weight"])
 
+    out["sbc_rate"] = _sbc_default(recent, SPECS_BY_KEY["sbc_rate"], span)
     out["equity_risk_premium"] = Default(DEFAULT_ERP, "5%, a common round assumption (not from "
                                                       "the filings); adjust it")
     out["terminal_growth"] = Default(DEFAULT_TERMINAL_GROWTH, "2.5%, about long-run nominal growth "
@@ -1173,6 +1313,22 @@ def stored_closes(con, symbol: str) -> list[tuple[str, float]]:
         "SELECT date, close FROM raw.prices WHERE symbol = ? ORDER BY date", [symbol]).fetchall()]
 
 
+def diluted_shares(con, ticker: str, fiscal_year: int | None) -> tuple[float, str, float] | None:
+    """(diluted weighted average shares on the close's basis, accession, split
+    factor) of one fiscal year: the stored count times the splits dated after
+    the 10-K it comes from was filed, since a 10-K filed after a split
+    already reports on the new basis (as the P/E's diluted EPS)."""
+    if fiscal_year is None:
+        return None
+    row = con.execute("SELECT value, accession, filed FROM staging.fundamentals WHERE ticker = ? "
+                      "AND fiscal_year = ? AND concept = 'shares_diluted'",
+                      [ticker, fiscal_year]).fetchone()
+    if row is None or row[0] is None:
+        return None
+    factor = split_factor(stored_splits(con, ticker), str(row[2]))
+    return row[0] * factor, row[1], factor
+
+
 def company_inputs(con, ticker: str) -> Inputs:
     cur = con.execute(_ROWS_SQL, [ticker])
     cols = [d[0] for d in cur.description]
@@ -1196,6 +1352,7 @@ def company_inputs(con, ticker: str) -> Inputs:
     price_date = str(price[1]) if price and price[1] is not None else None
     stock = stored_closes(con, ticker) if price_value is not None else []
     beta = estimate_beta(stock, stored_closes(con, MARKET_SYMBOL)) if stock else None
+    diluted = diluted_shares(con, ticker, last.get("fiscal_year"))
     market = Market(ticker=ticker, risk_free=rf[0] if rf else None, price=price_value,
                     price_date=price_date, shares=shares[0] if shares else None, beta=beta)
     return Inputs(ticker=ticker, name=name, sic=sic, fiscal_year=last.get("fiscal_year"),
@@ -1207,4 +1364,8 @@ def company_inputs(con, ticker: str) -> Inputs:
                   shares_split_factor=factor, history=filed_history(rows),
                   shares=shares[0] if shares else None, book_equity=last.get("equity"),
                   ri_defaults=ri_defaults_from_filings(rows, market), bridge=lines,
-                  latest_close_date=latest_close_date(con))
+                  latest_close_date=latest_close_date(con),
+                  diluted_shares=diluted[0] if diluted else None,
+                  diluted_fiscal_year=last.get("fiscal_year") if diluted else None,
+                  diluted_accession=diluted[1] if diluted else None,
+                  diluted_split_factor=diluted[2] if diluted else 1.0)

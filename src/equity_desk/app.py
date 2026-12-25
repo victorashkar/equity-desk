@@ -315,8 +315,8 @@ def _company_callbacks(app: Dash, db, companies: list[dict], cov: queries.Covera
 
     @app.callback(Output("dcf-result", "children"), Output("dcf-live", "children"),
                   Input("ticker", "value"), *DCF_IN)
-    def _dcf(ticker, values, mid):
-        return dcf_outputs(val.company_inputs(db.cursor(), ticker), overrides_from_sliders(values, mid))
+    def _dcf(ticker, values, mid, sbc):
+        return dcf_outputs(val.company_inputs(db.cursor(), ticker), overrides_from_sliders(values, mid, sbc))
 
     @app.callback(Output("dcf-card-box", "style"), Output("ri-card-box", "style"),
                   Output({"type": "ri", "key": ALL}, "value"),
@@ -337,24 +337,24 @@ def _company_callbacks(app: Dash, db, companies: list[dict], cov: queries.Covera
     @app.callback(Output("dcf-football", "figure"), Output("dcf-football-detail", "children"),
                   Input("ticker", "value"), *DCF_IN,
                   Input("theme-light", "value"))
-    def _dcf_football(ticker, values, mid, light):
+    def _dcf_football(ticker, values, mid, sbc, light):
         con = db.cursor()
-        return football(con, val.company_inputs(con, ticker), overrides_from_sliders(values, mid),
+        return football(con, val.company_inputs(con, ticker), overrides_from_sliders(values, mid, sbc),
                         [p.ticker for p in peer_model.peers.get(ticker, [])],
                         dark=theme_name(light) == "dark")
 
     @app.callback(Output("dcf-scenarios-box", "children"), Output("dcf-tornado", "figure"),
                   Output("dcf-tornado-note", "children"), Input("ticker", "value"),
                   *DCF_IN, Input("theme-light", "value"))
-    def _dcf_scenarios(ticker, values, mid, light):
-        return dcf_scenarios(val.company_inputs(db.cursor(), ticker), overrides_from_sliders(values, mid),
+    def _dcf_scenarios(ticker, values, mid, sbc, light):
+        return dcf_scenarios(val.company_inputs(db.cursor(), ticker), overrides_from_sliders(values, mid, sbc),
                              dark=theme_name(light) == "dark")
 
     @app.callback(Output("dcf-surface", "figure"), Output("dcf-surface-note", "children"),
                   Input("ticker", "value"), *DCF_IN,
                   Input("dcf-surface-view", "value"), Input("theme-light", "value"))
-    def _dcf_surface(ticker, values, mid, view, light):
-        return dcf_surface(val.company_inputs(db.cursor(), ticker), overrides_from_sliders(values, mid),
+    def _dcf_surface(ticker, values, mid, sbc, view, light):
+        return dcf_surface(val.company_inputs(db.cursor(), ticker), overrides_from_sliders(values, mid, sbc),
                            view, dark=theme_name(light) == "dark")
 
     @app.callback(Output("statement", "children"), Input("ticker", "value"),

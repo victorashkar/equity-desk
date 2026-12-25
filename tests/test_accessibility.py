@@ -83,10 +83,10 @@ def test_every_control_has_a_label(app):
         if not inside and target not in label_for:
             unlabelled.append(target)
     assert unlabelled == []
-    # 10 DCF and 4 residual income sliders, 2 x 17 screener bounds and the
+    # 11 DCF and 4 residual income sliders, 2 x 17 screener bounds and the
     # percentile pair, and the dropdowns of every tab.
     kinds = [type(c).__name__ for c, _ in controls]
-    assert kinds.count("Slider") == len(val.SPECS) + len(val.RI_SPECS) == 14
+    assert kinds.count("Slider") == len(val.SPECS) + len(val.RI_SPECS) == 15
     assert kinds.count("Dropdown") == 12
 
 
@@ -103,7 +103,7 @@ def test_slider_labels_point_at_the_slider_and_say_the_unit(app):
     # the step when focus left it, so a keyboard user tabbing past changed
     # the value (found by the keyboard walk of scripts/a11y_check.py).
     sliders = [c for c in nodes if isinstance(c, dcc.Slider)]
-    assert len(sliders) == 14 and all(c.allow_direct_input is False for c in sliders)
+    assert len(sliders) == 15 and all(c.allow_direct_input is False for c in sliders)
     # The id Dash writes into the page for a dict id: keys sorted, compact JSON.
     assert dom_id({"type": "dcf", "key": "beta"}) == '{"key":"beta","type":"dcf"}'
 
@@ -121,10 +121,10 @@ def test_valuation_cards_have_live_regions(app):
 
 
 def test_live_text_hand_checked(wh):
-    # Coca-Cola on its defaults: $58.35 at a WACC of 5.88% (docs/HOW_IT_WORKS.md),
-    # against the close of $92.78: 58.35 / 92.78 - 1 = -37.1%.
+    # Coca-Cola on its defaults: $56.28 at a WACC of 5.88% (docs/HOW_IT_WORKS.md),
+    # against the close of $92.78: 56.28 / 92.78 - 1 = -39.3%.
     ko = val.company_inputs(wh, "KO")
-    assert dcf_live_text(ko, {}) == ("DCF value $58.35 per share at a WACC of 5.88%, -37.1% "
+    assert dcf_live_text(ko, {}) == ("DCF value $56.28 per share at a WACC of 5.88%, -39.3% "
                                      f"from the close of $92.78 on {ko.price_date}.")
     # A slider move changes the sentence a screen reader hears.
     moved = dcf_live_text(ko, {"terminal_growth": 0.03})
@@ -151,7 +151,7 @@ def test_the_committed_browser_run_passed():
     assert len(r["tab_order"]) == 3 * len(TABS)
     assert all(v["faults"] == [] for v in r["tab_order"].values())
     walk_ = r["keyboard_walk"]
-    assert len(walk_["sliders"]) == len(val.SPECS) == 10 and walk_["faults"] == []
+    assert len(walk_["sliders"]) == len(val.SPECS) == 11 and walk_["faults"] == []
     assert all(s["recomputed"] and s["label"] for s in walk_["sliders"])
     # Tab alone left Coca-Cola's revenue growth at its default, 3.689%.
     assert walk_["sliders"][0]["label"] == "Revenue growth per year (percent)"
