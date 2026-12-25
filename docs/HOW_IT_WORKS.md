@@ -1519,8 +1519,8 @@ Verizon). When the company's own figure is missing or negative (an
 operating loss, a loss per share), the row reads "not meaningful" with the
 reason and has no bar. Nothing is estimated.
 
-For Coca-Cola on 21 December 2026 the bars run: DCF $33.75 to $143.71 (base
-$56.28); EV/Revenue $20.25 to $82.42; EV/EBIT $30.25 to $56.66; EV/EBITDA
+For Coca-Cola on 21 December 2026 the bars run: DCF $35.09 to $148.60 (base
+$58.35); EV/Revenue $20.25 to $82.42; EV/EBIT $30.25 to $56.66; EV/EBITDA
 $16.42 (Verizon is the only peer with both operating income and
 depreciation tagged, so it is a single point); P/E $37.57 to $76.60; traded
 range $67.27 to $100.56, with the close at $92.78. Every peer bar and

@@ -10,6 +10,7 @@
 import csv
 import json
 import re
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -292,8 +293,12 @@ def test_wacc_by_hand_equals_the_app(wh):
     assert round(a.wacc, 4) == 0.0588
 
 
-def hand_dcf(rate=None, terminal=0.025):
-    """Steps 6 and 7 of the page with no code from the project."""
+def hand_dcf(rate=None, terminal=0.025, added_back=0.0):
+    """Steps 6 and 7 of the page with no code from the project. Coca-Cola's
+    reinvestment rate comes from capex and depreciation, and its operating
+    margin is already after the stock pay expense, so with the switch on there
+    is no stock pay line; with it off `added_back` (0.58%) of revenue is added
+    back, as the cash flow statement does."""
     d = hand_defaults()
     rate = hand_wacc() if rate is None else rate
     revenue, pv, nopat = x("revenue", 2025), 0.0, 0.0
@@ -301,9 +306,9 @@ def hand_dcf(rate=None, terminal=0.025):
         prev, revenue = revenue, revenue * (1 + d["revenue_growth"])
         nopat = revenue * d["operating_margin"] * (1 - d["tax_rate"])
         fcf = (nopat * (1 - d["reinvestment_rate"]) - d["working_capital_rate"] * (revenue - prev)
-               - d["sbc_rate"] * revenue)
+               + added_back * revenue)
         pv += fcf / (1 + rate) ** t
-    fcf6 = ((nopat * (1 - d["reinvestment_rate"]) - d["sbc_rate"] * revenue) * (1 + terminal)
+    fcf6 = ((nopat * (1 - d["reinvestment_rate"]) + added_back * revenue) * (1 + terminal)
             - d["working_capital_rate"] * revenue * terminal)
     tv = fcf6 / (rate - terminal)
     equity = pv + tv / (1 + rate) ** 5 - NET_CLAIMS
@@ -316,19 +321,40 @@ def test_dcf_by_hand_equals_the_app(wh):
     # The page's close is $92.78; the stored one is the 32-bit float 92.779999, which
     # moves the debt weight in the 8th digit, hence 1e-6 rather than 1e-9.
     assert result.per_share == pytest.approx(hand_dcf(), rel=1e-6)
-    assert round(result.per_share, 2) == 56.28
+    assert round(result.per_share, 2) == 58.35
     assert NET_CLAIMS == 33_726
-    # Step 4: 819 / 140,756 = 0.58%; with the switch off the page's $58.35.
+    # Stock pay counted once: inside the margin, no separate line.
+    assert inputs.sbc_in_margin and all(y.sbc == 0 for y in result.years)
+    # Step 4: 819 / 140,756 = 0.58%; with the switch off it is added back, the page's $60.42.
     assert sum(x("share_based_compensation", y) for y in (2023, 2024, 2025)) == 819
     off = valuation.dcf(inputs.base, inputs.assumptions({valuation.COUNT_SBC: False}))
-    assert round(off.per_share, 2) == 58.35
+    assert off.per_share == pytest.approx(hand_dcf(added_back=819 / 140_756), rel=1e-6)
+    assert round(off.per_share, 2) == 60.42
     assert round(off.per_share - result.per_share, 2) == 2.07
-    # The dilution note: 242,092m / 4,313m diluted shares = $56.13, 0.3% more shares.
+    # Before issue 113 the switch on subtracted the 0.58% again: the page's old $56.28.
+    old = valuation.dcf(inputs.base, replace(inputs.assumptions(), sbc_in_margin=False))
+    assert old.per_share == pytest.approx(hand_dcf(added_back=-819 / 140_756), rel=1e-6)
+    assert round(old.per_share, 2) == 56.28
+    # The dilution note: 251,013m / 4,313m diluted shares = $58.20, 0.3% more shares.
     dil = inputs.dilution(result.equity_value)
     assert dil.diluted_shares == DILUTED_SHARES_2025 and dil.diluted_accession == TEN_K
-    assert round(result.equity_value / 1e6) == 242_092
-    assert round(242_092 / 4_313, 2) == round(dil.per_diluted_share, 2) == 56.13
+    assert round(result.equity_value / 1e6) == 251_013
+    assert round(251_013 / 4_313, 2) == round(dil.per_diluted_share, 2) == 58.20
     assert round(dil.gap, 3) == 0.003
+
+
+def test_the_10k_puts_stock_pay_inside_operating_income():
+    # Step 4 quotes Item 8 of the FY2025 10-K: the expense is in SG&A, so
+    # operating income and the margin are already after it.
+    import gzip
+    path = config.EXTRACT_DIR / "filings" / f"KO_10-K_{TEN_K}.jsonl.gz"
+    with gzip.open(path, "rt", encoding="utf-8") as fh:
+        passages = [json.loads(line) for line in fh][1:]
+    quote = ("Stock-based compensation expense in 2025 and 2024 was recorded in the line item "
+             "selling, general and administrative expenses in our consolidated statements of income")
+    holding = [p for p in passages if quote in " ".join(p["text"].split())]
+    assert holding and holding[0]["section"] == "8" and holding[0]["accession"] == TEN_K
+    assert " ".join(quote.split()) in " ".join(DOC.split())
 
 
 def test_sensitivity_grid_by_hand_equals_the_app(wh):
@@ -382,7 +408,7 @@ def printed_figures(wh) -> list[str]:
         f"{1 - r.per_share / inputs.price:.0%} below the",
     ]
     rows = {"Revenue": "revenue", "NOPAT": "nopat", "Capex beyond depreciation": "capital",
-            "Working capital": "working_capital", "Stock-based compensation": "sbc",
+            "Working capital": "working_capital",
             "Free cash flow": "fcf", "Present value": "pv"}
     for label, attr in rows.items():
         out.append(f"| {label} | " + " | ".join(m(getattr(y, attr)) for y in r.years) + " |")
@@ -545,15 +571,14 @@ def test_scenario_rule_by_hand_equals_the_app(wh):
         for t in range(1, 6):
             prev, revenue = revenue, revenue * (1 + g)
             nopat = revenue * m * (1 - d["tax_rate"])
-            fcf = (nopat * (1 - d["reinvestment_rate"]) - d["working_capital_rate"] * (revenue - prev)
-                   - d["sbc_rate"] * revenue)
+            fcf = nopat * (1 - d["reinvestment_rate"]) - d["working_capital_rate"] * (revenue - prev)
             pv += fcf / (1 + rate) ** t
-        fcf6 = ((nopat * (1 - d["reinvestment_rate"]) - d["sbc_rate"] * revenue) * 1.025
+        fcf6 = (nopat * (1 - d["reinvestment_rate"]) * 1.025
                 - d["working_capital_rate"] * revenue * 0.025)
         per_share = (pv + fcf6 / (rate - 0.025) / (1 + rate) ** 5 - NET_CLAIMS) \
             * 1e6 / SHARES
         assert r.per_share == pytest.approx(per_share, rel=1e-6), r.name
-    assert [round(r.per_share, 2) for r in s.rows] == [29.47, 56.69, 78.95]
+    assert [round(r.per_share, 2) for r in s.rows] == [30.83, 58.69, 81.54]
 
 
 def test_tornado_rows_by_hand(wh):
@@ -565,18 +590,19 @@ def test_tornado_rows_by_hand(wh):
     grid = valuation.sensitivity(inputs.base, a)
     assert bars["terminal_growth"].low_value == pytest.approx(grid.values[2][1], rel=1e-12)
     assert bars["terminal_growth"].high_value == pytest.approx(grid.values[2][3], rel=1e-12)
-    # Beta 0.44: the page's WACC 6.78%, and steps 6 and 7 at that rate give $42.79.
+    # Beta 0.44: the page's WACC 6.78%, and steps 6 and 7 at that rate give $44.43.
     d = hand_defaults()
     beta = d["beta"] + 0.2
     ke = TREASURY_10Y + beta * 0.05
     rate = (1 - d["debt_weight"]) * ke + d["debt_weight"] * d["cost_of_debt"] * (1 - d["tax_rate"])
     assert round(rate, 4) == 0.0678
     assert bars["beta"].high_value == pytest.approx(hand_dcf(rate), rel=1e-6)
-    assert round(bars["beta"].high_value, 2) == 42.79
-    # Stock pay +-1 point, floored at 0%: the low end is the value with the switch off.
-    off = valuation.dcf(inputs.base, inputs.assumptions({valuation.COUNT_SBC: False})).per_share
-    assert bars["sbc_rate"].low_input == 0.0
-    assert bars["sbc_rate"].low_value == pytest.approx(off, rel=1e-12)
+    assert round(bars["beta"].high_value, 2) == 44.43
+    # Stock pay is counted once inside the margin, so its share moves nothing:
+    # both ends are the base value and the row says why.
+    assert bars["sbc_rate"].swing == 0
+    assert bars["sbc_rate"].low_value == bars["sbc_rate"].high_value == t.base_value
+    assert "counted once inside the operating margin" in bars["sbc_rate"].reason
     assert t.bars[0].key == "beta" and t.base_value == valuation.dcf(inputs.base, a).per_share
 
 

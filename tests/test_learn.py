@@ -93,15 +93,17 @@ def test_apple_dcf_matches_the_closed_form(wh):
     """Five growing cash flows are a geometric series, so the value has a closed
     form: PV(1-5) = F1 / (1 + r) x sum over t of q^(t-1), q = (1 + g) / (1 + r).
     With working capital w, F_t = revenue_t-1 x ((1 + g) x K - w x g) where
-    K = margin x (1 - tax) x (1 - reinvestment) - s, s the stock-based
-    compensation share, still growing at g."""
+    K = margin x (1 - tax) x (1 - reinvestment) - s*, s* the stock pay line's
+    share of revenue (0 for Apple: its margin already holds the stock pay
+    expense, counted once there), still growing at g."""
     ls = learn.lesson(wh, "dcf", "AAPL")
     inputs = val.company_inputs(wh, "AAPL")
     a, b = inputs.assumptions(), inputs.base
     g, gt, w = a.revenue_growth, a.terminal_growth, a.working_capital_rate
     r = (1 - a.debt_weight) * (a.risk_free + a.beta * a.equity_risk_premium) \
         + a.debt_weight * a.cost_of_debt * (1 - a.tax_rate)
-    k = a.operating_margin * (1 - a.tax_rate) * (1 - a.reinvestment_rate) - a.sbc_rate
+    assert a.sbc_share == 0.0
+    k = a.operating_margin * (1 - a.tax_rate) * (1 - a.reinvestment_rate) - a.sbc_share
     f1 = b.revenue * ((1 + g) * k - w * g)
     q = (1 + g) / (1 + r)
     pv5 = f1 / (1 + r) * (1 - q ** 5) / (1 - q)
@@ -113,7 +115,7 @@ def test_apple_dcf_matches_the_closed_form(wh):
     s = steps(ls)
     assert s["Present value of years 1-5"].value == pytest.approx(pv5, rel=1e-12)
     assert s["Value per share"].value == pytest.approx(per_share, rel=1e-12)
-    assert s["Value per share"].shown == "$128.57"
+    assert s["Value per share"].shown == "$144.73"
     assert s["Year 1 revenue"].working.startswith("$478,834m x (1 + 7.70%)")
     assert s["Cost of equity"].working == "5.02% + 1.06 x 5.00% = 10.32%"
     assert s["Cost of debt after tax"].working == "6.52% x (1 - 16.99%) = 5.41%"
@@ -178,7 +180,7 @@ def test_every_lesson_on_every_company_matches_the_app(wh):
     # Goldman Sachs, Morgan Stanley and Wells Fargo have revenue since the bank
     # tags were added, so the margins lesson works on all 100 companies.
     assert got == {"statements": (86, 135), "margins": (100, 315), "roe_roic": (57, 171),
-                   "dcf": (48, 192), "multiples": (69, 253), "indicators": (100, 500)}
+                   "dcf": (50, 200), "multiples": (69, 253), "indicators": (100, 500)}
 
 
 def test_missing_inputs_give_no_example_and_say_why(wh):

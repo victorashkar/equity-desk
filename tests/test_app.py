@@ -214,32 +214,31 @@ def test_3d_view_is_in_the_dcf_card_and_follows_the_sliders(wh):
     fig, note = dcf_surface(inputs, {}, "rate_growth")
     value, plane = fig.data[0], fig.data[1]
     # The value surface is the sensitivity grid on a finer mesh: its centre is the
-    # base case, $128.57 ($144.73 with stock pay added back, $143.33 before the
-    # bridge added Apple's $20,417m of current marketable securities), and the
-    # plane sits at the $342.01 close.
+    # base case, $144.73 with stock pay counted once inside the margin ($128.57
+    # under the double count, $143.33 before the bridge added Apple's $20,417m
+    # of current marketable securities), and the plane sits at the $342.01 close.
     grid = val.sensitivity(inputs.base, inputs.assumptions())
-    assert value.z[8][6] == grid.centre and round(grid.centre, 2) == 128.57
+    assert value.z[8][6] == grid.centre and round(grid.centre, 2) == 144.73
     assert {z for row in plane.z for z in row} == {inputs.price}
     assert fig.data[-1].name == "Current sliders" and fig.data[-1].z == (grid.centre,)
     # No point reaches the price, so no orange line is drawn.
     assert [d.name for d in fig.data] == ["DCF value per share", "Price plane", "Current sliders"]
     assert "0 of its 221 points (0.0%)" in note
-    assert "At the current WACC of 10.24% the price needs terminal growth at 7.74%, outside " \
+    assert "At the current WACC of 10.24% the price needs terminal growth at 7.40%, outside " \
            "the 1.00% to 4.00% shown" in note
     # Moving the equity risk premium to 2% re-centres the surface on a 7.11% WACC
     # (5.02% + 1.06 x 2% = 7.14% cost of equity); at that WACC the price needs
-    # terminal growth of 4.31%, just outside the surface, but at lower WACCs the
-    # surface reaches the price and the line appears.
+    # terminal growth of 3.92%, inside the surface, and the line appears.
     fig, note = dcf_surface(inputs, {"equity_risk_premium": 0.02}, "rate_growth")
     assert "Value = price" in [d.name for d in fig.data]
-    assert "WACC of 7.11% the price needs terminal growth at 4.31%, outside" in note
-    assert "34 of its 221 points (15.4%)" in note
+    assert "WACC of 7.11% the price needs terminal growth at 3.92% (the slider" in note
+    assert "48 of its 221 points (21.7%)" in note
     a = inputs.assumptions({"equity_risk_premium": 0.02})
     g = sf.rate_growth(inputs.base, a, inputs.price).implied[8]
     assert val.dcf(inputs.base, a, terminal_growth=g).per_share == pytest.approx(inputs.price)
     fig, note = dcf_surface(inputs, {}, "growth_margin")
     assert fig.layout.scene.xaxis.title.text == "Operating margin (%)"
-    assert "needs operating margin at 79.65%" in note
+    assert "needs operating margin at 76.06%" in note
 
 
 def test_3d_view_explains_why_it_is_empty(wh):

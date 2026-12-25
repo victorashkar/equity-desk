@@ -42,6 +42,7 @@ ROWS = (
     ("Cash flow statement", None, ""),
     ("Depreciation and amortisation", "depreciation", "m"),
     ("Increase in working capital", "change_wc", "m"),
+    ("Stock pay added back (non-cash)", "sbc_addback", "m"),
     ("Operating cash flow", "operating_cash_flow", "m"),
     ("Capex", "capex", "m"),
     ("Capex less depreciation", "net_capex", "m"),
@@ -124,8 +125,13 @@ def assumption_rows(inputs: val.Inputs, overrides: dict, p: pj.Projection) -> li
         spec = val.SPECS_BY_KEY[key]
         v = _value(inputs, overrides, key)
         default = inputs.defaults[key]
-        if key == "sbc_rate" and (overrides or {}).get(val.COUNT_SBC) is False:
-            out.append((spec.label, "0% (switch off)", "the DCF's stock pay switch is off"))
+        if key == "sbc_rate" and not inputs.needs_sbc_rate(overrides):
+            why = ("not a separate line: the operating margin is already after the stock pay "
+                   "expense, so it is counted once there" if (overrides or {}).get(val.COUNT_SBC)
+                   is not False else "the switch is off and the reinvestment rate comes from "
+                   "reported free cash flow, which already adds stock pay back")
+            out.append((spec.label, pct(v, 2) if v is not None else NOT_AVAILABLE,
+                        f"{why}; default: {default.how}"))
             continue
         # A slider holds its default rounded to its step, so a move is a
         # difference of more than half a step.
@@ -173,16 +179,20 @@ def notes(p: pj.Projection, inputs: val.Inputs) -> list[str]:
                    "the projection shows capex less depreciation as one line and no operating "
                    "or investing subtotal.")
     if any(c.buyback for c in p.projected):
-        line = ("Shares bought back: the DCF counts stock pay as a cost paid in cash, here the "
-                "cash that buys back the shares given to staff so the share count stays flat. ")
-        if inputs.defaults["reinvestment_rate"].how.startswith("depreciation not tagged"):
-            line += ("Its reinvestment rate comes from free cash flow, which adds stock pay "
-                     "back, so the cost is counted once.")
-        else:
-            line += ("The operating margin is already after the stock pay expense, so this line "
-                     "counts it a second time (docs/HOW_IT_WORKS.md, section 8); turn the stock "
-                     "pay switch off to see the statements without it.")
-        out.append(line)
+        out.append("Shares bought back: the reinvestment rate comes from reported free cash flow, "
+                   "which adds stock pay back, so the DCF counts stock pay as a cost here: the "
+                   "cash that buys back the shares given to staff so the share count stays flat.")
+    elif any(c.sbc_addback for c in p.projected):
+        out.append("Stock pay added back: the switch is off, so the stock pay expense inside "
+                   "operating income is added back as non-cash, as a filed cash flow statement "
+                   "does, and equity rises by the shares given to staff.")
+    elif inputs.sbc_in_margin:
+        out.append("Stock pay is a cost counted once, inside operating income: GAAP operating "
+                   "income is after the stock pay expense, so there is no separate line "
+                   "(docs/HOW_IT_WORKS.md, section 8).")
+    else:
+        out.append("No stock pay line: the switch is off and the reinvestment rate comes from "
+                   "reported free cash flow, which already adds stock pay back.")
     out.append(f"FY{fy} is the 10-K as filed: its net income includes other income and costs "
                "below operating income that the projection does not carry forward, its shares "
                "bought back are all the repurchases it reports, and the subtotals it does not "

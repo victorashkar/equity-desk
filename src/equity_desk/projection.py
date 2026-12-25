@@ -25,11 +25,13 @@ Year t = 1..5 after the latest fiscal year (year 0):
     capex_t             = depreciation_t + the DCF's capital_t      (capital_t = NOPAT_t x
                                                                      reinvestment rate)
     change in WC_t      = the DCF's working capital_t = w x (revenue_t - revenue_t-1)
-    operating cash_t    = net income_t + depreciation_t - change in WC_t
+    stock pay added back_t = - the DCF's stock pay line, when it is negative (switch off
+                          with the margin after the expense: the shares are issued to staff)
+    operating cash_t    = net income_t + depreciation_t + stock pay added back_t - change in WC_t
     investing cash_t    = - capex_t
     new debt_t          = debt_t - debt_t-1,  debt_t = debt-to-revenue x revenue_t  (rule 3)
     dividends_t         = payout ratio x net income_t (0 in a loss year)            (rule 2)
-    stock pay bought back_t = the DCF's stock pay_t = s x revenue_t
+    stock pay bought back_t = the DCF's stock pay line, when it is positive (s x revenue_t)
     financing cash_t    = new debt_t - dividends_t - stock pay bought back_t
     change in cash_t    = operating + investing + financing cash_t
 
@@ -42,16 +44,20 @@ Year t = 1..5 after the latest fiscal year (year 0):
                           - net PP&E_0 (goodwill, intangibles, investments, leases and
                           other liabilities, minority interests)
     debt_t              = debt-to-revenue x revenue_t
-    equity_t            = equity_t-1 + net income_t - dividends_t - stock pay bought back_t
+    equity_t            = equity_t-1 + net income_t + stock pay added back_t - dividends_t
+                          - stock pay bought back_t
 
 Why it balances: assets move by the change in cash plus the change in working
-capital plus capex less depreciation, which is net income + new debt -
-dividends - stock pay bought back; debt + equity move by exactly the same.
+capital plus capex less depreciation, which is net income + stock pay added
+back + new debt - dividends - stock pay bought back; debt + equity move by
+exactly the same (shares given to staff raise equity, shares bought back
+lower it).
 
 The unlevered free cash flow, the cash the business makes before paying
 lenders and shareholders, is
 
-    unlevered FCF_t     = NOPAT_t + depreciation_t - capex_t - change in WC_t - stock pay_t
+    unlevered FCF_t     = NOPAT_t + depreciation_t + stock pay added back_t - capex_t
+                          - change in WC_t - stock pay bought back_t
                         = NOPAT_t - capital_t - change in WC_t - stock pay_t
 
 which is the DCF's free cash flow for that year exactly, since every part is
@@ -59,15 +65,18 @@ the DCF's own number. Net income adds back the after-tax interest it paid to
 reach NOPAT: change in cash = unlevered FCF - interest x (1 - tax rate) + new
 debt - dividends.
 
-Stock pay. The DCF subtracts stock pay (on by default) as a cost the company
-pays in cash: here, the cash spent buying back the shares it gives its staff,
-so the share count stays flat as the DCF's division by today's shares
-assumes. The operating margin it starts from is GAAP operating income /
-revenue, and GAAP operating income is already after the stock pay expense, so
-when depreciation is tagged (rule 1 of the reinvestment default) the DCF
-charges stock pay twice: once inside the margin and once as this buyback. The
-projection follows the DCF so the two agree, and shows the buyback as its own
-line; HOW_IT_WORKS section 8 explains the double count.
+Stock pay. The operating income projected is GAAP's, after the stock pay
+expense. With the DCF's switch on (stock pay a cost, counted once) and the
+reinvestment rate from capex and depreciation, that expense is the whole
+charge: no stock pay line, as if the shares given to staff were bought back
+with the cash, so the share count stays flat as the DCF's division by today's
+shares assumes. With the switch off the expense is added back to operating
+cash flow, as a filed cash flow statement does, and equity rises by the
+shares issued. Where depreciation is not tagged the reinvestment rate comes
+from reported free cash flow, which already adds stock pay back; there the
+switch on shows it as shares bought back in financing, and the switch off
+shows nothing. Before issue 113 the DCF, and so this projection, charged
+stock pay twice where the margin already held it.
 
 The three rules from the filings (each with its figures in `how`):
 
@@ -129,6 +138,7 @@ class Column:
     investing_cash_flow: float | None = None
     new_debt: float | None = None
     dividends: float | None = None
+    sbc_addback: float | None = None         # projected: stock pay added back; year 0: filed
     buyback: float | None = None             # projected: stock pay bought back; year 0: filed repurchases
     financing_cash_flow: float | None = None
     change_in_cash: float | None = None
@@ -145,7 +155,7 @@ class Column:
     nopat: float | None = None
     unlevered_fcf: float | None = None
     dcf_fcf: float | None = None
-    stock_pay: float | None = None
+    stock_pay: float | None = None           # projected: the DCF's stock pay line (negative: added back)
     roe: float | None = None                 # net income / opening equity (None if not positive)
 
     @property
@@ -291,6 +301,7 @@ def _filed_column(last: dict, prev: dict | None, debt: float, wc: float, ppe: fl
         change_wc=wc - wc_prev if wc_prev is not None else None,
         operating_cash_flow=last.get("operating_cash_flow"),
         investing_cash_flow=None, new_debt=None,
+        sbc_addback=last.get("share_based_compensation"),
         dividends=last.get("dividends_paid"), buyback=last.get("buybacks"),
         financing_cash_flow=None,
         change_in_cash=last["cash"] - cash_prev if cash_prev is not None else None,
@@ -351,26 +362,27 @@ def project(rows: list[dict], base: val.Base | None, a: val.Assumptions | None) 
         new_debt_level = debt_ratio.value * y.revenue
         new_debt = new_debt_level - debt
         dividends = payout.value * ni if ni > 0 else 0.0
-        stock = y.sbc
-        ocf = ni + da - y.working_capital if da is not None else None
-        financing = new_debt - dividends - stock
-        change = ni - y.capital - y.working_capital + financing
+        # The DCF's stock pay line: bought back when subtracted, added back when negative.
+        bought, added = max(0.0, y.sbc), max(0.0, -y.sbc)
+        ocf = ni + da + added - y.working_capital if da is not None else None
+        financing = new_debt - dividends - bought
+        change = ni + added - y.capital - y.working_capital + financing
         opening_equity = equity
         cash, wc, ppe = cash + change, wc + y.working_capital, ppe + y.capital
-        debt, equity = new_debt_level, equity + ni - dividends - stock
+        debt, equity = new_debt_level, equity + ni + added - dividends - bought
         assets = cash + wc + ppe + other
         ufcf = y.nopat - y.capital - y.working_capital - y.sbc     # the DCF's own order
         col = Column(
             y.t, fy + y.t, False,
             revenue=y.revenue, operating_income=ebit, interest=interest, pretax_income=pretax,
             income_tax=tax, net_income=ni, depreciation=da, capex=capex, net_capex=y.capital,
-            change_wc=y.working_capital, operating_cash_flow=ocf,
+            change_wc=y.working_capital, sbc_addback=added, operating_cash_flow=ocf,
             investing_cash_flow=-capex if capex is not None else None,
-            new_debt=new_debt, dividends=dividends, buyback=stock, financing_cash_flow=financing,
+            new_debt=new_debt, dividends=dividends, buyback=bought, financing_cash_flow=financing,
             change_in_cash=change, cash=cash, working_capital=wc,
             ppe=ppe, other_net_assets=other,
             total_assets=assets, debt=debt, equity=equity, total_debt_and_equity=debt + equity,
-            nopat=y.nopat, unlevered_fcf=ufcf, dcf_fcf=y.fcf, stock_pay=stock,
+            nopat=y.nopat, unlevered_fcf=ufcf, dcf_fcf=y.fcf, stock_pay=y.sbc,
             roe=ni / opening_equity if opening_equity > 0 else None)
         cols.append(col)
     return Projection(True, "", cols, drivers, ppe_tagged=ppe0 is not None,

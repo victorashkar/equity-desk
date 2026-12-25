@@ -9,13 +9,13 @@ The DCF, step by step (year t = 1..5 after the latest fiscal year, year 0):
     NOPAT_t         = revenue_t x operating margin x (1 - tax rate)
     reinvestment_t  = NOPAT_t x reinvestment rate                   (capex beyond depreciation)
                       + w x (revenue_t - revenue_t-1)               (more working capital)
-    stock pay_t     = s x revenue_t                                 (stock-based compensation)
+    stock pay_t     = s* x revenue_t                                (the stock pay line, below)
     FCF_t           = NOPAT_t - reinvestment_t - stock pay_t
     cost of equity  = 10-year Treasury yield + beta x equity risk premium
     cost of debt    = pre-tax cost of debt x (1 - tax rate)        (interest is deductible)
     WACC r          = (1 - debt weight) x cost of equity + debt weight x after-tax cost of debt
     PV_t            = FCF_t / (1 + r)^t
-    FCF_6           = (NOPAT_5 x (1 - reinvestment rate) - s x revenue_5) x (1 + g_T)
+    FCF_6           = (NOPAT_5 x (1 - reinvestment rate) - s* x revenue_5) x (1 + g_T)
                       - w x revenue_5 x g_T
     terminal value  = FCF_6 / (r - g_T)                            (at the end of year 5)
     enterprise value = sum of PV_t + terminal value / (1 + r)^5
@@ -23,21 +23,37 @@ The DCF, step by step (year t = 1..5 after the latest fiscal year, year 0):
                       interests + cash + short-term investments    (bridge.py)
     value per share = equity value / shares outstanding (cover page)
 
-s is stock-based compensation as a share of revenue. The cash flow
-statement adds stock pay back to profit because no cash leaves, so free
-cash flow as reported (operating cash flow - capex) leaves it out. It is
-still a cost: the company pays its staff in new shares instead of cash, and
-every new share takes a slice of the value that would otherwise belong to
-today's owners. Counting it as a cost (the switch, on by default) and
-dividing by today's cover-page shares is the standard analyst correction;
-adding it back and dividing by today's shares would value the business as if
-the staff worked for free. With the switch off s counts as 0. The default is
-stock-based compensation / revenue over the last three fiscal years, and is
-'not available' when the filings tag neither ShareBasedCompensation nor
-AllocatedShareBasedCompensationExpense, so the DCF waits for a value or for
-the switch to be turned off. The card also gives the diluted weighted share
-count of the latest 10-K: the gap between it and the cover-page count is the
-options and unvested stock already granted.
+Stock-based compensation is a cost, counted once. Staff paid in new shares
+are paid with a slice of the company that today's owners give up, so it is a
+wage like any other; dividing by today's cover-page shares and counting the
+pay as a cost is the standard analyst treatment. The question is only where
+the cost already sits:
+
+  * The operating margin is GAAP operating income / revenue, and GAAP
+    operating income is after the stock pay expense. When the reinvestment
+    rate comes from capex and depreciation (rule 1 below), NOPAT x (1 -
+    reinvestment rate) already carries the expense, so with the switch on
+    there is no separate line (s* = 0). With the switch off the expense is
+    added back, as the cash flow statement adds it back to net income
+    because no cash leaves: s* = -s.
+  * When depreciation is not tagged, the reinvestment rate is 1 - free cash
+    flow / NOPAT, with free cash flow as reported (operating cash flow -
+    capex), which has stock pay added back. Then the switch on subtracts it
+    (s* = s) and the switch off leaves it added back (s* = 0).
+
+s is stock-based compensation as a share of revenue: by default the
+company's own over the last three fiscal years, 'not available' when the
+filings tag neither ShareBasedCompensation nor
+AllocatedShareBasedCompensationExpense. The DCF needs s only when the line
+is not zero (switch off with rule 1, switch on with rule 2); otherwise an
+untagged share does not stop it. The card also gives the diluted weighted
+share count of the latest 10-K: the gap between it and the cover-page count
+is the options and unvested stock already granted.
+
+Until issue 113 the switch on subtracted s x revenue for every company, so
+for those whose reinvestment rate comes from capex and depreciation the
+DCF charged stock pay twice: once inside the margin and once as a line. The
+three-statement projection (projection.py) exposed it.
 
 The operating lease liability is shown in the bridge but not deducted: the
 free cash flow is already after the whole operating lease cost (US GAAP), so
@@ -173,17 +189,20 @@ SPECS: tuple[Spec, ...] = (
          "Growth of free cash flow every year after year five, forever. It should not "
          "exceed long-run growth of the economy; default 2.5%. Must be below the WACC."),
     Spec("sbc_rate", "Stock-based compensation to revenue", 0.0, 0.50, 0.0025,
-         "Pay to employees in shares and options, as a share of sales. The cash flow "
-         "statement adds it back because no cash leaves, but the new shares dilute today's "
-         "owners, so with the switch on it is subtracted from every year's free cash flow. "
-         "Default: stock-based compensation / revenue over the last three fiscal years; not "
-         "available when the filings do not tag it."),
+         "Pay to employees in shares and options, as a share of sales. It is a cost, counted "
+         "once: the operating margin is already after the stock pay expense, so with the switch "
+         "on there is no separate line, and with it off this share is added back, as the cash "
+         "flow statement adds it back because no cash leaves. Where depreciation is not tagged "
+         "the reinvestment rate comes from reported free cash flow, which has it added back, so "
+         "there the switch on subtracts this share instead. Default: stock-based compensation / "
+         "revenue over the last three fiscal years; not available when the filings do not tag "
+         "it."),
 )
 SPECS_BY_KEY = {s.key: s for s in SPECS}
 # The overrides key of the mid-year discounting switch (off by default).
 MID_YEAR = "mid_year"
 # The overrides key of the stock-based compensation switch (on by default):
-# when off, the sbc_rate slider is ignored and need not be set.
+# on, stock pay is a cost counted once; off, it is added back as non-cash.
 COUNT_SBC = "count_sbc"
 
 
@@ -206,12 +225,26 @@ class Assumptions:
     working_capital_rate: float = 0.0
     mid_year: bool = False       # discount each year's cash flow from its middle
     sbc_rate: float = 0.0        # stock-based compensation / revenue
-    count_sbc: bool = True       # subtract stock-based compensation from free cash flow
+    count_sbc: bool = True       # count stock-based compensation as a cost (once)
+    # The operating margin and reinvestment rate already charge the stock pay
+    # expense: True when the reinvestment rate comes from capex and
+    # depreciation (rule 1), False when it comes from reported free cash flow,
+    # which adds stock pay back (rule 2).
+    sbc_in_margin: bool = True
 
     @property
     def sbc_share(self) -> float:
-        """The share of revenue the DCF subtracts as stock pay: 0 with the switch off."""
+        """s*: the share of revenue the DCF's stock pay line subtracts (negative:
+        added back). Stock pay is counted once with the switch on, never with it off."""
+        if self.sbc_in_margin:
+            return 0.0 if self.count_sbc else -self.sbc_rate
         return self.sbc_rate if self.count_sbc else 0.0
+
+    @property
+    def uses_sbc_rate(self) -> bool:
+        """Whether the stock pay share changes the value: only when the line is not
+        zero by construction (switch off with rule 1, switch on with rule 2)."""
+        return self.count_sbc != self.sbc_in_margin
 
     @property
     def cost_of_equity(self) -> float:
@@ -282,7 +315,7 @@ class Year:
     pv: float
     capital: float = 0.0         # NOPAT x reinvestment rate
     working_capital: float = 0.0  # w x (revenue_t - revenue_t-1)
-    sbc: float = 0.0             # stock-based compensation, s x revenue_t
+    sbc: float = 0.0             # the stock pay line, s* x revenue_t (negative: added back)
 
 
 @dataclass(frozen=True)
@@ -298,7 +331,7 @@ class DCFResult:
     per_share: float
     # FCF_6 = terminal_cash x (1 + g_T) - terminal_wc x g_T, so the terminal
     # growth a price implies has a closed form (backtest.implied_terminal_growth).
-    terminal_cash: float = 0.0   # NOPAT_5 x (1 - reinvestment rate) - s x revenue_5
+    terminal_cash: float = 0.0   # NOPAT_5 x (1 - reinvestment rate) - s* x revenue_5
     terminal_wc: float = 0.0     # w x revenue_5
     # What the terminal value is multiplied by to bring it to today:
     # 1 / (1 + r)^5, or (1 + r)^0.5 / (1 + r)^5 with the mid-year switch.
@@ -502,10 +535,20 @@ class Tornado:
     bars: list[Bar]                  # largest swing first; bars missing a value last
 
 
+def sbc_unused_reason(a: Assumptions) -> str:
+    """Why the stock pay share does not change the value on these assumptions."""
+    if a.count_sbc:
+        return ("stock pay is already counted once inside the operating margin (GAAP operating "
+                "income is after the expense), so no separate line is subtracted")
+    return ("the switch is off and reported free cash flow, which the reinvestment rate comes "
+            "from, already adds stock pay back")
+
+
 def tornado(base: Base, a: Assumptions, steps: dict[str, float] | None = None) -> Tornado:
     """One-at-a-time sensitivity of value per share to each of the eleven
-    assumptions, sorted by the size of the swing. With the stock-based
-    compensation switch off its bar has no swing, and says why."""
+    assumptions, sorted by the size of the swing. Where the stock pay share
+    does not change the value (Assumptions.uses_sbc_rate) its bar has no
+    swing, and says why."""
     steps = steps or TORNADO_STEPS
     base_value = dcf(base, a).per_share
     bars = []
@@ -521,8 +564,8 @@ def tornado(base: Base, a: Assumptions, steps: dict[str, float] | None = None) -
                 vals.append(None)
                 why.append(f"at the {end} end the WACC {moved.discount_rate:.2%} is not above "
                            f"terminal growth {moved.terminal_growth:.2%}")
-        if s.key == "sbc_rate" and not a.count_sbc:
-            why.append("stock-based compensation is not subtracted (the switch is off)")
+        if s.key == "sbc_rate" and not a.uses_sbc_rate:
+            why.append(sbc_unused_reason(a))
         bars.append(Bar(s.key, s.label, lo, hi, vals[0], vals[1], "; ".join(why)))
     bars.sort(key=lambda b: (b.swing is None, -(b.swing or 0.0)))
     return Tornado(base_value, bars)
@@ -794,6 +837,10 @@ class Inputs:
     diluted_fiscal_year: int | None = None
     diluted_accession: str | None = None
     diluted_split_factor: float = 1.0
+    # Whether the operating margin and reinvestment rate already hold the
+    # stock pay expense (Assumptions.sbc_in_margin): False only when the
+    # reinvestment default comes from reported free cash flow (rule 2).
+    sbc_in_margin: bool = True
 
     @property
     def risk_free_age(self) -> int | None:
@@ -837,25 +884,32 @@ class Inputs:
 
     def assumptions(self, overrides: dict[str, float | None] | None = None) -> Assumptions | None:
         """Defaults with the user's values on top; None if any is still missing.
-        With the stock-based compensation switch off (overrides[COUNT_SBC] is
-        False) its share is not needed and counts as 0 if it has no value."""
+        The stock-based compensation share is needed only where it changes the
+        value (Assumptions.uses_sbc_rate); otherwise it counts as 0 if it has
+        no value."""
         overrides = overrides or {}
         count = overrides.get(COUNT_SBC) is not False
         vals = {k: d.value for k, d in self.defaults.items()}
         vals.update({k: v for k, v in overrides.items() if v is not None})
-        if not count and vals.get("sbc_rate") is None:
+        if not self.needs_sbc_rate(overrides) and vals.get("sbc_rate") is None:
             vals["sbc_rate"] = 0.0
         if self.risk_free is None or any(vals.get(s.key) is None for s in SPECS):
             return None
         return Assumptions(risk_free=self.risk_free, mid_year=bool(overrides.get(MID_YEAR)),
-                           count_sbc=count, **{s.key: vals[s.key] for s in SPECS})
+                           count_sbc=count, sbc_in_margin=self.sbc_in_margin,
+                           **{s.key: vals[s.key] for s in SPECS})
+
+    def needs_sbc_rate(self, overrides: dict[str, float | None] | None = None) -> bool:
+        """Whether the stock pay share changes the value with the switch as set."""
+        count = (overrides or {}).get(COUNT_SBC) is not False
+        return count != self.sbc_in_margin
 
     def missing_assumptions(self, overrides: dict[str, float | None] | None = None) -> list[Spec]:
         """The assumptions with neither a default nor a slider value, leaving
-        out stock-based compensation when its switch is off."""
+        out stock-based compensation where it does not change the value."""
         overrides = overrides or {}
         return [s for s in SPECS if self.defaults[s.key].value is None and overrides.get(s.key) is None
-                and not (s.key == "sbc_rate" and overrides.get(COUNT_SBC) is False)]
+                and not (s.key == "sbc_rate" and not self.needs_sbc_rate(overrides))]
 
     def dilution(self, equity_value: float) -> "Dilution | None":
         """The value per share on the diluted share count of the latest 10-K
@@ -1019,6 +1073,20 @@ def _working_capital_default(recent: list[dict], reinvest_rule: int | None, spec
                                    f"{_span([u[0] for u in used])}{note}")
 
 
+def sbc_in_margin(rows: list[dict]) -> bool:
+    """Whether the DCF's operating margin and reinvestment rate already hold the
+    stock pay expense: True unless the reinvestment default comes from rule 2
+    (1 - reported free cash flow / NOPAT, where free cash flow adds stock pay
+    back). With no reinvestment default the slider means capex beyond
+    depreciation, so True."""
+    if not rows:
+        return True
+    fy = rows[-1]["fiscal_year"]
+    recent = [r for r in rows if r["fiscal_year"] > fy - HISTORY_YEARS]
+    _, rule = _reinvestment_default(recent, SPECS_BY_KEY["reinvestment_rate"], "")
+    return rule != 2
+
+
 def _sbc_default(recent: list[dict], spec: Spec, span: str) -> Default:
     """Total stock-based compensation / total revenue over the years of the
     last three that have both lines; not available when none has it."""
@@ -1027,8 +1095,8 @@ def _sbc_default(recent: list[dict], spec: Spec, span: str) -> Default:
     if not used:
         return Default(None, "not available: the filings tag no stock-based compensation "
                              f"(ShareBasedCompensation or AllocatedShareBasedCompensationExpense) "
-                             f"in {span}; set a share, or turn the stock pay switch off, to run "
-                             "the DCF")
+                             f"in {span}; the DCF needs a share only where stock pay is a "
+                             "separate line (the switch off, or depreciation untagged)")
     sbc, rev = sum(r["share_based_compensation"] for r in used), sum(r["revenue"] for r in used)
     s = sbc / rev
     note = "" if _clip(s, spec) == s else f", {_pct(s)} kept within the slider range"
@@ -1368,4 +1436,5 @@ def company_inputs(con, ticker: str) -> Inputs:
                   diluted_shares=diluted[0] if diluted else None,
                   diluted_fiscal_year=last.get("fiscal_year") if diluted else None,
                   diluted_accession=diluted[1] if diluted else None,
-                  diluted_split_factor=diluted[2] if diluted else 1.0)
+                  diluted_split_factor=diluted[2] if diluted else 1.0,
+                  sbc_in_margin=sbc_in_margin(rows))

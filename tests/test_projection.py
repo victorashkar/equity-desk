@@ -50,42 +50,70 @@ def test_toy_rules_and_year_zero():
 def test_toy_first_two_years_worked_by_hand():
     p = pj.project([TOY], TOY_BASE, TOY_A)
     y1, y2 = p.columns[1], p.columns[2]
+    # Depreciation is tagged, so the reinvestment rate is capex - depreciation
+    # (rule 1) and the 20% margin is already after the 1% stock pay expense:
+    # with the switch on stock pay is counted once, inside operating income,
+    # and there is no stock pay line.
     # Year 1 (FY2026P)
     #   revenue = 1,000 x 1.10 = 1,100;  operating income = 1,100 x 20% = 220
     #   interest = 5% x opening debt 400 = 20;  pre-tax 200;  tax 25% = 50;  net income 150
     #   NOPAT = 220 x 0.75 = 165;  capex beyond depreciation = 20% x 165 = 33
     #   depreciation = 5% x 1,100 = 55;  capex = 55 + 33 = 88
     #   change in working capital = 10% x (1,100 - 1,000) = 10
-    #   stock pay bought back = 1% x 1,100 = 11
     #   operating cash = 150 + 55 - 10 = 195;  investing = -88
     #   debt = 40% x 1,100 = 440, new debt 40;  dividends = 50% x 150 = 75
-    #   financing = 40 - 75 - 11 = -46;  change in cash = 195 - 88 - 46 = 61
-    #   cash = 150 + 61 = 211;  WC = 110;  PP&E = 300 + 88 - 55 = 333;  other 350
-    #   assets = 211 + 110 + 333 + 350 = 1,004
-    #   equity = 500 + 150 - 75 - 11 = 564;  debt + equity = 440 + 564 = 1,004
-    #   unlevered FCF = 165 + 55 - 88 - 10 - 11 = 111
-    #   check: 111 - 20 x (1 - 25%) + 40 - 75 = 61, the change in cash
+    #   financing = 40 - 75 = -35;  change in cash = 195 - 88 - 35 = 72
+    #   cash = 150 + 72 = 222;  WC = 110;  PP&E = 300 + 88 - 55 = 333;  other 350
+    #   assets = 222 + 110 + 333 + 350 = 1,015
+    #   equity = 500 + 150 - 75 = 575;  debt + equity = 440 + 575 = 1,015
+    #   unlevered FCF = 165 + 55 - 88 - 10 = 122
+    #   check: 122 - 20 x (1 - 25%) + 40 - 75 = 72, the change in cash
     #   ROE = 150 / 500 = 30%
     want1 = dict(revenue=1100, operating_income=220, interest=20, pretax_income=200,
                  income_tax=50, net_income=150, nopat=165, net_capex=33, depreciation=55,
-                 capex=88, change_wc=10, buyback=11, operating_cash_flow=195,
-                 investing_cash_flow=-88, new_debt=40, dividends=75, financing_cash_flow=-46,
-                 change_in_cash=61, cash=211, working_capital=110, ppe=333, total_assets=1004,
-                 debt=440, equity=564, total_debt_and_equity=1004, unlevered_fcf=111, roe=0.30)
+                 capex=88, change_wc=10, sbc_addback=0, buyback=0, operating_cash_flow=195,
+                 investing_cash_flow=-88, new_debt=40, dividends=75, financing_cash_flow=-35,
+                 change_in_cash=72, cash=222, working_capital=110, ppe=333, total_assets=1015,
+                 debt=440, equity=575, total_debt_and_equity=1015, unlevered_fcf=122, roe=0.30)
     assert {k: getattr(y1, k) for k in want1} == pytest.approx(want1)
     # Year 2 (FY2027P)
     #   revenue 1,210;  operating income 242;  interest 5% x 440 = 22;  pre-tax 220;
     #   tax 55;  net income 165;  NOPAT 181.5;  capex beyond depreciation 36.3;
-    #   depreciation 60.5;  capex 96.8;  change in WC 11;  stock pay 12.1
+    #   depreciation 60.5;  capex 96.8;  change in WC 11
     #   debt 484, new debt 44;  dividends 82.5;  operating cash 165 + 60.5 - 11 = 214.5
-    #   financing 44 - 82.5 - 12.1 = -50.6;  change in cash 214.5 - 96.8 - 50.6 = 67.1
-    #   cash 278.1;  WC 121;  PP&E 369.3;  assets 278.1 + 121 + 369.3 + 350 = 1,118.4
-    #   equity 564 + 165 - 82.5 - 12.1 = 634.4;  debt + equity 484 + 634.4 = 1,118.4
-    #   unlevered FCF 181.5 - 36.3 - 11 - 12.1 = 122.1;  ROE 165 / 564 = 29.26%
-    want2 = dict(revenue=1210, interest=22, net_income=165, capex=96.8, change_in_cash=67.1,
-                 cash=278.1, ppe=369.3, total_assets=1118.4, equity=634.4,
-                 unlevered_fcf=122.1, roe=165 / 564)
+    #   financing 44 - 82.5 = -38.5;  change in cash 214.5 - 96.8 - 38.5 = 79.2
+    #   cash 301.2;  WC 121;  PP&E 369.3;  assets 301.2 + 121 + 369.3 + 350 = 1,141.5
+    #   equity 575 + 165 - 82.5 = 657.5;  debt + equity 484 + 657.5 = 1,141.5
+    #   unlevered FCF 181.5 - 36.3 - 11 = 134.2;  ROE 165 / 575 = 28.70%
+    want2 = dict(revenue=1210, interest=22, net_income=165, capex=96.8, change_in_cash=79.2,
+                 cash=301.2, ppe=369.3, total_assets=1141.5, equity=657.5,
+                 unlevered_fcf=134.2, roe=165 / 575)
     assert {k: getattr(y2, k) for k in want2} == pytest.approx(want2)
+
+
+def test_toy_switch_off_adds_stock_pay_back_and_rule_2_buys_it_back():
+    # Switch off: the 1% x 1,100 = 11 of stock pay expense inside operating
+    # income is added back as non-cash. Year 1: operating cash 195 + 11 = 206,
+    # change in cash 72 + 11 = 83, cash 233; equity 575 + 11 (the shares given
+    # to staff) = 586; assets 233 + 110 + 333 + 350 = 1,026 = 440 + 586.
+    # Unlevered FCF 122 + 11 = 133, the DCF's with stock pay added back.
+    off = pj.project([TOY], TOY_BASE, replace(TOY_A, count_sbc=False))
+    y1 = off.columns[1]
+    want = dict(sbc_addback=11, buyback=0, operating_cash_flow=206, change_in_cash=83, cash=233,
+                equity=586, total_assets=1026, unlevered_fcf=133, stock_pay=-11)
+    assert {k: getattr(y1, k) for k in want} == pytest.approx(want)
+    assert off.balances and off.fcf_matches_dcf
+    # Rule 2 (reinvestment from reported free cash flow, which adds stock pay
+    # back), switch on: the 11 is bought back in financing. Financing
+    # 40 - 75 - 11 = -46, change in cash 195 - 88 - 46 = 61, cash 211; equity
+    # 575 - 11 = 564; assets 211 + 110 + 333 + 350 = 1,004 = 440 + 564;
+    # unlevered FCF 122 - 11 = 111.
+    r2 = pj.project([TOY], TOY_BASE, replace(TOY_A, sbc_in_margin=False))
+    y1 = r2.columns[1]
+    want = dict(sbc_addback=0, buyback=11, financing_cash_flow=-46, change_in_cash=61, cash=211,
+                equity=564, total_assets=1004, unlevered_fcf=111, stock_pay=11)
+    assert {k: getattr(y1, k) for k in want} == pytest.approx(want)
+    assert r2.balances and r2.fcf_matches_dcf
 
 
 def test_toy_links_and_matches_the_dcf_exactly():
@@ -97,7 +125,7 @@ def test_toy_links_and_matches_the_dcf_exactly():
     assert p.balances and p.cash_links and p.fcf_matches_dcf
     for c in p.projected:
         # Unlevered FCF from the statement lines, and the bridge to the change in cash.
-        assert c.nopat + c.depreciation - c.capex - c.change_wc - c.stock_pay == \
+        assert c.nopat + c.depreciation + c.sbc_addback - c.capex - c.change_wc - c.buyback == \
             pytest.approx(c.unlevered_fcf, abs=1e-9)
         assert c.unlevered_fcf - c.interest * (1 - TOY_A.tax_rate) + c.new_debt - c.dividends \
             - c.change_in_cash == pytest.approx(0, abs=1e-9)
@@ -105,9 +133,10 @@ def test_toy_links_and_matches_the_dcf_exactly():
             pytest.approx(c.change_in_cash)
 
 
-def test_switch_off_projects_no_buyback_and_a_loss_year_pays_no_dividend():
-    off = pj.project([TOY], TOY_BASE, replace(TOY_A, count_sbc=False))
-    assert all(c.buyback == 0 for c in off.projected) and off.balances and off.fcf_matches_dcf
+def test_switch_on_projects_no_stock_pay_line_and_a_loss_year_pays_no_dividend():
+    on = pj.project([TOY], TOY_BASE, TOY_A)
+    assert all(c.buyback == 0 and c.sbc_addback == 0 for c in on.projected)
+    assert on.balances and on.fcf_matches_dcf
     # A -5% margin: operating income -55, interest 20, pre-tax -75, a tax credit
     # of 18.75, net income -56.25; no dividend, and the books still balance.
     loss = pj.project([TOY], TOY_BASE, replace(TOY_A, operating_margin=-0.05))
@@ -182,8 +211,14 @@ def test_card_shows_the_filed_year_beside_five_projected_years_with_sources(wh):
     assert "DCF slider; default: operating income" in text
     assert "dividends paid $25,090m / net income $34,452m, FY2023-FY2025" in text
     assert "depreciation and amortisation $3,253m / revenue $140,756m, FY2023-FY2025" in text
-    # Coca-Cola tags depreciation, so the note names the stock pay double count.
-    assert "counts it a second time" in text
+    # Coca-Cola tags depreciation, so stock pay is counted once inside operating
+    # income: no separate line, and the note says so; the double count is gone.
+    assert "Stock pay is a cost counted once, inside operating income" in text
+    assert "second time" not in text
+    assert "not a separate line: the operating margin is already after the stock pay" in text
+    # Switch off: the expense is added back in operating cash flow.
+    off, _ = projection_outputs(inputs, pj.company_rows(wh, "KO"), {val.COUNT_SBC: False})
+    assert "Stock pay added back: the switch is off" in _text(off)
     assert [t.name for t in fig.data] == ["Cash", "Debt", "Shareholders' equity"]
     assert list(fig.data[0].x) == ["FY2025", "FY2026P", "FY2027P", "FY2028P", "FY2029P", "FY2030P"]
     assert fig.data[0].y[0] == pytest.approx(10_270)       # $10,270m cash, FY2025 10-K
@@ -229,16 +264,21 @@ def test_worked_example_step_13_is_the_apps_first_projected_year(wh):
         "revenue": "49,710", "operating_income": "12,384", "interest": "1,672",
         "pretax_income": "10,712", "income_tax": "1,916", "net_income": "8,796",
         "depreciation": "1,149", "capex": "2,129", "operating_cash_flow": "10,005",
-        "new_debt": "1,678", "dividends": "6,406", "buyback": "289",
-        "financing_cash_flow": "-5,017", "change_in_cash": "2,858", "cash": "13,128",
-        "working_capital": "2,806", "ppe": "10,594", "total_assets": "81,440", "debt": "47,170",
-        "equity": "34,270", "total_debt_and_equity": "81,440", "nopat": "10,169",
-        "unlevered_fcf": "8,959"}
+        "new_debt": "1,678", "dividends": "6,406",
+        "financing_cash_flow": "-4,728", "change_in_cash": "3,148", "cash": "13,418",
+        "working_capital": "2,806", "ppe": "10,594", "total_assets": "81,729", "debt": "47,170",
+        "equity": "34,559", "total_debt_and_equity": "81,729", "nopat": "10,169",
+        "unlevered_fcf": "9,248"}
     for attr, text in printed.items():
         assert f"{getattr(y1, attr) / M:,.0f}" == text, attr
         assert text in step, attr
     assert round(y1.change_wc / M) == -60 and round(y1.roe * 100, 1) == 27.3 and "27.3%" in step
+    # Stock pay is counted once inside operating income: no line with the
+    # switch on; with it off 0.58% x 49,710 = 289 is added back.
+    assert y1.buyback == 0 and y1.sbc_addback == 0
+    off = pj.company_projection(wh, "KO", overrides={val.COUNT_SBC: False}).columns[1]
+    assert round(off.sbc_addback / M) == 289 and off.buyback == 0 and "289" in step
     y5 = p.columns[5]
-    assert f"{y5.cash / M:,.0f}" == "25,656" and round(y5.cash_to_revenue * 100, 1) == 44.7
-    assert "25,656" in step and "44.7%" in step and "21.4%" in step
+    assert f"{y5.cash / M:,.0f}" == "27,213" and round(y5.cash_to_revenue * 100, 1) == 47.4
+    assert "27,213" in step and "47.4%" in step and "21.4%" in step
     assert abs(y1.balance_gap) < 0.01

@@ -121,10 +121,10 @@ def test_valuation_cards_have_live_regions(app):
 
 
 def test_live_text_hand_checked(wh):
-    # Coca-Cola on its defaults: $56.28 at a WACC of 5.88% (docs/HOW_IT_WORKS.md),
-    # against the close of $92.78: 56.28 / 92.78 - 1 = -39.3%.
+    # Coca-Cola on its defaults: $58.35 at a WACC of 5.88% (docs/HOW_IT_WORKS.md),
+    # against the close of $92.78: 58.35 / 92.78 - 1 = -37.1%.
     ko = val.company_inputs(wh, "KO")
-    assert dcf_live_text(ko, {}) == ("DCF value $56.28 per share at a WACC of 5.88%, -39.3% "
+    assert dcf_live_text(ko, {}) == ("DCF value $58.35 per share at a WACC of 5.88%, -37.1% "
                                      f"from the close of $92.78 on {ko.price_date}.")
     # A slider move changes the sentence a screen reader hears.
     moved = dcf_live_text(ko, {"terminal_growth": 0.03})
