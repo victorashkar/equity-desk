@@ -374,6 +374,18 @@ step adds trading, broker connections or investment advice.
   through the 10 DCF sliders, in a CI job that fails on any fault; the walk
   found that Dash's number box beside each slider rounded the value when
   tabbed past, and the box was removed.
+- After 1.0.0 (issue #101): the Treasury curves fetched run from 2017 to the
+  year of the run date (the DAG's logical date, today in a plain refresh)
+  instead of stopping at 2026, so the January 2027 refresh fetches the 2027
+  curve; a new year with no rows yet is skipped and listed, and validate
+  lists a year with no file without failing the run (an offline run for
+  2027-01-04 on the committed extract lists 2027). The DCF and residual
+  income cards say which day's 10-year yield they use and how many business
+  days it is behind the latest stored stock or ETF close, and warn that it is
+  stale past 10 (checked at 10 and 11 on a fixture curve counted by hand).
+  The evaluation suite traces the rate of each of the 100 DCFs to its row in
+  the Treasury CSV and recomputes the stale flag (409,620 checks). Timing a
+  scheduled run with real downloads stays open.
 
 ## Planned, in order
 

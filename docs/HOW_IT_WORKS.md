@@ -2142,7 +2142,7 @@ segment's sales, goes to the passage search.
   2025, while its revenue was read from a tag that covers commissions and
   fees only; reading its net revenue instead (section 2) cleared them.
 
-## 14. The evaluation suite: 409,420 checks and 540 questions
+## 14. The evaluation suite: 409,620 checks and 540 questions
 
 Section 13 lists tests written for one case at a time. The evaluation suite
 (`python -m equity_desk.evaluation`) checks everything at once, and its
@@ -2154,7 +2154,7 @@ with `--freeze`.
 
 To see this for yourself, run `python -m equity_desk.evaluation --check`. It
 takes about 5 seconds and prints, among other lines, "Financial checks:
-409,376 of 409,420 pass" and "Questions: 540", then "No score below
+409,576 of 409,620 pass" and "Questions: 540", then "No score below
 results/eval_scores.json." Those totals are the `counts` at the top of that
 file. The automatic build runs the same command in the step called
 "Evaluation suite" in `.github/workflows/ci.yml`. If any score, or the number
@@ -2230,7 +2230,7 @@ database, and compare.
   These are why total liabilities is derived only when the company does not
   tag it (section 2), and why that derivation is checked against the
   reported figure.
-- **Valuation inputs (4,453 checks, all pass).** For each company the DCF's
+- **Valuation inputs (4,653 checks, all pass).** For each company the DCF's
   starting figures (revenue, debt, cash, cover-page shares), every line of
   the bridge (short-term investments, operating lease liability, preferred
   stock, minority interests) with the tag and accession the DCF card shows,
@@ -2707,8 +2707,8 @@ be checked.
 
 Each file starts with a `run` block. For the run behind the current README
 it says: command `python -m equity_desk.bench`, started 24 December 2026 at
-02:36, an Apple M3 Ultra with 28 cores and 96 GB of memory, macOS 26.5.1,
-Python 3.11.16, and commit `3b8e035` with no uncommitted changes. That last
+21:11, an Apple M3 Ultra with 28 cores and 96 GB of memory, macOS 26.5.1,
+Python 3.11.16, and commit `9d48bec` with no uncommitted changes. That last
 part matters: if someone edits the code and measures before saving the edit
 in git, the record says so and a test fails.
 
