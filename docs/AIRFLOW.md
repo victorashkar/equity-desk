@@ -150,7 +150,8 @@ Airflow with the constraints file, runs `airflow db migrate`, the DAG tests
 task order, schedules and retries, and offline runs of both) and
 `tests/test_pipeline.py`, then runs both DAGs offline with
 `airflow dags test`. `data/library` is committed, so those runs load and
-index the 97,203 passages of all 100 companies, as on the laptop. The main test job
+index the 100,206 passages of all 100 companies (97,203 when the runs above
+were made, before the four Exhibit 13 documents were added), as on the laptop. The main test job
 does not install Airflow and skips `tests/test_dag.py`.
 
 The Airflow job does not install dbt-duckdb: resolving `apache-airflow==3.4.1` with its

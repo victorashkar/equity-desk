@@ -1,7 +1,7 @@
 {
   "run": {
     "command": "python -m equity_desk.bench",
-    "started_at": "2026-12-24T21:11:18-08:00",
+    "started_at": "2026-12-24T22:31:21-08:00",
     "machine": {
       "os": "macOS 26.5.1",
       "arch": "arm64",
@@ -17,7 +17,7 @@
       "scikit-learn": "1.9.1",
       "networkx": "3.6.1"
     },
-    "commit": "9d48becf1bf1",
+    "commit": "0fe7c49266a5",
     "uncommitted_code_or_data": false
   },
   "extract_retrieved": "2026-12-24",
@@ -31,7 +31,7 @@
   "ratio_reconciliation": {
     "checked": 15984,
     "matched": 15984,
-    "both_missing": 5704,
+    "both_missing": 5698,
     "match_rate": 1.0,
     "mismatches": []
   },
@@ -47,12 +47,12 @@
     "rows": 2600,
     "python_rows": 2600,
     "checked_values": 23400,
-    "ranked": 1859,
-    "with_division_percentile": 1814,
+    "ranked": 1862,
+    "with_division_percentile": 1817,
     "unranked": {
       "equity zero or negative": 33,
       "invested capital zero or negative": 3,
-      "not available": 705
+      "not available": 702
     },
     "mismatches": [],
     "mismatch_count": 0
@@ -4051,8 +4051,8 @@
       "reinvestment_rate": 4
     },
     "slider_recompute": {
-      "p50_ms": 20.12,
-      "p95_ms": 21.91,
+      "p50_ms": 20.83,
+      "p95_ms": 23.83,
       "n": 200
     }
   },
@@ -22604,8 +22604,8 @@
       "documents": 10,
       "passages": 3708,
       "vocabulary": 109785,
-      "load_s": 0.008,
-      "index_build_s": 0.295,
+      "load_s": 0.011,
+      "index_build_s": 0.356,
       "retrieval": {
         "queries": 22,
         "k": 5,
@@ -22670,15 +22670,15 @@
       },
       "latency": {
         "searches": 440,
-        "median_ms": 0.89,
-        "p95_ms": 1.07,
-        "max_ms": 1.26
+        "median_ms": 0.94,
+        "p95_ms": 1.16,
+        "max_ms": 1.46
       }
     },
     "universe": {
       "companies": 100,
-      "documents": 200,
-      "passages": 97203,
+      "documents": 204,
+      "passages": 100206,
       "section_split": {
         "10-K": {
           "documents": 100,
@@ -22709,13 +22709,19 @@
       },
       "last_fetch": {
         "companies": 100,
-        "documents": 200,
+        "documents": 204,
+        "exhibits": [
+          "BNY EX-13",
+          "IBM EX-13",
+          "PGR EX-13",
+          "WFC EX-13"
+        ],
         "failures": [],
-        "max_requests_in_any_second": 5,
-        "network_requests": 200,
-        "passages": 97203,
-        "run_at": "2026-12-22T18:24:52Z",
-        "seconds": 90.0
+        "max_requests_in_any_second": 4,
+        "network_requests": 100,
+        "passages": 100206,
+        "run_at": "2026-12-25T06:06:31Z",
+        "seconds": 53.3
       }
     }
   },
@@ -22751,11 +22757,11 @@
       "p-msft-copilot"
     ],
     "latency_ms": {
-      "median": 1.24,
-      "p95": 3.23,
-      "max": 8.26
+      "median": 1.39,
+      "p95": 3.44,
+      "max": 8.49
     },
-    "setup_s": 0.308
+    "setup_s": 0.353
   },
   "peers": {
     "companies": 100,
@@ -22773,12 +22779,12 @@
       "WELL"
     ],
     "peer_slots": 490,
-    "same_sic2": 98,
-    "same_sic2_share": 0.2,
-    "same_sic4": 48,
-    "random_baseline_share": 0.0807,
-    "ceiling_share": 0.651,
-    "lift_over_random": 2.48,
+    "same_sic2": 100,
+    "same_sic2_share": 0.2041,
+    "same_sic4": 50,
+    "random_baseline_share": 0.0797,
+    "ceiling_share": 0.6551,
+    "lift_over_random": 2.56,
     "label_shuffle": {
       "permutations": 1000,
       "seed": 11,
@@ -22831,9 +22837,9 @@
       "H": {
         "name": "Finance, insurance and real estate",
         "companies": 24,
-        "hits": 27,
+        "hits": 29,
         "slots": 110,
-        "share": 0.2455
+        "share": 0.2636
       },
       "I": {
         "name": "Services",
@@ -22843,7 +22849,7 @@
         "share": 0.2727
       }
     },
-    "median_top1_similarity": 0.8657,
+    "median_top1_similarity": 0.8631,
     "min_shared_sweep": {
       "4": {
         "companies_with_peers": 100,
@@ -22857,8 +22863,8 @@
       },
       "8": {
         "companies_with_peers": 98,
-        "same_sic2_share": 0.2,
-        "random_baseline_share": 0.0807
+        "same_sic2_share": 0.2041,
+        "random_baseline_share": 0.0797
       },
       "10": {
         "companies_with_peers": 90,
@@ -22911,12 +22917,12 @@
       },
       "edges": {
         "in_industry": 100,
-        "peer": 321,
+        "peer": 320,
         "in_group": 59
       }
     },
-    "fit_ms": 46.5,
-    "graph_build_ms": 3.8
+    "fit_ms": 58.8,
+    "graph_build_ms": 4.1
   },
   "freshness": {
     "as_of": "2026-12-24",
@@ -23138,18 +23144,18 @@
   },
   "speed": {
     "warehouse_build": {
-      "p50_ms": 4578.46,
-      "p95_ms": 4589.73,
+      "p50_ms": 4652.78,
+      "p95_ms": 4942.63,
       "n": 5
     },
     "company_view_queries": {
-      "p50_ms": 8.4,
-      "p95_ms": 9.16,
+      "p50_ms": 8.39,
+      "p95_ms": 10.21,
       "n": 100
     },
     "screener_refresh": {
-      "p50_ms": 3.69,
-      "p95_ms": 4.05,
+      "p50_ms": 3.07,
+      "p95_ms": 3.54,
       "n": 200,
       "universe": 100,
       "result_sizes": {

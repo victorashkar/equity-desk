@@ -274,7 +274,7 @@ def test_schema_tests_pass_on_the_extract(tmp_path):
     assert out["failed"] == []
     assert out["warned"] == ["net_margin_above_1_for_review (1 rows)"]
     assert pipeline.format_schema_tests(out).startswith(
-        "dbt schema tests: 167 run, 166 pass, 1 warn, 0 fail, 0 error")
+        "dbt schema tests: 173 run, 172 pass, 1 warn, 0 fail, 0 error")
 
 
 @needs_dbt

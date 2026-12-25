@@ -1977,9 +1977,10 @@ words: "how many employees" finds the table "number of employees was
 approximately" before the sentence that says "138,200 employees". The tool is
 a fast way to the right page, not an answer.
 
-A search over the five companies takes a median 0.90 ms; over all 97,203
-passages of the 100 companies a median 20 ms, after a one-off index build of
-about 10 seconds when the app starts.
+A search over the five companies takes a median 0.94 ms; over all 100,206
+passages of the 100 companies (the four Exhibit 13 documents included) a
+median 23 ms, after a one-off index build of about 10 seconds when the app
+starts.
 
 ## 12. The Ask tab: an assistant that has to show its sources
 
@@ -2097,7 +2098,7 @@ segment's sales, goes to the passage search.
   table above. The tests fail if the database disagrees.
 - **Full reconciliation.** The benchmark recomputes every ratio for every year
   of all 100 companies (15,984 values) a second time with separate code and
-  compares the two. All 15,984 agree, including the 5,704 that are "not
+  compares the two. All 15,984 agree, including the 5,698 that are "not
   available" in both. The same is done for the trailing twelve-month figures
   and ratios, growth included, at every quarter end: 34,455 of 34,455 agree,
   10,670 of them "not available" in both because a quarter is missing.
@@ -2146,7 +2147,7 @@ segment's sales, goes to the passage search.
 - **Automatic sanity checks on every table (dbt).** The ratio and valuation
   formulas are kept in one place, as small SQL files managed by a tool called
   dbt. Next to each table is a list of rules the data must obey, and every
-  build checks all 167 of them (166 must hold; one only raises a flag, see
+  build checks all 173 of them (172 must hold; one only raises a flag, see
   below), and so does every scheduled refresh, right after the tables are
   rebuilt (section 17). Some are bookkeeping: each company has exactly
   one value per line item and year, every ticker in the ratio table is a
@@ -2180,7 +2181,7 @@ segment's sales, goes to the passage search.
   2025, while its revenue was read from a tag that covers commissions and
   fees only; reading its net revenue instead (section 2) cleared them.
 
-## 14. The evaluation suite: 409,620 checks and 540 questions
+## 14. The evaluation suite: 409,627 checks and 540 questions
 
 Section 13 lists tests written for one case at a time. The evaluation suite
 (`python -m equity_desk.evaluation`) checks everything at once, and its
@@ -2192,7 +2193,7 @@ with `--freeze`.
 
 To see this for yourself, run `python -m equity_desk.evaluation --check`. It
 takes about 5 seconds and prints, among other lines, "Financial checks:
-409,576 of 409,620 pass" and "Questions: 540", then "No score below
+409,583 of 409,627 pass" and "Questions: 540", then "No score below
 results/eval_scores.json." Those totals are the `counts` at the top of that
 file. The automatic build runs the same command in the step called
 "Evaluation suite" in `.github/workflows/ci.yml`. If any score, or the number
@@ -2220,17 +2221,20 @@ database, and compare.
   available" when a usual part is missing. Each of Citigroup's five
   extension files must be a 10-K of Citigroup in its own filing folder: the
   latest 10-K, or an earlier one that is the newest source of some year.
-- **Average interest-earning assets (34 checks, all pass).** Each of the 16
-  figures read from a bank's average balance table is found again: the
-  passage with its id in the committed library, the printed line in that
-  passage, the number at the stored column read again by separate code, the
-  unit and the row of years, in the company's latest 10-K. Each of the 18
-  finance filers' 10-Ks listed as having no table is read again by the rule
-  and must still give nothing.
+- **Average interest-earning assets and printed loans (41 checks, all
+  pass).** Each of the 21 figures read from a bank's average balance table,
+  and each of the 4 loans figures read from an Exhibit 13 balance sheet, is
+  found again: the passage with its id in the committed library, the printed
+  line in that passage, the number at the stored column read again by
+  separate code, the unit and the row of years, in the company's latest
+  10-K; a figure read from Exhibit 13 (Wells Fargo's and BNY's) must come
+  from that 10-K's exhibit file, which names the exhibit. Each of the 16
+  finance filers' 10-Ks listed as having no table is read again by the rule,
+  with its exhibit where it has one, and must still give nothing.
 - **Ratios (15,984 checks, all pass).** Every ratio of every year is
   recomputed from the figures found in the SEC file (net interest margin
   from the figures that passed the table checks). A ratio that is "not
-  available" must be uncomputable from the file too (5,704 of them).
+  available" must be uncomputable from the file too (5,698 of them).
 - **Accounting identities (3,329 checks, 3,285 pass).** Rules that any set of
   accounts obeys, tested only where the company tagged every line itself, on
   the numbers of one 10-K:
@@ -2490,10 +2494,10 @@ the peers were picked at random, how often would one share the company's
 2-digit SIC code? For Microsoft, 17 of the 92 companies it can be compared
 with are in major group 73, so a random peer would match 17 / 92 = 18% of the
 time, and five random peers about 0.9 on average. Averaged over every
-company, random peers would match 8.1% of the time. The similarity peers
-match 98 of 490 times, 20.0%, about 2.5 times as often. In none of 1,000
+company, random peers would match 8.0% of the time. The similarity peers
+match 100 of 490 times, 20.4%, about 2.6 times as often. In none of 1,000
 reshuffles of the SIC codes across companies did the peers match that often,
-so the link is not luck. But it is far from the 65.1% that a peer list built
+so the link is not luck. But it is far from the 65.5% that a peer list built
 from the industry code first could reach (many companies are the only one in
 their major group).
 
@@ -2512,7 +2516,9 @@ Brokers, JPMorgan, Morgan Stanley, Welltower, Wells Fargo) fell below the 8
 needed to be compared at all. The two bank ratios lift the median to 10 and
 leave two without peers. Banks now find each other: 56 of their 110 peer
 places go to another finance company, against 30 of 90 before. Wells Fargo's
-nearest are Bank of America, Citigroup, BNY, Schwab and American Express.
+nearest are Bank of America, BNY, Citigroup, Goldman Sachs and JPMorgan
+(Schwab and American Express before its provision to average loans was
+computed from the loans in its Exhibit 13 balance sheet).
 
 **Where it fails.** Interactive Brokers and Welltower still report too few
 ratios (7 of 17) and get no peers; the Company view says so. Latest fiscal
@@ -2691,7 +2697,7 @@ Each chain runs the same steps:
 4. **Compute**: work out the ratios and multiples (sections 3 and 4) and
    how old each kind of data is. These formulas are the dbt files described
    in section 13, not code inside the app.
-5. **Schema tests**: check the tables step 4 just made against the 167 dbt
+5. **Schema tests**: check the tables step 4 just made against the 173 dbt
    rules of section 13 (one value per company and year, one row per company
    and fiscal quarter, every ticker a known company, gross margin between
    -100% and 100%, a trailing twelve-month figure only over four contiguous
@@ -2746,7 +2752,7 @@ be checked.
 Each file starts with a `run` block. For the run behind the current README
 it says: command `python -m equity_desk.bench`, started 24 December 2026 at
 21:11, an Apple M3 Ultra with 28 cores and 96 GB of memory, macOS 26.5.1,
-Python 3.11.16, and commit `9d48bec` with no uncommitted changes. That last
+Python 3.11.16, and commit `0fe7c49` with no uncommitted changes. That last
 part matters: if someone edits the code and measures before saving the edit
 in git, the record says so and a test fails.
 
@@ -2754,7 +2760,7 @@ Two kinds of number come out of these runs, and they deserve different
 trust:
 
 - **Counts and scores** (15,984 of 15,984 ratios agree, 83.3% coverage, a
-  median gap of 50.3% in the backtest, 356 of 356 faithful answers, 20.0% of
+  median gap of 50.3% in the backtest, 356 of 356 faithful answers, 20.4% of
   peers in the same industry) depend only on the data and the code. Anyone
   who runs the command on the same commit gets the same number, and the
   automated tests on GitHub recompute most of them on every change.

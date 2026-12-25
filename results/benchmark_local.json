@@ -1,7 +1,7 @@
 {
   "run": {
     "command": "python -m equity_desk.bench --local",
-    "started_at": "2026-12-24T21:12:07-08:00",
+    "started_at": "2026-12-24T22:32:39-08:00",
     "machine": {
       "os": "macOS 26.5.1",
       "arch": "arm64",
@@ -17,18 +17,18 @@
       "scikit-learn": "1.9.1",
       "networkx": "3.6.1"
     },
-    "commit": "9d48becf1bf1",
+    "commit": "0fe7c49266a5",
     "uncommitted_code_or_data": false
   },
   "warehouse": "data/equity_desk.duckdb",
-  "passages": 97203,
+  "passages": 100206,
   "library": {
     "companies": 100,
     "documents": 200,
-    "passages": 97203,
-    "vocabulary": 1522872,
-    "load_s": 0.225,
-    "index_build_s": 8.67,
+    "passages": 100206,
+    "vocabulary": 1556151,
+    "load_s": 0.236,
+    "index_build_s": 10.396,
     "retrieval": {
       "queries": 22,
       "k": 5,
@@ -93,9 +93,9 @@
     },
     "latency": {
       "searches": 440,
-      "median_ms": 20.23,
-      "p95_ms": 24.5,
-      "max_ms": 25.97
+      "median_ms": 22.93,
+      "p95_ms": 28.3,
+      "max_ms": 32.42
     }
   },
   "assistant": {
@@ -119,9 +119,9 @@
         "correct": 10
       }
     },
-    "answered": 21,
-    "answers_passing_source_check": 21,
-    "false_refusals": 1,
+    "answered": 20,
+    "answers_passing_source_check": 20,
+    "false_refusals": 2,
     "wrong": [
       "p-msft-employees",
       "p-ko-employees",
@@ -130,11 +130,11 @@
       "p-msft-copilot"
     ],
     "latency_ms": {
-      "median": 1.43,
-      "p95": 24.52,
-      "max": 26.56
+      "median": 1.45,
+      "p95": 26.69,
+      "max": 28.81
     },
-    "setup_s": 9.122
+    "setup_s": 10.009
   },
   "explanations": {
     "companies": 100,
@@ -142,10 +142,10 @@
     "explanations": 5000,
     "passing_source_check": 5000,
     "citing_the_figure": 3861,
-    "citing_the_printed_passage": 1660,
+    "citing_the_printed_passage": 1730,
     "failures": [],
-    "median_ms": 3.19,
-    "seconds": 14.9
+    "median_ms": 3.6,
+    "seconds": 16.9
   },
   "freshness": {
     "as_of": "2026-12-24",
@@ -160,7 +160,7 @@
       },
       {
         "table": "raw.filing_passages",
-        "rows": 97203,
+        "rows": 100206,
         "retrieved_at": "2026-12-22T18:23:22Z",
         "age_days": 2,
         "max_age_days": 8,

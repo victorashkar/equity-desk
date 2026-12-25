@@ -78,7 +78,9 @@ def test_watchlist_series():
 
 
 def test_library_timings():
-    assert f"(about {BENCH['library']['universe']['last_fetch']['seconds']:.0f} seconds)" in LIMITS
+    last = BENCH['library']['universe']['last_fetch']
+    assert (f"(about {last['seconds']:.0f} seconds in the last run, which made "
+            f"{last['network_requests']} network requests") in LIMITS
     assert f"about {LOCAL['library']['index_build_s']:.0f} seconds building the index" in LIMITS
 
 
