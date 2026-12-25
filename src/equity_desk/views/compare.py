@@ -27,7 +27,8 @@ from dash import dcc, html
 from .. import compare as cmp
 from ..queries import NOT_AVAILABLE, RATIO_LABELS, fmt
 from . import theme
-from .common import FIN_TABLE, company_options, none_figure
+from .common import FIN_TABLE, company_options, field_label, none_figure
+from .chart_data import graph_with_data
 
 GROUND = "raised"                       # every chart sits in a card
 SERIES = tuple(f"series-{i}" for i in range(1, cmp.MAX_COMPANIES + 1))
@@ -239,12 +240,13 @@ INTRO = ("Pick two to four companies. Each ratio is shown on every company's lat
 
 def compare_view(companies: list[dict], default: list[str]) -> html.Div:
     """The tab's frame; one callback fills it from the selection."""
-    graph = lambda i: dcc.Graph(id=i, config=GRAPH_CONFIG)  # noqa: E731
+    graph = lambda i: graph_with_data(i, GRAPH_CONFIG)  # noqa: E731
     return html.Div(id="compare-view", className="ed-view", children=[
         dbc.Row([
-            dbc.Col(dcc.Dropdown(id="compare-select", multi=True, value=default,
-                                 options=company_options(companies),
-                                 placeholder="Pick two to four companies"), lg=6),
+            dbc.Col([field_label("Companies to compare (two to four)", "compare-select"),
+                     dcc.Dropdown(id="compare-select", multi=True, value=default,
+                                  options=company_options(companies),
+                                  placeholder="Pick two to four companies")], lg=6),
             dbc.Col(html.P(INTRO, className="small text-muted mb-0"), lg=6),
         ], className="mb-2 g-2"),
         dcc.Store(id="reduced-motion", data=False),

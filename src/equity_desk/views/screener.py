@@ -8,9 +8,16 @@ from dash import dash_table, dcc, html
 from .. import queries
 from .. import percentiles as pct
 from .. import screener as scr
+from .common import field_label
 
 
 UNIT_HINT = {"pct": "%", "x": "x"}
+
+
+def bound(name: str, box) -> html.Label:
+    """A min or max box inside a <label> whose text only a screen reader
+    reads, so each box is named for its metric and bound."""
+    return html.Label([html.Span(name, className="visually-hidden"), box], className="d-block mb-0")
 
 
 def screener_filters() -> html.Div:
@@ -20,15 +27,18 @@ def screener_filters() -> html.Div:
     for m in scr.METRICS:
         groups.setdefault(m.group, []).append(dbc.Row([
             dbc.Col(html.Label(m.label, className="small"), width=5),
-            dbc.Col(dcc.Input(id={"type": "scr-min", "metric": m.key}, type="number", debounce=True,
-                              placeholder="min", className="form-control form-control-sm"), width=3),
-            dbc.Col(dcc.Input(id={"type": "scr-max", "metric": m.key}, type="number", debounce=True,
-                              placeholder="max", className="form-control form-control-sm"), width=3),
+            dbc.Col(bound(f"{m.label}, minimum ({UNIT_HINT[m.kind]})", dcc.Input(
+                id={"type": "scr-min", "metric": m.key}, type="number", debounce=True,
+                placeholder="min", className="form-control form-control-sm")), width=3),
+            dbc.Col(bound(f"{m.label}, maximum ({UNIT_HINT[m.kind]})", dcc.Input(
+                id={"type": "scr-max", "metric": m.key}, type="number", debounce=True,
+                placeholder="max", className="form-control form-control-sm")), width=3),
             dbc.Col(html.Span(UNIT_HINT[m.kind], className="small text-muted"), width=1),
         ], className="g-1 mb-1 align-items-center"))
     blocks = [html.Div([html.H6(g, className="mt-2 mb-1")] + rows) for g, rows in groups.items()]
     return html.Div(blocks + [percentile_filter(),
-        dcc.Checklist(id="scr-exclude-missing", inputClassName="me-1", className="small mt-2",
+        field_label("Missing values", "scr-exclude-missing"),
+        dbc.Checklist(id="scr-exclude-missing", className="small mt-2",
                       options=[{"label": "Drop companies whose value is not available for a "
                                          "filtered metric", "value": "exclude"}], value=[]),
         html.P("Otherwise a missing value never fails a filter: the company stays in the list "
@@ -45,6 +55,7 @@ def percentile_filter() -> html.Div:
     across all companies, typed 0 to 100 (0 = lowest value, 100 = highest)."""
     return html.Div([
         html.H6("Percentile in industry", className="mt-2 mb-1"),
+        field_label("Ratio to rank", "scr-pct-ratio"),
         dcc.Dropdown(id="scr-pct-ratio", options=PERCENTILE_OPTIONS, value=None,
                      placeholder="ratio to rank", className="mb-1"),
         dbc.RadioItems(id="scr-pct-scope", value="division", inline=True, className="small",
@@ -52,10 +63,12 @@ def percentile_filter() -> html.Div:
                                 {"label": "across all", "value": "all"}]),
         dbc.Row([
             dbc.Col(html.Label("Percentile", className="small"), width=5),
-            dbc.Col(dcc.Input(id="scr-pct-min", type="number", min=0, max=100, debounce=True,
-                              placeholder="min", className="form-control form-control-sm"), width=3),
-            dbc.Col(dcc.Input(id="scr-pct-max", type="number", min=0, max=100, debounce=True,
-                              placeholder="max", className="form-control form-control-sm"), width=3),
+            dbc.Col(bound("Percentile, minimum (0 to 100)", dcc.Input(
+                id="scr-pct-min", type="number", min=0, max=100, debounce=True,
+                placeholder="min", className="form-control form-control-sm")), width=3),
+            dbc.Col(bound("Percentile, maximum (0 to 100)", dcc.Input(
+                id="scr-pct-max", type="number", min=0, max=100, debounce=True,
+                placeholder="max", className="form-control form-control-sm")), width=3),
             dbc.Col(html.Span("0-100", className="small text-muted"), width=1),
         ], className="g-1 mb-1 align-items-center"),
         html.P("Where the ratio sits among the companies ranked on the same period: 0 is the "

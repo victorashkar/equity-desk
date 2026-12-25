@@ -14,7 +14,9 @@ from .. import surface as sf
 from .. import valuation as val
 from ..queries import fmt
 from . import theme
-from .common import FIN_TABLE, definition_list, none_figure, pct, per_share
+from .common import (FIN_TABLE, definition_list, live_region, none_figure, pct, per_share,
+                     slider_label)
+from .chart_data import graph_with_data
 
 
 # What every DCF callback listens to: the ten sliders and the mid-year switch.
@@ -29,11 +31,15 @@ def dcf_sliders() -> html.Div:
         lo, hi = round(s.low * s.scale, 2), round(s.high * s.scale, 2)
         unit = "%" if s.unit == "%" else ""
         rows.append(html.Div([
-            html.Span(s.label, title=s.explain, className="explain small fw-semibold"),
+            slider_label(s.label, s.explain, {"type": "dcf", "key": s.key}, unit),
             dcc.Slider(id={"type": "dcf", "key": s.key}, min=lo, max=hi, step=round(s.step * s.scale, 3),
                        value=None, updatemode="drag", marks={lo: f"{lo:g}{unit}", hi: f"{hi:g}{unit}"},
-                       tooltip={"placement": "bottom", "always_visible": True}),
-            html.Div(id={"type": "dcf-how", "key": s.key}, className="small text-muted mb-2"),
+                       tooltip={"placement": "bottom", "always_visible": True},
+                       # No number box: Dash commits it, rounded to the step, when
+                       # focus leaves it, so tabbing past changed the value. The
+                       # value shows in the tooltip; arrows, Home and End move it.
+                       allow_direct_input=False),
+            html.Div(id={"type": "dcf-how", "key": s.key}, className="dcf-how small text-muted mb-2"),
         ]))
     return html.Div(rows, className="dcf-sliders")
 
@@ -291,6 +297,34 @@ def dcf_surface(inputs: val.Inputs, overrides: dict[str, float | None], view: st
     return surface_figure(s, inputs.price_date, dark), surface_note(s, inputs.price_date)
 
 
+def dcf_live_text(inputs: val.Inputs, overrides: dict[str, float | None]) -> str:
+    """One sentence for the live region above the DCF result: the value per
+    share and its gap to the close, or why there is no value."""
+    if inputs.risk_free is None:
+        return "DCF not available: no 10-year Treasury yield is stored."
+    if inputs.base is None:
+        return ("DCF not available: the latest filing lacks "
+                + ", ".join(m.replace("_", " ") for m in inputs.missing_base) + ".")
+    a = inputs.assumptions(overrides)
+    if a is None:
+        return "DCF not available until every assumption without a default is set."
+    try:
+        r = val.dcf(inputs.base, a)
+    except ValueError as e:
+        return f"DCF not computed: {e}."
+    text = f"DCF value {per_share(r.per_share)} per share at a WACC of {pct(a.wacc, 2)}"
+    if inputs.price is not None:
+        text += (f", {pct(r.per_share / inputs.price - 1)} from the close of "
+                 f"${inputs.price:,.2f} on {inputs.price_date}")
+    return text + "."
+
+
+def dcf_outputs(inputs: val.Inputs, overrides: dict[str, float | None]) -> tuple:
+    """What one slider move redraws: the panel, and the sentence for the
+    live region that a screen reader announces after the move."""
+    return dcf_panel(inputs, overrides), dcf_live_text(inputs, overrides)
+
+
 def overrides_from_sliders(values: list, mid_year: bool = False) -> dict[str, float | None]:
     """Slider values (percent, or a plain number for beta, in the order of
     val.SPECS) as fractions keyed by assumption; None where a slider is empty.
@@ -311,14 +345,14 @@ def dcf_card() -> dbc.Card:
                 id="dcf-mid-year", value=False, className="small",
                 label="Mid-year discounting: cash arrives through each year, so every present "
                       "value is multiplied by (1 + WACC)^0.5")], lg=4),
-            dbc.Col(html.Div(id="dcf-result"), lg=8),
+            dbc.Col([live_region("dcf-live"), html.Div(id="dcf-result")], lg=8),
         ]), dbc.Row(dbc.Col([
             html.H6("Football field: value per share by method", className="mt-3"),
             html.P("The DCF across its sensitivity grid, the company's own figures at the low, "
                    "median and high multiple of its five nearest peers, and the price range of "
                    "the last 52 weeks, against the base DCF and the latest close. Hover a bar "
                    "for the peers and their multiples.", className="small text-muted mb-1"),
-            dcc.Graph(id="dcf-football", config={"displaylogo": False}),
+            graph_with_data("dcf-football", {"displaylogo": False}),
             html.Div(id="dcf-football-detail", className="small"),
         ])), dbc.Row([
             dbc.Col([
@@ -330,14 +364,14 @@ def dcf_card() -> dbc.Card:
             ], lg=5),
             dbc.Col([
                 html.H6("Tornado: which assumption moves the value most", className="mt-3"),
-                dcc.Graph(id="dcf-tornado", config={"displaylogo": False}),
+                graph_with_data("dcf-tornado", {"displaylogo": False}),
                 html.P(id="dcf-tornado-note", className="small"),
             ], lg=7),
         ]), dbc.Row(dbc.Col([
             html.H6("3D view: value per share against the price", className="mt-3"),
             dbc.RadioItems(id="dcf-surface-view", options=SURFACE_VIEWS,
                            value="rate_growth", inline=True, className="small"),
-            dcc.Graph(id="dcf-surface", config={"displaylogo": False}),
+            graph_with_data("dcf-surface", {"displaylogo": False}),
             html.P(id="dcf-surface-note", className="small"),
         ]))]),
     ], className="mt-3")

@@ -34,19 +34,20 @@ from dash.exceptions import PreventUpdate
 from . import assistant as asst
 from . import compare as cmp, config, learn, queries
 from . import peers as pr, search as srch, valuation as val, watchlist as wl
+from .views import chart_data
 from .views.ask import ask_controls, ask_result
-from .views.common import controls_and_result
+from .views.common import controls_and_result, page, tab_bar
 from .views.compare import COMPARE_FIGURES, COMPARE_OUTPUTS, compare_panel, compare_view
 from .views.theme import DEFAULT_THEME, theme_name, theme_switch
 from .views.company import (company_data_line, company_meta, company_view, filing_links,
                             no_price_figure, peers_card, price_figure, ratios_panel, snapshot_card,
                             statement_table)
 from .views.football import football
-from .views.dcf import DCF_IN, dcf_panel, dcf_surface, overrides_from_sliders, slider_state
+from .views.dcf import DCF_IN, dcf_outputs, dcf_surface, overrides_from_sliders, slider_state
 from .views.learn import EXPLAIN_HINT, explain_result, learn_content, learn_controls
 from .views.library import library_controls, library_filing_list, library_results
 from .views.revisions import revision_detail, revisions_result, revisions_summary, revisions_view
-from .views.residual import card_styles, overrides_from_ri_sliders, ri_panel, ri_slider_state
+from .views.residual import card_styles, overrides_from_ri_sliders, ri_outputs, ri_slider_state
 from .views.scenarios import dcf_scenarios
 from .views.screener import screener_result, screener_view
 from .views.trends import TREND_FIGURES, trends_panel
@@ -75,13 +76,13 @@ TABS = [("screener", "Screener"), ("company", "Company"), ("compare", "Compare")
 
 def layout(con, companies: list[dict], cov: queries.Coverage, symbol_options: list[dict],
            ask_mode: str, compare_default: list[str]) -> html.Div:
-    """The navbar with the theme switch, the tab bar, one view per tab (only
-    the active one is shown) and the footer."""
-    return html.Div([
+    """A skip link, the navbar with the theme switch, the tab bar, one view
+    per tab (only the active one is shown) and the footer."""
+    return page([
         # The navbar takes its colours from the design tokens (style.css), so
         # it follows the theme without a colour prop of its own.
         dbc.Navbar(dbc.Container([
-            html.Div([dbc.NavbarBrand("equity-desk", className="fw-bold"),
+            html.Div([dbc.NavbarBrand(html.H1("equity-desk"), className="fw-bold"),
                       html.Span("research terminal over SEC filings",
                                 className="text-muted small d-none d-sm-inline")],
                      className="d-flex align-items-center"),
@@ -89,20 +90,18 @@ def layout(con, companies: list[dict], cov: queries.Coverage, symbol_options: li
         ], fluid=True), id="navbar", color=None, className="mb-3 border-bottom ed-navbar"),
         dcc.Store(id="wl-version", data={"n": 0, "show": None}),
         dcc.Location(id="url", refresh=False),
-        dbc.Container([
-            dbc.Tabs([dbc.Tab(label=label, tab_id=key) for key, label in TABS],
-                     id="main-tab", active_tab="screener", className="mb-3"),
-            screener_view(cov),
-            revisions_view(),
-            controls_and_result("watchlist-view", watchlist_controls(symbol_options), "wl-table", 3),
-            controls_and_result("library-view", library_controls(companies), "lib-results", 4),
-            controls_and_result("ask-view", ask_controls(companies, ask_mode), "ask-result", 4),
-            controls_and_result("learn-view", learn_controls(companies), "learn-content", 3),
-            company_view(companies, symbol_options),
-            compare_view(companies, compare_default),
-            footer(con),
-        ], fluid=True),
-    ], className="min-vh-100")
+    ], [
+        tab_bar(TABS, "main-tab", "screener", className="mb-3"),
+        screener_view(cov),
+        revisions_view(),
+        controls_and_result("watchlist-view", watchlist_controls(symbol_options), "wl-table", 3),
+        controls_and_result("library-view", library_controls(companies), "lib-results", 4),
+        controls_and_result("ask-view", ask_controls(companies, ask_mode), "ask-result", 4),
+        controls_and_result("learn-view", learn_controls(companies), "learn-content", 3),
+        company_view(companies, symbol_options),
+        compare_view(companies, compare_default),
+        footer(con),
+    ], [key for key, _ in TABS])
 
 
 def create_app(db: duckdb.DuckDBPyConnection, watchlists: wl.WatchlistStore | None = None,
@@ -120,7 +119,7 @@ def create_app(db: duckdb.DuckDBPyConnection, watchlists: wl.WatchlistStore | No
     # Start in the default theme before the switch's remembered value is read,
     # so a dark-theme user does not see a white flash on load.
     app.index_string = app.index_string.replace(
-        "<html>", f'<html data-bs-theme="{DEFAULT_THEME}">')
+        "<html>", f'<html lang="en" data-bs-theme="{DEFAULT_THEME}">')
     companies = queries.companies(con)
     cov = queries.coverage(con)
     symbol_options = [{"label": f"{s} ({cls})", "value": s} for s, cls in queries.symbols(con)]
@@ -135,6 +134,7 @@ def create_app(db: duckdb.DuckDBPyConnection, watchlists: wl.WatchlistStore | No
     first = companies[0]["ticker"]
     default = [first, *[p.ticker for p in peer_model.peers.get(first, [])]][:cmp.MAX_COMPANIES]
     app.layout = layout(con, companies, cov, symbol_options, assistant.mode, default)
+    chart_data.register(app)
     _navigation_callbacks(app, {c["ticker"] for c in companies})
     _compare_callbacks(app, db, {c["ticker"]: c["name"] for c in companies})
     _watchlist_callbacks(app, db, store, {c["ticker"]: c["name"] for c in companies})
@@ -313,10 +313,10 @@ def _company_callbacks(app: Dash, db, companies: list[dict], cov: queries.Covera
         # A new company resets every slider to that company's defaults.
         return slider_state(val.company_inputs(db.cursor(), ticker))
 
-    @app.callback(Output("dcf-result", "children"), Input("ticker", "value"),
-                  *DCF_IN)
+    @app.callback(Output("dcf-result", "children"), Output("dcf-live", "children"),
+                  Input("ticker", "value"), *DCF_IN)
     def _dcf(ticker, values, mid):
-        return dcf_panel(val.company_inputs(db.cursor(), ticker), overrides_from_sliders(values, mid))
+        return dcf_outputs(val.company_inputs(db.cursor(), ticker), overrides_from_sliders(values, mid))
 
     @app.callback(Output("dcf-card-box", "style"), Output("ri-card-box", "style"),
                   Output({"type": "ri", "key": ALL}, "value"),
@@ -328,11 +328,11 @@ def _company_callbacks(app: Dash, db, companies: list[dict], cov: queries.Covera
         inputs = val.company_inputs(db.cursor(), ticker)
         return (*card_styles(inputs), *ri_slider_state(inputs))
 
-    @app.callback(Output("ri-result", "children"), Input("ticker", "value"),
-                  Input({"type": "ri", "key": ALL}, "value"))
+    @app.callback(Output("ri-result", "children"), Output("ri-live", "children"),
+                  Input("ticker", "value"), Input({"type": "ri", "key": ALL}, "value"))
     def _ri(ticker, values):
         inputs = val.company_inputs(db.cursor(), ticker)
-        return ri_panel(inputs, overrides_from_ri_sliders(values, inputs))
+        return ri_outputs(inputs, overrides_from_ri_sliders(values, inputs))
 
     @app.callback(Output("dcf-football", "figure"), Output("dcf-football-detail", "children"),
                   Input("ticker", "value"), *DCF_IN,

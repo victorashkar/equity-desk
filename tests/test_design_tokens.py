@@ -31,7 +31,7 @@ TOKENS = (ASSETS / "tokens.css").read_text(encoding="utf-8")
 STYLE = (ASSETS / "style.css").read_text(encoding="utf-8")
 
 COLOURS = ("surface", "raised", "border", "border-strong", "text", "muted", "accent",
-           "on-accent", "positive", "negative", "na", "hover", "shadow",
+           "on-accent", "positive", "negative", "na", "hover", "shadow", "focus",
            "chart-grid", "chart-1", "chart-2", "chart-3", "chart-4", "chart-band",
            "chart-plane", "chart-implied", "chart-marker", "chart-gross", "chart-operating",
            "chart-net", "scale-low", "scale-mid", "scale-high",
@@ -254,6 +254,49 @@ def test_every_text_colour_is_readable_on_both_surfaces(name):
     low = {p: round(r, 2) for p, r in ratios.items() if r < 4.5}
     assert low == {}
     assert len(ratios) == 15
+
+
+# ---------------------------------------------------------------- keyboard focus
+#
+# The focus ring is a 2 px outline 2 px outside the element, so it sits on the
+# page or card colour; WCAG 2.2 (1.4.11 non-text contrast, 2.4.13 focus
+# appearance) asks for 3:1 against what is next to it.
+#
+# Worked by hand: light-theme focus #b54708 on the raised surface #f5f7f9.
+#   #b54708 = (181, 71, 8) -> 0.7098, 0.2784, 0.0314
+#     -> linear 0.46208, 0.06301, 0.00243 (the blue channel is under 0.04045,
+#        so 0.0314 / 12.92)
+#     L = 0.2126 x 0.46208 + 0.7152 x 0.06301 + 0.0722 x 0.00243
+#       = 0.09824 + 0.04506 + 0.00018 = 0.14348
+#   #f5f7f9 = (245, 247, 249) -> linear 0.91310, 0.93011, 0.94731
+#     L = 0.19413 + 0.66521 + 0.06840 = 0.92774
+#   ratio = (0.92774 + 0.05) / (0.14348 + 0.05) = 0.97774 / 0.19348 = 5.05
+
+
+def test_focus_ring_contrast_on_both_surfaces():
+    assert luminance("#b54708") == pytest.approx(0.14348, abs=5e-6)
+    assert luminance("#f5f7f9") == pytest.approx(0.92774, abs=5e-6)
+    assert THEME_TOKENS["light"]["focus"] == "#b54708"
+    ratios = {(name, bg): round(contrast(t["focus"], t[bg]), 2)
+              for name, t in THEME_TOKENS.items() for bg in SURFACES}
+    assert min(ratios.values()) >= 3.0
+    assert min(ratios, key=ratios.get) == ("light", "raised") and ratios["light", "raised"] == 5.05
+    # The ring is not the accent, so a focused link or tab does not look
+    # merely selected.
+    for t in THEME_TOKENS.values():
+        assert t["focus"] != t["accent"]
+
+
+def test_every_focusable_element_shows_the_focus_token():
+    rules = _rules(STYLE)
+    ring = [b for s, b in rules if s.endswith(":focus-visible") and s.startswith("[data-bs-theme]")]
+    assert any(re.search(r"outline:\s*2px solid var\(--ed-focus\)", b) for b in ring)
+    # Bootstrap's own focus glow is switched off where the ring shows.
+    assert any("box-shadow: none !important" in b for b in ring)
+    # The skip link is off screen until it has focus.
+    skip = dict(rules)
+    assert "top: calc(-4 * var(--ed-space-6))" in skip[".skip-link"]
+    assert "top: var(--ed-space-2)" in skip[".skip-link:focus"]
 
 
 # ---------------------------------------------------------------- motion

@@ -25,6 +25,7 @@ What it does:
   local Ollama model if one is installed.
 - **Watchlists, a Learn tab** with six short lessons worked on stored
   figures, and a dark/light theme.
+- **Keyboard and screen reader**: a "Show data" toggle under every chart (price, indicators, trends, waterfall, football field, tornado, 3D surface, Compare) opens the plotted numbers as a table with units and sources, checked by a test against the chart's traces value for value; a skip link, a focus ring in its own colour, a label on every slider, filter and dropdown, and a spoken line when a slider move changes the DCF. Vendored axe-core checks every tab in both themes in CI.
 
 The ratios, multiples, trailing twelve-month (TTM) figures, table ages
 revision history and each ratio's percentile within its industry are dbt-duckdb models in [src/equity_desk/dbt](src/equity_desk/dbt) (six staging views and ten
@@ -305,6 +306,7 @@ timings are from this machine only.
 | `python -m equity_desk.bench` | [results/benchmark.json](results/benchmark.json), [results/coverage.md](results/coverage.md) |
 | `python -m equity_desk.bench --local` (full filing library of 100 companies) | [results/benchmark_local.json](results/benchmark_local.json) |
 | `python -m equity_desk.evaluation --freeze` | [results/eval_scores.json](results/eval_scores.json) |
+| `python scripts/a11y_check.py` (headless Chrome, its own commit below) | [results/a11y.json](results/a11y.json) |
 
 ### Data and pipeline
 
@@ -388,6 +390,19 @@ between liabilities and equity no redeemable-equity tag covers, for example); th
 both sides in the results file. Twelve advice questions in two phrasings ("Is ... stock cheap at
 today's price?") match no refusal pattern and get "Not in the stored data." instead of the refusal.
 
+### Accessibility
+
+`python scripts/a11y_check.py` starts the app on the committed extract, opens it in headless Chrome and fails on any fault; the "accessibility" job of the CI workflow runs it on every push and pull request. The committed run was made on commit `46a1967` with no uncommitted changes, in Chrome 159.0.8154.113 with axe-core 4.14.1, on Coca-Cola.
+
+| Check | Result |
+|---|---|
+| axe-core on the 8 tabs in the dark and light theme, with the chart data tables opened by a click (12 on Company, 6 on Compare) | 0 serious or critical violations in 16 of 16 runs; 12 moderate (a heading level skipped, `heading-order`) |
+| Before this work, same check | every one of the 16 runs had serious or critical violations: no page language, unnamed tabs, pager buttons and sliders, focusable hidden dropdown inputs, scrolling tables out of keyboard reach |
+| Tab order at 375, 768 and 1280 px on every tab (24 pages, 1,721 Tab stops) | no positive tabindex; no step back up the page except into the next column |
+| Keyboard-only walk: skip link, then Tab to each of the 10 DCF sliders, right and left arrow | all 10 reached, named and moved, the DCF line recomputed after each move, in 118 Tab presses |
+
+The walk found one real fault: Dash's number box beside each slider committed its value rounded to the step when focus left it, so tabbing past Coca-Cola's revenue growth moved it from 3.689% to 3.5% and changed the DCF. The valuation sliders no longer have the box, and the walk fails if a value changes before its arrow key is pressed.
+
 ### Peers
 
 For every company the five nearest peers by cosine similarity of 17 standardised ratios. 98 of 490 (20.0%)
@@ -422,9 +437,10 @@ python -m equity_desk.fetch --prices     # ten years of Yahoo prices, cache firs
 python -m equity_desk.fetch --instances  # only the 10-Q XBRL files where the company facts stop early
 python -m equity_desk.library            # latest 10-K and 10-Q text of all 100 companies
 
-# Screenshots (needs Google Chrome)
+# Screenshots and the accessibility check (need Google Chrome)
 pip install -e ".[shots]"
 python scripts/capture_views.py && python scripts/capture_trends.py
+python scripts/a11y_check.py             # axe-core, tab order, keyboard walk; writes results/a11y.json
 ```
 
 Scheduling with Airflow is described in [docs/AIRFLOW.md](docs/AIRFLOW.md).
@@ -438,69 +454,26 @@ Planned work is in [docs/ROADMAP.md](docs/ROADMAP.md), the design in [docs/DESIG
 
 Every count below is recomputed by `tests/test_readme_limitations.py` from the files in `results/` or from the warehouse built on the committed extract.
 
-- Prices start in December 2016, so the backtest has 318 cases from 53 companies (217 with five
-  years; the other 47 companies lack a line the default DCF needs), on overlapping two-year windows,
-  without dividends, with survivor bias. All 102 Yahoo series were fetched on 2026-12-24 keeping the
-  end of the files they replaced: the five fixture companies and the ETFs end on 2026-12-21, the
-  other 95 on 2026-12-23.
-- 15 companies (among them Alphabet, Meta, Visa, Mastercard and Berkshire Hathaway, most with two
-  share classes) have no cover-page share count: a P/E but no EV/EBIT or FCF yield.
-- Yahoo restates closes for spin-offs (GE, RTX, Merck, IBM, AT&T, S&P Global, Comcast) and stock
-  dividends as fractional splits; the app uses the same ratio, an approximation for a spin-off (S&P
-  Global's FY2025 EPS is divided by 1.057).
-- Beta needs 60 monthly closes: Constellation Energy has 59 and gets beta 1, as do 181 of the 318
-  backtest cases (every 10-K filed before 2021-12-13, and 4 of Uber and Constellation). With five
-  years of prices every case had beta 1 and the WACC made the backtest worse (64.6% against 55.9%);
-  now it makes it better overall (50.3% against 53.0% before it), and the 137 cases with a regressed
-  beta are slightly better (58.1% against 59.4%). Apple tags no interest expense (cost of debt =
-  Treasury + 1.5 points).
-- Residual income (SIC 60 to 67): 20 of 24 valued (4 lack one cover-page share count); payout counts
-  dividends, not buybacks; equity includes preferred; REIT payout held at 100%.
-- The screener's default period is each company's latest fiscal year, which is FY2026 for 23
-  companies and FY2025 for 77, so a screen compares years that end up to a year apart (the TTM
-  period fixes this for most). Ratios on negative or tiny equity are shown as computed: nine
-  companies with negative equity have a negative debt to equity, and AbbVie's FY2025 ROE is 15,367%
-  on average equity of $27.5m.
-- A bank's gross margin is "not available" by design. Citigroup's tagged 2016 to 2018 provision
-  includes $101m (2018) of policyholder benefits; 2019 to 2025 come from its FY2021 to FY2025 10-Ks.
-- Net interest margin uses the 10-K's average balance table, read for 6 of 24 finance filers
-  (JPMorgan 2025 only); Wells Fargo and BNY (Exhibit 13), GS, MS and IBKR read "not available". On
-  reported net interest income it sits below taxable-equivalent margins (Bank of America 1.99% vs
-  2.01%); Schwab's is 0.03 points above its printed 2.74%. Wells Fargo and AmEx tag no loans total.
-- Peers compare only the ratios the dictionary can compute: Interactive Brokers and Welltower report
-  7 of the 17 ratios and get no peers, and financial companies are compared on fewer ratios than the
-  rest (a median of 10 of the 17 ratios for the 24 finance, insurance and real-estate companies
-  against 13 for the other 76).
-- TTM growth starts in late 2022 (2023 for September years like Apple's and BlackRock's new CIK) and
-  is "not available" on a year-earlier loss. Seven companies' 13 latest 10-Qs come from each
-  filing's XBRL file, as the SEC company facts stop early (whole-registrant figures only). TTM gross
-  and operating margin exist for 54 and 75 companies (many 10-Qs leave them untagged); TTM P/E is
-  market cap / TTM net income (EPS does not add up).
-- Splits come from the price data (41 events in 25 companies since December 2016), otherwise from a
-  whole-number ratio: a 3-for-2 split before December 2016 would be among the 1,575 other revisions
-  rather than the 78 split effects.
-- The bridge takes balance-sheet book values (preferred stock and minority interests at carrying amount, not
-  market value) and counts an untagged line as none. Finance lease obligations count only where the debt tags
-  include them (Coca-Cola's do; Walmart's $6,761m sit under no debt tag), and TTM multiples take the bridge
-  lines other than debt and cash from the latest 10-K.
-- Derived short-term debt matches reported total current debt within 1% in only 53 of 85
-  company-years, so debt-based ratios are not strictly comparable across companies. Derived total
-  liabilities differ from the reported figure by more than 1% in 11 of 704 checkable company-years.
-- Yahoo's chart endpoint is unofficial and for personal use; Binance data is under Binance's terms.
-  Neither is a licensed market data feed.
-- Indicators and watchlist changes use split-adjusted closes without dividends, from the 104 stored
-  price series only. Indicators describe past prices; they are not signals.
-- The filing library holds only the latest 10-K and 10-Q of each company; refreshing all 100 takes
-  `python -m equity_desk.library` (about 90 seconds). The search matches words, not meaning, and
-  with the full library the app spends about 9 seconds building the index when it starts.
-- The assistant recognises companies, lines, ratios and years by word lists, and its source check
-  guards numbers and quotations, not meaning. The model mode is untested against a real model here.
-- The evaluation suite's 500 generated questions come from templates, so they measure the assistant
-  on those phrasings and the 40 hand-written ones, not on free-form questions, in the extractive
-  mode only. The gate compares with the frozen scores, so a check that already fails (the 44
-  identities) stays allowed.
-- The Airflow DAGs were run offline only, so a scheduled run with real downloads has not been timed,
-  and the Treasury years fetched stop at 2026.
+- Prices start in December 2016, so the backtest has 318 cases from 53 companies (217 with five years; the other 47 companies lack a line the default DCF needs), on overlapping two-year windows, without dividends, with survivor bias. All 102 Yahoo series were fetched on 2026-12-24 keeping the end of the files they replaced: the five fixture companies and the ETFs end on 2026-12-21, the other 95 on 2026-12-23.
+- 15 companies (among them Alphabet, Meta, Visa, Mastercard and Berkshire Hathaway, most with two share classes) have no cover-page share count: a P/E but no EV/EBIT or FCF yield.
+- Yahoo restates closes for spin-offs (GE, RTX, Merck, IBM, AT&T, S&P Global, Comcast) and stock dividends as fractional splits; the app uses the same ratio, an approximation for a spin-off (S&P Global's FY2025 EPS is divided by 1.057).
+- Beta needs 60 monthly closes: Constellation Energy has 59 and gets beta 1, as do 181 of the 318 backtest cases (every 10-K filed before 2021-12-13, and 4 of Uber and Constellation). With five years of prices every case had beta 1 and the WACC made the backtest worse (64.6% against 55.9%); now it makes it better overall (50.3% against 53.0% before it), and the 137 cases with a regressed beta are slightly better (58.1% against 59.4%). Apple tags no interest expense (cost of debt = Treasury + 1.5 points).
+- Residual income (SIC 60 to 67): 20 of 24 valued (4 lack one cover-page share count); payout counts dividends, not buybacks; equity includes preferred; REIT payout held at 100%.
+- The screener's default period is each company's latest fiscal year, which is FY2026 for 23 companies and FY2025 for 77, so a screen compares years that end up to a year apart (the TTM period fixes this for most). Ratios on negative or tiny equity are shown as computed: nine companies with negative equity have a negative debt to equity, and AbbVie's FY2025 ROE is 15,367% on average equity of $27.5m.
+- A bank's gross margin is "not available" by design. Citigroup's tagged 2016 to 2018 provision includes $101m (2018) of policyholder benefits; 2019 to 2025 come from its FY2021 to FY2025 10-Ks.
+- Net interest margin uses the 10-K's average balance table, read for 6 of 24 finance filers (JPMorgan 2025 only); Wells Fargo and BNY (Exhibit 13), GS, MS and IBKR read "not available". On reported net interest income it sits below taxable-equivalent margins (Bank of America 1.99% vs 2.01%); Schwab's is 0.03 points above its printed 2.74%. Wells Fargo and AmEx tag no loans total.
+- Peers compare only the ratios the dictionary can compute: Interactive Brokers and Welltower report 7 of the 17 ratios and get no peers, and financial companies are compared on fewer ratios than the rest (a median of 10 of the 17 ratios for the 24 finance, insurance and real-estate companies against 13 for the other 76).
+- TTM growth starts in late 2022 (2023 for September years like Apple's and BlackRock's new CIK) and is "not available" on a year-earlier loss. Seven companies' 13 latest 10-Qs come from each filing's XBRL file, as the SEC company facts stop early (whole-registrant figures only). TTM gross and operating margin exist for 54 and 75 companies (many 10-Qs leave them untagged); TTM P/E is market cap / TTM net income (EPS does not add up).
+- Splits come from the price data (41 events in 25 companies since December 2016), otherwise from a whole-number ratio: a 3-for-2 split before December 2016 would be among the 1,575 other revisions rather than the 78 split effects.
+- The bridge takes balance-sheet book values (preferred stock and minority interests at carrying amount, not market value) and counts an untagged line as none. Finance lease obligations count only where the debt tags include them (Coca-Cola's do; Walmart's $6,761m sit under no debt tag), and TTM multiples take the bridge lines other than debt and cash from the latest 10-K.
+- Derived short-term debt matches reported total current debt within 1% in only 53 of 85 company-years, so debt-based ratios are not strictly comparable across companies. Derived total liabilities differ from the reported figure by more than 1% in 11 of 704 checkable company-years.
+- Yahoo's chart endpoint is unofficial and for personal use; Binance data is under Binance's terms. Neither is a licensed market data feed.
+- Indicators and watchlist changes use split-adjusted closes without dividends, from the 104 stored price series only. Indicators describe past prices; they are not signals.
+- The filing library holds only the latest 10-K and 10-Q of each company; refreshing all 100 takes `python -m equity_desk.library` (about 90 seconds). The search matches words, not meaning, and with the full library the app spends about 9 seconds building the index when it starts.
+- The assistant recognises companies, lines, ratios and years by word lists, and its source check guards numbers and quotations, not meaning. The model mode is untested against a real model here.
+- The evaluation suite's 500 generated questions come from templates, so they measure the assistant on those phrasings and the 40 hand-written ones, not on free-form questions, in the extractive mode only. The gate compares with the frozen scores, so a check that already fails (the 44 identities) stays allowed.
+- The Airflow DAGs were run offline only, so a scheduled run with real downloads has not been timed, and the Treasury years fetched stop at 2026.
+- Accessibility is checked by axe-core and a scripted keyboard walk, not by a person with a screen reader such as NVDA or VoiceOver. The charts stay unreadable without sight; the data table under each is the alternative (the watchlist sparklines and a revision's step chart have none, their numbers sit beside them). `assets/a11y.js` adds labels and tab-bar keys Dash 4 and dash-bootstrap-components leave out, so a library upgrade can undo it (the CI check would then fail).
 
 ## What I learned
 

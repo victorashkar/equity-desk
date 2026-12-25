@@ -4,7 +4,8 @@
    with var(--ed-...) only, and views/theme.py reads this file to build the
    Plotly templates, so the page and its charts cannot drift apart.
    tests/test_design_tokens.py checks both, and computes the WCAG contrast of
-   every text colour on both surfaces from the values below.
+   every text colour on both surfaces from the values below, and of the
+   focus ring (at least 3:1, WCAG 2.2 non-text contrast) on both.
 
    Colours are 6-digit hex (8-digit where a colour is see-through) so Python
    and the browser read them the same way. Sizes are rem, durations ms. */
@@ -52,6 +53,7 @@
   --ed-na: #97a3b0;              /* 'not available' cells */
   --ed-hover: #5aa9ff1f;         /* row and option hover, 12% accent */
   --ed-shadow: #00000080;
+  --ed-focus: #ffc857;           /* keyboard focus ring: amber, apart from the blue accent */
 
   /* Charts. */
   --ed-chart-grid: #1f2a36;
@@ -89,6 +91,7 @@
   --ed-na: #5f6973;
   --ed-hover: #0b5cba14;         /* 8% accent */
   --ed-shadow: #1f232829;
+  --ed-focus: #b54708;           /* keyboard focus ring: burnt orange, apart from the accent */
 
   --ed-chart-grid: #e6eaee;
   --ed-chart-1: #c27c00;

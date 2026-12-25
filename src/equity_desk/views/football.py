@@ -55,10 +55,11 @@ def football_figure(rows: list[mu.Range], base: float | None, close: float | Non
         if ps:
             fig.add_trace(go.Scatter(
                 y=[r.label for r in ps], x=[r.low for r in ps], mode="markers", showlegend=False,
+                name=f"{KIND_NAME[kind]}, one peer",       # named in the data table
                 marker=dict(symbol="diamond", size=13, color=t[KIND_COLOUR[kind]],
                             line=dict(width=2, color=t["raised"])),
-                customdata=[[r.detail] for r in ps],
-                hovertemplate="<b>%{y}</b><br>$%{x:,.2f} (one peer)<br>%{customdata[0]}"
+                customdata=[[r.low, r.high, r.detail] for r in ps],
+                hovertemplate="<b>%{y}</b><br>$%{x:,.2f} (one peer)<br>%{customdata[2]}"
                               "<extra></extra>"))
     mids = [r for r in rows if r.mid is not None and r.low is not None and r.low != r.high]
     if mids:

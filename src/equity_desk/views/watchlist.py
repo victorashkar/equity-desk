@@ -10,7 +10,7 @@ from dash import dcc, html
 from .. import queries
 from .. import watchlist as wl
 from . import theme as th
-from .common import FIN_TABLE
+from .common import FIN_TABLE, field_label
 from .theme import DEFAULT_THEME
 
 
@@ -121,7 +121,9 @@ def watchlist_action(store: wl.WatchlistStore, trigger, selected: str | None,
 def watchlist_controls(symbol_options: list[dict]) -> html.Div:
     return html.Div([
         html.H6("Watchlists"),
+        field_label("Watchlist", "wl-select"),
         dcc.Dropdown(id="wl-select", clearable=False, placeholder="No watchlist yet"),
+        field_label("Watchlist name", "wl-name"),
         dbc.InputGroup([
             dbc.Input(id="wl-name", placeholder="Name", maxLength=wl.MAX_NAME_LENGTH),
             dbc.Button("Create", id="wl-create", color="primary"),
@@ -130,6 +132,7 @@ def watchlist_controls(symbol_options: list[dict]) -> html.Div:
         dbc.Button("Delete this list", id="wl-delete", color="danger", outline=True, size="sm",
                    className="mt-2"),
         html.H6("Add a symbol", className="mt-3"),
+        field_label("Symbol to add", "wl-symbol"),
         dcc.Dropdown(id="wl-symbol", options=symbol_options, placeholder="Stock, ETF or crypto"),
         dbc.Button("Add", id="wl-add", color="primary", size="sm", className="mt-2"),
         html.Div(id="wl-message", className="small mt-2", role="status"),

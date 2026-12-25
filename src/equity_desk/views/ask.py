@@ -6,7 +6,7 @@ import dash_bootstrap_components as dbc
 from dash import dcc, html
 
 from .. import assistant as asst
-from .common import company_options
+from .common import company_options, field_label
 from .library import excerpt
 
 
@@ -22,7 +22,9 @@ ASK_EXAMPLES = [
 def ask_controls(companies: list[dict], mode: str) -> html.Div:
     return html.Div([
         html.H6("Ask about the stored filings"),
+        field_label("Question", "ask-query"),
         dbc.Textarea(id="ask-query", rows=3, placeholder=ASK_EXAMPLES[0]),
+        field_label("Company used when the question names none", "ask-ticker"),
         dcc.Dropdown(id="ask-ticker", className="mt-2",
                      placeholder="Company (used when the question names none)",
                      options=company_options(companies)),

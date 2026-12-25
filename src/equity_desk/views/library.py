@@ -9,7 +9,7 @@ from dash import dcc, html
 
 from .. import library as lib
 from .. import search as srch
-from .common import company_options
+from .common import company_options, field_label
 
 
 LIBRARY_RESULTS = 10
@@ -24,17 +24,20 @@ def excerpt(text: str) -> str:
 def library_controls(companies: list[dict]) -> html.Div:
     return html.Div([
         html.H6("Search filing text"),
+        field_label("Search words", "lib-query"),
         dbc.InputGroup([
             dbc.Input(id="lib-query", type="search", debounce=True,
                       placeholder="e.g. supply chain concentration"),
             dbc.Button("Search", id="lib-go", color="primary"),
         ], size="sm"),
+        field_label("Company", "lib-ticker"),
         dcc.Dropdown(id="lib-ticker", placeholder="All companies", className="mt-2",
                      options=company_options(companies)),
         dbc.RadioItems(id="lib-form", value="all", inline=True, className="small mt-2",
                        options=[{"label": "10-K and 10-Q", "value": "all"},
                                 {"label": "10-K", "value": "10-K"},
                                 {"label": "10-Q", "value": "10-Q"}]),
+        field_label("Section", "lib-section"),
         dcc.Dropdown(id="lib-section", placeholder="All sections", className="mt-2",
                      options=[{"label": label, "value": key}
                               for key, (label, _) in lib.SECTION_GROUPS.items()]),

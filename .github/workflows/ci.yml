@@ -50,6 +50,32 @@ jobs:
             src/equity_desk/dbt/target/catalog.json
             src/equity_desk/dbt/target/run_results.json
 
+  accessibility:
+    # The app in the headless Chrome the screenshot scripts use: vendored
+    # axe-core over every tab in both themes (a serious or critical violation
+    # fails the job), the Tab order at 375, 768 and 1280 px and a keyboard-only
+    # walk through the DCF sliders. Google Chrome comes with ubuntu-latest.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev,shots]"
+      - name: Build the warehouse from the committed extract
+        run: python -m equity_desk.refresh --offline
+      - name: axe-core, tab order and keyboard walk (fails on a fault)
+        run: python scripts/a11y_check.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: accessibility
+          path: results/a11y.json
+
   airflow:
     # Airflow pins many packages, so it gets its own job, installed with the
     # constraints file Airflow publishes for this version and Python 3.11.

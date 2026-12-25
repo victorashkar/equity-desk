@@ -15,7 +15,7 @@ from equity_desk.app import TABS, create_app
 from equity_desk.views.ask import check_and_notes
 from equity_desk.views.common import company_options, controls_and_result, definition_list
 from equity_desk.views.company import company_meta, filing_links
-from equity_desk.views.dcf import dcf_panel, overrides_from_sliders
+from equity_desk.views.dcf import dcf_live_text, dcf_panel, overrides_from_sliders
 from equity_desk.views.library import EXCERPT_CHARS, excerpt
 
 from test_app import _find
@@ -72,17 +72,22 @@ def test_dcf_callback_gives_the_same_panel_as_the_builder(wh, mid_year):
     client.get("/")
     values = [7] + [None] * (len(val.SPECS) - 1)
     r = client.post("/_dash-update-component", json={
-        "output": "dcf-result.children", "outputs": {"id": "dcf-result", "property": "children"},
+        "output": "..dcf-result.children...dcf-live.children..",
+        "outputs": [{"id": "dcf-result", "property": "children"},
+                    {"id": "dcf-live", "property": "children"}],
         "changedPropIds": ["ticker.value"],
         "inputs": [{"id": "ticker", "property": "value", "value": "KO"},
                    [{"id": {"type": "dcf", "key": s.key}, "property": "value", "value": v}
                     for s, v in zip(val.SPECS, values)],
                    {"id": "dcf-mid-year", "property": "value", "value": mid_year}]})
-    got = r.get_json()["response"]["dcf-result"]["children"]
-    want = dcf_panel(val.company_inputs(wh, "KO"),
-                     {**{s.key: (0.07 if s.key == "revenue_growth" else None) for s in val.SPECS},
-                      val.MID_YEAR: mid_year})
+    resp = r.get_json()["response"]
+    got = resp["dcf-result"]["children"]
+    overrides = {**{s.key: (0.07 if s.key == "revenue_growth" else None) for s in val.SPECS},
+                 val.MID_YEAR: mid_year}
+    want = dcf_panel(val.company_inputs(wh, "KO"), overrides)
     assert json.loads(json.dumps(want.to_plotly_json(), default=lambda c: c.to_plotly_json())) == got
+    # The live region gets the same value in one sentence.
+    assert resp["dcf-live"]["children"] == dcf_live_text(val.company_inputs(wh, "KO"), overrides)
 
 
 def test_excerpt_cuts_after_the_limit_only():
