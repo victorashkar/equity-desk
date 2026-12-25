@@ -123,15 +123,22 @@ def open_tab(page: Page, label: str, ready: str) -> None:
 def run_axe(page: Page) -> list[dict]:
     if not page.js("typeof window.axe !== 'undefined'"):
         page.js(AXE.read_text(encoding="utf-8") + "\n;true")
-    # Open every chart's data table so the tables are checked too.
-    page.js("document.querySelectorAll('details.chart-data').forEach(d => d.open = true); true")
-    time.sleep(2.0)
+    # Open every shown chart's data table, by clicking its summary as a user
+    # would (the app counts those clicks), so the tables are checked too.
+    page.js("document.querySelectorAll('details.chart-data:not([open]) > summary')"
+            ".forEach(s => { if (s.offsetParent) s.click(); }); true")
+    page.wait("[...document.querySelectorAll('details.chart-data[open] .chart-data-body')]"
+              ".every(b => b.children.length > 0)", "the data tables", 120)
+    time.sleep(1.0)
+    opened = page.js("document.querySelectorAll('details.chart-data[open] table').length")
     res = page.js("axe.run(document, {resultTypes: ['violations']})"
                   ".then(r => r.violations.map(v => ({id: v.id, impact: v.impact, help: v.help,"
                   " nodes: v.nodes.map(n => n.target.join(' ')).slice(0, 5),"
                   " count: v.nodes.length})))")
-    page.js("document.querySelectorAll('details.chart-data').forEach(d => d.open = false); true")
-    return res
+    page.js("document.querySelectorAll('details.chart-data[open] > summary')"
+            ".forEach(s => s.click()); true")
+    time.sleep(1.0)
+    return res, opened
 
 
 def tab_key(page: Page, shift: bool = False) -> None:
@@ -271,13 +278,13 @@ def main() -> int:
             set_theme(page, theme)
             for label, ready in TABS:
                 open_tab(page, label, ready)
-                found = run_axe(page)
+                found, tables = run_axe(page)
                 bad = [v for v in found if v["impact"] in FAILING]
                 report["axe"][f"{label} {theme}"] = {
                     "violations": len(found), "serious_or_critical": len(bad),
-                    "by_rule": {v["id"]: v["impact"] for v in found}}
+                    "data_tables_open": tables, "by_rule": {v["id"]: v["impact"] for v in found}}
                 print(f"axe {label:9} {theme:5}: {len(found)} violations, "
-                      f"{len(bad)} serious or critical")
+                      f"{len(bad)} serious or critical, {tables} data tables open")
                 for v in bad:
                     failed = True
                     print(f"  {v['impact']}: {v['id']} ({v['count']}): {v['help']}: {v['nodes']}")

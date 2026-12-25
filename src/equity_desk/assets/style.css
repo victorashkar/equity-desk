@@ -156,9 +156,9 @@ h6 { font-size: var(--ed-text-md); font-weight: 600; }
 .dcf-sliders .dash-slider-container, .dcf-sliders .rc-slider,
 .dcf-sliders > div > div { width: 100%; }
 .dcf-sliders > div { margin-bottom: var(--ed-space-3); }
-/* The residual income sliders' tooltips sit under the handle; keep the
-   'Default ...' line below them. */
-.ri-sliders .ri-how { margin-top: var(--ed-space-4); }
+/* The sliders' value tooltips sit under the handle; keep the 'Default ...'
+   line below them. */
+.dcf-sliders .dcf-how, .ri-sliders .ri-how { margin-top: var(--ed-space-4); }
 
 /* ------------------------------------------------ keyboard focus, skip link, screen readers
    Every focusable element shows a 2 px ring in the focus token when reached

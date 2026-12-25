@@ -300,14 +300,18 @@ def test_every_graph_in_the_layout_has_a_show_data_toggle(wh):
         # Each callback rebuilds the table from the figure and the open state.
         key = f"{g}-data.children"
         assert key in app.callback_map
-        assert [i["id"] for i in app.callback_map[key]["inputs"]] == [g, f"{g}-details"]
+        assert [(i["id"], i["property"]) for i in app.callback_map[key]["inputs"]] == \
+            [(g, "figure"), (f"{g}-summary", "n_clicks")]
+        assert d.children[0].id == f"{g}-summary" and d.children[0].n_clicks == 0
 
 
 def test_a_closed_toggle_builds_nothing(figures):
     spec = cd.CHARTS["dcf-tornado"]
-    assert cd.toggle_content(figures["dcf-tornado"], False, spec) is None
-    assert cd.toggle_content(figures["dcf-tornado"], None, spec) is None
-    md, source = cd.toggle_content(figures["dcf-tornado"], True, spec)
+    # Clicks on the summary: 0 and 2 closed, 1 and 3 open.
+    for clicks in (None, 0, 2):
+        assert cd.toggle_content(figures["dcf-tornado"], clicks, spec) is None
+    assert cd.toggle_content(figures["dcf-tornado"], 3, spec) is not None
+    md, source = cd.toggle_content(figures["dcf-tornado"], 1, spec)
     assert md.dangerously_allow_html is True and md.children.startswith("<table")
     assert source.children == ["Source: ", spec.source]
     assert cd.data_panel(None, spec).children == "This chart has no data to show."

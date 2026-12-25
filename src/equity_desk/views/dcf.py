@@ -39,7 +39,7 @@ def dcf_sliders() -> html.Div:
                        # focus leaves it, so tabbing past changed the value. The
                        # value shows in the tooltip; arrows, Home and End move it.
                        allow_direct_input=False),
-            html.Div(id={"type": "dcf-how", "key": s.key}, className="small text-muted mb-2"),
+            html.Div(id={"type": "dcf-how", "key": s.key}, className="dcf-how small text-muted mb-2"),
         ]))
     return html.Div(rows, className="dcf-sliders")
 

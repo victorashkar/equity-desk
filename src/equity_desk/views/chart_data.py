@@ -284,7 +284,7 @@ def data_toggle(graph_id: str) -> html.Details:
     spec = CHARTS[graph_id]
     return html.Details([
         html.Summary(["Show data", html.Span(f": {spec.title}", className="visually-hidden")],
-                     className="small"),
+                     id=f"{graph_id}-summary", className="small", n_clicks=0),
         html.Div(id=f"{graph_id}-data", className="chart-data-body"),
     ], id=f"{graph_id}-details", className="chart-data", open=False)
 
@@ -295,14 +295,18 @@ def graph_with_data(graph_id: str, config: dict) -> html.Div:
 
 def register(app) -> None:
     """One callback per chart: rebuild the table when the figure changes or
-    the toggle opens; a closed toggle is emptied."""
+    the toggle opens; a closed toggle is emptied. Dash's Details does not
+    report its open state back, so the clicks on its summary count: a click,
+    or Enter or Space on the focused summary, toggles a <details>, and the
+    toggle starts closed, so an odd count means open."""
     for graph_id, spec in CHARTS.items():
         @app.callback(Output(f"{graph_id}-data", "children"), Input(graph_id, "figure"),
-                      Input(f"{graph_id}-details", "open"))
-        def _data(figure, is_open, spec=spec):
-            return toggle_content(figure, is_open, spec)
+                      Input(f"{graph_id}-summary", "n_clicks"))
+        def _data(figure, clicks, spec=spec):
+            return toggle_content(figure, clicks, spec)
 
 
-def toggle_content(figure: dict | None, is_open: bool | None, spec: ChartSpec):
-    """The toggle's content: the tables while open, nothing while closed."""
-    return data_panel(figure, spec) if is_open else None
+def toggle_content(figure: dict | None, clicks: int | None, spec: ChartSpec):
+    """The toggle's content: the tables while open (an odd number of clicks
+    on the summary), nothing while closed."""
+    return data_panel(figure, spec) if (clicks or 0) % 2 == 1 else None
