@@ -23,6 +23,19 @@ Steps
 Each passage keeps the ticker, form, filing and report dates, accession number,
 section and the document URL, so any passage can be cited and opened at the SEC.
 
+Exhibit 13. Some banks (Wells Fargo and BNY in this universe) answer Items 7
+and 8 of their 10-K with "see the Annual Report", filed as Exhibit 13 of the
+same 10-K. For each latest 10-K the filing index page in EDGAR Archives
+(<accession>-index.html, which names every document with its type) is read
+through the same rate-limited client and cache; a document of type EX-13 or
+EX-13.<n> is fetched, stripped and chunked like the primary document, but kept
+whole as one section, "Exhibit 13 (Annual Report)" (an annual report to
+shareholders has no item headings). It is stored as a document of its own,
+<ticker>_10-K_<accession>_EX-13.jsonl.gz, with the same accession, its own
+URL and an "exhibit" field; its passage ids read <accession>:EX-13:<seq>, so
+they never collide with the primary document's <accession>:<seq>, and every
+citation of one of its passages names the exhibit.
+
 Storage. The full library for all companies goes to data/library, which is
 committed so the Library results and screenshots can be rebuilt from a clone.
 The passages of the five hand-checked companies are also written to
@@ -41,7 +54,7 @@ import gzip
 import json
 import re
 import time
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from html.parser import HTMLParser
 from pathlib import Path
 
@@ -49,6 +62,8 @@ from . import config
 from .ingest import PoliteClient
 
 ARCHIVE_DOC = "https://www.sec.gov/Archives/edgar/data/{cik}/{acc_nodash}/{doc}"
+FILING_INDEX = "https://www.sec.gov/Archives/edgar/data/{cik}/{acc_nodash}/{accession}-index.html"
+EXHIBIT_13 = "EX-13"
 FORMS = ("10-K", "10-Q")
 PASSAGE_WORDS = 150
 MIN_PASSAGE_WORDS = 25   # shorter pieces are joined to a neighbour in the same section
@@ -103,6 +118,7 @@ SECTION_GROUPS = {
     "legal": ("Legal proceedings", ["3", "II-1"]),
     "cyber": ("Cybersecurity", ["1C"]),
     "controls": ("Controls and procedures", ["9A", "I-4"]),
+    "annual_report": ("Annual report exhibit (MD&A and statements)", [EXHIBIT_13]),
 }
 
 
@@ -112,6 +128,8 @@ def section_label(form: str, key: str) -> str:
         return "Cover and contents"
     if key == FULL_TEXT:
         return "Full text (no item headings found)"
+    if key == EXHIBIT_13:
+        return "Exhibit 13 (Annual Report)"
     title = TITLES[form].get(key, "")
     if form == "10-Q":
         part, item = key.split("-")
@@ -363,12 +381,24 @@ class Filing:
     accession: str
     filing_date: str
     report_date: str
-    primary_document: str
+    primary_document: str     # for an exhibit, the exhibit's own file
+    exhibit: str = ""         # "EX-13" for the annual report exhibit, "" for the 10-K itself
 
     @property
     def url(self) -> str:
         return ARCHIVE_DOC.format(cik=self.cik, acc_nodash=self.accession.replace("-", ""),
                                   doc=self.primary_document)
+
+    @property
+    def index_url(self) -> str:
+        return FILING_INDEX.format(cik=self.cik, acc_nodash=self.accession.replace("-", ""),
+                                   accession=self.accession)
+
+    @property
+    def file_name(self) -> str:
+        """The passage file: <ticker>_<form>_<accession>[_<exhibit>].jsonl.gz."""
+        suffix = f"_{self.exhibit}" if self.exhibit else ""
+        return f"{self.ticker}_{self.form}_{self.accession}{suffix}.jsonl.gz"
 
 
 @dataclass(frozen=True)
@@ -387,12 +417,17 @@ class Passage:
 
 
 def passages_for(filing: Filing, html: str) -> tuple[list[Passage], list[Section]]:
-    sections = split_sections(html_to_lines(html), filing.form)
+    lines = html_to_lines(html)
+    if filing.exhibit:
+        sections = [Section(EXHIBIT_13, section_label(filing.form, EXHIBIT_13), lines)] if lines else []
+    else:
+        sections = split_sections(lines, filing.form)
+    prefix = f"{filing.accession}:{filing.exhibit}:" if filing.exhibit else f"{filing.accession}:"
     out = []
     for sec in sections:
         for text in chunk(sec.lines):
             seq = len(out)
-            out.append(Passage(f"{filing.accession}:{seq}", filing.ticker, filing.form,
+            out.append(Passage(f"{prefix}{seq}", filing.ticker, filing.form,
                                filing.accession, filing.filing_date, filing.report_date,
                                sec.key, sec.label, seq, text, filing.url))
     return out, sections
@@ -410,6 +445,36 @@ def latest_filings(submissions: dict, ticker: str, cik: int) -> list[Filing]:
             out.append(Filing(ticker, cik, form, f["accessionNumber"], f["filingDate"],
                               f["reportDate"], f["primaryDocument"]))
     return out
+
+
+_INDEX_ROW = re.compile(r"<tr[^>]*>(.*?)</tr>", re.S | re.I)
+_INDEX_CELL = re.compile(r"<td[^>]*>(.*?)</td>", re.S | re.I)
+_TAG = re.compile(r"<[^>]+>")
+
+
+def index_documents(index_html: str) -> list[dict]:
+    """The documents a filing index page lists: {seq, description, name, type}.
+    The page's document table has the columns Seq, Description, Document,
+    Type and Size; an inline XBRL document's name is followed by "iXBRL"."""
+    out = []
+    for row in _INDEX_ROW.findall(index_html):
+        cells = [" ".join(_TAG.sub(" ", c).replace("&nbsp;", " ").split())
+                 for c in _INDEX_CELL.findall(row)]
+        if len(cells) < 4 or not cells[2]:
+            continue
+        out.append({"seq": cells[0], "description": cells[1],
+                    "name": cells[2].split()[0], "type": cells[3]})
+    return out
+
+
+def exhibit_13(index_html: str) -> dict | None:
+    """The annual report exhibit of a 10-K: the first document of type EX-13
+    or EX-13.<n> (BNY files it as EX-13.1), or None."""
+    for d in index_documents(index_html):
+        t = d["type"].upper()
+        if t == EXHIBIT_13 or t.startswith(EXHIBIT_13 + "."):
+            return d
+    return None
 
 
 def write_passages(path: Path, document: dict, passages: list[Passage]) -> None:
@@ -455,7 +520,21 @@ def build_library(tickers: dict[str, int] | None = None, extract_dir: Path = con
     docs, failures = [], []
     for ticker, cik in tickers.items():
         sub = json.loads((extract_dir / "sec" / f"submissions_{ticker}.json").read_text())
+        wanted = []
         for f in latest_filings(sub, ticker, cik):
+            wanted.append(f)
+            if f.form != "10-K":
+                continue
+            try:
+                index = client.get(f.index_url, use_cache=not refresh)
+            except Exception as exc:
+                failures.append({"ticker": ticker, "accession": f.accession,
+                                 "error": f"filing index: {exc}"})
+                continue
+            ex = exhibit_13(index.text())
+            if ex is not None:
+                wanted.append(replace(f, primary_document=ex["name"], exhibit=EXHIBIT_13))
+        for f in wanted:
             try:
                 got = client.get(f.url, use_cache=not refresh)
             except Exception as exc:   # one bad document must not stop the run
@@ -468,10 +547,11 @@ def build_library(tickers: dict[str, int] | None = None, extract_dir: Path = con
                         "sections": [s.key for s in sections],
                         "passages": len(passages),
                         "words": sum(len(p.text.split()) for p in passages)}
-            name = f"{ticker}_{f.form}_{f.accession}.jsonl.gz"
-            write_passages(library_dir / name, document, passages)
+            if not f.exhibit:
+                del document["exhibit"]      # the 10-K's own document: as before
+            write_passages(library_dir / f.file_name, document, passages)
             if ticker in committed:
-                write_passages(extract_dir / "filings" / name, document, passages)
+                write_passages(extract_dir / "filings" / f.file_name, document, passages)
             docs.append(document)
     stats = {
         "run_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
@@ -482,6 +562,7 @@ def build_library(tickers: dict[str, int] | None = None, extract_dir: Path = con
         "network_requests": client.network_calls,
         "seconds": round(time.perf_counter() - started, 1),
         "max_requests_in_any_second": client.max_requests_in_any_second(),
+        "exhibits": sorted(f"{d['ticker']} {d['exhibit']}" for d in docs if d.get("exhibit")),
     }
     _update_summary(extract_dir / "filings" / SUMMARY_FILE, stats, docs)
     return {"stats": stats, "documents": docs}
@@ -501,7 +582,7 @@ def _update_summary(path: Path, stats: dict, docs: list[dict]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps({
         "runs": (old["runs"] + [stats])[-5:],
-        "documents": sorted(kept + docs, key=lambda d: (d["ticker"], d["form"])),
+        "documents": sorted(kept + docs, key=lambda d: (d["ticker"], d["form"], d.get("exhibit", ""))),
     }, indent=1, sort_keys=True) + "\n")
 
 
@@ -510,7 +591,7 @@ def section_coverage(documents: list[dict]) -> dict:
     key = {"10-K": ["1", "1A", "7", "7A", "8"], "10-Q": ["I-1", "I-2", "II-1A"]}
     out = {}
     for form, wanted in key.items():
-        docs = [d for d in documents if d["form"] == form]
+        docs = [d for d in documents if d["form"] == form and not d.get("exhibit")]
         out[form] = {
             "documents": len(docs),
             "found": {k: sum(k in d["sections"] for d in docs) for k in wanted},

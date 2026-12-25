@@ -145,12 +145,18 @@ def test_build_library_offline_writes_library_extract_and_summary(tmp_path):
     url = "https://www.sec.gov/Archives/edgar/data/320193/000032019326000026/k.htm"
     html = ("<p>Item 1. Business</p><p>" + "Apple designs phones. " * 30 + "</p>"
             "<p>Item 1A. Risk Factors</p><p>" + "Suppliers may fail. " * 30 + "</p>")
-    session = _FakeSession({url: html})
+    index_url = ("https://www.sec.gov/Archives/edgar/data/320193/000032019326000026/"
+                 "0000320193-26-000026-index.html")
+    index = ("<table><tr><th>Seq</th><th>Description</th><th>Document</th><th>Type</th></tr>"
+             "<tr><td>1</td><td>10-K</td><td><a>k.htm</a></td><td>10-K</td><td>9</td></tr></table>")
+    session = _FakeSession({url: html, index_url: index})
     client = PoliteClient(tmp_path / "raw", "test", session=session, sleep=lambda s: None)
     out = lib.build_library({"AAPL": 320193, "GOOGL": 1652044}, extract_dir=extract,
                             library_dir=tmp_path / "library", committed={"AAPL"}, client=client)
-    assert session.urls == [url]
+    # the filing index is read for an annual report exhibit; this 10-K has none
+    assert session.urls == [index_url, url]
     assert out["stats"]["documents"] == 1 and out["stats"]["failures"] == []
+    assert out["stats"]["exhibits"] == []
     name = "AAPL_10-K_0000320193-26-000026.jsonl.gz"
     doc, rows = lib.read_passage_file(extract / "filings" / name)
     assert (tmp_path / "library" / name).read_bytes() == (extract / "filings" / name).read_bytes()
@@ -159,6 +165,80 @@ def test_build_library_offline_writes_library_extract_and_summary(tmp_path):
     assert [r["passage_id"] for r in rows] == [f"0000320193-26-000026:{i}" for i in range(len(rows))]
     summary = json.loads((extract / "filings" / lib.SUMMARY_FILE).read_text())
     assert [d["ticker"] for d in summary["documents"]] == ["AAPL"]
+
+
+# Rows of Wells Fargo's and BNY's 10-K filing index pages in EDGAR Archives
+# (0000072971-26-000133-index.html, 0001390777-26-000033-index.html), cut
+# to the columns the page prints: Seq, Description, Document, Type, Size.
+WFC_INDEX = """<table class="tableFile">
+<tr><th>Seq</th><th>Description</th><th>Document</th><th>Type</th><th>Size</th></tr>
+<tr><td>1</td><td>FORM 10-K</td><td><a href="x">wfc-20251231_d2.htm</a> &nbsp;&nbsp;iXBRL</td><td>10-K</td><td>359609</td></tr>
+<tr><td>5</td><td>EXHIBIT 10.K</td><td><a href="x">wfc-1231x2025xex10k.htm</a></td><td>EX-10.K</td><td>17584</td></tr>
+<tr><td>6</td><td>EXHIBIT 13</td><td><a href="x">wfc-20251231.htm</a> &nbsp;&nbsp;iXBRL</td><td>EX-13</td><td>11595621</td></tr>
+<tr><td>7</td><td>EXHIBIT 21</td><td><a href="x">wfc-1231x2025xex21.htm</a></td><td>EX-21</td><td>11501</td></tr>
+</table>"""
+BNY_INDEX = """<table class="tableFile">
+<tr><td>1</td><td>FORM 10-K</td><td><a href="x">bk-20251231.htm</a> &nbsp;&nbsp;iXBRL</td><td>10-K</td><td>1256889</td></tr>
+<tr><td>8</td><td>CERTAIN PORTIONS OF 2025 ANNUAL REPORT TO SHAREHOLDERS</td><td><a href="x">bk-20251231_d2.htm</a> &nbsp;&nbsp;iXBRL</td><td>EX-13.1</td><td>7213727</td></tr>
+<tr><td>9</td><td>PERSONAL SECURITIES TRADING POLICY AND PROCEDURES</td><td><a href="x">form10-k_ex191x4q25.htm</a></td><td>EX-19.1</td><td>313093</td></tr>
+</table>"""
+
+
+def test_exhibit_13_is_found_in_the_filing_index():
+    wfc = lib.exhibit_13(WFC_INDEX)
+    assert (wfc["name"], wfc["type"], wfc["description"]) == ("wfc-20251231.htm", "EX-13", "EXHIBIT 13")
+    bny = lib.exhibit_13(BNY_INDEX)
+    assert (bny["name"], bny["type"]) == ("bk-20251231_d2.htm", "EX-13.1")
+    # EX-10.K and EX-19.1 are not annual reports; a page without EX-13 gives None
+    assert lib.exhibit_13(WFC_INDEX.replace("EX-13", "EX-99")) is None
+    assert [d["type"] for d in lib.index_documents(WFC_INDEX)] == ["10-K", "EX-10.K", "EX-13", "EX-21"]
+
+
+def test_exhibit_passages_name_the_exhibit_and_never_share_an_id():
+    f = lib.Filing("WFC", 72971, "10-K", "0000072971-26-000133", "2026-02-24", "2025-12-31",
+                   "wfc-20251231.htm", lib.EXHIBIT_13)
+    html = "<p>Financial Review</p><p>" + "Net interest income decreased in 2025. " * 40 + "</p>"
+    passages, sections = lib.passages_for(f, html)
+    assert [s.key for s in sections] == ["EX-13"]
+    assert {p.section_label for p in passages} == {"Exhibit 13 (Annual Report)"}
+    assert [p.passage_id for p in passages] == [
+        f"0000072971-26-000133:EX-13:{i}" for i in range(len(passages))]
+    assert f.file_name == "WFC_10-K_0000072971-26-000133_EX-13.jsonl.gz"
+    assert f.url == "https://www.sec.gov/Archives/edgar/data/72971/000007297126000133/wfc-20251231.htm"
+    assert f.index_url.endswith("/000007297126000133/0000072971-26-000133-index.html")
+
+
+def test_build_library_stores_the_exhibit_13_as_its_own_document(tmp_path):
+    from equity_desk.ingest import PoliteClient
+    extract = tmp_path / "extract"
+    (extract / "sec").mkdir(parents=True)
+    acc = "0000072971-26-000133"
+    sub = {"filings": [{"accessionNumber": acc, "form": "10-K", "filingDate": "2026-02-24",
+                        "reportDate": "2025-12-31", "primaryDocument": "wfc-20251231_d2.htm"}]}
+    (extract / "sec" / "submissions_WFC.json").write_text(json.dumps(sub))
+    folder = "https://www.sec.gov/Archives/edgar/data/72971/000007297126000133/"
+    pages = {folder + f"{acc}-index.html": WFC_INDEX,
+             folder + "wfc-20251231_d2.htm": "<p>Item 7. Management's Discussion</p><p>"
+                                             + "See the 2025 Annual Report. " * 30 + "</p>",
+             folder + "wfc-20251231.htm": "<p>Financial Review</p><p>"
+                                          + "Net interest margin decreased. " * 30 + "</p>"}
+    session = _FakeSession(pages)
+    client = PoliteClient(tmp_path / "raw", "test", session=session, sleep=lambda s: None)
+    out = lib.build_library({"WFC": 72971}, extract_dir=extract, library_dir=tmp_path / "library",
+                            committed=set(), client=client)
+    assert out["stats"]["exhibits"] == ["WFC EX-13"] and out["stats"]["failures"] == []
+    doc, rows = lib.read_passage_file(tmp_path / "library" / f"WFC_10-K_{acc}_EX-13.jsonl.gz")
+    assert (doc["exhibit"], doc["accession"], doc["url"]) == ("EX-13", acc, folder + "wfc-20251231.htm")
+    assert {r["section_label"] for r in rows} == {"Exhibit 13 (Annual Report)"}
+    main, _ = lib.read_passage_file(tmp_path / "library" / f"WFC_10-K_{acc}.jsonl.gz")
+    assert "exhibit" not in main
+    # the exhibit is not a 10-K body: section coverage counts the 10-K once
+    assert lib.section_coverage(out["documents"])["10-K"]["documents"] == 1
+    # a second run reads every page from the cache
+    session.urls.clear()
+    lib.build_library({"WFC": 72971}, extract_dir=extract, library_dir=tmp_path / "library",
+                      committed=set(), client=client)
+    assert session.urls == []
 
 
 def test_passage_file_bytes_do_not_depend_on_the_time_written(tmp_path):
