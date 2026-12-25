@@ -95,6 +95,11 @@ CHARTS: dict[str, ChartSpec] = {
         "3D view: value per share", "The DCF (valuation.dcf) at every pair of the two inputs "
         "with the other sliders held; the price plane is the latest stored close.",
         "", "US$ per share", axes3d=("x", "y", "Value per share (US$)")),
+    "projection-chart": ChartSpec(
+        "Cash, debt and equity by year", "The latest 10-K's balance sheet (SEC EDGAR XBRL, as "
+        "stored with its accession) and the five years projected from the DCF's assumptions "
+        "(projection.py); the statements and each assumption's source are in the table below "
+        "the chart.", "Fiscal year", "US$ millions", 0, extras=((0, "Basis"),)),
     "cmp-index": ChartSpec("Revenue, indexed to the first common year", RATIO_SOURCE,
                            "Fiscal year", "index, first common year = 100", 1,
                            extras=((0, "Revenue"),)),

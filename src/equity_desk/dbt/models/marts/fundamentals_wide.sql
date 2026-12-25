@@ -30,6 +30,7 @@ SELECT
     max(value) FILTER (WHERE concept = 'cash')                         AS cash,
     max(value) FILTER (WHERE concept = 'current_assets')               AS current_assets,
     max(value) FILTER (WHERE concept = 'total_assets')                 AS total_assets,
+    max(value) FILTER (WHERE concept = 'ppe_net')                      AS ppe_net,
     coalesce(max(value) FILTER (WHERE concept = 'loans'),
              max(pl.loans))                                            AS loans,
     max(value) FILTER (WHERE concept = 'current_liabilities')          AS current_liabilities,

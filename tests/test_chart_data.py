@@ -186,6 +186,9 @@ def figures(wh) -> dict:
     out["dcf-tornado"] = dcf_scenarios(inputs, {}, dark=True)[1]
     for view in ("rate_growth", "growth_margin"):
         out[f"dcf-surface {view}"] = dcf_surface(inputs, {}, view, dark=True)[0]
+    from equity_desk import projection as pj
+    from equity_desk.views.projection import projection_outputs
+    out["projection-chart"] = projection_outputs(inputs, pj.company_rows(wh, "KO"), {}, dark=True)[1]
     panel = compare_panel(wh, ["KO", "PM", "MRK", "JNJ"], {}, dark=True)
     out.update(zip(COMPARE_FIGURES, panel[-len(COMPARE_FIGURES):]))
     return {k: as_browser(f) for k, f in out.items()}

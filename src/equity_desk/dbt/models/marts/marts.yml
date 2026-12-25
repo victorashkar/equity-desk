@@ -47,6 +47,12 @@ models:
           - accepted_range:
               name: share_based_compensation_not_negative
               arguments: {min_value: 0}
+      # Net PP&E is cost less accumulated depreciation: never negative (issue #104).
+      - name: ppe_net
+        data_tests:
+          - accepted_range:
+              name: ppe_net_not_negative
+              arguments: {min_value: 0}
 
   - name: ratios
     description: Ratios per company and fiscal year in long form, each with its formula as text.

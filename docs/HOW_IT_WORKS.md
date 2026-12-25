@@ -270,8 +270,8 @@ downloaded files without a new download.
 **How often rules 3 and 4 matter.** `python -m equity_desk.xbrl_normalise`
 counts both on the committed extract. Tag changes are common: 41 of the 100
 companies filed revenue under more than one tag over the years. Changed
-figures are common too: for 1,692 of 24,140 company-concept-years (7.0%) the
-latest 10-K shows a different number from the one first filed. 1,201 of them move by
+figures are common too: for 1,729 of 25,054 company-concept-years (6.9%) the
+latest 10-K shows a different number from the one first filed. 1,227 of them move by
 less than 5%. Some are large and have a plain reason: after
 Amazon's 20-for-1 split in 2022, its FY2021 diluted share count went from
 515m to 10,296m, because every earlier share count is restated for a split.
@@ -321,8 +321,8 @@ mistake. Two examples, both checked by hand against the printed 10-Ks in
 | Walmart FY2023 diluted EPS | $4.27, FY2023 10-K (0000104169-23-000020), page 54 | $1.42, FY2025 10-K (0000104169-25-000021), page 53 | -$2.85 (-66.7%) | stock split, 3-for-1 (4.27 / 3 = 1.4233, printed 1.42) |
 | Walmart FY2023 diluted shares | 2,734m, same 10-K, page 54 | 8,202m, same 10-K, page 53 | +5,468m (+200%) | stock split, 3-for-1 (2,734 x 3 = 8,202) |
 
-Across the 100 companies, 1,692 of the 24,140 reported figures changed: 78
-are split effects and 1,614 other revisions. The dbt build checks the table
+Across the 100 companies, 1,729 of the 25,054 reported figures changed: 78
+are split effects and 1,651 other revisions. The dbt build checks the table
 with 13 rules, among them one row per company, line and year, a known ticker
 for every row, and change = latest - first on every row.
 
@@ -1644,6 +1644,128 @@ tornado of the 48 companies with a full default DCF is centred on its base
 DCF; the operating margin tops 16 of them, beta 15, the equity risk premium
 12, stock-based compensation 3 and the reinvestment rate 2.
 
+### The three statements behind the DCF
+
+The DCF values one number a year, free cash flow. That hides whether the
+assumptions describe a business that makes sense: does cash pile up with
+nowhere to go, does debt run away from equity, does the return on equity
+drift to something no company earns? An analyst answers that by projecting
+the three statements together, linked so that every dollar shows up in
+each statement it touches. The Projection card under the DCF does that for
+the five projected years, starting from the latest 10-K, and follows the
+DCF's sliders and switches.
+
+**How the statements link, in plain English.**
+
+1. *The income statement.* Revenue and operating income are the DCF's
+   (revenue growing at the growth slider, times the operating margin).
+   Interest is the cost of debt slider times the debt at the start of the
+   year. Tax is the tax rate on what is left. What remains is net income.
+2. *The cash flow statement starts from net income.* It adds back
+   depreciation, because depreciation is a cost on the income statement
+   but no cash leaves that year; subtracts the extra cash tied up in
+   working capital; subtracts capex; adds new borrowing; and subtracts the
+   dividends and the shares bought back. The total is the change in cash.
+3. *The balance sheet takes its cash from the cash flow statement*, never
+   from a formula of its own. Net property, plant and equipment grows by
+   capex and shrinks by depreciation. Working capital grows by the amount
+   the cash flow statement subtracted. Equity grows by net income and
+   shrinks by dividends and buybacks. Debt is whatever the cash flow
+   statement borrowed.
+
+Because cash is the only plug and it comes from the cash flow statement,
+the balance sheet balances only if each of those links is right: a dollar
+of net income that reached equity but not cash, or capex that left cash
+but never reached PP&E, would show as a gap. The card prints the gap for
+every year, and the tests require it to be under $1.
+
+**Where each assumption comes from.** Seven are the DCF's sliders
+(growth, margin, tax, reinvestment, working capital, stock pay, cost of
+debt), so a slider move changes the DCF and the statements together. Three
+are read from the filings by stated rules:
+
+- depreciation is its share of revenue over the last three fiscal years,
+  and capex is that depreciation plus the DCF's "capex beyond
+  depreciation" (NOPAT x reinvestment rate), so capex - depreciation is
+  exactly what the DCF reinvests;
+- dividends are net income times the payout ratio of the last three years
+  (dividends paid / net income; none in a loss year; 0%, said so, when no
+  dividends are tagged, as at Amazon or Netflix);
+- debt stays at its last ratio to revenue, so the company borrows more as
+  it grows, and pays interest on the debt it starts each year with.
+
+Everything else on the balance sheet (goodwill, brands, investments,
+leases, deferred taxes, minority interests, other liabilities) is one line,
+"other assets less other liabilities", held at its latest amount: equity +
+debt - cash - working capital - net PP&E. The balance sheet is shown net:
+supplier bills and other operating liabilities are set against the assets
+they pay for inside working capital, so the liabilities left are the debt.
+Net PP&E is a new line in the concept dictionary,
+`PropertyPlantAndEquipmentNet`, or the total with finance lease assets
+some companies tag since 2019; 96 of the 100 companies tag it. Where it is
+not tagged (ICE), the latest amount stays inside the other line and the
+PP&E line shows only what is added after.
+
+**The link to the DCF.** The cash the business makes before paying lenders
+and shareholders, unlevered free cash flow, is NOPAT + depreciation - capex
+- the increase in working capital - stock pay. With capex built as above,
+that is NOPAT - capex beyond depreciation - working capital - stock pay:
+the DCF's free cash flow, line for line, and the tests require the two to
+be equal exactly, not just close. Net income is NOPAT less the after-tax
+interest, so the change in cash is unlevered free cash flow - interest x
+(1 - tax rate) + new debt - dividends.
+
+**What it shows.** For Coca-Cola on the defaults (WORKED_EXAMPLE.md, step
+13), FY2026 net income is $8,796m against $13,107m filed for FY2025,
+because the projection carries forward only operating income and not the
+$3,890m of interest income, bottler profits and other income between
+operating income and income before tax in FY2025. Return on opening equity
+starts at 27.3% and drifts to 24.8% by FY2030, and cash climbs from 21.4% of
+revenue to 44.7%: debt grows with revenue and 72.83% of profit is paid out,
+so the cash the business makes has nowhere to go. A real Coca-Cola would
+buy back shares or repay debt. The DCF value does not depend on that,
+since it values the free cash flow, but the statements show what the
+defaults leave idle. McDonald's, whose equity is negative, gets no return
+on equity until the projected profits make its opening equity positive.
+
+**A double count the statements exposed.** The DCF's stock pay switch (on
+by default) subtracts stock-based compensation from free cash flow as if it
+were paid in cash. The statements show it as cash spent buying back the
+shares given to staff, which keeps the share count flat as the DCF's
+division by today's shares assumes. But the operating margin the DCF starts
+from is GAAP operating income / revenue, and GAAP operating income is
+already after the stock pay expense. So where the reinvestment rate comes
+from capex and depreciation (37 of the 48 companies with a full default
+DCF), the DCF counts stock pay twice: once inside the margin and once as
+the buyback. Where depreciation is not tagged, the reinvestment rate comes
+from free cash flow as reported, which adds stock pay back, and the
+subtraction counts it once, as intended. The projection follows the DCF
+so the two agree to the dollar, prints the buyback as its own line and
+says which case applies; turning the switch off removes the line. Fixing
+the DCF so that stock pay is counted once for every company changes every
+default value, the backtest and the scenarios, and is listed in
+docs/ROADMAP.md.
+
+**What it leaves out.** Cash earns no interest (so interest does not
+depend on cash and nothing has to be solved in a loop); income between
+operating income and income before tax is not projected; buybacks beyond
+the stock pay line, acquisitions and other investing are not projected;
+net income is to all owners, minority interests included; and a projected
+loss earns a tax credit at the tax rate, as the DCF's NOPAT does.
+
+**How it is checked.** A toy company is worked by hand for two years in
+`tests/test_projection.py`: revenue 1,000 growing 10%, margin 20%, tax 25%,
+5% cost of debt on 400 of debt, depreciation 5% of revenue, half of profit
+paid out. Year 1: operating income 220, interest 20, net income 150;
+depreciation 55, capex 88, working capital 10, dividends 75, stock pay 11,
+new debt 40; cash up 61 to 211; net assets 211 + 110 + 333 + 350 = 1,004 =
+debt 440 + equity 564; unlevered free cash flow 111, the DCF's. Then all 48
+companies with a full default DCF: every projected year balances (the
+largest gap is $0.0002, a rounding of the floating point), each year's cash
+is last year's plus the cash flow total, and the unlevered free cash flow
+equals the DCF's exactly in all 240 company-years. Coca-Cola's FY2026
+column is checked figure by figure against WORKED_EXAMPLE.md.
+
 ## 9. Testing the DCF against what happened later
 
 A DCF can be made to say anything, so the project measures how its default
@@ -2224,7 +2346,7 @@ segment's sales, goes to the passage search.
 - **Automatic sanity checks on every table (dbt).** The ratio and valuation
   formulas are kept in one place, as small SQL files managed by a tool called
   dbt. Next to each table is a list of rules the data must obey, and every
-  build checks all 174 of them (173 must hold; one only raises a flag, see
+  build checks all 175 of them (174 must hold; one only raises a flag, see
   below), and so does every scheduled refresh, right after the tables are
   rebuilt (section 17). Some are bookkeeping: each company has exactly
   one value per line item and year, every ticker in the ratio table is a
@@ -2258,7 +2380,7 @@ segment's sales, goes to the passage search.
   2025, while its revenue was read from a tag that covers commissions and
   fees only; reading its net revenue instead (section 2) cleared them.
 
-## 14. The evaluation suite: 411,637 checks and 540 questions
+## 14. The evaluation suite: 413,465 checks and 540 questions
 
 Section 13 lists tests written for one case at a time. The evaluation suite
 (`python -m equity_desk.evaluation`) checks everything at once, and its
@@ -2270,7 +2392,7 @@ with `--freeze`.
 
 To see this for yourself, run `python -m equity_desk.evaluation --check`. It
 takes about 5 seconds and prints, among other lines, "Financial checks:
-411,593 of 411,637 pass" and "Questions: 540", then "No score below
+413,421 of 413,465 pass" and "Questions: 540", then "No score below
 results/eval_scores.json." Those totals are the `counts` at the top of that
 file. The automatic build runs the same command in the step called
 "Evaluation suite" in `.github/workflows/ci.yml`. If any score, or the number
@@ -2285,7 +2407,7 @@ the checks that fail.
 The checks read the SEC files as downloaded (the committed extract), not the
 database, and compare.
 
-- **Facts (25,266 checks, all pass).** For every figure in the database: does
+- **Facts (26,180 checks, all pass).** For every figure in the database: does
   the SEC file contain exactly this value, under this tag, for this period,
   in this 10-K? Is a revenue or cash flow figure a full year (350 to 380 days,
   not a quarter)? Has no later 10-K restated it (section 2's "latest filing
@@ -2386,7 +2508,7 @@ database, and compare.
   price files are what the download wrote from each saved Yahoo response;
   a test compares them with the saved responses on a machine that has
   them.)
-- **Revisions (24,140 checks, all pass).** Every row of the revisions table
+- **Revisions (25,054 checks, all pass).** Every row of the revisions table
   (section 2) is rebuilt from the SEC file: all the 10-K rows of that tag
   and fiscal year are collected again, the earliest gives the first value,
   accession and date, the newest the latest value, and their count the
@@ -2775,7 +2897,7 @@ Each chain runs the same steps:
 4. **Compute**: work out the ratios and multiples (sections 3 and 4) and
    how old each kind of data is. These formulas are the dbt files described
    in section 13, not code inside the app.
-5. **Schema tests**: check the tables step 4 just made against the 174 dbt
+5. **Schema tests**: check the tables step 4 just made against the 175 dbt
    rules of section 13 (one value per company and year, one row per company
    and fiscal quarter, every ticker a known company, gross margin between
    -100% and 100%, a trailing twelve-month figure only over four contiguous
@@ -2824,13 +2946,13 @@ be checked.
 | File | Command | What it holds |
 |---|---|---|
 | `results/benchmark.json` | `python -m equity_desk.bench` | ratio reconciliation, concept coverage, DCF and backtest, search, assistant, peers, data freshness, timings |
-| `results/benchmark_local.json` | `python -m equity_desk.bench --local` | the same search and assistant measures on the filing text of all 100 companies, and the 5,100 explanations |
+| `results/benchmark_local.json` | `python -m equity_desk.bench --local` | the same search and assistant measures on the filing text of all 100 companies, and the 5,200 explanations |
 | `results/eval_scores.json` | `python -m equity_desk.evaluation --freeze` | the evaluation suite's frozen scores (section 14) |
 
 Each file starts with a `run` block. For the run behind the current README
 it says: command `python -m equity_desk.bench`, started 25 December 2026 at
 00:06, an Apple M3 Ultra with 28 cores and 96 GB of memory, macOS 26.5.1,
-Python 3.11.16, and commit `9a1df0f` with no uncommitted changes. That last
+Python 3.11.16, and commit `42905ec` with no uncommitted changes. That last
 part matters: if someone edits the code and measures before saving the edit
 in git, the record says so and a test fails.
 

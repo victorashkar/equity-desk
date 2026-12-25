@@ -298,10 +298,10 @@ def test_model_explanation_is_used_only_when_it_passes_the_check(wh):
 
 def test_explain_all_counts_every_line_and_ratio(wh, bot):
     r = learn.explain_all(wh, bot, tickers=["AAPL", "JNJ"])
-    # 25 core lines, 3 bank lines, 6 bridge lines, stock-based compensation and
-    # 16 ratios for each of the two companies.
-    assert (r["lines_and_ratios"], r["explanations"]) == (51, 102)
-    assert r["passing_source_check"] == 102 and r["failures"] == []
+    # 25 core lines, 3 bank lines, 6 bridge lines, stock-based compensation,
+    # net PP&E and 16 ratios for each of the two companies.
+    assert (r["lines_and_ratios"], r["explanations"]) == (52, 104)
+    assert r["passing_source_check"] == 104 and r["failures"] == []
     # Apple does not tag interest expense and J&J has no operating income line
     # (results/coverage.md), so each has 24 of 25 lines with a stored figure; every
     # ratio but one cites at least one stored input, even when the ratio itself
@@ -310,7 +310,7 @@ def test_explain_all_counts_every_line_and_ratio(wh, bot):
     # average loans has neither input: 24 + 14 = 38. Of the bridge lines Apple
     # tags short-term investments, lease liabilities and lease cost (3), J&J the
     # same and a preferred stock of 0 (4), and both tag stock-based
-    # compensation (2): 2 x 38 + 3 + 4 + 2 = 85.
-    assert r["citing_the_figure"] == 2 * 38 + 3 + 4 + 2
+    # compensation (2), and both tag net PP&E (2): 2 x 38 + 3 + 4 + 2 + 2 = 87.
+    assert r["citing_the_figure"] == 2 * 38 + 3 + 4 + 2 + 2
     # Only lines in US dollars of at least $100m can be found printed in the 10-K.
     assert 0 < r["citing_the_printed_passage"] <= r["citing_the_figure"]

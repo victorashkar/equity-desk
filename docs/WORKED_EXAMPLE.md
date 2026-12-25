@@ -5,7 +5,8 @@ figure equity-desk shows for it: the ratios, the market multiples, the
 weighted average cost of capital (WACC), the default DCF value per share,
 the EV/EBIT range of the football field, the bear, base and bull scenarios
 and the tornado; step 12 then values a bank, JPMorgan Chase, by residual
-income. You need only a calculator (or a spreadsheet) and the filing. [HOW_IT_WORKS.md](HOW_IT_WORKS.md) explains the method in
+income, and step 13 works the first year of the three statements projected
+behind Coca-Cola's DCF. You need only a calculator (or a spreadsheet) and the filing. [HOW_IT_WORKS.md](HOW_IT_WORKS.md) explains the method in
 general; this page is the same method applied once, with nothing left out.
 
 Each number below was produced by this project's code on the committed data
@@ -604,6 +605,103 @@ And the share count is from September 2026, after nine months of buybacks
 the December 2025 book equity does not yet reflect. These are starting
 points to argue with, not a fair value.
 
+## Step 13. The three statements behind the DCF: fiscal 2026, the first projected year
+
+The DCF of steps 6 and 7 shows only free cash flow. The Projection card
+under it turns the same assumptions into an income statement, a cash flow
+statement and a balance sheet (HOW_IT_WORKS section 8, "The three
+statements behind the DCF"). This step works its first column by hand.
+
+**The starting balance sheet (FY2025, 10-K `0001628280-26-010047`).** Net
+property, plant and equipment is `PropertyPlantAndEquipmentNet`, 9,613; the
+rest is in step 1:
+
+    cash                                   10,270
+    working capital = (31,044 - 10,270) - (21,281 - 3,373) = 20,774 - 17,908 = 2,866
+    net PP&E                                9,613
+    debt                                   45,492
+    shareholders' equity                   32,169
+    other assets less other liabilities = 32,169 + 45,492 - 10,270 - 2,866 - 9,613 = 54,912
+
+The last line is everything else on the balance sheet (goodwill, trademarks,
+equity-method stakes in bottlers, deferred taxes, the noncontrolling
+interests of step 7), held at its FY2025 amount.
+
+**Three rules from the filings**, beside the step 4 sliders:
+
+    depreciation to revenue = (1,128 + 1,075 + 1,050) / (45,754 + 47,061 + 47,941)
+                            = 3,253 / 140,756 = 2.31%
+    payout ratio            = dividends paid (7,952 + 8,359 + 8,779) / net income
+                              (10,714 + 10,631 + 13,107) = 25,090 / 34,452 = 72.83%
+    debt to revenue         = 45,492 / 47,941 = 94.89%, held
+
+(`PaymentsOfDividends` and `NetIncomeLoss`, FY2023 to FY2025, all from the
+same 10-K.)
+
+**Income statement, FY2026:**
+
+    revenue             = 47,941 x 1.0369             = 49,710   (step 6)
+    operating income    = 49,710 x 24.91%             = 12,384
+    interest            = 3.67% x opening debt 45,492 =  1,672
+    income before tax   = 12,384 - 1,672              = 10,712
+    income tax          = 17.88% x 10,712             =  1,916
+    net income          = 10,712 - 1,916              =  8,796
+
+**Cash flow statement, FY2026:**
+
+    depreciation        = 2.31% x 49,710              =  1,149
+    capex               = 1,149 + 981 (step 6's capex beyond depreciation) = 2,129
+    working capital     = -3.38% x (49,710 - 47,941)  =    -60   (released)
+    operating cash flow = 8,796 + 1,149 - (-60)       = 10,005
+    investing cash flow = -2,129
+    new debt            = 94.89% x 49,710 - 45,492 = 47,170 - 45,492 = 1,678
+    dividends           = 72.83% x 8,796              =  6,406
+    shares bought back  = 0.58% x 49,710              =    289   (step 6's stock pay)
+    financing cash flow = 1,678 - 6,406 - 289         = -5,017
+    change in cash      = 10,005 - 2,129 - 5,017      =  2,858   (2,859 from the rounded lines)
+
+**Balance sheet, end of FY2026:**
+
+    cash                = 10,270 + 2,858              = 13,128
+    working capital     = 2,866 - 60                  =  2,806
+    net PP&E            = 9,613 + 2,129 - 1,149       = 10,594   (9,613 + 980.5)
+    other, held                                       = 54,912
+    net assets          = 13,128 + 2,806 + 10,594 + 54,912 = 81,440
+
+    debt                                              = 47,170
+    equity              = 32,169 + 8,796 - 6,406 - 289 = 34,270
+    debt + equity       = 47,170 + 34,270             = 81,440
+
+The two sides agree; the app's gap is $0.00. Nothing forced them to: cash
+came only from the cash flow statement.
+
+**The link to the DCF.** Unlevered free cash flow = NOPAT 10,169 - capex
+beyond depreciation 981 - working capital (-60) - stock pay 289 = 8,959,
+step 6's year 1 free cash flow. Net income differs from NOPAT by the
+after-tax interest, so
+
+    change in cash = 8,959 - 1,672 x (1 - 17.88%) + 1,678 - 6,406
+                   = 8,959 - 1,373 + 1,678 - 6,406 = 2,858
+
+**What the projection says about the assumptions.** Return on opening
+equity is 8,796 / 32,169 = 27.3%, against FY2025's net income of 13,107:
+the projection carries forward only operating income, and Coca-Cola's
+FY2025 income before tax (15,998) was 3,890 above operating income less
+interest expense (13,762 - 1,654 = 12,108), from the other lines between
+them on its income statement (interest income, equity income from bottlers
+and other income), which the projection does not carry. Cash piles up: with
+debt growing with revenue and 72.83% of profit paid out, cash reaches
+25,656 by FY2030, 44.7% of revenue, from 21.4% in FY2025. A real Coca-Cola
+spends that on buybacks (746 in FY2025, 2,289 in FY2023) or pays down
+debt; the DCF value would not change, since it is the free cash flow that
+is valued, but the statements show the defaults leave that cash idle.
+
+One line is the DCF's own choice: the 289 of shares bought back is the
+stock pay the DCF subtracts. Coca-Cola's operating margin of 24.91% is
+already after its stock pay expense (279 in FY2025), so with the switch on
+the DCF and this projection count stock pay twice; HOW_IT_WORKS section 8
+explains it, and the fix is listed in docs/ROADMAP.md.
+
 ## Where to see the same figures in the app
 
 Build the warehouse with `python -m equity_desk.refresh --offline`, run
@@ -613,7 +711,8 @@ number, the valuation snapshot shows step 3, and the DCF card at the bottom
 starts on the defaults of step 4, spells out the WACC of step 5 above its
 table, shows the grid of step 8 and, under it, the football field with the
 EV/EBIT row of step 9 in its bridge table, then the scenario table of step
-10 and the tornado of step 11 next to it. Pick JPMorgan Chase and the
+10 and the tornado of step 11 next to it, then the Projection card with the
+FY2026 column of step 13. Pick JPMorgan Chase and the
 residual income card takes the DCF card's place: its sliders start on the
 four assumptions of step 12, the table shows the five years, and the grid
 and the price-to-book against the close sit below it.

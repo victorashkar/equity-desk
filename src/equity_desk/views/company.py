@@ -20,6 +20,7 @@ from .common import (FIN_TABLE, company_options, definition_list, field_label, n
                      tab_bar)
 from .chart_data import graph_with_data
 from .dcf import dcf_card
+from .projection import projection_card
 from .learn import EXPLAIN_HINT, explain_result
 from .residual import ri_card
 from .revisions import revision_detail, revision_marker
@@ -373,6 +374,6 @@ def company_view(companies: list[dict], symbol_options: list[dict]) -> html.Div:
         html.Div(id="peers", className="mt-3"),
         # A finance filer (SIC 60 to 67) gets the residual income card instead
         # of the DCF card (views/residual.card_styles).
-        html.Div(dcf_card(), id="dcf-card-box"),
+        html.Div([dcf_card(), projection_card()], id="dcf-card-box"),
         html.Div(ri_card(), id="ri-card-box", style={"display": "none"}),
     ])
