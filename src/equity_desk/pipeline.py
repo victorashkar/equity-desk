@@ -100,11 +100,13 @@ def _db_lock(db_path: Path | str) -> Path:
 # -- fetch ----------------------------------------------------------------
 def fetch(scope: str, extract_dir: Path = config.EXTRACT_DIR, raw_dir: Path = config.RAW_DIR,
           library_dir: Path = config.LIBRARY_DIR, refresh: bool = True,
-          offline: bool = False) -> dict:
+          offline: bool = False, as_of: str | None = None) -> dict:
     """Download one part of the data. `refresh` downloads the SEC JSON, prices
     and yields again instead of reading the raw cache (a scheduled run needs
     the new data); filing documents never change once filed, so the library
     reads them from the cache either way and downloads only new filings.
+    The Treasury curves fetched run from 2017 to the year of `as_of` (the
+    run date; today when not given).
     `offline` skips the step: the run then works on the extract as it is."""
     if scope not in SCOPES:
         raise ValueError(f"scope must be one of {SCOPES}, not {scope!r}")
@@ -115,13 +117,16 @@ def fetch(scope: str, extract_dir: Path = config.EXTRACT_DIR, raw_dir: Path = co
     t = time.perf_counter()
     out: dict = {"scope": scope}
     with _locked(_extract_lock(extract_dir)):
+        years = f.treasury_years(as_of)
         if scope == "all":
-            m = f.fetch_all(extract_dir, raw_dir, refresh=refresh)
+            m = f.fetch_all(extract_dir, raw_dir, years=years, refresh=refresh)
         elif scope == "fundamentals":
             m = f.fetch_fundamentals(extract_dir, raw_dir, refresh=refresh)
         else:
-            m = f.fetch_market(extract_dir, raw_dir, refresh=refresh)
+            m = f.fetch_market(extract_dir, raw_dir, years=years, refresh=refresh)
         out["manifest_files"] = len(m["files"])
+        if scope != "fundamentals":
+            out["treasury_years"] = [years[0], years[-1]]
         if scope in ("fundamentals", "all"):
             lib = build_library(extract_dir=extract_dir, library_dir=library_dir, raw_dir=raw_dir)
             out["library"] = {k: lib["stats"][k] for k in ("documents", "passages", "failures")}
@@ -184,15 +189,25 @@ def _check_prices(symbol: str, extract_dir: Path, errors: list[str]) -> pd.DataF
     return df.assign(date=dates) if len(errors) == before else None
 
 
-def validate(extract_dir: Path = config.EXTRACT_DIR) -> dict:
+def validate(extract_dir: Path = config.EXTRACT_DIR, as_of: str | None = None) -> dict:
     """Check the extract before loading. Raises ValidationError on any error;
     gaps, jumps and splits in the price series (prices.check_series) are
-    reported as warnings because they can be real (a holiday, a crash)."""
+    reported as warnings because they can be real (a holiday, a crash), and so
+    is a Treasury year from 2017 to the year of `as_of` (the run date, today
+    when not given) with no curve file: an offline run on an extract fetched
+    last year, or a new year whose curve has no rows yet, still loads, and the
+    DCF card marks the yield stale when it falls behind the closes."""
     with _locked(_extract_lock(extract_dir)):
-        return _validate(extract_dir)
+        return _validate(extract_dir, as_of)
 
 
-def _validate(extract_dir: Path) -> dict:
+def missing_treasury_years(listed, as_of: str | None = None) -> list[int]:
+    """The years from 2017 to the year of `as_of` whose curve file is not listed."""
+    from .fetch import treasury_years
+    return [y for y in treasury_years(as_of) if f"treasury/yield_curve_{y}.csv" not in listed]
+
+
+def _validate(extract_dir: Path, as_of: str | None = None) -> dict:
     from .prices import asset_class, check_series, load_splits
     errors: list[str] = []
     mpath = extract_dir / "manifest.json"
@@ -255,7 +270,20 @@ def _validate(extract_dir: Path) -> dict:
         raise ValidationError(errors)
     return {"manifest_files": len(listed), "companies": len(config.COMPANIES),
             "price_symbols": len(symbols), "price_rows": rows, "latest_close": latest,
-            "treasury_files": len(treasury), "price_warnings": warnings}
+            "treasury_files": len(treasury), "price_warnings": warnings,
+            "treasury_missing_years": missing_treasury_years(listed, as_of)}
+
+
+def format_validation(summary: dict) -> str:
+    """One line on what validate checked, and any Treasury year with no file."""
+    text = (f"validate: {summary['manifest_files']} files, {summary['companies']} companies, "
+            f"{summary['price_rows']:,} price rows; price warnings "
+            f"{summary['price_warnings'] or 'none'}")
+    missing = summary.get("treasury_missing_years")
+    if missing:
+        text += ("; no Treasury curve file for " + ", ".join(map(str, missing))
+                 + " (the latest stored yield is used and the DCF card says how old it is)")
+    return text
 
 
 # -- load, compute, index ---------------------------------------------------

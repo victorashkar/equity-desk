@@ -108,3 +108,23 @@ def test_offline_run_without_a_logical_date(bag, tmp_path):
     assert run.state == "success"
     report = json.loads((tmp_path / "freshness_report.json").read_text())
     assert {t["age_days"] for t in report["tables"]} == {0}
+
+
+def test_offline_run_on_2027_01_04_lists_the_missing_2027_curve(bag, tmp_path):
+    """The Treasury years run to the year of the logical date: an offline
+    market run for 2027-01-04 on the extract fetched in December 2026 has no
+    2027 curve, which validate reports while the run still succeeds."""
+    from airflow.models.xcom import XComModel
+    from airflow.utils.session import create_session
+
+    db = tmp_path / "wh.duckdb"
+    run = bag.get_dag("equity_desk_market").test(
+        logical_date=datetime(2027, 1, 4, 23, 0, tzinfo=timezone.utc),
+        run_conf={"offline": True, "db_path": str(db)})
+    assert run.state == "success"
+    with create_session() as session:
+        got = session.scalars(XComModel.get_many(
+            run_id=run.run_id, dag_ids="equity_desk_market", task_ids="validate",
+            key="return_value")).first()
+        out = XComModel.deserialize_value(got)
+    assert out["treasury_files"] == 10 and out["treasury_missing_years"] == [2027]
