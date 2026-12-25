@@ -14,7 +14,7 @@ What it does:
   peers (each with the reason), and a DCF at the weighted average cost of capital with explained
   sliders, a sensitivity grid, a football field against peer multiples and the traded price, bear,
   base and bull scenarios from the company's own years and a tornado of each assumption's effect
-  (finance filers get a residual income value on book equity instead); next to each ratio a strip chart places the company among its SIC division (every company a dot, the median marked) with its percentile, and the screener filters on that percentile; the DCF card lists each line from enterprise value to equity value (debt, operating leases, preferred stock, minority interests, cash and short-term investments) with its tag and accession, and can discount at mid-year; revised figures are marked with their filing history, and a Revisions tab ranks the largest.
+  (finance filers get a residual income value on book equity instead, and banks a net interest margin on the average interest-earning assets read from their 10-K's average balance table); next to each ratio a strip chart places the company among its SIC division (every company a dot, the median marked) with its percentile, and the screener filters on that percentile; the DCF card lists each line from enterprise value to equity value (debt, operating leases, preferred stock, minority interests, cash and short-term investments) with its tag and accession, and can discount at mid-year; revised figures are marked with their filing history, and a Revisions tab ranks the largest.
 - **Compare**: two to four companies side by side: latest fiscal-year and TTM ratios with formulas, best and worst marked
   (a missing figure is "not available" and never ranked), revenue indexed to the first common year, margin and return
   small multiples on shared axes and each default DCF against its close; the selection is in the address (`/?compare=KO,PM`).
@@ -27,8 +27,8 @@ What it does:
   figures, and a dark/light theme.
 
 The ratios, multiples, trailing twelve-month (TTM) figures, table ages
-revision history and each ratio's percentile within its industry are dbt-duckdb models in [src/equity_desk/dbt](src/equity_desk/dbt) (five staging views and ten
-marts: `fundamentals_wide`, `ratios`, `valuation_snapshot`, `freshness`, `revisions`, `fundamentals_quarterly`, `ttm`, `ratios_ttm`, `ttm_growth`, `ratio_percentiles`), formulas stored as text, checked by 159 dbt schema tests (unique keys, not null, relationships, margin and bank ratio ranges, change = latest - first on revisions, one row per fiscal quarter, TTM
+revision history and each ratio's percentile within its industry are dbt-duckdb models in [src/equity_desk/dbt](src/equity_desk/dbt) (six staging views and ten
+marts: `fundamentals_wide`, `ratios`, `valuation_snapshot`, `freshness`, `revisions`, `fundamentals_quarterly`, `ttm`, `ratios_ttm`, `ttm_growth`, `ratio_percentiles`), formulas stored as text, checked by 167 dbt schema tests (unique keys, not null, relationships, margin and bank ratio ranges, one figure per bank and year read from the average balance tables, change = latest - first on revisions, one row per fiscal quarter, TTM
 only over four contiguous quarters and TTM growth over eight, percentiles from 0 to 1 and the count of companies ranked). Each refresh and
 Airflow run runs them after building the marts (the `schema_tests` step) and stops on a failed test. Two Apache Airflow DAGs keep the data current: weekly for SEC
 fundamentals and filing text, daily for prices and Treasury yields.
@@ -462,12 +462,16 @@ Every count below is recomputed by `tests/test_readme_limitations.py` from the f
   companies with negative equity have a negative debt to equity, and AbbVie's FY2025 ROE is 15,367%
   on average equity of $27.5m.
 - A bank's gross margin is "not available" by design; Wells Fargo's and BNY's printed statements
-  (Exhibit 13) were not downloaded. Citigroup's provision for 2019 to 2022 is "not available" (its
-  other-assets part is read from the latest 10-K only), and its 2016 to 2018 tagged total includes
-  $101m (2018) of policyholder benefits.
-- No filer tags average interest-earning assets, so the second bank ratio is net interest income
-  over average total assets, not the banks' net interest margin (Citigroup 2025: 2.39% against 2.47%
-  printed). Wells Fargo and American Express tag no loans total.
+  (Exhibit 13) were not downloaded. Citigroup's 2016 to 2018 tagged provision includes $101m (2018)
+  of policyholder benefits; 2019 to 2025 are read from its FY2021 to FY2025 10-Ks.
+- Net interest margin divides by average interest-earning assets read from the 10-K's average
+  balance table, found for 6 of the 24 finance filers (JPMorgan for 2025 only, as it prints one
+  table per year); Wells Fargo and BNY print theirs in Exhibit 13, and Goldman Sachs, Morgan
+  Stanley and Interactive Brokers label the total row otherwise, so theirs is "not available". It
+  uses reported net interest income, so it reads below a margin printed on a taxable-equivalent
+  basis (Bank of America 2025: 1.99% against 2.01%), and Schwab's is 0.03 points above its printed
+  2.74% because its printed rates are not its printed interest over its printed balances. Wells
+  Fargo and American Express tag no loans total.
 - Peers compare only the ratios the dictionary can compute: Interactive Brokers and Welltower report
   7 of the 17 ratios and get no peers, and financial companies are compared on fewer ratios than the
   rest (a median of 10 of the 17 ratios for the 24 finance, insurance and real-estate companies
@@ -565,8 +569,8 @@ out.
 
 These follow from the limitations above, in the order I would do them:
 
-1. Read average interest-earning assets from the average balance tables banks print in
-   their MD&A, for a net interest margin on the banks' own basis, and Citigroup's earlier
-   10-Ks for its 2019 to 2022 provision.
-2. Time a scheduled Airflow run with real downloads, and make the Treasury years list
+1. Time a scheduled Airflow run with real downloads, and make the Treasury years list
    follow the calendar instead of stopping at 2026.
+2. Store the Annual Report exhibit (Exhibit 13) that Wells Fargo and BNY file with their
+   10-Ks, so their printed statements and average balance tables can be read like the other
+   banks'.

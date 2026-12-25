@@ -92,8 +92,8 @@ def test_readme_summary_names_the_dbt_marts_and_their_tests():
         assert f"`{mart}`" in summary
         assert (dbt_dir / "models" / "marts" / f"{mart}.sql").exists()
     assert len(list((dbt_dir / "models" / "marts").glob("*.sql"))) == len(marts)
-    assert len(list((dbt_dir / "models" / "staging").glob("stg_*.sql"))) == 5
-    assert "five staging views and ten marts" in " ".join(summary.split())
+    assert len(list((dbt_dir / "models" / "staging").glob("stg_*.sql"))) == 6
+    assert "six staging views and ten marts" in " ".join(summary.split())
 
     def count(node: dict) -> int:
         n = len(node.get("data_tests", []))

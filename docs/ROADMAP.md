@@ -342,6 +342,22 @@ step adds trading, broker connections or investment advice.
   recomputes every rank, count, percentile and median from its own Python
   ratios (2,500 rows, 0 mismatches); screenshots at 1280 and 375 px in both
   themes.
+- After 1.0.0 (issue #93): a net interest margin on the banks' own basis.
+  `average_balances.py` reads the "Total interest-earning assets" row of the
+  average balance table in each finance filer's latest 10-K from the stored
+  filing text (year header, "average balance" heading, unit, and the cells
+  year by year or measure by measure), keeping the accession, passage and
+  line; `mart.ratios` adds net interest income / that figure next to the
+  ratio on average total assets, "not available" where no table is read
+  (Wells Fargo, BNY: MD&A in Exhibit 13). 16 figures from 6 of 24 finance
+  filers; tests/test_average_balances.py checks the parser on committed
+  passages of six filers and Wells Fargo and each margin against the printed
+  one (the five banks within 0.02 points on the printed basis; Schwab 0.03
+  off, explained), and the evaluation suite's table family traces every
+  figure to its passage (34 checks). Citigroup's 2019 to 2022 provision is
+  read from its FY2021 to FY2024 10-Ks' inline XBRL, each year from the
+  newest 10-K that prints it (8,310, 17,382, -3,894 and 5,145 $m, each the
+  printed total less policyholder benefits).
 
 ## Planned, in order
 
