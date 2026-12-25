@@ -19,6 +19,7 @@ from dash import dcc, html
 from .. import trends as tr
 from ..queries import NOT_AVAILABLE, fmt
 from . import theme
+from .chart_data import graph_with_data
 
 GROUND = "raised"                    # the charts sit inside a card
 FLOW_HEIGHT, MARGIN_HEIGHT = 240, 380
@@ -261,7 +262,7 @@ def bridge_check(b: tr.Bridge) -> str:
 
 def trends_card() -> dbc.Card:
     """The card's frame; the callbacks fill the figures."""
-    graph = lambda i: dcc.Graph(id=i, config=GRAPH_CONFIG)  # noqa: E731
+    graph = lambda i: graph_with_data(i, GRAPH_CONFIG)  # noqa: E731
     return dbc.Card(id="trends-card", className="mt-3", children=[
         dbc.CardHeader(["Trends ", html.Span(
             "(every stored fiscal year, the trailing twelve months hatched last; hover a bar "

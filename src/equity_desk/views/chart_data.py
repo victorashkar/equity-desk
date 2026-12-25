@@ -1,0 +1,308 @@
+"""The 'Show data' table under every chart.
+
+Each Plotly figure of the app gets a <details> element under it. Opened, it
+shows the numbers the figure draws as an HTML table, built from the figure's
+own traces (the same JSON the browser draws), with the units in the column
+headers and the source of the numbers under the table. A screen reader user,
+a keyboard user and an analyst who wants the numbers all read the same values
+the chart plots; tests/test_chart_data.py checks the table against the traces
+value for value.
+
+How a trace becomes rows:
+
+- traces that share one list of x values (the price chart's candles and
+  indicators, the trend bars, the margin lines, the Compare charts) are one
+  wide table: the x value, then one column per trace (four for a candle);
+- a horizontal bar (football field, tornado, waterfall) is a row per bar: the
+  bar's label, where it starts (`base`), its length (`x`) and the hover
+  fields the chart names (input, basis, XBRL tag and accession);
+- a 3D surface is a grid: one row per y value, one column per x value;
+- a trace drawn only for layout (hoverinfo 'skip': the football field's
+  invisible row markers, the waterfall's value labels) is left out, since it
+  repeats what the bars carry.
+
+Every cell keeps the exact plotted number in data-value and shows it rounded
+to the chart's decimals; a missing value reads 'not available'. The table is
+built only while its <details> is open, so a closed toggle costs nothing when
+a slider moves.
+"""
+
+from __future__ import annotations
+
+import html as h
+import math
+import re
+from dataclasses import dataclass, field
+
+from dash import Input, Output, dcc, html
+
+from ..queries import NOT_AVAILABLE
+
+
+@dataclass(frozen=True)
+class ChartSpec:
+    title: str                      # the chart's name, also in the toggle's label
+    source: str                     # where the numbers come from
+    category: str                   # header of the x column (or of a bar's label)
+    unit: str                       # unit of the plotted values, in the headers
+    decimals: int = 2
+    # Units that differ by trace name prefix (the price chart's RSI).
+    units_by_name: dict = field(default_factory=dict)
+    # Horizontal bars: headers of `base` and `x`, and hover fields to show
+    # as (customdata index, header) pairs.
+    base_label: str = "Starts at"
+    length_label: str = "Length"
+    extras: tuple = ()
+    # 3D charts: headers of the x, y and z values.
+    axes3d: tuple = ()
+
+
+SEC_SOURCE = ("SEC EDGAR XBRL company facts of each 10-K (and 10-Qs for the TTM), as stored "
+              "with their accession numbers; the tag, accession and derivation of each point "
+              "are in the Source column.")
+RATIO_SOURCE = ("The ratio marts (dbt models over the SEC EDGAR XBRL facts of each 10-K); "
+                "each ratio's formula is in the Compare table above.")
+
+CHARTS: dict[str, ChartSpec] = {
+    "chart": ChartSpec(
+        "Price chart", "Daily open, high, low and close from the Yahoo Finance chart endpoint "
+        "(stocks and ETFs) or Binance (crypto pairs, in USDT), as stored with their retrieval "
+        "date; SMA, Bollinger bands, RSI and MACD computed from the closes by indicators.py.",
+        "Date", "US$", units_by_name={"RSI": "0 to 100"}),
+    "trend-revenue": ChartSpec("Revenue by fiscal year", SEC_SOURCE, "Period", "US$ millions",
+                               0, extras=((2, "Source"),)),
+    "trend-operating_income": ChartSpec("Operating income by fiscal year", SEC_SOURCE, "Period",
+                                        "US$ millions", 0, extras=((2, "Source"),)),
+    "trend-free_cash_flow": ChartSpec("Free cash flow by fiscal year", SEC_SOURCE, "Period",
+                                      "US$ millions", 0, extras=((2, "Source"),)),
+    "trend-margins": ChartSpec("Margins by fiscal year", SEC_SOURCE, "Period", "% of revenue",
+                               extras=((2, "Source"),)),
+    "bridge": ChartSpec("Revenue to free cash flow bridge", SEC_SOURCE, "Line", "US$ millions", 0,
+                        base_label="Bar starts at", length_label="Amount",
+                        extras=((0, "Line as filed"), (2, "Source"))),
+    "dcf-football": ChartSpec(
+        "Football field: value per share by method", "The DCF across its 25-cell sensitivity "
+        "grid; the five nearest peers' EV/Revenue, EV/EBIT, EV/EBITDA and P/E from their latest "
+        "10-K and close, bridged to a value per share; the 52-week range from the stored daily "
+        "highs and lows.", "Method", "US$ per share", base_label="Low",
+        length_label="High minus low", extras=((1, "High"), (2, "Basis"))),
+    "dcf-tornado": ChartSpec(
+        "Tornado: effect of each assumption on value per share", "The DCF recomputed with one "
+        "assumption at each end of its step and the rest at the sliders (valuation.tornado).",
+        "Assumption (range)", "US$ per share", base_label="Base case value",
+        length_label="Change from base", extras=((0, "Input"), (1, "Value at this input"))),
+    "dcf-surface": ChartSpec(
+        "3D view: value per share", "The DCF (valuation.dcf) at every pair of the two inputs "
+        "with the other sliders held; the price plane is the latest stored close.",
+        "", "US$ per share", axes3d=("x", "y", "Value per share (US$)")),
+    "cmp-index": ChartSpec("Revenue, indexed to the first common year", RATIO_SOURCE,
+                           "Fiscal year", "index, first common year = 100", 1,
+                           extras=((0, "Revenue"),)),
+}
+for _key, _label in (("gross_margin", "Gross margin"), ("operating_margin", "Operating margin"),
+                     ("net_margin", "Net margin"), ("roe", "Return on equity"),
+                     ("roic", "Return on invested capital")):
+    CHARTS[f"cmp-{_key}"] = ChartSpec(f"{_label} by fiscal year", RATIO_SOURCE, "Fiscal year", "%",
+                                      extras=((0, "Fiscal year"),))
+
+
+# ------------------------------------------------------------------ cells
+
+def _clean(text, br: str = "; ") -> str:
+    """Hover text as plain text: <br> becomes '; ' (an axis label's line
+    break a space), other tags go."""
+    s = re.sub(r"<br\s*/?>", br, str(text))
+    return re.sub(r"<[^>]+>", "", s)
+
+
+def is_number(v) -> bool:
+    return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
+
+
+def _num(v, decimals: int) -> str:
+    if not is_number(v):
+        return f'<td class="na-value" data-value="">{NOT_AVAILABLE}</td>'
+    return f'<td class="text-end" data-value="{v!r}">{v:,.{decimals}f}</td>'
+
+
+def _text(v) -> str:
+    return f"<td>{h.escape(_clean(v))}</td>" if v is not None else "<td></td>"
+
+
+def _cell(v, decimals: int) -> str:
+    """A hover field: a number formatted like the plotted values, else text."""
+    return _num(v, decimals) if is_number(v) else _text(v)
+
+
+def _row_head(v) -> str:
+    return f'<th scope="row">{h.escape(_clean(v, " "))}</th>'
+
+
+def _col_heads(names: list[str]) -> str:
+    return "<tr>" + "".join(f'<th scope="col">{h.escape(n)}</th>' for n in names) + "</tr>"
+
+
+def _table(caption: str, heads: list[str], rows: list[str]) -> str:
+    return (f'<table class="table table-sm fin-table chart-data-table">'
+            f"<caption>{h.escape(caption)}</caption><thead>{_col_heads(heads)}</thead>"
+            f"<tbody>{''.join(rows)}</tbody></table>")
+
+
+# ------------------------------------------------------------------ traces to tables
+
+def _shown(trace: dict) -> bool:
+    return trace.get("hoverinfo") != "skip" and trace.get("visible", True) is not False
+
+
+def _horizontal(trace: dict) -> bool:
+    if trace.get("orientation") == "h":
+        return True
+    ys, xs = trace.get("y") or [], trace.get("x") or []
+    return (trace.get("type", "scatter") == "scatter" and bool(ys)
+            and all(isinstance(y, str) for y in ys) and not all(isinstance(x, str) for x in xs))
+
+
+def _unit(spec: ChartSpec, name: str) -> str:
+    return next((u for p, u in spec.units_by_name.items() if name.startswith(p)), spec.unit)
+
+
+def _name(trace: dict, i: int) -> str:
+    return trace.get("name") or f"Series {i + 1}"
+
+
+def _wide(spec: ChartSpec, traces: list[tuple[int, dict]]) -> str:
+    """Traces on one shared x: x, then each trace's values (and hover fields)."""
+    xs = traces[0][1]["x"]
+    heads, columns = [spec.category], []
+    for i, t in traces:
+        name = _name(t, i)
+        if t.get("type") == "candlestick":
+            for k in ("open", "high", "low", "close"):
+                heads.append(f"{name} {k} ({_unit(spec, name)})")
+                columns.append(("num", t[k]))
+            continue
+        heads.append(f"{name} ({_unit(spec, name)})")
+        columns.append(("num", t["y"]))
+        for idx, label in spec.extras:
+            cd = t.get("customdata")
+            if cd is not None:
+                heads.append(f"{name}: {label}" if len(traces) > 1 else label)
+                columns.append(("text", [c[idx] if c else None for c in cd]))
+    rows = []
+    for r, x in enumerate(xs):
+        cells = [_row_head(x)]
+        for kind, values in columns:
+            v = values[r] if r < len(values) else None
+            cells.append(_num(v, spec.decimals) if kind == "num" else _cell(v, spec.decimals))
+        rows.append("<tr>" + "".join(cells) + "</tr>")
+    return _table(spec.title, heads, rows)
+
+
+def _bars(spec: ChartSpec, traces: list[tuple[int, dict]]) -> str:
+    """Horizontal bars and points: one row per bar, all traces in one table."""
+    heads = ["Series", spec.category, f"{spec.base_label} ({spec.unit})",
+             f"{spec.length_label} ({spec.unit})"] + [label for _, label in spec.extras]
+    rows = []
+    for i, t in traces:
+        n = len(t["y"])
+        base = t.get("base")
+        bases = base if isinstance(base, list) else [base] * n
+        cd = t.get("customdata") or [None] * n
+        for r in range(n):
+            if t.get("type") == "bar":
+                nums = [_num(bases[r], spec.decimals), _num(t["x"][r], spec.decimals)]
+            else:      # a point: where it sits, with no length
+                nums = [_num(t["x"][r], spec.decimals), "<td></td>"]
+            extras = [_cell(cd[r][idx] if cd[r] and idx < len(cd[r]) else None, spec.decimals)
+                      for idx, _ in spec.extras]
+            rows.append("<tr>" + _text(_name(t, i)) + _row_head(t["y"][r]) + "".join(nums)
+                        + "".join(extras) + "</tr>")
+    return _table(spec.title, heads, rows)
+
+
+def _surface(spec: ChartSpec, scene: dict, i: int, t: dict) -> str:
+    xt, yt = _axis_title(scene, "xaxis"), _axis_title(scene, "yaxis")
+    heads = [f"{yt} (rows) by {xt} (columns)"] + [f"{x:,.2f}" for x in t["x"]]
+    rows = ["<tr>" + _row_head(f"{y:,.2f}") + "".join(_num(v, spec.decimals) for v in zrow)
+            + "</tr>" for y, zrow in zip(t["y"], t["z"])]
+    return _table(f"{spec.title}: {_name(t, i)}, {spec.unit}", heads, rows)
+
+
+def _points3d(spec: ChartSpec, scene: dict, i: int, t: dict) -> str:
+    heads = [_axis_title(scene, "xaxis"), _axis_title(scene, "yaxis"), _axis_title(scene, "zaxis")]
+    rows = ["<tr>" + "".join(_num(v, spec.decimals) for v in (x, y, z)) + "</tr>"
+            for x, y, z in zip(t["x"], t["y"], t["z"])]
+    return _table(f"{spec.title}: {_name(t, i)}", heads, rows)
+
+
+def _axis_title(scene: dict, axis: str) -> str:
+    title = (scene.get(axis) or {}).get("title")
+    return (title.get("text") if isinstance(title, dict) else title) or axis[0]
+
+
+def figure_tables(figure: dict | None, spec: ChartSpec) -> list[str]:
+    """The HTML tables of one figure (as JSON, the form Dash passes back)."""
+    if not figure:
+        return []
+    traces = [(i, t) for i, t in enumerate(figure.get("data") or []) if _shown(t)]
+    scene = (figure.get("layout") or {}).get("scene") or {}
+    out, wide_groups, bars = [], [], []
+    for i, t in traces:
+        kind = t.get("type", "scatter")
+        if kind == "surface":
+            out.append(_surface(spec, scene, i, t))
+        elif kind == "scatter3d":
+            out.append(_points3d(spec, scene, i, t))
+        elif _horizontal(t):
+            bars.append((i, t))
+        else:
+            group = next((g for g in wide_groups if g[0][1].get("x") == t.get("x")), None)
+            if group is None:
+                wide_groups.append([(i, t)])
+            else:
+                group.append((i, t))
+    if bars:
+        out.insert(0, _bars(spec, bars))
+    out[:0] = [_wide(spec, g) for g in wide_groups]
+    return out
+
+
+def data_panel(figure: dict | None, spec: ChartSpec):
+    """What the open toggle shows: the tables and the source line."""
+    tables = figure_tables(figure, spec)
+    if not tables:
+        return html.P("This chart has no data to show.", className="small text-muted mb-0")
+    return [dcc.Markdown("\n".join(tables), dangerously_allow_html=True,
+                         className="chart-data-scroll table-responsive", dedent=False),
+            html.P(["Source: ", spec.source], className="small text-muted mb-0")]
+
+
+# ------------------------------------------------------------------ layout and callbacks
+
+def data_toggle(graph_id: str) -> html.Details:
+    """The 'Show data' toggle placed right under the graph `graph_id`."""
+    spec = CHARTS[graph_id]
+    return html.Details([
+        html.Summary(["Show data", html.Span(f": {spec.title}", className="visually-hidden")],
+                     className="small"),
+        html.Div(id=f"{graph_id}-data", className="chart-data-body"),
+    ], id=f"{graph_id}-details", className="chart-data", open=False)
+
+
+def graph_with_data(graph_id: str, config: dict) -> html.Div:
+    return html.Div([dcc.Graph(id=graph_id, config=config), data_toggle(graph_id)])
+
+
+def register(app) -> None:
+    """One callback per chart: rebuild the table when the figure changes or
+    the toggle opens; a closed toggle is emptied."""
+    for graph_id, spec in CHARTS.items():
+        @app.callback(Output(f"{graph_id}-data", "children"), Input(graph_id, "figure"),
+                      Input(f"{graph_id}-details", "open"))
+        def _data(figure, is_open, spec=spec):
+            return toggle_content(figure, is_open, spec)
+
+
+def toggle_content(figure: dict | None, is_open: bool | None, spec: ChartSpec):
+    """The toggle's content: the tables while open, nothing while closed."""
+    return data_panel(figure, spec) if is_open else None

@@ -9,7 +9,7 @@ from dash import dcc, html
 from .. import assistant as asst
 from .. import learn, queries
 from .ask import check_and_notes, source_item
-from .common import FIN_TABLE, company_options
+from .common import FIN_TABLE, company_options, field_label
 
 
 def explain_result(ans: asst.Answer | None, hint: str = "") -> html.Div:
@@ -44,12 +44,14 @@ def learn_controls(companies: list[dict]) -> html.Div:
         dbc.RadioItems(id="learn-lesson", value="statements", className="small",
                        options=[{"label": t, "value": k} for k, t in learn.LESSON_TITLES.items()]),
         html.H6("Worked example on", className="mt-3"),
+        field_label("Company for the worked example", "learn-ticker"),
         dcc.Dropdown(id="learn-ticker", clearable=False, value="AAPL",
                      options=company_options(companies)),
         html.P("Every number in a worked example is a stored figure (with its XBRL tag and "
                "accession number) or a stored close, and every step is recomputed here and "
                "compared with the figure the rest of the app shows.", className="small text-muted mt-2"),
         html.H6("Explain a line or ratio", className="mt-3"),
+        field_label("Line or ratio to explain", "learn-explain-key"),
         dcc.Dropdown(id="learn-explain-key", options=EXPLAIN_OPTIONS, value="ratio:roic",
                      clearable=False),
         dbc.Button("Explain", id="learn-explain-go", color="primary", size="sm", className="mt-2"),

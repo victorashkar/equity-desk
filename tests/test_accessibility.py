@@ -1,0 +1,124 @@
+"""Keyboard and screen reader support in the layout itself: the page language,
+the skip link and main landmark, tab panels, a label on every control and the
+live region of the valuation cards.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import dash_bootstrap_components as dbc
+import pytest
+from dash import dcc, html
+
+from equity_desk import valuation as val
+from equity_desk.app import TABS, create_app
+from equity_desk.views.common import dom_id
+from equity_desk.views.dcf import dcf_live_text
+from equity_desk.views.residual import ri_live_text
+
+ROOT = Path(__file__).resolve().parents[1]
+ASSETS = ROOT / "src" / "equity_desk" / "assets"
+
+
+@pytest.fixture(scope="module")
+def app(wh):
+    return create_app(wh, llm=None)
+
+
+def walk(c, inside_label=False):
+    """(component, whether it sits inside an html.Label) for the whole tree."""
+    yield c, inside_label
+    kids = getattr(c, "children", None)
+    for k in (kids if isinstance(kids, (list, tuple)) else [kids]):
+        if hasattr(k, "to_plotly_json"):
+            yield from walk(k, inside_label or isinstance(c, html.Label))
+
+
+def test_page_language_skip_link_and_main(app):
+    assert '<html lang="en" ' in app.index_string
+    first = app.layout.children[0]
+    assert isinstance(first, html.A) and first.href == "#main"
+    assert first.children == "Skip to main content" and first.className == "skip-link"
+    main = [c for c, _ in walk(app.layout) if isinstance(c, html.Main)]
+    assert [m.id for m in main] == ["main"] and main[0].tabIndex == "-1"
+    # One h1, the brand.
+    h1 = [c for c, _ in walk(app.layout) if isinstance(c, html.H1)]
+    assert [h.children for h in h1] == ["equity-desk"]
+
+
+def test_every_view_is_the_tab_panel_of_its_tab(app):
+    nodes = {getattr(c, "id", None): c for c, _ in walk(app.layout)
+             if isinstance(getattr(c, "id", None), str)}
+    tabs = nodes["main-tab"].children
+    assert [t.label_class_name for t in tabs] == [f"ed-tab-{k}" for k, _ in TABS]
+    for key, _ in TABS:
+        view = nodes[f"{key}-view"]
+        assert view.role == "tabpanel"
+        assert view.to_plotly_json()["props"]["aria-labelledby"] == f"main-tab-{key}"
+    # assets/a11y.js gives tab <key> of #main-tab the id main-tab-<key> and
+    # points it at <key>-view.
+    js = (ASSETS / "a11y.js").read_text(encoding="utf-8")
+    assert '`${list.id || "tabs"}-${key}`' in js
+    assert '"main-tab": (key) => key + "-view"' in js
+
+
+CONTROLS = (dcc.Dropdown, dcc.Slider, dcc.Input, dbc.Input, dbc.Textarea, dbc.Checklist)
+
+
+def test_every_control_has_a_label(app):
+    nodes = list(walk(app.layout))
+    label_for = {c.htmlFor for c, _ in nodes if isinstance(c, html.Label) and getattr(c, "htmlFor", None)}
+    controls = [(c, inside) for c, inside in nodes if isinstance(c, CONTROLS)]
+    unlabelled = []
+    for c, inside in controls:
+        target = dom_id(c.id) if isinstance(c.id, dict) else c.id
+        if not inside and target not in label_for:
+            unlabelled.append(target)
+    assert unlabelled == []
+    # 10 DCF and 4 residual income sliders, 2 x 17 screener bounds and the
+    # percentile pair, and the dropdowns of every tab.
+    kinds = [type(c).__name__ for c, _ in controls]
+    assert kinds.count("Slider") == len(val.SPECS) + len(val.RI_SPECS) == 14
+    assert kinds.count("Dropdown") == 12
+
+
+def test_slider_labels_point_at_the_slider_and_say_the_unit(app):
+    nodes = [c for c, _ in walk(app.layout)]
+    labels = {c.htmlFor: c for c in nodes if isinstance(c, html.Label) and getattr(c, "htmlFor", None)}
+    growth = labels['{"key":"revenue_growth","type":"dcf"}']
+    assert growth.children[0] == "Revenue growth per year"
+    assert growth.children[1].children == " (percent)"
+    assert growth.children[1].className == "visually-hidden"
+    beta = labels['{"key":"beta","type":"dcf"}']
+    assert beta.children[0] == "Beta" and beta.children[1].children == ""
+    # The id Dash writes into the page for a dict id: keys sorted, compact JSON.
+    assert dom_id({"type": "dcf", "key": "beta"}) == '{"key":"beta","type":"dcf"}'
+
+
+def test_valuation_cards_have_live_regions(app):
+    nodes = {getattr(c, "id", None): c for c, _ in walk(app.layout)
+             if isinstance(getattr(c, "id", None), str)}
+    for rid in ("dcf-live", "ri-live"):
+        props = nodes[rid].to_plotly_json()["props"]
+        assert props["role"] == "status"
+        assert props["aria-live"] == "polite" and props["aria-atomic"] == "true"
+    # The DCF callback fills the panel and the live line together.
+    assert any("dcf-result.children" in k and "dcf-live.children" in k for k in app.callback_map)
+    assert any("ri-result.children" in k and "ri-live.children" in k for k in app.callback_map)
+
+
+def test_live_text_hand_checked(wh):
+    # Coca-Cola on its defaults: $58.35 at a WACC of 5.88% (docs/HOW_IT_WORKS.md),
+    # against the close of $92.78: 58.35 / 92.78 - 1 = -37.1%.
+    ko = val.company_inputs(wh, "KO")
+    assert dcf_live_text(ko, {}) == ("DCF value $58.35 per share at a WACC of 5.88%, -37.1% "
+                                     f"from the close of $92.78 on {ko.price_date}.")
+    # A slider move changes the sentence a screen reader hears.
+    moved = dcf_live_text(ko, {"terminal_growth": 0.03})
+    assert moved != dcf_live_text(ko, {}) and moved.startswith("DCF value $")
+    # JPMorgan: no DCF (a bank), $179.34 by residual income (README).
+    jpm = val.company_inputs(wh, "JPM")
+    assert dcf_live_text(jpm, {}).startswith("DCF not available")
+    assert ri_live_text(jpm, {}).startswith("Residual income value $179.34 per share")
+

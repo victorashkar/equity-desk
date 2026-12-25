@@ -45,14 +45,19 @@ def test_readme_and_how_it_works_describe_no_accounts():
 def test_no_graph_tab_playback_or_vendored_3d_library(wh):
     assert importlib.util.find_spec("equity_desk.graph_view") is None
     assets = SRC / "assets"
-    # Two stylesheets: the design tokens and the styles built on them.
-    assert sorted(p.name for p in assets.iterdir()) == ["style.css", "tokens.css"]
+    # Two stylesheets (the design tokens and the styles built on them) and the
+    # accessibility repairs of assets/a11y.js.
+    assert sorted(p.name for p in assets.iterdir()) == ["a11y.js", "style.css", "tokens.css"]
     app = create_app(wh, llm=None)
     tabs = next(c for c in app.layout._traverse() if getattr(c, "id", None) == "main-tab")
     assert "graph" not in [t.tab_id for t in tabs.children]
     assert not [i for i in _ids(app.layout) if i.startswith("graph-")]
-    # The app serves no script of its own: nothing like three.js is shipped.
-    assert not list(SRC.rglob("*.js"))
+    # The app's only script is that short file of attribute repairs; nothing
+    # like three.js is shipped.
+    scripts = list(SRC.rglob("*.js"))
+    assert [p.name for p in scripts] == ["a11y.js"]
+    text = scripts[0].read_text(encoding="utf-8")
+    assert len(text.splitlines()) < 250 and "three" not in text.lower()
 
 
 def test_where_a_number_came_from_is_still_on_screen(wh):

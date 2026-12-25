@@ -319,15 +319,20 @@ def test_ri_callback_gives_the_same_panel_as_the_builder(wh):
     client.get("/")
     values = [None, 40, None, None]
     r = client.post("/_dash-update-component", json={
-        "output": "ri-result.children", "outputs": {"id": "ri-result", "property": "children"},
+        "output": "..ri-result.children...ri-live.children..",
+        "outputs": [{"id": "ri-result", "property": "children"},
+                    {"id": "ri-live", "property": "children"}],
         "changedPropIds": ["ticker.value"],
         "inputs": [{"id": "ticker", "property": "value", "value": "BAC"},
                    [{"id": {"type": "ri", "key": s.key}, "property": "value", "value": v}
                     for s, v in zip(val.RI_SPECS, values)]]})
-    got = r.get_json()["response"]["ri-result"]["children"]
+    resp = r.get_json()["response"]
+    got = resp["ri-result"]["children"]
     bac = val.company_inputs(wh, "BAC")
     want = ri_panel(bac, overrides_from_ri_sliders(values, bac))
     assert json.loads(json.dumps(want.to_plotly_json(), default=lambda c: c.to_plotly_json())) == got
+    from equity_desk.views.residual import ri_live_text
+    assert resp["ri-live"]["children"] == ri_live_text(bac, overrides_from_ri_sliders(values, bac))
 
 
 def test_benchmark_counts_finance_filers_with_a_value(wh):

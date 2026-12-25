@@ -54,6 +54,12 @@ h6 { font-size: var(--ed-text-md); font-weight: 600; }
   --bs-btn-hover-bg: var(--ed-accent); --bs-btn-hover-border-color: var(--ed-text);
   --bs-btn-active-bg: var(--ed-accent); --bs-btn-active-color: var(--ed-on-accent);
 }
+.btn-outline-danger {
+  --bs-btn-color: var(--ed-negative); --bs-btn-border-color: var(--ed-negative);
+  --bs-btn-hover-bg: var(--ed-negative); --bs-btn-hover-border-color: var(--ed-negative);
+  --bs-btn-hover-color: var(--ed-on-accent); --bs-btn-active-bg: var(--ed-negative);
+  --bs-btn-active-color: var(--ed-on-accent);
+}
 .form-control, .form-select { background-color: var(--ed-surface); border-color: var(--ed-border); }
 .dash-dropdown { background: var(--ed-raised); border: 1px solid var(--ed-border);
   border-radius: var(--ed-radius-sm); color: var(--ed-text); }
@@ -63,6 +69,7 @@ h6 { font-size: var(--ed-text-md); font-weight: 600; }
 .ed-navbar .container-fluid { justify-content: space-between; flex-wrap: nowrap;
   gap: var(--ed-space-2); }
 .ed-navbar .navbar-brand { font-size: var(--ed-text-xl); color: var(--ed-text); }
+.ed-navbar h1 { font-size: inherit; font-weight: inherit; margin: 0; }
 /* Six tabs do not fit a phone's width: the bar scrolls instead of wrapping. */
 .nav-tabs { flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; }
 .nav-tabs .nav-link { white-space: nowrap; color: var(--ed-muted); }
@@ -152,6 +159,35 @@ h6 { font-size: var(--ed-text-md); font-weight: 600; }
 /* The residual income sliders' tooltips sit under the handle; keep the
    'Default ...' line below them. */
 .ri-sliders .ri-how { margin-top: var(--ed-space-4); }
+
+/* ------------------------------------------------ keyboard focus, skip link, screen readers
+   Every focusable element shows a 2 px ring in the focus token when reached
+   by keyboard (:focus-visible), in place of Bootstrap's faint glow; a mouse
+   click on a button shows none. The skip link is the first Tab stop and
+   appears only when focused. */
+[data-bs-theme] :focus-visible { outline: 2px solid var(--ed-focus) !important;
+  outline-offset: 2px; box-shadow: none !important; }
+[data-bs-theme] .form-check-input:focus-visible { outline-offset: 1px; }
+#main:focus { outline: none !important; }
+.skip-link { position: absolute; left: var(--ed-space-2); top: calc(-4 * var(--ed-space-6));
+  z-index: 1100; padding: var(--ed-space-2) var(--ed-space-3); border-radius: var(--ed-radius-md);
+  background: var(--ed-accent); color: var(--ed-on-accent); font-weight: 600; }
+.skip-link:focus { top: var(--ed-space-2); color: var(--ed-on-accent); }
+.table-responsive[role=region]:focus-visible { outline-offset: -2px; }
+
+/* 'Show data' under each chart (views/chart_data.py): a native <details>,
+   so it opens with Enter or Space. The table scrolls inside a box with its
+   header row held. */
+.chart-data { margin: var(--ed-space-1) 0 var(--ed-space-2); }
+.chart-data > summary { color: var(--ed-accent); cursor: pointer; width: fit-content;
+  font-size: var(--ed-text-md); }
+.chart-data-scroll { max-height: 24rem; overflow: auto; }
+.chart-data-scroll > :last-child { margin-bottom: 0; }
+.chart-data-table caption { caption-side: top; padding: 0 0 var(--ed-space-1);
+  color: var(--ed-muted); font-size: var(--ed-text-xs); }
+.chart-data-table thead th { position: sticky; top: 0; z-index: 2;
+  background-color: var(--bs-table-bg); }
+.chart-data-table td:not(.text-end) { white-space: normal; min-width: 12rem; }
 
 /* ------------------------------------------------ phone and tablet */
 @media (max-width: 767.98px) {

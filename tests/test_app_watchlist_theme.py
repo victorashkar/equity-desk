@@ -33,7 +33,7 @@ def test_theme_switch_is_remembered_in_the_browser(wh):
 
 def test_page_starts_in_dark_mode_before_the_switch_is_read(wh):
     app = create_app(wh)
-    assert '<html data-bs-theme="dark">' in app.index_string
+    assert '<html lang="en" data-bs-theme="dark">' in app.index_string
     # The navbar has no colour of its own: style.css paints it from the tokens.
     nav = _find(app.layout, "navbar")
     assert nav.color is None and "ed-navbar" in nav.className

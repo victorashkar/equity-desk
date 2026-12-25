@@ -12,7 +12,7 @@ from dash import dcc, html
 from .. import queries
 from .. import valuation as val
 from ..queries import fmt
-from .common import FIN_TABLE, definition_list, pct, per_share
+from .common import FIN_TABLE, definition_list, live_region, pct, per_share, slider_label
 
 
 def ri_sliders() -> html.Div:
@@ -22,7 +22,7 @@ def ri_sliders() -> html.Div:
     for s in val.RI_SPECS:
         lo, hi = round(s.low * s.scale, 2), round(s.high * s.scale, 2)
         rows.append(html.Div([
-            html.Span(s.label, title=s.explain, className="explain small fw-semibold"),
+            slider_label(s.label, s.explain, {"type": "ri", "key": s.key}, "%"),
             html.Div(s.explain, className="small text-muted"),
             dcc.Slider(id={"type": "ri", "key": s.key}, min=lo, max=hi, step=round(s.step * s.scale, 3),
                        value=None, updatemode="drag", marks={lo: f"{lo:g}%", hi: f"{hi:g}%"},
@@ -131,6 +131,31 @@ def ri_panel(inputs: val.Inputs, overrides: dict[str, float | None]) -> html.Div
     return html.Div(parts)
 
 
+def ri_live_text(inputs: val.Inputs, overrides: dict[str, float | None]) -> str:
+    """One sentence for the live region above the residual income result."""
+    if inputs.ri_missing:
+        return f"Residual income value {queries.NOT_AVAILABLE}: " + "; ".join(inputs.ri_missing) + "."
+    a = inputs.ri_assumptions(overrides)
+    if a is None:
+        return (f"Residual income value {queries.NOT_AVAILABLE} until every assumption without "
+                "a default is set.")
+    try:
+        r = val.residual_income(inputs.book_equity, inputs.shares, a)
+    except ValueError as e:
+        return f"Residual income value not computed: {e}."
+    text = (f"Residual income value {per_share(r.per_share)} per share at a cost of equity of "
+            f"{pct(a.cost_of_equity, 2)}")
+    if inputs.price is not None:
+        text += (f", {pct(r.per_share / inputs.price - 1)} from the close of "
+                 f"${inputs.price:,.2f} on {inputs.price_date}")
+    return text + "."
+
+
+def ri_outputs(inputs: val.Inputs, overrides: dict[str, float | None]) -> tuple:
+    """The residual income panel and its live-region sentence."""
+    return ri_panel(inputs, overrides), ri_live_text(inputs, overrides)
+
+
 def ri_card() -> dbc.Card:
     """The residual income card of the Company view, shown instead of the DCF
     card for finance filers."""
@@ -140,7 +165,7 @@ def ri_card() -> dbc.Card:
             "for banks, insurers and other finance filers)", className="small text-muted")]),
         dbc.CardBody(dbc.Row([
             dbc.Col(ri_sliders(), lg=4),
-            dbc.Col(html.Div(id="ri-result"), lg=8),
+            dbc.Col([live_region("ri-live"), html.Div(id="ri-result")], lg=8),
         ])),
     ], className="mt-3")
 

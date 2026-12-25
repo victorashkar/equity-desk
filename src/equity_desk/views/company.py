@@ -16,7 +16,9 @@ from .. import percentiles as pct
 from .. import queries
 from ..queries import fmt
 from . import theme
-from .common import FIN_TABLE, company_options, definition_list, none_figure
+from .common import (FIN_TABLE, company_options, definition_list, field_label, none_figure,
+                     tab_bar)
+from .chart_data import graph_with_data
 from .dcf import dcf_card
 from .learn import EXPLAIN_HINT, explain_result
 from .residual import ri_card
@@ -323,15 +325,15 @@ def company_view(companies: list[dict], symbol_options: list[dict]) -> html.Div:
     peers and the DCF card."""
     return html.Div(id="company-view", className="ed-view", children=[
         dbc.Row([
-            dbc.Col(dcc.Dropdown(id="ticker", clearable=False, value=companies[0]["ticker"],
-                                 options=company_options(companies)), md=4),
+            dbc.Col([field_label("Company", "ticker"),
+                     dcc.Dropdown(id="ticker", clearable=False, value=companies[0]["ticker"],
+                                  options=company_options(companies))], md=4),
             dbc.Col([html.Div(id="company-meta", className="small text-muted pt-2"),
                      html.Div(id="company-data", className="small text-muted")], md=8),
         ], className="mb-3"),
         dbc.Row([
             dbc.Col([
-                dbc.Tabs([dbc.Tab(label=label, tab_id=key) for key, label in STATEMENTS],
-                         id="statement-tab", active_tab="income"),
+                tab_bar(STATEMENTS, "statement-tab", "income"),
                 # Later 10-Ks mostly revise older years, so more years show more
                 # revision markers.
                 dbc.RadioItems(id="statement-years", value=3, inline=True,
@@ -353,13 +355,13 @@ def company_view(companies: list[dict], symbol_options: list[dict]) -> html.Div:
                          className="mt-2"),
             ], lg=5),
             dbc.Col([
+                field_label("Symbol on the price chart", "symbol"),
                 dcc.Dropdown(id="symbol", options=symbol_options, clearable=False,
                              value=symbol_options[0]["value"]),
-                dcc.Checklist(id="indicators", options=INDICATOR_OPTIONS,
-                              value=DEFAULT_INDICATORS, inline=True,
-                              className="small mt-2", inputClassName="me-1",
-                              labelClassName="me-3"),
-                dcc.Graph(id="chart", config={"displaylogo": False}),
+                field_label("Indicators", "indicators"),
+                dbc.Checklist(id="indicators", options=INDICATOR_OPTIONS,
+                              value=DEFAULT_INDICATORS, inline=True, className="small mt-2"),
+                graph_with_data("chart", {"displaylogo": False}),
                 dbc.Row([
                     dbc.Col(html.Div(id="snapshot"), md=6),
                     dbc.Col([html.H6("Recent filings"),
