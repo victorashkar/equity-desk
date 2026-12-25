@@ -1,10 +1,17 @@
 """Keyboard and screen reader support in the layout itself: the page language,
 the skip link and main landmark, tab panels, a label on every control and the
 live region of the valuation cards.
+
+The browser half (axe-core over every tab in both themes, the tab order at
+375, 768 and 1280 px and the keyboard walk through the DCF sliders) runs in
+scripts/a11y_check.py, in CI; the last committed run is results/a11y.json.
 """
 
 from __future__ import annotations
 
+import hashlib
+import json
+import re
 from pathlib import Path
 
 import dash_bootstrap_components as dbc
@@ -127,3 +134,28 @@ def test_live_text_hand_checked(wh):
     assert dcf_live_text(jpm, {}).startswith("DCF not available")
     assert ri_live_text(jpm, {}).startswith("Residual income value $179.34 per share")
 
+
+def test_the_committed_browser_run_passed():
+    r = json.loads((ROOT / "results" / "a11y.json").read_text())
+    assert r["passed"] is True
+    assert re.fullmatch(r"[0-9a-f]{40}", r["run"]["commit"]) and not r["run"]["uncommitted_changes"]
+    assert len(r["axe"]) == 2 * len(TABS) == 16
+    assert all(v["serious_or_critical"] == 0 for v in r["axe"].values())
+    assert len(r["tab_order"]) == 3 * len(TABS)
+    assert all(v["faults"] == [] for v in r["tab_order"].values())
+    walk_ = r["keyboard_walk"]
+    assert len(walk_["sliders"]) == len(val.SPECS) == 10 and walk_["faults"] == []
+    assert all(s["recomputed"] and s["label"] for s in walk_["sliders"])
+    # Tab alone left Coca-Cola's revenue growth at its default, 3.689%.
+    assert walk_["sliders"][0]["label"] == "Revenue growth per year (percent)"
+    assert walk_["sliders"][0]["value"] == "3.689"
+    assert walk_["after_skip_link"] == "Company"
+    # The licence of the vendored axe-core is kept beside it.
+    vendor = ROOT / "scripts" / "vendor" / "axe-core"
+    head = (vendor / "axe.min.js").read_text(encoding="utf-8")[:400]
+    assert re.search(r"axe v" + re.escape(r["axe_version"]), head)
+    assert "Mozilla Public" in head and (vendor / "LICENSE").exists()
+    readme = (vendor / "README.md").read_text(encoding="utf-8")
+    assert f"axe-core {r['axe_version']}" in readme and "MPL-2.0" in readme
+    digest = hashlib.sha256((vendor / "axe.min.js").read_bytes()).hexdigest()
+    assert digest in readme

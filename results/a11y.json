@@ -1,0 +1,310 @@
+{
+  "run": {
+    "commit": "ecd5f97363cc4e8f89024644ae81f568489f69bb",
+    "uncommitted_changes": false,
+    "browser": "Chrome/159.0.8154.113",
+    "ticker": "KO",
+    "themes": [
+      "dark",
+      "light"
+    ],
+    "widths": [
+      375,
+      768,
+      1280
+    ]
+  },
+  "axe_version": "4.14.1",
+  "axe": {
+    "Screener dark": {
+      "violations": 1,
+      "serious_or_critical": 0,
+      "by_rule": {
+        "heading-order": "moderate"
+      }
+    },
+    "Company dark": {
+      "violations": 1,
+      "serious_or_critical": 0,
+      "by_rule": {
+        "heading-order": "moderate"
+      }
+    },
+    "Compare dark": {
+      "violations": 0,
+      "serious_or_critical": 0,
+      "by_rule": {}
+    },
+    "Revisions dark": {
+      "violations": 0,
+      "serious_or_critical": 0,
+      "by_rule": {}
+    },
+    "Watchlist dark": {
+      "violations": 1,
+      "serious_or_critical": 0,
+      "by_rule": {
+        "heading-order": "moderate"
+      }
+    },
+    "Library dark": {
+      "violations": 1,
+      "serious_or_critical": 0,
+      "by_rule": {
+        "heading-order": "moderate"
+      }
+    },
+    "Ask dark": {
+      "violations": 1,
+      "serious_or_critical": 0,
+      "by_rule": {
+        "heading-order": "moderate"
+      }
+    },
+    "Learn dark": {
+      "violations": 1,
+      "serious_or_critical": 0,
+      "by_rule": {
+        "heading-order": "moderate"
+      }
+    },
+    "Screener light": {
+      "violations": 1,
+      "serious_or_critical": 0,
+      "by_rule": {
+        "heading-order": "moderate"
+      }
+    },
+    "Company light": {
+      "violations": 1,
+      "serious_or_critical": 0,
+      "by_rule": {
+        "heading-order": "moderate"
+      }
+    },
+    "Compare light": {
+      "violations": 0,
+      "serious_or_critical": 0,
+      "by_rule": {}
+    },
+    "Revisions light": {
+      "violations": 0,
+      "serious_or_critical": 0,
+      "by_rule": {}
+    },
+    "Watchlist light": {
+      "violations": 1,
+      "serious_or_critical": 0,
+      "by_rule": {
+        "heading-order": "moderate"
+      }
+    },
+    "Library light": {
+      "violations": 1,
+      "serious_or_critical": 0,
+      "by_rule": {
+        "heading-order": "moderate"
+      }
+    },
+    "Ask light": {
+      "violations": 1,
+      "serious_or_critical": 0,
+      "by_rule": {
+        "heading-order": "moderate"
+      }
+    },
+    "Learn light": {
+      "violations": 1,
+      "serious_or_critical": 0,
+      "by_rule": {
+        "heading-order": "moderate"
+      }
+    }
+  },
+  "tab_order": {
+    "Screener 375": {
+      "stops": 65,
+      "faults": []
+    },
+    "Company 375": {
+      "stops": 159,
+      "faults": []
+    },
+    "Compare 375": {
+      "stops": 62,
+      "faults": []
+    },
+    "Revisions 375": {
+      "stops": 33,
+      "faults": []
+    },
+    "Watchlist 375": {
+      "stops": 10,
+      "faults": []
+    },
+    "Library 375": {
+      "stops": 210,
+      "faults": []
+    },
+    "Ask 375": {
+      "stops": 6,
+      "faults": []
+    },
+    "Learn 375": {
+      "stops": 14,
+      "faults": []
+    },
+    "Screener 768": {
+      "stops": 119,
+      "faults": []
+    },
+    "Company 768": {
+      "stops": 154,
+      "faults": []
+    },
+    "Compare 768": {
+      "stops": 62,
+      "faults": []
+    },
+    "Revisions 768": {
+      "stops": 33,
+      "faults": []
+    },
+    "Watchlist 768": {
+      "stops": 10,
+      "faults": []
+    },
+    "Library 768": {
+      "stops": 210,
+      "faults": []
+    },
+    "Ask 768": {
+      "stops": 6,
+      "faults": []
+    },
+    "Learn 768": {
+      "stops": 13,
+      "faults": []
+    },
+    "Screener 1280": {
+      "stops": 65,
+      "faults": []
+    },
+    "Company 1280": {
+      "stops": 156,
+      "faults": []
+    },
+    "Compare 1280": {
+      "stops": 62,
+      "faults": []
+    },
+    "Revisions 1280": {
+      "stops": 33,
+      "faults": []
+    },
+    "Watchlist 1280": {
+      "stops": 10,
+      "faults": []
+    },
+    "Library 1280": {
+      "stops": 210,
+      "faults": []
+    },
+    "Ask 1280": {
+      "stops": 6,
+      "faults": []
+    },
+    "Learn 1280": {
+      "stops": 13,
+      "faults": []
+    }
+  },
+  "keyboard_walk": {
+    "sliders": [
+      {
+        "label": "Revenue growth per year (percent)",
+        "value": "3.689",
+        "after_right": "4",
+        "after_left": "3.5",
+        "recomputed": true,
+        "presses": 109
+      },
+      {
+        "label": "Operating margin (percent)",
+        "value": "24.9119",
+        "after_right": "25",
+        "after_left": "24.5",
+        "recomputed": true,
+        "presses": 110
+      },
+      {
+        "label": "Tax rate (percent)",
+        "value": "17.8835",
+        "after_right": "18",
+        "after_left": "17.5",
+        "recomputed": true,
+        "presses": 111
+      },
+      {
+        "label": "Reinvestment rate (percent)",
+        "value": "9.6424",
+        "after_right": "11",
+        "after_left": "10",
+        "recomputed": true,
+        "presses": 112
+      },
+      {
+        "label": "Working capital to revenue (percent)",
+        "value": "-3.3782",
+        "after_right": "-3",
+        "after_left": "-3.5",
+        "recomputed": true,
+        "presses": 113
+      },
+      {
+        "label": "Beta",
+        "value": "0.238",
+        "after_right": "0.25",
+        "after_left": "0.2",
+        "recomputed": true,
+        "presses": 114
+      },
+      {
+        "label": "Equity risk premium (percent)",
+        "value": "5",
+        "after_right": "5.25",
+        "after_left": "5",
+        "recomputed": true,
+        "presses": 115
+      },
+      {
+        "label": "Cost of debt (before tax) (percent)",
+        "value": "3.675",
+        "after_right": "3.75",
+        "after_left": "3.5",
+        "recomputed": true,
+        "presses": 116
+      },
+      {
+        "label": "Debt weight (percent)",
+        "value": "10.2316",
+        "after_right": "10.5",
+        "after_left": "10",
+        "recomputed": true,
+        "presses": 117
+      },
+      {
+        "label": "Terminal growth (percent)",
+        "value": "2.5",
+        "after_right": "2.75",
+        "after_left": "2.5",
+        "recomputed": true,
+        "presses": 118
+      }
+    ],
+    "tab_presses": 118,
+    "after_skip_link": "Company",
+    "faults": []
+  },
+  "passed": true
+}
