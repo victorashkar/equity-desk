@@ -121,6 +121,7 @@ def test_no_close_gives_no_gap():
 #   debt weight 0% (floor) / 5%: WACC 95% x 9% + 5% x 6% x 75% = 8.775%: 150 / 8.775% / 100 = 17.09
 #   cost of debt 5% / 7% and working capital -2% / 2%: no debt and no growth, so no effect
 #   terminal growth 0% (floor) / 0.5%; revenue growth -2% / 2%: the closed form above
+#   stock-based compensation 0% (floor) / 1% of revenue 1000: FCF 150 or 140, 140 / 9% / 100 = 15.56
 EXPECTED = {
     "revenue_growth": (-0.02, 0.02, closed_form(g=-0.02), closed_form(g=0.02)),
     "operating_margin": (0.18, 0.22, 15.0, 165 / 0.09 / 100),
@@ -132,6 +133,7 @@ EXPECTED = {
     "cost_of_debt": (0.05, 0.07, 150 / 0.09 / 100, 150 / 0.09 / 100),
     "debt_weight": (0.0, 0.05, 150 / 0.09 / 100, 150 / 0.08775 / 100),
     "terminal_growth": (0.0, 0.005, 150 / 0.09 / 100, closed_form(gt=0.005)),
+    "sbc_rate": (0.0, 0.01, 150 / 0.09 / 100, 140 / 0.09 / 100),
 }
 
 
@@ -213,12 +215,12 @@ def test_scenarios_and_tornado_are_in_the_dcf_card_and_follow_the_sliders(wh):
     s = val.scenarios(inputs.history, inputs.base, inputs.assumptions(), inputs.price)
     for r in s.rows:
         assert f"${r.per_share:,.2f}" in text and f"{r.gap * 100:.1f}%" in text
-    # Largest swing at the top: beta, from $44.43 to $82.33 around the $58.35 base.
+    # Largest swing at the top: beta, from $42.79 to $79.50 around the $56.28 base.
     t = val.tornado(inputs.base, inputs.assumptions())
     assert fig.layout.yaxis.categoryarray[0].startswith("Beta (0.04 to 0.44)")
     assert [d.name for d in fig.data] == ["Input at the low end", "Input at the high end"]
-    assert note.startswith("Beta moves the value most: from $44.43 to $82.33")
-    assert "against a base of $58.35" in note and round(t.base_value, 2) == 58.35
+    assert note.startswith("Beta moves the value most: from $42.79 to $79.50")
+    assert "against a base of $56.28" in note and round(t.base_value, 2) == 56.28
     # The bars start at the base DCF and end at each value.
     low = fig.data[0]
     assert set(low.base) == {t.base_value}

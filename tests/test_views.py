@@ -52,21 +52,25 @@ def test_every_tab_has_one_view_and_the_switch_shows_only_it(wh):
 def test_overrides_from_sliders_turns_percent_into_fractions():
     # Slider order is val.SPECS: revenue growth, operating margin, tax rate,
     # reinvestment rate, working capital, beta (a plain number, not a percent),
-    # equity risk premium, cost of debt, debt weight, terminal growth.
-    o = overrides_from_sliders([5, 30, None, 40.5, -6, 1.2, 5.5, 4, 25, 2.5])
+    # equity risk premium, cost of debt, debt weight, terminal growth,
+    # stock-based compensation.
+    o = overrides_from_sliders([5, 30, None, 40.5, -6, 1.2, 5.5, 4, 25, 2.5, 3.25])
     assert o == {"revenue_growth": 0.05, "operating_margin": 0.30, "tax_rate": None,
                  "reinvestment_rate": 0.405, "working_capital_rate": -0.06, "beta": 1.2,
                  "equity_risk_premium": 0.055, "cost_of_debt": 0.04, "debt_weight": 0.25,
-                 "terminal_growth": 0.025, "mid_year": False}
+                 "terminal_growth": 0.025, "sbc_rate": 0.0325, "mid_year": False,
+                 "count_sbc": True}
     assert overrides_from_sliders([None] * len(val.SPECS)) == {
-        **{s.key: None for s in val.SPECS}, "mid_year": False}
+        **{s.key: None for s in val.SPECS}, "mid_year": False, "count_sbc": True}
     assert overrides_from_sliders([None] * len(val.SPECS), True)["mid_year"] is True
+    assert overrides_from_sliders([None] * len(val.SPECS), False, False)["count_sbc"] is False
 
 
-@pytest.mark.parametrize("mid_year", [False, True])
-def test_dcf_callback_gives_the_same_panel_as_the_builder(wh, mid_year):
-    # 7% revenue growth typed on the slider reaches dcf_panel as 0.07, and the
-    # mid-year switch reaches it under val.MID_YEAR.
+@pytest.mark.parametrize("mid_year,count_sbc", [(False, True), (True, False)])
+def test_dcf_callback_gives_the_same_panel_as_the_builder(wh, mid_year, count_sbc):
+    # 7% revenue growth typed on the slider reaches dcf_panel as 0.07, the
+    # mid-year switch reaches it under val.MID_YEAR and the stock-based
+    # compensation switch under val.COUNT_SBC.
     app = create_app(wh, llm=None)
     client = app.server.test_client()
     client.get("/")
@@ -79,11 +83,12 @@ def test_dcf_callback_gives_the_same_panel_as_the_builder(wh, mid_year):
         "inputs": [{"id": "ticker", "property": "value", "value": "KO"},
                    [{"id": {"type": "dcf", "key": s.key}, "property": "value", "value": v}
                     for s, v in zip(val.SPECS, values)],
-                   {"id": "dcf-mid-year", "property": "value", "value": mid_year}]})
+                   {"id": "dcf-mid-year", "property": "value", "value": mid_year},
+                   {"id": "dcf-sbc", "property": "value", "value": count_sbc}]})
     resp = r.get_json()["response"]
     got = resp["dcf-result"]["children"]
     overrides = {**{s.key: (0.07 if s.key == "revenue_growth" else None) for s in val.SPECS},
-                 val.MID_YEAR: mid_year}
+                 val.MID_YEAR: mid_year, val.COUNT_SBC: count_sbc}
     want = dcf_panel(val.company_inputs(wh, "KO"), overrides)
     assert json.loads(json.dumps(want.to_plotly_json(), default=lambda c: c.to_plotly_json())) == got
     # The live region gets the same value in one sentence.

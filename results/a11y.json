@@ -1,6 +1,6 @@
 {
   "run": {
-    "commit": "46a19671a0866cd9edb903a1b496293807b91c08",
+    "commit": "b1d222ff05c6b9ed8a275b3b8474a7e6e0a6637f",
     "uncommitted_changes": false,
     "browser": "Chrome/159.0.8154.113",
     "ticker": "KO",
@@ -143,7 +143,7 @@
       "faults": []
     },
     "Company 375": {
-      "stops": 159,
+      "stops": 161,
       "faults": []
     },
     "Compare 375": {
@@ -175,7 +175,7 @@
       "faults": []
     },
     "Company 768": {
-      "stops": 154,
+      "stops": 156,
       "faults": []
     },
     "Compare 768": {
@@ -207,7 +207,7 @@
       "faults": []
     },
     "Company 1280": {
-      "stops": 156,
+      "stops": 158,
       "faults": []
     },
     "Compare 1280": {
@@ -316,9 +316,17 @@
         "after_left": "2.5",
         "recomputed": true,
         "presses": 118
+      },
+      {
+        "label": "Stock-based compensation to revenue (percent)",
+        "value": "0.5819",
+        "after_right": "0.75",
+        "after_left": "0.5",
+        "recomputed": true,
+        "presses": 119
       }
     ],
-    "tab_presses": 118,
+    "tab_presses": 119,
     "after_skip_link": "Company",
     "faults": []
   },

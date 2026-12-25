@@ -24,6 +24,7 @@ SELECT
     max(value) FILTER (WHERE concept = 'shares_diluted')               AS shares_diluted,
     max(value) FILTER (WHERE concept = 'operating_cash_flow')          AS operating_cash_flow,
     max(value) FILTER (WHERE concept = 'capex')                        AS capex,
+    max(value) FILTER (WHERE concept = 'share_based_compensation')     AS share_based_compensation,
     max(value) FILTER (WHERE concept = 'dividends_paid')               AS dividends_paid,
     max(value) FILTER (WHERE concept = 'buybacks')                     AS buybacks,
     max(value) FILTER (WHERE concept = 'cash')                         AS cash,

@@ -402,6 +402,22 @@ step adds trading, broker connections or investment advice.
   Report)"; the table family traces the 21 average balance and 4 loans figures and
   re-reads the 16 10-Ks with no table (41 checks). Goldman Sachs and Morgan Stanley, whose total row is labelled
   otherwise, stay open.
+- After 1.0.0 (issue 103): stock-based compensation as a cost. A new concept,
+  `share_based_compensation` (ShareBasedCompensation, then
+  AllocatedShareBasedCompensationExpense), and a DCF switch, on by default,
+  that subtracts it from free cash flow at its three-year share of revenue
+  (an eleventh slider; "not available" when untagged, so Philip Morris and
+  Southern lose their complete default). The grid, 3D view, scenarios,
+  tornado and backtest share the cash flow, and the card gives the latest
+  10-K's diluted share count next to the cover-page one (McDonald's tag, in
+  millions, is flagged). tests/test_stock_compensation.py checks a toy
+  company against the closed form, Microsoft's FY2026 $12,405m against the
+  10-K's cash flow statement and the SEC file, and Coca-Cola's 0.58%
+  (819 / 140,756) as worked in docs/WORKED_EXAMPLE.md. The benchmark reports
+  35 of 48 default values moving by more than 5% (median -9.9%) and the
+  backtest's median gap with and without stock pay (53.5% and 49.7% on 302
+  cases); the evaluation suite traces the default and the diluted count to
+  the raw rows (411,637 checks).
 
 ## Planned, in order
 
