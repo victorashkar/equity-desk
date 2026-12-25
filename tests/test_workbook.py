@@ -309,7 +309,8 @@ def test_coca_cola_workbook_equals_the_app_to_the_cent(wh, tmp_path):
     no_typed_results(calc)
     a = inputs.assumptions(over)
     rows = pj.company_rows(wh, "KO")
-    assert dcf_matches(calc, inputs.base, a, rows) == LINES
+    assert dcf_matches(calc, inputs.base, a, rows) == LINES == 34   # 170 projected numbers
+    assert len(calc.formula_cells) == 262 and len(calc.wb.defined_names) == 95   # README
     assert round(calc.get("ValuePerShare"), 2) == 58.35
 
 
@@ -342,6 +343,8 @@ def test_coca_cola_changed_input_cell_equals_the_app_at_that_slider(wh, tmp_path
         a = inputs.assumptions(over)
         want = val.dcf(inputs.base, a).per_share
         assert calc.get("ValuePerShare") == pytest.approx(want, abs=CENT)
+        if name == "Growth":
+            assert round(want, 2) == 65.63   # HOW_IT_WORKS
         assert calc.get("ValuePerShare") != pytest.approx(
             val.dcf(inputs.base, inputs.assumptions(overrides_from_sliders(values))).per_share, abs=CENT)
         dcf_matches(calc, inputs.base, a, pj.company_rows(wh, "KO"))

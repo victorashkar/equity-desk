@@ -172,10 +172,12 @@ def test_missing_lines_are_said_not_filled():
 
 
 def test_every_company_with_a_default_dcf_balances_and_matches_its_dcf(wh):
-    done = []
+    done, years, worst = [], 0, 0.0
     for t in config.COMPANIES:
         i = val.company_inputs(wh, t)
-        if i.missing_base or any(d.value is None for d in i.defaults.values()) or i.assumptions() is None:
+        # Philip Morris and Southern tag no stock pay but need no share: the
+        # margin already holds it with the switch on.
+        if i.missing_base or i.missing_assumptions() or i.assumptions() is None:
             continue
         p = pj.company_projection(wh, t, i)
         assert p.available, t
@@ -185,7 +187,10 @@ def test_every_company_with_a_default_dcf_balances_and_matches_its_dcf(wh):
             assert abs(c.balance_gap) <= 1.0, (t, c.label, c.balance_gap)
         assert p.cash_links, t
         done.append(t)
-    assert len(done) == 48
+        years += len(p.projected)
+        worst = max(worst, max(abs(c.balance_gap) for c in p.projected))
+    assert len(done) == 50 and {"PM", "SO"} <= set(done)
+    assert years == 250 and worst < 0.001   # HOW_IT_WORKS: 250 company-years
 
 
 # ------------------------------------------------------------ the Projection card
@@ -281,4 +286,6 @@ def test_worked_example_step_13_is_the_apps_first_projected_year(wh):
     y5 = p.columns[5]
     assert f"{y5.cash / M:,.0f}" == "27,213" and round(y5.cash_to_revenue * 100, 1) == 47.4
     assert "27,213" in step and "47.4%" in step and "21.4%" in step
+    how = " ".join((config.ROOT / "docs" / "HOW_IT_WORKS.md").read_text(encoding="utf-8").split())
+    assert round(y5.roe * 100, 1) == 24.1 and "drifts to 24.1% by FY2030" in how and "to 47.4%" in how
     assert abs(y1.balance_gap) < 0.01
