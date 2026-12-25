@@ -8,16 +8,7 @@ filings do not contain is shown as "not available", never estimated.
 
 What it does:
 
-- **Screener and Company view**: statements, ratios with their formulas and a trailing twelve-month
-  (TTM) column from the 10-Qs, trend charts with a revenue to free cash flow bridge, a screener on the
-  latest fiscal year or the TTM (with TTM growth), a price chart with indicators, the five nearest
-  peers (each with the reason), and a DCF at the weighted average cost of capital with explained
-  sliders, a sensitivity grid, a football field against peer multiples and the traded price, bear,
-  base and bull scenarios from the company's own years, a tornado of each assumption's effect,
-  a reverse DCF (the five-year revenue growth and the operating margin at which the value equals the
-  close, beside the company's own last three years), a valuation history card (P/E, EV/EBIT and EV/revenue
-  at every month end of the ten stored years from only the 10-K and 10-Q figures filed by that day, against
-  the company's own median and interquartile band, the latest value's percentile in its own history) and, under the DCF, the three statements projected year by year from its assumptions, which must balance
+- **Screener and Company view**: statements, ratios with their formulas and a trailing twelve-month (TTM) column from the 10-Qs, trend charts with a revenue to free cash flow bridge, a screener on the latest fiscal year or the TTM (with TTM growth), a price chart with indicators, the five nearest peers (each with the reason), and a DCF at the weighted average cost of capital with explained sliders, a sensitivity grid, a football field against peer multiples and the traded price, bear, base and bull scenarios from the company's own years, a tornado of each assumption's effect, a reverse DCF (the five-year revenue growth and the operating margin at which the value equals the close, beside the company's own last three years), a valuation history card (P/E, EV/EBIT and EV/revenue at every month end of the ten stored years from only the 10-K and 10-Q figures filed by that day, against the company's own median and interquartile band, the latest value's percentile in its own history) and, under the DCF, the three statements projected year by year from its assumptions, which must balance
   (finance filers get a residual income value on book equity instead, and banks a net interest margin on the average interest-earning assets read from their 10-K's average balance table); next to each ratio a strip chart places the company among its SIC division (every company a dot, the median marked) with its percentile, and the screener filters on that percentile; the DCF card lists each line from enterprise value to equity value (debt, operating leases, preferred stock, minority interests, cash and short-term investments) with its tag and accession, and can discount at mid-year; revised figures are marked with their filing history, and a Revisions tab ranks the largest.
 - **Download model**: a button on the DCF card (and on the residual income card) writes the valuation at the
   chosen slider positions to an Excel workbook: an Inputs sheet with every assumption and filed starting figure,
@@ -35,10 +26,7 @@ What it does:
 - **Watchlists, a Learn tab** with six short lessons worked on stored figures, and a dark/light theme.
 - **Keyboard and screen reader**: a "Show data" toggle under every chart (price, indicators, trends, waterfall, valuation history, football field, tornado, 3D surface, projection, Compare) opens the plotted numbers as a table with units and sources, checked by a test against the chart's traces value for value; a skip link, a focus ring in its own colour, a label on every slider, filter and dropdown, and a spoken line when a slider move changes the DCF. Vendored axe-core checks every tab in both themes in CI.
 
-The ratios, multiples, trailing twelve-month (TTM) figures, table ages, revision history, each ratio's percentile within its industry and each company's multiples at every month end are dbt-duckdb models in [src/equity_desk/dbt](src/equity_desk/dbt) (nine staging views and eleven
-marts: `fundamentals_wide`, `ratios`, `valuation_snapshot`, `freshness`, `revisions`, `fundamentals_quarterly`, `ttm`, `ratios_ttm`, `ttm_growth`, `ratio_percentiles`, `multiples_history`), formulas stored as text, checked by 206 dbt schema tests (unique keys, not null, relationships, margin and bank ratio ranges, stock-based compensation never negative, one figure per bank and year read from the average balance tables or an Exhibit 13 balance sheet, change = latest - first on revisions, one row per fiscal quarter, TTM
-only over four contiguous quarters and TTM growth over eight, percentiles from 0 to 1 and the count of companies ranked, and on the month-end multiples one row per company and month, nothing filed after the month end used and nothing filed by then skipped). Each refresh and
-Airflow run runs them after building the marts (the `schema_tests` step) and stops on a failed test. Two Apache Airflow DAGs keep the data current: weekly for SEC
+The ratios, multiples, trailing twelve-month (TTM) figures, table ages, revision history, each ratio's percentile within its industry and each company's multiples at every month end are dbt-duckdb models in [src/equity_desk/dbt](src/equity_desk/dbt) (nine staging views and eleven marts: `fundamentals_wide`, `ratios`, `valuation_snapshot`, `freshness`, `revisions`, `fundamentals_quarterly`, `ttm`, `ratios_ttm`, `ttm_growth`, `ratio_percentiles`, `multiples_history`), formulas stored as text, checked by 206 dbt schema tests (unique keys, not null, relationships, margin and bank ratio ranges, stock-based compensation never negative, one figure per bank and year read from the average balance tables or an Exhibit 13 balance sheet, change = latest - first on revisions, one row per fiscal quarter, TTM only over four contiguous quarters and TTM growth over eight, percentiles from 0 to 1 and the count of companies ranked, and on the month-end multiples one row per company and month, nothing filed after the month end used and nothing filed by then skipped). Each refresh and Airflow run runs them after building the marts (the `schema_tests` step) and stops on a failed test. Two Apache Airflow DAGs keep the data current: weekly for SEC
 fundamentals and filing text, daily for prices and Treasury yields.
 
 An evaluation suite checks every stored figure (yearly and quarterly), ratio (TTM too),
@@ -170,12 +158,7 @@ The DCF, compare, football field and tornado captures were taken before the stoc
    from 2021 follow the same rules (Q4 = year minus three 10-Qs;
    `xbrl_instance.py` fills 10-Qs the company facts lack, and reads the one
    provision part Citigroup tags only under its own extension tag from its 10-K).
-4. **Model and check** (`warehouse.py`, `dbt/`, `transform.py`): DuckDB with
-   `raw`, `staging` and `mart` schemas; ratios, multiples, TTM sums and growth
-   (window functions over four and eight quarters) are SQL with their formula text,
-   and a NULL input gives a NULL ratio. `point_in_time.py` keeps every value each
-   figure a multiple reads has had with the day it was filed, so the month-end
-   multiples (`multiples_history`) take only what was public on each day.
+4. **Model and check** (`warehouse.py`, `dbt/`, `transform.py`): DuckDB with `raw`, `staging` and `mart` schemas; ratios, multiples, TTM sums and growth (window functions over four and eight quarters) are SQL with their formula text, and a NULL input gives a NULL ratio. `point_in_time.py` keeps every value each figure a multiple reads has had with the day it was filed, so the month-end multiples (`multiples_history`) take only what was public on each day.
 5. **Show** (`app.py` wires the tabs; `views/` builds each tab's tables,
    cards and charts): the screener keeps missing values as "not available"
    (sorted last, dropped only on request); the DCF discounts five years of
