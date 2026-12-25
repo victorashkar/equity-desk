@@ -1,6 +1,6 @@
 {
   "run": {
-    "commit": "c8d729a54926e7468ace8a3f11ff61ed0925342a",
+    "commit": "39a1bef04cbda01afbeab5986c5cfc87fa2ac2a6",
     "uncommitted_changes": false,
     "browser": "Chrome/159.0.8154.113",
     "ticker": "KO",
@@ -143,7 +143,7 @@
       "faults": []
     },
     "Company 375": {
-      "stops": 175,
+      "stops": 176,
       "faults": []
     },
     "Compare 375": {
@@ -175,7 +175,7 @@
       "faults": []
     },
     "Company 768": {
-      "stops": 169,
+      "stops": 170,
       "faults": []
     },
     "Compare 768": {
@@ -207,7 +207,7 @@
       "faults": []
     },
     "Company 1280": {
-      "stops": 170,
+      "stops": 171,
       "faults": []
     },
     "Compare 1280": {
@@ -243,7 +243,7 @@
         "after_right": "4",
         "after_left": "3.5",
         "recomputed": true,
-        "presses": 109
+        "presses": 110
       },
       {
         "label": "Operating margin (percent)",
@@ -251,7 +251,7 @@
         "after_right": "25",
         "after_left": "24.5",
         "recomputed": true,
-        "presses": 110
+        "presses": 111
       },
       {
         "label": "Tax rate (percent)",
@@ -259,7 +259,7 @@
         "after_right": "18",
         "after_left": "17.5",
         "recomputed": true,
-        "presses": 111
+        "presses": 112
       },
       {
         "label": "Reinvestment rate (percent)",
@@ -267,7 +267,7 @@
         "after_right": "11",
         "after_left": "10",
         "recomputed": true,
-        "presses": 112
+        "presses": 113
       },
       {
         "label": "Working capital to revenue (percent)",
@@ -275,7 +275,7 @@
         "after_right": "-3",
         "after_left": "-3.5",
         "recomputed": true,
-        "presses": 113
+        "presses": 114
       },
       {
         "label": "Beta",
@@ -283,7 +283,7 @@
         "after_right": "0.25",
         "after_left": "0.2",
         "recomputed": true,
-        "presses": 114
+        "presses": 115
       },
       {
         "label": "Equity risk premium (percent)",
@@ -291,7 +291,7 @@
         "after_right": "5.25",
         "after_left": "5",
         "recomputed": true,
-        "presses": 115
+        "presses": 116
       },
       {
         "label": "Cost of debt (before tax) (percent)",
@@ -299,7 +299,7 @@
         "after_right": "3.75",
         "after_left": "3.5",
         "recomputed": true,
-        "presses": 116
+        "presses": 117
       },
       {
         "label": "Debt weight (percent)",
@@ -307,7 +307,7 @@
         "after_right": "10.5",
         "after_left": "10",
         "recomputed": true,
-        "presses": 117
+        "presses": 118
       },
       {
         "label": "Terminal growth (percent)",
@@ -315,7 +315,7 @@
         "after_right": "2.75",
         "after_left": "2.5",
         "recomputed": true,
-        "presses": 118
+        "presses": 119
       },
       {
         "label": "Stock-based compensation to revenue (percent)",
@@ -323,10 +323,10 @@
         "after_right": "0.75",
         "after_left": "0.5",
         "recomputed": true,
-        "presses": 119
+        "presses": 120
       }
     ],
-    "tab_presses": 119,
+    "tab_presses": 120,
     "after_skip_link": "Company",
     "faults": []
   },
