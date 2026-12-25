@@ -22,9 +22,9 @@ def refresh(offline: bool = False, force: bool = False, db_path=None, scope: str
     db_path = db_path or config.DB_PATH
     timings, steps = {}, {}
     if not offline:
-        steps["fetch"] = pipeline.fetch(scope, refresh=force)
+        steps["fetch"] = pipeline.fetch(scope, refresh=force, as_of=as_of)
         timings["fetch_s"] = steps["fetch"]["seconds"]
-    steps["validate"] = pipeline.validate()
+    steps["validate"] = pipeline.validate(as_of=as_of)
     steps["load"] = pipeline.load(db_path)
     steps["compute"] = pipeline.compute(db_path, as_of)
     timings["build_s"] = round(steps["load"]["seconds"] + steps["compute"]["seconds"], 2)
@@ -44,12 +44,11 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--force", action="store_true", help="ignore the raw download cache")
     ap.add_argument("--scope", choices=pipeline.SCOPES, default="all",
                     help="what to download: fundamentals (weekly), market (daily) or all")
-    ap.add_argument("--as-of", help="date to measure data age against (YYYY-MM-DD, default today)")
+    ap.add_argument("--as-of", help="run date (YYYY-MM-DD, default today): data age is measured "
+                         "against it and the Treasury curves run to its year")
     args = ap.parse_args(argv)
     out = refresh(offline=args.offline, force=args.force, scope=args.scope, as_of=args.as_of)
-    v = out["steps"]["validate"]
-    print(f"validate: {v['manifest_files']} files, {v['companies']} companies, "
-          f"{v['price_rows']:,} price rows; price warnings {v['price_warnings'] or 'none'}")
+    print(pipeline.format_validation(out["steps"]["validate"]))
     print(pipeline.format_schema_tests(out["steps"]["schema_tests"]))
     ix = out["steps"]["index"]
     print(f"index: {ix['passages']:,} passages, {ix['vocabulary']:,} terms"

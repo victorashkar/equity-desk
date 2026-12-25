@@ -25,6 +25,9 @@ Each run can be given two parameters (Trigger DAG w/ config, or
 Data age is measured against today (UTC) after a download, and against the
 run's logical date in an offline run, so a dry run for 2026-12-22 on the
 extract retrieved that day reports every table 0 days old, whenever it runs.
+The Treasury curves fetched run from 2017 to the year of the logical date;
+validate lists a year in that range with no curve file (an offline run for
+2027-01-04 on this extract lists 2027) without failing the run.
 
 Setup and a local standalone run are explained in docs/AIRFLOW.md.
 """
@@ -52,6 +55,13 @@ def _as_of(offline: bool) -> str:
     time it was triggered, when it has none), so a dry run is repeatable."""
     if not offline:
         return datetime.now(timezone.utc).date().isoformat()
+    return _run_date()
+
+
+def _run_date() -> str:
+    """The run's logical date (or the time it was triggered, when it has
+    none): the Treasury curves fetched and expected run from 2017 to its
+    year, so the first run of January fetches the new year's curve."""
     ctx = get_current_context()
     when = ctx.get("logical_date") or ctx["dag_run"].run_after
     return when.astimezone(timezone.utc).date().isoformat()
@@ -84,12 +94,15 @@ def make_dag(dag_id: str, scope: str, schedule: str, with_index: bool, descripti
         @task(retries=2, retry_delay=timedelta(minutes=15))
         def fetch(params=None) -> dict:
             from equity_desk import pipeline
-            return pipeline.fetch(scope, refresh=True, offline=bool(params["offline"]))
+            return pipeline.fetch(scope, refresh=True, offline=bool(params["offline"]),
+                                  as_of=_run_date())
 
         @task
         def validate() -> dict:
             from equity_desk import pipeline
-            return pipeline.validate()
+            out = pipeline.validate(as_of=_run_date())
+            print(pipeline.format_validation(out))
+            return out
 
         @task
         def load(params=None) -> dict:

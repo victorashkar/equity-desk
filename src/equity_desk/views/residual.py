@@ -12,7 +12,8 @@ from dash import dcc, html
 from .. import queries
 from .. import valuation as val
 from ..queries import fmt
-from .common import FIN_TABLE, definition_list, live_region, pct, per_share, slider_label
+from .common import (FIN_TABLE, definition_list, live_region, pct, per_share, risk_free_line,
+                     slider_label)
 
 
 def ri_sliders() -> html.Div:
@@ -84,6 +85,7 @@ def ri_panel(inputs: val.Inputs, overrides: dict[str, float | None]) -> html.Div
                             + "; ".join(missing) + ". Nothing is filled in.",
                             className="small", id="ri-missing"))
         return html.Div(parts)
+    parts.append(risk_free_line(inputs, "ri-risk-free"))
     a = inputs.ri_assumptions(overrides)
     if a is None:
         need = [(s.label, inputs.ri_defaults[s.key].how) for s in val.RI_SPECS

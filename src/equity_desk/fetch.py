@@ -40,7 +40,7 @@ import csv
 import io
 import json
 import time
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from pathlib import Path
 
 from . import config
@@ -225,8 +225,24 @@ def _write_json(path: Path, obj) -> None:
 # 2017 onwards: the valuation backtest needs the 10-year yield on the filing
 # date of every 10-K whose price two years later is stored. Prices start in
 # December 2016 and the facts kept start with fiscal 2016, whose 10-Ks were
-# filed in 2017.
-TREASURY_YEARS = tuple(range(2017, 2027))
+# filed in 2017. The last year is the year of the run date, so the first
+# refresh of a new year fetches that year's curve.
+TREASURY_FIRST_YEAR = 2017
+
+
+def _today() -> date:
+    """Today in UTC; a test freezes the clock by replacing this function."""
+    return datetime.now(timezone.utc).date()
+
+
+def treasury_years(as_of: date | str | None = None) -> tuple[int, ...]:
+    """The Treasury curve years to fetch: 2017 to the year of `as_of` (the
+    DAG's logical date, or today in a plain refresh when not given)."""
+    if as_of is None:
+        as_of = _today()
+    elif isinstance(as_of, str):
+        as_of = date.fromisoformat(as_of[:10])
+    return tuple(range(TREASURY_FIRST_YEAR, as_of.year + 1))
 
 
 def _other_client(raw_dir: Path) -> PoliteClient:
@@ -235,34 +251,53 @@ def _other_client(raw_dir: Path) -> PoliteClient:
 
 
 def _fetch_treasury_year(client: PoliteClient, year: int, extract_dir: Path,
-                         use_cache: bool) -> tuple[Path, str, str]:
+                         use_cache: bool) -> tuple[Path, str, str] | None:
+    """Write one year's curve; None, and no file, when the year has no rows
+    yet (on the first days of January the new year's file can be empty)."""
     url = TREASURY.format(year=year)
     got = client.get(url, use_cache)
+    # Normalise line endings; keep every column as published.
+    rows = [r for r in csv.reader(io.StringIO(got.text())) if r]
+    if len(rows) < 2:
+        return None
     p = extract_dir / "treasury" / f"yield_curve_{year}.csv"
     p.parent.mkdir(parents=True, exist_ok=True)
-    # Normalise line endings; keep every column as published.
-    rows = list(csv.reader(io.StringIO(got.text())))
     with p.open("w", newline="") as fh:
         csv.writer(fh).writerows(rows)
     return p, url, got.retrieved_at
 
 
-def fetch_treasury(years: tuple[int, ...] = TREASURY_YEARS, extract_dir: Path = config.EXTRACT_DIR,
+def _fetch_treasury_years(client: PoliteClient, years: tuple[int, ...], extract_dir: Path,
+                          use_cache: bool) -> tuple[list[dict], dict]:
+    """Each year's manifest entry, and which years were asked for and which
+    came back without a row."""
+    entries, empty = [], []
+    for year in years:
+        got = _fetch_treasury_year(client, year, extract_dir, use_cache)
+        if got is None:
+            empty.append(year)
+            continue
+        entries.append(_entry(extract_dir, *got, "treasury"))
+    return entries, {"years": list(years), "empty": empty}
+
+
+def fetch_treasury(years: tuple[int, ...] | None = None, extract_dir: Path = config.EXTRACT_DIR,
                    raw_dir: Path = config.RAW_DIR, refresh: bool = False,
                    client: PoliteClient | None = None) -> dict:
-    """Fetch only the Treasury yield curve CSVs for `years` and update their
-    entries in the existing manifest; the SEC and price files are not touched."""
+    """Fetch only the Treasury yield curve CSVs for `years` (default: 2017 to
+    this year) and update their entries in the existing manifest and the
+    "treasury" part of fetch_stats.json; the SEC and price files are not touched."""
     client = client or _other_client(raw_dir)
+    years = treasury_years() if years is None else years
     path = extract_dir / "manifest.json"
     m = json.loads(path.read_text()) if path.exists() else {"files": []}
     files = {f["file"]: f for f in m["files"]}
-    for year in years:
-        p, url, retrieved_at = _fetch_treasury_year(client, year, extract_dir, not refresh)
-        name = str(p.relative_to(extract_dir))
-        files[name] = {"file": name, "url": url, "retrieved_at": retrieved_at,
-                       "licence": LICENCES["treasury"]}
+    entries, stats = _fetch_treasury_years(client, years, extract_dir, not refresh)
+    for e in entries:
+        files[e["file"]] = e
     m["files"] = sorted(files.values(), key=lambda f: f["file"])
     _write_json(path, m)
+    _update_stats(extract_dir, "treasury", stats)
     return m
 
 
@@ -577,12 +612,9 @@ def _fetch_yahoo(client: PoliteClient, extract_dir: Path, symbols: list[str],
     return entries, stats
 
 
-def _fetch_market(other: PoliteClient, extract_dir: Path, treasury_years: tuple[int, ...],
-                  use_cache: bool, yahoo: PoliteClient) -> tuple[list[dict], dict]:
-    entries: list[dict] = []
-    for year in treasury_years:
-        p, url, retrieved_at = _fetch_treasury_year(other, year, extract_dir, use_cache)
-        entries.append(_entry(extract_dir, p, url, retrieved_at, "treasury"))
+def _fetch_market(other: PoliteClient, extract_dir: Path, years: tuple[int, ...],
+                  use_cache: bool, yahoo: PoliteClient) -> tuple[list[dict], dict, dict]:
+    entries, treasury = _fetch_treasury_years(other, years, extract_dir, use_cache)
 
     yahoo_entries, stats = _fetch_yahoo(yahoo, extract_dir, yahoo_symbols(), use_cache)
     entries += yahoo_entries
@@ -593,7 +625,7 @@ def _fetch_market(other: PoliteClient, extract_dir: Path, treasury_years: tuple[
         p = extract_dir / "prices" / f"{symbol}.csv"
         _write_csv(p, binance_rows(got.json()))
         entries.append(_entry(extract_dir, p, url, got.retrieved_at, "binance"))
-    return entries, stats
+    return entries, stats, treasury
 
 
 def _update_stats(extract_dir: Path, key: str, stats: dict) -> None:
@@ -680,27 +712,33 @@ def retrim_company_facts(extract_dir: Path = config.EXTRACT_DIR,
 
 
 def fetch_market(extract_dir: Path = config.EXTRACT_DIR, raw_dir: Path = config.RAW_DIR,
-                 treasury_years: tuple[int, ...] = TREASURY_YEARS, refresh: bool = False) -> dict:
-    """The daily part: Treasury yield curves, stock, ETF and crypto prices."""
-    entries, stats = _fetch_market(_other_client(raw_dir), extract_dir, treasury_years, not refresh,
-                                   _yahoo_client(raw_dir))
+                 years: tuple[int, ...] | None = None, refresh: bool = False) -> dict:
+    """The daily part: Treasury yield curves (`years`, default 2017 to this
+    year), stock, ETF and crypto prices."""
+    years = treasury_years() if years is None else years
+    entries, stats, treasury = _fetch_market(_other_client(raw_dir), extract_dir, years,
+                                             not refresh, _yahoo_client(raw_dir))
     _update_stats(extract_dir, "yahoo", stats)
+    _update_stats(extract_dir, "treasury", treasury)
     return merge_manifest(extract_dir, MARKET_PREFIXES, entries)
 
 
 def fetch_all(extract_dir: Path = config.EXTRACT_DIR, raw_dir: Path = config.RAW_DIR,
-              treasury_years: tuple[int, ...] = TREASURY_YEARS, refresh: bool = False) -> dict:
-    """Both parts; writes a new manifest with exactly the files fetched."""
+              years: tuple[int, ...] | None = None, refresh: bool = False) -> dict:
+    """Both parts; writes a new manifest with exactly the files fetched.
+    `years` are the Treasury curve years, by default 2017 to this year."""
+    years = treasury_years() if years is None else years
     sec = PoliteClient(raw_dir / "sec", config.SEC_USER_AGENT, max_per_second=8)
     use_cache = not refresh
     entries, stats = _fetch_fundamentals(sec, extract_dir, use_cache)
     more, inst = _fetch_instances(sec, extract_dir, use_cache)
     ext, ext_stats = _fetch_extensions(sec, extract_dir, use_cache)
     entries += more + ext
-    market, yahoo = _fetch_market(_other_client(raw_dir), extract_dir, treasury_years, use_cache,
-                                  _yahoo_client(raw_dir))
+    market, yahoo, treasury = _fetch_market(_other_client(raw_dir), extract_dir, years, use_cache,
+                                            _yahoo_client(raw_dir))
     _write_json(extract_dir / "fetch_stats.json", {"sec": stats, "sec_instances": inst,
-                                                   "sec_extensions": ext_stats, "yahoo": yahoo})
+                                                   "sec_extensions": ext_stats, "yahoo": yahoo,
+                                                   "treasury": treasury})
     return _write_manifest(extract_dir, entries + market)
 
 
@@ -751,8 +789,11 @@ def main(argv: list[str] | None = None) -> None:
         print(f"re-trimmed {len(done)} company facts files from {config.RAW_DIR / 'sec'}, no network")
         return
     if args.treasury_only:
-        m = fetch_treasury(refresh=args.refresh)
-        print(f"wrote {len(TREASURY_YEARS)} Treasury yield curve files to {config.EXTRACT_DIR / 'treasury'}")
+        fetch_treasury(refresh=args.refresh)
+        t = json.loads((config.EXTRACT_DIR / "fetch_stats.json").read_text())["treasury"]
+        print(f"Treasury yield curves {t['years'][0]} to {t['years'][-1]} written to "
+              f"{config.EXTRACT_DIR / 'treasury'}"
+              + (f"; no rows yet for {', '.join(map(str, t['empty']))}" if t["empty"] else ""))
         return
     m = fetch_all(refresh=args.refresh)
     print(f"wrote {len(m['files'])} extract files to {config.EXTRACT_DIR}")

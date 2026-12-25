@@ -1003,6 +1003,29 @@ be worth it. A company is the same, with three twists:
   can be far below market value (buybacks reduce it), and when it is
   negative there is no default debt weight at all: the slider starts empty.
 
+**Which day's yield.** The Treasury publishes one yield curve per business
+day, and the app uses the latest 10-year yield it has stored. The DCF card,
+and the residual income card for banks and insurers, say which day that is:
+"10-year Treasury par yield 5.02% of 2026-12-21, 2 business days before the
+latest stored close of 2026-12-23". A discount rate whose date is hidden is a
+number without a source. If the yield is more than 10 business days (Monday
+to Friday, two trading weeks) older than the latest stored stock or ETF
+close, the card turns the line into a warning that says the rate is stale
+and how many days behind it is. That happens when a year's Treasury file is
+missing: the closes keep moving and the yield does not. Counted by hand on
+the December 2026 calendar, a yield of Tuesday 1 December against a close
+of Tuesday 15 December is 10 business days old (2, 3, 4, then 7 to 11, then
+14 and 15) and still fine; against Wednesday 16 December it is 11 and
+stale. Weekends are skipped, public holidays are not, so a holiday week
+counts one day more than the trading days it had.
+
+The Treasury files run from 2017 (the backtest in section 9 needs the yield
+on every filing date since then) to the year of the run date, so the first
+run of January 2027 fetches the 2027 curve. If that file is not there yet
+(it has no rows on the first days of a year, or the run was offline), the
+run does not stop: it lists the missing year, and the cards fall back to the
+last 2026 yield with its date, turning stale after two weeks.
+
 For Apple: cost of equity 5.02% + 1.06 x 5% = 10.32%; cost of debt 6.52% x
 (1 - 16.99%) = 5.41%; debt weight $80,111m / ($80,111m + $4,970,152m) =
 1.59%; WACC = 98.41% x 10.32% + 1.59% x 5.41% = 10.24%. Apple has so little
@@ -2119,7 +2142,7 @@ segment's sales, goes to the passage search.
   2025, while its revenue was read from a tag that covers commissions and
   fees only; reading its net revenue instead (section 2) cleared them.
 
-## 14. The evaluation suite: 409,420 checks and 540 questions
+## 14. The evaluation suite: 409,620 checks and 540 questions
 
 Section 13 lists tests written for one case at a time. The evaluation suite
 (`python -m equity_desk.evaluation`) checks everything at once, and its
@@ -2131,7 +2154,7 @@ with `--freeze`.
 
 To see this for yourself, run `python -m equity_desk.evaluation --check`. It
 takes about 5 seconds and prints, among other lines, "Financial checks:
-409,376 of 409,420 pass" and "Questions: 540", then "No score below
+409,576 of 409,620 pass" and "Questions: 540", then "No score below
 results/eval_scores.json." Those totals are the `counts` at the top of that
 file. The automatic build runs the same command in the step called
 "Evaluation suite" in `.github/workflows/ci.yml`. If any score, or the number
@@ -2207,7 +2230,7 @@ database, and compare.
   These are why total liabilities is derived only when the company does not
   tag it (section 2), and why that derivation is checked against the
   reported figure.
-- **Valuation inputs (4,453 checks, all pass).** For each company the DCF's
+- **Valuation inputs (4,653 checks, all pass).** For each company the DCF's
   starting figures (revenue, debt, cash, cover-page shares), every line of
   the bridge (short-term investments, operating lease liability, preferred
   stock, minority interests) with the tag and accession the DCF card shows,
@@ -2218,7 +2241,12 @@ database, and compare.
   the raw price files (60 monthly returns on SPY, 1 with fewer, kept within
   the slider's range); where a figure is missing, the DCF must name exactly
   the missing ones and the default must be missing too. The 10-year
-  Treasury yield is read again from the Treasury file, and for all 100
+  Treasury yield is read again from the Treasury file; for each of the 100
+  companies the rate its DCF discounts with is traced to its row in that
+  file (treasury/yield_curve_2026.csv, line 2: 12/21/2026, 10 Yr 5.02) with
+  the date the card shows, and the stale flag is worked out again from that
+  date and the latest close in the price files, counting weekdays one by
+  one. For all 100
   companies the close and its date, the split factors (section 7), market
   value, enterprise value (through the same bridge), EBITDA, whether
   EV/EBITDA counts the leases, EV/EBITDA, P/E, EV/EBIT and free cash flow yield are
@@ -2618,7 +2646,9 @@ Each chain runs the same steps:
    a date listed twice, a closing price of zero or below, or a day whose high
    is below its low stops the run here, and the app keeps showing the last
    good data. A big one-day move or a gap of a few days is only noted,
-   because it can be real (a crash, a holiday).
+   because it can be real (a crash, a holiday), and so is a year from 2017
+   to the run's year with no Treasury file (section 8: the cards then say
+   how old the yield is).
 3. **Load**: put the files into the database's raw tables.
 4. **Compute**: work out the ratios and multiples (sections 3 and 4) and
    how old each kind of data is. These formulas are the dbt files described
@@ -2677,8 +2707,8 @@ be checked.
 
 Each file starts with a `run` block. For the run behind the current README
 it says: command `python -m equity_desk.bench`, started 24 December 2026 at
-02:36, an Apple M3 Ultra with 28 cores and 96 GB of memory, macOS 26.5.1,
-Python 3.11.16, and commit `3b8e035` with no uncommitted changes. That last
+21:11, an Apple M3 Ultra with 28 cores and 96 GB of memory, macOS 26.5.1,
+Python 3.11.16, and commit `9d48bec` with no uncommitted changes. That last
 part matters: if someone edits the code and measures before saving the edit
 in git, the record says so and a test fails.
 
