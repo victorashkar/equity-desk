@@ -92,6 +92,11 @@ def test_slider_labels_point_at_the_slider_and_say_the_unit(app):
     assert growth.children[1].className == "visually-hidden"
     beta = labels['{"key":"beta","type":"dcf"}']
     assert beta.children[0] == "Beta" and beta.children[1].children == ""
+    # No number box beside a valuation slider: Dash committed it rounded to
+    # the step when focus left it, so a keyboard user tabbing past changed
+    # the value (found by the keyboard walk of scripts/a11y_check.py).
+    sliders = [c for c in nodes if isinstance(c, dcc.Slider)]
+    assert len(sliders) == 14 and all(c.allow_direct_input is False for c in sliders)
     # The id Dash writes into the page for a dict id: keys sorted, compact JSON.
     assert dom_id({"type": "dcf", "key": "beta"}) == '{"key":"beta","type":"dcf"}'
 

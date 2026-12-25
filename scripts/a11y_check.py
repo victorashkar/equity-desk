@@ -12,8 +12,9 @@ Three parts, each of which fails the run (exit code 1) when it finds a fault:
    only into a column to the right (the next column of a two-column row).
 3. A keyboard-only walk through the DCF card: from the skip link, Tab is
    pressed until focus reaches the first assumption slider; then each of the
-   ten sliders in turn must take focus by Tab, carry a label, move by one
-   step on the right arrow key (and back on the left), and the DCF value in
+   ten sliders in turn must take focus by Tab with its value as loaded
+   (Tab alone must change nothing), carry a label, move by one
+   step on the right arrow key (and down again on the left), and the DCF value in
    the live region must change after the move. Before that, Enter on the
    skip link must move focus so that the next Tab lands on the active tab.
 
@@ -183,6 +184,9 @@ def keyboard_walk(page: Page) -> dict:
     if after_skip.get("role") != "tab" or after_skip.get("text") != "Company":
         faults.append(f"after the skip link, Tab reached {after_skip}, not the Company tab")
     n_sliders = page.js("document.querySelectorAll('#dcf-card-box [role=slider]').length")
+    # Each slider's value on load: Tab alone must never change one.
+    loaded = page.js("[...document.querySelectorAll('#dcf-card-box [role=slider]')]"
+                     ".map(e => e.getAttribute('aria-valuenow'))")
     while len(sliders) < n_sliders and presses < 600:
         tab_key(page)
         presses += 1
@@ -191,6 +195,9 @@ def keyboard_walk(page: Page) -> dict:
                 "document.getElementById('dcf-card-box').contains(document.activeElement)"):
             continue
         before_value, before_result = a["now"], page.js(RESULT_JS)
+        if before_value != loaded[len(sliders)]:
+            faults.append(f"slider '{a['name']}' was {loaded[len(sliders)]} on load and "
+                          f"{before_value} after Tab reached it")
         arrow(page, "ArrowRight")
         try:
             page.wait(f"document.activeElement.getAttribute('aria-valuenow') !== "
@@ -206,10 +213,12 @@ def keyboard_walk(page: Page) -> dict:
         back = page.js(ACTIVE_JS) or {}
         if not a["name"]:
             faults.append(f"slider {len(sliders) + 1} has no label")
-        if back.get("now") != before_value:
-            faults.append(f"slider '{a['name']}' did not return to {before_value}")
+        # Left moves it back down (onto the step grid, so not always to the
+        # loaded value when that is off the grid, as most defaults are).
+        if moved and not float(back.get("now")) < float(after.get("now")):
+            faults.append(f"slider '{a['name']}' did not move down on the left arrow")
         sliders.append({"label": a["name"], "value": before_value, "after_right": after.get("now"),
-                        "recomputed": moved, "presses": presses})
+                        "after_left": back.get("now"), "recomputed": moved, "presses": presses})
     if len(sliders) < n_sliders:
         faults.append(f"Tab reached {len(sliders)} of {n_sliders} DCF sliders")
     live = page.js("(document.getElementById('dcf-live') || {getAttribute: () => null})"
@@ -294,7 +303,7 @@ def main() -> int:
         print(f"keyboard walk: {len(walk['sliders'])} DCF sliders in {walk['tab_presses']} "
               f"Tab presses")
         for s in walk["sliders"]:
-            print(f"  {s['label']}: {s['value']} -> {s['after_right']} (DCF recomputed: "
+            print(f"  {s['label']}: {s['value']} -> {s['after_right']} -> {s['after_left']} (DCF recomputed: "
                   f"{s['recomputed']})")
         for f in walk["faults"]:
             failed = True

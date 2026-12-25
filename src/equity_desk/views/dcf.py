@@ -34,7 +34,11 @@ def dcf_sliders() -> html.Div:
             slider_label(s.label, s.explain, {"type": "dcf", "key": s.key}, unit),
             dcc.Slider(id={"type": "dcf", "key": s.key}, min=lo, max=hi, step=round(s.step * s.scale, 3),
                        value=None, updatemode="drag", marks={lo: f"{lo:g}{unit}", hi: f"{hi:g}{unit}"},
-                       tooltip={"placement": "bottom", "always_visible": True}),
+                       tooltip={"placement": "bottom", "always_visible": True},
+                       # No number box: Dash commits it, rounded to the step, when
+                       # focus leaves it, so tabbing past changed the value. The
+                       # value shows in the tooltip; arrows, Home and End move it.
+                       allow_direct_input=False),
             html.Div(id={"type": "dcf-how", "key": s.key}, className="small text-muted mb-2"),
         ]))
     return html.Div(rows, className="dcf-sliders")
