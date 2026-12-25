@@ -65,7 +65,7 @@ models:
                 values: [gross_margin, operating_margin, net_margin, roe, roic, revenue_growth,
                          revenue_cagr_3y, eps_growth, free_cash_flow, fcf_margin, debt_to_equity,
                          current_ratio, interest_cover, provision_to_average_loans,
-                         nii_to_average_assets]
+                         nii_to_average_assets, net_interest_margin]
       - name: formula
         data_tests: [not_null]
       - name: value
@@ -100,6 +100,14 @@ models:
               name: nii_to_average_assets_between_minus_5pct_and_15pct
               arguments: {min_value: -0.05, max_value: 0.15}
               config: {where: "ratio = 'nii_to_average_assets'"}
+          # A net interest margin runs from about 1% (a universal bank with
+          # large trading books) to about 8% (a card lender: American Express
+          # 8.4%, Capital One 7.8% in 2025); outside 0% to 15% the table row
+          # read was not the average interest-earning assets.
+          - accepted_range:
+              name: net_interest_margin_between_0_and_15pct
+              arguments: {min_value: 0, max_value: 0.15}
+              config: {where: "ratio = 'net_interest_margin'"}
           - accepted_range:
               name: net_margin_above_1_for_review
               arguments: {max_value: 1}
@@ -526,7 +534,7 @@ models:
                 values: [gross_margin, operating_margin, net_margin, roe, roic, revenue_growth,
                          revenue_cagr_3y, eps_growth, fcf_margin, debt_to_equity, current_ratio,
                          interest_cover, provision_to_average_loans, nii_to_average_assets,
-                         operating_income_growth, net_income_growth]
+                         net_interest_margin, operating_income_growth, net_income_growth]
       - name: division
         data_tests:
           - not_null

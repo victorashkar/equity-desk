@@ -259,15 +259,19 @@ def test_schema_tests_pass_on_the_extract(tmp_path):
     138: the enterprise value and EV/EBITDA formulas, the lease rule, and the
     ranges of the new lines. Twenty-one on mart.ratio_percentiles (issue #92)
     make 159: keys, the 0 to 1 range, percentile = (rank - 1) / (ranked - 1),
-    and each ranked count against the rows it counts."""
+    and each ranked count against the rows it counts. Eight for the average
+    interest-earning assets read from the banks' tables (issue #93) make 167:
+    seven on stg_average_balances (one row per company and year, the ticker
+    known, the figure present and positive, the passage and line kept) and
+    the 0% to 15% range of net interest margin."""
     db = _computed_warehouse(tmp_path)
     out = pipeline.schema_tests(db, "2026-12-22", tmp_path / "dbt")
     assert out["ran"] is True
-    assert (out["tests"], out["pass"], out["warn"], out["fail"], out["error"]) == (159, 158, 1, 0, 0)
+    assert (out["tests"], out["pass"], out["warn"], out["fail"], out["error"]) == (167, 166, 1, 0, 0)
     assert out["failed"] == []
     assert out["warned"] == ["net_margin_above_1_for_review (1 rows)"]
     assert pipeline.format_schema_tests(out).startswith(
-        "dbt schema tests: 159 run, 158 pass, 1 warn, 0 fail, 0 error")
+        "dbt schema tests: 167 run, 166 pass, 1 warn, 0 fail, 0 error")
 
 
 @needs_dbt

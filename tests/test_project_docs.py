@@ -106,7 +106,7 @@ def test_readme_summary_names_the_dbt_marts_and_their_tests():
             tests += count(model)
         for source in doc.get("sources", []):
             tests += sum(count(t) for t in source.get("tables", []))
-    assert tests == 159
+    assert tests == 167
     assert f"checked by {tests} dbt schema tests" in summary.replace("\n", " ")
     assert "`schema_tests` step" in summary
     assert "dbt build --project-dir src/equity_desk/dbt" in CI

@@ -46,7 +46,8 @@ def test_build_order_puts_dependencies_first_and_finds_cycles():
     models = load_models()
     order = build_order(models)
     assert set(order) == {"stg_companies", "stg_fundamentals", "stg_prices",
-                          "stg_shares_outstanding", "stg_quarterly_fundamentals", *MARTS}
+                          "stg_shares_outstanding", "stg_quarterly_fundamentals",
+                          "stg_average_balances", *MARTS}
     for name in order:
         for dep in models[name].refs:
             assert order.index(dep) < order.index(name), (dep, name)
@@ -85,8 +86,8 @@ def test_dbt_build_passes_and_matches_the_python_build(tmp_path):
     con = duckdb.connect(str(db), read_only=True)
     rec = reconcile(con, config.EXTRACT_DIR)
     con.close()
-    # 15 ratios for each of 999 company-years
-    assert rec["match_rate"] == 1.0 and rec["checked"] == 14_985
+    # 16 ratios for each of 999 company-years
+    assert rec["match_rate"] == 1.0 and rec["checked"] == 15_984
 
 
 @needs_dbt

@@ -297,10 +297,10 @@ def test_model_explanation_is_used_only_when_it_passes_the_check(wh):
 
 def test_explain_all_counts_every_line_and_ratio(wh, bot):
     r = learn.explain_all(wh, bot, tickers=["AAPL", "JNJ"])
-    # 25 core lines, 3 bank lines, 6 bridge lines and 15 ratios for each of the
+    # 25 core lines, 3 bank lines, 6 bridge lines and 16 ratios for each of the
     # two companies.
-    assert (r["lines_and_ratios"], r["explanations"]) == (49, 98)
-    assert r["passing_source_check"] == 98 and r["failures"] == []
+    assert (r["lines_and_ratios"], r["explanations"]) == (50, 100)
+    assert r["passing_source_check"] == 100 and r["failures"] == []
     # Apple does not tag interest expense and J&J has no operating income line
     # (results/coverage.md), so each has 24 of 25 lines with a stored figure; every
     # ratio but one cites at least one stored input, even when the ratio itself

@@ -127,6 +127,8 @@ RATIO_WORDS = {
                                    "credit cost ratio", "credit costs to loans"],
     "nii_to_average_assets": ["net interest income to average assets",
                               "net interest income to assets", "nii to assets"],
+    "net_interest_margin": ["net interest margin", "nim", "net yield on interest-earning assets",
+                            "net interest income to average interest-earning assets"],
 }
 CONCEPT_WORDS = {
     "revenue": ["revenue", "revenues", "net revenue", "net revenues", "net sales", "sales",
@@ -186,6 +188,7 @@ RATIO_INPUTS = {
     "interest_cover": ["operating_income", "interest_expense"],
     "provision_to_average_loans": ["provision_for_credit_losses", "loans"],
     "nii_to_average_assets": ["net_interest_income", "total_assets"],
+    "net_interest_margin": ["net_interest_income"],
 }
 # "why" and "how" ask for an explanation, which lives in the filing text;
 # "how much" and "how many" ask for a figure.
@@ -400,6 +403,12 @@ def _ratio_source(con, ticker: str, company: str, key: str, year: int) -> Source
         "WHERE f.ticker=? AND f.fiscal_year IN (SELECT unnest(?)) AND f.concept IN (SELECT unnest(?)) "
         "GROUP BY f.accession ORDER BY f.accession DESC",
         [ticker, years, RATIO_INPUTS[key]]).fetchall()
+    if key == "net_interest_margin":
+        # the denominator was read from the 10-K's average balance table
+        accs += [r for r in con.execute(
+            "SELECT accession, 'MD&A table of 10-K', url FROM raw.average_balances "
+            "WHERE ticker=? AND fiscal_year=?", [ticker, year]).fetchall()
+            if r[0] not in {a for a, _, _ in accs}]
     label, kind = queries.RATIO_LABELS[key]
     shown = queries.fmt(value, kind)
     end = con.execute("SELECT max(period_end) FROM staging.fundamentals WHERE ticker=? "

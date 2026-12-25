@@ -30,6 +30,7 @@ import duckdb
 import pandas as pd
 
 from . import config
+from . import average_balances
 from .concepts import CONCEPTS
 from .fetch import SEC_SUBMISSIONS
 from .library import passage_files, read_passage_file
@@ -201,6 +202,28 @@ def _load_filing_text(con, dirs: list[Path]) -> None:
                 "CAST(report_date AS DATE) AS report_date) FROM passages_df")
 
 
+AVERAGE_BALANCE_COLUMNS = ["ticker", "fiscal_year", "value", "accession", "form", "filing_date",
+                           "report_date", "url", "section", "section_label", "passage_id", "line",
+                           "header", "layout", "column", "printed", "unit", "retrieved_at"]
+
+
+def _load_average_balances(con, extract_dir: Path) -> None:
+    """Average interest-earning assets read from the banks' average balance
+    tables (average_balances.py), one row per company and fiscal year, each
+    with the accession, passage and line it was read from. An empty table
+    when the file has not been written."""
+    data = average_balances.load(extract_dir)
+    retrieved = {d["accession"]: d["retrieved_at"] for d in data["documents"]}
+    rows = [{**f, "retrieved_at": retrieved.get(f["accession"])} for f in data["figures"]
+            if f["ticker"] in config.COMPANIES]
+    con.register("avg_balances_df", pd.DataFrame(rows, columns=AVERAGE_BALANCE_COLUMNS))
+    con.execute("CREATE OR REPLACE TABLE raw.average_balances AS SELECT * REPLACE ("
+                "CAST(fiscal_year AS INTEGER) AS fiscal_year, CAST(value AS DOUBLE) AS value, "
+                "CAST(filing_date AS DATE) AS filing_date, CAST(report_date AS DATE) AS report_date, "
+                "CAST(\"column\" AS INTEGER) AS \"column\", CAST(unit AS BIGINT) AS unit) "
+                "FROM avg_balances_df")
+
+
 def load(con: duckdb.DuckDBPyConnection, extract_dir: Path = config.EXTRACT_DIR,
          library_dir: Path | None = None) -> None:
     """Create the schemas and (re)load every raw and staging table from the extract.
@@ -212,6 +235,7 @@ def load(con: duckdb.DuckDBPyConnection, extract_dir: Path = config.EXTRACT_DIR,
     _load_fundamentals(con, extract_dir, manifest)
     _load_prices(con, extract_dir, manifest)
     _load_treasury(con, extract_dir, manifest)
+    _load_average_balances(con, extract_dir)
     _load_filing_text(con, [extract_dir / "filings"] + ([library_dir] if library_dir else []))
 
 

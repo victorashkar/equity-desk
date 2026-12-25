@@ -79,6 +79,9 @@ RATIO_MEANING = {
                                   "losses it expects, negative when it released reserves",
     "nii_to_average_assets": "interest earned minus interest paid, as a share of everything a "
                              "lender owns",
+    "net_interest_margin": "interest earned minus interest paid, as a share of the assets that "
+                           "earn interest (loans, securities, cash at other banks), the margin "
+                           "banks quote",
 }
 
 
@@ -239,6 +242,8 @@ RATIO_FORMULAS = {
                                   "year); finance filers only",
     "nii_to_average_assets": "InterestIncomeExpenseNet / average(Assets this year, last year); "
                              "finance filers only",
+    "net_interest_margin": "InterestIncomeExpenseNet / average interest-earning assets (read from "
+                           "the average balance table of the 10-K); finance filers only",
 }
 
 

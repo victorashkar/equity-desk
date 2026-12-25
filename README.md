@@ -217,6 +217,7 @@ flowchart LR
         NORM[xbrl_normalise<br/>one value per concept and year,<br/>latest filing wins]
         QTR[quarterly<br/>fiscal quarter calendar,<br/>Q4 = year - three 10-Qs]
         XI[xbrl_instance<br/>10-Q XBRL file where<br/>company facts stop early]
+        AB[average_balances<br/>banks' average balance tables:<br/>average interest-earning assets]
         PR[prices<br/>gap, jump, split checks]
         WH[warehouse<br/>build schemas, load, compute]
         TR[transform<br/>run dbt model files,<br/>or dbt build]
@@ -268,6 +269,7 @@ flowchart LR
     CON --> NORM & QTR
     EXT --> XI --> QTR
     NORM & QTR & PR & PAS --> WH
+    PAS --> AB --> WH
     WH --> TR --> DBT --> DB
     WH --> DB
     DB --> Q & VAL & MULT & PEER & LEARN & SRCH & ASK

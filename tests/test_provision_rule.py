@@ -343,9 +343,12 @@ def test_citigroup_bank_ratios_by_hand(wh):
     assert round(n * 100, 4) == 2.3868 and formula.startswith("InterestIncomeExpenseNet / average(Assets")
     # Citigroup's net interest margin is printed as 2.47% (taxable equivalent,
     # page 104 average balances: interest-earning assets 2,426,751). No filer
-    # tags average interest-earning assets, so the ratio divides by all
-    # assets and comes out lower: 59,792 / 2,426,751 = 2.464%, against 2.387%.
-    assert 59_792 / 2_426_751 > n
+    # tags average interest-earning assets, so this ratio divides by all
+    # assets and comes out lower, 2.387%; net interest margin, read from that
+    # table (tests/test_average_balances.py), is 59,792 / 2,426,751 = 2.464%.
+    m, formula = ratio(wh, "C", "net_interest_margin")
+    assert m == pytest.approx(59_792 / 2_426_751, abs=1e-12) and m > n
+    assert "average balance table" in formula
 
 
 def test_bank_ratios_stay_empty_outside_finance(wh):
@@ -353,9 +356,11 @@ def test_bank_ratios_stay_empty_outside_finance(wh):
     # Morris a net interest line, but neither is a lender.
     for ticker in ("CAT", "PM"):
         rows = wh.execute("SELECT count(value) FROM mart.ratios WHERE ticker=? AND ratio IN "
-                          "('provision_to_average_loans', 'nii_to_average_assets')", [ticker]).fetchone()
+                          "('provision_to_average_loans', 'nii_to_average_assets', "
+                          "'net_interest_margin')", [ticker]).fetchone()
         assert rows == (0,)
     names = [r["ratio"] for r in queries.ratios(wh, "AAPL", [2024, 2025, 2026])]
     assert "provision_to_average_loans" not in names
     names = [r["ratio"] for r in queries.ratios(wh, "C", [2023, 2024, 2025])]
-    assert names[-2:] == ["provision_to_average_loans", "nii_to_average_assets"]
+    assert names[-3:] == ["provision_to_average_loans", "nii_to_average_assets",
+                          "net_interest_margin"]

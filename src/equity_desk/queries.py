@@ -24,11 +24,12 @@ RATIO_LABELS = {
     "interest_cover": ("Interest cover", "x"),
     "provision_to_average_loans": ("Provision to average loans", "pct"),
     "nii_to_average_assets": ("Net interest income to average assets", "pct"),
+    "net_interest_margin": ("Net interest margin", "pct"),
 }
 # Ratios of bank lines, computed only for finance, insurance and real-estate
 # filers; like a bank line, they are left out of a Company view where none of
 # the years shown has a value.
-BANK_RATIOS = ("provision_to_average_loans", "nii_to_average_assets")
+BANK_RATIOS = ("provision_to_average_loans", "nii_to_average_assets", "net_interest_margin")
 
 
 def fmt(value: float | None, kind: str) -> str:
@@ -184,8 +185,17 @@ def ratios(con, ticker: str, years: list[int], ttm: Ttm | None = None) -> list[d
         if ttm is not None and name in ttm.formulas:
             entry["ttm"] = fmt(ttm.ratios[name], kind)
             entry["ttm_formula"] = ttm.formulas[name]
+    def empty(k: str) -> bool:
+        return all(v == NOT_AVAILABLE for v in by_ratio[k]["values"].values())
+
+    # Net interest margin is shown wherever net interest income to average
+    # assets is, so a bank whose 10-K table was not read (Wells Fargo prints
+    # its MD&A in an exhibit) reads "not available" next to the ratio on
+    # total assets rather than losing the row.
     return [by_ratio[k] for k in RATIO_LABELS if k in by_ratio
-            and not (k in BANK_RATIOS and all(v == NOT_AVAILABLE for v in by_ratio[k]["values"].values()))]
+            and not (k in BANK_RATIOS and empty(k)
+                     and not (k == "net_interest_margin" and "nii_to_average_assets" in by_ratio
+                              and not empty("nii_to_average_assets")))]
 
 
 def valuation_snapshot(con, ticker: str) -> dict | None:
