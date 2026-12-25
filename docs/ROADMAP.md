@@ -325,6 +325,23 @@ step adds trading, broker connections or investment advice.
   bridges against their FY2026 and FY2025 10-K balance sheets; the
   evaluation suite traces every bridge input to the raw SEC rows and the
   benchmark counts 8 of 50 default DCF values moving by more than 5%.
+- After 1.0.0 (issue #92): each ratio ranked within its industry. A dbt
+  mart, `ratio_percentiles`, ranks every company's latest fiscal-year and
+  TTM ratios within its SIC division and across all 100 with PERCENT_RANK,
+  with the rank, the count of companies ranked and the median; a missing
+  value, and ROE, debt to equity or ROIC on zero or negative equity or
+  invested capital, stay unranked with the reason, and dollar amounts are
+  not ranked. 21 schema tests (159 in all) check the keys, the 0 to 1
+  range, percentile = (rank - 1) / (ranked - 1) and each count. The Company
+  view's ratio table gains a strip chart per ratio (the division's
+  companies as dots, the median a tick, the company the larger accent dot,
+  values beyond Tukey's fences pinned at the ends), switchable between the
+  fiscal year and the TTM, and the screener a percentile filter.
+  tests/test_ratio_percentiles.py works three ranks by hand on a
+  five-company fixture with a tie and a missing value; the benchmark
+  recomputes every rank, count, percentile and median from its own Python
+  ratios (2,500 rows, 0 mismatches); screenshots at 1280 and 375 px in both
+  themes.
 
 ## Planned, in order
 

@@ -396,6 +396,158 @@ def reconcile(con, extract_dir: Path) -> dict:
             "match_rate": matched / checked if checked else None, "mismatches": mismatches[:20]}
 
 
+# ------------------------------------------------------------------ percentiles
+
+# The ratios mart.ratio_percentiles ranks: every ratio but the dollar amounts.
+PERCENTILE_SKIP = ("free_cash_flow", "revenue", "operating_income", "net_income")
+EQUITY_RANKED = ("roe", "debt_to_equity")
+
+
+def unranked_reason(ratio: str, value: float | None, equity: float | None,
+                    capital: float | None) -> str | None:
+    """Why a value is left out of the ranking, or None when it is ranked."""
+    if value is None:
+        return "not available"
+    if ratio in EQUITY_RANKED and equity is not None and equity <= 0:
+        return "equity zero or negative"
+    if ratio == "roic" and capital is not None and capital <= 0:
+        return "invested capital zero or negative"
+    return None
+
+
+def _median(xs: list[float]) -> float:
+    xs = sorted(xs)
+    n, h = len(xs), len(xs) // 2
+    return xs[h] if n % 2 else (xs[h - 1] + xs[h]) / 2
+
+
+def python_percentiles(records: list[dict]) -> dict[tuple[str, str, str], dict]:
+    """Rank each value within its division and across all records, written
+    from the definition rather than with a window function.
+
+    records: dicts with ticker, basis, ratio, value, equity, capital and
+    division. For a ranked value x among the n ranked values of its group:
+    rank = 1 + (values strictly below x), percentile = (rank - 1) / (n - 1)
+    when n >= 2, else None. Unranked values get no rank, count or percentile."""
+    groups: dict[tuple, list[float]] = {}
+    for r in records:
+        r = {**r, "reason": unranked_reason(r["ratio"], r["value"], r["equity"], r["capital"])}
+        if r["reason"] is None:
+            groups.setdefault((r["basis"], r["ratio"], r["division"]), []).append(r["value"])
+            groups.setdefault((r["basis"], r["ratio"], None), []).append(r["value"])
+    out = {}
+    for r in records:
+        reason = unranked_reason(r["ratio"], r["value"], r["equity"], r["capital"])
+        row = {"reason": reason}
+        for scope, key in (("division", r["division"]), ("all", None)):
+            if reason is not None:
+                row.update({f"{scope}_rank": None, f"{scope}_ranked": None,
+                            f"{scope}_percentile": None, f"{scope}_median": None})
+                continue
+            vals = groups[(r["basis"], r["ratio"], key)]
+            n = len(vals)
+            rank = 1 + sum(v < r["value"] for v in vals)
+            row.update({f"{scope}_rank": rank, f"{scope}_ranked": n,
+                        f"{scope}_percentile": (rank - 1) / (n - 1) if n >= 2 else None,
+                        f"{scope}_median": _median(vals)})
+        out[(r["ticker"], r["basis"], r["ratio"])] = row
+    return out
+
+
+def _percentile_inputs(con, extract_dir: Path) -> list[dict]:
+    """Each company's latest fiscal-year and latest TTM ratios, equity and
+    invested capital, recomputed from the raw facts, with its SIC division."""
+    from .universe import sic_division
+    sic = dict(con.execute("SELECT ticker, sic FROM raw.companies").fetchall())
+    finance = {t for t, s in sic.items() if s and 6000 <= int(s) <= 6799}
+    records = []
+
+    def capital(g) -> float | None:
+        parts = (g("equity"), g("long_term_debt"), g("short_term_debt"), g("cash"))
+        return None if None in parts else parts[0] + parts[1] + parts[2] - parts[3]
+
+    for ticker in config.COMPANIES:
+        division = sic_division(sic.get(ticker))
+        n = normalise(load_annual_facts(extract_dir, ticker), ticker)
+        values: dict[int, dict[str, float]] = {}
+        for f in n.chosen:
+            values.setdefault(f.fiscal_year, {})[f.concept] = f.value
+        if values:
+            fy = max(values)
+            ratios = python_ratios(values, ticker in finance)
+            g = values[fy].get
+            for (y, name), v in ratios.items():
+                if y == fy and name not in PERCENTILE_SKIP:
+                    records.append({"ticker": ticker, "basis": "fy", "ratio": name, "value": v,
+                                    "equity": g("equity"), "capital": capital(g),
+                                    "division": division})
+        q = normalise_quarters(load_company_facts(extract_dir, ticker), ticker)
+        qvalues: dict[tuple[int, int], dict[str, float]] = {}
+        for f in q.chosen:
+            qvalues.setdefault((f.fiscal_year, f.fiscal_quarter), {})[f.concept] = f.value
+        cal = [(c.fiscal_year, c.fiscal_quarter, c.period_start, c.period_end) for c in q.quarters]
+        if cal:
+            fy, fq = max(cal, key=lambda c: c[3])[:2]
+            ttm = python_ttm_ratios(cal, qvalues)
+            g = qvalues.get((fy, fq), {}).get
+            for (y, qq, name), v in ttm.items():
+                if (y, qq) == (fy, fq) and name not in PERCENTILE_SKIP:
+                    records.append({"ticker": ticker, "basis": "ttm", "ratio": name, "value": v,
+                                    "equity": g("equity"), "capital": capital(g),
+                                    "division": division})
+    return records
+
+
+PERCENTILE_COLUMNS = ("division_rank", "division_ranked", "division_percentile", "division_median",
+                      "all_rank", "all_ranked", "all_percentile", "all_median")
+
+
+def reconcile_percentiles(con, extract_dir: Path) -> dict:
+    """mart.ratio_percentiles against python_percentiles on ratios recomputed
+    from the raw facts: same rows, same reason, rank, count, percentile and
+    median (percentiles and medians within PCT_TOL relative to the value)."""
+    expected = python_percentiles(_percentile_inputs(con, extract_dir))
+    cur = con.execute("SELECT ticker, basis, ratio, division, unranked_reason, "
+                      + ", ".join(PERCENTILE_COLUMNS) + " FROM mart.ratio_percentiles")
+    rows = {(t, b, r): dict(zip(("division", "reason") + PERCENTILE_COLUMNS, rest))
+            for t, b, r, *rest in cur.fetchall()}
+    mismatches = []
+    for key in sorted(set(rows) | set(expected)):
+        sql, py = rows.get(key), expected.get(key)
+        if sql is None or py is None:
+            mismatches.append({"key": list(key), "problem": "only in " + ("Python" if sql is None
+                                                                          else "SQL")})
+            continue
+        for col in ("reason",) + PERCENTILE_COLUMNS:
+            a, b = sql[col], py[col]
+            same = (a is None and b is None) or (
+                a is not None and b is not None and
+                (a == b if col in ("reason",) or col.endswith("rank") or col.endswith("ranked")
+                 else abs(a - b) <= PCT_TOL * max(1.0, abs(b))))
+            if not same:
+                mismatches.append({"key": list(key), "column": col, "sql": a, "python": b})
+    ranked = [v for v in rows.values() if v["reason"] is None]
+    reasons: dict[str, int] = {}
+    for v in rows.values():
+        if v["reason"]:
+            reasons[v["reason"]] = reasons.get(v["reason"], 0) + 1
+    return {"rows": len(rows), "python_rows": len(expected),
+            "checked_values": len(rows) * (1 + len(PERCENTILE_COLUMNS)),
+            "ranked": len(ranked),
+            "with_division_percentile": sum(v["division_percentile"] is not None for v in ranked),
+            "unranked": dict(sorted(reasons.items())),
+            "mismatches": mismatches[:20], "mismatch_count": len(mismatches)}
+
+
+def percentile_report(p: dict) -> str:
+    return (f"Ratio percentiles: {p['rows']:,} rows (latest fiscal year and TTM), {p['ranked']:,} "
+            f"ranked ({p['with_division_percentile']:,} with a percentile in their SIC division); "
+            f"unranked: " + ", ".join(f"{k} {v}" for k, v in p["unranked"].items())
+            + f". Python recomputation from the raw facts: {p['mismatch_count']} mismatches in "
+            f"{p['checked_values']:,} values (rank, count, percentile and median, in the division "
+            "and across all companies, and the reason)")
+
+
 def coverage(con) -> dict:
     """Concept coverage for each company's latest fiscal year."""
     sic = dict(con.execute("SELECT ticker, sic FROM raw.companies").fetchall())
@@ -799,6 +951,7 @@ def run(extract_dir: Path = config.EXTRACT_DIR, as_of: date | None = None) -> di
         "rows": counts,
         "ratio_reconciliation": reconcile(con, extract_dir),
         "ttm_ratio_reconciliation": reconcile_ttm(con, extract_dir),
+        "percentile_reconciliation": reconcile_percentiles(con, extract_dir),
         "ttm": ttm_summary(con),
         "concept_coverage": coverage(con),
         "derivation_check": derivation_checks(extract_dir),
@@ -912,6 +1065,8 @@ def report(r: dict) -> str:
         f"({r['ttm_ratio_reconciliation']['match_rate']:.2%}); "
         f"{r['ttm_ratio_reconciliation']['both_missing']:,} are missing in both",
         ttm_report(r["ttm"]),
+        *([percentile_report(r["percentile_reconciliation"])]
+          if "percentile_reconciliation" in r else []),
         f"Concept coverage (latest fiscal year, {cov['companies']} companies): {cov['overall']:.1%} of "
         f"25 concepts ({cov['overall_reported_only']:.1%} without the {cov['derived_values']} derived "
         f"values); {cov['complete_companies']} companies have all 25",
@@ -1057,6 +1212,8 @@ def main(argv: list[str] | None = None) -> None:
     print(report(r))
     if r["ratio_reconciliation"]["mismatches"] or r["ttm_ratio_reconciliation"]["mismatches"]:
         raise SystemExit("ratio reconciliation found mismatches")
+    if r["percentile_reconciliation"]["mismatch_count"]:
+        raise SystemExit("percentile reconciliation found mismatches")
 
 
 if __name__ == "__main__":
