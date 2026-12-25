@@ -5,7 +5,7 @@ tab are built in views/ (one module per tab, see views/__init__.py):
 - Company: statements, ratios, snapshot, price chart, trends and a revenue to
   free cash flow bridge, peers with reasons, and a DCF with sliders, grid,
   football field, scenarios, tornado, 3D surface and the three statements
-  projected behind it; for finance filers residual income instead.
+  projected behind it (finance filers: residual income); print: /summary/<T>.
 - Compare: two to four companies side by side, the selection in the URL.
 - Revisions: the largest changes between a figure's first and latest 10-K,
   splits apart; each revised figure in the Company view opens its history.
@@ -32,7 +32,7 @@ from dash.exceptions import PreventUpdate
 
 from . import assistant as asst, compare as cmp, config, learn, queries
 from . import peers as pr, search as srch, valuation as val, watchlist as wl
-from .views import chart_data, download, projection as projection_view
+from .views import chart_data, download, projection as projection_view, summary as summary_view
 from .views.ask import ask_controls, ask_result
 from .views.common import controls_and_result, page, tab_bar
 from .views.compare import COMPARE_FIGURES, COMPARE_OUTPUTS, compare_panel, compare_view
@@ -135,6 +135,7 @@ def create_app(db: duckdb.DuckDBPyConnection, watchlists: wl.WatchlistStore | No
     chart_data.register(app)
     projection_view.register(app, db)
     download.register(app, db)
+    summary_view.register(app, db, lambda t: [p.ticker for p in peer_model.peers.get(t, [])])
     _navigation_callbacks(app, {c["ticker"] for c in companies})
     _compare_callbacks(app, db, {c["ticker"]: c["name"] for c in companies})
     _watchlist_callbacks(app, db, store, {c["ticker"]: c["name"] for c in companies})
@@ -280,9 +281,8 @@ def _company_callbacks(app: Dash, db, companies: list[dict], cov: queries.Covera
 
     @app.callback(Output("symbol", "value"), Input("ticker", "value"))
     def _follow_ticker(ticker):
-        # Prices are stored for a few companies only; for the others the
-        # dropdown is cleared and the chart says there is no stored price,
-        # rather than keep showing the previous symbol.
+        # A company without a stored price clears the dropdown and the chart
+        # says so, rather than keep showing the previous symbol.
         return ticker if ticker in priced else None
 
     @app.callback(Output("company-data", "children"), Input("ticker", "value"))

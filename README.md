@@ -28,12 +28,10 @@ What it does:
   its source, an answer whose numbers are not in the cited sources is rejected, and questions about
   guidance, forecasts or advice get a fixed refusal. It works without any AI model and can use a
   local Ollama model if one is installed.
-- **Watchlists, a Learn tab** with six short lessons worked on stored
-  figures, and a dark/light theme.
+- **Watchlists, a Learn tab** with six short lessons worked on stored figures, and a dark/light theme.
 - **Keyboard and screen reader**: a "Show data" toggle under every chart (price, indicators, trends, waterfall, football field, tornado, 3D surface, projection, Compare) opens the plotted numbers as a table with units and sources, checked by a test against the chart's traces value for value; a skip link, a focus ring in its own colour, a label on every slider, filter and dropdown, and a spoken line when a slider move changes the DCF. Vendored axe-core checks every tab in both themes in CI.
 
-The ratios, multiples, trailing twelve-month (TTM) figures, table ages
-revision history and each ratio's percentile within its industry are dbt-duckdb models in [src/equity_desk/dbt](src/equity_desk/dbt) (seven staging views and ten
+The ratios, multiples, trailing twelve-month (TTM) figures, table ages, revision history and each ratio's percentile within its industry are dbt-duckdb models in [src/equity_desk/dbt](src/equity_desk/dbt) (seven staging views and ten
 marts: `fundamentals_wide`, `ratios`, `valuation_snapshot`, `freshness`, `revisions`, `fundamentals_quarterly`, `ttm`, `ratios_ttm`, `ttm_growth`, `ratio_percentiles`), formulas stored as text, checked by 175 dbt schema tests (unique keys, not null, relationships, margin and bank ratio ranges, stock-based compensation never negative, one figure per bank and year read from the average balance tables or an Exhibit 13 balance sheet, change = latest - first on revisions, one row per fiscal quarter, TTM
 only over four contiguous quarters and TTM growth over eight, percentiles from 0 to 1 and the count of companies ranked). Each refresh and
 Airflow run runs them after building the marts (the `schema_tests` step) and stops on a failed test. Two Apache Airflow DAGs keep the data current: weekly for SEC
@@ -46,8 +44,7 @@ original SEC and Yahoo files (413,465 checks) and scores the assistant on 540 qu
 --check` exits 1 if any score or count is below that file, and the "Evaluation suite" step
 of [.github/workflows/ci.yml](.github/workflows/ci.yml) runs it on every push and pull request.
 
-Research and education only. Not investment advice. The app does not forecast prices,
-does not say what happened after "similar" past moments, and does not trade.
+Research and education only. Not investment advice. The app does not forecast prices, does not say what happened after "similar" past moments, and does not trade.
 
 How each number is built, without code, is in [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md).
 [docs/WORKED_EXAMPLE.md](docs/WORKED_EXAMPLE.md) works Coca-Cola's FY2025 10-K by hand, from the filed figures to the
@@ -176,7 +173,7 @@ The DCF, compare, football field and tornado captures were taken before stock-ba
    (sorted last, dropped only on request); the DCF discounts five years of
    free cash flow at a WACC (end- or mid-year), bridges enterprise value to equity value
    (`bridge.py`), with defaults from the filings and prices, a 3D view against the
-   close (`surface.py`), a football field beside peer multiples (`multiples.py`), scenarios and a tornado.
+   close (`surface.py`), a football field beside peer multiples (`multiples.py`), scenarios and a tornado; `summary.py` gathers the printable one-page summary.
 6. **Backtest** (`backtest.py`): the default DCF on each past 10-K, with
    only what was public on the filing date, against the close 2 years later.
 7. **Search and answer** (`search.py`, `assistant.py`): TF-IDF over the
@@ -252,6 +249,7 @@ flowchart LR
         TRD[trends<br/>fiscal-year and TTM series,<br/>revenue to FCF bridge]
         CMP[compare<br/>two to four companies: ratios,<br/>best and worst, indexed revenue]
         PCT[percentiles<br/>rank in SIC division,<br/>strips, screener filter]
+        SUMM[summary<br/>one-page company summary:<br/>stored figures only]
     end
 
     subgraph UI[Dash app]
@@ -282,7 +280,7 @@ flowchart LR
     PAS --> AB --> WH
     WH --> TR --> DBT --> DB
     WH --> DB
-    DB --> Q & VAL & MULT & PEER & LEARN & SRCH & ASK
+    DB --> Q & VAL & MULT & PEER & LEARN & SRCH & ASK & SUMM
     Q --> SCR & APP & TRD
     TRD --> APP
     DB & VAL --> CMP --> APP
@@ -292,7 +290,8 @@ flowchart LR
     DB & VAL --> PROJ --> APP
     VAL & PROJ --> XLS --> APP
     BRG --> VAL & MULT
-    VAL & SURF & MULT --> APP
+    VAL & SURF & MULT & SUMM --> APP
+    VAL & MULT & PCT --> SUMM
     SRCH --> ASK
     OLL -.-> ASK
     ASK --> LEARN & APP
