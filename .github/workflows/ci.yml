@@ -54,7 +54,9 @@ jobs:
     # The app in the headless Chrome the screenshot scripts use: vendored
     # axe-core over every tab in both themes (a serious or critical violation
     # fails the job), the Tab order at 375, 768 and 1280 px and a keyboard-only
-    # walk through the DCF sliders. Google Chrome comes with ubuntu-latest.
+    # walk through the DCF sliders; then every company's printable summary
+    # printed to PDF on A4 and Letter, failing if one runs to a second page.
+    # Google Chrome comes with ubuntu-latest.
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -70,11 +72,15 @@ jobs:
         run: python -m equity_desk.refresh --offline
       - name: axe-core, tab order and keyboard walk (fails on a fault)
         run: python scripts/a11y_check.py
+      - name: Print all 100 summaries to PDF, one page each on A4 and Letter (fails on a second page)
+        run: python scripts/print_summaries.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: accessibility
-          path: results/a11y.json
+          path: |
+            results/a11y.json
+            results/summary_print.json
 
   airflow:
     # Airflow pins many packages, so it gets its own job, installed with the

@@ -428,3 +428,27 @@ def test_company_view_links_to_the_summary_in_the_current_theme(wh):
     assert fn("KO", True) == "/summary/KO?theme=light"
     assert fn("JPM", False) == "/summary/JPM?theme=dark"
 
+
+def test_pdf_page_counter_on_hand_made_files():
+    # scripts/print_summaries.py counts the pages of each printed summary.
+    # A two-page file whose root page tree says /Count 2 (the kids are
+    # objects 3 and 4), and a nested tree whose inner node must not count.
+    import sys
+    from pathlib import Path
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+    from print_summaries import pdf_page_count
+
+    two = (b"%PDF-1.4\n1 0 obj\n<</Type /Catalog /Pages 2 0 R>>\nendobj\n"
+           b"2 0 obj\n<</Type /Pages /Kids [3 0 R 4 0 R] /Count 2>>\nendobj\n"
+           b"3 0 obj\n<</Type /Page /Parent 2 0 R>>\nendobj\n"
+           b"4 0 obj\n<</Type /Page /Parent 2 0 R>>\nendobj\n%%EOF")
+    nested = (b"%PDF-1.4\n1 0 obj\n<</Type /Pages /Kids [2 0 R 5 0 R] /Count 3>>\nendobj\n"
+              b"2 0 obj\n<</Type /Pages /Parent 1 0 R /Kids [3 0 R 4 0 R] /Count 2>>\nendobj\n"
+              b"3 0 obj\n<</Type /Page /Parent 2 0 R>>\nendobj\n"
+              b"4 0 obj\n<</Type /Page /Parent 2 0 R>>\nendobj\n"
+              b"5 0 obj\n<</Type /Page /Parent 1 0 R>>\nendobj\n%%EOF")
+    no_tree = b"1 0 obj\n<</Type /Page>>\nendobj\n"
+    assert pdf_page_count(two) == 2
+    assert pdf_page_count(nested) == 3
+    assert pdf_page_count(no_tree) == 1
+
