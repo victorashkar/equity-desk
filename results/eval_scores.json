@@ -1,7 +1,7 @@
 {
   "run": {
     "command": "python -m equity_desk.evaluation --freeze",
-    "started_at": "2026-12-25T19:25:10-08:00",
+    "started_at": "2026-12-25T22:45:17-08:00",
     "machine": {
       "os": "macOS 26.5.1",
       "arch": "arm64",
@@ -17,7 +17,7 @@
       "scikit-learn": "1.9.1",
       "networkx": "3.6.1"
     },
-    "commit": "bc4373e381c2",
+    "commit": "0b27364d45af",
     "uncommitted_code_or_data": false
   },
   "extract_retrieved": "2026-12-22",
@@ -43,8 +43,8 @@
   },
   "counts": {
     "questions": 540,
-    "checks": 820960,
-    "checks_passed": 820916,
+    "checks": 820964,
+    "checks_passed": 820920,
     "company_view_figures": 360480
   },
   "checks": {
@@ -289,8 +289,8 @@
       "failures": []
     },
     "table": {
-      "checked": 44,
-      "passed": 44,
+      "checked": 48,
+      "passed": 48,
       "pass_rate": 1.0,
       "by_ticker": {
         "AMT": {
@@ -310,8 +310,8 @@
           "passed": 1
         },
         "BNY": {
-          "checked": 4,
-          "passed": 4
+          "checked": 5,
+          "passed": 5
         },
         "BRK-B": {
           "checked": 1,
@@ -350,16 +350,16 @@
           "passed": 1
         },
         "JPM": {
-          "checked": 1,
-          "passed": 1
+          "checked": 3,
+          "passed": 3
         },
         "MRSH": {
           "checked": 1,
           "passed": 1
         },
         "MS": {
-          "checked": 2,
-          "passed": 2
+          "checked": 3,
+          "passed": 3
         },
         "PGR": {
           "checked": 1,

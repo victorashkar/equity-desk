@@ -1,7 +1,7 @@
 {
   "run": {
     "command": "python -m equity_desk.bench",
-    "started_at": "2026-12-25T19:26:06-08:00",
+    "started_at": "2026-12-25T22:43:01-08:00",
     "machine": {
       "os": "macOS 26.5.1",
       "arch": "arm64",
@@ -17,7 +17,7 @@
       "scikit-learn": "1.9.1",
       "networkx": "3.6.1"
     },
-    "commit": "bc4373e381c2",
+    "commit": "0b27364d45af",
     "uncommitted_code_or_data": false
   },
   "extract_retrieved": "2026-12-24",
@@ -31,7 +31,7 @@
   "ratio_reconciliation": {
     "checked": 15984,
     "matched": 15984,
-    "both_missing": 5693,
+    "both_missing": 5689,
     "match_rate": 1.0,
     "mismatches": []
   },
@@ -4632,8 +4632,8 @@
       "sbc_rate": 2
     },
     "slider_recompute": {
-      "p50_ms": 19.3,
-      "p95_ms": 20.99,
+      "p50_ms": 18.55,
+      "p95_ms": 21.47,
       "n": 200
     },
     "reverse_dcf": {
@@ -25529,8 +25529,8 @@
       "documents": 10,
       "passages": 3708,
       "vocabulary": 109785,
-      "load_s": 0.008,
-      "index_build_s": 0.324,
+      "load_s": 0.009,
+      "index_build_s": 0.303,
       "retrieval": {
         "queries": 22,
         "k": 5,
@@ -25595,9 +25595,9 @@
       },
       "latency": {
         "searches": 440,
-        "median_ms": 0.92,
-        "p95_ms": 1.1,
-        "max_ms": 1.23
+        "median_ms": 0.9,
+        "p95_ms": 1.07,
+        "max_ms": 1.28
       }
     },
     "universe": {
@@ -25682,11 +25682,11 @@
       "p-msft-copilot"
     ],
     "latency_ms": {
-      "median": 1.33,
-      "p95": 3.41,
-      "max": 7.89
+      "median": 1.27,
+      "p95": 3.23,
+      "max": 7.99
     },
-    "setup_s": 0.316
+    "setup_s": 0.314
   },
   "peers": {
     "companies": 100,
@@ -25846,8 +25846,8 @@
         "in_group": 59
       }
     },
-    "fit_ms": 50.3,
-    "graph_build_ms": 4.0
+    "fit_ms": 24.5,
+    "graph_build_ms": 3.7
   },
   "freshness": {
     "as_of": "2026-12-25",
@@ -26069,18 +26069,18 @@
   },
   "speed": {
     "warehouse_build": {
-      "p50_ms": 9323.91,
-      "p95_ms": 9397.9,
+      "p50_ms": 9275.57,
+      "p95_ms": 9327.41,
       "n": 5
     },
     "company_view_queries": {
-      "p50_ms": 8.75,
-      "p95_ms": 10.02,
+      "p50_ms": 9.55,
+      "p95_ms": 10.37,
       "n": 100
     },
     "screener_refresh": {
-      "p50_ms": 3.73,
-      "p95_ms": 4.09,
+      "p50_ms": 3.83,
+      "p95_ms": 4.22,
       "n": 200,
       "universe": 100,
       "result_sizes": {
