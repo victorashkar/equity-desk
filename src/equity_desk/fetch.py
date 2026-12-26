@@ -31,6 +31,8 @@ Run:  python -m equity_desk.fetch
                                              company facts stop early (cache first)
       python -m equity_desk.fetch --extensions only the extension tags of the finance
                                              filers' latest 10-Ks (cache first)
+      python -m equity_desk.fetch --cover-classes  only the per-class cover-page counts
+                                             of the multi-class companies (cache first)
 """
 
 from __future__ import annotations
@@ -46,7 +48,7 @@ from pathlib import Path
 from . import config
 from .concepts import ALL_TAGS, EXTENSION_TAGS, PROVISION_PART_TAGS, QUARTERLY_TAGS, TOTAL_PROVISION
 from .ingest import FetchError, PoliteClient
-from . import xbrl_instance
+from . import share_classes, xbrl_instance
 
 SEC_FACTS = "https://data.sec.gov/api/xbrl/companyfacts/CIK{cik:010d}.json"
 SEC_SUBMISSIONS = "https://data.sec.gov/submissions/CIK{cik:010d}.json"
@@ -492,6 +494,66 @@ def _fetch_extensions(sec: PoliteClient, extract_dir: Path, use_cache: bool,
     return entries, {"filings": filings}
 
 
+def submission_pages(sec: PoliteClient, cik: int, use_cache: bool) -> list[dict]:
+    """Every page of a company's EDGAR submissions: the recent list, then the
+    older pages it names (each a dict of parallel lists)."""
+    first = sec.get(SEC_SUBMISSIONS.format(cik=cik), use_cache).json()
+    pages = [first["filings"]["recent"]]
+    for f in first["filings"].get("files", []):
+        pages.append(sec.get(SEC_SUBMISSIONS_PAGE.format(name=f["name"]), use_cache).json())
+    return pages
+
+
+def _fetch_cover_classes(sec: PoliteClient, extract_dir: Path, use_cache: bool,
+                         tickers=None) -> tuple[list[dict], dict]:
+    """For each company with a share-class rule (share_classes.RULES), the
+    cover-page count of every class from each 10-K's and 10-Q's own XBRL
+    instance since share_classes.FIRST_FILED, written to
+    sec/coverclasses_<ticker>.json with each filing's instance URL and
+    retrieval date. The manifest entry names the company's EDGAR folder and
+    the latest retrieval date."""
+    entries: list[dict] = []
+    stats = {"companies": 0, "filings": 0, "with_classes": 0, "no_instance": []}
+    for ticker in tickers or [t for t in share_classes.RULES if t in config.COMPANIES]:
+        cik = config.COMPANIES[ticker]
+        filings = []
+        for f in share_classes.periodic_filings(submission_pages(sec, cik, use_cache)):
+            acc = f["accessionNumber"]
+            index = sec.get(xbrl_instance.archive_url(cik, acc, "index.json"), use_cache).json()
+            name = share_classes.instance_name(index, f["primaryDocument"])
+            if name is None:
+                stats["no_instance"].append(f"{ticker} {acc}")
+                continue
+            url = xbrl_instance.archive_url(cik, acc, name)
+            got = sec.get(url, use_cache)
+            parsed = share_classes.parse_classes(got.body, cik)
+            filings.append({"accession": acc, "form": f["form"], "filed": f["filingDate"],
+                            "report_date": f["reportDate"], "source_url": url,
+                            "retrieved_at": got.retrieved_at, **parsed})
+            stats["with_classes"] += bool(parsed["classes"])
+        p = extract_dir / share_classes.file_name(ticker)
+        _write_json(p, {"cik": cik, "ticker": ticker, "basis": share_classes.RULES[ticker].basis,
+                        "filings": filings})
+        retrieved = max((f["retrieved_at"] for f in filings), default=_today().isoformat())
+        entries.append(_entry(extract_dir, p, xbrl_instance.ARCHIVE_DIR.format(cik=cik, acc_nodash="")
+                              .rstrip("/") + "/", retrieved, "sec"))
+        stats["companies"] += 1
+        stats["filings"] += len(filings)
+    return entries, stats
+
+
+def fetch_cover_classes(extract_dir: Path = config.EXTRACT_DIR, raw_dir: Path = config.RAW_DIR,
+                        refresh: bool = False, offline: bool = False) -> dict:
+    """Only the per-class cover-page counts; their manifest entries are replaced."""
+    sec = PoliteClient(raw_dir / "sec", config.SEC_USER_AGENT, max_per_second=8,
+                       retries=0 if offline else 3, session=_NoNetwork() if offline else None)
+    entries, stats = _fetch_cover_classes(sec, extract_dir, not refresh)
+    _update_stats(extract_dir, "sec_cover_classes", {**stats, "network_requests": sec.network_calls,
+                                                     "max_requests_in_any_second":
+                                                         sec.max_requests_in_any_second()})
+    return merge_manifest(extract_dir, ("sec/" + share_classes.FILE_PREFIX,), entries)
+
+
 def fetch_extensions(extract_dir: Path = config.EXTRACT_DIR, raw_dir: Path = config.RAW_DIR,
                      refresh: bool = False, offline: bool = False) -> dict:
     """Only the 10-K extension tags; their manifest entries are replaced."""
@@ -677,10 +739,12 @@ def fetch_fundamentals(extract_dir: Path = config.EXTRACT_DIR, raw_dir: Path = c
     entries, stats = _fetch_fundamentals(sec, extract_dir, not refresh)
     more, inst = _fetch_instances(sec, extract_dir, not refresh)
     ext, ext_stats = _fetch_extensions(sec, extract_dir, not refresh)
+    cov, cov_stats = _fetch_cover_classes(sec, extract_dir, not refresh)
     _update_stats(extract_dir, "sec", stats)
     _update_stats(extract_dir, "sec_instances", inst)
     _update_stats(extract_dir, "sec_extensions", ext_stats)
-    return merge_manifest(extract_dir, FUNDAMENTALS_PREFIXES, entries + more + ext)
+    _update_stats(extract_dir, "sec_cover_classes", cov_stats)
+    return merge_manifest(extract_dir, FUNDAMENTALS_PREFIXES, entries + more + ext + cov)
 
 
 class _NoNetwork:
@@ -706,8 +770,9 @@ def retrim_company_facts(extract_dir: Path = config.EXTRACT_DIR,
         written.append(ticker)
     entries, _ = _fetch_instances(sec, extract_dir, use_cache=True)
     ext, _ = _fetch_extensions(sec, extract_dir, use_cache=True)
-    merge_manifest(extract_dir, ("sec/" + xbrl_instance.FILE_PREFIX, "sec/" + xbrl_instance.EXT_PREFIX),
-                   entries + ext)
+    cov, _ = _fetch_cover_classes(sec, extract_dir, use_cache=True)
+    merge_manifest(extract_dir, ("sec/" + xbrl_instance.FILE_PREFIX, "sec/" + xbrl_instance.EXT_PREFIX,
+                                 "sec/" + share_classes.FILE_PREFIX), entries + ext + cov)
     return written
 
 
@@ -733,11 +798,13 @@ def fetch_all(extract_dir: Path = config.EXTRACT_DIR, raw_dir: Path = config.RAW
     entries, stats = _fetch_fundamentals(sec, extract_dir, use_cache)
     more, inst = _fetch_instances(sec, extract_dir, use_cache)
     ext, ext_stats = _fetch_extensions(sec, extract_dir, use_cache)
-    entries += more + ext
+    cov, cov_stats = _fetch_cover_classes(sec, extract_dir, use_cache)
+    entries += more + ext + cov
     market, yahoo, treasury = _fetch_market(_other_client(raw_dir), extract_dir, years, use_cache,
                                             _yahoo_client(raw_dir))
     _write_json(extract_dir / "fetch_stats.json", {"sec": stats, "sec_instances": inst,
-                                                   "sec_extensions": ext_stats, "yahoo": yahoo,
+                                                   "sec_extensions": ext_stats,
+                                                   "sec_cover_classes": cov_stats, "yahoo": yahoo,
                                                    "treasury": treasury})
     return _write_manifest(extract_dir, entries + market)
 
@@ -756,10 +823,13 @@ def main(argv: list[str] | None = None) -> None:
                     help="fetch only the 10-Q XBRL instances where the company facts stop early")
     ap.add_argument("--extensions", action="store_true",
                     help="fetch only the extension tags of the finance filers' latest 10-Ks")
+    ap.add_argument("--cover-classes", action="store_true",
+                    help="fetch only the per-class cover-page share counts of the multi-class "
+                         "companies (cache first)")
     ap.add_argument("--hold-end", action="store_true",
                     help="with --prices: end each series on the last date of the series it replaces")
     ap.add_argument("--offline", action="store_true",
-                    help="with --prices, --instances or --extensions: read every response from "
+                    help="with --prices, --instances, --extensions or --cover-classes: read every response from "
                          "the data/raw cache, no network")
     args = ap.parse_args(argv)
     if args.prices:
@@ -777,6 +847,14 @@ def main(argv: list[str] | None = None) -> None:
         s = json.loads((config.EXTRACT_DIR / "fetch_stats.json").read_text())["sec_instances"]
         print(f"10-Q XBRL instances: {len(s['filings'])} filings ({'; '.join(s['filings']) or 'none'}), "
               f"{s['network_requests']} network requests")
+        return
+    if args.cover_classes:
+        fetch_cover_classes(refresh=args.refresh, offline=args.offline)
+        s = json.loads((config.EXTRACT_DIR / "fetch_stats.json").read_text())["sec_cover_classes"]
+        print(f"cover-page classes: {s['companies']} companies, {s['filings']} filings, "
+              f"{s['with_classes']} with per-class counts, {len(s['no_instance'])} without an "
+              f"instance; {s['network_requests']} network requests, at most "
+              f"{s['max_requests_in_any_second']} in any one second (SEC limit: 10)")
         return
     if args.extensions:
         fetch_extensions(refresh=args.refresh, offline=args.offline)
