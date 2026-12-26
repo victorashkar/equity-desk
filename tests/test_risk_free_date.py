@@ -50,10 +50,12 @@ def test_fixture_curve_date_and_stale_flag_at_10_and_11_business_days(close_date
         assert text.endswith("10 business days before the latest stored close of 2026-12-15.")
 
 
-def test_weekends_do_not_count():
+def test_weekends_and_holidays_do_not_count():
     # Friday 4 December to Monday 7 December is one business day.
     assert val.business_days_between("2026-12-04", "2026-12-07") == 1
     assert val.business_days_between("2026-12-04", "2026-12-04") == 0
+    # Wednesday 25 November to Friday 27 November skips Thanksgiving.
+    assert val.business_days_between("2026-11-25", "2026-11-27") == 1
 
 
 # -- the cards --------------------------------------------------------------
@@ -64,13 +66,14 @@ def test_dcf_card_shows_the_yield_date_and_marks_it_stale(wh):
     assert ("10-year Treasury par yield 5.02% of 2026-12-21, 2 business days before the "
             "latest stored close of 2026-12-23.") in fresh
     assert "Stale" not in fresh
-    # The same company with closes stored to 2027-01-06: 12 business days.
-    late = dataclasses.replace(inputs, latest_close_date="2027-01-06")
-    assert late.risk_free_age == 12 and late.risk_free_stale
+    # The same company with closes stored to 2027-01-07: 11 business days
+    # (Christmas and New Year's Day are bond market holidays).
+    late = dataclasses.replace(inputs, latest_close_date="2027-01-07")
+    assert late.risk_free_age == 11 and late.risk_free_stale
     panel = dcf_panel(late, {})
     alert = next(c for c in panel.children if getattr(c, "id", None) == "dcf-risk-free")
     assert type(alert).__name__ == "Alert" and alert.color == "warning"
-    assert "Stale: 12 business days older than the latest stored close of 2027-01-06" in str(alert)
+    assert "Stale: 11 business days older than the latest stored close of 2027-01-07" in str(alert)
 
 
 def test_residual_income_card_shows_the_yield_date_and_marks_it_stale(wh):
@@ -79,5 +82,5 @@ def test_residual_income_card_shows_the_yield_date_and_marks_it_stale(wh):
     assert "par yield 5.02% of 2026-12-21, 2 business days before" in str(ri_panel(inputs, {}))
     late = dataclasses.replace(inputs, latest_close_date="2026-12-22")
     assert "1 business day before the latest stored close of 2026-12-22" in str(ri_panel(late, {}))
-    stale = dataclasses.replace(inputs, latest_close_date="2027-01-05")
+    stale = dataclasses.replace(inputs, latest_close_date="2027-01-07")
     assert "Stale: 11 business days older" in str(ri_panel(stale, {}))

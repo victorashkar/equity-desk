@@ -227,7 +227,9 @@ def test_the_rate_is_traced_to_its_row_and_a_wrong_rate_or_flag_is_caught(wh, mo
         "treasury/yield_curve_2026.csv", 2, pytest.approx(0.0502, abs=1e-12))
     assert E.raw_ten_year_row(config.EXTRACT_DIR, "2026-12-26") is None   # a Saturday
     assert E.raw_latest_close_date(config.EXTRACT_DIR) == "2026-12-23"
-    assert E.weekdays_after("2026-12-21", "2026-12-23") == 2
+    assert E.business_days_after("2026-12-21", "2026-12-23") == 2
+    # Christmas (Friday 25 December) and New Year's Day (Friday 1 January) are skipped.
+    assert E.business_days_after("2026-12-21", "2027-01-07") == 11
     from equity_desk import valuation as val
     real = val.company_inputs
 
@@ -236,7 +238,7 @@ def test_the_rate_is_traced_to_its_row_and_a_wrong_rate_or_flag_is_caught(wh, mo
         if ticker == "KO":
             inp.risk_free += 0.0001
         if ticker == "AAPL":
-            inp.latest_close_date = "2027-01-06"      # 12 business days: stale
+            inp.latest_close_date = "2027-01-07"      # 11 business days: stale
         return inp
 
     monkeypatch.setattr(val, "company_inputs", off_by_a_basis_point)

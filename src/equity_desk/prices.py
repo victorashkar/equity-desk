@@ -3,9 +3,12 @@
 The checks never change the data. They return a list of issues that the
 warehouse stores and the app shows, so a reader can judge the series:
 
-* gap: more calendar days between two rows than the market allows
-  (stocks and ETFs: more than 4 days, which covers a weekend plus a holiday;
-  crypto trades every day, so any missing day counts)
+* gap: stocks and ETFs: more than one business day missing between two
+  rows, where business days are Monday to Friday less the bond market's
+  holidays (bond_calendar.py), so a weekend or a holiday is never a gap. One
+  missing day is allowed because the stock exchange closes on a few days the
+  bond market opens (Good Friday 2021, 2023 and 2026, 9 January 2025).
+  Crypto trades every day, so any missing calendar day counts
 * jump: a one-day close move larger than 40 percent that no split explains
 * split: a split event, with a check that the stored close is already
   split-adjusted (no step change of the split ratio on that date)
@@ -15,13 +18,15 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass
+from datetime import timedelta
 from pathlib import Path
 
 import pandas as pd
 
 from . import config
+from .bond_calendar import business_days_between
 
-MAX_STOCK_GAP_DAYS = 4
+MAX_STOCK_MISSING_BUSINESS_DAYS = 1
 MAX_CRYPTO_GAP_DAYS = 1
 JUMP_LIMIT = 0.40
 
@@ -80,7 +85,7 @@ def check_series(df: pd.DataFrame, splits: list[dict] | None = None) -> list[Iss
         return []
     splits = splits or []
     symbol = df["symbol"].iloc[0]
-    max_gap = MAX_CRYPTO_GAP_DAYS if df["asset_class"].iloc[0] == "crypto" else MAX_STOCK_GAP_DAYS
+    crypto = df["asset_class"].iloc[0] == "crypto"
     issues: list[Issue] = []
 
     dates = df["date"].reset_index(drop=True)
@@ -89,10 +94,19 @@ def check_series(df: pd.DataFrame, splits: list[dict] | None = None) -> list[Iss
 
     for i in range(1, len(df)):
         day = dates[i].strftime("%Y-%m-%d")
-        gap = (dates[i] - dates[i - 1]).days
-        if gap > max_gap:
-            issues.append(Issue(symbol, day, "gap",
-                                f"{gap} days since {dates[i - 1]:%Y-%m-%d}"))
+        if crypto:
+            gap = (dates[i] - dates[i - 1]).days
+            if gap > MAX_CRYPTO_GAP_DAYS:
+                issues.append(Issue(symbol, day, "gap",
+                                    f"{gap} days since {dates[i - 1]:%Y-%m-%d}"))
+        else:
+            # Business days strictly between the two rows (a row on a bond
+            # holiday, such as Columbus Day, is not itself counted).
+            missing = business_days_between(dates[i - 1].date(),
+                                            dates[i].date() - timedelta(days=1))
+            if missing > MAX_STOCK_MISSING_BUSINESS_DAYS:
+                issues.append(Issue(symbol, day, "gap",
+                                    f"{missing} business days missing since {dates[i - 1]:%Y-%m-%d}"))
         move = close[i] / close[i - 1] - 1
         if day in split_dates:
             ratio = split_dates[day]

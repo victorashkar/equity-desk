@@ -99,7 +99,7 @@ import math
 from dataclasses import dataclass, field, replace
 from datetime import date, timedelta
 
-from . import bridge
+from . import bond_calendar, bridge
 from .prices import split_factor, stored_splits
 from .share_classes import RULES
 
@@ -113,8 +113,9 @@ MARKET_SYMBOL = "SPY"           # the market in the beta regression: an S&P 500 
 DEFAULT_BETA = 1.0              # average market risk, used when the closes are not stored
 DEBT_SPREAD = 0.015             # added to the Treasury yield when interest expense is not tagged
 # The 10-year yield is stale when it is more than this many business days
-# (Monday to Friday) older than the latest stored stock or ETF close: two
-# weeks of trading without a new curve means a Treasury file is missing.
+# (Monday to Friday less the bond market's holidays, bond_calendar.py) older
+# than the latest stored stock or ETF close: two weeks of trading without a
+# new curve means a Treasury file is missing.
 STALE_RATE_BUSINESS_DAYS = 10
 # Grid steps around the base case: WACC +-0.5 and +-1 point, terminal growth
 # +-0.5 and +-1 point. The centre cell is the base case itself.
@@ -1949,14 +1950,12 @@ def latest_close_date(con) -> str | None:
 
 
 def business_days_between(earlier: str, later: str) -> int:
-    """Weekdays after `earlier` up to and including `later` (no holiday
-    calendar): Tuesday 2026-12-01 to Tuesday 2026-12-15 is 10."""
-    d, end = date.fromisoformat(earlier), date.fromisoformat(later)
-    n = 0
-    while d < end:
-        d += timedelta(days=1)
-        n += d.weekday() < 5
-    return n
+    """Bond market business days after `earlier` up to and including `later`
+    (Monday to Friday less the SIFMA holidays of bond_calendar.py): Tuesday
+    2026-12-01 to Tuesday 2026-12-15 is 10, and Monday 2026-12-21 to
+    Wednesday 2027-01-06 is 10 because Christmas and New Year's Day are
+    skipped."""
+    return bond_calendar.business_days_between(earlier, later)
 
 
 def risk_free_note(rate: float | None, rate_date: str | None,
