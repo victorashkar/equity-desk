@@ -1049,6 +1049,60 @@ number can look absurd while the arithmetic is right:
 sort, format the table) takes a median 3.6 ms on the machine used for the
 benchmark (section 18), measured over 200 refreshes of five different screens.
 
+### The scatter: quality against price
+
+A table is good for looking a company up; it is poor at showing which
+company stands apart from the rest. Above the screener's table a scatter
+plots the same companies, the ones that pass the filters, on any two of the
+screener's columns. It opens on ROIC (vertical: how much profit the business
+earns on the money tied up in it) against EV/EBIT (horizontal: what the
+market pays for each dollar of operating profit). Top left is high quality
+at a low price; bottom right is low returns at a high price. A company far
+from its neighbours is worth a closer look, not a buy or a sell.
+
+How to read it:
+
+1. **Every point is one company,** coloured and shaped by its SIC division
+   (Manufacturing, Retail trade, Services ...), so the comparison is with
+   similar businesses. Click a division in the legend to hide or show it;
+   double-click to show it alone. Hover a point for the ticker, both values
+   and the formula of each; click it to open the company.
+2. **The dashed lines are each division's medians:** a horizontal line at
+   the median of the vertical metric, a vertical one at the median of the
+   horizontal metric, drawn across that division's points. The median is
+   the middle value, or the average of the two middle values when the count
+   is even, and needs at least two companies.
+3. **A missing value is never a point at zero.** A company without one of
+   the two values is counted under the chart with the reason, for example
+   "48 not plotted: EV/EBIT and ROIC not available (42), EV/EBIT not
+   available (6)", and its ticker is listed. Drawing it at zero would put a
+   bank with no operating income line next to genuinely cheap companies.
+4. **Log scale for multiples.** Multiples run from about 10x to several
+   hundred; on a log scale 10x to 20x is as wide as 100x to 200x. A log
+   scale cannot show zero or a negative number (a loss), so with it on those
+   companies are counted under the chart too ("EV/EBIT zero or negative").
+5. **Very far values.** One company with almost no invested capital can
+   flatten the chart: McKesson has negative equity, so its FY2026 ROIC is
+   1,348%. The axes stop at the last company within eight interquartile
+   ranges of the quartiles (wide enough to keep Apple's 84% ROIC on the
+   chart); the companies past that are named under the chart with their
+   value, stay in "Show data" and appear with the chart's Autoscale button.
+
+Worked example, latest fiscal year, no filter: 52 of the 100 companies have
+both an ROIC and an EV/EBIT. Four are in Finance, insurance and real estate:
+Marsh McLennan (18.93x, 14.77%), UnitedHealth (19.41x, 10.72%),
+Intercontinental Exchange (24.48x, 7.84%) and American Tower (28.01x,
+10.62%). With four values the median is the average of the middle two:
+EV/EBIT (19.41 + 24.48) / 2 = 21.95x and ROIC (10.62% + 10.72%) / 2 =
+10.67%, where the division's two dashed lines cross. Coca-Cola, in
+Manufacturing, sits at 31.45x and 16.8%, a little left of and below that
+division's medians of 33.24x and 17.5% (17 companies): priced slightly
+below the middle of its division, with a slightly lower return.
+`tests/test_scatter.py` checks these numbers,
+that every point equals the screener's row for the same filters, and that
+removing Apple's operating income tag takes Apple off the chart and adds one
+to the not-plotted count.
+
 ## 8. The DCF valuation
 
 A discounted cash flow (DCF) valuation asks: if the business keeps producing
