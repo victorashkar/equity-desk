@@ -521,6 +521,117 @@ models:
               arguments: {min_value: -5, max_value: 5}
               config: {where: "ratio = 'net_margin'"}
 
+  - name: ratios_dupont
+    description: >
+      Return on average equity split into its DuPont parts, one row per
+      company and period (every fiscal year, the latest TTM and the
+      screener's calendar year): net margin x asset turnover x equity
+      multiplier, and tax burden x interest burden x operating margin x asset
+      turnover x equity multiplier, each with its formula and, when NULL,
+      the reason. A period on negative average equity is kept and flagged.
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [ticker, period]
+      - unique_combination:
+          name: ratios_dupont_one_ttm_and_one_calendar_year_per_company
+          arguments:
+            columns: [ticker, period_type]
+          config: {where: "period_type <> 'fiscal_year'"}
+      # Every stored fiscal year has its row, and only those.
+      - expression_is_true:
+          name: ratios_dupont_fiscal_years_are_fundamentals_rows
+          arguments:
+            expression: >
+              period_type <> 'fiscal_year'
+              or exists (select 1 from {{ ref('fundamentals_wide') }} f
+                         where f.ticker = ratios_dupont.ticker
+                           and f.fiscal_year = ratios_dupont.fiscal_year)
+      - expression_is_true:
+          name: ratios_dupont_has_every_fiscal_year
+          arguments:
+            expression: >
+              (select count(*) from {{ ref('fundamentals_wide') }})
+              = (select count(*) from {{ ref('ratios_dupont') }} where period_type = 'fiscal_year')
+      # The three parts multiply back to the ROE of mart.ratios (net income
+      # over average equity) wherever all three exist.
+      - expression_is_true:
+          name: dupont_three_step_product_is_mart_ratios_roe
+          arguments:
+            expression: >
+              period_type <> 'fiscal_year' or roe_three_step is null
+              or (select abs(ratios_dupont.net_margin * ratios_dupont.asset_turnover
+                             * ratios_dupont.equity_multiplier - r.value) < 1e-9
+                  from {{ ref('ratios') }} r
+                  where r.ticker = ratios_dupont.ticker and r.fiscal_year = ratios_dupont.fiscal_year
+                    and r.ratio = 'roe')
+      - expression_is_true:
+          name: dupont_three_step_product_is_net_income_over_average_equity
+          arguments:
+            expression: >
+              roe_three_step is null
+              or abs(roe_three_step - net_income / average_equity) < 1e-9
+      - expression_is_true:
+          name: dupont_five_step_product_equals_three_step
+          arguments:
+            expression: >
+              roe_five_step is null
+              or abs(tax_burden * interest_burden * operating_margin * asset_turnover
+                     * equity_multiplier - roe_three_step) < 1e-9
+      - expression_is_true:
+          name: dupont_five_step_net_margin_is_the_three_burdens
+          arguments:
+            expression: >
+              tax_burden is null or interest_burden is null or operating_margin is null
+              or abs(tax_burden * interest_burden * operating_margin - net_margin) < 1e-12
+      # A part is NULL exactly when it has a reason, and never zero in place
+      # of a missing input.
+      - expression_is_true:
+          name: dupont_part_null_exactly_when_it_has_a_reason
+          arguments:
+            expression: >
+              (net_margin is null) = (net_margin_reason is not null)
+              and (asset_turnover is null) = (asset_turnover_reason is not null)
+              and (equity_multiplier is null) = (equity_multiplier_reason is not null)
+              and (tax_burden is null) = (tax_burden_reason is not null)
+              and (interest_burden is null) = (interest_burden_reason is not null)
+              and (operating_margin is null) = (operating_margin_reason is not null)
+              and (roe_three_step is null) = (roe_three_step_reason is not null)
+              and (roe_five_step is null) = (roe_five_step_reason is not null)
+      - expression_is_true:
+          name: dupont_negative_average_equity_is_flagged
+          arguments:
+            expression: >
+              negative_average_equity = coalesce(average_equity < 0, false)
+              and (not negative_average_equity or equity_note is not null)
+    columns:
+      - name: ticker
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_companies')
+                field: ticker
+      - name: period
+        data_tests: [not_null]
+      - name: period_type
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [fiscal_year, ttm, calendar_year]
+      - name: net_margin_formula
+        data_tests: [not_null]
+      - name: roe_five_step_formula
+        data_tests: [not_null]
+      # Revenue over average assets: a bank turns its assets over a few
+      # percent a year, a distributor (McKesson) about five times; outside
+      # 0 to 20 an input is in the wrong unit.
+      - name: asset_turnover
+        data_tests:
+          - accepted_range:
+              arguments: {min_value: 0, max_value: 20}
+
   - name: multiples_history
     description: >
       Each company's P/E, EV/EBIT and EV/revenue at every month end (the last

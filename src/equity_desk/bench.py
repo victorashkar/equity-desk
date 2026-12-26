@@ -6,7 +6,8 @@
    mart.ratios_ttm likewise from the quarterly facts (quarterly.py), with the
    four-quarter windows and their contiguity rule written again in Python, and
    every column of mart.fundamentals_calendar and mart.ratios_calendar from the
-   46-day calendar-year rule written again (python_calendar). Percentages and multiples must agree within
+   46-day calendar-year rule written again (python_calendar), and the DuPont
+   parts of mart.ratios_dupont (python_dupont). Percentages and multiples must agree within
    0.01 percentage points / 0.0001; dollar amounts within one dollar. A ratio
    that is NULL in SQL must also be uncomputable in Python (missing stays missing).
 2. XBRL concept coverage: share of the 25 core dictionary concepts found for
@@ -583,6 +584,91 @@ def reconcile_calendar(con, extract_dir: Path) -> dict:
                                "sql": a, "python": b})
     return {"checked": checked, "matched": matched, "both_missing": both_missing,
             "mismatch_count": len(mismatches), "mismatches": mismatches[:20]}
+
+
+# ------------------------------------------------------------------ DuPont parts of ROE
+
+DUPONT_PARTS = ("net_margin", "asset_turnover", "equity_multiplier", "tax_burden",
+                "interest_burden", "operating_margin", "roe_three_step", "roe_five_step")
+
+
+def dupont_parts(revenue, operating_income, pretax_income, net_income,
+                 assets, equity, assets_before, equity_before) -> dict:
+    """The DuPont parts of one period, written from their definitions (not
+    from the SQL): averages are the mean of the two balances; a part needs
+    every input and a non-zero denominator; a product needs every part."""
+    avg_a = (assets + assets_before) / 2 if None not in (assets, assets_before) else None
+    avg_e = (equity + equity_before) / 2 if None not in (equity, equity_before) else None
+    if avg_a == 0:
+        avg_a = None
+    out = {"net_margin": _div(net_income, revenue),
+           "asset_turnover": _div(revenue, avg_a),
+           "equity_multiplier": _div(avg_a, avg_e),
+           "tax_burden": _div(net_income, pretax_income),
+           "interest_burden": _div(pretax_income, operating_income),
+           "operating_margin": _div(operating_income, revenue)}
+    three = [out[k] for k in ("net_margin", "asset_turnover", "equity_multiplier")]
+    five = [out[k] for k in ("tax_burden", "interest_burden", "operating_margin",
+                             "asset_turnover", "equity_multiplier")]
+    out["roe_three_step"] = three[0] * three[1] * three[2] if None not in three else None
+    out["roe_five_step"] = (five[0] * five[1] * five[2] * five[3] * five[4]
+                            if None not in five else None)
+    out["negative_average_equity"] = avg_e is not None and avg_e < 0
+    return out
+
+
+def python_dupont(annual: dict[int, dict[str, float]],
+                  quarters: list[tuple[int, int, str | None, str]],
+                  values: dict[tuple[int, int], dict[str, float]],
+                  calendar_year: int | None) -> dict[str, dict]:
+    """Recompute mart.ratios_dupont for one company: {period: parts}.
+
+    Fiscal year Y: the year's flows and balances, the balances of year Y - 1
+    when that year is stored. TTM: the latest quarter's four-quarter window
+    (python_ttm_ratios' contiguity rule), the balances at its end and at the
+    quarter four before it (fiscal year x 4 + quarter - 4). Calendar year:
+    python_calendar's year, the balances at its closing quarter and at the
+    quarter four before it."""
+    out: dict[str, dict] = {}
+    for y, v in sorted(annual.items()):
+        b = annual.get(y - 1)
+        g = v.get
+        out[f"FY{y}"] = dupont_parts(g("revenue"), g("operating_income"), g("pretax_income"),
+                                     g("net_income"), g("total_assets"), g("equity"),
+                                     b.get("total_assets") if b is not None else None,
+                                     b.get("equity") if b is not None else None)
+    stored = {q[0] * 4 + q[1]: (q[0], q[1]) for q in quarters}
+
+    def before(number: int) -> dict:
+        key = stored.get(number - 4)
+        return values.get(key, {}) if key else {}
+
+    windows = _ttm_windows(quarters, values)
+    if windows:
+        q, _ok, ttm = windows[-1]
+        bal, prev = values.get((q[0], q[1]), {}), before(q[0] * 4 + q[1])
+        out["TTM"] = dupont_parts(ttm["revenue"], ttm["operating_income"], ttm["pretax_income"],
+                                  ttm["net_income"], bal.get("total_assets"), bal.get("equity"),
+                                  prev.get("total_assets"), prev.get("equity"))
+    if calendar_year is not None:
+        r = python_calendar(quarters, values).get(calendar_year)
+        if r is not None:
+            prev = before(r["closing_number"])
+            out[f"CY{calendar_year}"] = dupont_parts(
+                r["revenue"], r["operating_income"], r["pretax_income"], r["net_income"],
+                r["total_assets"], r["equity"], prev.get("total_assets"), prev.get("equity"))
+    return out
+
+
+def shown_calendar_year(calendars: dict[str, dict[int, dict]], companies: int) -> int | None:
+    """The screener's calendar year, recomputed: the latest year at least
+    half the companies have calendar-year revenue for."""
+    counts: dict[int, int] = {}
+    for rows in calendars.values():
+        for y, r in rows.items():
+            counts[y] = counts.get(y, 0) + (r["revenue"] is not None)
+    years = [y for y, n in counts.items() if n * 2 >= companies]
+    return max(years) if years else None
 
 
 def calendar_summary(con) -> dict:
