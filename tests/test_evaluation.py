@@ -340,7 +340,8 @@ def test_question_set_shape():
 
 # -- gate and frozen scores -------------------------------------------------
 def test_gate_flags_a_drop_and_a_smaller_suite():
-    frozen = {"scores": {k: 0.9 for k in E.GATED}, "counts": {"questions": 500, "checks": 100}}
+    frozen = {"scores": {k: 0.9 for k in E.GATED},
+              "counts": {"questions": 500, "checks": 100, "company_view_figures": 50}}
     same = json.loads(json.dumps(frozen))
     assert E.gate(same, frozen) == []
     same["scores"]["refusal_accuracy"] = 0.95       # a rise is fine
@@ -350,6 +351,10 @@ def test_gate_flags_a_drop_and_a_smaller_suite():
     worse["counts"]["checks"] = 99
     drops = E.gate(worse, frozen)
     assert len(drops) == 2 and drops[0].startswith("faithfulness fell")
+    # Fewer Company view figures checked is a drop, even with every one passing.
+    fewer = json.loads(json.dumps(frozen))
+    fewer["counts"]["company_view_figures"] = 49
+    assert E.gate(fewer, frozen) == ["number of company_view_figures fell from 50 to 49"]
 
 
 def test_frozen_scores_are_produced_by_this_code(wh):

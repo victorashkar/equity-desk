@@ -121,6 +121,15 @@ tables, and compares them with what the warehouse holds.
              (unchanged, stock split, other) with the split ratio, recomputed
              by the mart's rules from the raw split files of the price
              responses (prices/*_splits.json).
+  company_view
+             Every figure the Company view prints for each of the 100
+             companies, read back from the rendered page and its chart
+             traces and matched to its source at the rounding of its format
+             (view_trace.py): statements, ratios, TTM column, percentile
+             strips, valuation snapshot, DCF card (or residual income card),
+             scenarios and tornado, football field, 3D view, projection and
+             valuation history. One check a printed figure; its count is
+             frozen as company_view_figures.
 
 Part 2, questions. data/eval_questions.json holds questions generated from
 templates over the committed extract (python -m equity_desk.evaluation
@@ -142,7 +151,7 @@ Scores, frozen in results/eval_scores.json:
                          "Not in the stored data."
   check_pass_rate        financial checks passed, overall and per family
 `--check` reruns everything and exits non-zero if any score, or the number of
-checks or questions, is below the frozen value.
+checks, questions or Company view figures, is below the frozen value.
 
 Run:  python -m equity_desk.evaluation            print the scores
       python -m equity_desk.evaluation --check    compare with results/eval_scores.json
@@ -1575,7 +1584,18 @@ def run_checks(con, extract_dir: Path = config.EXTRACT_DIR) -> dict[str, Family]
             "ttm_ratio": ttm_ratio_checks(con, q_values),
             "ttm_growth": ttm_growth_checks(con, q_values),
             "price": price_checks(con, extract_dir),
-            "multiples_history": multiples_history_checks(con, extract_dir)}
+            "multiples_history": multiples_history_checks(con, extract_dir),
+            "company_view": company_view_checks(con, extract_dir, raw, facts)}
+
+
+def company_view_checks(con, extract_dir: Path = config.EXTRACT_DIR, raw=None, facts=None) -> Family:
+    """Every figure the Company view prints, for every company, traced to its
+    source (view_trace.py), as a family counted by card."""
+    from . import view_trace
+    ledger = view_trace.run(con, extract_dir, raw=raw, facts=facts)
+    fam = Family("company_view", "card", ledger.checked, ledger.passed,
+                 {k: list(v) for k, v in ledger.by_card.items()}, ledger.failures)
+    return fam
 
 
 # ============================================================ question set
@@ -1878,8 +1898,9 @@ GATED = ("faithfulness", "answer_accuracy", "refusal_accuracy", "unanswerable_ac
          "check_pass_rate", "check_pass_rate_fact", "check_pass_rate_ratio",
          "check_pass_rate_identity", "check_pass_rate_valuation", "check_pass_rate_revision",
          "check_pass_rate_quarter", "check_pass_rate_ttm_ratio", "check_pass_rate_ttm_growth",
-         "check_pass_rate_price", "check_pass_rate_multiples_history")
-GATED_COUNTS = ("questions", "checks")
+         "check_pass_rate_price", "check_pass_rate_multiples_history",
+         "check_pass_rate_company_view")
+GATED_COUNTS = ("questions", "checks", "company_view_figures")
 
 
 def run(con, extract_dir: Path = config.EXTRACT_DIR, questions_file: Path = QUESTIONS_FILE) -> dict:
@@ -1900,7 +1921,8 @@ def run(con, extract_dir: Path = config.EXTRACT_DIR, questions_file: Path = QUES
     return {
         "extract_retrieved": EVAL_TODAY.isoformat(),
         "scores": {k: round(v, 6) for k, v in scores.items()},
-        "counts": {"questions": qr["questions"], "checks": checked, "checks_passed": passed},
+        "counts": {"questions": qr["questions"], "checks": checked, "checks_passed": passed,
+                   "company_view_figures": fams["company_view"].checked},
         "checks": {k: f.summary() for k, f in fams.items()},
         "questions": {k: v for k, v in qr.items() if k != "median_ms"},
         "timing": {"checks_s": round(checks_s, 2), "median_ms_per_question": qr["median_ms"]},
@@ -1936,6 +1958,12 @@ def report(r: dict) -> str:
         lines.append(f"  {k}: {f['passed']:,} of {f['checked']:,} ({f['pass_rate']:.2%})")
     for i, v in r["checks"]["identity"]["by_identity"].items():
         lines.append(f"    {i}: {v['passed']:,} of {v['checked']:,}")
+    cv = r["checks"]["company_view"]
+    lines.append(f"Company view figures traced to their source: {cv['passed']:,} of "
+                 f"{cv['checked']:,}, every company")
+    for f in cv["failures"][:20]:
+        lines.append(f"    failed: {f['ticker']} | {f['card']} | {f['where']} | {f['printed']} | "
+                     f"{f['reason']}")
     lines += [f"Questions: {q['questions']} ({q['answerable']} answerable)",
               f"  faithfulness: {q['faithful_answers']} of {q['answered']} answers pass the source "
               f"check ({s['faithfulness']:.2%})",
