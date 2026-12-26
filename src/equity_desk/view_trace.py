@@ -1,0 +1,1493 @@
+"""Trace every figure the Company view prints back to its source.
+
+For each company the Company view is rendered with the same view functions
+the app's callbacks call (views/company.py, dcf.py, scenarios.py,
+football.py, projection.py, history.py, residual.py), at the default
+sliders, with every stored fiscal year shown, the percentile strips on both
+bases and the valuation history on all three multiples. Every number in the
+rendered text (visible text and hover titles) and in the chart traces is
+read back and matched to the record it came from:
+
+  statements   each cell to the raw SEC 10-K value behind the stored fact
+               (evaluation.traced_values) by line and fiscal year; the TTM
+               column to its mart.ttm row; each revision marker to its
+               mart.revisions row
+  ratios       each cell to its mart.ratios row, the TTM column to
+               mart.ratios_ttm; every percentile strip (rank, count, median,
+               each company's dot) to mart.ratio_percentiles, the median
+               recomputed in Python
+  snapshot     to mart.valuation_snapshot, the close to the raw Yahoo file
+  dcf          the cash flow table, sensitivity grid and reverse DCF by
+               position to valuation.dcf, sensitivity and reverse_dcf; the
+               bridge lines to the raw 10-K values; every other number to
+               the valuation function, the raw Treasury and price rows or a
+               sum of raw 10-K values over the years the text names
+  scenarios    the table to valuation.scenarios, the tornado's bars to
+               valuation.tornado
+  football     the bars to multiples.value, the DCF grid and the 52-week
+               range recomputed from the raw price file; the bridge table to
+               the peers' points; each peer's close to its raw price file
+  projection   the statements and chart to projection.project, the
+               assumptions to the defaults and their raw 10-K inputs
+  history      every point to its mart.multiples_history row; the median,
+               quartiles (PERCENTILE.INC) and the latest value's percentile
+               (PERCENT_RANK) recomputed here in Python
+  residual     (finance filers, instead of the DCF card) the table and grid
+               to valuation.residual_income and ri_sensitivity
+
+A number passes when it equals its source at the rounding of its printed
+format (FORMATS). A number with no source fails, as does 'not available'
+where the source has a value or a value where the source has none. Fixed
+wording that holds digits ("10-K", "52-week", "(1 + WACC)^t") is listed in
+STATIC and removed before reading; nothing else is skipped.
+
+Run:  python -m equity_desk.view_trace            (all 100 companies)
+      python -m equity_desk.view_trace --tickers KO JPM
+"""
+
+from __future__ import annotations
+
+import argparse
+import csv
+import json
+import re
+import statistics
+import time
+from dataclasses import dataclass, field, fields, is_dataclass
+from datetime import date, timedelta
+from pathlib import Path
+
+from . import config
+from . import multiples as mu
+from . import multiples_history as mh
+from . import peers as pr
+from . import projection as pj
+from . import queries
+from . import surface as sf
+from . import valuation as val
+
+NA = queries.NOT_AVAILABLE
+
+# ------------------------------------------------------------------ formats and rounding
+# How each printed format is read back, and the rounding it states: a printed
+# number passes when |printed - source| <= half a unit of its last digit
+# (plus 1e-9 of the value, for binary floating point).
+FORMATS = {
+    "usd_m": "'$1,234m' or '1,234' under a 'USD m' head: dollars, to the nearest $1m (+-$0.5m)",
+    "usd": "'$12.34': dollars, to the cent (+-$0.005); '$0.0000' to 0.00005",
+    "pct": "'12.3%' or '12.34%': a fraction, +-0.05 or +-0.005 percentage points",
+    "x": "'1.23x' or '1.2x': a multiple, +-0.005 or +-0.05",
+    "shares": "'4,302m' or '4,301.9m': shares, +-0.5m or +-0.05m",
+    "ordinal": "'38th': a 0 to 1 percentile x 100, rounded to a whole number (+-0.5)",
+    "number": "'0.24', '0.000482', '716': as printed, +- half the last digit; '10-for-1' a split ratio",
+    "date": "'2026-12-21', '2022-01', 'Feb 2017': the same day or month",
+    "fy": "'FY2025': a fiscal year the company or its projection has",
+    "accession": "'0000021344-19-000014': an accession of the company's (or a peer's) filings",
+}
+
+# Fixed wording with digits, removed before the numbers are read: not figures.
+STATIC = [
+    r"10-year", r"\b10-[KQ]s?\b", r"\b10-K's\b", r"52-week", r"\b8-K\b",
+    r"\(1 \+ WACC\)\^\(t - 0\.5\)", r"\(1 \+ WACC\)\^t", r"\(1 \+ WACC\)\^0\.5",
+    r"years 1-5", r"\bYear [1-5]\b", r"0 = lowest value, 100 = highest",
+    r"0 the lowest month end, 100 the highest", r"ASC 842", r"section 8",
+    r"Revenue CAGR, 3 years", r"revenue cagr, 3 years", r"\bQ[1-4]\b", r"Exhibit 13",
+    r"\b[369] months to date\b", r"\bEX-13\b",
+]
+_STATIC = re.compile("|".join(STATIC))
+
+MONTHS = {m: i for i, m in enumerate(("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug",
+                                      "Sep", "Oct", "Nov", "Dec"), start=1)}
+_TOKEN = re.compile(r"""
+    (?P<accession>\b\d{10}-\d{2}-\d{6}\b)
+  | (?P<split>\b\d+(?:\.\d+)?-for-\d+\b)
+  | (?P<date>\b\d{4}-\d{2}-\d{2}\b)
+  | (?P<fy>\bFY\d{4}P?\b)
+  | (?P<ym>\b(?:19|20)\d{2}-(?:0[1-9]|1[0-2])\b)
+  | (?P<mon>\b(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\ \d{4}\b)
+  | (?P<usd>-?\$-?\d[\d,]*(?:\.\d+)?m?)
+  | (?P<pct>-?\d[\d,]*(?:\.\d+)?%)
+  | (?P<x>-?\d[\d,]*(?:\.\d+)?x\b|\bx-?\d+\.\d+)
+  | (?P<shares>-?\b\d(?:[\d,]*\d)?(?:\.\d+)?m\b)
+  | (?P<ordinal>\b\d+(?:st|nd|rd|th)\b)
+  | (?P<number>-?\b\d(?:[\d,]*\d)?(?:\.\d+)?(?:e-?\d+)?\b)
+""", re.VERBOSE)
+
+
+@dataclass(frozen=True)
+class Token:
+    kind: str          # a FORMATS key
+    text: str
+    value: object      # float, or str for dates and accessions, int for FY
+    tol: float = 0.0
+
+
+def _decimals(s: str) -> int:
+    return len(s.split(".")[1]) if "." in s else 0
+
+
+def tokens(text: str) -> list[Token]:
+    """Every number in a piece of printed text, with its kind and rounding."""
+    text = _STATIC.sub(" ", text)
+    out = []
+    for m in _TOKEN.finditer(text):
+        kind, s = m.lastgroup, m.group()
+        if kind == "accession":
+            out.append(Token("accession", s, s))
+        elif kind == "date":
+            out.append(Token("date", s, s))
+        elif kind == "split":
+            new, _, old = s.partition("-for-")
+            out.append(Token("number", s, float(new) / float(old),
+                             0.5 * 10 ** -_decimals(new) / float(old)))
+        elif kind == "ym":
+            out.append(Token("date", s, s))
+        elif kind == "mon":
+            mon, year = s.split()
+            out.append(Token("date", s, f"{year}-{MONTHS[mon]:02d}"))
+        elif kind == "fy":
+            out.append(Token("fy", s, int(s[2:6])))
+        elif kind == "usd":
+            neg = s.count("-") % 2 == 1
+            body = s.replace("-", "").replace("$", "")
+            millions = body.endswith("m")
+            num = body.rstrip("m").replace(",", "")
+            d = _decimals(num)
+            v = float(num) * (1e6 if millions else 1)
+            tol = 0.5 * 10 ** -d * (1e6 if millions else 1)
+            out.append(Token("usd_m" if millions else "usd", s, -v if neg else v, tol))
+        elif kind == "pct":
+            num = s[:-1].replace(",", "")
+            out.append(Token("pct", s, float(num) / 100, 0.5 * 10 ** -_decimals(num) / 100))
+        elif kind == "x":
+            num = s.replace("x", "").replace(",", "")
+            out.append(Token("x", s, float(num), 0.5 * 10 ** -_decimals(num)))
+        elif kind == "shares":
+            num = s[:-1].replace(",", "")
+            out.append(Token("shares", s, float(num) * 1e6, 0.5 * 10 ** -_decimals(num) * 1e6))
+        elif kind == "ordinal":
+            out.append(Token("ordinal", s, float(re.match(r"\d+", s).group()), 0.5))
+        else:
+            num = s.replace(",", "")
+            d = 0 if "e" in num else _decimals(num)
+            tol = 0.0 if "e" in num else 0.5 * 10 ** -d
+            out.append(Token("number", s, float(num), tol))
+    return out
+
+
+def close_to(value: float, source: float, tol: float) -> bool:
+    return abs(value - source) <= tol + 1e-9 * abs(source) + 1e-12
+
+
+# Which kinds of source a printed kind may match.
+MATCHES = {"usd_m": ("usd",), "usd": ("usd",), "pct": ("pct",), "x": ("x", "number"),
+           "shares": ("shares",), "ordinal": ("ordinal",), "number": ("number", "count"),
+           "date": ("date",), "fy": ("fy",), "accession": ("accession",)}
+
+
+class Pool:
+    """Source values a card may print, each with the record it came from."""
+
+    def __init__(self) -> None:
+        self.entries: dict[str, list[tuple[object, str]]] = {}
+
+    def add(self, kind: str, value, label: str) -> None:
+        if value is None or isinstance(value, bool):
+            return
+        if kind in ("date", "accession"):
+            value = str(value)
+        elif kind == "fy":
+            value = int(value)
+        else:
+            value = float(value)
+            if value != value:            # NaN
+                return
+        self.entries.setdefault(kind, []).append((value, label))
+
+    def extend(self, other: "Pool") -> "Pool":
+        for k, rows in other.entries.items():
+            self.entries.setdefault(k, []).extend(rows)
+        return self
+
+    def find(self, t: Token) -> str | None:
+        for kind in MATCHES[t.kind]:
+            for value, label in self.entries.get(kind, ()):
+                if isinstance(t.value, str) or t.kind == "fy":
+                    if value == t.value:
+                        return label
+                elif close_to(t.value, value, t.tol):
+                    return label
+        return None
+
+
+# ------------------------------------------------------------------ the ledger
+@dataclass
+class Ledger:
+    """Every figure checked: counted by card and by format, failures kept with
+    the company, card, where it was printed, the printed value and the reason."""
+    checked: int = 0
+    passed: int = 0
+    by_card: dict[str, list[int]] = field(default_factory=dict)
+    by_kind: dict[str, list[int]] = field(default_factory=dict)
+    companies: set = field(default_factory=set)
+    failures: list[dict] = field(default_factory=list)
+
+    def add(self, ok: bool, ticker: str, card: str, where: str, printed: str, kind: str,
+            source: str) -> None:
+        self.checked += 1
+        self.companies.add(ticker)
+        for d, k in ((self.by_card, card), (self.by_kind, kind)):
+            c = d.setdefault(k, [0, 0])
+            c[0] += 1
+            c[1] += ok
+        if ok:
+            self.passed += 1
+        else:
+            self.failures.append({"ticker": ticker, "card": card, "where": where,
+                                  "printed": printed, "reason": source})
+
+    def summary(self, max_failures: int = 60) -> dict:
+        return {"checked": self.checked, "passed": self.passed,
+                "pass_rate": self.passed / self.checked if self.checked else None,
+                "companies": len(self.companies),
+                "by_card": {k: {"checked": c, "passed": p} for k, (c, p) in sorted(self.by_card.items())},
+                "by_format": {k: {"checked": c, "passed": p} for k, (c, p) in sorted(self.by_kind.items())},
+                "failures": self.failures[:max_failures]}
+
+
+class Card:
+    """The checks of one card of one company."""
+
+    def __init__(self, ledger: Ledger, ticker: str, card: str) -> None:
+        self.ledger, self.ticker, self.card = ledger, ticker, card
+
+    def prose(self, text: str, pool: Pool, where: str) -> None:
+        """Every number in `text` must match a source in `pool`."""
+        if not text:
+            return
+        for t in tokens(text):
+            label = pool.find(t)
+            self.ledger.add(label is not None, self.ticker, self.card, where, t.text, t.kind,
+                            label or f"no source for {t.text} in: {text[:160]}")
+
+    def cell(self, text: str, source, label: str, where: str, kind: str | None = None) -> None:
+        """A table cell that prints one figure: it must hold `source` at its
+        printed rounding, 'not available' exactly where `source` is None."""
+        text = text.strip()
+        if source is None:
+            self.ledger.add(text.startswith(NA) or text == "", self.ticker, self.card, where,
+                            text, "not available", f"{label} has no value, the page prints {text!r}")
+            return
+        ts = tokens(text)
+        if not ts:
+            self.ledger.add(False, self.ticker, self.card, where, text, kind or "?",
+                            f"{label} is {source!r}, the page prints {text!r}")
+            return
+        t = ts[0]
+        if isinstance(source, str):
+            ok = t.value == source
+        elif t.kind == "fy":
+            ok = t.value == int(source)
+        else:
+            ok = close_to(t.value, float(source), t.tol)
+        self.ledger.add(ok and (kind is None or t.kind == kind), self.ticker, self.card, where,
+                        t.text, t.kind, label if ok else f"{label} is {source!r}")
+        # Anything else printed in the cell is a figure too.
+        for extra in ts[1:]:
+            self.ledger.add(False, self.ticker, self.card, where, extra.text, extra.kind,
+                            f"a second number in a one-figure cell: {text!r}")
+
+    def value(self, got, source, tol: float, label: str, where: str, kind: str = "trace") -> None:
+        """A number in a chart trace against its source (None: a gap)."""
+        if source is None or got is None:
+            ok = source is None and got is None
+        else:
+            ok = close_to(float(got), float(source), tol)
+        self.ledger.add(ok, self.ticker, self.card, where, repr(got), kind,
+                        label if ok else f"{label} is {source!r}")
+
+
+# ------------------------------------------------------------------ reading a component tree
+def _children(c) -> list:
+    ch = getattr(c, "children", None)
+    if ch is None:
+        return []
+    return list(ch) if isinstance(ch, (list, tuple)) else [ch]
+
+
+def is_figure(c) -> bool:
+    return type(c).__name__ == "Figure"
+
+
+def walk(c):
+    """Every component and string under `c`, depth first."""
+    if c is None:
+        return
+    if isinstance(c, (list, tuple)):
+        for x in c:
+            yield from walk(x)
+        return
+    yield c
+    if isinstance(c, (str, int, float)) or is_figure(c):
+        return
+    for x in _children(c):
+        yield from walk(x)
+
+
+def text_of(c) -> str:
+    """The visible text of a component (strings under it, joined)."""
+    return " ".join(str(x) for x in walk(c) if isinstance(x, (str, int, float))).strip()
+
+
+def own_text(c) -> str:
+    """The strings directly in a component, not in its child components
+    (a statement cell's figure without its revision marker)."""
+    return "".join(str(x) for x in _children(c) if isinstance(x, (str, int, float)))
+
+
+def texts(c, skip: set[int]) -> list[tuple[str, str]]:
+    """(where, text) of every visible string and hover title under `c`, except
+    under the components in `skip` (cells checked by position)."""
+    out = []
+
+    def go(x, path):
+        if x is None or id(x) in skip:
+            return
+        if isinstance(x, (list, tuple)):
+            for y in x:
+                go(y, path)
+            return
+        if isinstance(x, (str, int, float)):
+            out.append((path, str(x)))
+            return
+        if is_figure(x):
+            return
+        name = type(x).__name__
+        title = getattr(x, "title", None)
+        if isinstance(title, str):
+            out.append((f"{path}/{name}@title", title))
+        for y in _children(x):
+            go(y, f"{path}/{name}" if path.count("/") < 3 else path)
+    go(c, "")
+    return out
+
+
+def tables(c) -> list:
+    return [x for x in walk(c) if type(x).__name__ == "Table"]
+
+
+def rows_of(table) -> tuple[list, list[list]]:
+    """(header cells, body rows of cells) of a dbc.Table."""
+    head, body = [], []
+    for x in _children(table):
+        kind = type(x).__name__
+        for tr in _children(x):
+            cells = _children(tr)
+            (head if kind == "Thead" else body).append(cells)
+    return (head[0] if head else []), body
+
+
+def definitions(c) -> list[tuple[str, str]]:
+    """(term, definition) text pairs of every html.Dl under `c`."""
+    out = []
+    for dl in (x for x in walk(c) if type(x).__name__ == "Dl"):
+        ch = _children(dl)
+        out += [(text_of(t), text_of(d)) for t, d in zip(ch[::2], ch[1::2])]
+    return out
+
+
+def first_number(text: str) -> Token | None:
+    ts = tokens(text)
+    return ts[0] if ts else None
+
+
+# ------------------------------------------------------------------ sources read again
+def raw_close_on_or_before(extract_dir: Path, ticker: str, day: str | None) -> tuple[float, str] | None:
+    path = extract_dir / "prices" / f"{ticker}.csv"
+    if not path.exists():
+        return None
+    best = None
+    with path.open() as fh:
+        for r in csv.DictReader(fh):
+            if r["close"] and (day is None or r["date"] <= day) and (best is None or r["date"] > best[1]):
+                best = (float(r["close"]), r["date"])
+    return best
+
+
+def raw_range(extract_dir: Path, ticker: str, weeks: int = 52) -> tuple[float, float, str, str] | None:
+    """Lowest low and highest high over the `weeks` weeks to the file's last
+    day (written again from multiples.traded_range's rule)."""
+    path = extract_dir / "prices" / f"{ticker}.csv"
+    if not path.exists():
+        return None
+    with path.open() as fh:
+        rows = [r for r in csv.DictReader(fh) if r["low"] and r["high"]]
+    last = max(r["date"] for r in rows)
+    start = (date.fromisoformat(last) - timedelta(weeks=weeks) + timedelta(days=1)).isoformat()
+    inside = [r for r in rows if start <= r["date"] <= last]
+    return (min(float(r["low"]) for r in inside), max(float(r["high"]) for r in inside),
+            min(r["date"] for r in inside), last)
+
+
+def percentile_inc(values: list[float], p: float) -> float:
+    """PERCENTILE.INC written again: straight line between the sorted values."""
+    xs = sorted(values)
+    k = (len(xs) - 1) * p
+    lo = int(k)
+    hi = min(lo + 1, len(xs) - 1)
+    return xs[lo] + (xs[hi] - xs[lo]) * (k - lo)
+
+
+COMPOSITES = {
+    "debt": lambda v: _sum(v, "long_term_debt", "short_term_debt"),
+    "capex less depreciation": lambda v: _diff(v, "capex", "depreciation"),
+    "free cash flow": lambda v: _diff(v, "operating_cash_flow", "capex"),
+    "working capital": lambda v: (None if any(v.get(k) is None for k in
+                                              ("current_assets", "cash", "current_liabilities",
+                                               "short_term_debt"))
+                                  else (v["current_assets"] - v["cash"])
+                                  - (v["current_liabilities"] - v["short_term_debt"])),
+    "after-tax operating profit": lambda v: (
+        None if any(v.get(k) is None for k in ("operating_income", "income_tax", "pretax_income"))
+        or v["pretax_income"] <= 0
+        else v["operating_income"] * (1 - v["income_tax"] / v["pretax_income"])),
+    "dividends + buybacks": lambda v: _sum(v, "dividends_paid", "buybacks"),
+    "income before tax - income tax": lambda v: _diff(v, "pretax_income", "income_tax"),
+}
+# Ratios of sums over a run of years that the default assumptions print
+# (before they are kept within a slider's range).
+RATIOS_OF_SUMS = (("capex less depreciation", "after-tax operating profit"),
+                  ("free cash flow", "after-tax operating profit"),
+                  ("working capital", "revenue"), ("operating_income", "revenue"),
+                  ("share_based_compensation", "revenue"), ("depreciation", "revenue"),
+                  ("dividends_paid", "net_income"), ("dividends + buybacks", "net_income"),
+                  ("dividends_paid", "income before tax - income tax"),
+                  ("income_tax", "pretax_income"))
+
+
+def _sum(v, a, b):
+    return None if v.get(a) is None or v.get(b) is None else v[a] + v[b]
+
+
+def _diff(v, a, b):
+    return None if v.get(a) is None or v.get(b) is None else v[a] - v[b]
+
+
+def filing_pool(years: dict[int, dict[str, float]]) -> Pool:
+    """The raw 10-K values of one company, each line and each composite the
+    valuation rules use, alone and summed over every run of 2 to 5 fiscal
+    years (the defaults' texts print such sums), and two-year average debt."""
+    p = Pool()
+    lines: dict[str, dict[int, float]] = {}
+    for y, v in years.items():
+        p.add("fy", y, "a fiscal year in the raw 10-K facts")
+        for k, x in v.items():
+            lines.setdefault(k, {})[y] = x
+        for k, f in COMPOSITES.items():
+            x = f(v)
+            if x is not None:
+                lines.setdefault(k, {})[y] = x
+    for k, by_year in lines.items():
+        kind = "usd"
+        if k in ("shares_diluted",):
+            kind = "shares"
+        for y, x in by_year.items():
+            p.add(kind, x, f"raw 10-K {k} FY{y}")
+        ys = sorted(by_year)
+        for n in range(2, 6):
+            for i in range(len(ys)):
+                run = [y for y in ys if ys[i] <= y < ys[i] + n]
+                if len(run) >= 2 and run[0] == ys[i]:
+                    p.add(kind, sum(by_year[y] for y in run),
+                          f"raw 10-K {k}, sum FY{run[0]}-FY{run[-1]}")
+    for n in range(1, 6):
+        for end in years:
+            run = [y for y in range(end - n + 1, end + 1) if y in years]
+            if len(run) != n:
+                continue
+            for num, den in RATIOS_OF_SUMS:
+                # The rules sum the years of the run that report both lines.
+                used = [y for y in run if lines.get(num, {}).get(y) is not None
+                        and lines.get(den, {}).get(y) is not None]
+                if not used:
+                    continue
+                a = sum(lines[num][y] for y in used)
+                b = sum(lines[den][y] for y in used)
+                span = f"FY{used[0]}-FY{used[-1]}"
+                p.add("usd", a, f"raw 10-K {num}, summed over the years of {span} with {den}")
+                p.add("usd", b, f"raw 10-K {den}, summed over the years of {span} with {num}")
+                if b:
+                    p.add("pct", a / b, f"raw 10-K {num} / {den}, summed {span}")
+                    p.add("pct", 1 - a / b, f"1 - raw 10-K {num} / {den}, summed {span}")
+    debt = lines.get("debt", {})
+    for y in debt:
+        if y - 1 in debt:
+            p.add("usd", (debt[y] + debt[y - 1]) / 2, f"average raw 10-K debt FY{y - 1}-FY{y}")
+    return p
+
+
+def add_object(p: Pool, obj, label: str, depth: int = 0) -> None:
+    """Every number on a valuation result (a dataclass, list or dict), with
+    its path as the label: money as usd, fractions as pct, any float also as
+    a plain number."""
+    if obj is None or depth > 6:
+        return
+    if isinstance(obj, bool):
+        return
+    if isinstance(obj, (int, float)):
+        p.add("usd", obj, label)
+        p.add("pct", obj, label)
+        p.add("x", obj, label)
+        p.add("number", obj, label)
+        p.add("shares", obj, label)
+        if isinstance(obj, int):
+            p.add("count", obj, label)
+        return
+    if isinstance(obj, str):
+        if re.fullmatch(r"\d{4}-\d{2}(-\d{2})?", obj):
+            p.add("date", obj, label)
+        elif re.fullmatch(r"\d{10}-\d{2}-\d{6}", obj):
+            p.add("accession", obj, label)
+        return
+    if isinstance(obj, date):
+        p.add("date", obj.isoformat(), label)
+        return
+    if is_dataclass(obj):
+        for f in fields(obj):
+            add_object(p, getattr(obj, f.name), f"{label}.{f.name}", depth + 1)
+        return
+    if isinstance(obj, dict):
+        for k, v in obj.items():
+            add_object(p, v, f"{label}[{k}]", depth + 1)
+        return
+    if isinstance(obj, (list, tuple)):
+        for i, v in enumerate(obj):
+            add_object(p, v, f"{label}[{i}]", depth + 1)
+
+
+# ------------------------------------------------------------------ the company's sources
+@dataclass
+class Sources:
+    """What every card of one company is checked against."""
+    ticker: str
+    con: object
+    extract_dir: Path
+    years: dict[int, dict[str, float]]          # raw 10-K values (evaluation.traced_values)
+    accessions: set[str]
+    risk_free: tuple[float, str]                 # raw Treasury 10-year yield and date
+    latest_close: str | None                     # latest close date across the raw price files
+
+    def base_pool(self) -> Pool:
+        p = filing_pool(self.years)
+        for a in self.accessions:
+            p.add("accession", a, "an accession of the company's filings")
+        rf, rf_date = self.risk_free
+        p.add("pct", rf, "raw Treasury CSV, 10-year par yield")
+        p.add("date", rf_date, "raw Treasury CSV, date of the 10-year yield")
+        if self.latest_close:
+            p.add("date", self.latest_close, "latest close date in the raw price files")
+        close = raw_close_on_or_before(self.extract_dir, self.ticker, None)
+        if close:
+            p.add("usd", close[0], "raw Yahoo price file, latest close")
+            p.add("date", close[1], "raw Yahoo price file, latest close date")
+        cik = self.con.execute("SELECT sic FROM raw.companies WHERE ticker=?",
+                               [self.ticker]).fetchone()
+        if cik and cik[0]:
+            p.add("count", int(cik[0]), "SIC code in the SEC submissions file")
+        return p
+
+
+def _fy_pool(p: Pool, years) -> None:
+    for y in years:
+        p.add("fy", y, "a fiscal year shown")
+
+
+# ------------------------------------------------------------------ cards
+def check_statements(card: Card, src: Sources, tab: str, table, years: list[int],
+                     ttm_row: dict | None, revisions: dict) -> None:
+    """Each line by fiscal year against the raw value behind its stored fact,
+    the TTM column against mart.ttm, each revision marker against its row."""
+    con, t = src.con, src.ticker
+    head, body = rows_of(table)
+    concepts = con.execute("SELECT concept, label, unit, core FROM staging.concepts "
+                           "WHERE statement = ? ORDER BY position", [tab]).fetchall()
+    stored = {(c, y): (v, d) for c, y, v, d in con.execute(
+        "SELECT concept, fiscal_year, value, derived FROM staging.fundamentals WHERE ticker = ?",
+        [t]).fetchall()}
+    printed_loans = {y: v for y, v in con.execute(
+        "SELECT fiscal_year, loans FROM staging.stg_printed_loans WHERE ticker = ?", [t]).fetchall()}
+    by_label = {row[0] and text_of(row[0]).replace("explain", "").strip(): row for row in body}
+    shown = [c for c in concepts if c[3] or any((c[0], y) in stored or
+                                                (c[0] == "loans" and y in printed_loans)
+                                                for y in years)]
+    card.ledger.add(len(shown) == len(body), t, card.card, f"{tab}: lines",
+                    str(len(body)), "number", f"{len(shown)} lines in staging.concepts")
+    heads = [text_of(h) for h in head]
+    for i, y in enumerate(years):
+        card.cell(heads[i + 1], y, "fiscal year of the column", f"{tab} head", "fy")
+    pool = Pool()
+    _fy_pool(pool, years)
+    for a in src.accessions:
+        pool.add("accession", a, "an accession of the company's filings")
+    for concept, label, unit, core in shown:
+        row = by_label.get(label)
+        if row is None:
+            card.ledger.add(False, t, card.card, f"{tab}: {label}", "", "line",
+                            "line missing from the table")
+            continue
+        kind = {"USD": "usd_m", "USD/shares": "usd", "shares": "shares"}[unit]
+        for i, y in enumerate(years):
+            cell = row[i + 1]
+            raw = src.years.get(y, {}).get(concept)
+            label_src = f"raw 10-K {concept} FY{y}"
+            if raw is None and concept == "loans" and y in printed_loans:
+                raw, label_src = printed_loans[y], f"loans printed in the Exhibit 13 balance sheet FY{y}"
+            if (concept, y) in stored and raw is None:
+                label_src = f"stored {concept} FY{y} with no raw 10-K row"
+            card.cell(own_text(cell), raw, label_src, f"{tab}: {label} FY{y}", kind)
+            rev = revisions.get((concept, y))
+            # A revised figure carries its marker, an unrevised one none.
+            marked = any(not isinstance(x, str) and x is not cell and isinstance(getattr(x, "title", None), str)
+                         for x in walk(cell))
+            card.ledger.add(marked == (rev is not None), t, card.card, f"{tab}: {label} FY{y} marker",
+                            "marker" if marked else "no marker", "revision",
+                            "mart.revisions row" if rev is not None else "no mart.revisions row")
+            for x in walk(cell):
+                tt = getattr(x, "title", None) if not isinstance(x, str) else None
+                if not isinstance(tt, str):
+                    continue
+                if x is cell:
+                    card.prose(tt, pool, f"{tab}: {label} FY{y} source")
+                elif rev is not None:
+                    rp = Pool().extend(pool)
+                    for k in ("first_value", "latest_value", "change_amount"):
+                        rp.add("usd" if unit != "shares" else "shares", rev.get(k), f"mart.revisions.{k}")
+                        rp.add("usd", rev.get(k), f"mart.revisions.{k}")
+                    rp.add("pct", rev.get("change_pct"), "mart.revisions.change_pct")
+                    rp.add("count", rev.get("filings"), "mart.revisions.filings")
+                    for k in ("first_filed", "latest_filed"):
+                        rp.add("date", rev.get(k), f"mart.revisions.{k}")
+                    for k in ("first_accession", "latest_accession"):
+                        rp.add("accession", rev.get(k), f"mart.revisions.{k}")
+                    rp.add("x", rev.get("split_ratio"), "mart.revisions.split_ratio")
+                    rp.add("number", rev.get("split_ratio"), "mart.revisions.split_ratio")
+                    card.prose(tt, rp, f"{tab}: {label} FY{y} revision")
+                else:
+                    card.ledger.add(False, t, card.card, f"{tab}: {label} FY{y}", tt[:40],
+                                    "revision", "a revision marker with no mart.revisions row")
+        if ttm_row is not None:
+            cell = row[len(years) + 1]
+            text = own_text(cell)
+            if concept in queries.TTM_FLOWS or concept in queries.TTM_BALANCES:
+                card.cell(text, ttm_row.get(concept), f"mart.ttm.{concept}", f"{tab}: {label} TTM", kind)
+                tp = Pool().extend(pool)
+                tp.add("date", ttm_row["period_end"], "mart.ttm.period_end")
+                for q in src.con.execute(
+                        "SELECT accession FROM staging.quarterly_fundamentals WHERE ticker=?",
+                        [t]).fetchall():
+                    tp.add("accession", q[0], "staging.quarterly_fundamentals.accession")
+                for y in range(min(years) - 1, max(years) + 3):
+                    tp.add("fy", y, "a fiscal year of the quarters")
+                card.prose(getattr(cell, "title", "") or "", tp, f"{tab}: {label} TTM source")
+            else:
+                card.cell(text or "", None, "no TTM figure for this line", f"{tab}: {label} TTM")
+    if ttm_row is not None:
+        card.prose(text_of(head[-1]), _date_pool(ttm_row["period_end"], "mart.ttm.period_end"),
+                   f"{tab}: TTM head")
+
+
+def _date_pool(d, label: str) -> Pool:
+    p = Pool()
+    p.add("date", str(d), label)
+    return p
+
+
+def latest_ttm_row(con, ticker: str) -> dict | None:
+    cur = con.execute("SELECT * FROM mart.ttm WHERE ticker = ? AND is_latest", [ticker])
+    row = cur.fetchone()
+    return None if row is None else dict(zip([d[0] for d in cur.description], row))
+
+
+def check_ratios(card: Card, src: Sources, table, years: list[int], ttm_row: dict | None,
+                 basis: str, cells: bool) -> None:
+    """Each ratio by fiscal year against mart.ratios and its TTM against
+    mart.ratios_ttm (when `cells`); every strip against mart.ratio_percentiles."""
+    con, t = src.con, src.ticker
+    head, body = rows_of(table)
+    mart = {(r, y): v for r, y, v in con.execute(
+        "SELECT ratio, fiscal_year, value FROM mart.ratios WHERE ticker = ?", [t]).fetchall()}
+    ttm = {} if ttm_row is None else dict(con.execute(
+        "SELECT ratio, value FROM mart.ratios_ttm WHERE ticker = ? AND period_end = ?",
+        [t, ttm_row["period_end"]]).fetchall())
+    label_to_ratio = {lab: (k, kind) for k, (lab, kind) in queries.RATIO_LABELS.items()}
+    fmt_kind = {"pct": "pct", "x": "x", "usd": "usd_m"}
+    pct_rows = {r[0]: r for r in con.execute(
+        "SELECT ratio, period, division, value, unranked_reason, division_rank, "
+        "division_percentile, all_percentile, all_ranked FROM mart.ratio_percentiles "
+        "WHERE ticker = ? AND basis = ?", [t, basis]).fetchall()}
+    for row in body:
+        label = text_of(row[0]).replace("explain", "").strip()
+        ratio, kind = label_to_ratio[label]
+        if cells:
+            for i, y in enumerate(years):
+                card.cell(text_of(row[i + 1]), mart.get((ratio, y)), f"mart.ratios {ratio} FY{y}",
+                          f"ratios: {label} FY{y}", fmt_kind[kind])
+            if ttm_row is not None:
+                cell = row[len(years) + 1]
+                if ratio in ttm:
+                    card.cell(text_of(cell), ttm[ratio], f"mart.ratios_ttm {ratio}",
+                              f"ratios: {label} TTM", fmt_kind[kind])
+                else:
+                    card.cell(text_of(cell), None, "no TTM version of this ratio",
+                              f"ratios: {label} TTM")
+        check_strip(card, src, row[-1], ratio, kind, basis, pct_rows.get(ratio))
+
+
+def check_strip(card: Card, src: Sources, cell, ratio: str, kind: str, basis: str, own) -> None:
+    con, t = src.con, src.ticker
+    where = f"strip {basis}: {ratio}"
+    if own is None:
+        card.ledger.add(text_of(cell) == "", t, card.card, where, text_of(cell), "strip",
+                        "no mart.ratio_percentiles row")
+        return
+    _, period, division, value, reason, rank, pctl, all_pct, all_ranked = own
+    others = con.execute(
+        "SELECT ticker, value FROM mart.ratio_percentiles WHERE basis = ? AND ratio = ? "
+        "AND division = ? AND unranked_reason IS NULL", [basis, ratio, division]).fetchall()
+    if not others:
+        card.ledger.add(text_of(cell) == "", t, card.card, where, text_of(cell), "strip",
+                        "the division ranks no company")
+        return
+    by = dict(others)
+    p = Pool()
+    fk = {"pct": "pct", "x": "x", "usd": "usd"}[kind]
+    p.add(fk, value, f"mart.ratio_percentiles value ({t})")
+    p.add(fk, statistics.median(by.values()), "median of the division's ranked values, recomputed")
+    p.add("count", len(others), "number of ranked companies in the division")
+    p.add("count", rank, "mart.ratio_percentiles.division_rank")
+    p.add("count", all_ranked, "mart.ratio_percentiles.all_ranked")
+    for x, lab in ((pctl, "division_percentile"), (all_pct, "all_percentile")):
+        if x is not None:
+            p.add("ordinal", round(x * 100), f"mart.ratio_percentiles.{lab} x 100")
+    m = re.search(r"FY(\d{4})", period or "")
+    if m:
+        p.add("fy", int(m.group(1)), "mart.ratio_percentiles.period")
+    for d in re.findall(r"\d{4}-\d{2}-\d{2}", period or ""):
+        p.add("date", d, "mart.ratio_percentiles.period")
+    for x in walk(cell):
+        if isinstance(x, str):
+            continue
+        title = getattr(x, "title", None)
+        cls = getattr(x, "className", "") or ""
+        if "strip-dot" in cls and "strip-self" not in cls and isinstance(title, str):
+            tick, _, rest = title.partition(" ")
+            tok = first_number(rest)
+            card.cell(rest.replace(" (beyond the strip's end)", ""), by.get(tick),
+                      f"mart.ratio_percentiles value ({tick})", f"{where} dot {tick}", tok and tok.kind)
+        elif isinstance(title, str):
+            card.prose(title, p, f"{where} title")
+    for x in _children(cell):
+        if type(x).__name__ == "Div" and "strip-text" in (getattr(x, "className", "") or ""):
+            card.prose(text_of(x), p, f"{where} text")
+
+
+def check_snapshot(card: Card, src: Sources, comp) -> None:
+    con, t = src.con, src.ticker
+    cur = con.execute("SELECT * FROM mart.valuation_snapshot WHERE ticker = ?", [t])
+    row = cur.fetchone()
+    p = Pool()
+    if row is not None:
+        snap = dict(zip([d[0] for d in cur.description], row))
+        for k in ("market_cap", "enterprise_value", "price"):
+            p.add("usd", snap[k], f"mart.valuation_snapshot.{k}")
+        for k in ("pe", "ev_ebit"):
+            p.add("x", snap[k], f"mart.valuation_snapshot.{k}")
+        p.add("pct", snap["fcf_yield"], "mart.valuation_snapshot.fcf_yield")
+        p.add("shares", snap["shares"], "mart.valuation_snapshot.shares")
+        for k in ("shares_split_factor", "eps_split_factor"):
+            p.add("number", snap[k], f"mart.valuation_snapshot.{k}")
+        p.add("date", snap["shares_as_of"], "mart.valuation_snapshot.shares_as_of")
+        p.add("date", snap["price_date"], "mart.valuation_snapshot.price_date")
+        p.add("fy", snap["fiscal_year"], "mart.valuation_snapshot.fiscal_year")
+        close = raw_close_on_or_before(src.extract_dir, t, str(snap["price_date"]))
+        if close is None or abs(close[0] - snap["price"]) > 1e-9 or close[1] != str(snap["price_date"]):
+            card.ledger.add(False, t, card.card, "snapshot close", str(snap["price"]), "usd",
+                            f"raw Yahoo file close {close}")
+    shown = bool(definitions(comp))
+    card.ledger.add(shown == (row is not None), t, card.card, "snapshot", "", "not available",
+                    "mart.valuation_snapshot row" if row is not None else "no snapshot row")
+    for where, text in texts(comp, set()):
+        card.prose(text, p, f"snapshot{where}")
+
+
+def dcf_pool(src: Sources, inputs: val.Inputs, a: val.Assumptions | None, ov: dict) -> Pool:
+    """The DCF card's sources: the raw filings, Treasury and price rows, the
+    inputs and defaults, and every result of the valuation functions at these
+    assumptions, with the few quantities the card derives from them."""
+    p = src.base_pool()
+    add_object(p, inputs.base, "valuation.company_inputs.base")
+    for k in ("price", "shares", "risk_free", "book_equity", "diluted_shares",
+              "shares_split_factor", "diluted_split_factor"):
+        add_object(p, getattr(inputs, k), f"valuation.company_inputs.{k}")
+    for k in ("price_date", "risk_free_date", "shares_as_of", "latest_close_date", "diluted_accession"):
+        add_object(p, getattr(inputs, k), f"valuation.company_inputs.{k}")
+    p.add("fy", inputs.fiscal_year, "valuation.company_inputs.fiscal_year")
+    p.add("fy", inputs.diluted_fiscal_year, "valuation.company_inputs.diluted_fiscal_year")
+    if inputs.price is not None and inputs.shares is not None:
+        p.add("usd", inputs.price * inputs.shares, "market value of equity: cover-page shares x close")
+    roes = src.con.execute("SELECT count(*) FROM mart.ratios WHERE ticker = ? AND ratio = 'roe' "
+                           "AND value IS NOT NULL", [src.ticker]).fetchone()[0]
+    p.add("count", roes, "years with an ROE in mart.ratios")
+    roe_values = [r[0] for r in src.con.execute(
+        "SELECT value FROM mart.ratios WHERE ticker = ? AND ratio = 'roe' AND value IS NOT NULL",
+        [src.ticker]).fetchall()]
+    if roe_values:
+        p.add("pct", statistics.median(roe_values), "median of the yearly ROEs in mart.ratios")
+    for k, d in {**inputs.defaults, **inputs.ri_defaults}.items():
+        add_object(p, d.value, f"default {k}")
+    if inputs.beta_fit is not None:
+        b = inputs.beta_fit
+        p.add("count", len(b.months), "beta regression: monthly returns")
+        if b.months:
+            p.add("date", b.months[0], "beta regression: first month")
+            p.add("date", b.months[-1], "beta regression: last month")
+        add_object(p, b.covariance, "beta regression covariance")
+        add_object(p, b.variance, "beta regression variance")
+        add_object(p, b.value, "beta regression slope")
+    if inputs.record is not None:
+        add_object(p, inputs.record, "valuation.three_year_record")
+    if inputs.risk_free_date and inputs.latest_close_date:
+        p.add("count", val.business_days_between(inputs.risk_free_date, inputs.latest_close_date),
+              "business days from the Treasury date to the latest close")
+    p.add("count", val.STALE_RATE_BUSINESS_DAYS, "valuation.STALE_RATE_BUSINESS_DAYS")
+    p.add("count", val.BETA_MONTHS, "valuation.BETA_MONTHS")
+    for k, v in vars(val).items():
+        if k.isupper() and isinstance(v, (int, float)) and not isinstance(v, bool):
+            add_object(p, v, f"valuation.{k}")
+    for k, (lo, hi, step) in val.REVERSE_RANGES.items():
+        add_object(p, [lo, hi, step], f"valuation.REVERSE_RANGES[{k}]")
+    for s in list(val.SPECS) + list(val.RI_SPECS):
+        add_object(p, [s.low, s.high, s.step], f"slider range of {s.key}")
+        add_object(p, val.TORNADO_STEPS.get(s.key), f"valuation.TORNADO_STEPS[{s.key}]")
+        if s.key in val.TORNADO_STEPS:
+            p.add("number", val.TORNADO_STEPS[s.key] * (100 if s.unit == "%" else 1),
+                  f"valuation.TORNADO_STEPS[{s.key}] as printed")
+    # The WACC sentence reads the sliders even when another assumption is
+    # still missing and the DCF cannot run.
+    v = {k: ov.get(k) if ov.get(k) is not None else inputs.defaults[k].value
+         for k in ("beta", "equity_risk_premium", "cost_of_debt", "tax_rate", "debt_weight")}
+    for k, x in v.items():
+        add_object(p, x, f"slider {k}")
+    if None not in v.values() and inputs.risk_free is not None:
+        ke = inputs.risk_free + v["beta"] * v["equity_risk_premium"]
+        kd = v["cost_of_debt"] * (1 - v["tax_rate"])
+        w = v["debt_weight"]
+        p.add("pct", ke, "cost of equity = Treasury + beta x premium (sliders)")
+        p.add("pct", kd, "cost of debt x (1 - tax) (sliders)")
+        p.add("pct", 1 - w, "equity weight = 1 - debt weight (sliders)")
+        p.add("pct", (1 - w) * ke + w * kd, "WACC from the sliders")
+    if a is None:
+        return p
+    add_object(p, a, "valuation.Assumptions")
+    for k in ("cost_of_equity", "wacc", "discount_rate"):
+        add_object(p, getattr(a, k), f"valuation.Assumptions.{k}")
+    if hasattr(a, "after_tax_cost_of_debt"):
+        add_object(p, a.after_tax_cost_of_debt, "valuation.Assumptions.after_tax_cost_of_debt")
+    p.add("pct", a.cost_of_debt * (1 - a.tax_rate), "cost of debt x (1 - tax)")
+    p.add("pct", 1 - a.debt_weight, "equity weight = 1 - debt weight")
+    if a.reinvestment_rate > 0:
+        p.add("pct", a.revenue_growth / a.reinvestment_rate, "growth / reinvestment rate")
+    if inputs.base is None:
+        return p
+    try:
+        r = val.dcf(inputs.base, a)
+    except ValueError:
+        return p
+    add_object(p, r, "valuation.dcf")
+    p.add("pct", r.pv_terminal / r.enterprise_value, "terminal value share of enterprise value")
+    if inputs.price:
+        p.add("pct", r.per_share / inputs.price - 1, "DCF value / close - 1")
+    dil = inputs.dilution(r.equity_value)
+    if dil is not None:
+        add_object(p, dil, "valuation.Dilution")
+        p.add("pct", abs(dil.gap), "dilution gap")
+    add_object(p, val.sensitivity(inputs.base, a), "valuation.sensitivity")
+    rec = inputs.record or val.Record(None, NA, None, NA)
+    add_object(p, val.reverse_dcf(inputs.base, a, inputs.price, rec), "valuation.reverse_dcf")
+    return p
+
+
+def check_dcf(card: Card, src: Sources, inputs: val.Inputs, ov: dict, panel, live: str,
+              hows: list[str]) -> Pool:
+    a = inputs.assumptions(ov)
+    p = dcf_pool(src, inputs, a, ov)
+    skip: set[int] = set()
+    r = None
+    if a is not None and inputs.base is not None:
+        try:
+            r = val.dcf(inputs.base, a)
+        except ValueError:
+            r = None
+    for tbl in tables(panel):
+        head, body = rows_of(tbl)
+        heads = [text_of(h) for h in head]
+        tid = getattr(tbl, "id", None)
+        if heads and heads[0] == "USD m" and r is not None:
+            attrs = {"Revenue": "revenue", "After-tax operating profit": "nopat",
+                     "Capex beyond depreciation": "capital",
+                     "Increase in working capital": "working_capital", "Free cash flow": "fcf",
+                     "Present value": "pv"}
+            for row in body:
+                label = text_of(row[0])
+                attr = attrs.get(label, "sbc")
+                for i, y in enumerate(r.years):
+                    # 'USD m' head: '41,899' is read as $41,899m
+                    card.cell(text_of(row[i + 1]) + "m", getattr(y, attr),
+                              f"valuation.dcf year {y.t} {attr}", f"dcf table: {label} year {y.t}",
+                              "shares")
+                    skip.add(id(row[i + 1]))
+        elif tid == "dcf-grid" and r is not None:
+            g = val.sensitivity(inputs.base, a)
+            for j, gr in enumerate(g.growths):
+                card.cell(heads[j + 1], gr, "valuation.sensitivity growth", "grid head", "pct")
+            for i, row in enumerate(body):
+                card.cell(text_of(row[0]), g.rates[i], "valuation.sensitivity rate", "grid rate", "pct")
+                for j, v in enumerate(g.values[i]):
+                    text = text_of(row[j + 1])
+                    if v is None:
+                        card.ledger.add(text == "rate <= growth", src.ticker, card.card, "grid",
+                                        text, "usd", "valuation.sensitivity has no value")
+                    else:
+                        card.cell(text, v, f"valuation.sensitivity [{i}][{j}]", f"grid [{i}][{j}]", "usd")
+                    skip.add(id(row[j + 1]))
+                skip.add(id(row[0]))
+            skip.update(id(h) for h in head)
+        elif tid == "dcf-bridge" and r is not None:
+            fy = inputs.fiscal_year
+            last = src.years.get(fy, {})
+            card.cell(text_of(body[0][1]), r.enterprise_value, "valuation.dcf enterprise value",
+                      "bridge: EV", "usd_m")
+            for ln, row in zip(inputs.bridge, body[1:-1]):
+                parts = ("long_term_debt", "short_term_debt") if ln.key == "debt" else (ln.key,)
+                got = [last.get(c) for c in parts]
+                want = None if None in got else sum(got)
+                # '-$45,492m' for a claim deducted, '+$10,270m' for cash added,
+                # '(not deducted) $1,722m' for the leases listed only (bridge.py)
+                text = text_of(row[1])
+                if want is not None:
+                    sign = ("-" if ln.sign < 0 else "+") if ln.counted else "(not deducted) "
+                    card.ledger.add(text.startswith(sign), src.ticker, card.card,
+                                    f"bridge: {ln.key} sign", text, "usd_m",
+                                    f"bridge.py: {'deducted' if ln.sign < 0 else 'added'}"
+                                    + ("" if ln.counted else ", listed only"))
+                    text = text.removeprefix(sign)
+                card.cell(text, want, f"raw 10-K {'+'.join(parts)} FY{fy}", f"bridge: {ln.key}", "usd_m")
+                acc = text_of(row[3])
+                if want is None:
+                    card.cell(acc, None, "no accession: line not tagged", f"bridge: {ln.key} accession")
+                else:
+                    for tok in tokens(acc):
+                        card.ledger.add(tok.value in src.accessions, src.ticker, card.card,
+                                        f"bridge: {ln.key} accession", tok.text, "accession",
+                                        "an accession of the company's 10-K facts")
+                skip.update({id(row[1]), id(row[3])})
+            card.cell(text_of(body[-1][1]), r.equity_value, "valuation.dcf equity value",
+                      "bridge: equity", "usd_m")
+            skip.update({id(body[0][1]), id(body[-1][1])})
+        elif tid == "dcf-reverse-table" and r is not None:
+            rec = inputs.record or val.Record(None, NA, None, NA)
+            rv = val.reverse_dcf(inputs.base, a, inputs.price, rec)
+            for key, im, own, row in (("revenue_growth", rv.growth, rec.growth, body[0]),
+                                      ("operating_margin", rv.margin, rec.margin, body[1])):
+                text = text_of(row[1])
+                if im is None or im.solved:
+                    card.cell(text, None if im is None else im.value, f"valuation.reverse_dcf {key}",
+                              f"reverse: {key} implied", "pct")
+                else:
+                    card.ledger.add(text == "no solution in range", src.ticker, card.card,
+                                    f"reverse: {key}", text, "pct", "valuation.reverse_dcf: no solution")
+                card.cell(text_of(row[2]), getattr(a, key), f"slider {key}", f"reverse: {key} slider", "pct")
+                card.cell(text_of(row[3]), inputs.defaults[key].value, f"default {key}",
+                          f"reverse: {key} default", "pct")
+                card.cell(text_of(row[4]), own, f"three-year record {key}", f"reverse: {key} own", "pct")
+                skip.update(id(c) for c in row[1:])
+    # 'not available' in the summary exactly where the source has no value
+    for dt, dd in definitions(panel):
+        if dt == "Diluted share count (latest 10-K)":
+            card.ledger.add(dd.startswith(NA) == (inputs.diluted_shares is None), src.ticker,
+                            card.card, "dcf: diluted share count", dd[:40], "not available",
+                            "valuation.company_inputs.diluted_shares")
+        elif dt.startswith("Close"):
+            card.ledger.add(dd.startswith(NA) == (inputs.price is None), src.ticker, card.card,
+                            "dcf: close", dd[:40], "not available", "raw Yahoo price file")
+    for where, text in texts(panel, skip):
+        card.prose(text, p, f"dcf{where}")
+    card.prose(live, p, "dcf live region")
+    for spec, how in zip(val.SPECS, hows):
+        card.prose(how, p, f"slider default: {spec.key}")
+    return p
+
+
+def check_scenarios(card: Card, src: Sources, inputs: val.Inputs, ov: dict, box, fig, note: str,
+                    pool: Pool) -> None:
+    a = inputs.assumptions(ov)
+    skip: set[int] = set()
+    p = Pool().extend(pool)
+    if a is not None and inputs.base is not None and a.discount_rate > a.terminal_growth:
+        s = val.scenarios(inputs.history, inputs.base, a, inputs.price)
+        add_object(p, s, "valuation.scenarios")
+        for sc in s.rows:
+            p.add("ordinal", sc.percentile * 100, "valuation.scenarios percentile")
+        p.add("count", len(s.growth_years), "number of yearly growth rates")
+        p.add("count", len(s.margin_years), "number of operating margins")
+        _fy_pool(p, s.growth_years + s.margin_years)
+        for tbl in tables(box):
+            _, body = rows_of(tbl)
+            for sc, row in zip(s.rows, body):
+                card.cell(text_of(row[1]), sc.revenue_growth, f"{sc.name} growth", f"scenario {sc.name}", "pct")
+                card.cell(text_of(row[2]), sc.operating_margin, f"{sc.name} margin", f"scenario {sc.name}", "pct")
+                card.cell(text_of(row[3]), sc.per_share, f"{sc.name} value", f"scenario {sc.name}", "usd")
+                if sc.gap is not None or inputs.price is not None:
+                    card.cell(text_of(row[4]), sc.gap, f"{sc.name} gap", f"scenario {sc.name}", "pct")
+                    skip.add(id(row[4]))
+                skip.update(id(c) for c in row[1:4])
+        tor = val.tornado(inputs.base, a)
+        add_object(p, tor, "valuation.tornado")
+        bars = [b for b in fig.data if type(b).__name__ == "Bar"]
+        for trace, end in zip(bars, ("low", "high")):
+            drawn = [b for b in tor.bars if getattr(b, f"{end}_value") is not None]
+            for b, x, base, y in zip(drawn, trace.x, trace.base, trace.y):
+                card.value(base + x, getattr(b, f"{end}_value"), 1e-9,
+                           f"valuation.tornado {b.key} {end}", f"tornado {b.key} {end}", "usd")
+                card.value(base, tor.base_value, 1e-9, "valuation.tornado base",
+                           f"tornado {b.key} base", "usd")
+                card.prose(y, p, f"tornado label {b.key}")
+            card.ledger.add(len(drawn) == len(trace.x), src.ticker, card.card, f"tornado {end}",
+                            str(len(trace.x)), "count", f"{len(drawn)} bars in valuation.tornado")
+        for ann in fig.layout.annotations:
+            card.prose(ann.text, p, "tornado annotation")
+    for where, text in texts(box, skip):
+        card.prose(text, p, f"scenarios{where}")
+    card.prose(note, p, "tornado note")
+
+
+def check_football(card: Card, src: Sources, inputs: val.Inputs, ov: dict, peers: list[str],
+                   fig, detail, pool: Pool) -> None:
+    con = src.con
+    p = Pool().extend(pool)
+    v = mu.value(con, inputs.ticker, peers)
+    add_object(p, v, "multiples.value")
+    for b in v.bars:
+        for pt in (b.low, b.median, b.high):
+            if pt is not None:
+                p.add("x", pt.multiple, f"multiples.value {b.method.key} multiple")
+        if b.company_figure is not None:
+            p.add("usd", b.company_figure, f"multiples.value {b.method.key} company figure")
+        if b.method.enterprise and b.plotted:
+            claims = v.company.claims(b.method)
+            p.add("usd", -claims, f"multiples bridge: less net claims ({b.method.key})")
+    for f in v.peers:
+        got = raw_close_on_or_before(src.extract_dir, f.ticker, v.as_of)
+        if got is not None:
+            p.add("usd", got[0], f"raw Yahoo price file of {f.ticker}, close on or before {v.as_of}")
+        for a in src.con.execute("SELECT DISTINCT accession FROM staging.fundamentals WHERE ticker=?",
+                                 [f.ticker]).fetchall():
+            p.add("accession", a[0], f"an accession of {f.ticker}")
+    p.add("date", v.as_of, "multiples.value as of")
+    a = inputs.assumptions(ov)
+    want: dict[str, tuple] = {}
+    if inputs.base is not None and a is not None and a.discount_rate > a.terminal_growth:
+        g = val.sensitivity(inputs.base, a)
+        cells = [x for row in g.values for x in row if x is not None]
+        want["DCF (sensitivity grid)"] = (min(cells), max(cells), "valuation.sensitivity min and max")
+        p.add("count", len(cells), "cells of the sensitivity grid")
+    for b in v.bars:
+        if b.plotted:
+            want[b.method.label] = (b.low.per_share, b.high.per_share, f"multiples.value {b.method.key}")
+    rng = raw_range(src.extract_dir, inputs.ticker)
+    if rng is not None:
+        want["52-week traded range"] = (rng[0], rng[1], "raw Yahoo price file, 52-week low and high")
+        p.add("date", rng[2], "first day of the 52 weeks")
+        p.add("date", rng[3], "last day of the 52 weeks")
+        add_object(p, rng[:2], "raw 52-week range")
+    if fig is not None and fig.data:
+        seen = set()
+        for trace in fig.data:
+            if type(trace).__name__ == "Bar":
+                for y, x, base in zip(trace.y, trace.x, trace.base):
+                    w = want.get(y)
+                    card.value(base, w and w[0], 1e-6, w[2] if w else "no source", f"football {y} low", "usd")
+                    card.value(base + x, w and w[1], 1e-6, w[2] if w else "no source", f"football {y} high", "usd")
+                    seen.add(y)
+            elif trace.name and "one peer" in trace.name:
+                for y, x in zip(trace.y, trace.x):
+                    w = want.get(y)
+                    card.value(x, w and w[0], 1e-6, w[2] if w else "no source", f"football {y} point", "usd")
+                    seen.add(y)
+            elif trace.name and trace.name.startswith("Median"):
+                for y, x in zip(trace.y, trace.x):
+                    mid = (val.dcf(inputs.base, a).per_share if y == "DCF (sensitivity grid)"
+                           else next(b.median.per_share for b in v.bars if b.method.label == y))
+                    card.value(x, mid, 1e-6, "base DCF or peer median", f"football {y} median", "usd")
+        for y, w in want.items():
+            if y not in seen:
+                card.ledger.add(False, src.ticker, card.card, f"football {y}", "", "usd",
+                                f"{w[2]} has a value the chart does not draw")
+        for ann in fig.layout.annotations:
+            card.prose(ann.text or "", p, "football annotation")
+            card.prose(getattr(ann, "hovertext", None) or "", p, "football annotation hover")
+        for trace in fig.data:
+            for row in (trace.customdata or ()):
+                card.prose(str(row[2]) if len(row) > 2 else "", p, "football hover")
+    for where, text in texts(detail, set()):
+        card.prose(text, p, f"football{where}")
+
+
+def check_surface(card: Card, src: Sources, inputs: val.Inputs, ov: dict, view: str, fig,
+                  note: str, pool: Pool) -> None:
+    a = inputs.assumptions(ov)
+    p = Pool().extend(pool)
+    if inputs.base is not None and a is not None and a.discount_rate > a.terminal_growth:
+        s = sf.build(view, inputs.base, a, inputs.price)
+        add_object(p, s, "surface.build")
+        cells = s.cells()
+        add_object(p, [min(cells), max(cells)], "surface.build min and max")
+        p.add("count", len(cells), "points of the surface")
+        if s.price is not None:
+            p.add("count", sum(x >= s.price for x in cells), "points worth at least the price")
+            p.add("pct", s.share_above_price, "surface.share_above_price")
+        surf = [tr for tr in fig.data if type(tr).__name__ == "Surface"]
+        if surf:
+            z = surf[0].z
+            for i, row in enumerate(s.values):
+                for j, x in enumerate(row):
+                    got = z[i][j] if i < len(z) and j < len(z[i]) else "missing"
+                    if got == "missing":
+                        card.ledger.add(False, src.ticker, card.card, f"surface {view} [{i}][{j}]",
+                                        "", "trace", "surface.build has a value the chart lacks")
+                    else:
+                        card.value(got, x, 1e-9, f"surface.build [{i}][{j}]",
+                                   f"surface {view} [{i}][{j}]", "usd")
+    card.prose(note, p, f"surface note {view}")
+
+
+def check_projection(card: Card, src: Sources, inputs: val.Inputs, ov: dict, body, fig,
+                     pool: Pool) -> None:
+    from .views import projection as pv
+    if inputs.is_financial:
+        return
+    con = src.con
+    proj = pj.project(pj.company_rows(con, src.ticker), inputs.base, inputs.assumptions(ov))
+    p = Pool().extend(pool)
+    add_object(p, proj, "projection.project")
+    p.add("usd", proj.max_balance_gap, "projection.project largest balance gap")
+    for c in proj.columns:
+        p.add("fy", c.fiscal_year, "projection column")
+    p.add("usd", 1, "the balance check's limit, $1 (projection.py)")
+    skip: set[int] = set()
+    if proj.available:
+        for tbl in tables(body):
+            if getattr(tbl, "id", None) != "projection-table":
+                continue
+            head, rows = rows_of(tbl)
+            for i, c in enumerate(proj.columns):
+                card.prose(text_of(head[i + 1]), p, "projection head")
+            rows_by = {label: (attr, how) for label, attr, how in pv.ROWS if attr}
+            for row in rows:
+                label = text_of(row[0])
+                if label not in rows_by:
+                    continue
+                attr, how = rows_by[label]
+                kind = {"m": "shares", "m2": "shares", "pct": "pct", "x": "x"}[how]
+                for c, cell in zip(proj.columns, row[1:]):
+                    text = text_of(cell)
+                    if how in ("m", "m2") and text != NA:
+                        text = text + "m"
+                    card.cell(text, getattr(c, attr), f"projection.project FY{c.fiscal_year} {attr}",
+                              f"projection: {label} FY{c.fiscal_year}", kind)
+                    skip.add(id(cell))
+            skip.update(id(h) for h in head)
+        series = {name: attr for name, attr, _ in pv.SERIES}
+        for trace in fig.data:
+            attr = series.get(trace.name)
+            if attr is None:
+                continue
+            for x, y in zip(trace.x, trace.y):
+                col = next((c for c in proj.columns if c.label == x), None)
+                want = None if col is None else getattr(col, attr)
+                card.value(None if y is None else y * 1e6, want, 0.5,
+                           f"projection.project {x} {attr}", f"projection chart {trace.name} {x}", "usd")
+    for where, text in texts(body, skip):
+        card.prose(text, p, f"projection{where}")
+
+
+def check_history(card: Card, src: Sources, multiple: str, fig, summary: str) -> None:
+    """Every point against its mart.multiples_history row; the summary
+    sentence against a median, quartiles and percent rank computed here."""
+    con, t = src.con, src.ticker
+    cols = ("month_end", "basis", "period_end", "figures_known_from", "shares_as_of",
+            "split_factor", multiple, f"{multiple}_reason")
+    rows = [dict(zip(cols, r)) for r in con.execute(
+        f"SELECT {', '.join(cols)} FROM mart.multiples_history WHERE ticker = ? ORDER BY month_end",
+        [t]).fetchall()]
+    p = Pool()
+    if rows:
+        vals = [r[multiple] for r in rows if r[multiple] is not None]
+        dated = [r["month_end"] for r in rows if r[multiple] is not None]
+        p.add("count", len(vals), "month ends with a value in mart.multiples_history")
+        p.add("count", len(rows), "month ends in mart.multiples_history")
+        p.add("count", mh.MIN_POINTS, "multiples_history.MIN_POINTS")
+        last = rows[-1]
+        p.add("x", last[multiple], "mart.multiples_history latest value")
+        p.add("date", last["month_end"].isoformat(), "mart.multiples_history latest month end")
+        if last["period_end"]:
+            p.add("date", last["period_end"].isoformat(), "mart.multiples_history.period_end")
+        if dated:
+            for d in (dated[0], dated[-1]):
+                p.add("date", d.strftime("%Y-%m"), "first or last month end with a value")
+        if len(vals) >= mh.MIN_POINTS:
+            for q in (0.25, 0.5, 0.75):
+                p.add("x", percentile_inc(vals, q), f"PERCENTILE.INC {q} of the month ends, recomputed")
+            if last[multiple] is not None:
+                rank = sum(x < last[multiple] for x in vals) / (len(vals) - 1)
+                p.add("ordinal", round(rank * 100), "PERCENT_RANK of the latest value, recomputed")
+            q1, q3 = percentile_inc(vals, 0.25), percentile_inc(vals, 0.75)
+            top = max(q3 + 3 * (q3 - q1), last[multiple] or 0.0)
+            above = [r for r in rows if r[multiple] is not None and r[multiple] > top]
+            if above:
+                p.add("count", len(above), "month ends above the axis, recomputed")
+                p.add("x", max(r[multiple] for r in above), "highest month end above the axis")
+                for d in (above[0]["month_end"], above[-1]["month_end"]):
+                    p.add("date", d.strftime("%Y-%m"), "first or last month end above the axis")
+        line = [tr for tr in fig.data if tr.name == mh.LABELS[multiple]]
+        if vals:
+            by_month = {r["month_end"].isoformat(): r for r in rows}
+            ys = list(line[0].y) if line else []
+            xs = list(line[0].x) if line else []
+            card.ledger.add(len(xs) == len(rows), t, card.card, f"history {multiple} points",
+                            str(len(xs)), "count", f"{len(rows)} rows in mart.multiples_history")
+            for x, y in zip(xs, ys):
+                r = by_month.get(x)
+                card.value(y, r and r[multiple], 1e-9, f"mart.multiples_history {x} {multiple}",
+                           f"history {multiple} {x}", "x")
+            for x, cd in zip(xs, line[0].customdata or ()):
+                r = by_month.get(x)
+                hp = Pool()
+                if r:
+                    for k in ("period_end", "figures_known_from", "shares_as_of"):
+                        if r[k]:
+                            hp.add("date", r[k].isoformat(), f"mart.multiples_history.{k}")
+                    hp.add("number", r["split_factor"], "mart.multiples_history.split_factor")
+                card.prose(" ".join(str(c) for c in cd), hp, f"history {multiple} {x} hover")
+            for tr in fig.data:
+                if tr.name in ("25th percentile", "Median", "75th percentile"):
+                    q = {"25th percentile": 0.25, "Median": 0.5, "75th percentile": 0.75}[tr.name]
+                    want = percentile_inc(vals, q)
+                    for y in set(tr.y):
+                        card.value(y, want, 1e-9, f"PERCENTILE.INC {q}, recomputed",
+                                   f"history {multiple} {tr.name}", "x")
+                elif tr.name == "Latest":
+                    card.value(tr.y[0], last[multiple], 1e-9, "mart.multiples_history latest",
+                               f"history {multiple} latest", "x")
+        for ann in fig.layout.annotations:
+            card.prose(ann.text or "", p, f"history {multiple} annotation")
+    card.prose(summary, p, f"history {multiple} summary")
+
+
+def check_residual(card: Card, src: Sources, inputs: val.Inputs, ov: dict, panel, live: str,
+                   hows: list[str]) -> None:
+    p = dcf_pool(src, inputs, None, {})
+    add_object(p, inputs.book_equity, "valuation.company_inputs.book_equity")
+    a = inputs.ri_assumptions(ov)
+    skip: set[int] = set()
+    if a is not None and not inputs.ri_missing:
+        add_object(p, a, "valuation.RIAssumptions")
+        for k in ("growth", "persistence"):
+            add_object(p, getattr(a, k), f"valuation.RIAssumptions.{k}")
+        try:
+            r = val.residual_income(inputs.book_equity, inputs.shares, a)
+        except ValueError:
+            r = None
+        if r is not None:
+            add_object(p, r, "valuation.residual_income")
+            add_object(p, r.implied_pb, "valuation.residual_income implied P/B")
+            if inputs.price:
+                p.add("x", inputs.price / r.book_per_share, "close / book per share")
+                p.add("pct", r.per_share / inputs.price - 1, "value / close - 1")
+            g = val.ri_sensitivity(inputs.book_equity, inputs.shares, a)
+            for tbl in tables(panel):
+                head, body = rows_of(tbl)
+                heads = [text_of(h) for h in head]
+                if heads and heads[0] == "USD m":
+                    attrs = {"Opening book equity": "opening_book", "Net income": "net_income",
+                             "Dividends": "dividends", "Closing book equity": "closing_book",
+                             "Residual income": "residual_income", "Present value": "pv"}
+                    for row in body:
+                        attr = attrs[text_of(row[0])]
+                        for y, cell in zip(r.years, row[1:]):
+                            card.cell(text_of(cell) + "m", getattr(y, attr),
+                                      f"valuation.residual_income year {y.t} {attr}",
+                                      f"ri table {attr} year {y.t}", "shares")
+                            skip.add(id(cell))
+                elif getattr(tbl, "id", None) == "ri-grid":
+                    for j, e in enumerate(g.growths):
+                        card.cell(heads[j + 1], e, "valuation.ri_sensitivity ROE", "ri grid head", "pct")
+                    for i, row in enumerate(body):
+                        card.cell(text_of(row[0]), g.rates[i], "valuation.ri_sensitivity rate",
+                                  "ri grid rate", "pct")
+                        for j, x in enumerate(g.values[i]):
+                            text = text_of(row[j + 1])
+                            if x is None:
+                                card.ledger.add(text == "no limit", src.ticker, card.card, "ri grid",
+                                                text, "usd", "valuation.ri_sensitivity has no value")
+                            else:
+                                card.cell(text, x, f"valuation.ri_sensitivity [{i}][{j}]",
+                                          f"ri grid [{i}][{j}]", "usd")
+                            skip.add(id(row[j + 1]))
+                        skip.add(id(row[0]))
+                    skip.update(id(h) for h in head)
+    for where, text in texts(panel, skip):
+        card.prose(text, p, f"residual{where}")
+    card.prose(live, p, "residual live region")
+    for spec, how in zip(val.RI_SPECS, hows):
+        card.prose(how, p, f"slider default: {spec.key}")
+
+
+# ------------------------------------------------------------------ one company, all companies
+@dataclass
+class Context:
+    """What the checks of every company share: the raw 10-K values traced
+    by the evaluation suite, each company's accessions, the raw Treasury
+    yield, the latest raw close date and the peer model the app fits."""
+    con: object
+    extract_dir: Path
+    values: dict
+    accessions: dict
+    risk_free: tuple[float, str]
+    latest_close: str | None
+    peer_model: pr.PeerModel
+
+    def sources(self, ticker: str) -> Sources:
+        return Sources(ticker, self.con, self.extract_dir, self.values.get(ticker, {}),
+                       self.accessions.get(ticker, set()), self.risk_free, self.latest_close)
+
+
+def context(con, extract_dir: Path = config.EXTRACT_DIR, raw=None, facts=None) -> Context:
+    from . import evaluation as ev
+    raw = raw if raw is not None else ev.load_raw(extract_dir)
+    facts = facts if facts is not None else ev._facts(con)
+    accessions: dict[str, set[str]] = {}
+    for f in facts:
+        accessions.setdefault(f["ticker"], set()).add(f["accession"])
+    for t, a in con.execute("SELECT ticker, accession FROM raw.filings").fetchall():
+        accessions.setdefault(t, set()).add(a)
+    return Context(con, extract_dir, ev.traced_values(facts, raw), accessions,
+                   ev.raw_ten_year(extract_dir), ev.raw_latest_close_date(extract_dir), pr.load(con))
+
+
+def check_company(ledger: Ledger, ctx: Context, ticker: str) -> None:
+    """Render the Company view of one company as the app's callbacks do and
+    check every figure on it."""
+    from .views import company as cv
+    from .views import dcf as dv
+    from .views import football as fv
+    from .views import history as hv
+    from .views import projection as pv
+    from .views import residual as rv
+    from .views import scenarios as sv
+
+    con = ctx.con
+    src = ctx.sources(ticker)
+    years = queries.fiscal_years(con, ticker, len(src.years) + 10)    # every stored year
+    ttm = queries.latest_ttm(con, ticker)
+    ttm_row = latest_ttm_row(con, ticker)
+    revs = queries.revisions(con, ticker, years)
+    st = Card(ledger, ticker, "statements")
+    for tab, _ in cv.STATEMENTS:
+        tt = ttm if tab != "per_share" else None
+        table = cv.statement_table(queries.statement(con, ticker, tab, years, tt), years, revs,
+                                   tt.header(tab) if tt else None)
+        check_statements(st, src, tab, table, years, ttm_row if tt else None, revs)
+    name = con.execute("SELECT name FROM raw.companies WHERE ticker = ?", [ticker]).fetchone()[0]
+    for basis in ("fy", "ttm"):
+        table = cv.ratios_panel(con, ticker, years, name, basis)
+        check_ratios(Card(ledger, ticker, "ratios" if basis == "fy" else "percentiles"),
+                     src, table, years, ttm_row, basis, cells=basis == "fy")
+    check_snapshot(Card(ledger, ticker, "snapshot"), src,
+                   cv.snapshot_card(queries.valuation_snapshot(con, ticker)))
+    inputs = val.company_inputs(con, ticker)
+    peers = [p.ticker for p in ctx.peer_model.peers.get(ticker, [])]
+    # A finance filer gets the residual income card instead of the DCF card
+    # (views/residual.card_styles), so that is the card it is checked on.
+    if inputs.is_financial:
+        values, hows = rv.ri_slider_state(inputs)
+        ov = rv.overrides_from_ri_sliders(values, inputs)
+        panel, live = rv.ri_outputs(inputs, ov)
+        check_residual(Card(ledger, ticker, "residual income"), src, inputs, ov, panel, live, hows)
+    else:
+        values, hows = dv.slider_state(inputs)
+        ov = dv.overrides_from_sliders(values)
+        panel, live = dv.dcf_outputs(inputs, ov)
+        pool = check_dcf(Card(ledger, ticker, "dcf"), src, inputs, ov, panel, live, hows)
+        box, tfig, tnote = sv.dcf_scenarios(inputs, ov)
+        check_scenarios(Card(ledger, ticker, "scenarios"), src, inputs, ov, box, tfig, tnote, pool)
+        ffig, detail = fv.football(con, inputs, ov, peers)
+        check_football(Card(ledger, ticker, "football field"), src, inputs, ov, peers,
+                       ffig if peers else None, detail, pool)
+        for view in ("rate_growth", "growth_margin"):
+            sfig, note = dv.dcf_surface(inputs, ov, view)
+            check_surface(Card(ledger, ticker, "dcf 3d view"), src, inputs, ov, view, sfig, note, pool)
+        body, pfig = pv.projection_outputs(inputs, pj.company_rows(con, ticker), ov)
+        check_projection(Card(ledger, ticker, "projection"), src, inputs, ov, body, pfig, pool)
+    for multiple, _ in mh.MULTIPLES:
+        fig, text = hv.history_panel(con, ticker, multiple, True)
+        check_history(Card(ledger, ticker, "valuation history"), src, multiple, fig, text)
+
+
+def run(con, extract_dir: Path = config.EXTRACT_DIR, tickers: list[str] | None = None,
+        raw=None, facts=None) -> Ledger:
+    """Check the Company view of every company (or `tickers`)."""
+    ctx = context(con, extract_dir, raw, facts)
+    ledger = Ledger()
+    for t in tickers or [r[0] for r in con.execute("SELECT ticker FROM raw.companies ORDER BY 1").fetchall()]:
+        check_company(ledger, ctx, t)
+    return ledger
+
+
+def report(s: dict) -> str:
+    lines = [f"Company view figures traced to their source: {s['passed']:,} of {s['checked']:,} "
+             f"({(s['pass_rate'] or 0):.2%}) over {s['companies']} companies"]
+    for k, v in s["by_card"].items():
+        lines.append(f"  {k}: {v['passed']:,} of {v['checked']:,}")
+    lines.append("By printed format:")
+    for k, v in s["by_format"].items():
+        lines.append(f"  {k}: {v['passed']:,} of {v['checked']:,}")
+    if s["failures"]:
+        lines.append(f"Failures (first {len(s['failures'])}):")
+        for f in s["failures"]:
+            lines.append(f"  {f['ticker']} | {f['card']} | {f['where']} | {f['printed']} | {f['reason']}")
+    return "\n".join(lines)
+
+
+def main(argv: list[str] | None = None) -> None:
+    ap = argparse.ArgumentParser(description="Trace every figure of the Company view to its source")
+    ap.add_argument("--tickers", nargs="*", help="only these companies (default: all)")
+    ap.add_argument("--out", type=Path, help="write the full result as JSON here")
+    ap.add_argument("--max-failures", type=int, default=60)
+    args = ap.parse_args(argv)
+    from .evaluation import EVAL_TODAY
+    from .warehouse import build
+    con = build(":memory:", config.EXTRACT_DIR, today=EVAL_TODAY)
+    t0 = time.perf_counter()
+    ledger = run(con, tickers=args.tickers)
+    s = ledger.summary(args.max_failures)
+    print(report(s))
+    print(f"Time: {time.perf_counter() - t0:.1f} s")
+    if args.out:
+        args.out.write_text(json.dumps(ledger.summary(10 ** 6), indent=2, default=str) + "\n")
+    if ledger.failures:
+        raise SystemExit(1)
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,175 @@
+"""The Company view's figures traced to their source (view_trace.py).
+
+The reader of printed numbers is checked by hand on each format, then the
+checks are shown to fail: a statement cell one unit of rounding off, a
+'not available' where the 10-K has the figure, a number with no source in
+the DCF card and a valuation history point moved are each reported with the
+company, card and printed value. Last, the whole Company view of all 100
+companies is rendered and every figure on it must trace.
+"""
+
+from __future__ import annotations
+
+import pytest
+from dash import html
+
+from equity_desk import queries
+from equity_desk import valuation as val
+from equity_desk import view_trace as vt
+from equity_desk.views import company as cv
+from equity_desk.views import dcf as dv
+from equity_desk.views import history as hv
+
+M = 1e6
+
+
+# ---------------------------------------------------------------- reading numbers back
+def one(text: str) -> vt.Token:
+    ts = vt.tokens(text)
+    assert len(ts) == 1, ts
+    return ts[0]
+
+
+def test_each_printed_format_is_read_with_its_rounding():
+    t = one("$47,941m")
+    assert (t.kind, t.value, t.tol) == ("usd_m", 47_941 * M, 0.5 * M)
+    assert one("-$1,234m").value == -1_234 * M
+    assert one("$-4,755m").value == -4_755 * M          # valuation.py's _m of a negative
+    t = one("$58.35")
+    assert (t.kind, t.value) == ("usd", 58.35) and t.tol == pytest.approx(0.005)
+    t = one("61.6%")
+    assert t.kind == "pct" and t.value == pytest.approx(0.616) and t.tol == pytest.approx(0.0005)
+    assert one("5.02%").tol == pytest.approx(0.00005)
+    t = one("1.41x")
+    assert (t.kind, t.value) == ("x", 1.41) and t.tol == pytest.approx(0.005)
+    assert one("x0.8870").value == pytest.approx(0.887)
+    t = one("4,301.9m")
+    assert t.kind == "shares" and t.value == pytest.approx(4_301.9 * M) and t.tol == pytest.approx(0.05 * M)
+    assert one("-4,728m").value == -4_728 * M             # the projection's financing cash flow
+    assert (one("38th").kind, one("38th").value) == ("ordinal", 38)
+    assert one("2026-10-02").value == "2026-10-02"
+    assert one("Feb 2017").value == "2017-02"
+    assert one("2022-01").value == "2022-01"
+    assert (one("FY2026P").kind, one("FY2026P").value) == ("fy", 2026)
+    assert one("0000021344-19-000014").kind == "accession"
+    assert one("10-for-1").value == 10 and one("1-for-8").value == 0.125
+    assert one("1e-10").value == 1e-10
+    # Fixed wording with digits is not a figure.
+    assert vt.tokens("the 10-K and 10-Qs, the 52-week range, (1 + WACC)^t, years 1-5") == []
+
+
+def test_a_figure_passes_within_half_its_last_digit_and_not_beyond():
+    t = one("61.6%")
+    assert vt.close_to(t.value, 0.6164, t.tol) and vt.close_to(t.value, 0.6155, t.tol)
+    assert not vt.close_to(t.value, 0.6166, t.tol)
+    t = one("$47,941m")
+    assert vt.close_to(t.value, 47_941.4 * M, t.tol)
+    assert not vt.close_to(t.value, 47_941.6 * M, t.tol)
+
+
+def test_cell_and_prose_rules():
+    ledger = vt.Ledger()
+    card = vt.Card(ledger, "TOY", "statements")
+    card.cell("$100m", 100 * M, "toy revenue", "revenue FY2025", "usd_m")       # passes
+    card.cell("not available", 100 * M, "toy revenue", "revenue FY2024")       # source has a value
+    card.cell("$100m", None, "no toy cost", "cost FY2025")                     # source has none
+    card.cell("$100m $5m", 100 * M, "toy revenue", "revenue FY2023")           # a stray second number
+    pool = vt.Pool()
+    pool.add("pct", 0.25, "toy margin")
+    card.prose("Margin 25.0%, growth 3.1%.", pool, "note")                     # 3.1% has no source
+    assert (ledger.checked, ledger.passed) == (7, 3)
+    assert [(f["where"], f["printed"]) for f in ledger.failures] == [
+        ("revenue FY2024", "not available"), ("cost FY2025", "$100m"),
+        ("revenue FY2023", "$5m"), ("note", "3.1%")]
+    assert all(f["ticker"] == "TOY" and f["card"] == "statements" for f in ledger.failures)
+
+
+# ---------------------------------------------------------------- the checks fail when the page is wrong
+@pytest.fixture(scope="module")
+def ctx(wh):
+    return vt.context(wh)
+
+
+def _income(wh, ticker: str):
+    years = queries.fiscal_years(wh, ticker, 20)
+    ttm = queries.latest_ttm(wh, ticker)
+    table = cv.statement_table(queries.statement(wh, ticker, "income", years, ttm), years,
+                               queries.revisions(wh, ticker, years), ttm.header("income"))
+    return table, years, ttm
+
+
+def _cell(table, label: str, column: int):
+    _, body = vt.rows_of(table)
+    row = next(r for r in body if vt.text_of(r[0]).startswith(label))
+    return row[column]
+
+
+def _check_income(wh, ctx, table, years) -> vt.Ledger:
+    ledger = vt.Ledger()
+    vt.check_statements(vt.Card(ledger, "KO", "statements"), ctx.sources("KO"), "income", table,
+                        years, vt.latest_ttm_row(wh, "KO"), queries.revisions(wh, "KO", years))
+    return ledger
+
+
+def test_a_statement_cell_off_by_one_unit_or_not_available_fails(wh, ctx):
+    table, years, _ = _income(wh, "KO")
+    assert _check_income(wh, ctx, table, years).failures == []
+    # Coca-Cola's FY2025 revenue: $47,941m in its 10-K (0001628280-26-010047).
+    fy = years.index(2025) + 1
+    cell = _cell(table, "Revenue", fy)
+    assert cell.children == "$47,941m"
+    cell.children = "$47,942m"
+    ledger = _check_income(wh, ctx, table, years)
+    assert [(f["ticker"], f["card"], f["where"], f["printed"]) for f in ledger.failures] == [
+        ("KO", "statements", "income: Revenue FY2025", "$47,942m")]
+    assert "raw 10-K revenue FY2025" in ledger.failures[0]["reason"]
+    cell.children = queries.NOT_AVAILABLE
+    ledger = _check_income(wh, ctx, table, years)
+    assert [(f["where"], f["printed"]) for f in ledger.failures] == [
+        ("income: Revenue FY2025", "not available")]
+
+
+def test_a_number_with_no_source_in_the_dcf_card_fails(wh, ctx):
+    inputs = val.company_inputs(wh, "KO")
+    values, hows = dv.slider_state(inputs)
+    ov = dv.overrides_from_sliders(values)
+    panel, live = dv.dcf_outputs(inputs, ov)
+    ledger = vt.Ledger()
+    vt.check_dcf(vt.Card(ledger, "KO", "dcf"), ctx.sources("KO"), inputs, ov, panel, live, hows)
+    assert ledger.failures == [] and ledger.checked > 100
+    panel.children.append(html.P("Analysts expect 12.34% growth."))
+    ledger = vt.Ledger()
+    vt.check_dcf(vt.Card(ledger, "KO", "dcf"), ctx.sources("KO"), inputs, ov, panel, live, hows)
+    assert [(f["ticker"], f["card"], f["printed"]) for f in ledger.failures] == [("KO", "dcf", "12.34%")]
+    assert ledger.failures[0]["reason"].startswith("no source for 12.34%")
+
+
+def test_a_moved_point_of_the_valuation_history_fails(wh, ctx):
+    fig, text = hv.history_panel(wh, "KO", "pe", True)
+    ledger = vt.Ledger()
+    vt.check_history(vt.Card(ledger, "KO", "valuation history"), ctx.sources("KO"), "pe", fig, text)
+    assert ledger.failures == [] and ledger.checked > 100
+    line = next(t for t in fig.data if t.name == "P/E")
+    ys = list(line.y)
+    i = next(k for k, y in enumerate(ys) if y is not None)
+    ys[i] += 0.01
+    line.y = ys
+    ledger = vt.Ledger()
+    vt.check_history(vt.Card(ledger, "KO", "valuation history"), ctx.sources("KO"), "pe", fig, text)
+    assert len(ledger.failures) == 1 and ledger.failures[0]["where"] == f"history pe {line.x[i]}"
+
+
+# ---------------------------------------------------------------- every company
+def test_every_figure_of_the_company_view_traces_for_all_100_companies(wh, ctx):
+    ledger = vt.Ledger()
+    tickers = [r[0] for r in wh.execute("SELECT ticker FROM raw.companies ORDER BY 1").fetchall()]
+    for t in tickers:
+        vt.check_company(ledger, ctx, t)
+    s = ledger.summary()
+    assert s["companies"] == 100
+    assert s["failures"] == [], vt.report(s)
+    # Every card named in the issue is checked on some company.
+    assert set(s["by_card"]) == {"statements", "ratios", "percentiles", "snapshot", "dcf",
+                                 "scenarios", "football field", "dcf 3d view", "projection",
+                                 "valuation history", "residual income"}
+    assert s["checked"] > 300_000

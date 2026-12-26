@@ -34,6 +34,8 @@ jobs:
         run: python -m equity_desk.bench --out bench-ci.json --coverage-out coverage-ci.md
       - name: Evaluation suite (extractive mode; fails if a score drops below results/eval_scores.json)
         run: python -m equity_desk.evaluation --check --out eval-ci.json
+      - name: Company view of all 100 companies, every printed figure traced to its source (fails on one without)
+        run: python -m equity_desk.view_trace --out view-trace-ci.json
       - uses: actions/upload-artifact@v4
         with:
           name: benchmark
@@ -41,6 +43,7 @@ jobs:
             bench-ci.json
             coverage-ci.md
             eval-ci.json
+            view-trace-ci.json
       - uses: actions/upload-artifact@v4
         with:
           name: dbt-docs-and-lineage
