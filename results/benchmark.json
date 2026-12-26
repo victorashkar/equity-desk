@@ -1,7 +1,7 @@
 {
   "run": {
     "command": "python -m equity_desk.bench",
-    "started_at": "2026-12-26T08:53:20-08:00",
+    "started_at": "2026-12-26T14:44:07-08:00",
     "machine": {
       "os": "macOS 26.5.1",
       "arch": "arm64",
@@ -17,7 +17,7 @@
       "scikit-learn": "1.9.1",
       "networkx": "3.6.1"
     },
-    "commit": "7db9b8ebffff",
+    "commit": "91137d076d1d",
     "uncommitted_code_or_data": false
   },
   "extract_retrieved": "2026-12-24",
@@ -4138,8 +4138,8 @@
     "companies": 100,
     "complete_defaults": 55,
     "attribution_all_moved": {
-      "p50_ms": 76.77,
-      "p95_ms": 77.44,
+      "p50_ms": 75.38,
+      "p95_ms": 77.23,
       "n": 55,
       "available": 55,
       "max_sum_error": 9.094947017729282e-13
@@ -4776,8 +4776,8 @@
       "sbc_rate": 2
     },
     "slider_recompute": {
-      "p50_ms": 22.96,
-      "p95_ms": 27.65,
+      "p50_ms": 20.58,
+      "p95_ms": 22.85,
       "n": 200
     },
     "reverse_dcf": {
@@ -6378,8 +6378,8 @@
     "companies": 100,
     "basis": {
       "FY": 5615,
-      "none": 381,
-      "TTM": 5757
+      "TTM": 5757,
+      "none": 381
     },
     "first_ttm": "2021-11-30",
     "pe": {
@@ -27085,8 +27085,8 @@
       "documents": 10,
       "passages": 3708,
       "vocabulary": 109785,
-      "load_s": 0.01,
-      "index_build_s": 0.37,
+      "load_s": 0.009,
+      "index_build_s": 0.3,
       "retrieval": {
         "queries": 22,
         "k": 5,
@@ -27151,9 +27151,9 @@
       },
       "latency": {
         "searches": 440,
-        "median_ms": 0.97,
-        "p95_ms": 1.26,
-        "max_ms": 1.66
+        "median_ms": 0.88,
+        "p95_ms": 1.04,
+        "max_ms": 1.22
       }
     },
     "universe": {
@@ -27238,11 +27238,11 @@
       "p-msft-copilot"
     ],
     "latency_ms": {
-      "median": 1.29,
-      "p95": 3.31,
-      "max": 8.75
+      "median": 1.14,
+      "p95": 3.06,
+      "max": 7.63
     },
-    "setup_s": 0.42
+    "setup_s": 0.301
   },
   "peers": {
     "companies": 100,
@@ -27402,8 +27402,8 @@
         "in_group": 59
       }
     },
-    "fit_ms": 62.6,
-    "graph_build_ms": 4.2
+    "fit_ms": 46.5,
+    "graph_build_ms": 3.8
   },
   "freshness": {
     "as_of": "2026-12-26",
@@ -27625,18 +27625,18 @@
   },
   "speed": {
     "warehouse_build": {
-      "p50_ms": 10300.53,
-      "p95_ms": 11614.56,
+      "p50_ms": 9416.32,
+      "p95_ms": 9453.21,
       "n": 5
     },
     "company_view_queries": {
-      "p50_ms": 10.46,
-      "p95_ms": 13.25,
+      "p50_ms": 10.08,
+      "p95_ms": 10.87,
       "n": 100
     },
     "screener_refresh": {
-      "p50_ms": 4.14,
-      "p95_ms": 5.5,
+      "p50_ms": 3.81,
+      "p95_ms": 4.16,
       "n": 200,
       "universe": 100,
       "result_sizes": {

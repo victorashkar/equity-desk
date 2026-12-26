@@ -3304,7 +3304,7 @@ segment's sales, goes to the passage search.
   2025, while its revenue was read from a tag that covers commissions and
   fees only; reading its net revenue instead (section 2) cleared them.
 
-## 14. The evaluation suite: 869,787 checks and 540 questions
+## 14. The evaluation suite: 914,073 checks and 540 questions
 
 Section 13 lists tests written for one case at a time. The evaluation suite
 (`python -m equity_desk.evaluation`) checks everything at once, and its
@@ -3316,7 +3316,7 @@ with `--freeze`.
 
 To see this for yourself, run `python -m equity_desk.evaluation --check`. It
 takes about a minute and prints, among other lines, "Financial checks:
-869,743 of 869,787 pass" and "Questions: 540", then "No score below
+914,029 of 914,073 pass" and "Questions: 540", then "No score below
 results/eval_scores.json." Those totals are the `counts` at the top of that
 file. The automatic build runs the same command in the step called
 "Evaluation suite" in `.github/workflows/ci.yml`. If any score, or the number
@@ -3461,6 +3461,12 @@ database, and compare.
   the eight quarters join up, the three year-earlier TTM figures, the three
   growths and the two margins, recomputed by a separate Python function from
   the quarterly figures worked out from the SEC files.
+- **DuPont parts (10,791 checks, all pass).** For each of the 1,199
+  company-periods (999 fiscal years, 100 TTM, 100 calendar 2025), the eight
+  numbers of section 3's DuPont split (six parts and the two ROE products)
+  and the negative-equity flag, recomputed by a separate Python function from
+  the yearly figures traced to the SEC files and the quarterly figures worked
+  out from them. A part missing in one place must be missing in the other.
 - **Share classes (4,095 checks, all pass).** For each of the 15 companies
   with more than one class of shares (section 4), each of its 579 filings
   is checked against the per-class counts read from that filing's own XBRL
@@ -3482,14 +3488,14 @@ database, and compare.
   then, the split factor from the price data's split file, the enterprise
   value and the three multiples. Four checks a month end: the inputs, P/E,
   EV/EBIT and EV/revenue, "not available" ones included.
-- **Every figure on the Company view (386,900 checks, all pass).** The
+- **Every figure on the Company view (420,395 checks, all pass).** The
   checks above test the database. This one tests the page a reader sees.
   For each of the 100 companies it draws the Company view exactly as the app
   does: the four statements with every stored year and the TTM column, the
   ratios with their industry strips (ranked on the fiscal year and on the
   TTM), the valuation snapshot, the DCF card at its default sliders with the
   waterfall, scenarios, tornado, football field, terminal value check, 3D view and projection
-  (for a bank, the residual income card and its waterfall instead), and the valuation history on P/E,
+  (for a bank, the residual income card and its waterfall instead), the DuPont card, and the valuation history on P/E,
   EV/EBIT and EV/revenue. Then it reads every number off the page, in the
   text, in the hover notes and in the charts, and asks where each one came
   from.
