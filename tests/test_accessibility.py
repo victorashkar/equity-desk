@@ -179,8 +179,10 @@ def test_readme_quotes_the_committed_run():
     assert f"in {browser} with axe-core {r['axe_version']}" in section
     runs, moderate = len(r["axe"]), sum(v["violations"] for v in r["axe"].values())
     assert f"0 serious or critical violations in {runs} of {runs} runs; {moderate} moderate" in section
-    company, compare = (r["axe"][f"{t} dark"]["data_tables_open"] for t in ("Company", "Compare"))
-    assert f"opened by a click ({company} on Company, {compare} on Compare)" in section
+    screener, company, compare = (r["axe"][f"{t} dark"]["data_tables_open"]
+                                  for t in ("Screener", "Company", "Compare"))
+    assert (f"opened by a click ({screener} on Screener, {company} on Company, "
+            f"{compare} on Compare)") in section
     stops = sum(v["stops"] for v in r["tab_order"].values())
     assert f"({len(r['tab_order'])} pages, {stops:,} Tab stops)" in section
     walk_ = r["keyboard_walk"]
