@@ -151,7 +151,7 @@ class Financials:
 
 
 def _missing_figure(f: Financials, m: Method) -> str:
-    if m.figure == "ebitda_for_multiple":
+    if m.figure in ("ebitda", "ebitda_for_multiple"):
         gone = [n for n, v in (("operating income", f.operating_income),
                                ("depreciation and amortization", f.depreciation)) if v is None]
         return " and ".join(gone) + " not tagged in the latest 10-K"
@@ -255,6 +255,50 @@ def implied_bar(company: Financials, peers: list[Financials], m: Method) -> Bar:
 
 def implied_values(company: Financials, peers: list[Financials]) -> list[Bar]:
     return [implied_bar(company, peers, m) for m in METHODS]
+
+
+# ---------------------------------------------------------------- exit multiple for the DCF's terminal value
+#
+# The DCF's terminal value is cross-checked (valuation.terminal_check) against
+# the peers' median EV/EBITDA. The DCF's EBITDA_5 and enterprise value do not
+# count the leases (free cash flow is after the rent), so the matching peer
+# multiple is the plain one, enterprise value / (operating income +
+# depreciation and amortization), with no lease adjustment for any peer.
+
+EXIT_METHOD = Method("ev_ebitda_exit", "EV/EBITDA", "ebitda",
+                     "EBITDA (operating income + depreciation and amortization)", True)
+
+
+@dataclass(frozen=True)
+class ExitMultiple:
+    value: float | None              # the peers' median plain EV/EBITDA
+    peers: list[PeerMultiple]
+    reason: str                      # where the median is from, or why there is none
+
+    @property
+    def used(self) -> list[PeerMultiple]:
+        return [p for p in self.peers if p.value is not None]
+
+
+def exit_multiple(peers: list[Financials]) -> ExitMultiple:
+    """The median of the peers' plain EV/EBITDA. A peer with a missing or
+    negative EBITDA or enterprise value is left out with its reason; with none
+    left the multiple is 'not meaningful' and the reason names each peer."""
+    pm = [peer_multiple(p, EXIT_METHOD) for p in peers]
+    used = [p for p in pm if p.value is not None]
+    if not peers:
+        return ExitMultiple(None, pm, f"{NOT_AVAILABLE}: no peers to take a multiple from")
+    if not used:
+        why = "; ".join(f"{p.ticker} {p.reason}" for p in pm)
+        return ExitMultiple(None, pm, f"{NOT_MEANINGFUL}: none of the {len(peers)} peers has a "
+                                      f"positive EV/EBITDA ({why})")
+    m = statistics.median(p.value for p in used)
+    left = [p for p in pm if p.value is None]
+    text = (f"median EV/EBITDA of {len(used)} peer{'s' if len(used) != 1 else ''}: "
+            + ", ".join(f"{p.ticker} {p.value:.1f}x" for p in used))
+    if left:
+        text += "; left out: " + "; ".join(f"{p.ticker} ({p.reason})" for p in left)
+    return ExitMultiple(m, pm, text)
 
 
 # ---------------------------------------------------------------- warehouse
