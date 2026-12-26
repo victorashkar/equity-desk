@@ -2971,7 +2971,7 @@ segment's sales, goes to the passage search.
   2025, while its revenue was read from a tag that covers commissions and
   fees only; reading its net revenue instead (section 2) cleared them.
 
-## 14. The evaluation suite: 845,574 checks and 540 questions
+## 14. The evaluation suite: 850,805 checks and 540 questions
 
 Section 13 lists tests written for one case at a time. The evaluation suite
 (`python -m equity_desk.evaluation`) checks everything at once, and its
@@ -2983,7 +2983,7 @@ with `--freeze`.
 
 To see this for yourself, run `python -m equity_desk.evaluation --check`. It
 takes about a minute and prints, among other lines, "Financial checks:
-845,530 of 845,574 pass" and "Questions: 540", then "No score below
+850,761 of 850,805 pass" and "Questions: 540", then "No score below
 results/eval_scores.json." Those totals are the `counts` at the top of that
 file. The automatic build runs the same command in the step called
 "Evaluation suite" in `.github/workflows/ci.yml`. If any score, or the number
@@ -3149,13 +3149,13 @@ database, and compare.
   then, the split factor from the price data's split file, the enterprise
   value and the three multiples. Four checks a month end: the inputs, P/E,
   EV/EBIT and EV/revenue, "not available" ones included.
-- **Every figure on the Company view (380,939 checks, all pass).** The
+- **Every figure on the Company view (386,170 checks, all pass).** The
   checks above test the database. This one tests the page a reader sees.
   For each of the 100 companies it draws the Company view exactly as the app
   does: the four statements with every stored year and the TTM column, the
   ratios with their industry strips (ranked on the fiscal year and on the
   TTM), the valuation snapshot, the DCF card at its default sliders with the
-  scenarios, tornado, football field, 3D view and projection (for a bank,
+  scenarios, tornado, football field, terminal value check, 3D view and projection (for a bank,
   the residual income card instead), and the valuation history on P/E,
   EV/EBIT and EV/revenue. Then it reads every number off the page, in the
   text, in the hover notes and in the charts, and asks where each one came
