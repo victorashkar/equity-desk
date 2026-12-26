@@ -72,6 +72,8 @@ h6 { font-size: var(--ed-text-md); font-weight: 600; }
 
 /* ------------------------------------------------ navbar, tabs, cards */
 .ed-navbar { background: var(--ed-raised); }
+/* A label whose tooltip explains a rule (the screener's calendar year). */
+.ed-help { text-decoration: underline dotted; text-underline-offset: 2px; cursor: help; }
 .ed-navbar .container-fluid { justify-content: space-between; flex-wrap: nowrap;
   gap: var(--ed-space-2); }
 .ed-navbar .navbar-brand { font-size: var(--ed-text-xl); color: var(--ed-text); }

@@ -79,18 +79,39 @@ def percentile_filter() -> html.Div:
     ])
 
 
-def period_choice() -> html.Div:
-    """Latest fiscal year, or trailing twelve months to each latest quarter end."""
+def period_label(key: str, calendar_year: int | None) -> str:
+    """The radio label of a period: 'Calendar 2025' for the calendar year."""
+    if key == "cal":
+        return f"Calendar {calendar_year}" if calendar_year else "Calendar year (none stored)"
+    return scr.PERIODS[key]
+
+
+def period_choice(calendar_year: int | None = None) -> html.Div:
+    """Latest fiscal year, trailing twelve months to each latest quarter end,
+    or one calendar year for every company, its rule in the label's tooltip."""
+    options = []
+    for key in scr.PERIODS:
+        label = period_label(key, calendar_year)
+        if key == "cal":
+            label = html.Span(label, title=queries.CALENDAR_RULE, id="scr-period-cal-label",
+                              className="ed-help")
+        options.append({"label": label, "value": key, "disabled": key == "cal" and not calendar_year})
     return html.Div([
-        dbc.RadioItems(id="scr-period", value="fy", inline=True, className="small",
-                       options=[{"label": label, "value": key} for key, label in scr.PERIODS.items()]),
+        dbc.RadioItems(id="scr-period", value="fy", inline=True, className="small", options=options),
+        dbc.Tooltip(queries.CALENDAR_RULE, target="scr-period-cal-label", placement="bottom"),
         html.P("Fiscal years end in different months, up to a year apart; the trailing twelve "
                "months add each company's latest four quarters (the fourth quarter derived as "
                "the year minus three 10-Qs). TTM growth compares with the TTM four quarters "
                "earlier, so it needs eight contiguous quarters and a positive figure a year "
                "earlier. A missing or non-contiguous quarter gives 'not available'; the 3-year "
-               "CAGR has no TTM version, and operating and net income growth are TTM only.",
-               className="small text-muted mt-1 mb-0"),
+               "CAGR has no TTM version, and operating and net income growth are TTM and "
+               "calendar year only.", className="small text-muted mt-1 mb-0"),
+        html.P(f"{period_label('cal', calendar_year)} puts every company on the same twelve "
+               "months: its four contiguous fiscal quarters whose last one ends within 46 days "
+               "of 31 December (the nearer one if two do), growth against the calendar year "
+               "before. The Period column names the fiscal quarters used. Multiples and the "
+               "percentile have no calendar version and read 'not available'.",
+               className="small text-muted mt-1 mb-0", id="scr-period-cal-note"),
     ])
 
 
@@ -176,6 +197,14 @@ def screener_result(con, mins: list, maxs: list, exclude: list | None,
         ends = sorted(r["ttm_end"] for r in all_rows if r.get("ttm_end"))
         summary += (f"; trailing twelve months to each company's latest quarter end "
                     f"({ends[0]} to {ends[-1]})" if ends else "")
+    if period == "cal":
+        year = next((r["calendar_year"] for r in all_rows if r.get("calendar_year")), None)
+        have = sum(bool(r.get("calendar_contiguous")) for r in all_rows)
+        summary += (f"; calendar {year}: {have} of {len(all_rows)} companies have its four "
+                    "quarters (a quarter ending within 46 days of 31 December and the three "
+                    "before it)" if year else "; no calendar year is stored")
+        if pct_ratio:
+            summary += "; the percentile ranks only the latest fiscal year and TTM, not available here"
     return scr.display_rows(rows), summary + ". Click a ticker for its Company view."
 
 
@@ -192,12 +221,12 @@ def price_note(cov: queries.Coverage) -> str:
     return text
 
 
-def screener_view(cov: queries.Coverage) -> html.Div:
+def screener_view(cov: queries.Coverage, calendar_year: int | None = None) -> html.Div:
     """The Screener tab: filters on the left; on the right the scatter of the
     filtered companies above the results table."""
     from .scatter import scatter_card       # views.scatter imports this module
     return html.Div(id="screener-view", className="ed-view", children=dbc.Row([
-        dbc.Col([html.H6("Period"), period_choice(), html.H6("Filters", className="mt-2"),
+        dbc.Col([html.H6("Period"), period_choice(calendar_year), html.H6("Filters", className="mt-2"),
                  screener_filters()], lg=3),
         dbc.Col([scatter_card(),
                  html.Div(id="scr-count", className="small text-muted mb-2"),

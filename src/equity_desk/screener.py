@@ -13,8 +13,19 @@ never the latest fiscal year instead), and the 3-year revenue CAGR has no
 TTM version, so it reads "not available" in this mode. TTM growth (revenue,
 operating income, net income) compares the TTM with the TTM four quarters
 earlier (mart.ttm_growth: eight contiguous quarters, a positive year-earlier
-figure). Operating and net income growth are screened on the TTM only; in
-the fiscal-year mode they read "not available".
+figure). Operating and net income growth are screened on the TTM and the
+calendar year; in the fiscal-year mode they read "not available".
+
+period="cal": one calendar year for every company (mart.ratios_calendar),
+the latest year at least half the companies have (queries.calendar_year,
+calendar 2025 on the committed extract): the four contiguous fiscal quarters
+whose last one ends within 46 days of 31 December, so a screen compares the
+same twelve months, give or take the days between the quarter ends. Growth
+is against the previous calendar year. A year with a missing quarter, or
+quarters that do not join, gives "not available". The market multiples are
+priced on the latest close against the latest 10-K or TTM, the 3-year CAGR
+has no calendar version and the percentile ranks only the latest fiscal year
+and TTM, so these read "not available" in this mode.
 
 A value the filings do not give is None and is shown as "not available".
 
@@ -42,7 +53,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from . import percentiles as pct
-from .queries import NOT_AVAILABLE, fmt
+from .queries import NOT_AVAILABLE, calendar_year, fmt, quarters_span
 
 
 @dataclass(frozen=True)
@@ -74,8 +85,9 @@ BY_KEY = {m.key: m for m in METRICS}
 _RATIO_KEYS = [m.key for m in METRICS if m.source == "ratios"]
 _VALUATION_KEYS = [m.key for m in METRICS if m.source == "valuation"]
 
-PERIODS = {"fy": "Latest fiscal year", "ttm": "Trailing twelve months"}
+PERIODS = {"fy": "Latest fiscal year", "ttm": "Trailing twelve months", "cal": "Calendar year"}
 NO_TTM_VERSION = ("revenue_cagr_3y",)
+NO_CALENDAR_VERSION = ("revenue_cagr_3y",)
 NO_FY_VERSION = ("operating_income_growth", "net_income_growth")
 
 
@@ -132,6 +144,33 @@ ORDER BY c.ticker
 """
 
 
+# The same columns on one calendar year (the ? is the year), with the fiscal
+# quarters it sums. The multiples have no calendar version: NULL.
+CALENDAR_UNIVERSE_SQL = f"""
+WITH y AS (
+    SELECT ticker, calendar_year, first_fiscal_year, first_fiscal_quarter, fiscal_year AS last_fy,
+           fiscal_quarter AS last_fq, contiguous, refusal_reason
+    FROM mart.fundamentals_calendar WHERE calendar_year = ?
+),
+r AS (
+    SELECT r.ticker,
+           {", ".join(f"max(r.value) FILTER (WHERE r.ratio = '{k}') AS {k}"
+                      for k in _RATIO_KEYS if k not in NO_CALENDAR_VERSION)}
+    FROM mart.ratios_calendar r JOIN y USING (ticker, calendar_year)
+    GROUP BY r.ticker
+)
+SELECT c.ticker, c.name, c.sic, c.sic_description AS industry, NULL::INTEGER AS fiscal_year,
+       y.calendar_year, y.first_fiscal_year, y.first_fiscal_quarter, y.last_fy, y.last_fq,
+       y.contiguous AS calendar_contiguous, y.refusal_reason AS calendar_refusal,
+       {_cols(_RATIO_KEYS, NO_CALENDAR_VERSION)},
+       {", ".join(f"NULL::DOUBLE AS {k}" for k in _VALUATION_KEYS)}
+FROM raw.companies c
+LEFT JOIN y ON y.ticker = c.ticker
+LEFT JOIN r ON r.ticker = c.ticker
+ORDER BY c.ticker
+"""
+
+
 @dataclass(frozen=True)
 class Filter:
     metric: str
@@ -149,17 +188,21 @@ PERCENTILE = "percentile"
 def universe(con, period: str = "fy", percentile_ratio: str | None = None,
              scope: str = "division") -> list[dict]:
     """One dict per company with raw (unformatted) metric values; None = missing.
-    period is "fy" (latest fiscal year) or "ttm" (trailing twelve months).
-    With `percentile_ratio`, each row also has "percentile": that ratio's
-    percentile (0 to 1) within the company's SIC division, or across all
-    companies with scope="all"."""
+    period is "fy" (latest fiscal year), "ttm" (trailing twelve months) or
+    "cal" (queries.calendar_year's calendar year). With `percentile_ratio`,
+    each row also has "percentile": that ratio's percentile (0 to 1) within
+    the company's SIC division, or across all companies with scope="all"
+    (None on the calendar year, which is not ranked)."""
     if period not in PERIODS:
         raise ValueError(f"period must be one of {sorted(PERIODS)}, got {period!r}")
-    cur = con.execute(UNIVERSE_SQL if period == "fy" else TTM_UNIVERSE_SQL)
+    if period == "cal":
+        cur = con.execute(CALENDAR_UNIVERSE_SQL, [calendar_year(con)])
+    else:
+        cur = con.execute(UNIVERSE_SQL if period == "fy" else TTM_UNIVERSE_SQL)
     cols = [d[0] for d in cur.description]
     rows = [dict(zip(cols, row)) for row in cur.fetchall()]
     ranks = (pct.percentile_column(con, period, percentile_ratio, scope)
-             if percentile_ratio else {})
+             if percentile_ratio and period != "cal" else {})
     for r in rows:
         r[PERCENTILE] = ranks.get(r["ticker"])
     return rows
@@ -204,15 +247,29 @@ def parse_bound(text, kind: str) -> float | None:
     return value / 100 if kind == "pct" else value
 
 
+def period_text(r: dict) -> str:
+    """The Period column: 'FY2025', 'TTM to 2026-10-02', or for a calendar
+    year 'CY2025: FY2025 Q2 to FY2026 Q1' (the fiscal quarters it sums) or
+    'CY2025: not available (a fiscal quarter is missing)'."""
+    if r.get("fiscal_year"):
+        return f"FY{r['fiscal_year']}"
+    if r.get("ttm_end"):
+        return f"TTM to {r['ttm_end']}"
+    if r.get("calendar_year"):
+        if r.get("calendar_contiguous"):
+            return (f"CY{r['calendar_year']}: " + quarters_span(
+                r["first_fiscal_year"], r["first_fiscal_quarter"], r["last_fy"], r["last_fq"]))
+        return f"CY{r['calendar_year']}: {NOT_AVAILABLE} ({r['calendar_refusal']})"
+    return NOT_AVAILABLE
+
+
 def display_rows(rows: list[dict]) -> list[dict]:
     """Rows for the results table: formatted values, "not available" for None,
     and a link to the Company view."""
     out = []
     for r in rows:
         d = {"ticker": f"[{r['ticker']}](/?ticker={r['ticker']})", "name": r["name"],
-             "industry": r["industry"] or NOT_AVAILABLE,
-             "fiscal_year": (f"FY{r['fiscal_year']}" if r["fiscal_year"] else
-                             f"TTM to {r['ttm_end']}" if r.get("ttm_end") else NOT_AVAILABLE)}
+             "industry": r["industry"] or NOT_AVAILABLE, "fiscal_year": period_text(r)}
         for m in METRICS:
             d[m.key] = fmt(r.get(m.key), m.kind)
         p = r.get(PERCENTILE)

@@ -89,7 +89,7 @@ def layout(con, companies: list[dict], cov: queries.Coverage, symbol_options: li
         dcc.Location(id="url", refresh=False),
     ], [
         tab_bar(TABS, "main-tab", "screener", className="mb-3"),
-        screener_view(cov),
+        screener_view(cov, queries.calendar_year(con)),
         revisions_view(),
         controls_and_result("watchlist-view", watchlist_controls(symbol_options), "wl-table", 3),
         controls_and_result("library-view", library_controls(companies), "lib-results", 4),

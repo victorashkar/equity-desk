@@ -18,6 +18,10 @@ from datetime import date, timedelta
 import pytest
 
 from equity_desk import bench, config, queries
+from equity_desk import compare as cmp
+from equity_desk import screener as scr
+from equity_desk.views.compare import ratio_table
+from equity_desk.views.screener import period_choice, screener_result
 from equity_desk.warehouse import build
 
 from conftest import FIXED_TODAY
@@ -185,6 +189,12 @@ def test_a_missing_quarter_refuses_the_calendar_year(extract_copy):
         assert cal_ratio(con, "WMT", 2025, "operating_margin") is None
         assert cal_ratio(con, "WMT", 2025, "revenue_growth") is None
         assert cal_row(con, "WMT", 2024)["revenue"] == 680_985 * M
+        rows, summary = screener_result(con, [None] * len(scr.METRICS), [None] * len(scr.METRICS),
+                                        [], None, "cal")
+        wmt = next(r for r in rows if r["ticker"].startswith("[WMT]"))
+        assert wmt["fiscal_year"] == "CY2025: not available (a fiscal quarter is missing)"
+        assert wmt["operating_margin"] == queries.NOT_AVAILABLE
+        assert "calendar 2025: 99 of 100 companies have its four quarters" in summary
     finally:
         con.close()
 
@@ -298,3 +308,59 @@ def test_evaluation_traces_every_calendar_value_to_the_raw_rows():
         assert [(f["ticker"], f["column"]) for f in fam.failures] == [("AAPL", "quarters_used")]
     finally:
         con.close()
+
+
+# --------------------------------------------------- screener and Compare tab
+def test_screener_calendar_period_puts_every_company_on_calendar_2025(wh):
+    rows = scr.universe(wh, "cal")
+    assert len(rows) == 100
+    by = {r["ticker"]: r for r in rows}
+    assert scr.period_text(by["AAPL"]) == "CY2025: FY2025 Q2 to FY2026 Q1"
+    assert scr.period_text(by["WMT"]) == "CY2025: FY2026 Q1 to FY2026 Q4"
+    assert scr.period_text(by["KO"]) == "CY2025: FY2025 Q1 to FY2025 Q4"
+    assert by["WMT"]["revenue_growth"] == pytest.approx(713_163 / 680_985 - 1, abs=1e-12)
+    for r in rows:   # no calendar version: never a fiscal-year or TTM figure instead
+        assert r["pe"] is None and r["ev_ebit"] is None and r["revenue_cagr_3y"] is None
+    rows, summary = screener_result(wh, [None] * len(scr.METRICS), [None] * len(scr.METRICS), [],
+                                    None, "cal", "operating_margin")
+    assert "calendar 2025: 100 of 100 companies have its four quarters" in summary
+    assert "the percentile ranks only the latest fiscal year and TTM" in summary
+    assert all(r[scr.PERCENTILE] == queries.NOT_AVAILABLE for r in rows)
+
+
+def test_the_calendar_period_label_carries_the_rule_in_its_tooltip():
+    text = str(period_choice(2025))
+    assert "Calendar 2025" in text
+    assert queries.CALENDAR_RULE in text and "46 days of 31 December" in queries.CALENDAR_RULE
+    assert "Tooltip" in text and "scr-period-cal-label" in text
+
+
+def test_compare_shows_a_calendar_2025_line_with_the_rule(wh):
+    rows = cmp.ratio_rows(wh, ["AAPL", "WMT"])
+    gross = [r for r in rows if r.ratio == "gross_margin"]
+    assert [r.period for r in gross] == ["fy", "ttm", "cal"]
+    cal = gross[2]
+    assert cal.heading == "Calendar 2025"
+    assert cal.cells["AAPL"].period == "CY2025: FY2025 Q2 to FY2026 Q1"
+    assert cal.cells["WMT"].period == "CY2025: FY2026 Q1 to FY2026 Q4"
+    assert cal.cells["AAPL"].value == cal_ratio(wh, "AAPL", 2025, "gross_margin")
+    assert cal.cells["AAPL"].mark == "best" and cal.cells["WMT"].mark == "worst"
+    assert not any(r.period == "cal" for r in rows if r.ratio == "interest_cover")
+    table = str(ratio_table(rows, ["AAPL", "WMT"], {}))
+    assert "Calendar 2025" in table and queries.CALENDAR_RULE in table
+
+
+def test_the_scatter_plots_calendar_2025_with_its_formulas(wh):
+    from equity_desk.views.scatter import scatter_panel
+    n = len(scr.METRICS)
+    _, text, plot = scatter_panel(wh, "revenue_growth", "operating_margin", [], True, False,
+                                  [None] * n, [None] * n, [], "cal")
+    aapl = next(p for p in plot.points if p.ticker == "AAPL")
+    assert aapl.x == cal_ratio(wh, "AAPL", 2025, "revenue_growth")
+    assert aapl.y == cal_ratio(wh, "AAPL", 2025, "operating_margin")
+    assert aapl.y_formula == "Calendar-year OperatingIncomeLoss / calendar-year Revenue"
+    assert aapl.x_formula.startswith("Calendar-year Revenue / the previous calendar year's - 1")
+    # A multiple on the calendar period: nothing plotted, every company counted.
+    _, _, plot = scatter_panel(wh, "pe", "operating_margin", [], True, False,
+                               [None] * n, [None] * n, [], "cal")
+    assert plot.points == [] and len(plot.not_plotted) == 100

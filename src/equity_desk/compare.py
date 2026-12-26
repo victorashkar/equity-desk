@@ -5,8 +5,10 @@ figure in the Compare tab is the same figure as in each company's own view:
 
 - ratio rows: each ratio on each company's latest fiscal year (mart.ratios)
   and latest trailing twelve months (mart.ratios_ttm at the period end that
-  mart.ttm marks as latest), with the formula text, and the best and worst
-  company marked. A missing figure reads "not available" and is never ranked.
+  mart.ttm marks as latest), and on one calendar year for all of them
+  (mart.ratios_calendar at queries.calendar_year: the four fiscal quarters
+  whose last one ends within 46 days of 31 December), with the formula text,
+  and the best and worst company marked. A missing figure reads "not available" and is never ranked.
   A ratio whose denominator is zero or negative (debt to equity and return on
   equity on negative equity, ROIC on negative invested capital) is shown but
   not ranked, with the reason: a lower debt to equity is not "better" when
@@ -29,7 +31,7 @@ from dataclasses import dataclass, field
 from urllib.parse import parse_qs
 
 from . import valuation as val
-from .queries import NOT_AVAILABLE, RATIO_LABELS, fmt
+from .queries import NOT_AVAILABLE, RATIO_LABELS, calendar_year, fmt, quarters_span
 
 MIN_COMPANIES, MAX_COMPANIES = 2, 4
 URL_KEY = "compare"
@@ -95,7 +97,7 @@ def peers_link(ticker: str, peer_tickers: list[str]) -> str:
 class Cell:
     value: float | None
     text: str                 # formatted figure, or "not available"
-    period: str               # "FY2025" or "TTM to 2026-10-02"
+    period: str               # "FY2025", "TTM to 2026-10-02" or "CY2025: FY2025 Q2 to FY2026 Q1"
     formula: str | None
     note: str | None = None   # why it is not ranked
     mark: str | None = None   # "best", "worst" or None
@@ -109,9 +111,10 @@ class Cell:
 class Row:
     ratio: str
     label: str
-    period: str               # "fy" or "ttm"
+    period: str               # "fy", "ttm" or "cal"
     better: str               # "higher" or "lower"
     cells: dict[str, Cell] = field(default_factory=dict)
+    heading: str | None = None   # the Period column's text when not the default ("Calendar 2025")
 
     @property
     def formulas(self) -> list[str]:
@@ -185,20 +188,43 @@ def _ttm_figures(con, ticker: str) -> tuple[str, dict[str, tuple[float | None, s
     return f"TTM to {end}", {r: (v, f) for r, v, f in rows}, eq, _capital(eq, ltd, std, cash)
 
 
+def _calendar_figures(con, ticker: str, year: int | None
+                      ) -> tuple[str, dict[str, tuple[float | None, str]], float | None, float | None]:
+    """One calendar year's ratios of a company, the period named by the fiscal
+    quarters it sums, or why the year is not available."""
+    c = None if year is None else con.execute(
+        "SELECT first_fiscal_year, first_fiscal_quarter, fiscal_year, fiscal_quarter, contiguous, "
+        "refusal_reason, equity, long_term_debt, short_term_debt, cash "
+        "FROM mart.fundamentals_calendar WHERE ticker = ? AND calendar_year = ?",
+        [ticker, year]).fetchone()
+    if c is None:
+        return f"CY{year}: no quarter ends within 46 days of 31 December", {}, None, None
+    fy0, fq0, fy, fq, contiguous, reason, eq, ltd, std, cash = c
+    when = (f"CY{year}: {quarters_span(fy0, fq0, fy, fq)}" if contiguous
+            else f"CY{year}: {NOT_AVAILABLE} ({reason})")
+    rows = con.execute("SELECT ratio, value, formula FROM mart.ratios_calendar WHERE ticker = ? "
+                       "AND calendar_year = ?", [ticker, year]).fetchall()
+    return when, {r: (v, f) for r, v, f in rows}, eq, _capital(eq, ltd, std, cash)
+
+
 def ratio_rows(con, tickers: list[str]) -> list[Row]:
-    """One row per ratio and period (latest fiscal year, then TTM) with a cell
-    per company, best and worst marked. A ratio with no TTM version (interest
-    cover) has only its fiscal-year row."""
+    """One row per ratio and period (latest fiscal year, TTM, then the
+    calendar year of queries.calendar_year) with a cell per company, best and
+    worst marked. A ratio with no TTM or calendar version (interest cover)
+    has only its fiscal-year row."""
+    year = calendar_year(con)
     figures = {"fy": {t: _fy_figures(con, t) for t in tickers},
-               "ttm": {t: _ttm_figures(con, t) for t in tickers}}
-    ttm_ratios = {r for _, got, _, _ in figures["ttm"].values() for r in got}
+               "ttm": {t: _ttm_figures(con, t) for t in tickers},
+               "cal": {t: _calendar_figures(con, t, year) for t in tickers}}
+    versions = {p: {r for _, got, _, _ in figures[p].values() for r in got} for p in ("ttm", "cal")}
     out = []
     for ratio, better in RATIOS:
         label, kind = RATIO_LABELS[ratio]
-        for period in ("fy", "ttm"):
-            if period == "ttm" and ratio not in ttm_ratios:
+        for period in ("fy", "ttm", "cal"):
+            if period != "fy" and ratio not in versions[period]:
                 continue
-            row = Row(ratio, label, period, better)
+            row = Row(ratio, label, period, better,
+                      heading=f"Calendar {year}" if period == "cal" else None)
             for t in tickers:
                 when, got, equity, capital = figures[period][t]
                 value, formula = got.get(ratio, (None, None))
