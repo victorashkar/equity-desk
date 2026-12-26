@@ -109,8 +109,9 @@ def period_choice(calendar_year: int | None = None) -> html.Div:
         html.P(f"{period_label('cal', calendar_year)} puts every company on the same twelve "
                "months: its four contiguous fiscal quarters whose last one ends within 46 days "
                "of 31 December (the nearer one if two do), growth against the calendar year "
-               "before. The Period column names the fiscal quarters used. Multiples and the "
-               "percentile have no calendar version and read 'not available'.",
+               "before. The Period column names the fiscal quarters used (CY2025 is calendar "
+               "2025, and growth marked 'TTM, CY' exists on those two periods). Multiples and "
+               "the percentile have no calendar version and read 'not available'.",
                className="small text-muted mt-1 mb-0", id="scr-period-cal-note"),
     ])
 

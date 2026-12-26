@@ -68,8 +68,8 @@ class Metric:
 METRICS: list[Metric] = [
     Metric("revenue_growth", "Revenue growth", "pct", "Growth", "ratios"),
     Metric("revenue_cagr_3y", "Revenue CAGR, 3y", "pct", "Growth", "ratios"),
-    Metric("operating_income_growth", "Operating income growth (TTM)", "pct", "Growth", "ratios"),
-    Metric("net_income_growth", "Net income growth (TTM)", "pct", "Growth", "ratios"),
+    Metric("operating_income_growth", "Operating income growth (TTM, CY)", "pct", "Growth", "ratios"),
+    Metric("net_income_growth", "Net income growth (TTM, CY)", "pct", "Growth", "ratios"),
     Metric("gross_margin", "Gross margin", "pct", "Profitability", "ratios"),
     Metric("operating_margin", "Operating margin", "pct", "Profitability", "ratios"),
     Metric("net_margin", "Net margin", "pct", "Profitability", "ratios"),

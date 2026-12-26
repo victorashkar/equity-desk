@@ -319,6 +319,8 @@ def test_screener_calendar_period_puts_every_company_on_calendar_2025(wh):
     assert scr.period_text(by["WMT"]) == "CY2025: FY2026 Q1 to FY2026 Q4"
     assert scr.period_text(by["KO"]) == "CY2025: FY2025 Q1 to FY2025 Q4"
     assert by["WMT"]["revenue_growth"] == pytest.approx(713_163 / 680_985 - 1, abs=1e-12)
+    # The two growth columns that have no fiscal-year version say which periods they have.
+    assert scr.BY_KEY["operating_income_growth"].label == "Operating income growth (TTM, CY)"
     for r in rows:   # no calendar version: never a fiscal-year or TTM figure instead
         assert r["pe"] is None and r["ev_ebit"] is None and r["revenue_cagr_3y"] is None
     rows, summary = screener_result(wh, [None] * len(scr.METRICS), [None] * len(scr.METRICS), [],
