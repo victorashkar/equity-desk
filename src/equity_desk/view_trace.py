@@ -2,7 +2,7 @@
 
 For each company the Company view is rendered with the same view functions
 the app's callbacks call (views/company.py, dcf.py, scenarios.py,
-football.py, projection.py, history.py, residual.py), at the default
+football.py, projection.py, history.py, residual.py, attribution.py), at the default
 sliders, with every stored fiscal year shown, the percentile strips on both
 bases and the valuation history on all three multiples. Every number in the
 rendered text (visible text and hover titles) and in the chart traces is
@@ -37,6 +37,10 @@ read back and matched to the record it came from:
                (PERCENT_RANK) recomputed here in Python
   residual     (finance filers, instead of the DCF card) the table and grid
                to valuation.residual_income and ri_sensitivity
+  waterfall    on either card, each bar's start and end to
+               valuation.attribution or ri_attribution (the default value
+               and the value at the sliders) and its labels and sentence to
+               the card's sources
 
 A number passes when it equals its source at the rounding of its printed
 format (FORMATS). A number with no source fails, as does 'not available'
@@ -1457,6 +1461,45 @@ def check_residual(card: Card, src: Sources, inputs: val.Inputs, ov: dict, panel
     card.prose(live, p, "residual live region")
     for spec, how in zip(val.RI_SPECS, hows):
         card.prose(how, p, f"slider default: {spec.key}")
+    return p
+
+
+def check_attribution(card: Card, src: Sources, att: val.Attribution | None, fig, note: str,
+                      pool: Pool) -> None:
+    """The waterfall from the default value to the sliders: every bar's start
+    and end against the attribution (totals from zero to the default value
+    and to the value at the sliders, each step from the running total by its
+    Shapley value), the bar count, the hover and amount labels and the
+    sentence under it against the card's sources."""
+    p = Pool().extend(pool)
+    if att is not None and att.available:
+        add_object(p, att, "valuation.attribution")
+        add_object(p, att.total, "valuation.attribution total")
+        want = {"start": (0.0, att.start), "end": (0.0, att.end)}
+        run = att.start
+        for part in att.parts:
+            want[part.key] = (run, run + part.effect)
+            p.add("usd", run + part.effect, f"valuation.attribution after {part.key}")
+            run += part.effect
+        bars = [t for t in fig.data if type(t).__name__ == "Bar"]
+        drawn = 0
+        for t in bars:
+            for y, base, x, cd in zip(t.y, t.base, t.x, t.customdata):
+                lo, hi = want[cd[3]]
+                card.value(base, lo, 1e-9, f"valuation.attribution {cd[3]} start",
+                           f"waterfall {cd[3]} start", "usd")
+                card.value(base + x, hi, 1e-9, f"valuation.attribution {cd[3]} end",
+                           f"waterfall {cd[3]} end", "usd")
+                for text in (y, *cd[:3]):
+                    card.prose(str(text), p, f"waterfall label {cd[3]}")
+                drawn += 1
+        card.ledger.add(drawn == len(want), src.ticker, card.card, "waterfall bars", str(drawn),
+                        "count", f"{len(want)} bars in valuation.attribution")
+        for t in fig.data:
+            if type(t).__name__ == "Scatter":
+                for text in t.text:
+                    card.prose(text, p, "waterfall amount")
+    card.prose(note, p, "waterfall note")
 
 
 # ------------------------------------------------------------------ one company, all companies
@@ -1495,6 +1538,7 @@ def check_company(ledger: Ledger, ctx: Context, ticker: str) -> None:
     """Render the Company view of one company as the app's callbacks do and
     check every figure on it."""
     from .views import company as cv
+    from .views import attribution as av
     from .views import dcf as dv
     from .views import football as fv
     from .views import history as hv
@@ -1530,12 +1574,23 @@ def check_company(ledger: Ledger, ctx: Context, ticker: str) -> None:
         values, hows = rv.ri_slider_state(inputs)
         ov = rv.overrides_from_ri_sliders(values, inputs)
         panel, live = rv.ri_outputs(inputs, ov)
-        check_residual(Card(ledger, ticker, "residual income"), src, inputs, ov, panel, live, hows)
+        pool = check_residual(Card(ledger, ticker, "residual income"), src, inputs, ov, panel,
+                              live, hows)
+        default, current = inputs.ri_assumptions({}), inputs.ri_assumptions(ov)
+        att = (val.ri_attribution(inputs.book_equity, inputs.shares, default, current)
+               if default is not None and current is not None and not inputs.ri_missing else None)
+        check_attribution(Card(ledger, ticker, "waterfall"), src, att,
+                          *av.ri_attribution(inputs, values), pool)
     else:
         values, hows = dv.slider_state(inputs)
-        ov = dv.overrides_from_sliders(values)
+        ov = dv.overrides_from_sliders(values, inputs=inputs)
         panel, live = dv.dcf_outputs(inputs, ov)
         pool = check_dcf(Card(ledger, ticker, "dcf"), src, inputs, ov, panel, live, hows)
+        default, current = inputs.assumptions({}), inputs.assumptions(ov)
+        att = (val.attribution(inputs.base, default, current)
+               if inputs.base is not None and default is not None and current is not None else None)
+        check_attribution(Card(ledger, ticker, "waterfall"), src, att,
+                          *av.dcf_attribution(inputs, values, False, True), pool)
         box, tfig, tnote = sv.dcf_scenarios(inputs, ov)
         check_scenarios(Card(ledger, ticker, "scenarios"), src, inputs, ov, box, tfig, tnote, pool)
         ffig, detail = fv.football(con, inputs, ov, peers)

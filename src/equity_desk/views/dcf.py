@@ -407,16 +407,35 @@ def dcf_outputs(inputs: val.Inputs, overrides: dict[str, float | None]) -> tuple
 
 
 def overrides_from_sliders(values: list, mid_year: bool = False,
-                           count_sbc: bool | None = True) -> dict[str, float | None]:
+                           count_sbc: bool | None = True,
+                           inputs: val.Inputs | None = None) -> dict[str, float | None]:
     """Slider values (percent, or a plain number for beta, in the order of
     val.SPECS) as fractions keyed by assumption; None where a slider is empty.
     The mid-year switch rides along under val.MID_YEAR and the stock-based
     compensation switch under val.COUNT_SBC (None, before the switch has
-    drawn, counts as on, its default)."""
-    out = {s.key: (None if v is None else v / s.scale) for s, v in zip(val.SPECS, values)}
+    drawn, counts as on, its default). Given the company's inputs, a slider
+    still at its default (as slider_state rounds it) counts as no override,
+    as on the residual income card, so the card shows the default to full
+    precision and the waterfall gives an untouched slider no bar."""
+    shown = slider_state(inputs)[0] if inputs is not None else [None] * len(val.SPECS)
+    out = {s.key: (None if v is None or v == d else v / s.scale)
+           for s, v, d in zip(val.SPECS, values, shown)}
     out[val.MID_YEAR] = bool(mid_year)
     out[val.COUNT_SBC] = count_sbc is not False
     return out
+
+
+def attribution_block(prefix: str) -> list:
+    """Heading, intro, waterfall and sentence of the change from the default
+    value to the value at the sliders (views/attribution.py)."""
+    return [
+        html.H6("What moved the value: from the default to your sliders", className="mt-3"),
+        html.P("A bar per assumption moved from its default, in the sliders' order; together "
+               "they add up to the change. Hover a bar for the assumption's default and slider "
+               "value.", className="small text-muted mb-1"),
+        graph_with_data(f"{prefix}-attribution", {"displaylogo": False}),
+        html.P(id=f"{prefix}-attribution-note", className="small"),
+    ]
 
 
 def dcf_card() -> dbc.Card:
@@ -440,7 +459,7 @@ def dcf_card() -> dbc.Card:
                 download_button("dcf", "DCF"),
             ], lg=4),
             dbc.Col([live_region("dcf-live"), html.Div(id="dcf-result")], lg=8),
-        ]), dbc.Row(dbc.Col([
+        ]), dbc.Row(dbc.Col(attribution_block("dcf"))), dbc.Row(dbc.Col([
             html.H6("Football field: value per share by method", className="mt-3"),
             html.P("The DCF across its sensitivity grid, the company's own figures at the low, "
                    "median and high multiple of its five nearest peers, and the price range of "

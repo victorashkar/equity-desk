@@ -83,6 +83,9 @@ def test_dcf_summary_runs_every_company(wh):
     assert d["tornado_centre_equals_base"] == d["complete_defaults"]
     assert d["scenarios"]["available"] + len(d["scenarios"]["not_available"]) == d["complete_defaults"]
     assert sum(d["tornado_top_assumption"].values()) == d["complete_defaults"]
+    # The waterfall with every slider and switch moved: 13 parts that add up.
+    att = d["attribution_all_moved"]
+    assert att["n"] == att["available"] == d["complete_defaults"] and att["max_sum_error"] < 1e-9
     # Reverse DCF on every priced company with a full default: every solved
     # value gives back the close within a cent, and the count of companies
     # priced above their own three-year growth is the companies' own rows.

@@ -270,6 +270,7 @@ def register(app, db) -> None:
                   Input("ticker", "value"), *DCF_IN, Input("theme-light", "value"))
     def _projection(ticker, values, mid, sbc, light):
         con = db.cursor()
-        return projection_outputs(val.company_inputs(con, ticker), pj.company_rows(con, ticker),
-                                  overrides_from_sliders(values, mid, sbc),
+        inputs = val.company_inputs(con, ticker)
+        return projection_outputs(inputs, pj.company_rows(con, ticker),
+                                  overrides_from_sliders(values, mid, sbc, inputs),
                                   dark=theme.theme_name(light) == "dark")

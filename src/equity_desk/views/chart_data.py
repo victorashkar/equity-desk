@@ -96,6 +96,18 @@ CHARTS: dict[str, ChartSpec] = {
         "assumption at each end of its step and the rest at the sliders (valuation.tornado).",
         "Assumption (range)", "US$ per share", base_label="Base case value",
         length_label="Change from base", extras=((0, "Input"), (1, "Value at this input"))),
+    "dcf-attribution": ChartSpec(
+        "Waterfall: from the default DCF value to the value at the sliders", "The DCF "
+        "(valuation.dcf) at every combination of the moved assumptions, each at its default or "
+        "its slider value; each step is that assumption's Shapley value (valuation.attribution).",
+        "Step", "US$ per share", base_label="Starts at", length_label="Change",
+        extras=((0, "Default"), (1, "At the slider"), (2, "Value after this step"))),
+    "ri-attribution": ChartSpec(
+        "Waterfall: from the default residual income value to the value at the sliders", "The "
+        "residual income model (valuation.residual_income) at every combination of the moved "
+        "assumptions; each step is that assumption's Shapley value (valuation.ri_attribution).",
+        "Step", "US$ per share", base_label="Starts at", length_label="Change",
+        extras=((0, "Default"), (1, "At the slider"), (2, "Value after this step"))),
     "dcf-surface": ChartSpec(
         "3D view: value per share", "The DCF (valuation.dcf) at every pair of the two inputs "
         "with the other sliders held; the price plane is the latest stored close.",

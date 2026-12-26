@@ -24,7 +24,9 @@ from equity_desk.app import create_app
 from equity_desk.views import chart_data as cd
 from equity_desk.views.company import price_figure
 from equity_desk.views.compare import COMPARE_FIGURES, compare_panel
-from equity_desk.views.dcf import dcf_surface
+from equity_desk.views.attribution import dcf_attribution, ri_attribution
+from equity_desk.views.dcf import dcf_surface, slider_state
+from equity_desk.views.residual import ri_slider_state
 from equity_desk.views.history import history_panel
 from equity_desk.views.scatter import scatter_panel
 from equity_desk.views.football import football
@@ -201,6 +203,22 @@ def as_browser(fig) -> dict:
     return json.loads(fig.to_json())
 
 
+def moved_dcf_sliders(inputs) -> list:
+    """Coca-Cola's sliders with revenue growth at 6%, the margin at 30% and
+    terminal growth at 3%; the rest at their defaults."""
+    values = slider_state(inputs)[0]
+    for key, v in (("revenue_growth", 6.0), ("operating_margin", 30.0), ("terminal_growth", 3.0)):
+        values[[s.key for s in val.SPECS].index(key)] = v
+    return values
+
+
+def moved_ri_sliders(inputs) -> list:
+    """JPMorgan's sliders with ROE at 15% and the cost of equity at 10%."""
+    values = ri_slider_state(inputs)[0]
+    values[0], values[2] = 15.0, 10.0
+    return values
+
+
 @pytest.fixture(scope="module")
 def figures(wh) -> dict:
     """Every chart that has a data table, for companies that exercise its
@@ -219,6 +237,11 @@ def figures(wh) -> dict:
     peers = [p.ticker for p in pr.load(wh).peers.get("KO", [])]
     out["dcf-football"] = football(wh, inputs, {}, peers, dark=True)[0]
     out["dcf-tornado"] = dcf_scenarios(inputs, {}, dark=True)[1]
+    # The waterfall with three sliders and the mid-year switch moved, and
+    # JPMorgan's residual income waterfall with two sliders moved.
+    out["dcf-attribution"] = dcf_attribution(inputs, moved_dcf_sliders(inputs), True, True)[0]
+    jpm = val.company_inputs(wh, "JPM")
+    out["ri-attribution"] = ri_attribution(jpm, moved_ri_sliders(jpm))[0]
     for view in ("rate_growth", "growth_margin"):
         out[f"dcf-surface {view}"] = dcf_surface(inputs, {}, view, dark=True)[0]
     from equity_desk.views.terminal import terminal_block
@@ -247,6 +270,7 @@ def test_every_chart_with_a_toggle_is_checked(figures):
 @pytest.mark.parametrize("key", ["chart", "trend-revenue KO", "trend-operating_income JNJ",
                                  "trend-free_cash_flow KO", "trend-margins KO", "trend-margins JNJ",
                                  "bridge KO", "bridge JNJ", "dcf-football", "dcf-tornado",
+                                 "dcf-attribution", "ri-attribution",
                                  "dcf-surface rate_growth", "dcf-surface growth_margin",
                                  "dcf-exit-grid", "history-chart KO", "history-chart INTC", *COMPARE_FIGURES,
                                  "scr-scatter"])

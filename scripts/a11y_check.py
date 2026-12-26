@@ -14,8 +14,9 @@ Three parts, each of which fails the run (exit code 1) when it finds a fault:
    pressed until focus reaches the first assumption slider; then each of the
    eleven sliders in turn must take focus by Tab with its value as loaded
    (Tab alone must change nothing), carry a label, move by one
-   step on the right arrow key (and down again on the left), and the DCF value in
-   the live region must change after the move. Before that, Enter on the
+   step on the right arrow key (and down again on the left), the DCF value in
+   the live region must change after the move, and the waterfall from the
+   default value must redraw with a bar for that slider. Before that, Enter on the
    skip link must move focus so that the next Tab lands on the active tab.
 
     pip install -e ".[shots]"
@@ -168,6 +169,15 @@ ACTIVE_JS = r"""(() => {
 RESULT_JS = "(document.getElementById('dcf-live') || {}).innerText || ''"
 
 
+def waterfall_has_bar(label: str) -> str:
+    """JS: true once the DCF card's waterfall (views/attribution.py) draws a
+    bar for the assumption named `label` (its row name, line breaks read as
+    spaces)."""
+    return ("(() => { const gd = document.querySelector('#dcf-attribution .js-plotly-plot');"
+            " return !!gd && !!gd.data && gd.data.some(t => t.type === 'bar' && (t.y || []).some("
+            f"y => String(y).replace(/<br>/g, ' ') === {json.dumps(label)})); }})()")
+
+
 def keyboard_walk(page: Page) -> dict:
     """The DCF sliders by keyboard alone; returns what happened and the faults."""
     page.js("window.scrollTo(0, 0); document.activeElement && document.activeElement.blur(); true")
@@ -210,8 +220,16 @@ def keyboard_walk(page: Page) -> dict:
                       f"{json.dumps(before_value)}", "the slider to move", 10)
             page.wait(f"{RESULT_JS} !== {json.dumps(before_result)}", "the DCF to recompute", 20)
             moved = True
+            # The waterfall from the default value redraws with a bar for it.
+            label = a["name"].removesuffix(" (percent)")
+            try:
+                page.wait(waterfall_has_bar(label), "the waterfall to draw its bar", 20)
+                waterfall = True
+            except RuntimeError as e:
+                waterfall = False
+                faults.append(f"slider '{a['name']}': {e}")
         except RuntimeError as e:
-            moved = False
+            moved = waterfall = False
             faults.append(f"slider '{a['name']}': {e}")
         after = page.js(ACTIVE_JS) or {}
         arrow(page, "ArrowLeft")
@@ -224,7 +242,8 @@ def keyboard_walk(page: Page) -> dict:
         if moved and not float(back.get("now")) < float(after.get("now")):
             faults.append(f"slider '{a['name']}' did not move down on the left arrow")
         sliders.append({"label": a["name"], "value": before_value, "after_right": after.get("now"),
-                        "after_left": back.get("now"), "recomputed": moved, "presses": presses})
+                        "after_left": back.get("now"), "recomputed": moved,
+                        "waterfall_bar": waterfall, "presses": presses})
     if len(sliders) < n_sliders:
         faults.append(f"Tab reached {len(sliders)} of {n_sliders} DCF sliders")
     live = page.js("(document.getElementById('dcf-live') || {getAttribute: () => null})"
@@ -305,7 +324,7 @@ def main() -> int:
               f"Tab presses")
         for s in walk["sliders"]:
             print(f"  {s['label']}: {s['value']} -> {s['after_right']} -> {s['after_left']} (DCF recomputed: "
-                  f"{s['recomputed']})")
+                  f"{s['recomputed']}, waterfall bar: {s['waterfall_bar']})")
         for f in walk["faults"]:
             failed = True
             print("  fault: " + f)

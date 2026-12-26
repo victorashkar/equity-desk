@@ -71,6 +71,11 @@ export AIRFLOW__CORE__LOAD_EXAMPLES=False
 export SEC_USER_AGENT="Your Name your.email@example.com"   # SEC asks for a contact
 ```
 
+If raw.githubusercontent.com answers with errors (pip gives up after "too many
+503 error responses"), pass the copy of the same file kept in this repo:
+`--constraint ci/airflow-constraints-3.4.1-py3.11.txt`. The CI job downloads
+the file with retries and falls back to that copy the same way.
+
 Keep the virtual environment activated: `airflow standalone` starts its
 parts by running `airflow` again, and fails with "No such file or directory:
 'airflow'" when the command is not on the PATH.

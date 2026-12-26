@@ -12,6 +12,7 @@ from dash import dcc, html
 from .. import queries
 from .. import valuation as val
 from ..queries import fmt
+from .dcf import attribution_block
 from .download import download_button
 from .common import (FIN_TABLE, definition_list, live_region, pct, per_share, risk_free_line,
                      slider_label)
@@ -173,10 +174,10 @@ def ri_card() -> dbc.Card:
         dbc.CardHeader(["Residual income valuation ", html.Span(
             "(book equity plus the present value of returns above the cost of equity; "
             "for banks, insurers and other finance filers)", className="small text-muted")]),
-        dbc.CardBody(dbc.Row([
+        dbc.CardBody([dbc.Row([
             dbc.Col([ri_sliders(), download_button("ri", "residual income model")], lg=4),
             dbc.Col([live_region("ri-live"), html.Div(id="ri-result")], lg=8),
-        ])),
+        ]), dbc.Row(dbc.Col(attribution_block("ri")))]),
     ], className="mt-3")
 
 

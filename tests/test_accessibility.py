@@ -143,18 +143,21 @@ def test_the_committed_browser_run_passed():
     assert len(r["axe"]) == 2 * len(TABS) == 16
     assert all(v["serious_or_critical"] == 0 for v in r["axe"].values())
     # The data tables were open, opened by clicking their summaries: the
-    # Company tab's 15 (price, three trends, margins, bridge, football field,
+    # Company tab's 17 (price, three trends, margins, bridge, the waterfall
+    # from the default DCF value, football field, WACC by exit multiple grid,
     # tornado, the 3D view's two surfaces and two point sets, the
     # projection's cash, debt and equity, and the valuation history's monthly
     # multiple and its latest point) and the Compare tab's 6.
     for theme in ("dark", "light"):
-        assert r["axe"][f"Company {theme}"]["data_tables_open"] == 15
+        assert r["axe"][f"Company {theme}"]["data_tables_open"] == 17
         assert r["axe"][f"Compare {theme}"]["data_tables_open"] == 6
     assert len(r["tab_order"]) == 3 * len(TABS)
     assert all(v["faults"] == [] for v in r["tab_order"].values())
     walk_ = r["keyboard_walk"]
     assert len(walk_["sliders"]) == len(val.SPECS) == 11 and walk_["faults"] == []
     assert all(s["recomputed"] and s["label"] for s in walk_["sliders"])
+    # After each move the waterfall drew a bar for that slider.
+    assert all(s["waterfall_bar"] for s in walk_["sliders"])
     # Tab alone left Coca-Cola's revenue growth at its default, 3.689%.
     assert walk_["sliders"][0]["label"] == "Revenue growth per year (percent)"
     assert walk_["sliders"][0]["value"] == "3.689"
