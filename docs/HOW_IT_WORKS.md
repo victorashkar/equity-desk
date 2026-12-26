@@ -1841,7 +1841,7 @@ recomputed by hand (0.028425 / 0.119418 = 0.238). The grid centre is checked
 against the base case for every company with a full default DCF (50 of 50),
 and Apple's defaults are checked against the figures above. One slider move
 (DCF, grid, scenarios, tornado, the four peer multiples and the 52-week
-range) takes a median 20.0 ms (16.7 ms when five years of closes were
+range) takes a median 19.3 ms (16.7 ms when five years of closes were
 stored); reading the five peers' figures and closes, with their bridge
 lines, is most of it. Every
 tornado of the 50 companies with a full default DCF is centred on its base
@@ -2802,7 +2802,7 @@ segment's sales, goes to the passage search.
   2025, while its revenue was read from a tag that covers commissions and
   fees only; reading its net revenue instead (section 2) cleared them.
 
-## 14. The evaluation suite: 460,480 checks and 540 questions
+## 14. The evaluation suite: 820,960 checks and 540 questions
 
 Section 13 lists tests written for one case at a time. The evaluation suite
 (`python -m equity_desk.evaluation`) checks everything at once, and its
@@ -2813,8 +2813,8 @@ unnoticed. A better score is allowed; it is kept by running the command again
 with `--freeze`.
 
 To see this for yourself, run `python -m equity_desk.evaluation --check`. It
-takes about 15 seconds and prints, among other lines, "Financial checks:
-460,436 of 460,480 pass" and "Questions: 540", then "No score below
+takes about a minute and prints, among other lines, "Financial checks:
+820,916 of 820,960 pass" and "Questions: 540", then "No score below
 results/eval_scores.json." Those totals are the `counts` at the top of that
 file. The automatic build runs the same command in the step called
 "Evaluation suite" in `.github/workflows/ci.yml`. If any score, or the number
@@ -2969,6 +2969,47 @@ database, and compare.
   then, the split factor from the price data's split file, the enterprise
   value and the three multiples. Four checks a month end: the inputs, P/E,
   EV/EBIT and EV/revenue, "not available" ones included.
+- **Every figure on the Company view (360,480 checks, all pass).** The
+  checks above test the database. This one tests the page a reader sees.
+  For each of the 100 companies it draws the Company view exactly as the app
+  does: the four statements with every stored year and the TTM column, the
+  ratios with their industry strips (ranked on the fiscal year and on the
+  TTM), the valuation snapshot, the DCF card at its default sliders with the
+  scenarios, tornado, football field, 3D view and projection (for a bank,
+  the residual income card instead), and the valuation history on P/E,
+  EV/EBIT and EV/revenue. Then it reads every number off the page, in the
+  text, in the hover notes and in the charts, and asks where each one came
+  from.
+
+  A number in a table is compared with the record at its place. Coca-Cola's
+  revenue in the FY2025 column must be the revenue in its FY2025 10-K
+  ($47,941m), its gross margin there the row of the ratio table in the
+  database, the cell of the sensitivity grid the value the DCF function
+  gives for that WACC and growth. Any other number, in a sentence such as
+  "Cost of equity = 10-year Treasury 5.02% + beta 0.24 x ...", must match
+  one of the card's own sources: the Treasury file's row, the price file's
+  close, a result of the valuation function, or a sum of 10-K figures over
+  the years the sentence names. A number that matches nothing fails. So
+  does "not available" printed where the source has a figure, and a figure
+  printed where the source has none.
+
+  "Matches" means equal once rounded the way the page prints it. "$47,941m"
+  is in millions, so any value from $47,940.5m to $47,941.5m matches and
+  $47,942m does not; "61.6%" matches 61.55% to 61.65%; "$58.35" is to the
+  cent; "1.41x" to 0.005; a percentile such as "38th" to the nearest whole
+  number; dates and accession numbers must be exactly the same. Fixed
+  wording that contains digits, such as "10-K", "52-week" or "(1 + WACC)^t",
+  is not a figure and is skipped; nothing else is.
+
+  The test file shows the check failing when it should: changing Coca-Cola's
+  revenue cell by $1m, printing "not available" in its place, adding a
+  sentence "Analysts expect 12.34% growth." to the DCF card or moving one
+  point of the P/E history by 0.01 is each reported with the company, the
+  card and the printed value. To run it alone:
+  `python -m equity_desk.view_trace` (about 30 seconds; `--tickers KO` for
+  one company). It does not cover the price chart, the Trends card, the
+  peers table or the filings list, and the DCF card is read at the default
+  sliders only.
 
 ### Part 2: 540 questions for the Ask tab
 
@@ -3396,7 +3437,7 @@ trust:
   peers in the same industry) depend only on the data and the code. Anyone
   who runs the command on the same commit gets the same number, and the
   automated tests on GitHub recompute most of them on every change.
-- **Timings** (3.7 ms for a screener refresh, 20.0 ms for a DCF slider
+- **Timings** (3.7 ms for a screener refresh, 19.3 ms for a DCF slider
   move) depend on the computer. On a slower laptop they will be larger.
   Re-running on the same machine moved them by a few percent: the screener
   refresh was 3.9 ms in an earlier run, then 3.5 ms, 3.6 ms, 3.6 ms, 3.5 ms, 3.6 ms, 3.7 ms, 3.7 ms, 3.9 ms and 3.7 ms.

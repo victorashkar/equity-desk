@@ -31,7 +31,7 @@ fundamentals and filing text, daily for prices and Treasury yields.
 
 An evaluation suite checks every stored figure (yearly and quarterly), ratio (TTM too),
 valuation input and daily price, and the accounting identities where tagged, against the
-original SEC and Yahoo files (460,480 checks) and scores the assistant on 540 questions. The scores are frozen in
+original SEC and Yahoo files, renders the Company view of all 100 companies and traces each of its 360,480 printed figures to its source (820,960 checks), and scores the assistant on 540 questions. The scores are frozen in
 [results/eval_scores.json](results/eval_scores.json); `python -m equity_desk.evaluation
 --check` exits 1 if any score or count is below that file, and the "Evaluation suite" step
 of [.github/workflows/ci.yml](.github/workflows/ci.yml) runs it on every push and pull request.
@@ -255,6 +255,7 @@ flowchart LR
     subgraph Checks[Measurement]
         BENCH[bench<br/>reconciliation, coverage,<br/>retrieval, latency]
         EVAL[evaluation<br/>facts, ratios, identities,<br/>DCF inputs; 540 questions]
+        VTR[view_trace<br/>every Company view figure<br/>read back to its source]
         RUN[runinfo<br/>command, machine, versions,<br/>commit of each run]
         FROZ[(results/eval_scores.json<br/>frozen scores, CI gate)]
     end
@@ -299,12 +300,13 @@ flowchart LR
     DB & BT & SRCH & ASK & PEER --> BENCH
     EXT & DB & ASK --> EVAL
     EVAL --> FROZ
+    VIEWS & VAL & DB --> VTR --> EVAL
     RUN -.-> BENCH & EVAL
 ```
 
 ## Results
 
-Every number here was produced on 25 December 2026 on commit `dd77940` with no uncommitted code or
+Every number here was produced on 25 December 2026 on commit `bc4373e` with no uncommitted code or
 data, on an Apple M3 Ultra (28 cores, 96 GB) under macOS 26.5.1, Python 3.11.16. Each results file
 repeats this under `"run"`. Counts and scores are the same on any machine (CI recomputes them);
 timings are from this machine only.
@@ -331,10 +333,10 @@ timings are from this machine only.
 | dbt schema tests | 205 of 206 pass; 1 warn-only list of 1 net margin above 100% (CME 2017) for review |
 | Daily prices: every stored row, end date and split event against the raw Yahoo file | 248,999 of 248,999 rows, 102 of 102 end dates, 41 of 41 splits; 7 one-day moves above 40% flagged (AppLovin once, Carvana six times), no gaps |
 | Yahoo download of ten years (range=10y) for 102 series at most 2 requests per second | 102 requests in 50.7 s on 2026-12-24, at most 2 in any one second; the offline rebuild from the cache recorded in fetch_stats.json made 0 requests in 3.9 s and wrote the same files byte for byte |
-| Warehouse build from the extract | median 9,233 ms with ten years of prices and every figure's filing-date vintages (4,568 ms before the vintages, 3,188 ms with five years of prices) |
+| Warehouse build from the extract | median 9,324 ms with ten years of prices and every figure's filing-date vintages (4,568 ms before the vintages, 3,188 ms with five years of prices) |
 | Freshness | all five source tables 3 days old on 2026-12-25; nothing stale |
-| All queries behind one Company view | median 9.5 ms |
-| One screener refresh on all 100 companies | median 3.7 ms, p95 4.0 ms |
+| All queries behind one Company view | median 8.8 ms |
+| One screener refresh on all 100 companies | median 3.7 ms, p95 4.1 ms |
 
 The concepts most often missing are gross profit (73 companies), R&D (60) and cost of
 revenue (46), mostly banks, insurers and service companies whose statements have no such
@@ -352,7 +354,7 @@ growth with eight (`test_ttm_growth.py`) and Duke's TTM through the XBRL-file fa
 | Companies whose WACC beta is regressed on 60 monthly returns on SPY | 99 of 100 (5 before); median 1.00, 0.14 to 3.64, AMD and Carvana kept at the slider's 2.5 |
 | DCF with every default taken from the filings or stored prices | 50 of 100 companies (42 with prices for five; Philip Morris and Southern tag no stock-based compensation and need none, as their margins already hold it) |
 | Residual income for the 24 finance filers (SIC 60 to 67), defaults from the filings | 20 of 24 get a value; grid centre equals the base case for 20 of 20; value below the close for 19 of 20 (JPMorgan $179.34, 1.31x book, against $308.99, 2.26x) |
-| One DCF slider move (DCF, grid, scenarios, tornado, peer multiples, 52-week range) | median 20.0 ms with ten years of prices (16.7 ms with five) |
+| One DCF slider move (DCF, grid, scenarios, tornado, peer multiples, 52-week range) | median 19.3 ms with ten years of prices (16.7 ms with five) |
 | Enterprise to equity value bridge (leases, preferred stock, minority interests, short-term investments) against debt and cash alone: values that move by more than 5% | DCF 8 of 50 (AMD, AMT, AMZN, CSCO, SPGI, TSLA, TXN, WMB); peer-median value per share on EV/Revenue 7 of 69, EV/EBIT 6 of 50, EV/EBITDA 9 of 40; mid-year discounting adds a median 5.12% to the DCF |
 | Stock-based compensation counted once (default on): against the double count before issue #113, and against added back (off) | inside the operating margin for 39 of the 50 full default DCFs, a separate line for 11 (ABBV, AMD, AVGO, INTC, MAR, MSFT, PWR, TMO, TSLA, TXN, UNP); removing the double count changed 37 default values, 26 by more than 5%, median +9.8% (Amazon $2.80 to $37.25, Synopsys -$25.67 to $142.08, Coca-Cola $56.28 to $58.35); on against off: more than 5% for 35 of 48, median -9.0%, largest AMD ($19.70 to $8.05) and Synopsys ($309.83 to $142.08); the latest 10-K's diluted share count sits a median 1.1% above the cover page (more than 5% for 11 companies; McDonald's 716.4 is millions tagged as single shares and is flagged) |
 | Month-end multiples (dbt `multiples_history`), from only the figures and cover-page count filed by each month end | 11,753 month ends of 100 companies: 5,757 on TTM figures (from 2021-11-30), 5,615 on the latest fiscal year, 381 before any stored 10-K was filed; P/E at 8,907 (634 losses), EV/EBIT at 5,474, EV/revenue at 7,261; latest P/E below the company's own median for 46 of 81 companies with a year of history, above for 35; every row recomputed from the raw files by the evaluation suite (47,012 of 47,012 checks) |
@@ -380,8 +382,8 @@ Apple's defaults give $144.73 (WACC 10.24%) against a $342.01 close, Coca-Cola's
 | Measure | Result |
 |---|---|
 | Passage search on the committed extract (3,708 passages): right passage in the top 5, 22 hand-labelled queries | 19 of 22 (21 of 22 filtered to the company) |
-| Search latency, committed extract | median 0.89 ms, p95 1.08 ms |
-| Search latency, all 100 companies (100,206 passages, the four Exhibit 13 documents included) | median 21.7 ms, p95 26.7 ms |
+| Search latency, committed extract | median 0.92 ms, p95 1.10 ms |
+| Search latency, all 100 companies (100,206 passages, the four Exhibit 13 documents included) | median 21.3 ms, p95 26.0 ms |
 | 40 hand-written questions, no model: figures, refusals, not found | 12 of 12, 10 of 10, 8 of 8 |
 | 40 hand-written questions: passage questions answered from the labelled section | 5 of 10 |
 
@@ -391,13 +393,15 @@ Explanations of the 36 lines and 16 ratios for each of the 100 companies (5,200)
 ### Evaluation suite
 
 `python -m equity_desk.evaluation --check` reruns everything on the
-committed extract (about 15 s) and prints, among other lines:
+committed extract (about 50 s) and prints, among other lines:
 
 ```
-Financial checks: 460,436 of 460,480 pass (99.99%)
+Financial checks: 820,916 of 820,960 pass (99.99%)
 Questions: 540 (366 answerable)
 No score below results/eval_scores.json.
 ```
+
+The Company view family (`python -m equity_desk.view_trace`) renders all 100 Company views with the app's view functions and matches every number in the text, hover titles and chart traces to its raw 10-K value, mart row, valuation function or raw price or Treasury row, at the rounding of its format; a number with no source, or "not available" where the source has a value, fails (360,480 of 360,480 trace; method and limits in docs/HOW_IT_WORKS.md, section 14).
 
 | Score | Result |
 |---|---|
@@ -445,7 +449,7 @@ pytest      # offline, no Ollama; dbt tests skip without the dbt extra, tests/te
 python -m equity_desk.refresh --offline  # build data/equity_desk.duckdb from the extract
 python -m equity_desk.app                # open http://127.0.0.1:8050
 python -m equity_desk.bench              # writes results/benchmark.json
-python -m equity_desk.evaluation --check # 460,480 checks and 540 questions; fails if a score drops
+python -m equity_desk.evaluation --check # 820,960 checks and 540 questions; fails if a score drops
 
 # dbt models and schema tests on the warehouse file
 pip install -e ".[dbt]"

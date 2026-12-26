@@ -10,9 +10,12 @@ companies is rendered and every figure on it must trace.
 
 from __future__ import annotations
 
+import json
+
 import pytest
 from dash import html
 
+from equity_desk import evaluation as E
 from equity_desk import queries
 from equity_desk import valuation as val
 from equity_desk import view_trace as vt
@@ -172,4 +175,6 @@ def test_every_figure_of_the_company_view_traces_for_all_100_companies(wh, ctx):
     assert set(s["by_card"]) == {"statements", "ratios", "percentiles", "snapshot", "dcf",
                                  "scenarios", "football field", "dcf 3d view", "projection",
                                  "valuation history", "residual income"}
-    assert s["checked"] > 300_000
+    # The count frozen in results/eval_scores.json, which CI's --check gates.
+    frozen = json.loads(E.SCORES_FILE.read_text())
+    assert s["checked"] == frozen["counts"]["company_view_figures"] == 360_480

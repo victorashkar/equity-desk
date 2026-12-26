@@ -39,7 +39,12 @@ A number passes when it equals its source at the rounding of its printed
 format (FORMATS). A number with no source fails, as does 'not available'
 where the source has a value or a value where the source has none. Fixed
 wording that holds digits ("10-K", "52-week", "(1 + WACC)^t") is listed in
-STATIC and removed before reading; nothing else is skipped.
+STATIC and removed before reading; nothing else is skipped. Table cells and
+chart points are matched by position; a number in a sentence is matched to
+any source of its card of the same kind, which shows it has a source but not
+that it sits in the right place in the sentence. Line explanations and
+ratio formulas are definitions, not figures, and are not read. Not covered:
+the price chart, the Trends card, the peers table and the filings list.
 
 Run:  python -m equity_desk.view_trace            (all 100 companies)
       python -m equity_desk.view_trace --tickers KO JPM
