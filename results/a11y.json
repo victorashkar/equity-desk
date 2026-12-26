@@ -1,6 +1,6 @@
 {
   "run": {
-    "commit": "acd78b2a911948fe6a27ecd6aeef04184a1e01d9",
+    "commit": "74e0a6e46722534820f5a7dc775eabf0632e7314",
     "uncommitted_changes": false,
     "browser": "Chrome/159.0.8154.113",
     "ticker": "KO",
@@ -139,7 +139,7 @@
   },
   "tab_order": {
     "Screener 375": {
-      "stops": 77,
+      "stops": 78,
       "faults": []
     },
     "Company 375": {
@@ -171,7 +171,7 @@
       "faults": []
     },
     "Screener 768": {
-      "stops": 131,
+      "stops": 132,
       "faults": []
     },
     "Company 768": {
@@ -179,7 +179,7 @@
       "faults": []
     },
     "Compare 768": {
-      "stops": 62,
+      "stops": 63,
       "faults": []
     },
     "Revisions 768": {
@@ -203,7 +203,7 @@
       "faults": []
     },
     "Screener 1280": {
-      "stops": 77,
+      "stops": 78,
       "faults": []
     },
     "Company 1280": {

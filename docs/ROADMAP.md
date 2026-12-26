@@ -696,6 +696,29 @@ step adds trading, broker connections or investment advice.
   900), the data table against the traces, the waterfall in the Company
   view trace, the keyboard walk checks a bar is drawn after each of the 11
   slider moves, and screenshots at 1280 and 375 px in both themes.
+- After 1.0.0 (issue #129): calendar-year figures, so a screen compares the
+  same twelve months. The dbt mart `fundamentals_calendar` takes each
+  company's four contiguous fiscal quarters whose last one ends within 46
+  days of 31 December (the nearer one when two do: Costco's quarters end on
+  23 November 2025 and 15 February 2026), names the fiscal quarters used and
+  keeps a refused year with its reason (a missing quarter, a first quarter
+  with no start date, quarters that do not join); `ratios_calendar` puts the
+  margins, returns, leverage and growth against the previous calendar year
+  on that basis. 28 schema tests (238 in all) cover the key, contiguity, the
+  46-day rule both ways and equality with mart.ttm at the closing quarter,
+  and a dbt test tampers four rows to see each rule fail. The screener, its
+  scatter and the Compare tab gain a 'Calendar 2025' period with the rule
+  in a tooltip; multiples, the 3-year CAGR and the percentile have no
+  calendar version and read 'not available'. Apple's calendar 2025 revenue
+  (435,617 $m: Q2 to Q4 of fiscal 2025 and Q1 of fiscal 2026) and
+  Walmart's (713,163 $m, its fiscal 2026) are worked by hand from their
+  10-Qs and 10-K; the benchmark and a `calendar` family of the evaluation
+  suite recompute all 18,252 calendar values in separate Python, 0
+  mismatches. 100 companies have a calendar 2025, 99 with revenue. The
+  screenshot run found the scatter frozen on its old points whenever a
+  change left none to plot (a median line's uid held spaces and a slash,
+  which Plotly's transition put in a CSS selector); the uids are now
+  letters, digits and dashes, checked by a test.
 
 ## Design changes
 

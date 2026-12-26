@@ -654,6 +654,93 @@ quarters span about two years (700 to 760 days), that nothing is filled in
 when they do not join, and that each growth equals the formula above. The
 screener's TTM period shows revenue, operating income and net income growth.
 
+### Calendar years: the same twelve months for every company
+
+The TTM puts every company on its latest four quarters, but those still end
+on different dates (2 October 2026 for Coca-Cola, 31 October for Walmart,
+3 December for the latest). When analysts compare peers they usually
+**calendarise**: they restate each company onto the calendar year, so that
+"2025" means the same twelve months for all of them. The screener and the
+Compare tab offer this as the period **Calendar 2025**.
+
+**The rule.** A company's calendar year 2025 is its **four fiscal quarters in
+a row whose last one ends within 46 days of 31 December 2025**. Forty-six
+days is half a quarter: for a company whose quarters end every three months,
+exactly one quarter end falls that close to 31 December, so the rule picks one
+quarter without anyone choosing it by hand. How it plays out:
+
+| Company | Fiscal year ends | Quarter end nearest 31 Dec 2025 | Calendar 2025 = |
+|---|---|---|---|
+| Coca-Cola | 31 December | 31 Dec 2025 (0 days) | its fiscal 2025, Q1 to Q4 |
+| Apple | last Saturday of September | 27 Dec 2025 (4 days before) | Q2, Q3, Q4 of fiscal 2025 and Q1 of fiscal 2026 |
+| Walmart | 31 January | 31 Jan 2026 (31 days after) | its fiscal 2026, Q1 to Q4 |
+| Oracle | 31 May | 30 Nov 2025 (31 days before) | Q3, Q4 of fiscal 2025 and Q1, Q2 of fiscal 2026 |
+| Costco | Sunday nearest 31 August | 23 Nov 2025 (38 days before) | Q2, Q3, Q4 of fiscal 2025 and Q1 of fiscal 2026 |
+
+Costco is the one case where two quarter ends are within 46 days: its first
+quarter is 12 weeks to late November and its second 12 weeks to mid-February
+(15 February 2026, 46 days after). The rule then takes the **nearer** one
+(the earlier one if both were equally near). Walmart's "calendar 2025" runs
+a month into 2026; that is as close as its filings allow, since Walmart
+reports no quarter ending in December. On calendar 2025, 79 of the 100
+companies close on 31 December itself, 6 within a week of it and 15 further
+away.
+
+**Refusing a year.** The four quarters must be all there and must join: each
+quarter numbered one after the previous (fiscal year x 4 + quarter) and
+starting the day after the previous one ends. If a quarter is missing, or the
+first quarter's start date is not stored, the year reads "not available" with
+the reason; it is never three quarters, and never the fiscal year instead.
+Each figure (revenue, operating income, net income, free cash flow) also needs
+all four quarters to report it. On the committed data all 100 companies have
+a calendar 2025, 99 with revenue (BNY's 10-Qs tag no revenue line); 17
+company-years from 2020 to 2023 are refused, all but one (BlackRock 2023)
+in the first year of stored 10-Qs.
+
+**Worked example, Apple, calendar 2025** (revenue, $m):
+
+| Quarter | Filing | Revenue |
+|---|---|---|
+| Q2 FY2025, to 29 Mar 2025 | 10-Q | 95,359 |
+| Q3 FY2025, to 28 Jun 2025 | 10-Q | 94,036 |
+| Q4 FY2025, to 27 Sep 2025 = FY2025 - Q1 to Q3 | 10-K | 416,161 - 124,300 - 95,359 - 94,036 = 102,466 |
+| Q1 FY2026, to 27 Dec 2025 | 10-Q | 143,756 |
+| **Calendar 2025** | | **435,617** |
+
+A shortcut checks it: the fiscal year 2025 minus its first quarter plus the
+first quarter of fiscal 2026, 416,161 - 124,300 + 143,756 = 435,617. Apple's
+fiscal 2025 (416,161) covers October 2024 to September 2025; the calendar
+year moves the window forward by one quarter, which here contains the
+holiday quarter, Apple's largest.
+
+**Walmart, calendar 2025** is its fiscal 2026: 165,609 + 177,402 + 179,496
++ 190,656 = 713,163, the total revenues printed in its fiscal 2026 10-K (the
+fourth quarter is the year minus the three 10-Qs, so the four always add back
+to the year). Against calendar 2024 (fiscal 2025, 680,985) that is growth of
+713,163 / 680,985 - 1 = 4.7%. `tests/test_calendar.py` redoes both with each
+filing's accession number.
+
+**Ratios and growth.** `ratios_calendar` computes the same ratios as the TTM
+from the calendar-year sums: gross, operating, net and free cash flow margin,
+ROE and ROIC (on the balance sheet at the last quarter end), debt to equity
+and the current ratio. Growth compares calendar 2025 with calendar 2024 of
+the same company, only when the two years are eight quarters in a row
+(calendar 2024 closes exactly four quarters before and ends the day before
+calendar 2025 starts) and calendar 2024's figure is positive. The market
+multiples have no calendar version (they price the latest close against the
+latest 10-K or TTM), and neither does the percentile filter, so those read
+"not available" on this period.
+
+**How it is checked.** Twenty-eight dbt schema tests cover the key (one row
+per company and calendar year), the 46-day rule both ways (every calendar
+year closes within 46 days of its 31 December, and every quarter within 46
+days of a 31 December closes a calendar year or a nearer quarter does),
+contiguity, the window's length (350 to 380 days), the growth formula, and
+that every calendar year equals the TTM at its closing quarter. The benchmark
+recomputes every calendar column and ratio in separate Python written from
+the rule above (0 mismatches in 18,252 values), and the evaluation suite does
+the same from the quarterly figures it rebuilt from the raw 10-Q and 10-K rows.
+
 ### Trends and the bridge: how to read them
 
 The tables give one number per cell. The Trends card in the Company view
@@ -1125,7 +1212,7 @@ number can look absurd while the arithmetic is right:
   want profitable companies only.
 
 **Speed.** One screener refresh (read the 100 companies, apply the filters,
-sort, format the table) takes a median 3.7 ms on the machine used for the
+sort, format the table) takes a median 4.1 ms on the machine used for the
 benchmark (section 18), measured over 200 refreshes of five different screens.
 
 ### The scatter: quality against price
@@ -1981,7 +2068,7 @@ recomputed by hand (0.028425 / 0.119418 = 0.238). The grid centre is checked
 against the base case for every company with a full default DCF (55 of 55),
 and Apple's defaults are checked against the figures above. One slider move
 (DCF, grid, scenarios, tornado, the four peer multiples and the 52-week
-range) takes a median 18.6 ms (16.7 ms when five years of closes were
+range) takes a median 23.0 ms (16.7 ms when five years of closes were
 stored); reading the five peers' figures and closes, with their bridge
 lines, is most of it. Every
 tornado of the 55 companies with a full default DCF is centred on its base
@@ -3026,7 +3113,7 @@ segment's sales, goes to the passage search.
   2025, while its revenue was read from a tag that covers commissions and
   fees only; reading its net revenue instead (section 2) cleared them.
 
-## 14. The evaluation suite: 851,535 checks and 540 questions
+## 14. The evaluation suite: 869,787 checks and 540 questions
 
 Section 13 lists tests written for one case at a time. The evaluation suite
 (`python -m equity_desk.evaluation`) checks everything at once, and its
@@ -3038,7 +3125,7 @@ with `--freeze`.
 
 To see this for yourself, run `python -m equity_desk.evaluation --check`. It
 takes about a minute and prints, among other lines, "Financial checks:
-851,491 of 851,535 pass" and "Questions: 540", then "No score below
+869,743 of 869,787 pass" and "Questions: 540", then "No score below
 results/eval_scores.json." Those totals are the `counts` at the top of that
 file. The automatic build runs the same command in the step called
 "Evaluation suite" in `.github/workflows/ci.yml`. If any score, or the number
@@ -3672,10 +3759,10 @@ trust:
   peers in the same industry) depend only on the data and the code. Anyone
   who runs the command on the same commit gets the same number, and the
   automated tests on GitHub recompute most of them on every change.
-- **Timings** (3.7 ms for a screener refresh, 18.6 ms for a DCF slider
+- **Timings** (4.1 ms for a screener refresh, 23.0 ms for a DCF slider
   move) depend on the computer. On a slower laptop they will be larger.
   Re-running on the same machine moved them by a few percent: the screener
-  refresh was 3.9 ms in an earlier run, then 3.5 ms, 3.6 ms, 3.6 ms, 3.5 ms, 3.6 ms, 3.7 ms, 3.7 ms, 3.9 ms, 3.7 ms, 3.8 ms and 3.7 ms.
+  refresh was 3.9 ms in an earlier run, then 3.5 ms, 3.6 ms, 3.6 ms, 3.5 ms, 3.6 ms, 3.7 ms, 3.7 ms, 3.9 ms, 3.7 ms, 3.8 ms, 3.7 ms and 4.1 ms.
 
 Re-running everything on 23 December 2026, after the bank lines were added,
 changed the counts the new tags touch (coverage, facts, the question set,
