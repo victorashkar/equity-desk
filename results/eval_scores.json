@@ -1,7 +1,7 @@
 {
   "run": {
     "command": "python -m equity_desk.evaluation --freeze",
-    "started_at": "2026-12-25T14:36:23-08:00",
+    "started_at": "2026-12-25T19:25:10-08:00",
     "machine": {
       "os": "macOS 26.5.1",
       "arch": "arm64",
@@ -17,7 +17,7 @@
       "scikit-learn": "1.9.1",
       "networkx": "3.6.1"
     },
-    "commit": "dd7794037d4f",
+    "commit": "bc4373e381c2",
     "uncommitted_code_or_data": false
   },
   "extract_retrieved": "2026-12-22",
@@ -26,7 +26,7 @@
     "answer_accuracy": 0.964481,
     "refusal_accuracy": 0.863636,
     "unanswerable_accuracy": 1.0,
-    "check_pass_rate": 0.999904,
+    "check_pass_rate": 0.999946,
     "check_pass_rate_fact": 1.0,
     "check_pass_rate_provision": 1.0,
     "check_pass_rate_table": 1.0,
@@ -38,12 +38,14 @@
     "check_pass_rate_ttm_ratio": 1.0,
     "check_pass_rate_ttm_growth": 1.0,
     "check_pass_rate_price": 1.0,
-    "check_pass_rate_multiples_history": 1.0
+    "check_pass_rate_multiples_history": 1.0,
+    "check_pass_rate_company_view": 1.0
   },
   "counts": {
     "questions": 540,
-    "checks": 460480,
-    "checks_passed": 460436
+    "checks": 820960,
+    "checks_passed": 820916,
+    "company_view_figures": 360480
   },
   "checks": {
     "fact": {
@@ -1479,6 +1481,58 @@
         "pe": {
           "checked": 11753,
           "passed": 11753
+        }
+      },
+      "failures": []
+    },
+    "company_view": {
+      "checked": 360480,
+      "passed": 360480,
+      "pass_rate": 1.0,
+      "by_card": {
+        "dcf": {
+          "checked": 11558,
+          "passed": 11558
+        },
+        "dcf 3d view": {
+          "checked": 29863,
+          "passed": 29863
+        },
+        "football field": {
+          "checked": 5892,
+          "passed": 5892
+        },
+        "percentiles": {
+          "checked": 22502,
+          "passed": 22502
+        },
+        "projection": {
+          "checked": 12401,
+          "passed": 12401
+        },
+        "ratios": {
+          "checked": 45784,
+          "passed": 45784
+        },
+        "residual income": {
+          "checked": 2601,
+          "passed": 2601
+        },
+        "scenarios": {
+          "checked": 5842,
+          "passed": 5842
+        },
+        "snapshot": {
+          "checked": 1054,
+          "passed": 1054
+        },
+        "statements": {
+          "checked": 122491,
+          "passed": 122491
+        },
+        "valuation history": {
+          "checked": 100492,
+          "passed": 100492
         }
       },
       "failures": []

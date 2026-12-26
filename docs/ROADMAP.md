@@ -604,6 +604,18 @@ step adds trading, broker connections or investment advice.
   point against the screener row on three screens and both periods, a
   removed tag, the medians on a hand-worked fixture and the data table
   against the traces.
+- After 1.0.0 (issue #118): every figure of the Company view traced to its
+  source for all 100 companies. `view_trace.py` renders each company's view
+  with the app's view functions (every stored fiscal year, both percentile
+  bases, all three valuation-history multiples, the DCF or residual income
+  card at the default sliders), reads every number in the text, hover
+  titles and chart traces, and matches it at the rounding of its printed
+  format: table cells by position to the raw 10-K value, mart row or
+  valuation function behind them, every other number to a source of its
+  card. 360,480 of 360,480 figures trace; the count is frozen in
+  results/eval_scores.json as the `company_view` family and
+  `company_view_figures`, and tests/test_view_trace.py shows a cell $1m off,
+  a wrong 'not available', a stray number and a moved chart point each fail.
 
 ## Design changes
 
