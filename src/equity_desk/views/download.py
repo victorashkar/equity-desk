@@ -56,7 +56,9 @@ def register(app, db, peer_tickers=None) -> None:
     def _dcf_download(n, ticker, values, mid, sbc):
         if not n:
             return no_update, no_update
-        data, note = download_model(db.cursor(), ticker, overrides_from_sliders(values, mid, sbc),
+        con = db.cursor()
+        over = overrides_from_sliders(values, mid, sbc, val.company_inputs(con, ticker))
+        data, note = download_model(con, ticker, over,
                                     "dcf", peer_tickers(ticker) if peer_tickers else None)
         return (data if data is not None else no_update), note
 

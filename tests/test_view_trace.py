@@ -174,7 +174,31 @@ def test_every_figure_of_the_company_view_traces_for_all_100_companies(wh, ctx):
     # Every card named in the issue is checked on some company.
     assert set(s["by_card"]) == {"statements", "ratios", "percentiles", "snapshot", "dcf",
                                  "scenarios", "football field", "dcf 3d view", "projection",
-                                 "valuation history", "residual income", "terminal value"}
+                                 "valuation history", "residual income", "terminal value",
+                                 "waterfall"}
     # The count frozen in results/eval_scores.json, which CI's --check gates.
     frozen = json.loads(E.SCORES_FILE.read_text())
     assert s["checked"] == frozen["counts"]["company_view_figures"] == 386_170
+
+
+def test_the_waterfall_traces_with_sliders_moved_and_a_moved_bar_fails(wh, ctx):
+    from equity_desk.views import attribution as av
+    inputs = val.company_inputs(wh, "KO")
+    values, hows = dv.slider_state(inputs)
+    values[0], values[1] = 6.0, 30.0
+    ov = dv.overrides_from_sliders(values, inputs=inputs)
+    panel, live = dv.dcf_outputs(inputs, ov)
+    ledger = vt.Ledger()
+    pool = vt.check_dcf(vt.Card(ledger, "KO", "dcf"), ctx.sources("KO"), inputs, ov, panel, live, hows)
+    att = val.attribution(inputs.base, inputs.assumptions({}), inputs.assumptions(ov))
+    fig, note = av.dcf_attribution(inputs, values, False, True)
+    vt.check_attribution(vt.Card(ledger, "KO", "waterfall"), ctx.sources("KO"), att, fig, note, pool)
+    assert ledger.failures == [] and len(att.parts) == 2
+    # The operating margin's bar drawn a cent longer no longer ends where
+    # the margin's Shapley value puts it.
+    step = next(t for t in fig.data if t.name == "Raises the value")
+    i = [c[3] for c in step.customdata].index("operating_margin")
+    step.x = tuple(x + 0.01 if k == i else x for k, x in enumerate(step.x))
+    ledger = vt.Ledger()
+    vt.check_attribution(vt.Card(ledger, "KO", "waterfall"), ctx.sources("KO"), att, fig, note, pool)
+    assert [f["where"] for f in ledger.failures] == ["waterfall operating_margin end"]
