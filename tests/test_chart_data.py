@@ -173,7 +173,9 @@ def check_points(figure: dict, spec: cd.ChartSpec, tables: list[dict], numbers: 
     lay = figure["layout"]
     assert tab["heads"][:4] == ["Series", spec.category, lay["xaxis"]["title"]["text"],
                                 lay["yaxis"]["title"]["text"]]
-    want = [(t["name"], c[spec.label_index], x, y) for t in figure["data"]
+    # A point without a label (a median line's end) is headed by its trace's
+    # name, so no row header is empty (axe-core's empty-table-header).
+    want = [(t["name"], c[spec.label_index] or t["name"], x, y) for t in figure["data"]
             for x, y, c in zip(t["x"], t["y"], t["customdata"])]
     got = [(r[0][0], r[1][0], value(r[2]), value(r[3])) for r in tab["rows"]]
     assert got == [(n, label, plotted(x), plotted(y)) for n, label, x, y in want]

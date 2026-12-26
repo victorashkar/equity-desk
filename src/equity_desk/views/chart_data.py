@@ -263,14 +263,16 @@ def _axis_title(scene: dict, axis: str) -> str:
 
 def _scatter_points(spec: ChartSpec, layout: dict, traces: list[tuple[int, dict]]) -> str:
     """A scatter of labelled points: a row per point of every trace, with
-    the trace's name, the point's label and both coordinates."""
+    the trace's name, the point's label (a point without one, such as the
+    end of a median line, is headed by its trace's name, so no row header is
+    empty) and both coordinates."""
     xt, yt = _axis_title(layout, "xaxis"), _axis_title(layout, "yaxis")
     heads = ["Series", spec.category, xt, yt] + [label for _, label in spec.extras]
     rows = []
     for i, t in traces:
         cd = t.get("customdata") or [None] * len(t["x"])
         for x, y, c in zip(t["x"], t["y"], cd):
-            label = c[spec.label_index] if c else ""
+            label = (c[spec.label_index] if c else "") or _name(t, i)
             extras = [_cell(c[idx] if c and idx < len(c) else None, spec.decimals)
                       for idx, _ in spec.extras]
             rows.append("<tr>" + _text(_name(t, i)) + _row_head(label)

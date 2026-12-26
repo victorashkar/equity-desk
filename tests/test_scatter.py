@@ -196,6 +196,9 @@ def test_the_data_table_equals_the_traces():
     assert t["heads"][:4] == ["Series", "Ticker", "EV/EBIT (x)", "ROIC (%)"]
     d1 = next(r for r in t["rows"] if r[1][0] == "D1")
     assert d1[0][0] == "D Manufacturing (4)"
+    median = [r for r in t["rows"] if r[0][0] == "Manufacturing median ROIC"]
+    assert [r[1][0] for r in median] == ["Manufacturing median ROIC"] * 2
+    assert all(r[1][0] for r in t["rows"])
     s1 = next(r for r in t["rows"] if r[1][0] == "I1")
     assert s1[0][0] == "I Services (2)" and s1[4][0] == "I1"
     assert [c[0] for c in d1[2:4]] == ["10.00", "10.00"]
