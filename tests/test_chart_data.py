@@ -18,6 +18,7 @@ from dash import dcc, html
 
 from equity_desk import peers as pr
 from equity_desk import queries
+from equity_desk import screener as scr
 from equity_desk import valuation as val
 from equity_desk.app import create_app
 from equity_desk.views import chart_data as cd
@@ -25,6 +26,7 @@ from equity_desk.views.company import price_figure
 from equity_desk.views.compare import COMPARE_FIGURES, compare_panel
 from equity_desk.views.dcf import dcf_surface
 from equity_desk.views.history import history_panel
+from equity_desk.views.scatter import scatter_panel
 from equity_desk.views.football import football
 from equity_desk.views.scenarios import dcf_scenarios
 from equity_desk.views.trends import TREND_FIGURES, trends_panel
@@ -104,6 +106,8 @@ def check(figure: dict, spec: cd.ChartSpec) -> int:
     tables = read(figure, spec)
     numbers_in_tables = sum(1 for t in tables for r in t["rows"] for c in r if c[1] is not None)
     checked, scene = 0, figure["layout"].get("scene", {})
+    if spec.points:
+        return check_points(figure, spec, tables, numbers_in_tables)
     for i, t in enumerate(figure["data"]):
         if t.get("hoverinfo") == "skip":
             continue
@@ -162,6 +166,25 @@ def check(figure: dict, spec: cd.ChartSpec) -> int:
     return checked
 
 
+def check_points(figure: dict, spec: cd.ChartSpec, tables: list[dict], numbers: int) -> int:
+    """A scatter of labelled points (the Screener's): one table, a row per
+    point of every trace in trace order, x and y headed by the axis titles."""
+    (tab,) = tables
+    lay = figure["layout"]
+    assert tab["heads"][:4] == ["Series", spec.category, lay["xaxis"]["title"]["text"],
+                                lay["yaxis"]["title"]["text"]]
+    want = [(t["name"], c[spec.label_index], x, y) for t in figure["data"]
+            for x, y, c in zip(t["x"], t["y"], t["customdata"])]
+    got = [(r[0][0], r[1][0], value(r[2]), value(r[3])) for r in tab["rows"]]
+    assert got == [(n, label, plotted(x), plotted(y)) for n, label, x, y in want]
+    for r in tab["rows"]:
+        for c in r[2:4]:
+            assert c[0] == f"{float(c[1]):,.{spec.decimals}f}"
+    checked = 2 * len(got)
+    assert checked == numbers, (checked, numbers)
+    return checked
+
+
 def as_browser(fig) -> dict:
     """The figure as Dash hands it back from the browser: through JSON."""
     return json.loads(fig.to_json())
@@ -196,6 +219,11 @@ def figures(wh) -> dict:
     out["history-chart INTC"] = history_panel(wh, "INTC", "pe", False)[0]
     panel = compare_panel(wh, ["KO", "PM", "MRK", "JNJ"], {}, dark=True)
     out.update(zip(COMPARE_FIGURES, panel[-len(COMPARE_FIGURES):]))
+    # The Screener's scatter on its defaults (ROIC against EV/EBIT) with no
+    # filter: every division with its points and median lines.
+    n = len(scr.METRICS)
+    out["scr-scatter"] = scatter_panel(wh, None, None, [], True, False, [None] * n, [None] * n,
+                                       [])[0]
     return {k: as_browser(f) for k, f in out.items()}
 
 
@@ -207,7 +235,8 @@ def test_every_chart_with_a_toggle_is_checked(figures):
                                  "trend-free_cash_flow KO", "trend-margins KO", "trend-margins JNJ",
                                  "bridge KO", "bridge JNJ", "dcf-football", "dcf-tornado",
                                  "dcf-surface rate_growth", "dcf-surface growth_margin",
-                                 "history-chart KO", "history-chart INTC", *COMPARE_FIGURES])
+                                 "history-chart KO", "history-chart INTC", *COMPARE_FIGURES,
+                                 "scr-scatter"])
 def test_data_table_equals_the_traces_value_for_value(figures, key):
     fig = figures[key]
     n = check(fig, cd.CHARTS[key.split(" ")[0]])

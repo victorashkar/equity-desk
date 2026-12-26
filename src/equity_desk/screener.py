@@ -96,7 +96,7 @@ r AS (
     FROM mart.ratios r JOIN latest l ON l.ticker = r.ticker AND l.fiscal_year = r.fiscal_year
     GROUP BY r.ticker
 )
-SELECT c.ticker, c.name, c.sic_description AS industry, l.fiscal_year,
+SELECT c.ticker, c.name, c.sic, c.sic_description AS industry, l.fiscal_year,
        {_cols(_RATIO_KEYS, NO_FY_VERSION)},
        {", ".join(f"v.{k}" for k in _VALUATION_KEYS)}
 FROM raw.companies c
@@ -120,7 +120,7 @@ r AS (
     FROM mart.ratios_ttm r JOIN latest l USING (ticker, fiscal_year, fiscal_quarter)
     GROUP BY r.ticker
 )
-SELECT c.ticker, c.name, c.sic_description AS industry, NULL::INTEGER AS fiscal_year,
+SELECT c.ticker, c.name, c.sic, c.sic_description AS industry, NULL::INTEGER AS fiscal_year,
        l.period_end AS ttm_end,
        {_cols(_RATIO_KEYS, NO_TTM_VERSION)},
        {", ".join(f"v.{k}_ttm AS {k}" for k in _VALUATION_KEYS)}

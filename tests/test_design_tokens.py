@@ -35,7 +35,8 @@ COLOURS = ("surface", "raised", "border", "border-strong", "text", "muted", "acc
            "chart-grid", "chart-1", "chart-2", "chart-3", "chart-4", "chart-band",
            "chart-plane", "chart-implied", "chart-marker", "chart-gross", "chart-operating",
            "chart-net", "scale-low", "scale-mid", "scale-high",
-           "series-1", "series-2", "series-3", "series-4")
+           "series-1", "series-2", "series-3", "series-4",
+           *(f"division-{d}" for d in "bcdefghi"))
 TEXT_COLOURS = ("text", "muted", "accent", "positive", "negative", "na")
 SURFACES = ("surface", "raised")
 
@@ -188,6 +189,11 @@ def test_every_colour_in_the_figures_comes_from_the_tokens(wh, name):
     from equity_desk.views.compare import COMPARE_FIGURES, compare_panel
     out = compare_panel(wh, ["KO", "PM", "MRK", "JNJ"], {}, dark=dark)
     figs.update(zip(COMPARE_FIGURES, out[-len(COMPARE_FIGURES):]))
+    # The Screener's scatter: one token colour per SIC division.
+    from equity_desk import screener as scr
+    from equity_desk.views.scatter import scatter_panel
+    n = len(scr.METRICS)
+    figs["scatter"] = scatter_panel(wh, None, None, [], dark, False, [None] * n, [None] * n, [])[0]
     allowed = _allowed(name)
     for key, fig in figs.items():
         used = _colours(fig.to_plotly_json())

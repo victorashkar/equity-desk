@@ -1,7 +1,7 @@
 """Dash app: lays out the tabs and wires their callbacks. The parts of each
 tab are built in views/ (one module per tab, see views/__init__.py):
 
-- Screener: range filters over the latest fiscal year of every company.
+- Screener: range filters over every company and a scatter of the ones that pass, by SIC division.
 - Company: statements, ratios, snapshot, price chart, trends and a revenue to free cash flow
   bridge, each multiple against its own month-end history, peers with reasons, and a DCF with
   sliders, grid, football field, scenarios, tornado, 3D surface and the three statements
@@ -32,7 +32,7 @@ from dash.exceptions import PreventUpdate
 
 from . import assistant as asst, compare as cmp, config, learn, queries
 from . import peers as pr, search as srch, valuation as val, watchlist as wl
-from .views import chart_data, download, history as history_view, projection as projection_view, summary as summary_view
+from .views import chart_data, download, history as history_view, projection as projection_view, scatter as scatter_view, summary as summary_view
 from .views.ask import ask_controls, ask_result
 from .views.common import controls_and_result, page, tab_bar
 from .views.compare import COMPARE_FIGURES, COMPARE_OUTPUTS, compare_panel, compare_view
@@ -133,7 +133,7 @@ def create_app(db: duckdb.DuckDBPyConnection, watchlists: wl.WatchlistStore | No
     default = [first, *[p.ticker for p in peer_model.peers.get(first, [])]][:cmp.MAX_COMPANIES]
     app.layout = layout(con, companies, cov, symbol_options, assistant.mode, default)
     chart_data.register(app)
-    for view in (projection_view, download, history_view):
+    for view in (projection_view, download, history_view, scatter_view):
         view.register(app, db)
     summary_view.register(app, db, lambda t: [p.ticker for p in peer_model.peers.get(t, [])])
     _navigation_callbacks(app, {c["ticker"] for c in companies})
