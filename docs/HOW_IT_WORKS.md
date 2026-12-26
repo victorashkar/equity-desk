@@ -1065,8 +1065,15 @@ beside the DCF and the peers, not a forecast.
 
 The app does not change prices, but it checks them and records what it finds:
 
-- **Gaps:** stocks do not trade at weekends or on holidays, so up to 4 calendar
-  days between rows is normal. Crypto trades every day, so any missing day is a gap.
+- **Gaps:** stocks do not trade at weekends or on holidays, so the check counts
+  the business days missing between two rows, with business days taken from
+  the bond market's holiday calendar (section 8, "Which day's yield"): a
+  weekend or a holiday is never missing. Two or more missing days are a gap. One is allowed because
+  the stock exchange keeps a slightly different calendar: it closed on Good
+  Friday 2021, 2023 and 2026 and on 9 January 2025 (President Carter's day of
+  mourning) while the bond market opened, and those four days are the only
+  missing ones in ten years of stored closes. Crypto trades every day, so any
+  missing day is a gap.
 - **Jumps:** a move of more than 40% in a day with no split to explain it is flagged.
 - **Splits:** Walmart split 3-for-1 on 26 February 2024. The check confirms the
   stored prices are already adjusted, so the chart shows no false 67% drop.
@@ -1449,16 +1456,48 @@ day, and the app uses the latest 10-year yield it has stored. The DCF card,
 and the residual income card for banks and insurers, say which day that is:
 "10-year Treasury par yield 5.02% of 2026-12-21, 2 business days before the
 latest stored close of 2026-12-23". A discount rate whose date is hidden is a
-number without a source. If the yield is more than 10 business days (Monday
-to Friday, two trading weeks) older than the latest stored stock or ETF
-close, the card turns the line into a warning that says the rate is stale
-and how many days behind it is. That happens when a year's Treasury file is
-missing: the closes keep moving and the yield does not. Counted by hand on
-the December 2026 calendar, a yield of Tuesday 1 December against a close
-of Tuesday 15 December is 10 business days old (2, 3, 4, then 7 to 11, then
-14 and 15) and still fine; against Wednesday 16 December it is 11 and
-stale. Weekends are skipped, public holidays are not, so a holiday week
-counts one day more than the trading days it had.
+number without a source. If the yield is more than 10 business days (two
+trading weeks) older than the latest stored stock or ETF close, the card
+turns the line into a warning that says the rate is stale and how many days
+behind it is. That happens when a year's Treasury file is missing: the
+closes keep moving and the yield does not.
+
+A business day here is a day the bond market opens, because that is when
+the Treasury publishes a curve: Monday to Friday less the holidays SIFMA
+(the bond dealers' association) recommends as full closes. The list in
+`bond_calendar.py` is made from the stated rules, from 2017 to the year of
+the run date:
+
+| Holiday | Rule |
+|---|---|
+| New Year's Day | 1 January; Sunday moves to Monday; Saturday is not moved |
+| Martin Luther King Jr. Day | third Monday of January |
+| Presidents' Day | third Monday of February |
+| Good Friday | two days before Easter Sunday |
+| Memorial Day | last Monday of May |
+| Juneteenth | 19 June, from 2022; Saturday moves to Friday, Sunday to Monday |
+| Independence Day | 4 July; Saturday to Friday, Sunday to Monday |
+| Labor Day | first Monday of September |
+| Columbus Day | second Monday of October |
+| Veterans Day | 11 November; Sunday to Monday; Saturday is not moved |
+| Thanksgiving | fourth Thursday of November |
+| Christmas Day | 25 December; Saturday to Friday, Sunday to Monday |
+
+plus SIFMA's exceptions: Good Friday 2021, 2023 and 2026 fell on the day of
+the monthly jobs report and were early closes (the market opened, so they
+count), and 5 December 2018, President George H. W. Bush's day of mourning,
+was a full close. A test checks the list against every date in the stored
+Treasury curves: from 3 January 2017 to 21 December 2026 there is a curve on
+every business day (2,492) and on no other day.
+
+Counted by hand on the November and December 2026 calendar, a yield of
+Friday 20 November against a close of Monday 7 December is 10 business days
+old (23, 24, 25, then 27 because Thanksgiving on the 26th is skipped, then 30
+November to 4 December, then 7) and still fine; against Tuesday 8 December
+it is 11 and stale. A yield of Monday 21 December is 10 days old on
+Wednesday 6 January 2027 (Christmas and New Year's Day both skipped) and
+stale on Thursday 7 January. Counting Monday to Friday alone would call the
+rate a day staler after each holiday.
 
 The Treasury files run from 2017 (the backtest in section 9 needs the yield
 on every filing date since then) to the year of the run date, so the first

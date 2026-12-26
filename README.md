@@ -219,6 +219,7 @@ flowchart LR
         SHC[share_classes<br/>cover-page count per class,<br/>summed on a stated basis]
         PIT[point_in_time<br/>each figure's values and the<br/>filing date each became public]
         AB[average_balances<br/>banks' average balance tables:<br/>average interest-earning assets]
+        BC[bond_calendar<br/>SIFMA bond market holidays,<br/>business-day counts]
         PR[prices<br/>gap, jump, split checks]
         WH[warehouse<br/>build schemas, load, compute]
         TR[transform<br/>run dbt model files,<br/>or dbt build]
@@ -293,6 +294,7 @@ flowchart LR
     DB & VAL --> PROJ --> APP
     VAL & PROJ --> XLS --> APP
     BRG --> VAL & MULT
+    BC --> PR & VAL & EVAL
     VAL & SURF & MULT & SUMM --> APP
     VAL & MULT & PCT --> SUMM
     SRCH --> ASK
@@ -499,7 +501,7 @@ Every count below is recomputed by `tests/test_readme_limitations.py` from the f
 - The filing library holds only the latest 10-K and 10-Q of each company, with the Exhibit 13 of the four 10-Ks that file one; refreshing all 100 takes `python -m equity_desk.library` (about 53 seconds in the last run, which made 100 network requests and read the other documents from the cache). The search matches words, not meaning, and with the full library the app spends about 13 seconds building the index when it starts.
 - The assistant recognises companies, lines, ratios and years by word lists, and its source check guards numbers and quotations, not meaning. The model mode is untested against a real model here.
 - The evaluation suite's 500 generated questions come from templates, so they measure the assistant on those phrasings and the 40 hand-written ones, not on free-form questions, in the extractive mode only. The gate compares with the frozen scores, so a check that already fails (the 44 identities) stays allowed.
-- The Airflow DAGs were run offline only, so a scheduled run with real downloads has not been timed. The Treasury curves fetched run from 2017 to the year of the run date, and the DCF and residual income cards give the date of the 10-year yield and call it stale when it is more than 10 business days older than the latest stored close; business days are Monday to Friday, with no holiday calendar.
+- The Airflow DAGs were run offline only, so a scheduled run with real downloads has not been timed. The Treasury curves fetched run from 2017 to the year of the run date, and the DCF and residual income cards give the date of the 10-year yield and call it stale when it is more than 10 business days older than the latest stored close; business days are Monday to Friday less the bond market's holidays (SIFMA's recommended full closes, made by their stated rules in `bond_calendar.py` and checked against every stored Treasury curve date from 2017 to 2026). The 2027 holidays follow the same rules and were not checked against SIFMA's 2027 table, which could not be read here. The price gap check uses the same calendar and allows one missing business day, because the stock exchange closes on a few days the bond market opens (Good Friday 2021, 2023 and 2026, 9 January 2025); it has no stock exchange calendar of its own.
 - The exported workbook is recalculated in the tests by the `formulas` package only. It was not opened in Microsoft Excel or run through LibreOffice here; openpyxl saves formulas without their results and the file asks to be recalculated on opening, so a viewer that does not calculate (a file preview, pandas) shows empty cells. The Sources sheet lists the stored records behind the inputs; the assumption rules themselves (three-year sums, the median ROE) are computed in Python and typed into Inputs with their working, not rebuilt as formulas.
 - The printable summary shows the DCF at the defaults derived from the filings, not at sliders moved in the Company view, and its one-page fit is checked in headless Chrome only; Firefox and Safari print with their own engines and were not tried. Accessibility is checked by axe-core and a scripted keyboard walk, not by a person with a screen reader such as NVDA or VoiceOver. The charts stay unreadable without sight; the data table under each is the alternative (the watchlist sparklines and a revision's step chart have none, their numbers sit beside them). `assets/a11y.js` adds labels and tab-bar keys Dash 4 and dash-bootstrap-components leave out, so a library upgrade can undo it (the CI check would then fail).
 

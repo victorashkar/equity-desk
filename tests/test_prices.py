@@ -13,10 +13,11 @@ def frame(symbol, asset_class, rows):
 
 
 def test_weekend_is_not_a_gap_but_a_week_is():
-    df = frame("TOY", "stock", [("2024-01-05", 10), ("2024-01-08", 10.1),   # Fri -> Mon: 3 days
-                                ("2024-01-16", 10.2)])                       # 8 days
-    kinds = [(i.kind, i.date) for i in check_series(df)]
-    assert kinds == [("gap", "2024-01-16")]
+    df = frame("TOY", "stock", [("2024-01-05", 10), ("2024-01-08", 10.1),   # Fri -> Mon
+                                ("2024-01-16", 10.2)])
+    # Tue 9 to Fri 12 January missing; Monday 15 is Martin Luther King Day.
+    assert [(i.kind, i.date, i.detail) for i in check_series(df)] == [
+        ("gap", "2024-01-16", "4 business days missing since 2024-01-08")]
 
 
 def test_crypto_needs_every_day():

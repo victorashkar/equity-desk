@@ -830,10 +830,14 @@ def raw_latest_close_date(extract_dir: Path) -> str | None:
     return max(dates) if dates else None
 
 
-def weekdays_after(first: str, last: str) -> int:
-    """Monday-to-Friday days d with first < d <= last, counted day by day."""
+def business_days_after(first: str, last: str) -> int:
+    """Bond market business days d with first < d <= last, counted day by day
+    from the holiday list (not through valuation.business_days_between)."""
+    from .bond_calendar import holidays
     a, b = date.fromisoformat(first), date.fromisoformat(last)
-    return sum((a + timedelta(days=k)).weekday() < 5 for k in range(1, (b - a).days + 1))
+    closed = holidays(b)
+    return sum((d := a + timedelta(days=k)).weekday() < 5 and d not in closed
+               for k in range(1, (b - a).days + 1))
 
 
 def _clip(x: float, key: str) -> float:
@@ -1001,7 +1005,7 @@ def valuation_checks(con, values, raw: dict[str, RawFacts], extract_dir: Path,
     # and the stale flag from that date and the latest raw close.
     rf_row = raw_ten_year_row(extract_dir, rf_date)
     last_close = raw_latest_close_date(extract_dir)
-    stale = weekdays_after(rf_date, last_close) > STALE_RATE_BUSINESS_DAYS if last_close else False
+    stale = business_days_after(rf_date, last_close) > STALE_RATE_BUSINESS_DAYS if last_close else False
     for ticker in config.COMPANIES:
         years = values.get(ticker, {})
         fy = max(years) if years else None

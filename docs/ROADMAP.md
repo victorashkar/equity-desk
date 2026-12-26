@@ -719,6 +719,20 @@ step adds trading, broker connections or investment advice.
   change left none to plot (a median line's uid held spaces and a slash,
   which Plotly's transition put in a CSS selector); the uids are now
   letters, digits and dashes, checked by a test.
+- After 1.0.0 (issue #130): business days follow the bond market's holiday
+  calendar. `bond_calendar.py` lists SIFMA's recommended full closes from
+  2017 to the year of the run date by their stated rules, with SIFMA's
+  exceptions (Good Friday 2021, 2023 and 2026 were early closes; 5 December
+  2018 a full close). A test checks every holiday of 2017 to 2027 against
+  dates typed by hand and finds a stored Treasury curve on each of the 2,492
+  business days from 2017 to 21 December 2026 and on no other day. The
+  yield's stale flag (10 and 11 business days, across Thanksgiving and
+  Christmas), the evaluation suite's stale check and the price gap check use
+  it; the gap check now counts missing business days, not calendar days, and
+  flags two or more (no stored series has a gap). Rerun on the committed
+  extract, the evaluation suite's rate checks pass for all 100 DCFs (stale
+  flag 100 of 100, rate traced to its Treasury row 100 of 100), with no score
+  below the frozen one.
 
 ## Design changes
 
