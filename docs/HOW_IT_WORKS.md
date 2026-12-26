@@ -43,8 +43,8 @@ companies too, plus two ETFs (SPY and QQQ) and two crypto pairs (Bitcoin and
 Ether, about three years): 104 series and 250,997 daily rows. So the chart, P/E, EV/EBIT,
 free cash flow yield, the beta and the comparison of the DCF with the share
 price exist for every company whose filings give the other inputs. When a
-figure is still missing, for example a market cap for a company that reports
-no single share count, the app says "not available"; it does not make up a
+figure is still missing, for example an EV/EBIT for a bank that tags no
+operating income, the app says "not available"; it does not make up a
 number. Each company's page starts with one line listing what is stored for
 it.
 
@@ -821,7 +821,8 @@ These use today's price as well as the filings (section 8 applies the same
 multiples of a company's peers to value it, in the football field):
 
 - **Market cap** = latest close x shares outstanding. The share count comes
-  from the cover page of the latest 10-K or 10-Q.
+  from the cover page of the latest 10-K or 10-Q (for a company with more
+  than one class of shares, the classes added up as explained below).
 - **Enterprise value (EV)** = market cap + debt - cash: roughly what it would cost
   to buy the whole business, debt included, net of the cash you would get.
 - **P/E** = price / diluted earnings per share of the latest fiscal year.
@@ -840,6 +841,56 @@ Worked example, Apple at the close of 21 December 2026 ($342.01) with
 $9,906m term debt due within a year + $1,997m commercial paper, less cash
 $36,305m, gives EV $5,013,958m; divided by FY2026 operating income $158,063m,
 EV/EBIT = **31.7x**.
+
+### Companies with more than one class of shares
+
+Some companies issue two or more kinds of common stock. They usually differ
+in votes (Alphabet's founders hold class B shares with ten votes each) and
+sometimes in money. The cover page of the 10-K then gives one count per
+class, and in the XBRL file each count is tagged with the class it belongs
+to. The SEC's company facts file, which the rest of the project reads, keeps
+only facts that describe the company as a whole, so it drops all of them:
+for 15 of the 100 companies (Alphabet, Meta, Visa, Mastercard, Berkshire
+Hathaway, Palantir, AppLovin, Interactive Brokers, Cloudflare, CME, Airbnb,
+Comcast, UPS, Carvana and Simon Property) it holds no share count at all.
+Without one there is no market cap, so no EV/EBIT, FCF yield, valuation
+history or market weight in the WACC.
+
+`share_classes.py` reads each class from the filing's own XBRL file
+(every 10-K and 10-Q since 2016, 579 filings) and adds the classes up. How
+they add up depends on what each share is entitled to, and each company's
+rule quotes the sentence of its 10-K it rests on:
+
+- **Equal rights, added as filed.** When the filing says the classes have
+  identical dividend and liquidation rights (they differ only in votes), a
+  share of each is worth the same, so the count is the plain sum. Alphabet's
+  10-K cover: 5,822 million class A + 837 million class B + 5,438 million
+  class C = **12,097 million shares**. Twelve of the 15 work this way.
+- **A fixed ratio.** A Berkshire Hathaway class A share converts into 1,500
+  class B shares and gets 1,500 times the dividend. The stored price is the
+  class B price, so the count is in class B shares: 511,820 class A x 1,500 =
+  767,730,000, plus 1,389,605,139 class B = **2,157,335,139** on the FY2025
+  10-K cover.
+- **A published conversion rate.** Visa's class B and C shares convert into
+  class A at rates printed in each 10-K and 10-Q and tagged in the same file
+  (class C at 4.0000; class B-1 at 1.5400, B-2 at 1.4924, B-3 at 1.4773 on 30
+  September 2026; the B rates fall each time Visa pays into its litigation
+  escrow). The count is in class A shares, the stored price:
+  1,724,473,215 + 2,180,148 x 1.5400 + 486,669 x 1.4924 + 60,589,871 x
+  1.4773 + 9,080,220 x 4 = **1,854,387,244**. The rate used is always the one
+  the same filing tags, so an older count uses the rate of its own day.
+- **No economic claim, counted as zero.** Carvana's class B shares carry
+  votes but no dividends and nothing in a liquidation; their holders own the
+  business through units of a subsidiary, which the bridge already counts as
+  a minority interest. Counting those shares as well would count that claim
+  twice.
+
+If a filing has a class the rule does not cover, or a Visa filing tags no
+rate, that filing gives no count, rather than a guessed one. The Company
+view lists each class, its factor and the sum under the DCF (or residual
+income) card, and the downloaded workbook's Sources sheet has one line per
+class with its accession and file. The evaluation suite traces every summed
+count back to the rows of the filing's XBRL file (4,095 checks).
 
 ### The company against its own past: valuation history
 
@@ -906,8 +957,8 @@ other claims from the latest 10-K).
 **Not available.** A loss gives no P/E (a negative P/E is not "cheap"), an
 operating loss no EV/EBIT, and a missing line or share count none either; the
 point is a gap in the line, with the reason in its hover and in "Show data".
-Companies with several share classes (Alphabet, Meta, Visa, Berkshire and a
-few others) give no single cover-page count, so they have no history at all.
+Companies with several share classes use the sum of their classes filed by
+that day, each on its own filing's basis.
 
 **How to read the card.** Coca-Cola's P/E at the latest close is 27.3x, the
 46th percentile of its 119 month ends with a value; the median is 27.7x and
@@ -916,8 +967,8 @@ been. Twelve month ends from February 2018 to January 2019 sit far above the
 rest (up to 171.9x) because
 the US tax reform charge cut FY2017 net income to $1,248m; the chart stops its
 axis above the band and says so, and the values are in "Show data". Across
-the 81 companies with at least a year of P/E history and a P/E today, 46 are
-below their own median and 35 above.
+the 95 companies with at least a year of P/E history and a P/E today, 55 are
+below their own median and 40 above.
 
 What it does not say: a multiple below its past can be right (slower growth,
 higher interest rates, a business that has changed). It is one cross-check
@@ -1031,12 +1082,14 @@ typed as percent (15 means 15%), multiples as plain numbers (20 means 20x).
    company in the Company tab.
 
 Why keep missing figures by default? Most of them are missing for a reason
-that says nothing about the company's quality: banks have no gross margin, and
-15 companies (Alphabet, Meta and Visa among them, most with two share classes)
-report no single share count on the cover of their 10-K, so they have a P/E
-but no market cap, EV/EBIT or FCF yield. Silently dropping every company
-without a figure would hide them without saying why. On the latest fiscal
-year 97 companies have a P/E, 52 an EV/EBIT and 75 an FCF yield.
+that says nothing about the company's quality: banks have no gross margin,
+and most tag no operating income, so they have a P/E but no EV/EBIT.
+Silently dropping every company without a figure would hide them without
+saying why. On the latest fiscal year 97 companies have a P/E, 59 an
+EV/EBIT and 87 an FCF yield. The 15 companies with more than one share
+class (Alphabet, Meta and Visa among them) count here because their
+cover-page classes are added up (section 4); before that they had a P/E but
+no market cap, so no EV/EBIT or FCF yield.
 
 Worked example: P/E between 0 and 30, missing figures dropped. 49 companies
 pass, among them Johnson & Johnson (23.1x) and Microsoft (25.6x); Apple
@@ -1114,8 +1167,9 @@ How to read it:
    chart); the companies past that are named under the chart with their
    value, stay in "Show data" and appear with the chart's Autoscale button.
 
-Worked example, latest fiscal year, no filter: 52 of the 100 companies have
-both an ROIC and an EV/EBIT. Four are in Finance, insurance and real estate:
+Worked example, latest fiscal year, no filter: 58 of the 100 companies have
+both an ROIC and an EV/EBIT; the other 42 are counted under the chart (41
+with neither, one with an EV/EBIT but no ROIC). Four are in Finance, insurance and real estate:
 Marsh McLennan (18.93x, 14.77%), UnitedHealth (19.41x, 10.72%),
 Intercontinental Exchange (24.48x, 7.84%) and American Tower (28.01x,
 10.62%). With four values the median is the average of the middle two:
@@ -1208,9 +1262,10 @@ The second row is the exception. When depreciation is not tagged the
 reinvestment rate is worked out from reported free cash flow, which the
 cash flow statement has already lifted by adding stock pay back; so there
 the switch on takes it out once, and the switch off leaves it in. Of the
-50 companies with a complete default DCF, 39 are in the first row and 11
-in the second (Microsoft, Broadcom, Tesla, AMD, AbbVie, Intel, Texas
-Instruments, Thermo Fisher, Union Pacific, Marriott and Quanta Services).
+55 companies with a complete default DCF, 43 are in the first row and 12
+in the second (Alphabet, Microsoft, Broadcom, Tesla, AMD, AbbVie, Intel,
+Texas Instruments, Thermo Fisher, Union Pacific, Marriott and Quanta
+Services).
 
     stock pay share = stock-based compensation / revenue, last three fiscal years
 
@@ -1347,7 +1402,7 @@ half a year, (1 + WACC)^0.5, year 2 one and a half years, and so on. The
 terminal value moves half a year earlier too. Every present value, and so
 the enterprise value, is then exactly (1 + WACC)^0.5 times the end-of-year
 one: at Coca-Cola's 5.88% WACC that is 1.0290, 2.9% more. The switch is off
-by default; across the 50 companies with a complete default DCF it raises
+by default; across the 55 companies with a complete default DCF it raises
 the median value by 5.1%. The card names which timing it used.
 
 **Step 4: the terminal value.** The company does not stop after five years.
@@ -1416,9 +1471,9 @@ whose debt tag includes them, so it is left out and stated here instead.
 
 The share count is from the cover page of the latest 10-K or 10-Q, as in
 the valuation snapshot. Against the old bridge, debt minus cash only, the
-default DCF moves by more than 5% for 8 of the 50 companies with a complete
-default (AMD, Amazon, Cisco, S&P Global, Tesla and Texas Instruments
-through their short-term investments; American Tower and Williams the other
+default DCF moves by more than 5% for 9 of the 55 companies with a complete
+default (AMD, Alphabet, Amazon, Cisco, S&P Global, Tesla and Texas
+Instruments through their short-term investments; American Tower and Williams the other
 way, through minority interests).
 
 **Where the defaults come from.**
@@ -1500,12 +1555,13 @@ prices were stored for five companies only, because without a close the
 debt weight falls back on book equity, which is negative for nine). For the others the most common gaps are no reinvestment rate (33: no
 operating income or tax line), no working capital share and no operating
 margin (25 each: banks, insurers and some drug and industrial companies),
-no debt weight (24: no debt line, or no share count for a market value), no
-short-term debt line (18), no cost of debt (17), no cover-page share count
-(15; Alphabet, for example, reports its share classes separately), no
-long-term debt line (14) and no stock-based compensation (8, each also
-missing another default). Of the 50 with a full default DCF, 42 come out
-below the latest close, by a median of 66.8% (Apple $144.73 vs $342.01,
+no debt weight (24: no debt line), no
+short-term debt line (18), no cost of debt (17), no long-term debt line
+(14) and no stock-based compensation (8, each also missing another
+default). Every company now has a cover-page share count: the 15 that file
+one per share class get their classes added up (section 4). Of the 55 with
+a full default DCF, 46 come out below the latest close, by a median of
+64.4% (Alphabet $87.58 vs $289.42, Apple $144.73 vs $342.01,
 Microsoft $213.85 vs $458.76, Coca-Cola $58.35 vs $92.78, Walmart $31.30 vs
 $121.66, Nvidia $67.38 vs $140.81). The defaults are a mechanical starting
 point, not a fair value.
@@ -1578,10 +1634,14 @@ fiscal 2025 is worked by hand from its 10-K in
 nine years), payout 27.18%, cost of equity 10.23%, $179.34 a share or 1.31x
 book, against a close of $308.99 (2.26x book).
 
-On the committed data 20 of the 24 finance filers get a value from the
-defaults; Berkshire Hathaway, CME, Interactive Brokers and Simon Property
-have no single cover-page share count (and Berkshire and Simon tag no
-dividends paid). The value is below the close for 19 of the 20. Three
+On the committed data 22 of the 24 finance filers get a value from the
+defaults; Berkshire Hathaway and Simon Property tag no dividends paid, so
+their payout slider starts empty (CME and Interactive Brokers have a value
+now that their share classes are added up). The value is below the close
+for 20 of the 22. Interactive Brokers' $1,315.42 against an $82.13 close
+is not a finding: its net income tag (ProfitLoss) includes the profit of
+the 73.7% of IBG LLC that belongs to other owners, while its equity and
+share count are the listed company's, so its ROE is far too high. Three
 reasons are worth knowing before reading much into that. Buybacks: banks
 return much of their profit by buying back shares, which the default payout
 leaves out (JPMorgan's dividends and buybacks together were 63.7% of net
@@ -1784,7 +1844,7 @@ filed history, what would a share be worth?
 - With fewer than 5 growth rates or 5 margins the table says "not available"
   and how many years there are: a quartile of three numbers means little.
   BlackRock has four stored fiscal years, so three growth rates, and gets no
-  scenarios. All 50 companies with a full default DCF have enough years
+  scenarios. All 55 companies with a full default DCF have enough years
   (the benchmark counts them; README, Results).
 
 Growth and margin are taken separately, so the bear case pairs a weak growth
@@ -1864,16 +1924,16 @@ checked twice: on made-up monthly returns built to give exactly 1.5
 (covariance 382.5 over variance 255, in hundredths of a percent squared),
 and on Coca-Cola's 61 month-end closes, stored as a test fixture and
 recomputed by hand (0.028425 / 0.119418 = 0.238). The grid centre is checked
-against the base case for every company with a full default DCF (50 of 50),
+against the base case for every company with a full default DCF (55 of 55),
 and Apple's defaults are checked against the figures above. One slider move
 (DCF, grid, scenarios, tornado, the four peer multiples and the 52-week
-range) takes a median 18.6 ms (16.7 ms when five years of closes were
+range) takes a median 19.9 ms (16.7 ms when five years of closes were
 stored); reading the five peers' figures and closes, with their bridge
 lines, is most of it. Every
-tornado of the 50 companies with a full default DCF is centred on its base
-DCF; beta tops 17 of them, the equity risk premium and the operating margin
-14 each, the reinvestment rate 3 and stock-based compensation 2 (two of the
-11 companies where it is a separate line).
+tornado of the 55 companies with a full default DCF is centred on its base
+DCF; beta tops 20 of them, the equity risk premium and the operating margin
+15 each, the reinvestment rate 3 and stock-based compensation 2 (two of the
+12 companies where it is a separate line).
 
 ### Reverse DCF: what the price already expects
 
@@ -1944,7 +2004,7 @@ same today, R x m, and the terminal value is worth R x m / r, so the firm is
 worth R x m x (5 + 1 / r). With revenue 1,000, a 20% margin, r = 7.73% and
 100 shares, a close of $35.873221 must imply growth of exactly 7.73%; the
 test recovers it to within 10^-6 (in fact within 10^-10). The same toy's
-margin is checked against the straight-line formula. For every one of the 50
+margin is checked against the straight-line formula. For every one of the 55
 priced companies with a full default, each solved value is put back into the
 DCF and must give the close within one cent (the largest gap is $0.0000026);
 where there is no solution, the test checks that the value at both ends of
@@ -1954,10 +2014,10 @@ printed implied value is checked by putting the two ends of its rounding
 interval into the DCF: the close must lie between the two values.
 
 **What it says across the companies.** On the defaults the close implies a
-growth rate inside the range for 47 of the 50 priced companies with a full
-default (median 25.6% a year); for 37 of those 47 that is faster than the
-company grew over its own last three years. A margin is implied for 41, and
-for 33 of them it is above the company's own three-year margin. Read this as
+growth rate inside the range for 52 of the 55 priced companies with a full
+default (median 23.4% a year); for 41 of those 52 that is faster than the
+company grew over its own last three years. A margin is implied for 46, and
+for 37 of them it is above the company's own three-year margin. Read this as
 the section above does: the defaults are mechanical (a beta from five years
 of returns, a 5% premium, five years then 2.5% for ever), and a market that
 discounts at a lower rate or expects growth to last longer than five years
@@ -2054,7 +2114,7 @@ on equity until the projected profits make its opening equity positive.
 **Stock pay, counted once.** The operating margin the DCF starts from is
 GAAP operating income / revenue, and GAAP operating income is already after
 the stock pay expense, so where the reinvestment rate comes from capex and
-depreciation (39 of the 50 companies with a full default DCF) the
+depreciation (43 of the 55 companies with a full default DCF) the
 statements show no separate stock pay line: the cost sits in operating
 income, and the shares given to staff dilute the owners instead of using
 cash. Turning the switch off adds the expense back as a non-cash item in
@@ -2085,10 +2145,10 @@ and no stock pay line, as the margin already holds it; cash up 72 to 222;
 net assets 222 + 110 + 333 + 350 = 1,015 = debt 440 + equity 575; unlevered
 free cash flow 122, the DCF's. With the switch off the 11 of stock pay
 (1.0% of revenue) is added back: operating cash flow 206, equity 586. Then
-all 50 companies with a full default DCF: every projected year balances
+all 55 companies with a full default DCF: every projected year balances
 (the largest gap is $0.0002, a rounding of the floating point), each year's
 cash is last year's plus the cash flow total, and the unlevered free cash
-flow equals the DCF's exactly in all 250 company-years. Coca-Cola's FY2026
+flow equals the DCF's exactly in all 275 company-years. Coca-Cola's FY2026
 column is checked figure by figure against WORKED_EXAMPLE.md.
 
 ### The model as a spreadsheet you can audit
@@ -2236,18 +2296,22 @@ company that listed after 2016 (Uber, Constellation Energy).
 **Which cases.** Stored daily prices run from December 2016 to December
 2026. A 10-K counts when there is a closing price within a week before the
 date two years after filing, so filings from 2016 to December 2024 qualify:
-797 company-years. 479 are skipped, each with its reason, most because the
-filings lack a line the default DCF needs (216 have no operating income or
-revenue line, which banks and some others do not tag; 97 lack a line for the
-reinvestment rate; 65 a short-term debt line for working capital; 38, mostly
-10-Ks for fiscal 2016, lack the previous year's revenue the growth default
-needs, as the facts kept start with fiscal 2016). That leaves 318 cases from
-53 companies, filed from March 2017 to December 2024. Under the double count
+797 company-years. 441 are skipped, each with its reason, most because the
+filings lack a line the default DCF needs (175 have no operating income or
+revenue line, which banks and some others do not tag; 112, 88 of them 10-Ks
+for fiscal 2016, lack the previous year's revenue the growth default needs,
+as the facts kept start with fiscal 2016; 78 lack a line for the
+reinvestment rate; 51 a short-term debt or cash line for working capital;
+25 a debt line for the cost of debt or the debt weight). That leaves 356
+cases from 59 companies, filed from March 2017 to December 2024. Alphabet,
+Visa, Mastercard, Comcast, UPS and AppLovin are among them because their
+cover-page count is now the sum of their share classes, each read from that
+10-K's own instance (section 4). Under the double count
 (section 8) 16 more were skipped only because the filings by then tagged no
 stock-based compensation (Philip Morris, Southern Copper, Southern and
 Verizon); their margins already hold the expense, so they are cases again. Where a company split its shares after a
 cover-page date (Walmart 3-for-1 in 2024, Nvidia 10-for-1, Amazon 20-for-1
-and 10 more companies), the stored prices are adjusted for it, so that share
+and 12 more companies), the stored prices are adjusted for it, so that share
 count is multiplied by the split ratio.
 
 **Two measures.**
@@ -2300,21 +2364,21 @@ is outside the grid, and even the grid's most generous cell (8.80% and 3.5%)
 stays below the price.
 
 **What came out** (from `python -m equity_desk.bench`; `python -m equity_desk.backtest`
-prints all 318 cases and every skipped one), with the same cases before the
+prints all 356 cases and every skipped one), with the same cases before the
 WACC (Treasury + 5%, no debt, no working capital, stock pay still counted
 once) for comparison:
 
 | Filed in | Cases | 10-year yield | WACC | Median gap, either way | Before the WACC | Implied growth inside the grid |
 |---|---|---|---|---|---|---|
-| 2017 | 12 | 2.05% to 2.46% | 6.19% to 7.30% | 47.2% | 53.7% | 4 |
-| 2018 | 37 | 2.73% to 3.20% | 5.27% to 7.82% | 43.0% | 46.7% | 9 |
-| 2019 | 43 | 1.57% to 2.76% | 5.45% to 7.71% | 47.4% | 47.4% | 8 |
-| 2020 | 43 | 0.55% to 1.70% | 4.65% to 6.64% | 48.0% | 50.7% | 16 |
-| 2021 | 44 | 1.07% to 1.74% | 5.01% to 7.03% | 52.5% | 44.8% | 14 |
-| 2022 | 46 | 1.78% to 4.02% | 3.53% to 11.96% | 69.0% | 53.5% | 10 |
-| 2023 | 45 | 3.39% to 4.78% | 4.55% to 13.87% | 67.7% | 61.7% | 10 |
-| 2024 | 48 | 3.73% to 4.52% | 4.98% to 15.80% | 49.9% | 66.9% | 14 |
-| All | 318 | | | 51.9% | 54.4% | 85 (27%) |
+| 2017 | 13 | 2.05% to 2.46% | 6.19% to 7.30% | 44.3% | 53.7% | 4 |
+| 2018 | 41 | 2.72% to 3.20% | 5.27% to 7.86% | 43.0% | 48.6% | 9 |
+| 2019 | 47 | 1.57% to 2.76% | 5.45% to 7.71% | 45.2% | 47.4% | 8 |
+| 2020 | 48 | 0.55% to 1.70% | 4.65% to 6.64% | 47.9% | 49.3% | 18 |
+| 2021 | 49 | 1.07% to 1.74% | 5.01% to 7.03% | 51.1% | 44.6% | 15 |
+| 2022 | 53 | 1.78% to 4.02% | 3.53% to 11.96% | 68.6% | 53.2% | 11 |
+| 2023 | 51 | 3.39% to 4.78% | 4.55% to 13.87% | 62.4% | 60.2% | 10 |
+| 2024 | 54 | 3.73% to 4.52% | 4.98% to 15.80% | 49.9% | 65.6% | 15 |
+| All | 356 | | | 50.8% | 53.0% | 90 (25%) |
 
 **Before and after the ten years of prices.** With five years stored (closes
 from December 2021) the backtest had 217 cases, all filed from December
@@ -2329,43 +2393,44 @@ was $791.49 against $168.22 two years later). Those 78 filings had a median
 gap of 88.4% against 47.1% before the WACC.
 
 Now every case uses market weights and the WACC narrows the median gap,
-54.4% to 51.9%. The split by beta:
+53.0% to 50.8%. The split by beta:
 
 | Beta | Cases | Filed | Beta range (median) | Median gap | Before the WACC | Inside the grid |
 |---|---|---|---|---|---|---|
-| Regressed on the 60 monthly returns before the filing | 137 | 2021-12-13 to 2024-12-20 | 0.35 to 2.36 (0.93) | 58.3% | 60.8% | 34 |
-| 1, fewer than 60 returns stored before the filing | 181 | 2017-03-23 to 2024-02-27 | 1 | 50.2% | 48.0% | 51 |
+| Regressed on the 60 monthly returns before the filing | 152 | 2021-12-13 to 2024-12-20 | 0.35 to 2.36 (0.97) | 57.9% | 58.3% | 36 |
+| 1, fewer than 60 returns stored before the filing | 204 | 2017-03-23 to 2024-02-27 | 1 | 50.1% | 48.1% | 54 |
 
 So the improvement comes mostly from the market weights, not the betas: on
 the cases with a regressed beta the WACC moves the median gap only a little
-from where Treasury + 5% had it (58.3% against 60.8%), and for single
+from where Treasury + 5% had it (57.9% against 58.3%), and for single
 companies it can go either way (Apple FY2022 above moved from -35.3% to
 -42.6%). A beta
 measured on five past years says how a share moved with the market then; it
 does not make a two-year-later price easier to hit.
 
-The default DCF was below the later price in 209 of 318 cases (241 before
+The default DCF was below the later price in 236 of 356 cases (270 before
 the WACC). For the 2022 to 2024 filings the regressed betas spread the WACC
 from 3.5% to 15.8%, and the later prices were mostly higher: the market was
 discounting these companies at a lower rate, or expecting more growth than
 the last three years showed, than the defaults assume. The market-implied
-terminal growth lies inside the grid's 1.5% to 3.5% in 85 of 318 cases
-(27%), and the later price lies somewhere among the grid's 25 values in 162.
+terminal growth lies inside the grid's 1.5% to 3.5% in 90 of 356 cases
+(25%), and the later price lies somewhere among the grid's 25 values in 178.
 
 **Stock pay in the backtest.** Stock pay is counted once, as on the card:
-inside the operating margin for 250 of the 318 cases, a separate line for
-the 68 whose filings then tagged no depreciation. Each case that tags stock
-pay (302) also keeps the value with it added back (the switch off) on the
-same inputs. The median stock pay is 0.89% of revenue; adding it back
-narrows the median gap on those cases to 49.0% and leaves the DCF below the
-later price in 196 of 302. Under the double count the backtest had 302 cases
-and a median gap of 53.5% (214 below the later price); before stock pay was
-counted at all, 318 cases and 50.3%. A smaller gap is not a reason to leave
+inside the operating margin for 281 of the 356 cases, a separate line for
+the 75 whose filings then tagged no depreciation. Each case that tags stock
+pay (340) also keeps the value with it added back (the switch off) on the
+same inputs. The median stock pay is 0.99% of revenue; adding it back
+narrows the median gap on those cases to 47.2% and leaves the DCF below the
+later price in 222 of 340. Before the share classes were summed, under the
+double count the backtest had 302 cases and a median gap of 53.5% (214 below
+the later price); before stock pay was counted at all, 318 cases and 50.3%.
+A smaller gap is not a reason to leave
 stock pay out: the gap measures how far the defaults sat from a later
 price, which these defaults mostly undershoot, and adding back a real cost
 moves any undershooting value up.
 
-**How to read it.** 318 cases from 53 large companies that are still large
+**How to read it.** 356 cases from 59 large companies that are still large
 today, with two-year windows that overlap, is a bigger sample than 20 but
 still not an independent one: it describes how these defaults behaved on
 these companies from 2017 to 2026, not how a DCF does in general. The later price leaves out
@@ -2828,7 +2893,7 @@ segment's sales, goes to the passage search.
   2025, while its revenue was read from a tag that covers commissions and
   fees only; reading its net revenue instead (section 2) cleared them.
 
-## 14. The evaluation suite: 820,964 checks and 540 questions
+## 14. The evaluation suite: 845,574 checks and 540 questions
 
 Section 13 lists tests written for one case at a time. The evaluation suite
 (`python -m equity_desk.evaluation`) checks everything at once, and its
@@ -2840,7 +2905,7 @@ with `--freeze`.
 
 To see this for yourself, run `python -m equity_desk.evaluation --check`. It
 takes about a minute and prints, among other lines, "Financial checks:
-820,920 of 820,964 pass" and "Questions: 540", then "No score below
+845,530 of 845,574 pass" and "Questions: 540", then "No score below
 results/eval_scores.json." Those totals are the `counts` at the top of that
 file. The automatic build runs the same command in the step called
 "Evaluation suite" in `.github/workflows/ci.yml`. If any score, or the number
@@ -2919,7 +2984,7 @@ database, and compare.
   These are why total liabilities is derived only when the company does not
   tag it (section 2), and why that derivation is checked against the
   reported figure.
-- **Valuation inputs (4,853 checks, all pass).** For each company the DCF's
+- **Valuation inputs (4,909 checks, all pass).** For each company the DCF's
   starting figures (revenue, debt, cash, cover-page shares), every line of
   the bridge (short-term investments, operating lease liability, preferred
   stock, minority interests) with the tag and accession the DCF card shows,
@@ -2985,6 +3050,17 @@ database, and compare.
   the eight quarters join up, the three year-earlier TTM figures, the three
   growths and the two margins, recomputed by a separate Python function from
   the quarterly figures worked out from the SEC files.
+- **Share classes (4,095 checks, all pass).** For each of the 15 companies
+  with more than one class of shares (section 4), each of its 579 filings
+  is checked against the per-class counts read from that filing's own XBRL
+  file: the file's address must lie in the filing's own folder on EDGAR;
+  every class must be stored with the same context, date and count; its
+  factor must follow the company's rule (1 for equal rights, 1,500 for a
+  Berkshire class A share, Visa's tagged conversion rate for that class and
+  date, 0 for Carvana's class B); and the summed count, added up again by
+  separately written code, must equal the stored one. Finally each
+  company's latest count must be the newest summed filing: Visa's
+  1,854,387,244 class A equivalents from 10-K 0001403161-26-000134.
 
 - **Month-end multiples (47,012 checks, all pass).** For every company and
   month end (11,753), the multiples are worked out again from the raw files
@@ -2995,7 +3071,7 @@ database, and compare.
   then, the split factor from the price data's split file, the enterprise
   value and the three multiples. Four checks a month end: the inputs, P/E,
   EV/EBIT and EV/revenue, "not available" ones included.
-- **Every figure on the Company view (360,480 checks, all pass).** The
+- **Every figure on the Company view (380,939 checks, all pass).** The
   checks above test the database. This one tests the page a reader sees.
   For each of the 100 companies it draws the Company view exactly as the app
   does: the four statements with every stored year and the TTM column, the
@@ -3459,11 +3535,11 @@ Two kinds of number come out of these runs, and they deserve different
 trust:
 
 - **Counts and scores** (15,984 of 15,984 ratios agree, 83.3% coverage, a
-  median gap of 51.9% in the backtest, 356 of 356 faithful answers, 20.4% of
+  median gap of 50.8% in the backtest, 356 of 356 faithful answers, 20.4% of
   peers in the same industry) depend only on the data and the code. Anyone
   who runs the command on the same commit gets the same number, and the
   automated tests on GitHub recompute most of them on every change.
-- **Timings** (3.8 ms for a screener refresh, 18.6 ms for a DCF slider
+- **Timings** (3.7 ms for a screener refresh, 19.9 ms for a DCF slider
   move) depend on the computer. On a slower laptop they will be larger.
   Re-running on the same machine moved them by a few percent: the screener
   refresh was 3.9 ms in an earlier run, then 3.5 ms, 3.6 ms, 3.6 ms, 3.5 ms, 3.6 ms, 3.7 ms, 3.7 ms, 3.9 ms, 3.7 ms and 3.8 ms.

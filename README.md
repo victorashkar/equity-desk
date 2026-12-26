@@ -26,12 +26,12 @@ What it does:
 - **Watchlists, a Learn tab** with six short lessons worked on stored figures, and a dark/light theme.
 - **Keyboard and screen reader**: a "Show data" toggle under every chart (price, indicators, trends, waterfall, valuation history, football field, tornado, 3D surface, projection, Compare, Screener scatter) opens the plotted numbers as a table with units and sources, checked by a test against the chart's traces value for value; a skip link, a focus ring in its own colour, a label on every slider, filter and dropdown, and a spoken line when a slider move changes the DCF. Vendored axe-core checks every tab in both themes in CI.
 
-The ratios, multiples, trailing twelve-month (TTM) figures, table ages, revision history, each ratio's percentile within its industry and each company's multiples at every month end are dbt-duckdb models in [src/equity_desk/dbt](src/equity_desk/dbt) (nine staging views and eleven marts: `fundamentals_wide`, `ratios`, `valuation_snapshot`, `freshness`, `revisions`, `fundamentals_quarterly`, `ttm`, `ratios_ttm`, `ttm_growth`, `ratio_percentiles`, `multiples_history`), formulas stored as text, checked by 206 dbt schema tests (unique keys, not null, relationships, margin and bank ratio ranges, stock-based compensation never negative, one figure per bank and year read from the average balance tables or an Exhibit 13 balance sheet, change = latest - first on revisions, one row per fiscal quarter, TTM only over four contiguous quarters and TTM growth over eight, percentiles from 0 to 1 and the count of companies ranked, and on the month-end multiples one row per company and month, nothing filed after the month end used and nothing filed by then skipped). Each refresh and Airflow run runs them after building the marts (the `schema_tests` step) and stops on a failed test. Two Apache Airflow DAGs keep the data current: weekly for SEC
+The ratios, multiples, trailing twelve-month (TTM) figures, table ages, revision history, each ratio's percentile within its industry and each company's multiples at every month end are dbt-duckdb models in [src/equity_desk/dbt](src/equity_desk/dbt) (nine staging views and eleven marts: `fundamentals_wide`, `ratios`, `valuation_snapshot`, `freshness`, `revisions`, `fundamentals_quarterly`, `ttm`, `ratios_ttm`, `ttm_growth`, `ratio_percentiles`, `multiples_history`), formulas stored as text, checked by 210 dbt schema tests (unique keys, not null, relationships, margin and bank ratio ranges, stock-based compensation never negative, one figure per bank and year read from the average balance tables or an Exhibit 13 balance sheet, change = latest - first on revisions, one row per fiscal quarter, TTM only over four contiguous quarters and TTM growth over eight, percentiles from 0 to 1 and the count of companies ranked, and on the month-end multiples one row per company and month, nothing filed after the month end used and nothing filed by then skipped). Each refresh and Airflow run runs them after building the marts (the `schema_tests` step) and stops on a failed test. Two Apache Airflow DAGs keep the data current: weekly for SEC
 fundamentals and filing text, daily for prices and Treasury yields.
 
 An evaluation suite checks every stored figure (yearly and quarterly), ratio (TTM too),
 valuation input and daily price, and the accounting identities where tagged, against the
-original SEC and Yahoo files, renders the Company view of all 100 companies and traces each of its 360,480 printed figures to its source (820,964 checks), and scores the assistant on 540 questions. The scores are frozen in
+original SEC and Yahoo files, renders the Company view of all 100 companies and traces each of its 380,939 printed figures to its source (845,574 checks), and scores the assistant on 540 questions. The scores are frozen in
 [results/eval_scores.json](results/eval_scores.json); `python -m equity_desk.evaluation
 --check` exits 1 if any score or count is below that file, and the "Evaluation suite" step
 of [.github/workflows/ci.yml](.github/workflows/ci.yml) runs it on every push and pull request.
@@ -86,7 +86,7 @@ rather than to the app's own output.
 - Formulas in the open: ratios and multiples are SQL (dbt models) that store their formula
   text next to each value, so the app can show how a figure was built.
 - Independent checks: the evaluation suite rereads the raw 10-K rows and traces all 26,180
-  stored facts, rebuilds every provision for credit losses from its raw parts, traces each average interest-earning assets figure to its 10-K passage, recomputes all 15,984 ratios and 4,853 DCF and market-multiple inputs (every bridge line among them) from them in
+  stored facts, rebuilds every provision for credit losses from its raw parts, traces each average interest-earning assets figure to its 10-K passage, recomputes all 15,984 ratios and 4,909 DCF and market-multiple inputs (every bridge line among them) from them in
   separate Python, and traces all 248,999 stored daily price rows and 41 split events to the raw
   Yahoo files. Every assistant sentence must cite a stored figure or passage, and an answer
   with a number missing from its sources is rejected.
@@ -107,10 +107,10 @@ companies.
 | Filing text (latest 10-K and 10-Q) in the Library and Ask tabs | 100 of 100 companies in `data/library` (200 filings, 100,206 passages; for 4 of the 10-Ks also the Exhibit 13 annual report); the fast extract `data/extract/filings` holds the 5 hand-checked ones (10 filings, 3,708 passages) |
 | Daily prices | 104 symbols: all 100 companies (ten years from December 2016, nine listed later starting later; 41 split events), 2 ETFs (QQQ, SPY), 2 crypto pairs (BTCUSDT, ETHUSDT) |
 | Price chart, valuation snapshot, the close in the DCF and the football field's 52-week range | 100 of 100 companies |
-| Screener P/E, EV/EBIT and FCF yield, latest fiscal year (TTM) | 97 (84), 52 (50) and 75 (71) companies (5, 4 and 5 with prices for five); the rest lack diluted EPS, a cover-page share count, operating income or a debt line, and read "not available" |
+| Screener P/E, EV/EBIT and FCF yield, latest fiscal year (TTM) | 97 (99), 59 (58) and 87 (83) companies (97 (84), 52 (50) and 75 (71) before the share classes of 15 companies were added up; 5, 4 and 5 with prices for five); the rest lack diluted EPS, operating income, cash flow or a debt line, and read "not available" |
 | WACC beta regressed on 60 monthly returns on SPY | 99 companies; Constellation Energy, listed in January 2022, has 59 and gets beta 1 |
-| DCF value per share with every default from the filings and prices | 50 of 100 companies with every default; the others once the missing assumptions are set |
-| Valuation backtest | 53 companies, 318 cases (the other 47 lack a line the default DCF needs in every year, such as operating income); 137 with a beta regressed on the 60 monthly returns before the filing |
+| DCF value per share with every default from the filings and prices | 55 of 100 companies with every default; the others once the missing assumptions are set |
+| Valuation backtest | 59 companies, 356 cases (the other 41 lack a line the default DCF needs in every year, such as operating income); 152 with a beta regressed on the 60 monthly returns before the filing |
 
 ## Screenshots
 
@@ -214,12 +214,13 @@ flowchart LR
         NORM[xbrl_normalise<br/>one value per concept and year,<br/>latest filing wins]
         QTR[quarterly<br/>fiscal quarter calendar,<br/>Q4 = year - three 10-Qs]
         XI[xbrl_instance<br/>10-Q XBRL file where<br/>company facts stop early]
+        SHC[share_classes<br/>cover-page count per class,<br/>summed on a stated basis]
         PIT[point_in_time<br/>each figure's values and the<br/>filing date each became public]
         AB[average_balances<br/>banks' average balance tables:<br/>average interest-earning assets]
         PR[prices<br/>gap, jump, split checks]
         WH[warehouse<br/>build schemas, load, compute]
         TR[transform<br/>run dbt model files,<br/>or dbt build]
-        DBT[dbt/<br/>stg_* views, ratios,<br/>valuation_snapshot, freshness,<br/>revisions, quarterly, ttm,<br/>ratios_ttm, ttm_growth,<br/>ratio_percentiles,<br/>multiples_history,<br/>206 schema tests]
+        DBT[dbt/<br/>stg_* views, ratios,<br/>valuation_snapshot, freshness,<br/>revisions, quarterly, ttm,<br/>ratios_ttm, ttm_growth,<br/>ratio_percentiles,<br/>multiples_history,<br/>210 schema tests]
     end
 
     subgraph Analytics[Analytics]
@@ -272,6 +273,7 @@ flowchart LR
     EXT --> NORM & QTR & PR
     CON --> NORM & QTR
     EXT --> XI --> QTR
+    EXT --> SHC --> WH & BT & MH
     NORM & QTR --> PIT
     NORM & QTR & PIT & PR & PAS --> WH
     PAS --> AB --> WH
@@ -306,7 +308,7 @@ flowchart LR
 
 ## Results
 
-Every number here was produced on 25 December 2026 on commit `0b27364` with no uncommitted code or
+Every number here was produced on 26 December 2026 on commit `9a9927c` with no uncommitted code or
 data, on an Apple M3 Ultra (28 cores, 96 GB) under macOS 26.5.1, Python 3.11.16. Each results file
 repeats this under `"run"`. Counts and scores are the same on any machine (CI recomputes them);
 timings are from this machine only.
@@ -330,13 +332,13 @@ timings are from this machine only.
 | XBRL concept coverage, latest fiscal year, 25 core concepts, 100 companies | 83.3% (80.4% from reported tags only; 71 values derived); 4 companies have all 25; bank lines: net interest income for 12, provision for credit losses for 16, loans for 14 |
 | Derived total liabilities against the reported figure | within 1% in 693 of 704 company-years |
 | Provision for credit losses: the tagged total, else the sum of the tagged parts (loans, lending commitments, held-to-maturity securities, other assets) | FY2025 of the 12 finance filers that report one matches the 10-K (`tests/test_provision_rule.py`; table in docs/HOW_IT_WORKS.md, sec. 2); Citigroup 9,497 + 202 + 12 + 467 = $10,178m, the 467 read from its 10-K's inline XBRL; parts within 1% of a tagged total in 15 of 17 company-years |
-| dbt schema tests | 205 of 206 pass; 1 warn-only list of 1 net margin above 100% (CME 2017) for review |
+| dbt schema tests | 209 of 210 pass; 1 warn-only list of 1 net margin above 100% (CME 2017) for review |
 | Daily prices: every stored row, end date and split event against the raw Yahoo file | 248,999 of 248,999 rows, 102 of 102 end dates, 41 of 41 splits; 7 one-day moves above 40% flagged (AppLovin once, Carvana six times), no gaps |
 | Yahoo download of ten years (range=10y) for 102 series at most 2 requests per second | 102 requests in 50.7 s on 2026-12-24, at most 2 in any one second; the offline rebuild from the cache recorded in fetch_stats.json made 0 requests in 3.9 s and wrote the same files byte for byte |
-| Warehouse build from the extract | median 9,276 ms with ten years of prices and every figure's filing-date vintages (4,568 ms before the vintages, 3,188 ms with five years of prices) |
-| Freshness | all five source tables 3 days old on 2026-12-25; nothing stale |
+| Warehouse build from the extract | median 9,240 ms with ten years of prices and every figure's filing-date vintages (4,568 ms before the vintages, 3,188 ms with five years of prices) |
+| Freshness | all five source tables 4 days old on 2026-12-26; nothing stale |
 | All queries behind one Company view | median 9.6 ms |
-| One screener refresh on all 100 companies | median 3.8 ms, p95 4.2 ms |
+| One screener refresh on all 100 companies | median 3.7 ms, p95 4.1 ms |
 
 The concepts most often missing are gross profit (73 companies), R&D (60) and cost of
 revenue (46), mostly banks, insurers and service companies whose statements have no such
@@ -350,20 +352,20 @@ growth with eight (`test_ttm_growth.py`) and Duke's TTM through the XBRL-file fa
 
 | Measure | Result |
 |---|---|
-| Companies with a P/E, EV/EBIT and FCF yield in the screener (latest fiscal year) | 97, 52 and 75 of 100 (5, 4 and 5 with prices for five companies) |
+| Companies with a P/E, EV/EBIT and FCF yield in the screener (latest fiscal year) | 97, 59 and 87 of 100 (97, 52 and 75 before the cover-page counts of the 15 companies with more than one class of common stock were added up from their filings' XBRL; 5, 4 and 5 with prices for five companies) |
 | Companies whose WACC beta is regressed on 60 monthly returns on SPY | 99 of 100 (5 before); median 1.00, 0.14 to 3.64, AMD and Carvana kept at the slider's 2.5 |
-| DCF with every default taken from the filings or stored prices | 50 of 100 companies (42 with prices for five; Philip Morris and Southern tag no stock-based compensation and need none, as their margins already hold it) |
-| Residual income for the 24 finance filers (SIC 60 to 67), defaults from the filings | 20 of 24 get a value; grid centre equals the base case for 20 of 20; value below the close for 19 of 20 (JPMorgan $179.34, 1.31x book, against $308.99, 2.26x) |
-| One DCF slider move (DCF, grid, scenarios, tornado, peer multiples, 52-week range) | median 18.6 ms with ten years of prices (16.7 ms with five) |
-| Enterprise to equity value bridge (leases, preferred stock, minority interests, short-term investments) against debt and cash alone: values that move by more than 5% | DCF 8 of 50 (AMD, AMT, AMZN, CSCO, SPGI, TSLA, TXN, WMB); peer-median value per share on EV/Revenue 7 of 69, EV/EBIT 6 of 50, EV/EBITDA 9 of 40; mid-year discounting adds a median 5.12% to the DCF |
-| Stock-based compensation counted once (default on): against the double count before issue #113, and against added back (off) | inside the operating margin for 39 of the 50 full default DCFs, a separate line for 11 (ABBV, AMD, AVGO, INTC, MAR, MSFT, PWR, TMO, TSLA, TXN, UNP); removing the double count changed 37 default values, 26 by more than 5%, median +9.8% (Amazon $2.80 to $37.25, Synopsys -$25.67 to $142.08, Coca-Cola $56.28 to $58.35); on against off: more than 5% for 35 of 48, median -9.0%, largest AMD ($19.70 to $8.05) and Synopsys ($309.83 to $142.08); the latest 10-K's diluted share count sits a median 1.1% above the cover page (more than 5% for 11 companies; McDonald's 716.4 is millions tagged as single shares and is flagged) |
-| Month-end multiples (dbt `multiples_history`), from only the figures and cover-page count filed by each month end | 11,753 month ends of 100 companies: 5,757 on TTM figures (from 2021-11-30), 5,615 on the latest fiscal year, 381 before any stored 10-K was filed; P/E at 8,907 (634 losses), EV/EBIT at 5,474, EV/revenue at 7,261; latest P/E below the company's own median for 46 of 81 companies with a year of history, above for 35; every row recomputed from the raw files by the evaluation suite (47,012 of 47,012 checks) |
-| Bear, base and bull scenarios (at least 5 filed growth rates and margins); tornado centred on the base DCF | 50 of the 50 companies with a full default DCF; 50 of 50; largest swing beta for 17, equity risk premium 14, operating margin 14, reinvestment rate 3, stock-based compensation 2 |
-| Reverse DCF on the defaults: revenue growth (five years) and operating margin at which the value equals the close, by bisection to 10^-10 | of the 50 priced companies with a full default, growth solved for 47 (median 25.6% a year; AMD, INTC, TSLA out of range) and margin for 41; priced above their own three-year growth 37 of 47, above their own three-year margin 33 of 41; every solved value gives back the close within $0.0000026 |
-| Backtest: default DCF on each past 10-K, only what was public that day, against the close two years later | 318 cases from 53 companies filed 2017 to 2024, median absolute gap 51.9%; DCF below the later price in 209 of 318 (stock pay inside the margin for 250; added back on the 302 that tag it: 49.0%, 196 below; under the double count: 302 cases, 53.5%; with five years of prices: 217 cases filed from December 2019, 64.6%) |
-| The same 318 cases before the WACC (beta 1, no debt, no working capital, stock pay counted once) | median absolute gap 54.4%; DCF below the later price in 241 of 318 (five years: 55.9% on 217) |
-| Market-implied terminal growth inside the sensitivity grid (1.5% to 3.5%) | 85 of 318 cases (27%); the later price lies within the grid's 25 values in 162 (five years: 37 of 217, 17%) |
-| Backtest cases with market weights and a regressed beta | market weights for 318 of 318 (139 of 217 before); beta regressed on the 60 monthly returns before the filing for 137, filed from 2021-12-13 (median 0.93, 0.35 to 2.36), against 0 before |
+| DCF with every default taken from the filings or stored prices | 55 of 100 companies (50 before the share classes were added up: Alphabet, Visa, Mastercard, Comcast and UPS join; 42 with prices for five; Philip Morris and Southern tag no stock-based compensation and need none, as their margins already hold it) |
+| Residual income for the 24 finance filers (SIC 60 to 67), defaults from the filings | 22 of 24 get a value; grid centre equals the base case for 22 of 22; value below the close for 20 of 22 (JPMorgan $179.34, 1.31x book, against $308.99, 2.26x); CME and Interactive Brokers join with their classes added up (20 of 24 before) |
+| One DCF slider move (DCF, grid, scenarios, tornado, peer multiples, 52-week range) | median 19.9 ms with ten years of prices (16.7 ms with five) |
+| Enterprise to equity value bridge (leases, preferred stock, minority interests, short-term investments) against debt and cash alone: values that move by more than 5% | DCF 9 of 55 (AMD, AMT, AMZN, CSCO, GOOGL, SPGI, TSLA, TXN, WMB); peer-median value per share on EV/Revenue 8 of 76, EV/EBIT 6 of 57, EV/EBITDA 11 of 44; mid-year discounting adds a median 5.06% to the DCF |
+| Stock-based compensation counted once (default on): against the double count before issue #113, and against added back (off) | inside the operating margin for 43 of the 55 full default DCFs, a separate line for 12 (ABBV, AMD, AVGO, GOOGL, INTC, MAR, MSFT, PWR, TMO, TSLA, TXN, UNP); removing the double count changed 41 default values, 27 by more than 5%, median +9.6% (Amazon $2.80 to $37.25, Synopsys -$25.67 to $142.08, Coca-Cola $56.28 to $58.35); on against off: more than 5% for 37 of 53, median -8.8%, largest AMD ($19.70 to $8.05) and Synopsys ($309.83 to $142.08); the latest 10-K's diluted share count sits a median 1.1% above the cover page (more than 5% for 11 companies; McDonald's 716.4 is millions tagged as single shares and is flagged) |
+| Month-end multiples (dbt `multiples_history`), from only the figures and cover-page count filed by each month end | 11,753 month ends of 100 companies: 5,757 on TTM figures (from 2021-11-30), 5,615 on the latest fiscal year, 381 before any stored 10-K was filed; P/E at 10,265 (844 losses), EV/EBIT at 6,111, EV/revenue at 7,970 (8,907, 5,474 and 7,261 before the share classes were added up); latest P/E below the company's own median for 55 of 95 companies with a year of history, above for 40; every row recomputed from the raw files by the evaluation suite (47,012 of 47,012 checks) |
+| Bear, base and bull scenarios (at least 5 filed growth rates and margins); tornado centred on the base DCF | 55 of the 55 companies with a full default DCF; 55 of 55; largest swing beta for 20, equity risk premium 15, operating margin 15, reinvestment rate 3, stock-based compensation 2 |
+| Reverse DCF on the defaults: revenue growth (five years) and operating margin at which the value equals the close, by bisection to 10^-10 | of the 55 priced companies with a full default, growth solved for 52 (median 23.4% a year; AMD, INTC, TSLA out of range) and margin for 46; priced above their own three-year growth 41 of 52, above their own three-year margin 37 of 46; every solved value gives back the close within $0.0000026 |
+| Backtest: default DCF on each past 10-K, only what was public that day, against the close two years later | 356 cases from 59 companies filed 2017 to 2024, median absolute gap 50.8%; DCF below the later price in 236 of 356 (stock pay inside the margin for 281; added back on the 340 that tag it: 47.2%, 222 below; before the share classes were added up: 318 cases from 53 companies, 51.9%; earlier, under the double count: 302 cases, 53.5%; with five years of prices: 217 cases filed from December 2019, 64.6%) |
+| The same 356 cases before the WACC (beta 1, no debt, no working capital, stock pay counted once) | median absolute gap 53.0%; DCF below the later price in 270 of 356 (five years: 55.9% on 217) |
+| Market-implied terminal growth inside the sensitivity grid (1.5% to 3.5%) | 90 of 356 cases (25%); the later price lies within the grid's 25 values in 178 (five years: 37 of 217, 17%) |
+| Backtest cases with market weights and a regressed beta | market weights for 356 of 356 (139 of 217 with five years); beta regressed on the 60 monthly returns before the filing for 152, filed from 2021-12-13 (median 0.97, 0.35 to 2.36), against 0 with five years |
 
 The exported workbook is a second implementation of the model. `tests/test_workbook.py` recalculates every
 formula cell with the [`formulas`](https://pypi.org/project/formulas/) package, an independent Python
@@ -374,7 +376,7 @@ $0.00004 on a line of billions. Typing 6% into the revenue growth input cell giv
 the slider at 6.0. JPMorgan's residual income workbook (83 formula cells) gives $179.34, and $191.43 with ROE
 typed as 15%, both equal to the card's. A toy company worked by hand in the test comments is checked the same way.
 
-With ten years of prices every case weights debt against the market value of equity on its filing date, and the WACC narrows the median gap (54.4% to 51.9%) where with five years it widened it (55.9% to 64.6%, because 78 filings fell back to book weights). On the 137 cases with a regressed beta the WACC narrows it a little (60.8% before it, 58.3% with it) and on the 181 earlier filings with beta 1 widens it a little (48.0% to 50.2%). With stock pay added back the 302 cases that tag it give 49.0%: two years later the market paid more than these defaults, and adding back a real cost moves an undershooting value up. That is not evidence against counting it, since the gap measures distance from a later price, not accuracy; HOW_IT_WORKS section 9.
+With ten years of prices every case weights debt against the market value of equity on its filing date, and the WACC narrows the median gap (53.0% to 50.8%) where with five years it widened it (55.9% to 64.6%, because 78 filings fell back to book weights). On the 152 cases with a regressed beta the WACC narrows it a little (58.3% before it, 57.9% with it) and on the 204 earlier filings with beta 1 widens it a little (48.1% to 50.1%). With stock pay added back the 340 cases that tag it give 47.2%: two years later the market paid more than these defaults, and adding back a real cost moves an undershooting value up. That is not evidence against counting it, since the gap measures distance from a later price, not accuracy; HOW_IT_WORKS section 9.
 Apple's defaults give $144.73 (WACC 10.24%) against a $342.01 close, Coca-Cola's $58.35 against $92.78: starting points, not fair values.
 
 ### Search and assistant
@@ -382,8 +384,8 @@ Apple's defaults give $144.73 (WACC 10.24%) against a $342.01 close, Coca-Cola's
 | Measure | Result |
 |---|---|
 | Passage search on the committed extract (3,708 passages): right passage in the top 5, 22 hand-labelled queries | 19 of 22 (21 of 22 filtered to the company) |
-| Search latency, committed extract | median 0.90 ms, p95 1.07 ms |
-| Search latency, all 100 companies (100,206 passages, the four Exhibit 13 documents included) | median 21.9 ms, p95 26.5 ms |
+| Search latency, committed extract | median 0.93 ms, p95 1.12 ms |
+| Search latency, all 100 companies (100,206 passages, the four Exhibit 13 documents included) | median 21.4 ms, p95 26.2 ms |
 | 40 hand-written questions, no model: figures, refusals, not found | 12 of 12, 10 of 10, 8 of 8 |
 | 40 hand-written questions: passage questions answered from the labelled section | 5 of 10 |
 
@@ -396,12 +398,12 @@ Explanations of the 36 lines and 16 ratios for each of the 100 companies (5,200)
 committed extract (about 50 s) and prints, among other lines:
 
 ```
-Financial checks: 820,920 of 820,964 pass (99.99%)
+Financial checks: 845,530 of 845,574 pass (99.99%)
 Questions: 540 (366 answerable)
 No score below results/eval_scores.json.
 ```
 
-The Company view family (`python -m equity_desk.view_trace`) renders all 100 Company views with the app's view functions and matches every number in the text, hover titles and chart traces to its raw 10-K value, mart row, valuation function or raw price or Treasury row, at the rounding of its format; a number with no source, or "not available" where the source has a value, fails (360,480 of 360,480 trace; method and limits in docs/HOW_IT_WORKS.md, section 14).
+The Company view family (`python -m equity_desk.view_trace`) renders all 100 Company views with the app's view functions and matches every number in the text, hover titles and chart traces to its raw 10-K value, mart row, valuation function or raw price or Treasury row, at the rounding of its format; a number with no source, or "not available" where the source has a value, fails (380,939 of 380,939 trace; method and limits in docs/HOW_IT_WORKS.md, section 14).
 
 | Score | Result |
 |---|---|
@@ -449,7 +451,7 @@ pytest      # offline, no Ollama; dbt tests skip without the dbt extra, tests/te
 python -m equity_desk.refresh --offline  # build data/equity_desk.duckdb from the extract
 python -m equity_desk.app                # open http://127.0.0.1:8050
 python -m equity_desk.bench              # writes results/benchmark.json
-python -m equity_desk.evaluation --check # 820,964 checks and 540 questions; fails if a score drops
+python -m equity_desk.evaluation --check # 845,574 checks and 540 questions; fails if a score drops
 
 # dbt models and schema tests on the warehouse file
 pip install -e ".[dbt]"
@@ -479,12 +481,12 @@ Planned work is in [docs/ROADMAP.md](docs/ROADMAP.md), the design in [docs/DESIG
 
 Every count below is recomputed by `tests/test_readme_limitations.py` from the files in `results/` or from the warehouse built on the committed extract.
 
-- Prices start in December 2016, so the backtest has 318 cases from 53 companies (217 with five years; the other 47 companies lack a line the default DCF needs, such as operating income), on overlapping two-year windows, without dividends, with survivor bias. All 102 Yahoo series were fetched on 2026-12-24 keeping the end of the files they replaced: the five fixture companies and the ETFs end on 2026-12-21, the other 95 on 2026-12-23.
-- 15 companies (among them Alphabet, Meta, Visa, Mastercard and Berkshire Hathaway, most with two share classes) have no cover-page share count: a P/E but no EV/EBIT or FCF yield.
-- The valuation history has no point for those same 15 companies at any month end (no market cap), and its 10-Q figures start with quarters of 2021, so until a company's first four quarters are filed (the first on 2021-11-30, 86 companies by March 2022) each point rests on the latest 10-K and the switch to the TTM can show as a step in the line. Booking tags no net income the dictionary reads, so it has EV/EBIT and EV/revenue history but no P/E. A cover-page count stays in use until the next one is filed: BlackRock's company facts give none after the 10-Q filed on 2025-05-07.
+- Prices start in December 2016, so the backtest has 356 cases from 59 companies (217 with five years; the other 41 companies lack a line the default DCF needs, such as operating income), on overlapping two-year windows, without dividends, with survivor bias. All 102 Yahoo series were fetched on 2026-12-24 keeping the end of the files they replaced: the five fixture companies and the ETFs end on 2026-12-21, the other 95 on 2026-12-23.
+- 15 companies (among them Alphabet, Meta, Visa, Mastercard and Berkshire Hathaway) file their cover-page share count per class, which the SEC company facts drop, so each count is the sum of the classes read from every 10-K's and 10-Q's own XBRL instance since 2016 (579 filings, 0 of 15 left without a count). The sum rests on a rule per company quoting its 10-K: as filed where the classes have equal dividend and liquidation rights (12 companies), Berkshire's class A at 1,500 class B shares, Visa's classes at the conversion rate the same filing tags, and Carvana's class B, which has no claim on dividends or liquidation proceeds, at 0. The rules were read from the latest 10-K only and are applied to every earlier filing, a filing with a class the rule does not name gives no count, and Visa's series A, B and C preferred stay in the bridge at book value rather than as converted class A shares. CrowdStrike, outside the 15, has no count in its company facts for the 63 month ends from March 2020 to May 2025.
+- The valuation history's 10-Q figures start with quarters of 2021, so until a company's first four quarters are filed (the first on 2021-11-30, 86 companies by March 2022) each point rests on the latest 10-K and the switch to the TTM can show as a step in the line. Booking tags no net income the dictionary reads, so it has EV/EBIT and EV/revenue history but no P/E. A cover-page count stays in use until the next one is filed: BlackRock's company facts give none after the 10-Q filed on 2025-05-07.
 - Yahoo restates closes for spin-offs (GE, RTX, Merck, IBM, AT&T, S&P Global, Comcast) and stock dividends as fractional splits; the app uses the same ratio, an approximation for a spin-off (S&P Global's FY2025 EPS is divided by 1.057).
-- Beta needs 60 monthly closes: Constellation Energy has 59 and gets beta 1, as do 181 of the 318 backtest cases (every 10-K filed before 2021-12-13, and 4 of Uber and Constellation). With five years of prices every case had beta 1 and the WACC made the backtest worse (64.6% against 55.9%); now it makes it better overall (51.9% against 54.4% before it), and the 137 cases with a regressed beta are slightly better (58.3% against 60.8%). Apple tags no interest expense (cost of debt = Treasury + 1.5 points).
-- Residual income (SIC 60 to 67): 20 of 24 valued (4 lack one cover-page share count); payout counts dividends, not buybacks; equity includes preferred; REIT payout held at 100%.
+- Beta needs 60 monthly closes: Constellation Energy has 59 and gets beta 1, as do 204 of the 356 backtest cases (every 10-K filed before 2021-12-13, and 8 of AppLovin, Uber and Constellation). With five years of prices every case had beta 1 and the WACC made the backtest worse (64.6% against 55.9%); now it makes it better overall (50.8% against 53.0% before it), and the 152 cases with a regressed beta are slightly better (57.9% against 58.3%). Apple tags no interest expense (cost of debt = Treasury + 1.5 points).
+- Residual income (SIC 60 to 67): 22 of 24 valued (Berkshire Hathaway and Simon Property tag no dividends paid, so the payout needs a slider); payout counts dividends, not buybacks; equity includes preferred; REIT payout held at 100%. Interactive Brokers' value, $1,315.42 against an $82.13 close, is not meaningful: its net income tag (ProfitLoss) includes the 73.7% of IBG LLC held by a noncontrolling interest while its book equity is the parent's alone, so its median ROE of 79.7% is held at the slider's 40% top.
 - The screener's default period is each company's latest fiscal year, which is FY2026 for 23 companies and FY2025 for 77, so a screen compares years that end up to a year apart (the TTM period fixes this for most). Ratios on negative or tiny equity are shown as computed: nine companies with negative equity have a negative debt to equity, and AbbVie's FY2025 ROE is 15,367% on average equity of $27.5m.
 - The projected statements carry forward operating income only (no interest on cash, no income between operating income and pre-tax income, no buybacks beyond the DCF's stock pay line, which exists only for the 11 companies whose reinvestment rate comes from reported free cash flow), and hold every balance sheet line other than cash, working capital, net PP&E, debt and equity at its latest amount. ICE tags no net PP&E, so its amount stays in the other line.
 - A bank's gross margin is "not available" by design. Citigroup's tagged 2016 to 2018 provision includes $101m (2018) of policyholder benefits; 2019 to 2025 come from its FY2021 to FY2025 10-Ks.
@@ -542,20 +544,18 @@ number. The valuation backtest is the exception: it has to use what was
 public on the filing date, so it drops every fact filed after that day
 before applying the same rules.
 
-**Missing data has to stay missing.** On the latest fiscal year the 25
-core concepts are 83.3% covered (80.4% from reported tags alone; 71 derived values
-fill part of the gap by stated rules such as total liabilities = total
+**Missing data has to stay missing.** On the latest fiscal year the 25 core concepts
+are 83.3% covered (80.4% from reported tags alone; 71 derived values fill part of the gap by stated rules such as total liabilities = total
 liabilities and equity - equity), and only 4 of the 100 companies report all
 25. Finance, insurance and real estate is the thinnest division (68.2% against
 92.3% for manufacturing) because a bank's statements have no cost of revenue
 or gross profit to tag (net revenue already deducts interest, its main
-cost). Filling a gap with zero would
-look like a real figure: a zero cost of revenue gives a 100% gross margin,
-and a zero debt makes debt to equity look excellent. Every missing figure is
+cost). Filling a gap with zero would look like a real figure: a zero cost of
+revenue gives a 100% gross margin, and a zero debt makes debt to equity look excellent. Every missing figure is
 therefore shown as "not available", sorts last in the screener and fails a
 filter only when the user asks, and the DCF card leaves an assumption empty
 with the reason instead of guessing; that is why the default DCF is complete
-for 50 of the 100 companies. A derived figure is labelled as derived and
+for 55 of the 100 companies. A derived figure is labelled as derived and
 shows its formula. The same habit applies to checks: the 44 accounting
 identities that fail in the evaluation suite are listed with both sides
 rather than dropped, because they show where a filer's tagging leaves a line

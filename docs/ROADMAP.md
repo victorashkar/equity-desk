@@ -637,6 +637,27 @@ step adds trading, broker connections or investment advice.
   passages and checks each new figure, its sum and each margin by hand; the
   table family traces 30 average balance and 4 loans figures and 14 10-Ks
   with no table (48 checks, 820,964 in all).
+- After 1.0.0 (issue #126): the cover-page share count of the 15
+  companies that file one count per share class. The SEC company facts drop
+  every fact with a class member, so Alphabet, Meta, Visa, Mastercard,
+  Berkshire Hathaway and ten others had no count, no market cap and no
+  default DCF. `share_classes.py` reads dei:EntityCommonStockSharesOutstanding
+  per class from the XBRL instance of every 10-K and 10-Q they filed since
+  2016 (579 filings, through the same rate-limited cache; one Airbnb 10-K
+  has no instance), stores each class in raw.cover_shares with its
+  accession, date, factor and instance URL, and adds the classes on a basis
+  each company's rule quotes from its 10-K: as filed for equal-rights
+  classes (12 companies), Berkshire's class A at 1,500 class B, Visa's class
+  B and C at the conversion rate the same filing tags, Carvana's
+  non-economic class B at zero. Hand checks against the 10-K covers:
+  Alphabet 12,097,000,000, Berkshire 2,157,335,139, Visa 1,854,387,244; a
+  toy two-class instance checks each rule. 4 schema tests (210 in all), a
+  cover_classes evaluation family (4,095 checks, 845,574 in all), and each
+  class listed on the DCF and residual income cards and the workbook's
+  Sources sheet. Screener EV/EBIT for 59 companies (52 before) and FCF yield
+  for 87 (75), default DCF for 55 (50), residual income for 22 of 24 (20),
+  valuation-history P/E at 10,265 month ends, backtest 356 cases from 59
+  companies.
 
 ## Design changes
 

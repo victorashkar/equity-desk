@@ -41,10 +41,9 @@ def test_lesson_shows_steps_sources_and_the_check(wh):
     assert "3 of 3 checks match the app" in shown
     assert "NetIncomeLoss, 10-K 0000320193-26-000026" in shown
     assert len(_find(out, "learn-steps").children[1].children) == 7
-    # Alphabet has a price but no single cover-page share count (two share classes).
-    missing = learn_content(learn.lesson(wh, "multiples", "GOOGL"))
-    assert "Not available for this company: shares outstanding." in _text(
-        _find(missing, "learn-missing"))
+    # A lesson without an input says which: J&J tags no operating income.
+    missing = learn_content(learn.lesson(wh, "roe_roic", "JNJ"))
+    assert "Operating income FY2025" in _text(_find(missing, "learn-missing"))
 
 
 def test_explain_result_lists_its_sources(wh):

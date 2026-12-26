@@ -56,10 +56,12 @@ def test_rate_growth_surface_contains_the_sensitivity_grid_on_every_full_dcf(wh)
         _assert_grid_inside(s, val.sensitivity(i.base, a))
         assert s.base_value == val.dcf(i.base, a).per_share
         checked += 1
-    # 50: Philip Morris and Southern tag no stock-based compensation, but their
+    # 55: Philip Morris and Southern tag no stock-based compensation, but their
     # operating margins already hold the expense, so with the switch on their
-    # DCF no longer waits for that slider (48 under the double count).
-    assert checked == 50
+    # DCF no longer waits for that slider (48 under the double count); Alphabet,
+    # Visa, Mastercard, Comcast and UPS have a cover-page count since their
+    # classes are summed (share_classes.py).
+    assert checked == 55
 
 
 def test_empty_cells_where_rate_does_not_exceed_growth():

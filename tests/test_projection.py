@@ -189,8 +189,8 @@ def test_every_company_with_a_default_dcf_balances_and_matches_its_dcf(wh):
         done.append(t)
         years += len(p.projected)
         worst = max(worst, max(abs(c.balance_gap) for c in p.projected))
-    assert len(done) == 50 and {"PM", "SO"} <= set(done)
-    assert years == 250 and worst < 0.001   # HOW_IT_WORKS: 250 company-years
+    assert len(done) == 55 and {"PM", "SO"} <= set(done)
+    assert years == 275 and worst < 0.001   # HOW_IT_WORKS: 275 company-years
 
 
 # ------------------------------------------------------------ the Projection card

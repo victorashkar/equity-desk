@@ -111,8 +111,11 @@ def test_grid_centre_equals_the_base_case_and_rows_and_columns_move_the_right_wa
 # ---------------------------------------------------------------- 3. missing inputs
 
 def test_missing_inputs_read_not_available_with_the_reason(wh):
-    # CME has no single cover-page share count (two share classes).
+    # Every finance filer now has a cover-page count (CME's five classes are
+    # summed, share_classes.py); without one the model names it and stops.
     cme = val.company_inputs(wh, "CME")
+    assert cme.ri_missing == []
+    cme.shares = None
     assert cme.ri_missing == ["shares outstanding: no cover-page share count is stored"]
     text = str(ri_panel(cme, {}))
     assert "The residual income value is not available: shares outstanding: no cover-page" in text
@@ -338,8 +341,10 @@ def test_ri_callback_gives_the_same_panel_as_the_builder(wh):
 def test_benchmark_counts_finance_filers_with_a_value(wh):
     from equity_desk.bench import residual_income_summary
     s = residual_income_summary(wh)
-    assert (s["finance_filers"], s["valued"], s["grid_centre_equals_base"]) == (24, 20, 20)
-    assert sorted(s["not_valued"]) == ["BRK-B", "CME", "IBKR", "SPG"]
+    assert (s["finance_filers"], s["valued"], s["grid_centre_equals_base"]) == (24, 22, 22)
+    # CME and Interactive Brokers are valued since their classes are summed;
+    # Berkshire and Simon have a count but tag no dividends paid (payout missing).
+    assert sorted(s["not_valued"]) == ["BRK-B", "SPG"]
     assert s["values"]["JPM"]["per_share"] == round(
         val.residual_income(*(lambda i: (i.book_equity, i.shares, i.ri_assumptions()))(
             val.company_inputs(wh, "JPM"))).per_share, 2)

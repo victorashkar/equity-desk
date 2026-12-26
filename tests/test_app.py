@@ -179,8 +179,11 @@ def test_dcf_panel_explains_why_it_cannot_run(wh):
     from equity_desk.views.dcf import dcf_panel
     jnj = _text(dcf_panel(val.company_inputs(wh, "JNJ"), {}))
     assert "Set operating margin, reinvestment rate with the slider" in jnj
+    # Alphabet's cover page counts its three classes, which the company
+    # facts drop; the count is their sum (share_classes.py) and each class is listed.
     googl = _text(dcf_panel(val.company_inputs(wh, "GOOGL"), {}))
-    assert "lacks shares outstanding" in googl
+    assert "lacks shares outstanding" not in googl
+    assert "class A 5,888,000,000 x 1 + class B 827,000,000 x 1 + class C 5,579,000,000 x 1" in googl
     jpm = _text(dcf_panel(val.company_inputs(wh, "JPM"), {}))
     assert "does not suit it" in jpm and "residual income instead" in jpm
 

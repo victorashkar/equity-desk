@@ -34,8 +34,9 @@ import pandas as pd
 from . import config
 from . import average_balances
 from . import point_in_time
+from . import share_classes
 from .concepts import CONCEPTS
-from .fetch import SEC_SUBMISSIONS
+from .fetch import SEC_FACTS, SEC_SUBMISSIONS
 from .library import passage_files, read_passage_file
 from .prices import check_series, load_prices, load_splits
 from .transform import run_models
@@ -60,7 +61,11 @@ QUARTER_FACT_COLUMNS = ["ticker", "concept", "tag", "fiscal_year", "fiscal_quart
 VINTAGE_COLUMNS = ["ticker", "basis", "concept", "fiscal_year", "fiscal_quarter", "period_start",
                    "period_end", "value", "tag", "accession", "form", "filed", "known_from",
                    "derived"]
-COVER_SHARE_COLUMNS = ["ticker", "as_of", "shares", "accession", "form", "filed"]
+# One row per class of a multi-class company's cover page (share_classes.py),
+# with the factor that puts it on the count's basis; a single-class count is
+# one row with no class and factor 1. stg_cover_shares adds them up.
+COVER_SHARE_COLUMNS = ["ticker", "as_of", "shares", "accession", "form", "filed", "share_class",
+                       "member", "factor", "factor_basis", "basis", "source_url", "context"]
 
 
 def _load_fundamentals(con, extract_dir: Path, manifest: dict) -> None:
@@ -81,7 +86,12 @@ def _load_fundamentals(con, extract_dir: Path, manifest: dict) -> None:
         # Every value each figure a multiple reads has had, and the filing
         # date it became public (point_in_time.py), for mart.multiples_history.
         vintages += [v.as_dict() for v in point_in_time.vintages(quarter_input, annual_facts, ticker)]
-        cover_shares += [c.as_dict() for c in point_in_time.cover_shares(company_facts, ticker)]
+        cover_shares += [{**c.as_dict(), "factor": 1.0, "factor_basis": "single class",
+                          "basis": "single class", "source_url": SEC_FACTS.format(cik=cik)}
+                         for c in point_in_time.cover_shares(company_facts, ticker)]
+        classes_doc = share_classes.load(extract_dir, ticker)
+        if ticker in share_classes.RULES and classes_doc:
+            cover_shares += share_classes.class_rows(ticker, classes_doc)
         quarters += [q.as_dict() for q in qn.quarters]
         quarter_facts += [{**f.as_dict(), "retrieved_at": retrieved_by_url.get(f.source_url, retrieved)}
                           for f in qn.chosen]
@@ -106,13 +116,21 @@ def _load_fundamentals(con, extract_dir: Path, manifest: dict) -> None:
                                            doc=fl["primaryDocument"]),
             })
 
-        dei = company_facts["facts"].get("dei", {}).get("EntityCommonStockSharesOutstanding", {})
+        # The latest count: the company facts' own, or for a multi-class
+        # company the sum of its classes (share_classes.py), with the number
+        # of classes added and the basis.
+        merged = (share_classes.merge(company_facts, ticker, classes_doc)
+                  if ticker in share_classes.RULES else company_facts)
+        dei = merged["facts"].get("dei", {}).get("EntityCommonStockSharesOutstanding", {})
         rows = dei.get("units", {}).get("shares", [])
         if rows:
             latest = max(rows, key=lambda r: (r["end"], r["filed"]))
             shares.append({"ticker": ticker, "as_of": latest["end"], "shares": float(latest["val"]),
                            "accession": latest["accn"], "form": latest["form"],
-                           "source_url": n.chosen[0].source_url if n.chosen else None})
+                           "source_url": latest.get("src") or (n.chosen[0].source_url if n.chosen else None),
+                           "classes": len(latest.get("classes") or []) or 1,
+                           "basis": share_classes.RULES[ticker].basis if latest.get("classes")
+                           else "single class"})
 
     con.register("history_df", pd.DataFrame(history))
     con.execute("CREATE OR REPLACE TABLE raw.xbrl_facts AS SELECT * FROM history_df")
@@ -132,7 +150,10 @@ def _load_fundamentals(con, extract_dir: Path, manifest: dict) -> None:
                 "CAST(filed AS DATE) AS filed, CAST(known_from AS DATE) AS known_from) FROM vintages_df")
     con.register("cover_shares_df", pd.DataFrame(cover_shares, columns=COVER_SHARE_COLUMNS))
     con.execute("CREATE OR REPLACE TABLE raw.cover_shares AS SELECT * REPLACE ("
-                "CAST(as_of AS DATE) AS as_of, CAST(filed AS DATE) AS filed) FROM cover_shares_df")
+                "CAST(as_of AS DATE) AS as_of, CAST(filed AS DATE) AS filed, "
+                "CAST(share_class AS VARCHAR) AS share_class, CAST(member AS VARCHAR) AS member, "
+                "CAST(factor AS DOUBLE) AS factor, CAST(context AS VARCHAR) AS context) "
+                "FROM cover_shares_df")
 
     con.register("quarters_df", pd.DataFrame(quarters, columns=QUARTER_COLUMNS))
     con.execute("CREATE OR REPLACE TABLE staging.fiscal_quarters AS SELECT * REPLACE ("

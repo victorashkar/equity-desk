@@ -80,6 +80,7 @@ from datetime import date, timedelta
 from pathlib import Path
 
 from . import config
+from . import share_classes
 from . import valuation as val
 from .fetch import ANNUAL_FORMS
 from .prices import load_splits, split_factor
@@ -418,7 +419,8 @@ def run(con, extract_dir: Path = config.EXTRACT_DIR) -> dict:
     cases, skipped = [], []
     for t in tickers:
         closes = val.stored_closes(con, t)
-        facts = json.loads((extract_dir / "sec" / f"companyfacts_{t}.json").read_text())
+        # A multi-class company's cover counts are its classes summed (share_classes.py).
+        facts = share_classes.load_facts(extract_dir, t)
         c, s = run_company(facts, t, closes, yields, load_splits(t, extract_dir), market)
         cases += c
         skipped += s

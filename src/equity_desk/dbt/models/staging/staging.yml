@@ -212,10 +212,32 @@ models:
         data_tests: [not_null]
 
   - name: stg_cover_shares
-    description: Every cover-page share count of a 10-K or 10-Q, with its date and filing date.
+    description: >
+      Every cover-page share count of a 10-K or 10-Q, with its date and filing
+      date; a multi-class company's count is the sum of its classes
+      (raw.cover_shares) times their factors on the stated basis.
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [ticker, accession, as_of]
+      - expression_is_true:
+          name: cover_share_count_is_the_sum_of_its_classes
+          arguments:
+            expression: >
+              classes = 0 or abs(shares - (select sum(c.shares * c.factor)
+                from {{ source('raw', 'cover_shares') }} c
+                where c.ticker = stg_cover_shares.ticker
+                and c.accession = stg_cover_shares.accession)) < 0.5
     columns:
       - name: ticker
         data_tests: [not_null]
+      - name: classes
+        data_tests:
+          - not_null
+          - accepted_range:
+              arguments:
+                min_value: 0
+                max_value: 6
       - name: shares
         data_tests:
           - not_null

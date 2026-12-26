@@ -1,7 +1,7 @@
 {
   "run": {
     "command": "python -m equity_desk.bench",
-    "started_at": "2026-12-25T22:43:01-08:00",
+    "started_at": "2026-12-26T01:13:00-08:00",
     "machine": {
       "os": "macOS 26.5.1",
       "arch": "arm64",
@@ -17,7 +17,7 @@
       "scikit-learn": "1.9.1",
       "networkx": "3.6.1"
     },
-    "commit": "0b27364d45af",
+    "commit": "9a9927cac39b",
     "uncommitted_code_or_data": false
   },
   "extract_retrieved": "2026-12-24",
@@ -4053,7 +4053,7 @@
   },
   "dcf": {
     "companies": 100,
-    "complete_defaults": 50,
+    "complete_defaults": 55,
     "financial_among_complete": 4,
     "missing": {
       "reinvestment_rate": 33,
@@ -4062,11 +4062,10 @@
       "debt_weight": 24,
       "short_term_debt": 18,
       "cost_of_debt": 17,
-      "shares_outstanding": 15,
       "long_term_debt": 14,
       "sbc_rate": 8
     },
-    "grid_centre_equals_base": 50,
+    "grid_centre_equals_base": 55,
     "priced": {
       "AAPL": {
         "dcf_per_share": 144.73,
@@ -4078,6 +4077,17 @@
         "beta": 1.0595,
         "debt_weight": 0.0159,
         "terminal_share": 0.7141
+      },
+      "GOOGL": {
+        "dcf_per_share": 87.58,
+        "close": 289.42,
+        "close_date": "2026-12-23",
+        "gap": -0.6974,
+        "discount_rate": 0.1089,
+        "cost_of_equity": 0.1101,
+        "beta": 1.1984,
+        "debt_weight": 0.0135,
+        "terminal_share": 0.7155
       },
       "MSFT": {
         "dcf_per_share": 213.85,
@@ -4166,6 +4176,28 @@
         "beta": 2.5,
         "debt_weight": 0.0051,
         "terminal_share": 0.5618
+      },
+      "V": {
+        "dcf_per_share": 321.3,
+        "close": 440.76,
+        "close_date": "2026-12-23",
+        "gap": -0.271,
+        "discount_rate": 0.0857,
+        "cost_of_equity": 0.0873,
+        "beta": 0.7412,
+        "debt_weight": 0.0263,
+        "terminal_share": 0.7768
+      },
+      "MA": {
+        "dcf_per_share": 475.78,
+        "close": 673.37,
+        "close_date": "2026-12-23",
+        "gap": -0.2934,
+        "discount_rate": 0.0845,
+        "cost_of_equity": 0.0862,
+        "beta": 0.7195,
+        "debt_weight": 0.0314,
+        "terminal_share": 0.7829
       },
       "CSCO": {
         "dcf_per_share": 42.01,
@@ -4552,6 +4584,28 @@
         "debt_weight": 0.0827,
         "terminal_share": 0.7112
       },
+      "CMCSA": {
+        "dcf_per_share": 113.94,
+        "close": 27.1,
+        "close_date": "2026-12-23",
+        "gap": 3.2044,
+        "discount_rate": 0.0583,
+        "cost_of_equity": 0.0833,
+        "beta": 0.6623,
+        "debt_weight": 0.5069,
+        "terminal_share": 0.8493
+      },
+      "UPS": {
+        "dcf_per_share": 59.22,
+        "close": 113.98,
+        "close_date": "2026-12-23",
+        "gap": -0.4804,
+        "discount_rate": 0.0829,
+        "cost_of_equity": 0.0948,
+        "beta": 0.8924,
+        "debt_weight": 0.1991,
+        "terminal_share": 0.7338
+      },
       "WM": {
         "dcf_per_share": 172.24,
         "close": 238.9,
@@ -4620,26 +4674,26 @@
       }
     },
     "scenarios": {
-      "available": 50,
+      "available": 55,
       "not_available": []
     },
-    "tornado_centre_equals_base": 50,
+    "tornado_centre_equals_base": 55,
     "tornado_top_assumption": {
-      "beta": 17,
-      "equity_risk_premium": 14,
-      "operating_margin": 14,
+      "beta": 20,
+      "equity_risk_premium": 15,
+      "operating_margin": 15,
       "reinvestment_rate": 3,
       "sbc_rate": 2
     },
     "slider_recompute": {
-      "p50_ms": 18.55,
-      "p95_ms": 21.47,
+      "p50_ms": 19.89,
+      "p95_ms": 22.24,
       "n": 200
     },
     "reverse_dcf": {
-      "priced": 50,
-      "growth_solved": 47,
-      "margin_solved": 41,
+      "priced": 55,
+      "growth_solved": 52,
+      "margin_solved": 46,
       "growth_no_solution": [
         "AMD",
         "INTC",
@@ -4656,11 +4710,11 @@
         "TSLA",
         "TXN"
       ],
-      "growth_compared": 47,
-      "priced_above_own_growth": 37,
-      "margin_compared": 41,
-      "priced_above_own_margin": 33,
-      "median_implied_growth": 0.2559,
+      "growth_compared": 52,
+      "priced_above_own_growth": 41,
+      "margin_compared": 46,
+      "priced_above_own_margin": 37,
+      "median_implied_growth": 0.2343,
       "worst_plug_back_gap": 2.6195100417680806e-06,
       "companies": {
         "AAPL": {
@@ -4668,6 +4722,12 @@
           "implied_margin": 0.7606,
           "own_growth_3y": 0.077,
           "own_margin_3y": 0.3222
+        },
+        "GOOGL": {
+          "implied_growth": 0.4769,
+          "implied_margin": 0.8195,
+          "own_growth_3y": 0.1251,
+          "own_margin_3y": 0.3072
         },
         "MSFT": {
           "implied_growth": 0.3744,
@@ -4716,6 +4776,18 @@
           "implied_margin": null,
           "own_growth_3y": 0.1364,
           "own_margin_3y": 0.0721
+        },
+        "V": {
+          "implied_growth": 0.1976,
+          "implied_margin": 0.8525,
+          "own_growth_3y": 0.1202,
+          "own_margin_3y": 0.6214
+        },
+        "MA": {
+          "implied_growth": 0.2239,
+          "implied_margin": 0.7982,
+          "own_growth_3y": 0.1382,
+          "own_margin_3y": 0.5634
         },
         "CSCO": {
           "implied_growth": 0.3127,
@@ -4927,6 +4999,18 @@
           "own_growth_3y": 0.0147,
           "own_margin_3y": 0.1222
         },
+        "CMCSA": {
+          "implied_growth": -0.1797,
+          "implied_margin": 0.0666,
+          "own_growth_3y": 0.0062,
+          "own_margin_3y": 0.1823
+        },
+        "UPS": {
+          "implied_growth": 0.0766,
+          "implied_margin": 0.158,
+          "own_growth_3y": -0.0404,
+          "own_margin_3y": 0.0941
+        },
         "WM": {
           "implied_growth": 0.1458,
           "implied_margin": 0.228,
@@ -4968,22 +5052,14 @@
   },
   "residual_income": {
     "finance_filers": 24,
-    "valued": 20,
-    "grid_centre_equals_base": 20,
-    "value_below_close": 19,
+    "valued": 22,
+    "grid_centre_equals_base": 22,
+    "value_below_close": 20,
     "not_valued": {
       "BRK-B": [
-        "shares outstanding: no cover-page share count is stored",
         "payout ratio: not available: the filings do not tag dividends paid in FY2023-FY2025; set a payout ratio to run the model"
       ],
-      "IBKR": [
-        "shares outstanding: no cover-page share count is stored"
-      ],
-      "CME": [
-        "shares outstanding: no cover-page share count is stored"
-      ],
       "SPG": [
-        "shares outstanding: no cover-page share count is stored",
         "payout ratio: not available: the filings do not tag dividends paid in FY2023-FY2025; set a payout ratio to run the model"
       ]
     },
@@ -5144,6 +5220,19 @@
         "market_pb": 9.8415,
         "gap": -0.8098
       },
+      "IBKR": {
+        "sic": "6211",
+        "per_share": 1315.42,
+        "book_per_share": 11.84,
+        "implied_pb": 111.1363,
+        "roe": 0.4,
+        "payout_ratio": 0.0253,
+        "cost_of_equity": 0.1181,
+        "close": 82.13,
+        "close_date": "2026-12-23",
+        "market_pb": 6.9389,
+        "gap": 15.0164
+      },
       "PGR": {
         "sic": "6331",
         "per_share": 318.43,
@@ -5169,6 +5258,19 @@
         "close_date": "2026-12-23",
         "market_pb": 2.3084,
         "gap": -0.6622
+      },
+      "CME": {
+        "sic": "6200",
+        "per_share": 101.53,
+        "book_per_share": 80.26,
+        "implied_pb": 1.265,
+        "roe": 0.0992,
+        "payout_ratio": 0.9934,
+        "cost_of_equity": 0.0588,
+        "close": 319.65,
+        "close_date": "2026-12-23",
+        "market_pb": 3.9826,
+        "gap": -0.6824
       },
       "EQIX": {
         "sic": "6798",
@@ -5253,13 +5355,14 @@
   "bridge": {
     "threshold": 0.05,
     "dcf": {
-      "compared": 50,
-      "changed": 8,
+      "compared": 55,
+      "changed": 9,
       "tickers": [
         "AMD",
         "AMT",
         "AMZN",
         "CSCO",
+        "GOOGL",
         "SPGI",
         "TSLA",
         "TXN",
@@ -5286,6 +5389,11 @@
           "new": 42.01,
           "change": 0.0554
         },
+        "GOOGL": {
+          "old": 79.76,
+          "new": 87.58,
+          "change": 0.098
+        },
         "SPGI": {
           "old": 305.04,
           "new": 287.9,
@@ -5310,20 +5418,21 @@
     },
     "multiples": {
       "ev_revenue": {
-        "compared": 69,
-        "changed": 7,
+        "compared": 76,
+        "changed": 8,
         "tickers": [
+          "ABNB",
           "AMT",
           "C",
-          "CEG",
           "ICE",
           "INTC",
           "NEE",
-          "SPGI"
+          "SPGI",
+          "T"
         ]
       },
       "ev_ebit": {
-        "compared": 50,
+        "compared": 57,
         "changed": 6,
         "tickers": [
           "ICE",
@@ -5335,27 +5444,29 @@
         ]
       },
       "ev_ebitda": {
-        "compared": 40,
-        "changed": 9,
+        "compared": 44,
+        "changed": 11,
         "tickers": [
           "AMT",
           "AMZN",
+          "CMCSA",
           "CVS",
+          "HD",
           "MCK",
           "NEE",
           "RTX",
           "SBUX",
           "SPGI",
-          "VZ"
+          "WMT"
         ]
       }
     },
-    "mid_year_uplift_median": 0.0512
+    "mid_year_uplift_median": 0.0506
   },
   "stock_based_compensation": {
     "threshold": 0.05,
-    "compared": 48,
-    "moved": 35,
+    "compared": 53,
+    "moved": 37,
     "tickers": [
       "AAPL",
       "ABBV",
@@ -5366,11 +5477,13 @@
       "AVGO",
       "BKNG",
       "CEG",
+      "CMCSA",
       "COST",
       "CRM",
       "CSCO",
       "CVS",
       "DIS",
+      "GOOGL",
       "ICE",
       "MAR",
       "MCD",
@@ -5393,7 +5506,7 @@
       "WMB",
       "WMT"
     ],
-    "median_change": -0.09,
+    "median_change": -0.0877,
     "largest": {
       "AMD": {
         "sbc_rate": 0.05329,
@@ -5432,6 +5545,12 @@
         "without": 160.9,
         "with": 144.73,
         "change": -0.1004
+      },
+      "GOOGL": {
+        "sbc_rate": 0.06621,
+        "without": 127.41,
+        "with": 87.58,
+        "change": -0.3126
       },
       "MSFT": {
         "sbc_rate": 0.04089,
@@ -5480,6 +5599,18 @@
         "without": 19.7,
         "with": 8.05,
         "change": -0.5912
+      },
+      "V": {
+        "sbc_rate": 0.02196,
+        "without": 335.03,
+        "with": 321.3,
+        "change": -0.041
+      },
+      "MA": {
+        "sbc_rate": 0.01839,
+        "without": 495.0,
+        "with": 475.78,
+        "change": -0.0388
       },
       "CSCO": {
         "sbc_rate": 0.06068,
@@ -5679,6 +5810,18 @@
         "with": 61.77,
         "change": -0.1647
       },
+      "CMCSA": {
+        "sbc_rate": 0.01034,
+        "without": 124.11,
+        "with": 113.94,
+        "change": -0.0819
+      },
+      "UPS": {
+        "sbc_rate": 0.00117,
+        "without": 60.83,
+        "with": 59.22,
+        "change": -0.0265
+      },
       "WM": {
         "sbc_rate": 0.00561,
         "without": 184.17,
@@ -5716,12 +5859,13 @@
         "change": -0.1627
       }
     },
-    "with_default": 50,
-    "sbc_in_margin": 39,
+    "with_default": 55,
+    "sbc_in_margin": 43,
     "sbc_line": [
       "ABBV",
       "AMD",
       "AVGO",
+      "GOOGL",
       "INTC",
       "MAR",
       "MSFT",
@@ -5731,8 +5875,8 @@
       "TXN",
       "UNP"
     ],
-    "double_count_fixed": 37,
-    "double_count_moved": 26,
+    "double_count_fixed": 41,
+    "double_count_moved": 27,
     "double_count_tickers": [
       "AAPL",
       "AMGN",
@@ -5740,6 +5884,7 @@
       "AMZN",
       "BKNG",
       "CEG",
+      "CMCSA",
       "COST",
       "CRM",
       "CSCO",
@@ -5761,7 +5906,7 @@
       "WMB",
       "WMT"
     ],
-    "double_count_median_change": 0.0981,
+    "double_count_median_change": 0.0958,
     "double_count_largest": {
       "AMZN": {
         "sbc_rate": 0.03394,
@@ -5824,6 +5969,18 @@
         "double_counted": 584.48,
         "counted_once": 614.43,
         "change": 0.0512
+      },
+      "V": {
+        "sbc_rate": 0.02196,
+        "double_counted": 307.57,
+        "counted_once": 321.3,
+        "change": 0.0446
+      },
+      "MA": {
+        "sbc_rate": 0.01839,
+        "double_counted": 456.57,
+        "counted_once": 475.78,
+        "change": 0.0421
       },
       "CSCO": {
         "sbc_rate": 0.06068,
@@ -5981,6 +6138,18 @@
         "counted_once": 61.77,
         "change": 0.2457
       },
+      "CMCSA": {
+        "sbc_rate": 0.01034,
+        "double_counted": 103.77,
+        "counted_once": 113.94,
+        "change": 0.098
+      },
+      "UPS": {
+        "sbc_rate": 0.00117,
+        "double_counted": 57.61,
+        "counted_once": 59.22,
+        "change": 0.028
+      },
       "WM": {
         "sbc_rate": 0.00561,
         "double_counted": 160.31,
@@ -6037,7 +6206,7 @@
       "TMUS",
       "TSLA"
     ],
-    "dilution_compared": 49,
+    "dilution_compared": 53,
     "dilution_not_comparable": [
       "MCD"
     ]
@@ -6052,13 +6221,13 @@
     "screener_with_value": {
       "fy": {
         "pe": 97,
-        "ev_ebit": 52,
-        "fcf_yield": 75
+        "ev_ebit": 59,
+        "fcf_yield": 87
       },
       "ttm": {
-        "pe": 84,
-        "ev_ebit": 50,
-        "fcf_yield": 71
+        "pe": 99,
+        "ev_ebit": 58,
+        "fcf_yield": 83
       }
     },
     "beta_regressed": 99,
@@ -6119,49 +6288,49 @@
     "companies": 100,
     "basis": {
       "FY": 5615,
-      "none": 381,
-      "TTM": 5757
+      "TTM": 5757,
+      "none": 381
     },
     "first_ttm": "2021-11-30",
     "pe": {
-      "with_value": 8907,
+      "with_value": 10265,
       "reasons": {
-        "no cover-page share count filed by this date": 1631,
-        "loss: net income not positive": 634,
+        "loss: net income not positive": 844,
         "no 10-K or 10-Q figures filed by this date": 381,
-        "net income not filed for this period": 200
+        "net income not filed for this period": 200,
+        "no cover-page share count filed by this date": 63
       }
     },
     "ev_ebit": {
-      "with_value": 5474,
+      "with_value": 6111,
       "reasons": {
-        "operating income not filed for this period": 2706,
-        "no cover-page share count filed by this date": 1631,
-        "debt or cash not filed for this period": 1158,
-        "operating loss: operating income not positive": 397,
+        "operating income not filed for this period": 3027,
+        "debt or cash not filed for this period": 1650,
+        "operating loss: operating income not positive": 515,
         "no 10-K or 10-Q figures filed by this date": 381,
+        "no cover-page share count filed by this date": 63,
         "enterprise value not positive": 6
       }
     },
     "ev_revenue": {
-      "with_value": 7261,
+      "with_value": 7970,
       "reasons": {
-        "debt or cash not filed for this period": 2183,
-        "no cover-page share count filed by this date": 1631,
+        "debt or cash not filed for this period": 3028,
         "no 10-K or 10-Q figures filed by this date": 381,
-        "revenue not filed for this period": 291,
+        "revenue not filed for this period": 305,
+        "no cover-page share count filed by this date": 63,
         "enterprise value not positive": 6
       }
     },
     "latest_pe": {
-      "companies_with_summary": 81,
-      "below_own_median": 46,
-      "above_own_median": 35
+      "companies_with_summary": 95,
+      "below_own_median": 55,
+      "above_own_median": 40
     }
   },
   "valuation_backtest": {
     "horizon_years": 2,
-    "cases": 318,
+    "cases": 356,
     "companies": [
       "AAPL",
       "ABBV",
@@ -6169,10 +6338,12 @@
       "AMGN",
       "AMT",
       "AMZN",
+      "APP",
       "AVGO",
       "BKNG",
       "CAT",
       "CEG",
+      "CMCSA",
       "COST",
       "CRM",
       "CSCO",
@@ -6180,11 +6351,13 @@
       "CVS",
       "DIS",
       "DUK",
+      "GOOGL",
       "HD",
       "ICE",
       "INTC",
       "KO",
       "LOW",
+      "MA",
       "MAR",
       "MCD",
       "MCK",
@@ -6212,34 +6385,36 @@
       "UBER",
       "UNH",
       "UNP",
+      "UPS",
+      "V",
       "VZ",
       "WM",
       "WMB",
       "WMT"
     ],
-    "skipped": 479,
-    "median_abs_gap": 0.519087100762892,
-    "median_gap": -0.28927878765526543,
-    "median_abs_gap_previous": 0.5439659426718745,
-    "previous_below_later_price": 241,
-    "cases_no_sbc": 302,
-    "median_abs_gap_no_sbc": 0.4899088327119672,
-    "median_gap_no_sbc": -0.23847314732368297,
-    "no_sbc_below_later_price": 196,
-    "median_sbc_rate": 0.008863899558731916,
-    "cases_sbc_in_margin": 250,
-    "dcf_below_later_price": 209,
-    "inside_grid": 85,
-    "share_inside_grid": 0.2672955974842767,
-    "price_in_grid_values": 162,
-    "no_implied_growth": 10,
-    "median_implied_terminal_growth": 0.0349827503659587,
-    "cases_with_restated_inputs": 85,
+    "skipped": 441,
+    "median_abs_gap": 0.5080767988502013,
+    "median_gap": -0.29745176943648094,
+    "median_abs_gap_previous": 0.5295877649551404,
+    "previous_below_later_price": 270,
+    "cases_no_sbc": 340,
+    "median_abs_gap_no_sbc": 0.4715772955430383,
+    "median_gap_no_sbc": -0.22862061111716603,
+    "no_sbc_below_later_price": 222,
+    "median_sbc_rate": 0.009912965279421475,
+    "cases_sbc_in_margin": 281,
+    "dcf_below_later_price": 236,
+    "inside_grid": 90,
+    "share_inside_grid": 0.25280898876404495,
+    "price_in_grid_values": 178,
+    "no_implied_growth": 11,
+    "median_implied_terminal_growth": 0.035936534943180054,
+    "cases_with_restated_inputs": 94,
     "by_filing_year": {
       "2017": {
-        "cases": 12,
-        "median_abs_gap": 0.4715937231198398,
-        "median_abs_gap_previous": 0.5366029635312819,
+        "cases": 13,
+        "median_abs_gap": 0.44302527773609146,
+        "median_abs_gap_previous": 0.536511437712573,
         "inside_grid": 4,
         "risk_free_low": 0.020499999999999997,
         "risk_free_high": 0.0246,
@@ -6247,18 +6422,18 @@
         "wacc_high": 0.072973283429436
       },
       "2018": {
-        "cases": 37,
+        "cases": 41,
         "median_abs_gap": 0.42951970578089116,
-        "median_abs_gap_previous": 0.46669259011068276,
+        "median_abs_gap_previous": 0.48601447084188376,
         "inside_grid": 9,
-        "risk_free_low": 0.0273,
+        "risk_free_low": 0.027200000000000002,
         "risk_free_high": 0.032,
         "wacc_low": 0.052669828229963,
-        "wacc_high": 0.07818985970803662
+        "wacc_high": 0.07855737060859873
       },
       "2019": {
-        "cases": 43,
-        "median_abs_gap": 0.47421166115591284,
+        "cases": 47,
+        "median_abs_gap": 0.4524512221335204,
         "median_abs_gap_previous": 0.4739001472351728,
         "inside_grid": 8,
         "risk_free_low": 0.015700000000000002,
@@ -6267,39 +6442,39 @@
         "wacc_high": 0.07707764400964806
       },
       "2020": {
-        "cases": 43,
-        "median_abs_gap": 0.4798472925984383,
-        "median_abs_gap_previous": 0.5070374132738548,
-        "inside_grid": 16,
+        "cases": 48,
+        "median_abs_gap": 0.4788624041866445,
+        "median_abs_gap_previous": 0.493375170454123,
+        "inside_grid": 18,
         "risk_free_low": 0.0055000000000000005,
         "risk_free_high": 0.017,
         "wacc_low": 0.04653707748124383,
         "wacc_high": 0.06637639229461609
       },
       "2021": {
-        "cases": 44,
-        "median_abs_gap": 0.525471075840692,
-        "median_abs_gap_previous": 0.44822824262602795,
-        "inside_grid": 14,
+        "cases": 49,
+        "median_abs_gap": 0.5105226873819568,
+        "median_abs_gap_previous": 0.4457694063544779,
+        "inside_grid": 15,
         "risk_free_low": 0.010700000000000001,
         "risk_free_high": 0.0174,
         "wacc_low": 0.05010777954268391,
         "wacc_high": 0.0702646069411436
       },
       "2022": {
-        "cases": 46,
-        "median_abs_gap": 0.6904749044110643,
-        "median_abs_gap_previous": 0.5349793007223156,
-        "inside_grid": 10,
+        "cases": 53,
+        "median_abs_gap": 0.6856590473852107,
+        "median_abs_gap_previous": 0.5318661020814293,
+        "inside_grid": 11,
         "risk_free_low": 0.0178,
         "risk_free_high": 0.04019999999999999,
         "wacc_low": 0.03534259113895852,
         "wacc_high": 0.11959460282217432
       },
       "2023": {
-        "cases": 45,
-        "median_abs_gap": 0.677031342528235,
-        "median_abs_gap_previous": 0.6169750205214003,
+        "cases": 51,
+        "median_abs_gap": 0.6237610252345711,
+        "median_abs_gap_previous": 0.6019463719584872,
         "inside_grid": 10,
         "risk_free_low": 0.0339,
         "risk_free_high": 0.0478,
@@ -6307,10 +6482,10 @@
         "wacc_high": 0.13873579414975268
       },
       "2024": {
-        "cases": 48,
+        "cases": 54,
         "median_abs_gap": 0.49879430937900104,
-        "median_abs_gap_previous": 0.6688733302145322,
-        "inside_grid": 14,
+        "median_abs_gap_previous": 0.656344238981247,
+        "inside_grid": 15,
         "risk_free_low": 0.0373,
         "risk_free_high": 0.0452,
         "wacc_low": 0.0498425555870272,
@@ -6319,9 +6494,9 @@
     },
     "by_weights": {
       "market": {
-        "cases": 318,
-        "median_abs_gap": 0.519087100762892,
-        "median_abs_gap_previous": 0.5439659426718745,
+        "cases": 356,
+        "median_abs_gap": 0.5080767988502013,
+        "median_abs_gap_previous": 0.5295877649551404,
         "debt_weight_low": 0.00040847400681564156,
         "debt_weight_high": 0.5399879901434064,
         "wacc_low": 0.03534259113895852,
@@ -6330,26 +6505,26 @@
     },
     "by_beta": {
       "regressed": {
-        "cases": 137,
+        "cases": 152,
         "first_filed": "2021-12-13",
         "last_filed": "2024-12-20",
         "beta_low": 0.35123472492860913,
-        "beta_median": 0.9349002142873353,
+        "beta_median": 0.9725226926786543,
         "beta_high": 2.361439786723975,
-        "median_abs_gap": 0.5825157044578286,
-        "median_abs_gap_previous": 0.6081600718166051,
-        "inside_grid": 34
+        "median_abs_gap": 0.5787474831169918,
+        "median_abs_gap_previous": 0.5832055037784992,
+        "inside_grid": 36
       },
       "one": {
-        "cases": 181,
+        "cases": 204,
         "first_filed": "2017-03-23",
         "last_filed": "2024-02-27",
         "beta_low": 1.0,
         "beta_median": 1.0,
         "beta_high": 1.0,
-        "median_abs_gap": 0.5018490617731479,
-        "median_abs_gap_previous": 0.4797129276343912,
-        "inside_grid": 51
+        "median_abs_gap": 0.5009115355434469,
+        "median_abs_gap_previous": 0.4805227026416277,
+        "inside_grid": 54
       }
     },
     "case_list": [
@@ -8161,6 +8336,183 @@
         ]
       },
       {
+        "ticker": "APP",
+        "fiscal_year": 2020,
+        "filed": "2022-03-11",
+        "accession": "0001751008-22-000005",
+        "risk_free": 0.02,
+        "risk_free_date": "2022-03-11",
+        "wacc": 0.06725092232744193,
+        "beta_how": "1, average market risk: only 11 monthly returns of APP and SPY are stored, 60 are needed",
+        "debt_weight_how": "debt $1,599m / (debt + market value of equity $16,743m: 376m shares x $44.55 close on 2022-03-11), FY2020 debt",
+        "shares": 375826535.0,
+        "split_factor": 1.0,
+        "dcf_per_share": 7.572422096123822,
+        "weights": "market",
+        "previous_per_share": 5.054043958508903,
+        "previous_gap": -0.9158080282978127,
+        "no_sbc_per_share": 14.647043975574189,
+        "no_sbc_gap": -0.7560045931464243,
+        "later_date": "2024-03-11",
+        "later_price": 60.029998779296875,
+        "gap": -0.873856034480957,
+        "implied_terminal_growth": 0.05970644513177823,
+        "grid_growth_low": 0.015000000000000001,
+        "grid_growth_high": 0.035,
+        "inside_grid": false,
+        "price_in_grid_values": false,
+        "terminal_share": 0.800912800544057,
+        "assumptions": {
+          "revenue_growth": 0.25,
+          "operating_margin": 0.054118084893198484,
+          "tax_rate": 0.21,
+          "reinvestment_rate": 0.0,
+          "working_capital_rate": -0.1633831488967573,
+          "beta": 1.0,
+          "equity_risk_premium": 0.05,
+          "cost_of_debt": 0.04869497248624312,
+          "debt_weight": 0.08718658262697566,
+          "terminal_growth": 0.025,
+          "sbc_rate": 0.02969462495756976
+        },
+        "sbc_in_margin": true,
+        "restated": []
+      },
+      {
+        "ticker": "APP",
+        "fiscal_year": 2021,
+        "filed": "2022-03-11",
+        "accession": "0001751008-22-000005",
+        "risk_free": 0.02,
+        "risk_free_date": "2022-03-11",
+        "wacc": 0.06388993709172792,
+        "beta_how": "1, average market risk: only 11 monthly returns of APP and SPY are stored, 60 are needed",
+        "debt_weight_how": "debt $3,253m / (debt + market value of equity $16,743m: 376m shares x $44.55 close on 2022-03-11), FY2021 debt",
+        "shares": 375826535.0,
+        "split_factor": 1.0,
+        "dcf_per_share": 11.13906155304452,
+        "weights": "market",
+        "previous_per_share": 13.033627873316208,
+        "previous_gap": -0.78288142364895,
+        "no_sbc_per_share": 30.798543791141142,
+        "no_sbc_gap": -0.4869474526499086,
+        "later_date": "2024-03-11",
+        "later_price": 60.029998779296875,
+        "gap": -0.8144417494659995,
+        "implied_terminal_growth": 0.05572286344776228,
+        "grid_growth_low": 0.015000000000000001,
+        "grid_growth_high": 0.035,
+        "inside_grid": false,
+        "price_in_grid_values": false,
+        "terminal_share": 1.0029983816180377,
+        "assumptions": {
+          "revenue_growth": 0.25,
+          "operating_margin": 0.05390018200582098,
+          "tax_rate": 0.23694154736455703,
+          "reinvestment_rate": 0.0,
+          "working_capital_rate": 0.20946281858257995,
+          "beta": 1.0,
+          "equity_risk_premium": 0.05,
+          "cost_of_debt": 0.042521061670582734,
+          "debt_weight": 0.16270096239762413,
+          "terminal_growth": 0.025,
+          "sbc_rate": 0.03928492749738751
+        },
+        "sbc_in_margin": true,
+        "restated": []
+      },
+      {
+        "ticker": "APP",
+        "fiscal_year": 2022,
+        "filed": "2023-02-28",
+        "accession": "0001751008-23-000006",
+        "risk_free": 0.0392,
+        "risk_free_date": "2023-02-28",
+        "wacc": 0.07072146795155321,
+        "beta_how": "1, average market risk: only 22 monthly returns of APP and SPY are stored, 60 are needed",
+        "debt_weight_how": "debt $3,245m / (debt + market value of equity $5,081m: 376m shares x $13.50 close on 2023-02-28), FY2022 debt",
+        "shares": 376403220.0,
+        "split_factor": 1.0,
+        "dcf_per_share": -7.526614087177752,
+        "weights": "market",
+        "previous_per_share": -4.422107141540815,
+        "previous_gap": -1.0135755733840326,
+        "no_sbc_per_share": 15.766732201633841,
+        "no_sbc_gap": -0.951597185871193,
+        "later_date": "2025-02-28",
+        "later_price": 325.739990234375,
+        "gap": -1.023106202225162,
+        "implied_terminal_growth": null,
+        "grid_growth_low": 0.015000000000000001,
+        "grid_growth_high": 0.035,
+        "inside_grid": false,
+        "price_in_grid_values": false,
+        "terminal_share": -0.046891863473507704,
+        "assumptions": {
+          "revenue_growth": 0.25,
+          "operating_margin": 0.005690637122502991,
+          "tax_rate": 0.21,
+          "reinvestment_rate": 0.0,
+          "working_capital_rate": 0.17493522391509264,
+          "beta": 1.0,
+          "equity_risk_premium": 0.05,
+          "cost_of_debt": 0.052893243133862254,
+          "debt_weight": 0.38972456133351224,
+          "terminal_growth": 0.025,
+          "sbc_rate": 0.05483110067795381
+        },
+        "sbc_in_margin": true,
+        "restated": []
+      },
+      {
+        "ticker": "APP",
+        "fiscal_year": 2023,
+        "filed": "2024-02-26",
+        "accession": "0001751008-24-000012",
+        "risk_free": 0.042800000000000005,
+        "risk_free_date": "2024-02-26",
+        "wacc": 0.0907744474382066,
+        "beta_how": "1, average market risk: only 34 monthly returns of APP and SPY are stored, 60 are needed",
+        "debt_weight_how": "debt $3,336m / (debt + market value of equity $20,174m: 342m shares x $58.99 close on 2024-02-26), FY2023 debt",
+        "shares": 341996982.0,
+        "split_factor": 1.0,
+        "dcf_per_share": 15.809361119857185,
+        "weights": "market",
+        "previous_per_share": 19.975619182974135,
+        "previous_gap": -0.9551039050821412,
+        "no_sbc_per_share": 44.37105126323325,
+        "no_sbc_gap": -0.9002740835779838,
+        "later_date": "2026-02-26",
+        "later_price": 444.92999267578125,
+        "gap": -0.9644677558714784,
+        "implied_terminal_growth": 0.08801600168417703,
+        "grid_growth_low": 0.015000000000000001,
+        "grid_growth_high": 0.035,
+        "inside_grid": false,
+        "price_in_grid_values": false,
+        "terminal_share": 0.9007799103936593,
+        "assumptions": {
+          "revenue_growth": 0.25,
+          "operating_margin": 0.08438220947147662,
+          "tax_rate": 0.0626928029009118,
+          "reinvestment_rate": 0.0,
+          "working_capital_rate": 0.23301191724194387,
+          "beta": 1.0,
+          "equity_risk_premium": 0.05,
+          "cost_of_debt": 0.08377681114759021,
+          "debt_weight": 0.1418912046182078,
+          "terminal_growth": 0.025,
+          "sbc_rate": 0.0773503586821869
+        },
+        "sbc_in_margin": true,
+        "restated": [
+          "FY2023 revenue",
+          "FY2023 operating_income",
+          "FY2023 income_tax",
+          "FY2023 pretax_income"
+        ]
+      },
+      {
         "ticker": "AVGO",
         "fiscal_year": 2017,
         "filed": "2018-12-21",
@@ -9024,6 +9376,320 @@
           "debt_weight": 0.15807806508557587,
           "terminal_growth": 0.025,
           "sbc_rate": 0.00494152767110583
+        },
+        "sbc_in_margin": true,
+        "restated": []
+      },
+      {
+        "ticker": "CMCSA",
+        "fiscal_year": 2017,
+        "filed": "2018-01-31",
+        "accession": "0001166691-18-000004",
+        "risk_free": 0.027200000000000002,
+        "risk_free_date": "2018-01-31",
+        "wacc": 0.0702882336849513,
+        "beta_how": "1, average market risk: only 13 monthly returns of CMCSA and SPY are stored, 60 are needed",
+        "debt_weight_how": "debt $64,556m / (debt + market value of equity $197,531m: 4,956m shares x $39.86 close on 2018-01-31), FY2017 debt",
+        "shares": 4955690054.139,
+        "split_factor": 1.067,
+        "dcf_per_share": 79.39286808288625,
+        "weights": "market",
+        "previous_per_share": 66.6310211608507,
+        "previous_gap": 0.6461054840228524,
+        "no_sbc_per_share": 83.05144351043393,
+        "no_sbc_gap": 1.0517685942184651,
+        "later_date": "2020-01-31",
+        "later_price": 40.47797775268555,
+        "gap": 0.96138425115911,
+        "implied_terminal_growth": -0.01911829820501702,
+        "grid_growth_low": 0.015000000000000001,
+        "grid_growth_high": 0.035,
+        "inside_grid": false,
+        "price_in_grid_values": false,
+        "terminal_share": 0.8129178942197891,
+        "assumptions": {
+          "revenue_growth": 0.05127918112508234,
+          "operating_margin": 0.21127879269261318,
+          "tax_rate": 0.0,
+          "reinvestment_rate": 0.0,
+          "working_capital_rate": -0.04116923039610984,
+          "beta": 1.0,
+          "equity_risk_premium": 0.05,
+          "cost_of_debt": 0.04913934491488989,
+          "debt_weight": 0.24631521588091185,
+          "terminal_growth": 0.025,
+          "sbc_rate": 0.00843393217687611
+        },
+        "sbc_in_margin": true,
+        "restated": [
+          "FY2016 revenue",
+          "FY2016 operating_income",
+          "FY2016 income_tax",
+          "FY2016 pretax_income",
+          "FY2016 depreciation",
+          "FY2016 operating_cash_flow",
+          "FY2017 revenue",
+          "FY2017 operating_income",
+          "FY2017 income_tax",
+          "FY2017 pretax_income",
+          "FY2017 depreciation",
+          "FY2017 operating_cash_flow"
+        ]
+      },
+      {
+        "ticker": "CMCSA",
+        "fiscal_year": 2018,
+        "filed": "2019-01-31",
+        "accession": "0001166691-19-000005",
+        "risk_free": 0.0263,
+        "risk_free_date": "2019-01-31",
+        "wacc": 0.058152056923600676,
+        "beta_how": "1, average market risk: only 25 monthly returns of CMCSA and SPY are stored, 60 are needed",
+        "debt_weight_how": "debt $111,743m / (debt + market value of equity $165,514m: 4,829m shares x $34.27 close on 2019-01-31), FY2018 debt",
+        "shares": 4829202010.974,
+        "split_factor": 1.067,
+        "dcf_per_share": 121.51846657172936,
+        "weights": "market",
+        "previous_per_share": 68.53740673701849,
+        "previous_gap": 0.47527568025474487,
+        "no_sbc_per_share": 129.07671112089744,
+        "no_sbc_gap": 1.7783912737549685,
+        "later_date": "2021-01-29",
+        "later_price": 46.45735549926758,
+        "gap": 1.6156991775746934,
+        "implied_terminal_growth": -0.019754907108141085,
+        "grid_growth_low": 0.015000000000000001,
+        "grid_growth_high": 0.035,
+        "inside_grid": false,
+        "price_in_grid_values": false,
+        "terminal_share": 0.8694680412109248,
+        "assumptions": {
+          "revenue_growth": 0.11146785214456245,
+          "operating_margin": 0.20692967357226286,
+          "tax_rate": 0.2217556751082535,
+          "reinvestment_rate": 0.0,
+          "working_capital_rate": -0.04652824737198008,
+          "beta": 1.0,
+          "equity_risk_premium": 0.05,
+          "cost_of_debt": 0.04018173670865972,
+          "debt_weight": 0.4030297615182052,
+          "terminal_growth": 0.025,
+          "sbc_rate": 0.008518011925985123
+        },
+        "sbc_in_margin": true,
+        "restated": []
+      },
+      {
+        "ticker": "CMCSA",
+        "fiscal_year": 2019,
+        "filed": "2020-01-30",
+        "accession": "0001166691-20-000008",
+        "risk_free": 0.015700000000000002,
+        "risk_free_date": "2020-01-30",
+        "wacc": 0.054832084327510196,
+        "beta_how": "1, average market risk: only 37 monthly returns of CMCSA and SPY are stored, 60 are needed",
+        "debt_weight_how": "debt $102,217m / (debt + market value of equity $200,971m: 4,858m shares x $41.37 close on 2020-01-30), FY2019 debt",
+        "shares": 4858087966.215,
+        "split_factor": 1.067,
+        "dcf_per_share": 155.83528066651223,
+        "weights": "market",
+        "previous_per_share": 106.67592959990259,
+        "previous_gap": 1.28928431058878,
+        "no_sbc_per_share": 165.75380001725225,
+        "no_sbc_gap": 2.557105855305453,
+        "later_date": "2022-01-28",
+        "later_price": 46.597938537597656,
+        "gap": 2.3442526763448166,
+        "implied_terminal_growth": -0.03819538852279475,
+        "grid_growth_low": 0.015000000000000001,
+        "grid_growth_high": 0.035,
+        "inside_grid": false,
+        "price_in_grid_values": false,
+        "terminal_share": 0.8803087542291731,
+        "assumptions": {
+          "revenue_growth": 0.10503501179779806,
+          "operating_margin": 0.20158209638169983,
+          "tax_rate": 0.21610967286420335,
+          "reinvestment_rate": 0.0,
+          "working_capital_rate": -0.0522154202400183,
+          "beta": 1.0,
+          "equity_risk_premium": 0.05,
+          "cost_of_debt": 0.04269022247149,
+          "debt_weight": 0.3371407189084623,
+          "terminal_growth": 0.025,
+          "sbc_rate": 0.009005886064101942
+        },
+        "sbc_in_margin": true,
+        "restated": []
+      },
+      {
+        "ticker": "CMCSA",
+        "fiscal_year": 2020,
+        "filed": "2021-02-04",
+        "accession": "0001166691-21-000008",
+        "risk_free": 0.0115,
+        "risk_free_date": "2021-02-04",
+        "wacc": 0.05306118526780259,
+        "beta_how": "1, average market risk: only 50 monthly returns of CMCSA and SPY are stored, 60 are needed",
+        "debt_weight_how": "debt $103,760m / (debt + market value of equity $235,675m: 4,888m shares x $48.22 close on 2021-02-04), FY2020 debt",
+        "shares": 4887560135.524,
+        "split_factor": 1.067,
+        "dcf_per_share": 116.96392102554427,
+        "weights": "market",
+        "previous_per_share": 83.67529995882937,
+        "previous_gap": 1.2337137896815422,
+        "no_sbc_per_share": 126.27920978808491,
+        "no_sbc_gap": 2.371026006390427,
+        "later_date": "2023-02-03",
+        "later_price": 37.46017074584961,
+        "gap": 2.122354188374949,
+        "implied_terminal_growth": -0.02418956032443776,
+        "grid_growth_low": 0.015000000000000001,
+        "grid_growth_high": 0.035,
+        "inside_grid": false,
+        "price_in_grid_values": false,
+        "terminal_share": 0.8805267176458098,
+        "assumptions": {
+          "revenue_growth": 0.06794097067315863,
+          "operating_margin": 0.18770214942038285,
+          "tax_rate": 0.23917525773195877,
+          "reinvestment_rate": 0.0,
+          "working_capital_rate": -0.07090253507180477,
+          "beta": 1.0,
+          "equity_risk_premium": 0.05,
+          "cost_of_debt": 0.04454866320026022,
+          "debt_weight": 0.3056846601955002,
+          "terminal_growth": 0.025,
+          "sbc_rate": 0.009901860833254618
+        },
+        "sbc_in_margin": true,
+        "restated": []
+      },
+      {
+        "ticker": "CMCSA",
+        "fiscal_year": 2021,
+        "filed": "2022-02-02",
+        "accession": "0001166691-22-000009",
+        "risk_free": 0.0178,
+        "risk_free_date": "2022-02-02",
+        "wacc": 0.05435837495193259,
+        "beta_how": "60 monthly returns of CMCSA on SPY, 2017-03 to 2022-02: covariance 0.001907 / variance 0.002062 = 0.92",
+        "debt_weight_how": "debt $94,850m / (debt + market value of equity $226,616m: 4,837m shares x $46.85 close on 2022-02-02), FY2021 debt",
+        "shares": 4836956756.775,
+        "split_factor": 1.067,
+        "dcf_per_share": 120.45946747507418,
+        "weights": "market",
+        "previous_per_share": 74.7079543996557,
+        "previous_gap": 0.7678727932797242,
+        "no_sbc_per_share": 131.60422137501487,
+        "no_sbc_gap": 2.114253687164575,
+        "later_date": "2024-02-02",
+        "later_price": 42.258670806884766,
+        "gap": 1.8505266534660851,
+        "implied_terminal_growth": -0.022103650750686828,
+        "grid_growth_low": 0.015000000000000001,
+        "grid_growth_high": 0.035,
+        "inside_grid": false,
+        "price_in_grid_values": false,
+        "terminal_share": 0.8753854153776304,
+        "assumptions": {
+          "revenue_growth": 0.07187550058971492,
+          "operating_margin": 0.18071336704257643,
+          "tax_rate": 0.2754412611952024,
+          "reinvestment_rate": 0.0,
+          "working_capital_rate": -0.08427412121341113,
+          "beta": 0.924729127561181,
+          "equity_risk_premium": 0.05,
+          "cost_of_debt": 0.043109611802024064,
+          "debt_weight": 0.2950543688160722,
+          "terminal_growth": 0.025,
+          "sbc_rate": 0.01072999869257596
+        },
+        "sbc_in_margin": true,
+        "restated": []
+      },
+      {
+        "ticker": "CMCSA",
+        "fiscal_year": 2022,
+        "filed": "2023-02-03",
+        "accession": "0001166691-23-000010",
+        "risk_free": 0.0353,
+        "risk_free_date": "2023-02-03",
+        "wacc": 0.063236836433457,
+        "beta_how": "60 monthly returns of CMCSA on SPY, 2018-03 to 2023-02: covariance 0.002914 / variance 0.002935 = 0.99",
+        "debt_weight_how": "debt $94,811m / (debt + market value of equity $168,516m: 4,499m shares x $37.46 close on 2023-02-03), FY2022 debt",
+        "shares": 4498532101.976,
+        "split_factor": 1.067,
+        "dcf_per_share": 51.86620362759192,
+        "weights": "market",
+        "previous_per_share": 24.271051514785583,
+        "previous_gap": -0.219728453897163,
+        "no_sbc_per_share": 60.4612528973151,
+        "no_sbc_gap": 0.9437227616102091,
+        "later_date": "2025-02-03",
+        "later_price": 31.10590362548828,
+        "gap": 0.6674070701194028,
+        "implied_terminal_growth": 0.006833286348053304,
+        "grid_growth_low": 0.015000000000000001,
+        "grid_growth_high": 0.035,
+        "inside_grid": false,
+        "price_in_grid_values": true,
+        "terminal_share": 0.8344721958418672,
+        "assumptions": {
+          "revenue_growth": 0.036827817304044164,
+          "operating_margin": 0.15335290119985,
+          "tax_rate": 0.4,
+          "reinvestment_rate": 0.0,
+          "working_capital_rate": -0.09032855268091489,
+          "beta": 0.9929308873251439,
+          "equity_risk_premium": 0.05,
+          "cost_of_debt": 0.04108382851508745,
+          "debt_weight": 0.3600507315188863,
+          "terminal_growth": 0.025,
+          "sbc_rate": 0.011260311211098613
+        },
+        "sbc_in_margin": true,
+        "restated": []
+      },
+      {
+        "ticker": "CMCSA",
+        "fiscal_year": 2023,
+        "filed": "2024-01-31",
+        "accession": "0001166691-24-000011",
+        "risk_free": 0.039900000000000005,
+        "risk_free_date": "2024-01-31",
+        "wacc": 0.07024581421210395,
+        "beta_how": "60 monthly returns of CMCSA on SPY, 2019-02 to 2024-01: covariance 0.002855 / variance 0.002813 = 1.01",
+        "debt_weight_how": "debt $97,090m / (debt + market value of equity $184,850m: 4,238m shares x $43.62 close on 2024-01-31), FY2023 debt",
+        "shares": 4237971780.713,
+        "split_factor": 1.067,
+        "dcf_per_share": 69.51629201285867,
+        "weights": "market",
+        "previous_per_share": 39.948287642555535,
+        "previous_gap": 0.3427995846237155,
+        "no_sbc_per_share": 77.55126814526726,
+        "no_sbc_gap": 1.6067653158073028,
+        "later_date": "2026-01-30",
+        "later_price": 29.75,
+        "gap": 1.3366820844658376,
+        "implied_terminal_growth": -0.019661142191645338,
+        "grid_growth_low": 0.015000000000000001,
+        "grid_growth_high": 0.035,
+        "inside_grid": false,
+        "price_in_grid_values": false,
+        "terminal_share": 0.8110093750060564,
+        "assumptions": {
+          "revenue_growth": 0.05489260646161309,
+          "operating_margin": 0.16186585935934822,
+          "tax_rate": 0.26228147280007813,
+          "reinvestment_rate": 0.0,
+          "working_capital_rate": -0.11281526166996861,
+          "beta": 1.014738746970264,
+          "equity_risk_premium": 0.05,
+          "cost_of_debt": 0.042594879651486964,
+          "debt_weight": 0.34436376010023795,
+          "terminal_growth": 0.025,
+          "sbc_rate": 0.010829641831578479
         },
         "sbc_in_margin": true,
         "restated": []
@@ -11169,6 +11835,314 @@
         "restated": []
       },
       {
+        "ticker": "GOOGL",
+        "fiscal_year": 2017,
+        "filed": "2018-02-06",
+        "accession": "0001652044-18-000007",
+        "risk_free": 0.0279,
+        "risk_free_date": "2018-02-06",
+        "wacc": 0.07758112007501916,
+        "beta_how": "1, average market risk: only 14 monthly returns of GOOGL and SPY are stored, 60 are needed",
+        "debt_weight_how": "debt $3,943m / (debt + market value of equity $754,002m: 13,906m shares x $54.22 close on 2018-02-06), FY2017 debt",
+        "shares": 13905950600.0,
+        "split_factor": 20.0,
+        "dcf_per_share": 28.192099116803654,
+        "weights": "market",
+        "previous_per_share": 28.014664399687046,
+        "previous_gap": -0.6203897860184492,
+        "no_sbc_per_share": 53.840622484145236,
+        "no_sbc_gap": -0.27043744195862696,
+        "later_date": "2020-02-06",
+        "later_price": 73.79850006103516,
+        "gap": -0.617985472692706,
+        "implied_terminal_growth": 0.059326132768303314,
+        "grid_growth_low": 0.015000000000000001,
+        "grid_growth_high": 0.035,
+        "inside_grid": false,
+        "price_in_grid_values": false,
+        "terminal_share": 0.8327150592674953,
+        "assumptions": {
+          "revenue_growth": 0.22801090038993266,
+          "operating_margin": 0.2479130101875929,
+          "tax_rate": 0.4,
+          "reinvestment_rate": 0.0,
+          "working_capital_rate": 0.0,
+          "beta": 1.0,
+          "equity_risk_premium": 0.05,
+          "cost_of_debt": 0.02767199796902767,
+          "debt_weight": 0.005202227826599172,
+          "terminal_growth": 0.025,
+          "sbc_rate": 0.07150705772969318
+        },
+        "sbc_in_margin": false,
+        "restated": [
+          "FY2017 operating_income"
+        ]
+      },
+      {
+        "ticker": "GOOGL",
+        "fiscal_year": 2018,
+        "filed": "2019-02-05",
+        "accession": "0001652044-19-000004",
+        "risk_free": 0.0271,
+        "risk_free_date": "2019-02-05",
+        "wacc": 0.07684637585717893,
+        "beta_how": "1, average market risk: only 26 monthly returns of GOOGL and SPY are stored, 60 are needed",
+        "debt_weight_how": "debt $3,950m / (debt + market value of equity $800,764m: 13,904m shares x $57.59 close on 2019-02-05), FY2018 debt",
+        "shares": 13903727920.0,
+        "split_factor": 20.0,
+        "dcf_per_share": 66.58036515633506,
+        "weights": "market",
+        "previous_per_share": 66.27495754054029,
+        "previous_gap": -0.365434631493717,
+        "no_sbc_per_share": 98.9044848592888,
+        "no_sbc_gap": -0.053015449413639226,
+        "later_date": "2021-02-05",
+        "later_price": 104.44149780273438,
+        "gap": -0.3625104335243273,
+        "implied_terminal_growth": 0.04688486912718292,
+        "grid_growth_low": 0.015000000000000001,
+        "grid_growth_high": 0.035,
+        "inside_grid": false,
+        "price_in_grid_values": false,
+        "terminal_share": 0.8360316251813429,
+        "assumptions": {
+          "revenue_growth": 0.23421586757475987,
+          "operating_margin": 0.22542950648920243,
+          "tax_rate": 0.1196402486179933,
+          "reinvestment_rate": 0.0,
+          "working_capital_rate": 0.0,
+          "beta": 1.0,
+          "equity_risk_premium": 0.05,
+          "cost_of_debt": 0.02888635499809958,
+          "debt_weight": 0.004908574205690338,
+          "terminal_growth": 0.025,
+          "sbc_rate": 0.07023311416616856
+        },
+        "sbc_in_margin": false,
+        "restated": [
+          "FY2017 operating_income",
+          "FY2018 operating_income"
+        ]
+      },
+      {
+        "ticker": "GOOGL",
+        "fiscal_year": 2019,
+        "filed": "2020-02-04",
+        "accession": "0001652044-20-000008",
+        "risk_free": 0.0161,
+        "risk_free_date": "2020-02-04",
+        "wacc": 0.06592467248113681,
+        "beta_how": "1, average market risk: only 38 monthly returns of GOOGL and SPY are stored, 60 are needed",
+        "debt_weight_how": "debt $3,958m / (debt + market value of equity $993,410m: 13,746m shares x $72.27 close on 2020-02-04), FY2019 debt",
+        "shares": 13745721800.0,
+        "split_factor": 20.0,
+        "dcf_per_share": 85.90208811683263,
+        "weights": "market",
+        "previous_per_share": 85.55577717641717,
+        "previous_gap": -0.40293121357133,
+        "no_sbc_per_share": 130.46209994041257,
+        "no_sbc_gap": -0.08954309975189911,
+        "later_date": "2022-02-04",
+        "later_price": 143.29299926757812,
+        "gap": -0.40051441064176907,
+        "implied_terminal_growth": 0.043482848958862466,
+        "grid_growth_low": 0.015000000000000001,
+        "grid_growth_high": 0.035,
+        "inside_grid": false,
+        "price_in_grid_values": true,
+        "terminal_share": 0.8648074470383421,
+        "assumptions": {
+          "revenue_growth": 0.2148597420820859,
+          "operating_margin": 0.21471634625950173,
+          "tax_rate": 0.13329968454258675,
+          "reinvestment_rate": 0.0,
+          "working_capital_rate": 0.0,
+          "beta": 1.0,
+          "equity_risk_premium": 0.05,
+          "cost_of_debt": 0.025290844714213456,
+          "debt_weight": 0.003968444191648457,
+          "terminal_growth": 0.025,
+          "sbc_rate": 0.0679460162966906
+        },
+        "sbc_in_margin": false,
+        "restated": []
+      },
+      {
+        "ticker": "GOOGL",
+        "fiscal_year": 2020,
+        "filed": "2021-02-03",
+        "accession": "0001652044-21-000010",
+        "risk_free": 0.0115,
+        "risk_free_date": "2021-02-03",
+        "wacc": 0.060972867920038185,
+        "beta_how": "1, average market risk: only 50 monthly returns of GOOGL and SPY are stored, 60 are needed",
+        "debt_weight_how": "debt $14,931m / (debt + market value of equity $1,387,967m: 13,483m shares x $102.94 close on 2021-02-03), FY2020 debt",
+        "shares": 13482733300.0,
+        "split_factor": 20.0,
+        "dcf_per_share": 92.15264900195012,
+        "weights": "market",
+        "previous_per_share": 90.90831272210275,
+        "previous_gap": -0.13238868313419927,
+        "no_sbc_per_share": 144.0187414232773,
+        "no_sbc_gap": 0.3744869545821514,
+        "later_date": "2023-02-03",
+        "later_price": 104.77999877929688,
+        "gap": -0.12051297885529033,
+        "implied_terminal_growth": 0.030168719376345184,
+        "grid_growth_low": 0.015000000000000001,
+        "grid_growth_high": 0.035,
+        "inside_grid": true,
+        "price_in_grid_values": true,
+        "terminal_share": 0.874669679026844,
+        "assumptions": {
+          "revenue_growth": 0.18083878662999098,
+          "operating_margin": 0.2140032377188006,
+          "tax_rate": 0.16249324071378063,
+          "reinvestment_rate": 0.0,
+          "working_capital_rate": 0.0,
+          "beta": 1.0,
+          "equity_risk_premium": 0.05,
+          "cost_of_debt": 0.014294033564508445,
+          "debt_weight": 0.0106429728463053,
+          "terminal_growth": 0.025,
+          "sbc_rate": 0.06886490732601418
+        },
+        "sbc_in_margin": false,
+        "restated": []
+      },
+      {
+        "ticker": "GOOGL",
+        "fiscal_year": 2021,
+        "filed": "2022-02-02",
+        "accession": "0001652044-22-000019",
+        "risk_free": 0.0178,
+        "risk_free_date": "2022-02-02",
+        "wacc": 0.07173811657294515,
+        "beta_how": "60 monthly returns of GOOGL on SPY, 2017-03 to 2022-02: covariance 0.002241 / variance 0.002062 = 1.09",
+        "debt_weight_how": "debt $14,817m / (debt + market value of equity $1,956,475m: 13,219m shares x $148.00 close on 2022-02-02), FY2021 debt",
+        "shares": 13219426420.0,
+        "split_factor": 20.0,
+        "dcf_per_share": 161.9855478407269,
+        "weights": "market",
+        "previous_per_share": 176.838639622516,
+        "previous_gap": 0.24201877762305934,
+        "no_sbc_per_share": 228.3387385869771,
+        "no_sbc_gap": 0.6037275653622425,
+        "later_date": "2024-02-02",
+        "later_price": 142.3800048828125,
+        "gap": 0.13769870968926412,
+        "implied_terminal_growth": 0.017108423285520556,
+        "grid_growth_low": 0.015000000000000001,
+        "grid_growth_high": 0.035,
+        "inside_grid": true,
+        "price_in_grid_values": true,
+        "terminal_share": 0.8509190615003882,
+        "assumptions": {
+          "revenue_growth": 0.23486820074575765,
+          "operating_margin": 0.25608575116150434,
+          "tax_rate": 0.1620230564066392,
+          "reinvestment_rate": 0.0,
+          "working_capital_rate": 0.0,
+          "beta": 1.0866756931176185,
+          "equity_risk_premium": 0.05,
+          "cost_of_debt": 0.02326206803818744,
+          "debt_weight": 0.0075163898458444995,
+          "terminal_growth": 0.025,
+          "sbc_rate": 0.06504922585756975
+        },
+        "sbc_in_margin": false,
+        "restated": []
+      },
+      {
+        "ticker": "GOOGL",
+        "fiscal_year": 2022,
+        "filed": "2023-02-03",
+        "accession": "0001652044-23-000016",
+        "risk_free": 0.0353,
+        "risk_free_date": "2023-02-03",
+        "wacc": 0.08856571262414584,
+        "beta_how": "60 monthly returns of GOOGL on SPY, 2018-03 to 2023-02: covariance 0.003171 / variance 0.002935 = 1.08",
+        "debt_weight_how": "debt $14,701m / (debt + market value of equity $1,341,917m: 12,807m shares x $104.78 close on 2023-02-03), FY2022 debt",
+        "shares": 12807000000.0,
+        "split_factor": 1.0,
+        "dcf_per_share": 126.78639311866363,
+        "weights": "market",
+        "previous_per_share": 133.6675471182772,
+        "previous_gap": -0.3357474036859788,
+        "no_sbc_per_share": 175.75387826956594,
+        "no_sbc_gap": -0.12660198776959286,
+        "later_date": "2025-02-03",
+        "later_price": 201.22999572753906,
+        "gap": -0.3699428722826711,
+        "implied_terminal_growth": 0.05202201527404198,
+        "grid_growth_low": 0.015000000000000001,
+        "grid_growth_high": 0.035,
+        "inside_grid": false,
+        "price_in_grid_values": false,
+        "terminal_share": 0.7962630058918124,
+        "assumptions": {
+          "revenue_growth": 0.20448408696845743,
+          "operating_margin": 0.2694052558782849,
+          "tax_rate": 0.1592081650964558,
+          "reinvestment_rate": 0.0,
+          "working_capital_rate": 0.0,
+          "beta": 1.0802633306310723,
+          "equity_risk_premium": 0.05,
+          "cost_of_debt": 0.024188630666034282,
+          "debt_weight": 0.01083650311629473,
+          "terminal_growth": 0.025,
+          "sbc_rate": 0.066015214384509
+        },
+        "sbc_in_margin": false,
+        "restated": []
+      },
+      {
+        "ticker": "GOOGL",
+        "fiscal_year": 2023,
+        "filed": "2024-01-31",
+        "accession": "0001652044-24-000022",
+        "risk_free": 0.039900000000000005,
+        "risk_free_date": "2024-01-31",
+        "wacc": 0.09254741349979978,
+        "beta_how": "60 monthly returns of GOOGL on SPY, 2019-02 to 2024-01: covariance 0.002996 / variance 0.002813 = 1.07",
+        "debt_weight_how": "debt $14,253m / (debt + market value of equity $1,741,863m: 12,433m shares x $140.10 close on 2024-01-31), FY2023 debt",
+        "shares": 12433000000.0,
+        "split_factor": 1.0,
+        "dcf_per_share": 131.4037714987662,
+        "weights": "market",
+        "previous_per_share": 136.77989307564226,
+        "previous_gap": -0.5953257601312358,
+        "no_sbc_per_share": 181.01000407410513,
+        "no_sbc_gap": -0.4644674435677363,
+        "later_date": "2026-01-30",
+        "later_price": 338.0,
+        "gap": -0.6112314452699226,
+        "implied_terminal_growth": 0.07008083287676369,
+        "grid_growth_low": 0.015000000000000001,
+        "grid_growth_high": 0.035,
+        "inside_grid": false,
+        "price_in_grid_values": false,
+        "terminal_share": 0.7813227048059159,
+        "assumptions": {
+          "revenue_growth": 0.1897510319217537,
+          "operating_margin": 0.2805263089611932,
+          "tax_rate": 0.13908559562280529,
+          "reinvestment_rate": 0.02451708885530124,
+          "working_capital_rate": 0.0,
+          "beta": 1.0650964035489248,
+          "equity_risk_premium": 0.05,
+          "cost_of_debt": 0.021275126062029425,
+          "debt_weight": 0.008116204709279064,
+          "terminal_growth": 0.025,
+          "sbc_rate": 0.06746105226409331
+        },
+        "sbc_in_margin": false,
+        "restated": [
+          "FY2023 long_term_debt"
+        ]
+      },
+      {
         "ticker": "HD",
         "fiscal_year": 2017,
         "filed": "2017-03-23",
@@ -12821,6 +13795,264 @@
           "debt_weight": 0.1981784883653411,
           "terminal_growth": 0.025,
           "sbc_rate": 0.002370515506675343
+        },
+        "sbc_in_margin": true,
+        "restated": []
+      },
+      {
+        "ticker": "MA",
+        "fiscal_year": 2018,
+        "filed": "2019-02-13",
+        "accession": "0001141391-19-000013",
+        "risk_free": 0.0271,
+        "risk_free_date": "2019-02-13",
+        "wacc": 0.07570108732626638,
+        "beta_how": "1, average market risk: only 26 monthly returns of MA and SPY are stored, 60 are needed",
+        "debt_weight_how": "debt $6,334m / (debt + market value of equity $226,254m: 1,026m shares x $220.54 close on 2019-02-13), FY2018 debt",
+        "shares": 1025909048.0,
+        "split_factor": 1.0,
+        "dcf_per_share": 255.07672965999296,
+        "weights": "market",
+        "previous_per_share": 245.2854879387735,
+        "previous_gap": -0.28068771865462316,
+        "no_sbc_per_share": 263.28897763477437,
+        "no_sbc_gap": -0.22789156118834497,
+        "later_date": "2021-02-12",
+        "later_price": 341.0,
+        "gap": -0.25197439982406755,
+        "implied_terminal_growth": 0.039080130364061105,
+        "grid_growth_low": 0.015000000000000001,
+        "grid_growth_high": 0.035,
+        "inside_grid": false,
+        "price_in_grid_values": true,
+        "terminal_share": 0.8275149400149642,
+        "assumptions": {
+          "revenue_growth": 0.19628710890613754,
+          "operating_margin": 0.5144808099835178,
+          "tax_rate": 0.18670183231538034,
+          "reinvestment_rate": 0.0,
+          "working_capital_rate": -0.09228695303676177,
+          "beta": 1.0,
+          "equity_risk_premium": 0.05,
+          "cost_of_debt": 0.03163803367919714,
+          "debt_weight": 0.02723270629977347,
+          "terminal_growth": 0.025,
+          "sbc_rate": 0.013630536587918268
+        },
+        "sbc_in_margin": true,
+        "restated": []
+      },
+      {
+        "ticker": "MA",
+        "fiscal_year": 2019,
+        "filed": "2020-02-14",
+        "accession": "0001141391-20-000032",
+        "risk_free": 0.0159,
+        "risk_free_date": "2020-02-14",
+        "wacc": 0.06491063595352994,
+        "beta_how": "1, average market risk: only 38 monthly returns of MA and SPY are stored, 60 are needed",
+        "debt_weight_how": "debt $8,527m / (debt + market value of equity $342,692m: 1,005m shares x $340.95 close on 2020-02-14), FY2019 debt",
+        "shares": 1005108964.0,
+        "split_factor": 1.0,
+        "dcf_per_share": 345.6116967241987,
+        "weights": "market",
+        "previous_per_share": 333.77782634390627,
+        "previous_gap": -0.10792756286872074,
+        "no_sbc_per_share": 356.49286085326185,
+        "no_sbc_gap": -0.04721814901627508,
+        "later_date": "2022-02-14",
+        "later_price": 374.1600036621094,
+        "gap": -0.07629972914927508,
+        "implied_terminal_growth": 0.02835497353598367,
+        "grid_growth_low": 0.015000000000000001,
+        "grid_growth_high": 0.035,
+        "inside_grid": true,
+        "price_in_grid_values": true,
+        "terminal_share": 0.8552655784118187,
+        "assumptions": {
+          "revenue_growth": 0.16144151596041123,
+          "operating_margin": 0.5316489961651252,
+          "tax_rate": 0.16575891480834445,
+          "reinvestment_rate": 0.0,
+          "working_capital_rate": -0.10203022783667945,
+          "beta": 1.0,
+          "equity_risk_premium": 0.05,
+          "cost_of_debt": 0.030146019783325484,
+          "debt_weight": 0.02427830527100217,
+          "terminal_growth": 0.025,
+          "sbc_rate": 0.014031130160162419
+        },
+        "sbc_in_margin": true,
+        "restated": []
+      },
+      {
+        "ticker": "MA",
+        "fiscal_year": 2020,
+        "filed": "2021-02-12",
+        "accession": "0001141391-21-000018",
+        "risk_free": 0.012,
+        "risk_free_date": "2021-02-12",
+        "wacc": 0.06083230206009358,
+        "beta_how": "1, average market risk: only 50 monthly returns of MA and SPY are stored, 60 are needed",
+        "debt_weight_how": "debt $12,672m / (debt + market value of equity $338,737m: 993m shares x $341.00 close on 2021-02-12), FY2020 debt",
+        "shares": 993362338.0,
+        "split_factor": 1.0,
+        "dcf_per_share": 235.58835081406733,
+        "weights": "market",
+        "previous_per_share": 226.02944615538416,
+        "previous_gap": -0.3838305088756524,
+        "no_sbc_per_share": 243.58668277469764,
+        "no_sbc_gap": -0.33596845489426486,
+        "later_date": "2023-02-10",
+        "later_price": 366.8299865722656,
+        "gap": -0.35777237565703657,
+        "implied_terminal_growth": 0.03870086364547512,
+        "grid_growth_low": 0.015000000000000001,
+        "grid_growth_high": 0.035,
+        "inside_grid": false,
+        "price_in_grid_values": true,
+        "terminal_share": 0.8519061908630609,
+        "assumptions": {
+          "revenue_growth": 0.06980514392849435,
+          "operating_margin": 0.530975516612212,
+          "tax_rate": 0.173840206185567,
+          "reinvestment_rate": 0.0,
+          "working_capital_rate": -0.12288369329995333,
+          "beta": 1.0,
+          "equity_risk_premium": 0.05,
+          "cost_of_debt": 0.035850747676777206,
+          "debt_weight": 0.036060590268142984,
+          "terminal_growth": 0.025,
+          "sbc_rate": 0.014851275088046845
+        },
+        "sbc_in_margin": true,
+        "restated": []
+      },
+      {
+        "ticker": "MA",
+        "fiscal_year": 2021,
+        "filed": "2022-02-11",
+        "accession": "0001141391-22-000023",
+        "risk_free": 0.0192,
+        "risk_free_date": "2022-02-11",
+        "wacc": 0.07142683764494275,
+        "beta_how": "60 monthly returns of MA on SPY, 2017-03 to 2022-02: covariance 0.002243 / variance 0.002080 = 1.08",
+        "debt_weight_how": "debt $13,901m / (debt + market value of equity $361,441m: 977m shares x $369.77 close on 2022-02-11), FY2021 debt",
+        "shares": 977476439.0,
+        "split_factor": 1.0,
+        "dcf_per_share": 246.15433095212714,
+        "weights": "market",
+        "previous_per_share": 256.48718835341754,
+        "previous_gap": -0.43983754342131276,
+        "no_sbc_per_share": 254.4478830890356,
+        "no_sbc_gap": -0.44429134188954655,
+        "later_date": "2024-02-09",
+        "later_price": 457.8800048828125,
+        "gap": -0.4624042798830522,
+        "implied_terminal_growth": 0.04785717543735689,
+        "grid_growth_low": 0.015000000000000001,
+        "grid_growth_high": 0.035,
+        "inside_grid": false,
+        "price_in_grid_values": false,
+        "terminal_share": 0.8157605440392178,
+        "assumptions": {
+          "revenue_growth": 0.0809798528254484,
+          "operating_margin": 0.5449009164251586,
+          "tax_rate": 0.15717473561657128,
+          "reinvestment_rate": 0.0,
+          "working_capital_rate": -0.13765959113339077,
+          "beta": 1.0784479784403096,
+          "equity_risk_premium": 0.05,
+          "cost_of_debt": 0.032438941783012834,
+          "debt_weight": 0.037035512295103844,
+          "terminal_growth": 0.025,
+          "sbc_rate": 0.01521500744105898
+        },
+        "sbc_in_margin": true,
+        "restated": []
+      },
+      {
+        "ticker": "MA",
+        "fiscal_year": 2022,
+        "filed": "2023-02-14",
+        "accession": "0001141391-23-000020",
+        "risk_free": 0.0377,
+        "risk_free_date": "2023-02-14",
+        "wacc": 0.08983386239752077,
+        "beta_how": "60 monthly returns of MA on SPY, 2018-03 to 2023-02: covariance 0.003204 / variance 0.002935 = 1.09",
+        "debt_weight_how": "debt $14,023m / (debt + market value of equity $352,662m: 953m shares x $369.96 close on 2023-02-14), FY2022 debt",
+        "shares": 953242534.0,
+        "split_factor": 1.0,
+        "dcf_per_share": 223.29423034921018,
+        "weights": "market",
+        "previous_per_share": 228.0209524602263,
+        "previous_gap": -0.5962515962225179,
+        "no_sbc_per_share": 230.5542352503668,
+        "no_sbc_gap": -0.591766004561749,
+        "later_date": "2025-02-14",
+        "later_price": 564.760009765625,
+        "gap": -0.6046210310785335,
+        "implied_terminal_growth": 0.06667507760222817,
+        "grid_growth_low": 0.015000000000000001,
+        "grid_growth_high": 0.035,
+        "inside_grid": false,
+        "price_in_grid_values": false,
+        "terminal_share": 0.7577200330568821,
+        "assumptions": {
+          "revenue_growth": 0.09616397537207955,
+          "operating_margin": 0.5392754599269788,
+          "tax_rate": 0.15359699965905216,
+          "reinvestment_rate": 0.0,
+          "working_capital_rate": -0.16552054163269647,
+          "beta": 1.0914119393380783,
+          "equity_risk_premium": 0.05,
+          "cost_of_debt": 0.03373442200257843,
+          "debt_weight": 0.03824267506789476,
+          "terminal_growth": 0.025,
+          "sbc_rate": 0.014568785225621212
+        },
+        "sbc_in_margin": true,
+        "restated": []
+      },
+      {
+        "ticker": "MA",
+        "fiscal_year": 2023,
+        "filed": "2024-02-13",
+        "accession": "0001141391-24-000022",
+        "risk_free": 0.0431,
+        "risk_free_date": "2024-02-13",
+        "wacc": 0.09450189435346787,
+        "beta_how": "60 monthly returns of MA on SPY, 2019-03 to 2024-02: covariance 0.003015 / variance 0.002808 = 1.07",
+        "debt_weight_how": "debt $15,681m / (debt + market value of equity $429,559m: 933m shares x $460.46 close on 2024-02-13), FY2023 debt",
+        "shares": 932891500.0,
+        "split_factor": 1.0,
+        "dcf_per_share": 335.3256981368724,
+        "weights": "market",
+        "previous_per_share": 335.6567749405453,
+        "previous_gap": -0.3524639547304256,
+        "no_sbc_per_share": 346.8994749575423,
+        "no_sbc_gap": -0.33077497345350093,
+        "later_date": "2026-02-13",
+        "later_price": 518.3599853515625,
+        "gap": -0.35310265527257556,
+        "implied_terminal_growth": 0.05208248387955095,
+        "grid_growth_low": 0.015000000000000001,
+        "grid_growth_high": 0.035,
+        "inside_grid": false,
+        "price_in_grid_values": false,
+        "terminal_share": 0.7644125742283263,
+        "assumptions": {
+          "revenue_growth": 0.17934200332854444,
+          "operating_margin": 0.5489965115752277,
+          "tax_rate": 0.1791920228755774,
+          "reinvestment_rate": 0.0,
+          "working_capital_rate": -0.17661094247874476,
+          "beta": 1.0738325414695082,
+          "equity_risk_premium": 0.05,
+          "cost_of_debt": 0.0387153245354161,
+          "debt_weight": 0.035219190839451846,
+          "terminal_growth": 0.025,
+          "sbc_rate": 0.015524245307238104
         },
         "sbc_in_margin": true,
         "restated": []
@@ -19295,6 +20527,621 @@
         "restated": []
       },
       {
+        "ticker": "UPS",
+        "fiscal_year": 2017,
+        "filed": "2018-02-21",
+        "accession": "0001090727-18-000009",
+        "risk_free": 0.0294,
+        "risk_free_date": "2018-02-21",
+        "wacc": 0.06582746364517587,
+        "beta_how": "1, average market risk: only 14 monthly returns of UPS and SPY are stored, 60 are needed",
+        "debt_weight_how": "debt $24,289m / (debt + market value of equity $90,211m: 862m shares x $104.70 close on 2018-02-21), FY2017 debt",
+        "shares": 861614779.0,
+        "split_factor": 1.0,
+        "dcf_per_share": 73.82691812194449,
+        "weights": "market",
+        "previous_per_share": 51.91071528645319,
+        "previous_gap": -0.4957187288197227,
+        "no_sbc_per_share": 96.66865551169448,
+        "no_sbc_gap": -0.06092235069919916,
+        "later_date": "2020-02-21",
+        "later_price": 102.94000244140625,
+        "gap": -0.28281604457929765,
+        "implied_terminal_growth": 0.03570556697262582,
+        "grid_growth_low": 0.015000000000000001,
+        "grid_growth_high": 0.035,
+        "inside_grid": false,
+        "price_in_grid_values": true,
+        "terminal_share": 0.8460025143544836,
+        "assumptions": {
+          "revenue_growth": 0.08153548090500107,
+          "operating_margin": 0.10250989919386644,
+          "tax_rate": 0.3130945719082261,
+          "reinvestment_rate": 0.4177324944264761,
+          "working_capital_rate": 0.04618309170360788,
+          "beta": 1.0,
+          "equity_risk_premium": 0.05,
+          "cost_of_debt": 0.02244574373203845,
+          "debt_weight": 0.2121308844399407,
+          "terminal_growth": 0.025,
+          "sbc_rate": 0.009268169556232154
+        },
+        "sbc_in_margin": true,
+        "restated": [
+          "FY2016 operating_income",
+          "FY2016 income_tax",
+          "FY2016 pretax_income",
+          "FY2017 income_tax",
+          "FY2017 pretax_income"
+        ]
+      },
+      {
+        "ticker": "UPS",
+        "fiscal_year": 2018,
+        "filed": "2019-02-21",
+        "accession": "0001090727-19-000006",
+        "risk_free": 0.0269,
+        "risk_free_date": "2019-02-21",
+        "wacc": 0.0661094001981816,
+        "beta_how": "1, average market risk: only 26 monthly returns of UPS and SPY are stored, 60 are needed",
+        "debt_weight_how": "debt $22,736m / (debt + market value of equity $96,139m: 860m shares x $111.76 close on 2019-02-21), FY2018 debt",
+        "shares": 860228976.0,
+        "split_factor": 1.0,
+        "dcf_per_share": 103.33279365072124,
+        "weights": "market",
+        "previous_per_share": 79.51536299465364,
+        "previous_gap": -0.5047005959883639,
+        "no_sbc_per_share": 128.6914423566908,
+        "no_sbc_gap": -0.19838390595094813,
+        "later_date": "2021-02-19",
+        "later_price": 160.5399932861328,
+        "gap": -0.35634235721843044,
+        "implied_terminal_growth": 0.03941703603329711,
+        "grid_growth_low": 0.015000000000000001,
+        "grid_growth_high": 0.035,
+        "inside_grid": false,
+        "price_in_grid_values": true,
+        "terminal_share": 0.8450892932005654,
+        "assumptions": {
+          "revenue_growth": 0.09091875151809581,
+          "operating_margin": 0.1119669349926248,
+          "tax_rate": 0.20402060142880876,
+          "reinvestment_rate": 0.4880929069684418,
+          "working_capital_rate": 0.03297439072891024,
+          "beta": 1.0,
+          "equity_risk_premium": 0.05,
+          "cost_of_debt": 0.025730994152046785,
+          "debt_weight": 0.1912594173780725,
+          "terminal_growth": 0.025,
+          "sbc_rate": 0.009106972950931085
+        },
+        "sbc_in_margin": true,
+        "restated": []
+      },
+      {
+        "ticker": "UPS",
+        "fiscal_year": 2019,
+        "filed": "2020-02-20",
+        "accession": "0001090727-20-000005",
+        "risk_free": 0.0152,
+        "risk_free_date": "2020-02-20",
+        "wacc": 0.05572040979301367,
+        "beta_how": "1, average market risk: only 38 monthly returns of UPS and SPY are stored, 60 are needed",
+        "debt_weight_how": "debt $25,238m / (debt + market value of equity $91,412m: 858m shares x $106.48 close on 2020-02-20), FY2019 debt",
+        "shares": 858487676.0,
+        "split_factor": 1.0,
+        "dcf_per_share": 75.4916950897162,
+        "weights": "market",
+        "previous_per_share": 53.606027372282746,
+        "previous_gap": -0.7439528696216853,
+        "no_sbc_per_share": 110.63858593893148,
+        "no_sbc_gap": -0.47153904462942053,
+        "later_date": "2022-02-18",
+        "later_price": 209.36000061035156,
+        "gap": -0.6394168185439736,
+        "implied_terminal_growth": 0.04363557384902121,
+        "grid_growth_low": 0.015000000000000001,
+        "grid_growth_high": 0.035,
+        "inside_grid": false,
+        "price_in_grid_values": true,
+        "terminal_share": 0.8751370193366717,
+        "assumptions": {
+          "revenue_growth": 0.06751582294794534,
+          "operating_margin": 0.10551534979015895,
+          "tax_rate": 0.21443736730360935,
+          "reinvestment_rate": 0.653654592085799,
+          "working_capital_rate": 0.01934597572547409,
+          "beta": 1.0,
+          "equity_risk_premium": 0.05,
+          "cost_of_debt": 0.027223079167882604,
+          "debt_weight": 0.21635704781369652,
+          "terminal_growth": 0.025,
+          "sbc_rate": 0.01006953787760767
+        },
+        "sbc_in_margin": true,
+        "restated": []
+      },
+      {
+        "ticker": "UPS",
+        "fiscal_year": 2020,
+        "filed": "2021-02-22",
+        "accession": "0001090727-21-000013",
+        "risk_free": 0.0137,
+        "risk_free_date": "2021-02-22",
+        "wacc": 0.05723093068883136,
+        "beta_how": "1, average market risk: only 50 monthly returns of UPS and SPY are stored, 60 are needed",
+        "debt_weight_how": "debt $24,654m / (debt + market value of equity $140,113m: 867m shares x $161.60 close on 2021-02-22), FY2020 debt",
+        "shares": 867038529.0,
+        "split_factor": 1.0,
+        "dcf_per_share": 88.01166829892445,
+        "weights": "market",
+        "previous_per_share": 69.71537517189303,
+        "previous_gap": -0.6052580548612102,
+        "no_sbc_per_share": 129.69854328788878,
+        "no_sbc_gap": -0.2656217493932401,
+        "later_date": "2023-02-22",
+        "later_price": 176.61000061035156,
+        "gap": -0.5016609025833056,
+        "implied_terminal_growth": 0.040316139076897184,
+        "grid_growth_low": 0.015000000000000001,
+        "grid_growth_high": 0.035,
+        "inside_grid": false,
+        "price_in_grid_values": true,
+        "terminal_share": 0.8709597347352579,
+        "assumptions": {
+          "revenue_growth": 0.08710395538795779,
+          "operating_margin": 0.09760476704700694,
+          "tax_rate": 0.27169197396963124,
+          "reinvestment_rate": 0.62438285237353,
+          "working_capital_rate": 0.002116374580953496,
+          "beta": 1.0,
+          "equity_risk_premium": 0.05,
+          "cost_of_debt": 0.028100697506614286,
+          "debt_weight": 0.14962908484903822,
+          "terminal_growth": 0.025,
+          "sbc_rate": 0.01016987375478678
+        },
+        "sbc_in_margin": true,
+        "restated": []
+      },
+      {
+        "ticker": "UPS",
+        "fiscal_year": 2021,
+        "filed": "2022-02-22",
+        "accession": "0001090727-22-000007",
+        "risk_free": 0.0194,
+        "risk_free_date": "2022-02-22",
+        "wacc": 0.06859465762915797,
+        "beta_how": "60 monthly returns of UPS on SPY, 2017-03 to 2022-02: covariance 0.002314 / variance 0.002116 = 1.09",
+        "debt_weight_how": "debt $21,915m / (debt + market value of equity $181,886m: 870m shares x $208.97 close on 2022-02-22), FY2021 debt",
+        "shares": 870391403.0,
+        "split_factor": 1.0,
+        "dcf_per_share": 190.70046755439463,
+        "weights": "market",
+        "previous_per_share": 186.4050525383995,
+        "previous_gap": 0.24494128001978566,
+        "no_sbc_per_share": 228.58040398248792,
+        "no_sbc_gap": 0.5266173145321631,
+        "later_date": "2024-02-22",
+        "later_price": 149.72999572753906,
+        "gap": 0.27362901887347135,
+        "implied_terminal_growth": 0.011921382519643349,
+        "grid_growth_low": 0.015000000000000001,
+        "grid_growth_high": 0.035,
+        "inside_grid": false,
+        "price_in_grid_values": true,
+        "terminal_share": 0.8335693168217138,
+        "assumptions": {
+          "revenue_growth": 0.10625144672138753,
+          "operating_margin": 0.1105117398216469,
+          "tax_rate": 0.22326001807773427,
+          "reinvestment_rate": 0.3679833627372857,
+          "working_capital_rate": -0.0038045537461573616,
+          "beta": 1.093401442386725,
+          "equity_risk_premium": 0.05,
+          "cost_of_debt": 0.029805235242328587,
+          "debt_weight": 0.10753152860313789,
+          "terminal_growth": 0.025,
+          "sbc_rate": 0.010112925717455246
+        },
+        "sbc_in_margin": true,
+        "restated": []
+      },
+      {
+        "ticker": "UPS",
+        "fiscal_year": 2022,
+        "filed": "2023-02-21",
+        "accession": "0001090727-23-000006",
+        "risk_free": 0.0395,
+        "risk_free_date": "2023-02-21",
+        "wacc": 0.08564149620170745,
+        "beta_how": "60 monthly returns of UPS on SPY, 2018-03 to 2023-02: covariance 0.003167 / variance 0.002946 = 1.07",
+        "debt_weight_how": "debt $19,662m / (debt + market value of equity $153,251m: 859m shares x $178.46 close on 2023-02-21), FY2022 debt",
+        "shares": 858740988.0,
+        "split_factor": 1.0,
+        "dcf_per_share": 188.8921230387329,
+        "weights": "market",
+        "previous_per_share": 176.33866489444145,
+        "previous_gap": 0.5158485525560033,
+        "no_sbc_per_share": 220.9292458762457,
+        "no_sbc_gap": 0.899159652701629,
+        "later_date": "2025-02-21",
+        "later_price": 116.33000183105469,
+        "gap": 0.6237610252345711,
+        "implied_terminal_growth": -0.02144183915024827,
+        "grid_growth_low": 0.015000000000000001,
+        "grid_growth_high": 0.035,
+        "inside_grid": false,
+        "price_in_grid_values": false,
+        "terminal_share": 0.7782274431033466,
+        "assumptions": {
+          "revenue_growth": 0.10635405775217621,
+          "operating_margin": 0.11899962090748371,
+          "tax_rate": 0.22104553119730186,
+          "reinvestment_rate": 0.21502379443315472,
+          "working_capital_rate": -0.00010628762138932093,
+          "beta": 1.0748962606426036,
+          "equity_risk_premium": 0.05,
+          "cost_of_debt": 0.033864877215768335,
+          "debt_weight": 0.11371041399074565,
+          "terminal_growth": 0.025,
+          "sbc_rate": 0.011486148951472616
+        },
+        "sbc_in_margin": true,
+        "restated": []
+      },
+      {
+        "ticker": "UPS",
+        "fiscal_year": 2023,
+        "filed": "2024-02-20",
+        "accession": "0001090727-24-000008",
+        "risk_free": 0.042699999999999995,
+        "risk_free_date": "2024-02-20",
+        "wacc": 0.08500779483922673,
+        "beta_how": "60 monthly returns of UPS on SPY, 2019-03 to 2024-02: covariance 0.002929 / variance 0.002811 = 1.04",
+        "debt_weight_how": "debt $22,264m / (debt + market value of equity $126,738m: 853m shares x $148.64 close on 2024-02-20), FY2023 debt",
+        "shares": 852653061.0,
+        "split_factor": 1.0,
+        "dcf_per_share": 124.1687660145179,
+        "weights": "market",
+        "previous_per_share": 108.16839297874505,
+        "previous_gap": -0.0733454136209446,
+        "no_sbc_per_share": 140.95346954504814,
+        "no_sbc_gap": 0.20751705209880567,
+        "later_date": "2026-02-20",
+        "later_price": 116.7300033569336,
+        "gap": 0.06372622670829764,
+        "implied_terminal_growth": 0.02078983339956867,
+        "grid_growth_low": 0.015000000000000001,
+        "grid_growth_high": 0.035,
+        "inside_grid": true,
+        "price_in_grid_values": true,
+        "terminal_share": 0.7521453181635971,
+        "assumptions": {
+          "revenue_growth": 0.02433561997289546,
+          "operating_margin": 0.12143819975535634,
+          "tax_rate": 0.21754345036743264,
+          "reinvestment_rate": 0.1689979625296888,
+          "working_capital_rate": 0.0067086418811918925,
+          "beta": 1.041876461717077,
+          "equity_risk_premium": 0.05,
+          "cost_of_debt": 0.037446930305776845,
+          "debt_weight": 0.14942046169256487,
+          "terminal_growth": 0.025,
+          "sbc_rate": 0.009238243416971893
+        },
+        "sbc_in_margin": true,
+        "restated": [
+          "FY2023 depreciation"
+        ]
+      },
+      {
+        "ticker": "V",
+        "fiscal_year": 2017,
+        "filed": "2017-11-17",
+        "accession": "0001403161-17-000044",
+        "risk_free": 0.0235,
+        "risk_free_date": "2017-11-17",
+        "wacc": 0.07003980501414828,
+        "beta_how": "1, average market risk: only 11 monthly returns of V and SPY are stored, 60 are needed",
+        "debt_weight_how": "debt $18,367m / (debt + market value of equity $249,160m: 2,269m shares x $109.82 close on 2017-11-17), FY2017 debt",
+        "shares": 2268806703.0,
+        "split_factor": 1.0,
+        "dcf_per_share": 141.17066973775246,
+        "weights": "market",
+        "previous_per_share": 131.1243493061877,
+        "previous_gap": -0.270599398176269,
+        "no_sbc_per_share": 146.7791387034047,
+        "no_sbc_gap": -0.1835170761806013,
+        "later_date": "2019-11-15",
+        "later_price": 179.77000427246094,
+        "gap": -0.2147151005025677,
+        "implied_terminal_growth": 0.03539164934422784,
+        "grid_growth_low": 0.015000000000000001,
+        "grid_growth_high": 0.035,
+        "inside_grid": false,
+        "price_in_grid_values": true,
+        "terminal_share": 0.8553373389051486,
+        "assumptions": {
+          "revenue_growth": 0.21721257127701898,
+          "operating_margin": 0.5988935406698565,
+          "tax_rate": 0.4,
+          "reinvestment_rate": 0.013383833067633365,
+          "working_capital_rate": 0.046411483253588515,
+          "beta": 1.0,
+          "equity_risk_premium": 0.05,
+          "cost_of_debt": 0.0385,
+          "debt_weight": 0.06865466241769307,
+          "terminal_growth": 0.025,
+          "sbc_rate": 0.013636363636363636
+        },
+        "sbc_in_margin": true,
+        "restated": [
+          "FY2017 operating_cash_flow"
+        ]
+      },
+      {
+        "ticker": "V",
+        "fiscal_year": 2018,
+        "filed": "2018-11-16",
+        "accession": "0001403161-18-000055",
+        "risk_free": 0.0308,
+        "risk_free_date": "2018-11-16",
+        "wacc": 0.07855737060859873,
+        "beta_how": "1, average market risk: only 23 monthly returns of V and SPY are stored, 60 are needed",
+        "debt_weight_how": "debt $16,630m / (debt + market value of equity $309,344m: 2,207m shares x $140.18 close on 2018-11-16), FY2018 debt",
+        "shares": 2206760802.0,
+        "split_factor": 1.0,
+        "dcf_per_share": 127.57780904721864,
+        "weights": "market",
+        "previous_per_share": 122.17027207694264,
+        "previous_gap": -0.4256216557131818,
+        "no_sbc_per_share": 131.5049976850404,
+        "no_sbc_gap": -0.38173483981271306,
+        "later_date": "2020-11-16",
+        "later_price": 212.6999969482422,
+        "gap": -0.4001983503635731,
+        "implied_terminal_growth": 0.048205254451624324,
+        "grid_growth_low": 0.015000000000000001,
+        "grid_growth_high": 0.035,
+        "inside_grid": false,
+        "price_in_grid_values": false,
+        "terminal_share": 0.8056055691931635,
+        "assumptions": {
+          "revenue_growth": 0.12261684279333251,
+          "operating_margin": 0.6102055542193195,
+          "tax_rate": 0.19561143214118382,
+          "reinvestment_rate": 0.011903035193506387,
+          "working_capital_rate": 0.0055690207034357715,
+          "beta": 1.0,
+          "equity_risk_premium": 0.05,
+          "cost_of_debt": 0.0458,
+          "debt_weight": 0.05101638363354585,
+          "terminal_growth": 0.025,
+          "sbc_rate": 0.014486854520897704
+        },
+        "sbc_in_margin": true,
+        "restated": [
+          "FY2017 operating_cash_flow",
+          "FY2018 operating_cash_flow"
+        ]
+      },
+      {
+        "ticker": "V",
+        "fiscal_year": 2020,
+        "filed": "2020-11-19",
+        "accession": "0001403161-20-000070",
+        "risk_free": 0.0086,
+        "risk_free_date": "2020-11-19",
+        "wacc": 0.056537806008691356,
+        "beta_how": "1, average market risk: only 47 monthly returns of V and SPY are stored, 60 are needed",
+        "debt_weight_how": "debt $24,070m / (debt + market value of equity $442,859m: 2,134m shares x $207.57 close on 2020-11-19), FY2020 debt",
+        "shares": 2133541039.0,
+        "split_factor": 1.0,
+        "dcf_per_share": 194.45777243953202,
+        "weights": "market",
+        "previous_per_share": 182.02821232543715,
+        "previous_gap": -0.13648856883202376,
+        "no_sbc_per_share": 201.30254312476586,
+        "no_sbc_gap": -0.04505436332778434,
+        "later_date": "2022-11-18",
+        "later_price": 210.8000030517578,
+        "gap": -0.07752481202864725,
+        "implied_terminal_growth": 0.027681989552126703,
+        "grid_growth_low": 0.015000000000000001,
+        "grid_growth_high": 0.035,
+        "inside_grid": true,
+        "price_in_grid_values": true,
+        "terminal_share": 0.867168697003486,
+        "assumptions": {
+          "revenue_growth": 0.059698178740562824,
+          "operating_margin": 0.6424379508497371,
+          "tax_rate": 0.212037708484409,
+          "reinvestment_rate": 0.00516469057263907,
+          "working_capital_rate": -0.02581305783103069,
+          "beta": 1.0,
+          "equity_risk_premium": 0.05,
+          "cost_of_debt": 0.0236,
+          "debt_weight": 0.05154957894106936,
+          "terminal_growth": 0.025,
+          "sbc_rate": 0.017575498227167134
+        },
+        "sbc_in_margin": true,
+        "restated": []
+      },
+      {
+        "ticker": "V",
+        "fiscal_year": 2021,
+        "filed": "2021-11-18",
+        "accession": "0001403161-21-000060",
+        "risk_free": 0.0159,
+        "risk_free_date": "2021-11-18",
+        "wacc": 0.06393072544767145,
+        "beta_how": "1, average market risk: only 59 monthly returns of V and SPY are stored, 60 are needed",
+        "debt_weight_how": "debt $20,977m / (debt + market value of equity $428,731m: 2,109m shares x $203.33 close on 2021-11-18), FY2021 debt",
+        "shares": 2108549451.0,
+        "split_factor": 1.0,
+        "dcf_per_share": 169.2405592374568,
+        "weights": "market",
+        "previous_per_share": 160.3676725876949,
+        "previous_gap": -0.357398324424801,
+        "no_sbc_per_share": 176.017326452515,
+        "no_sbc_gap": -0.29468934054149365,
+        "later_date": "2023-11-17",
+        "later_price": 249.55999755859375,
+        "gap": -0.3218442022234709,
+        "implied_terminal_growth": 0.038601742981135556,
+        "grid_growth_low": 0.015000000000000001,
+        "grid_growth_high": 0.035,
+        "inside_grid": false,
+        "price_in_grid_values": true,
+        "terminal_share": 0.8373361252251992,
+        "assumptions": {
+          "revenue_growth": 0.05361854349768902,
+          "operating_margin": 0.6512012534818942,
+          "tax_rate": 0.23358027765672665,
+          "reinvestment_rate": 0.0,
+          "working_capital_rate": -0.058873026926648094,
+          "beta": 1.0,
+          "equity_risk_premium": 0.05,
+          "cost_of_debt": 0.0309,
+          "debt_weight": 0.04664578578411419,
+          "terminal_growth": 0.025,
+          "sbc_rate": 0.019803272980501392
+        },
+        "sbc_in_margin": true,
+        "restated": []
+      },
+      {
+        "ticker": "V",
+        "fiscal_year": 2022,
+        "filed": "2022-11-16",
+        "accession": "0001403161-22-000081",
+        "risk_free": 0.036699999999999997,
+        "risk_free_date": "2022-11-16",
+        "wacc": 0.0820821848018419,
+        "beta_how": "60 monthly returns of V on SPY, 2017-12 to 2022-11: covariance 0.002693 / variance 0.002840 = 0.95",
+        "debt_weight_how": "debt $22,450m / (debt + market value of equity $433,243m: 2,062m shares x $210.14 close on 2022-11-16), FY2022 debt",
+        "shares": 2061687546.0,
+        "split_factor": 1.0,
+        "dcf_per_share": 172.7967681882732,
+        "weights": "market",
+        "previous_per_share": 158.07487141030703,
+        "previous_gap": -0.4894882317139023,
+        "no_sbc_per_share": 179.63165790001455,
+        "no_sbc_gap": -0.4198693663544528,
+        "later_date": "2024-11-15",
+        "later_price": 309.6400146484375,
+        "gap": -0.4419430305722434,
+        "implied_terminal_growth": 0.05246126860228406,
+        "grid_growth_low": 0.015000000000000001,
+        "grid_growth_high": 0.035,
+        "inside_grid": false,
+        "price_in_grid_values": false,
+        "terminal_share": 0.7811959864915701,
+        "assumptions": {
+          "revenue_growth": 0.0845281558916251,
+          "operating_margin": 0.6470549155605161,
+          "tax_rate": 0.17528672254080283,
+          "reinvestment_rate": 0.0,
+          "working_capital_rate": -0.10446313495701624,
+          "beta": 0.9485227949461769,
+          "equity_risk_premium": 0.05,
+          "cost_of_debt": 0.051699999999999996,
+          "debt_weight": 0.049265621880371605,
+          "terminal_growth": 0.025,
+          "sbc_rate": 0.020727867022760794
+        },
+        "sbc_in_margin": true,
+        "restated": []
+      },
+      {
+        "ticker": "V",
+        "fiscal_year": 2023,
+        "filed": "2023-11-15",
+        "accession": "0001403161-23-000099",
+        "risk_free": 0.0453,
+        "risk_free_date": "2023-11-15",
+        "wacc": 0.09019569367212661,
+        "beta_how": "60 monthly returns of V on SPY, 2018-12 to 2023-11: covariance 0.002814 / variance 0.003021 = 0.93",
+        "debt_weight_how": "debt $20,463m / (debt + market value of equity $498,266m: 2,008m shares x $248.11 close on 2023-11-15), FY2023 debt",
+        "shares": 2008244671.0,
+        "split_factor": 1.0,
+        "dcf_per_share": 221.51596966372236,
+        "weights": "market",
+        "previous_per_share": 201.5664079917089,
+        "previous_gap": -0.3892296991035942,
+        "no_sbc_per_share": 230.7947858928396,
+        "no_sbc_gap": -0.3006642216351375,
+        "later_date": "2025-11-14",
+        "later_price": 330.0199890136719,
+        "gap": -0.32878014351262363,
+        "implied_terminal_growth": 0.04893720435100449,
+        "grid_growth_low": 0.015000000000000001,
+        "grid_growth_high": 0.035,
+        "inside_grid": false,
+        "price_in_grid_values": false,
+        "terminal_share": 0.7701509519944448,
+        "assumptions": {
+          "revenue_growth": 0.1433619090832825,
+          "operating_margin": 0.6461983547892364,
+          "tax_rate": 0.1789228502162856,
+          "reinvestment_rate": 0.0028080842670430237,
+          "working_capital_rate": -0.1575382255890691,
+          "beta": 0.9313310665465167,
+          "equity_risk_premium": 0.05,
+          "cost_of_debt": 0.0603,
+          "debt_weight": 0.03944837537524918,
+          "terminal_growth": 0.025,
+          "sbc_rate": 0.02218013663614816
+        },
+        "sbc_in_margin": true,
+        "restated": []
+      },
+      {
+        "ticker": "V",
+        "fiscal_year": 2024,
+        "filed": "2024-11-13",
+        "accession": "0001403161-24-000058",
+        "risk_free": 0.0444,
+        "risk_free_date": "2024-11-13",
+        "wacc": 0.08965398418232727,
+        "beta_how": "60 monthly returns of V on SPY, 2019-12 to 2024-11: covariance 0.002628 / variance 0.002769 = 0.95",
+        "debt_weight_how": "debt $20,836m / (debt + market value of equity $606,500m: 1,960m shares x $309.48 close on 2024-11-13), FY2024 debt",
+        "shares": 1959739940.0,
+        "split_factor": 1.0,
+        "dcf_per_share": 249.353530044969,
+        "weights": "market",
+        "previous_per_share": 228.1027483882005,
+        "previous_gap": -0.46424571787808844,
+        "no_sbc_per_share": 260.0825099240095,
+        "no_sbc_gap": -0.38913354011998136,
+        "later_date": "2026-11-13",
+        "later_price": 425.760009765625,
+        "gap": -0.41433313527441273,
+        "implied_terminal_growth": 0.05435874354499123,
+        "grid_growth_low": 0.015000000000000001,
+        "grid_growth_high": 0.035,
+        "inside_grid": false,
+        "price_in_grid_values": false,
+        "terminal_share": 0.7718555383931796,
+        "assumptions": {
+          "revenue_growth": 0.14226598213316155,
+          "operating_margin": 0.6477540888148822,
+          "tax_rate": 0.17448569994982438,
+          "reinvestment_rate": 0.008576467090945996,
+          "working_capital_rate": -0.1470849635811991,
+          "beta": 0.9490729512585437,
+          "equity_risk_premium": 0.05,
+          "cost_of_debt": 0.031041913847792924,
+          "debt_weight": 0.033213443463296556,
+          "terminal_growth": 0.025,
+          "sbc_rate": 0.02264810142099725
+        },
+        "sbc_in_margin": true,
+        "restated": []
+      },
+      {
         "ticker": "VZ",
         "fiscal_year": 2017,
         "filed": "2018-02-23",
@@ -20456,8 +22303,7 @@
           "working_capital_rate: not available: the filings lack current assets, current liabilities, short term debt in FY2019; set a working capital share to run the DCF",
           "debt_weight: not available: FY2019 has no long-term or short-term debt line",
           "long_term_debt not available for FY2019",
-          "short_term_debt not available for FY2019",
-          "no cover-page share count filed by 2022-02-25"
+          "short_term_debt not available for FY2019"
         ]
       },
       {
@@ -20465,8 +22311,7 @@
         "fiscal_year": 2020,
         "filed": "2022-02-25",
         "reasons": [
-          "reinvestment_rate: not available: needs operating income, tax and capex lines (and depreciation or operating cash flow) in FY2019-FY2020",
-          "no cover-page share count filed by 2022-02-25"
+          "reinvestment_rate: not available: needs operating income, tax and capex lines (and depreciation or operating cash flow) in FY2019-FY2020"
         ]
       },
       {
@@ -20474,8 +22319,7 @@
         "fiscal_year": 2021,
         "filed": "2022-02-25",
         "reasons": [
-          "reinvestment_rate: not available: needs operating income, tax and capex lines (and depreciation or operating cash flow) in FY2019-FY2021",
-          "no cover-page share count filed by 2022-02-25"
+          "reinvestment_rate: not available: needs operating income, tax and capex lines (and depreciation or operating cash flow) in FY2019-FY2021"
         ]
       },
       {
@@ -20484,8 +22328,7 @@
         "filed": "2023-02-17",
         "reasons": [
           "debt_weight: not available: FY2022 has no long-term or short-term debt line",
-          "short_term_debt not available for FY2022",
-          "no cover-page share count filed by 2023-02-17"
+          "short_term_debt not available for FY2022"
         ]
       },
       {
@@ -20494,8 +22337,7 @@
         "filed": "2024-02-16",
         "reasons": [
           "debt_weight: not available: FY2023 has no long-term or short-term debt line",
-          "short_term_debt not available for FY2023",
-          "no cover-page share count filed by 2024-02-16"
+          "short_term_debt not available for FY2023"
         ]
       },
       {
@@ -20742,41 +22584,7 @@
           "cost_of_debt: not available: FY2019 has no long-term or short-term debt line",
           "debt_weight: not available: FY2019 has no long-term or short-term debt line",
           "long_term_debt not available for FY2019",
-          "short_term_debt not available for FY2019",
-          "no cover-page share count filed by 2022-03-11"
-        ]
-      },
-      {
-        "ticker": "APP",
-        "fiscal_year": 2020,
-        "filed": "2022-03-11",
-        "reasons": [
-          "debt_weight: not available: no stored price, and FY2020 book equity is negative ($-159m); set a debt weight to run the DCF",
-          "no cover-page share count filed by 2022-03-11"
-        ]
-      },
-      {
-        "ticker": "APP",
-        "fiscal_year": 2021,
-        "filed": "2022-03-11",
-        "reasons": [
-          "no cover-page share count filed by 2022-03-11"
-        ]
-      },
-      {
-        "ticker": "APP",
-        "fiscal_year": 2022,
-        "filed": "2023-02-28",
-        "reasons": [
-          "no cover-page share count filed by 2023-02-28"
-        ]
-      },
-      {
-        "ticker": "APP",
-        "fiscal_year": 2023,
-        "filed": "2024-02-26",
-        "reasons": [
-          "no cover-page share count filed by 2024-02-26"
+          "short_term_debt not available for FY2019"
         ]
       },
       {
@@ -21133,8 +22941,7 @@
           "cost_of_debt: not available: FY2016 has no long-term or short-term debt line",
           "debt_weight: not available: FY2016 has no long-term or short-term debt line",
           "long_term_debt not available for FY2016",
-          "short_term_debt not available for FY2016",
-          "no cover-page share count filed by 2017-02-27"
+          "short_term_debt not available for FY2016"
         ]
       },
       {
@@ -21148,8 +22955,7 @@
           "cost_of_debt: not available: FY2017 has no long-term or short-term debt line",
           "debt_weight: not available: FY2017 has no long-term or short-term debt line",
           "long_term_debt not available for FY2017",
-          "short_term_debt not available for FY2017",
-          "no cover-page share count filed by 2018-02-26"
+          "short_term_debt not available for FY2017"
         ]
       },
       {
@@ -21163,8 +22969,7 @@
           "cost_of_debt: not available: FY2018 has no long-term or short-term debt line",
           "debt_weight: not available: FY2018 has no long-term or short-term debt line",
           "long_term_debt not available for FY2018",
-          "short_term_debt not available for FY2018",
-          "no cover-page share count filed by 2019-02-25"
+          "short_term_debt not available for FY2018"
         ]
       },
       {
@@ -21178,8 +22983,7 @@
           "cost_of_debt: not available: FY2019 has no long-term or short-term debt line",
           "debt_weight: not available: FY2019 has no long-term or short-term debt line",
           "long_term_debt not available for FY2019",
-          "short_term_debt not available for FY2019",
-          "no cover-page share count filed by 2020-02-24"
+          "short_term_debt not available for FY2019"
         ]
       },
       {
@@ -21193,8 +22997,7 @@
           "cost_of_debt: not available: FY2020 has no long-term or short-term debt line",
           "debt_weight: not available: FY2020 has no long-term or short-term debt line",
           "long_term_debt not available for FY2020",
-          "short_term_debt not available for FY2020",
-          "no cover-page share count filed by 2021-03-01"
+          "short_term_debt not available for FY2020"
         ]
       },
       {
@@ -21208,8 +23011,7 @@
           "cost_of_debt: not available: FY2021 has no long-term or short-term debt line",
           "debt_weight: not available: FY2021 has no long-term or short-term debt line",
           "long_term_debt not available for FY2021",
-          "short_term_debt not available for FY2021",
-          "no cover-page share count filed by 2022-02-28"
+          "short_term_debt not available for FY2021"
         ]
       },
       {
@@ -21223,8 +23025,7 @@
           "cost_of_debt: not available: FY2022 has no long-term or short-term debt line",
           "debt_weight: not available: FY2022 has no long-term or short-term debt line",
           "long_term_debt not available for FY2022",
-          "short_term_debt not available for FY2022",
-          "no cover-page share count filed by 2023-02-27"
+          "short_term_debt not available for FY2022"
         ]
       },
       {
@@ -21238,8 +23039,7 @@
           "cost_of_debt: not available: FY2023 has no long-term or short-term debt line",
           "debt_weight: not available: FY2023 has no long-term or short-term debt line",
           "long_term_debt not available for FY2023",
-          "short_term_debt not available for FY2023",
-          "no cover-page share count filed by 2024-02-26"
+          "short_term_debt not available for FY2023"
         ]
       },
       {
@@ -21578,64 +23378,7 @@
         "fiscal_year": 2016,
         "filed": "2017-02-03",
         "reasons": [
-          "revenue_growth: not available: revenue is missing for FY2016 or the year before",
-          "no cover-page share count filed by 2017-02-03"
-        ]
-      },
-      {
-        "ticker": "CMCSA",
-        "fiscal_year": 2017,
-        "filed": "2018-01-31",
-        "reasons": [
-          "no cover-page share count filed by 2018-01-31"
-        ]
-      },
-      {
-        "ticker": "CMCSA",
-        "fiscal_year": 2018,
-        "filed": "2019-01-31",
-        "reasons": [
-          "no cover-page share count filed by 2019-01-31"
-        ]
-      },
-      {
-        "ticker": "CMCSA",
-        "fiscal_year": 2019,
-        "filed": "2020-01-30",
-        "reasons": [
-          "no cover-page share count filed by 2020-01-30"
-        ]
-      },
-      {
-        "ticker": "CMCSA",
-        "fiscal_year": 2020,
-        "filed": "2021-02-04",
-        "reasons": [
-          "no cover-page share count filed by 2021-02-04"
-        ]
-      },
-      {
-        "ticker": "CMCSA",
-        "fiscal_year": 2021,
-        "filed": "2022-02-02",
-        "reasons": [
-          "no cover-page share count filed by 2022-02-02"
-        ]
-      },
-      {
-        "ticker": "CMCSA",
-        "fiscal_year": 2022,
-        "filed": "2023-02-03",
-        "reasons": [
-          "no cover-page share count filed by 2023-02-03"
-        ]
-      },
-      {
-        "ticker": "CMCSA",
-        "fiscal_year": 2023,
-        "filed": "2024-01-31",
-        "reasons": [
-          "no cover-page share count filed by 2024-01-31"
+          "revenue_growth: not available: revenue is missing for FY2016 or the year before"
         ]
       },
       {
@@ -21648,8 +23391,7 @@
           "cost_of_debt: not available: FY2016 has no long-term or short-term debt line",
           "debt_weight: not available: FY2016 has no long-term or short-term debt line",
           "long_term_debt not available for FY2016",
-          "short_term_debt not available for FY2016",
-          "no cover-page share count filed by 2017-02-27"
+          "short_term_debt not available for FY2016"
         ]
       },
       {
@@ -21661,8 +23403,7 @@
           "cost_of_debt: not available: FY2017 has no long-term or short-term debt line",
           "debt_weight: not available: FY2017 has no long-term or short-term debt line",
           "long_term_debt not available for FY2017",
-          "short_term_debt not available for FY2017",
-          "no cover-page share count filed by 2018-03-01"
+          "short_term_debt not available for FY2017"
         ]
       },
       {
@@ -21672,8 +23413,7 @@
         "reasons": [
           "cost_of_debt: not available: FY2018 has no long-term or short-term debt line",
           "debt_weight: not available: FY2018 has no long-term or short-term debt line",
-          "long_term_debt not available for FY2018",
-          "no cover-page share count filed by 2019-02-28"
+          "long_term_debt not available for FY2018"
         ]
       },
       {
@@ -21683,8 +23423,7 @@
         "reasons": [
           "cost_of_debt: not available: FY2019 has no long-term or short-term debt line",
           "debt_weight: not available: FY2019 has no long-term or short-term debt line",
-          "long_term_debt not available for FY2019",
-          "no cover-page share count filed by 2020-02-28"
+          "long_term_debt not available for FY2019"
         ]
       },
       {
@@ -21695,8 +23434,7 @@
           "cost_of_debt: not available: FY2020 has no long-term or short-term debt line",
           "debt_weight: not available: FY2020 has no long-term or short-term debt line",
           "long_term_debt not available for FY2020",
-          "short_term_debt not available for FY2020",
-          "no cover-page share count filed by 2021-02-26"
+          "short_term_debt not available for FY2020"
         ]
       },
       {
@@ -21706,8 +23444,7 @@
         "reasons": [
           "cost_of_debt: not available: FY2021 has no long-term or short-term debt line",
           "debt_weight: not available: FY2021 has no long-term or short-term debt line",
-          "long_term_debt not available for FY2021",
-          "no cover-page share count filed by 2022-02-25"
+          "long_term_debt not available for FY2021"
         ]
       },
       {
@@ -21717,8 +23454,7 @@
         "reasons": [
           "cost_of_debt: not available: FY2022 has no long-term or short-term debt line",
           "debt_weight: not available: FY2022 has no long-term or short-term debt line",
-          "long_term_debt not available for FY2022",
-          "no cover-page share count filed by 2023-02-27"
+          "long_term_debt not available for FY2022"
         ]
       },
       {
@@ -21728,8 +23464,7 @@
         "reasons": [
           "cost_of_debt: not available: FY2023 has no long-term or short-term debt line",
           "debt_weight: not available: FY2023 has no long-term or short-term debt line",
-          "long_term_debt not available for FY2023",
-          "no cover-page share count filed by 2024-02-28"
+          "long_term_debt not available for FY2023"
         ]
       },
       {
@@ -21977,9 +23712,7 @@
         "reasons": [
           "revenue_growth: not available: revenue is missing for FY2016 or the year before",
           "operating_margin: not available: the filings have no operating income or revenue line in FY2016; set a margin to run the DCF",
-          "reinvestment_rate: not available: needs operating income, tax and capex lines (and depreciation or operating cash flow) in FY2016",
-          "debt_weight: not available: no stored price, and FY2016 book equity is not tagged; set a debt weight to run the DCF",
-          "no cover-page share count filed by 2018-03-06"
+          "reinvestment_rate: not available: needs operating income, tax and capex lines (and depreciation or operating cash flow) in FY2016"
         ]
       },
       {
@@ -21988,8 +23721,7 @@
         "filed": "2018-03-06",
         "reasons": [
           "operating_margin: not available: the filings have no operating income or revenue line in FY2016-FY2017; set a margin to run the DCF",
-          "reinvestment_rate: not available: needs operating income, tax and capex lines (and depreciation or operating cash flow) in FY2016-FY2017",
-          "no cover-page share count filed by 2018-03-06"
+          "reinvestment_rate: not available: needs operating income, tax and capex lines (and depreciation or operating cash flow) in FY2016-FY2017"
         ]
       },
       {
@@ -21998,8 +23730,7 @@
         "filed": "2019-02-27",
         "reasons": [
           "operating_margin: not available: the filings have no operating income or revenue line in FY2016-FY2018; set a margin to run the DCF",
-          "reinvestment_rate: not available: needs operating income, tax and capex lines (and depreciation or operating cash flow) in FY2016-FY2018",
-          "no cover-page share count filed by 2019-02-27"
+          "reinvestment_rate: not available: needs operating income, tax and capex lines (and depreciation or operating cash flow) in FY2016-FY2018"
         ]
       },
       {
@@ -22008,8 +23739,7 @@
         "filed": "2020-02-26",
         "reasons": [
           "operating_margin: not available: the filings have no operating income or revenue line in FY2017-FY2019; set a margin to run the DCF",
-          "reinvestment_rate: not available: needs operating income, tax and capex lines (and depreciation or operating cash flow) in FY2017-FY2019",
-          "no cover-page share count filed by 2020-02-26"
+          "reinvestment_rate: not available: needs operating income, tax and capex lines (and depreciation or operating cash flow) in FY2017-FY2019"
         ]
       },
       {
@@ -22018,8 +23748,7 @@
         "filed": "2021-02-25",
         "reasons": [
           "operating_margin: not available: the filings have no operating income or revenue line in FY2018-FY2020; set a margin to run the DCF",
-          "reinvestment_rate: not available: needs operating income, tax and capex lines (and depreciation or operating cash flow) in FY2018-FY2020",
-          "no cover-page share count filed by 2021-02-25"
+          "reinvestment_rate: not available: needs operating income, tax and capex lines (and depreciation or operating cash flow) in FY2018-FY2020"
         ]
       },
       {
@@ -22028,8 +23757,7 @@
         "filed": "2022-02-24",
         "reasons": [
           "operating_margin: not available: the filings have no operating income or revenue line in FY2019-FY2021; set a margin to run the DCF",
-          "reinvestment_rate: not available: needs operating income, tax and capex lines (and depreciation or operating cash flow) in FY2019-FY2021",
-          "no cover-page share count filed by 2022-02-24"
+          "reinvestment_rate: not available: needs operating income, tax and capex lines (and depreciation or operating cash flow) in FY2019-FY2021"
         ]
       },
       {
@@ -22038,9 +23766,7 @@
         "filed": "2023-02-23",
         "reasons": [
           "operating_margin: not available: the filings have no operating income or revenue line in FY2020-FY2022; set a margin to run the DCF",
-          "reinvestment_rate: not available: needs operating income, tax and capex lines (and depreciation or operating cash flow) in FY2020-FY2022",
-          "debt_weight: not available: no stored price, and FY2022 book equity is negative ($-518m); set a debt weight to run the DCF",
-          "no cover-page share count filed by 2023-02-23"
+          "reinvestment_rate: not available: needs operating income, tax and capex lines (and depreciation or operating cash flow) in FY2020-FY2022"
         ]
       },
       {
@@ -22049,8 +23775,7 @@
         "filed": "2024-02-22",
         "reasons": [
           "operating_margin: not available: the filings have no operating income or revenue line in FY2021-FY2023; set a margin to run the DCF",
-          "reinvestment_rate: not available: needs operating income, tax and capex lines (and depreciation or operating cash flow) in FY2021-FY2023",
-          "no cover-page share count filed by 2024-02-22"
+          "reinvestment_rate: not available: needs operating income, tax and capex lines (and depreciation or operating cash flow) in FY2021-FY2023"
         ]
       },
       {
@@ -22344,64 +24069,7 @@
         "fiscal_year": 2016,
         "filed": "2017-02-03",
         "reasons": [
-          "revenue_growth: not available: revenue is missing for FY2016 or the year before",
-          "no cover-page share count filed by 2017-02-03"
-        ]
-      },
-      {
-        "ticker": "GOOGL",
-        "fiscal_year": 2017,
-        "filed": "2018-02-06",
-        "reasons": [
-          "no cover-page share count filed by 2018-02-06"
-        ]
-      },
-      {
-        "ticker": "GOOGL",
-        "fiscal_year": 2018,
-        "filed": "2019-02-05",
-        "reasons": [
-          "no cover-page share count filed by 2019-02-05"
-        ]
-      },
-      {
-        "ticker": "GOOGL",
-        "fiscal_year": 2019,
-        "filed": "2020-02-04",
-        "reasons": [
-          "no cover-page share count filed by 2020-02-04"
-        ]
-      },
-      {
-        "ticker": "GOOGL",
-        "fiscal_year": 2020,
-        "filed": "2021-02-03",
-        "reasons": [
-          "no cover-page share count filed by 2021-02-03"
-        ]
-      },
-      {
-        "ticker": "GOOGL",
-        "fiscal_year": 2021,
-        "filed": "2022-02-02",
-        "reasons": [
-          "no cover-page share count filed by 2022-02-02"
-        ]
-      },
-      {
-        "ticker": "GOOGL",
-        "fiscal_year": 2022,
-        "filed": "2023-02-03",
-        "reasons": [
-          "no cover-page share count filed by 2023-02-03"
-        ]
-      },
-      {
-        "ticker": "GOOGL",
-        "fiscal_year": 2023,
-        "filed": "2024-01-31",
-        "reasons": [
-          "no cover-page share count filed by 2024-01-31"
+          "revenue_growth: not available: revenue is missing for FY2016 or the year before"
         ]
       },
       {
@@ -22597,8 +24265,7 @@
           "reinvestment_rate: not available: needs operating income, tax and capex lines (and depreciation or operating cash flow) in FY2016",
           "working_capital_rate: not available: the filings lack current assets, current liabilities in FY2016; set a working capital share to run the DCF",
           "debt_weight: not available: FY2016 has no long-term or short-term debt line",
-          "long_term_debt not available for FY2016",
-          "no cover-page share count filed by 2017-02-28"
+          "long_term_debt not available for FY2016"
         ]
       },
       {
@@ -22610,8 +24277,7 @@
           "reinvestment_rate: not available: needs operating income, tax and capex lines (and depreciation or operating cash flow) in FY2016-FY2017",
           "working_capital_rate: not available: the filings lack current assets, current liabilities in FY2016-FY2017; set a working capital share to run the DCF",
           "debt_weight: not available: FY2017 has no long-term or short-term debt line",
-          "long_term_debt not available for FY2017",
-          "no cover-page share count filed by 2018-03-01"
+          "long_term_debt not available for FY2017"
         ]
       },
       {
@@ -22623,8 +24289,7 @@
           "reinvestment_rate: not available: needs operating income, tax and capex lines (and depreciation or operating cash flow) in FY2016-FY2018",
           "working_capital_rate: not available: the filings lack current assets, current liabilities in FY2016-FY2018; set a working capital share to run the DCF",
           "debt_weight: not available: FY2018 has no long-term or short-term debt line",
-          "long_term_debt not available for FY2018",
-          "no cover-page share count filed by 2019-02-28"
+          "long_term_debt not available for FY2018"
         ]
       },
       {
@@ -22636,8 +24301,7 @@
           "reinvestment_rate: not available: needs operating income, tax and capex lines (and depreciation or operating cash flow) in FY2017-FY2019",
           "working_capital_rate: not available: the filings lack current assets, current liabilities in FY2017-FY2019; set a working capital share to run the DCF",
           "debt_weight: not available: FY2019 has no long-term or short-term debt line",
-          "long_term_debt not available for FY2019",
-          "no cover-page share count filed by 2020-02-28"
+          "long_term_debt not available for FY2019"
         ]
       },
       {
@@ -22650,8 +24314,7 @@
           "working_capital_rate: not available: the filings lack current assets, current liabilities in FY2018-FY2020; set a working capital share to run the DCF",
           "cost_of_debt: not available: FY2020 has no long-term or short-term debt line",
           "debt_weight: not available: FY2020 has no long-term or short-term debt line",
-          "long_term_debt not available for FY2020",
-          "no cover-page share count filed by 2021-03-01"
+          "long_term_debt not available for FY2020"
         ]
       },
       {
@@ -22664,8 +24327,7 @@
           "working_capital_rate: not available: the filings lack current assets, current liabilities in FY2019-FY2021; set a working capital share to run the DCF",
           "cost_of_debt: not available: FY2021 has no long-term or short-term debt line",
           "debt_weight: not available: FY2021 has no long-term or short-term debt line",
-          "long_term_debt not available for FY2021",
-          "no cover-page share count filed by 2022-02-25"
+          "long_term_debt not available for FY2021"
         ]
       },
       {
@@ -22678,8 +24340,7 @@
           "working_capital_rate: not available: the filings lack current assets, current liabilities in FY2020-FY2022; set a working capital share to run the DCF",
           "cost_of_debt: not available: FY2022 has no long-term or short-term debt line",
           "debt_weight: not available: FY2022 has no long-term or short-term debt line",
-          "long_term_debt not available for FY2022",
-          "no cover-page share count filed by 2023-02-24"
+          "long_term_debt not available for FY2022"
         ]
       },
       {
@@ -22692,8 +24353,7 @@
           "working_capital_rate: not available: the filings lack current assets, current liabilities in FY2021-FY2023; set a working capital share to run the DCF",
           "cost_of_debt: not available: FY2023 has no long-term or short-term debt line",
           "debt_weight: not available: FY2023 has no long-term or short-term debt line",
-          "long_term_debt not available for FY2023",
-          "no cover-page share count filed by 2024-02-27"
+          "long_term_debt not available for FY2023"
         ]
       },
       {
@@ -23077,8 +24737,7 @@
           "working_capital_rate: not available: the filings lack short term debt in FY2016; set a working capital share to run the DCF",
           "cost_of_debt: not available: FY2016 has no long-term or short-term debt line",
           "debt_weight: not available: FY2016 has no long-term or short-term debt line",
-          "short_term_debt not available for FY2016",
-          "no cover-page share count filed by 2017-02-15"
+          "short_term_debt not available for FY2016"
         ]
       },
       {
@@ -23089,56 +24748,7 @@
           "working_capital_rate: not available: the filings lack short term debt in FY2016-FY2017; set a working capital share to run the DCF",
           "cost_of_debt: not available: FY2017 has no long-term or short-term debt line",
           "debt_weight: not available: FY2017 has no long-term or short-term debt line",
-          "short_term_debt not available for FY2017",
-          "no cover-page share count filed by 2018-02-14"
-        ]
-      },
-      {
-        "ticker": "MA",
-        "fiscal_year": 2018,
-        "filed": "2019-02-13",
-        "reasons": [
-          "no cover-page share count filed by 2019-02-13"
-        ]
-      },
-      {
-        "ticker": "MA",
-        "fiscal_year": 2019,
-        "filed": "2020-02-14",
-        "reasons": [
-          "no cover-page share count filed by 2020-02-14"
-        ]
-      },
-      {
-        "ticker": "MA",
-        "fiscal_year": 2020,
-        "filed": "2021-02-12",
-        "reasons": [
-          "no cover-page share count filed by 2021-02-12"
-        ]
-      },
-      {
-        "ticker": "MA",
-        "fiscal_year": 2021,
-        "filed": "2022-02-11",
-        "reasons": [
-          "no cover-page share count filed by 2022-02-11"
-        ]
-      },
-      {
-        "ticker": "MA",
-        "fiscal_year": 2022,
-        "filed": "2023-02-14",
-        "reasons": [
-          "no cover-page share count filed by 2023-02-14"
-        ]
-      },
-      {
-        "ticker": "MA",
-        "fiscal_year": 2023,
-        "filed": "2024-02-13",
-        "reasons": [
-          "no cover-page share count filed by 2024-02-13"
+          "short_term_debt not available for FY2017"
         ]
       },
       {
@@ -23214,8 +24824,7 @@
           "cost_of_debt: not available: FY2016 has no long-term or short-term debt line",
           "debt_weight: not available: FY2016 has no long-term or short-term debt line",
           "long_term_debt not available for FY2016",
-          "short_term_debt not available for FY2016",
-          "no cover-page share count filed by 2017-02-03"
+          "short_term_debt not available for FY2016"
         ]
       },
       {
@@ -23227,8 +24836,7 @@
           "cost_of_debt: not available: FY2017 has no long-term or short-term debt line",
           "debt_weight: not available: FY2017 has no long-term or short-term debt line",
           "long_term_debt not available for FY2017",
-          "short_term_debt not available for FY2017",
-          "no cover-page share count filed by 2018-02-01"
+          "short_term_debt not available for FY2017"
         ]
       },
       {
@@ -23240,8 +24848,7 @@
           "cost_of_debt: not available: FY2018 has no long-term or short-term debt line",
           "debt_weight: not available: FY2018 has no long-term or short-term debt line",
           "long_term_debt not available for FY2018",
-          "short_term_debt not available for FY2018",
-          "no cover-page share count filed by 2019-01-31"
+          "short_term_debt not available for FY2018"
         ]
       },
       {
@@ -23253,8 +24860,7 @@
           "cost_of_debt: not available: FY2019 has no long-term or short-term debt line",
           "debt_weight: not available: FY2019 has no long-term or short-term debt line",
           "long_term_debt not available for FY2019",
-          "short_term_debt not available for FY2019",
-          "no cover-page share count filed by 2020-01-30"
+          "short_term_debt not available for FY2019"
         ]
       },
       {
@@ -23265,8 +24871,7 @@
           "working_capital_rate: not available: the filings lack short term debt in FY2018-FY2020; set a working capital share to run the DCF",
           "debt_weight: not available: FY2020 has no long-term or short-term debt line",
           "long_term_debt not available for FY2020",
-          "short_term_debt not available for FY2020",
-          "no cover-page share count filed by 2021-01-28"
+          "short_term_debt not available for FY2020"
         ]
       },
       {
@@ -23277,8 +24882,7 @@
           "working_capital_rate: not available: the filings lack short term debt in FY2019-FY2021; set a working capital share to run the DCF",
           "debt_weight: not available: FY2021 has no long-term or short-term debt line",
           "long_term_debt not available for FY2021",
-          "short_term_debt not available for FY2021",
-          "no cover-page share count filed by 2022-02-03"
+          "short_term_debt not available for FY2021"
         ]
       },
       {
@@ -23288,8 +24892,7 @@
         "reasons": [
           "working_capital_rate: not available: the filings lack short term debt in FY2020-FY2022; set a working capital share to run the DCF",
           "debt_weight: not available: FY2022 has no long-term or short-term debt line",
-          "short_term_debt not available for FY2022",
-          "no cover-page share count filed by 2023-02-02"
+          "short_term_debt not available for FY2022"
         ]
       },
       {
@@ -23300,8 +24903,7 @@
           "working_capital_rate: not available: the filings lack short term debt in FY2021-FY2023; set a working capital share to run the DCF",
           "cost_of_debt: not available: FY2023 has no long-term or short-term debt line",
           "debt_weight: not available: FY2023 has no long-term or short-term debt line",
-          "short_term_debt not available for FY2023",
-          "no cover-page share count filed by 2024-02-02"
+          "short_term_debt not available for FY2023"
         ]
       },
       {
@@ -23669,8 +25271,7 @@
           "cost_of_debt: not available: FY2017 has no long-term or short-term debt line",
           "debt_weight: not available: FY2017 has no long-term or short-term debt line",
           "long_term_debt not available for FY2017",
-          "short_term_debt not available for FY2017",
-          "no cover-page share count filed by 2020-03-04"
+          "short_term_debt not available for FY2017"
         ]
       },
       {
@@ -23681,8 +25282,7 @@
           "reinvestment_rate: not available: needs operating income, tax and capex lines (and depreciation or operating cash flow) in FY2017-FY2018",
           "cost_of_debt: not available: FY2018 has no long-term or short-term debt line",
           "debt_weight: not available: FY2018 has no long-term or short-term debt line",
-          "long_term_debt not available for FY2018",
-          "no cover-page share count filed by 2020-03-04"
+          "long_term_debt not available for FY2018"
         ]
       },
       {
@@ -23693,8 +25293,7 @@
           "reinvestment_rate: not available: needs operating income, tax and capex lines (and depreciation or operating cash flow) in FY2017-FY2019",
           "cost_of_debt: not available: FY2019 has no long-term or short-term debt line",
           "debt_weight: not available: FY2019 has no long-term or short-term debt line",
-          "long_term_debt not available for FY2019",
-          "no cover-page share count filed by 2020-03-04"
+          "long_term_debt not available for FY2019"
         ]
       },
       {
@@ -23706,8 +25305,7 @@
           "cost_of_debt: not available: FY2020 has no long-term or short-term debt line",
           "debt_weight: not available: FY2020 has no long-term or short-term debt line",
           "long_term_debt not available for FY2020",
-          "short_term_debt not available for FY2020",
-          "no cover-page share count filed by 2021-02-25"
+          "short_term_debt not available for FY2020"
         ]
       },
       {
@@ -23719,8 +25317,7 @@
           "cost_of_debt: not available: FY2021 has no long-term or short-term debt line",
           "debt_weight: not available: FY2021 has no long-term or short-term debt line",
           "long_term_debt not available for FY2021",
-          "short_term_debt not available for FY2021",
-          "no cover-page share count filed by 2022-03-01"
+          "short_term_debt not available for FY2021"
         ]
       },
       {
@@ -23733,8 +25330,7 @@
           "cost_of_debt: not available: FY2022 has no long-term or short-term debt line",
           "debt_weight: not available: FY2022 has no long-term or short-term debt line",
           "long_term_debt not available for FY2022",
-          "short_term_debt not available for FY2022",
-          "no cover-page share count filed by 2023-02-24"
+          "short_term_debt not available for FY2022"
         ]
       },
       {
@@ -23747,8 +25343,7 @@
           "cost_of_debt: not available: FY2023 has no long-term or short-term debt line",
           "debt_weight: not available: FY2023 has no long-term or short-term debt line",
           "long_term_debt not available for FY2023",
-          "short_term_debt not available for FY2023",
-          "no cover-page share count filed by 2024-02-21"
+          "short_term_debt not available for FY2023"
         ]
       },
       {
@@ -24322,8 +25917,7 @@
           "cost_of_debt: not available: FY2018 has no long-term or short-term debt line",
           "debt_weight: not available: FY2018 has no long-term or short-term debt line",
           "long_term_debt not available for FY2018",
-          "short_term_debt not available for FY2018",
-          "no cover-page share count filed by 2021-02-26"
+          "short_term_debt not available for FY2018"
         ]
       },
       {
@@ -24335,8 +25929,7 @@
           "working_capital_rate: not available: the filings lack current assets, current liabilities, short term debt in FY2018-FY2019; set a working capital share to run the DCF",
           "cost_of_debt: not available: FY2019 has no long-term or short-term debt line",
           "debt_weight: not available: FY2019 has no long-term or short-term debt line",
-          "short_term_debt not available for FY2019",
-          "no cover-page share count filed by 2021-02-26"
+          "short_term_debt not available for FY2019"
         ]
       },
       {
@@ -24348,8 +25941,7 @@
           "working_capital_rate: not available: the filings lack current assets, current liabilities, short term debt in FY2018-FY2020; set a working capital share to run the DCF",
           "cost_of_debt: not available: FY2020 has no long-term or short-term debt line",
           "debt_weight: not available: FY2020 has no long-term or short-term debt line",
-          "short_term_debt not available for FY2020",
-          "no cover-page share count filed by 2021-02-26"
+          "short_term_debt not available for FY2020"
         ]
       },
       {
@@ -24361,8 +25953,7 @@
           "working_capital_rate: not available: the filings lack short term debt in FY2019-FY2021; set a working capital share to run the DCF",
           "cost_of_debt: not available: FY2021 has no long-term or short-term debt line",
           "debt_weight: not available: FY2021 has no long-term or short-term debt line",
-          "short_term_debt not available for FY2021",
-          "no cover-page share count filed by 2022-02-24"
+          "short_term_debt not available for FY2021"
         ]
       },
       {
@@ -24375,8 +25966,7 @@
           "cost_of_debt: not available: FY2022 has no long-term or short-term debt line",
           "debt_weight: not available: FY2022 has no long-term or short-term debt line",
           "long_term_debt not available for FY2022",
-          "short_term_debt not available for FY2022",
-          "no cover-page share count filed by 2023-02-21"
+          "short_term_debt not available for FY2022"
         ]
       },
       {
@@ -24388,8 +25978,7 @@
           "cost_of_debt: not available: FY2023 has no long-term or short-term debt line",
           "debt_weight: not available: FY2023 has no long-term or short-term debt line",
           "long_term_debt not available for FY2023",
-          "short_term_debt not available for FY2023",
-          "no cover-page share count filed by 2024-02-20"
+          "short_term_debt not available for FY2023"
         ]
       },
       {
@@ -24775,8 +26364,7 @@
           "working_capital_rate: not available: the filings lack current assets, current liabilities, short term debt in FY2016; set a working capital share to run the DCF",
           "cost_of_debt: not available: FY2016 has no long-term or short-term debt line",
           "debt_weight: not available: FY2016 has no long-term or short-term debt line",
-          "short_term_debt not available for FY2016",
-          "no cover-page share count filed by 2017-02-24"
+          "short_term_debt not available for FY2016"
         ]
       },
       {
@@ -24788,8 +26376,7 @@
           "working_capital_rate: not available: the filings lack current assets, current liabilities, short term debt in FY2016-FY2017; set a working capital share to run the DCF",
           "cost_of_debt: not available: FY2017 has no long-term or short-term debt line",
           "debt_weight: not available: FY2017 has no long-term or short-term debt line",
-          "short_term_debt not available for FY2017",
-          "no cover-page share count filed by 2018-02-23"
+          "short_term_debt not available for FY2017"
         ]
       },
       {
@@ -24801,8 +26388,7 @@
           "working_capital_rate: not available: the filings lack current assets, current liabilities, short term debt in FY2016-FY2018; set a working capital share to run the DCF",
           "cost_of_debt: not available: FY2018 has no long-term or short-term debt line",
           "debt_weight: not available: FY2018 has no long-term or short-term debt line",
-          "short_term_debt not available for FY2018",
-          "no cover-page share count filed by 2019-02-22"
+          "short_term_debt not available for FY2018"
         ]
       },
       {
@@ -24814,8 +26400,7 @@
           "working_capital_rate: not available: the filings lack current assets, current liabilities, short term debt in FY2017-FY2019; set a working capital share to run the DCF",
           "cost_of_debt: not available: FY2019 has no long-term or short-term debt line",
           "debt_weight: not available: FY2019 has no long-term or short-term debt line",
-          "short_term_debt not available for FY2019",
-          "no cover-page share count filed by 2020-02-21"
+          "short_term_debt not available for FY2019"
         ]
       },
       {
@@ -24827,8 +26412,7 @@
           "working_capital_rate: not available: the filings lack current assets, current liabilities, short term debt in FY2018-FY2020; set a working capital share to run the DCF",
           "cost_of_debt: not available: FY2020 has no long-term or short-term debt line",
           "debt_weight: not available: FY2020 has no long-term or short-term debt line",
-          "short_term_debt not available for FY2020",
-          "no cover-page share count filed by 2021-02-25"
+          "short_term_debt not available for FY2020"
         ]
       },
       {
@@ -24840,8 +26424,7 @@
           "working_capital_rate: not available: the filings lack current assets, current liabilities, short term debt in FY2019-FY2021; set a working capital share to run the DCF",
           "cost_of_debt: not available: FY2021 has no long-term or short-term debt line",
           "debt_weight: not available: FY2021 has no long-term or short-term debt line",
-          "short_term_debt not available for FY2021",
-          "no cover-page share count filed by 2022-02-24"
+          "short_term_debt not available for FY2021"
         ]
       },
       {
@@ -24853,8 +26436,7 @@
           "working_capital_rate: not available: the filings lack current assets, current liabilities, short term debt in FY2020-FY2022; set a working capital share to run the DCF",
           "cost_of_debt: not available: FY2022 has no long-term or short-term debt line",
           "debt_weight: not available: FY2022 has no long-term or short-term debt line",
-          "short_term_debt not available for FY2022",
-          "no cover-page share count filed by 2023-02-23"
+          "short_term_debt not available for FY2022"
         ]
       },
       {
@@ -24866,8 +26448,7 @@
           "working_capital_rate: not available: the filings lack current assets, current liabilities, short term debt in FY2021-FY2023; set a working capital share to run the DCF",
           "cost_of_debt: not available: FY2023 has no long-term or short-term debt line",
           "debt_weight: not available: FY2023 has no long-term or short-term debt line",
-          "short_term_debt not available for FY2023",
-          "no cover-page share count filed by 2024-02-22"
+          "short_term_debt not available for FY2023"
         ]
       },
       {
@@ -25133,64 +26714,7 @@
         "fiscal_year": 2016,
         "filed": "2017-02-21",
         "reasons": [
-          "revenue_growth: not available: revenue is missing for FY2016 or the year before",
-          "no cover-page share count filed by 2017-02-21"
-        ]
-      },
-      {
-        "ticker": "UPS",
-        "fiscal_year": 2017,
-        "filed": "2018-02-21",
-        "reasons": [
-          "no cover-page share count filed by 2018-02-21"
-        ]
-      },
-      {
-        "ticker": "UPS",
-        "fiscal_year": 2018,
-        "filed": "2019-02-21",
-        "reasons": [
-          "no cover-page share count filed by 2019-02-21"
-        ]
-      },
-      {
-        "ticker": "UPS",
-        "fiscal_year": 2019,
-        "filed": "2020-02-20",
-        "reasons": [
-          "no cover-page share count filed by 2020-02-20"
-        ]
-      },
-      {
-        "ticker": "UPS",
-        "fiscal_year": 2020,
-        "filed": "2021-02-22",
-        "reasons": [
-          "no cover-page share count filed by 2021-02-22"
-        ]
-      },
-      {
-        "ticker": "UPS",
-        "fiscal_year": 2021,
-        "filed": "2022-02-22",
-        "reasons": [
-          "no cover-page share count filed by 2022-02-22"
-        ]
-      },
-      {
-        "ticker": "UPS",
-        "fiscal_year": 2022,
-        "filed": "2023-02-21",
-        "reasons": [
-          "no cover-page share count filed by 2023-02-21"
-        ]
-      },
-      {
-        "ticker": "UPS",
-        "fiscal_year": 2023,
-        "filed": "2024-02-20",
-        "reasons": [
-          "no cover-page share count filed by 2024-02-20"
+          "revenue_growth: not available: revenue is missing for FY2016 or the year before"
         ]
       },
       {
@@ -25203,24 +26727,7 @@
           "cost_of_debt: not available: FY2016 has no interest expense line and no Treasury yield is stored",
           "debt_weight: not available: FY2016 has no long-term or short-term debt line",
           "short_term_debt not available for FY2016",
-          "no cover-page share count filed by 2016-11-15",
           "no stored 10-year Treasury yield on or before 2016-11-15"
-        ]
-      },
-      {
-        "ticker": "V",
-        "fiscal_year": 2017,
-        "filed": "2017-11-17",
-        "reasons": [
-          "no cover-page share count filed by 2017-11-17"
-        ]
-      },
-      {
-        "ticker": "V",
-        "fiscal_year": 2018,
-        "filed": "2018-11-16",
-        "reasons": [
-          "no cover-page share count filed by 2018-11-16"
         ]
       },
       {
@@ -25229,48 +26736,7 @@
         "filed": "2019-11-14",
         "reasons": [
           "debt_weight: not available: FY2019 has no long-term or short-term debt line",
-          "short_term_debt not available for FY2019",
-          "no cover-page share count filed by 2019-11-14"
-        ]
-      },
-      {
-        "ticker": "V",
-        "fiscal_year": 2020,
-        "filed": "2020-11-19",
-        "reasons": [
-          "no cover-page share count filed by 2020-11-19"
-        ]
-      },
-      {
-        "ticker": "V",
-        "fiscal_year": 2021,
-        "filed": "2021-11-18",
-        "reasons": [
-          "no cover-page share count filed by 2021-11-18"
-        ]
-      },
-      {
-        "ticker": "V",
-        "fiscal_year": 2022,
-        "filed": "2022-11-16",
-        "reasons": [
-          "no cover-page share count filed by 2022-11-16"
-        ]
-      },
-      {
-        "ticker": "V",
-        "fiscal_year": 2023,
-        "filed": "2023-11-15",
-        "reasons": [
-          "no cover-page share count filed by 2023-11-15"
-        ]
-      },
-      {
-        "ticker": "V",
-        "fiscal_year": 2024,
-        "filed": "2024-11-13",
-        "reasons": [
-          "no cover-page share count filed by 2024-11-13"
+          "short_term_debt not available for FY2019"
         ]
       },
       {
@@ -25529,8 +26995,8 @@
       "documents": 10,
       "passages": 3708,
       "vocabulary": 109785,
-      "load_s": 0.009,
-      "index_build_s": 0.303,
+      "load_s": 0.01,
+      "index_build_s": 0.34,
       "retrieval": {
         "queries": 22,
         "k": 5,
@@ -25595,9 +27061,9 @@
       },
       "latency": {
         "searches": 440,
-        "median_ms": 0.9,
-        "p95_ms": 1.07,
-        "max_ms": 1.28
+        "median_ms": 0.93,
+        "p95_ms": 1.12,
+        "max_ms": 1.26
       }
     },
     "universe": {
@@ -25682,11 +27148,11 @@
       "p-msft-copilot"
     ],
     "latency_ms": {
-      "median": 1.27,
-      "p95": 3.23,
-      "max": 7.99
+      "median": 1.3,
+      "p95": 3.15,
+      "max": 8.27
     },
-    "setup_s": 0.314
+    "setup_s": 0.339
   },
   "peers": {
     "companies": 100,
@@ -25846,17 +27312,17 @@
         "in_group": 59
       }
     },
-    "fit_ms": 24.5,
-    "graph_build_ms": 3.7
+    "fit_ms": 26.3,
+    "graph_build_ms": 3.9
   },
   "freshness": {
-    "as_of": "2026-12-25",
+    "as_of": "2026-12-26",
     "tables": [
       {
         "table": "raw.companies",
         "rows": 100,
         "retrieved_at": "2026-12-22T10:12:13Z",
-        "age_days": 3,
+        "age_days": 4,
         "max_age_days": 8,
         "stale": false
       },
@@ -25864,7 +27330,7 @@
         "table": "raw.filing_passages",
         "rows": 3708,
         "retrieved_at": "2026-12-22T18:23:22Z",
-        "age_days": 3,
+        "age_days": 4,
         "max_age_days": 8,
         "stale": false
       },
@@ -25872,7 +27338,7 @@
         "table": "raw.prices",
         "rows": 250997,
         "retrieved_at": "2026-12-22T10:12:20Z",
-        "age_days": 3,
+        "age_days": 4,
         "max_age_days": 4,
         "stale": false
       },
@@ -25880,7 +27346,7 @@
         "table": "raw.treasury_yields",
         "rows": 30959,
         "retrieved_at": "2026-12-22T10:12:15Z",
-        "age_days": 3,
+        "age_days": 4,
         "max_age_days": 4,
         "stale": false
       },
@@ -25888,7 +27354,7 @@
         "table": "raw.xbrl_facts",
         "rows": 70356,
         "retrieved_at": "2026-12-22T10:12:13Z",
-        "age_days": 3,
+        "age_days": 4,
         "max_age_days": 8,
         "stale": false
       }
@@ -26069,18 +27535,18 @@
   },
   "speed": {
     "warehouse_build": {
-      "p50_ms": 9275.57,
-      "p95_ms": 9327.41,
+      "p50_ms": 9239.81,
+      "p95_ms": 9335.6,
       "n": 5
     },
     "company_view_queries": {
-      "p50_ms": 9.55,
-      "p95_ms": 10.37,
+      "p50_ms": 9.6,
+      "p95_ms": 10.72,
       "n": 100
     },
     "screener_refresh": {
-      "p50_ms": 3.83,
-      "p95_ms": 4.22,
+      "p50_ms": 3.73,
+      "p95_ms": 4.07,
       "n": 200,
       "universe": 100,
       "result_sizes": {
@@ -26093,7 +27559,7 @@
         "operating margin >= 20%, by ROIC; drop missing": 45,
         "revenue growth 5% to 30% and debt to equity <= 1, by 3y CAGR; drop missing": 31,
         "ROE >= 15%, net margin >= 10%, P/E 0 to 30, by FCF yield; drop missing": 28,
-        "all eleven fiscal-year metrics bounded, by EV/EBIT; drop missing": 32
+        "all eleven fiscal-year metrics bounded, by EV/EBIT; drop missing": 33
       }
     }
   }
