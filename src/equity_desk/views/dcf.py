@@ -189,6 +189,9 @@ def dcf_panel(inputs: val.Inputs, overrides: dict[str, float | None]) -> html.Di
     summary = [
         ("Equity value", fmt(r.equity_value, "usd")),
         (f"Shares outstanding (cover page, {inputs.shares_as_of})", fmt(b.shares, "shares")),
+        *([("Share classes (cover page)", val.share_class_note(inputs.share_classes,
+                                                                inputs.shares_split_factor))]
+          if inputs.share_classes else []),
         ("DCF value per share", per_share(r.per_share)),
     ]
     dil = inputs.dilution(r.equity_value)

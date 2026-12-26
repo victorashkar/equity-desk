@@ -107,11 +107,27 @@ tables, and compares them with what the warehouse holds.
              ends and closes from the raw price file, the facts cut to those
              filed by the month end and normalised again, the four-quarter
              sums, contiguity and basis, the cover-page count filed by then
-             from the raw company facts, the split factor from the raw split
+             from the raw company facts (or a multi-class company's classes
+             summed from its instance rows), the split factor from the raw split
              file, the bridge and the three multiples written again in Python.
              Four checks a row: the inputs (month end, close, basis, period
              end, the figures, debt, cash, other claims, shares, split
              factor, market cap and enterprise value) and each multiple.
+  cover_classes
+             Every cover-page count of the companies with more than one
+             class of common stock (share_classes.py), traced to the rows of
+             each filing's own XBRL instance in the extract
+             (sec/coverclasses_<ticker>.json): every class row of
+             raw.cover_shares has the same accession, member, context, date,
+             shares and instance URL (in that accession's EDGAR folder) as a
+             row of the file; every factor is written again from the
+             company's stated rule here (1 for equal rights, the charter
+             ratio, the filing's own conversion rate fact at the latest date
+             on or before the cover date, 0 for an excluded class); every
+             summed count of stg_cover_shares equals the sum of shares x
+             factor over that filing's rows, rounded to a share, and every
+             filing whose classes all have a factor has one; the latest
+             count in raw.shares_outstanding is the latest of these sums.
   revision   Every row of mart.revisions (each reported figure's first and
              latest value) is rebuilt from the raw facts of its tag and fiscal
              year (10-K rows, full-year flows, balance-sheet dates that end a
@@ -289,12 +305,61 @@ def finance_filers(extract_dir: Path = config.EXTRACT_DIR) -> set[str]:
     return out
 
 
+def raw_class_sums(ticker: str, doc: dict) -> dict[str, dict]:
+    """{accession: row} of a multi-class company's cover-page counts, summed
+    again here from its instance rows by the stated rule (share_classes.RULES:
+    the factors, written out again): a dei-shaped row with the classes and
+    their factors, or None for a filing with a class that has no factor."""
+    from .share_classes import RULES
+    rule = RULES[ticker]
+    out: dict[str, dict] = {}
+    for f in doc["filings"]:
+        if not f["classes"]:
+            continue
+        total, parts = 0.0, []
+        for c in f["classes"]:
+            want = rule.factors.get(c["share_class"], rule.default)
+            if want == "tagged":
+                rates = [r for r in f["rates"] if r["share_class"] == c["share_class"]
+                         and r["date"] <= c["as_of"]]
+                rate = max(rates, key=lambda r: r["date"]) if rates else None
+                factor = rate["rate"] if rate else None
+                parts.append((c, factor, rate))
+            else:
+                factor = 0.0 if want == "excluded" else (None if want is None else float(want))
+                parts.append((c, factor, None))
+            if factor is None:
+                total = None
+            elif total is not None:
+                total += c["shares"] * factor
+        out[f["accession"]] = None if total is None else {
+            "end": max(c["as_of"] for c in f["classes"]), "val": round(total),
+            "accn": f["accession"], "form": f["form"], "filed": f["filed"],
+            "src": f["source_url"], "parts": parts}
+    return out
+
+
+def raw_class_docs(extract_dir: Path = config.EXTRACT_DIR) -> dict[str, dict]:
+    from .share_classes import FILE_PREFIX
+    return {p.stem.removeprefix(FILE_PREFIX): json.loads(p.read_text())
+            for p in sorted((extract_dir / "sec").glob(f"{FILE_PREFIX}*.json"))}
+
+
 def load_raw(extract_dir: Path = config.EXTRACT_DIR) -> dict[str, RawFacts]:
     sec = extract_dir / "sec"
-    return {t: RawFacts(json.loads((sec / f"companyfacts_{t}.json").read_text()),
+    docs = raw_class_docs(extract_dir)
+    raw = {t: RawFacts(json.loads((sec / f"companyfacts_{t}.json").read_text()),
                         [json.loads(p.read_text()) for p in sorted(sec.glob(f"xbrl10q_{t}_*.json"))],
                         [json.loads(p.read_text()) for p in sorted(sec.glob(f"xbrl10k_{t}_*.json"))])
-            for t in config.COMPANIES}
+           for t in config.COMPANIES}
+    # A multi-class company's counts, summed from its instance rows, join the
+    # company facts' own cover-page counts (none, for these companies).
+    for t, doc in docs.items():
+        if t in raw:
+            held = {r["accn"] for r in raw[t].cover_shares}
+            raw[t].cover_shares = list(raw[t].cover_shares) + [
+                r for a, r in raw_class_sums(t, doc).items() if r is not None and a not in held]
+    return raw
 
 
 def fy_label(end: str) -> int:
@@ -1565,6 +1630,74 @@ def multiples_history_checks(con, extract_dir: Path = config.EXTRACT_DIR) -> Fam
     return fam
 
 
+def cover_class_checks(con, extract_dir: Path = config.EXTRACT_DIR) -> Family:
+    """Every multi-class cover-page count traced to its instance rows (see
+    the module notes, cover_classes)."""
+    from .share_classes import RULES
+    fam = Family("cover_classes", "item")
+    docs = raw_class_docs(extract_dir)
+    stored_classes = con.execute(
+        "SELECT ticker, accession, member, context, CAST(as_of AS VARCHAR), shares, factor, "
+        "source_url, factor_basis FROM raw.cover_shares WHERE share_class IS NOT NULL").fetchall()
+    by_key = {(r[0], r[1], r[2]): r for r in stored_classes}
+    summed = {(t, a): (sh, str(d)) for t, a, sh, d in con.execute(
+        "SELECT ticker, accession, shares, as_of FROM staging.stg_cover_shares WHERE classes > 0").fetchall()}
+    latest = dict(((t, (sh, a)) for t, sh, a in con.execute(
+        "SELECT ticker, shares, accession FROM raw.shares_outstanding").fetchall()))
+    seen = set()
+    for t in sorted(set(docs) | set(RULES)):
+        if t not in config.COMPANIES:
+            continue
+        doc = docs.get(t)
+        if doc is None:
+            fam.add(False, item="file", ticker=t, problem="no coverclasses file in the extract")
+            continue
+        cik = doc["cik"]
+        sums = raw_class_sums(t, doc)
+        for f in doc["filings"]:
+            folder = f"https://www.sec.gov/Archives/edgar/data/{cik}/{f['accession'].replace('-', '')}/"
+            fam.add(f["source_url"].startswith(folder) and f["source_url"].endswith(".xml"),
+                    item="instance URL", ticker=t, accession=f["accession"], url=f["source_url"])
+            want = sums.get(f["accession"])
+            for c, factor, rate in (want["parts"] if want else
+                                    [(c, None, None) for c in f["classes"]]):
+                key = (t, f["accession"], c["member"])
+                seen.add(key)
+                got = by_key.get(key)
+                if got is None:
+                    fam.add(False, item="class row", ticker=t, accession=f["accession"],
+                            member=c["member"], problem="class missing from raw.cover_shares")
+                    continue
+                problems = [k for k, a, b in (("context", got[3], c["context"]),
+                                              ("as_of", got[4], c["as_of"]),
+                                              ("shares", got[5], c["shares"]),
+                                              ("source_url", got[7], f["source_url"])) if a != b]
+                fam.add(not problems, item="class row", ticker=t, accession=f["accession"],
+                        member=c["member"], problem=", ".join(problems) or None)
+                if want is not None:
+                    ok = got[6] == factor and (rate is None or rate["context"] in got[8])
+                    fam.add(ok, item="factor", ticker=t, accession=f["accession"],
+                            member=c["member"], app=got[6], raw=factor,
+                            rate_context=rate and rate["context"])
+            stored = summed.get((t, f["accession"]))
+            if want is None:
+                fam.add(stored is None, item="summed count", ticker=t, accession=f["accession"],
+                        app=stored, raw=None, problem=None if stored is None else
+                        "a count for a filing with a class without a factor")
+            else:
+                ok = stored is not None and stored[0] == want["val"] and stored[1] == want["end"]
+                fam.add(ok, item="summed count", ticker=t, accession=f["accession"],
+                        app=stored, raw=(want["val"], want["end"]))
+        top = max((r for r in sums.values() if r), key=lambda r: (r["end"], r["filed"]), default=None)
+        got = latest.get(t)
+        fam.add(top is not None and got == (float(top["val"]), top["accn"]), item="latest count",
+                ticker=t, app=got, raw=top and (top["val"], top["accn"]))
+    for key in sorted(set(by_key) - seen):
+        fam.add(False, item="class row", ticker=key[0], accession=key[1], member=key[2],
+                problem="class row with no instance row in the extract")
+    return fam
+
+
 def run_checks(con, extract_dir: Path = config.EXTRACT_DIR) -> dict[str, Family]:
     raw = load_raw(extract_dir)
     facts = _facts(con)
@@ -1584,6 +1717,7 @@ def run_checks(con, extract_dir: Path = config.EXTRACT_DIR) -> dict[str, Family]
             "ttm_ratio": ttm_ratio_checks(con, q_values),
             "ttm_growth": ttm_growth_checks(con, q_values),
             "price": price_checks(con, extract_dir),
+            "cover_classes": cover_class_checks(con, extract_dir),
             "multiples_history": multiples_history_checks(con, extract_dir),
             "company_view": company_view_checks(con, extract_dir, raw, facts)}
 

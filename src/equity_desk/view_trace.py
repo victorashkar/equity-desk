@@ -98,6 +98,7 @@ STATIC = [
     r"0 the lowest month end, 100 the highest", r"ASC 842", r"section 8",
     r"Revenue CAGR, 3 years", r"revenue cagr, 3 years", r"\bQ[1-4]\b", r"Exhibit 13",
     r"\b[369] months to date\b", r"\bEX-13\b",
+    r"\bclass [A-Z]-[1-9]\b",          # share class names (Visa's B-1, CME's B-3)
 ]
 _STATIC = re.compile("|".join(STATIC))
 
@@ -825,6 +826,32 @@ def check_snapshot(card: Card, src: Sources, comp) -> None:
         card.prose(text, p, f"snapshot{where}")
 
 
+def add_class_rows(p: Pool, src: Sources) -> None:
+    """A multi-class company's latest cover-page count, summed again from the
+    raw instance rows of the extract (evaluation.raw_class_sums): each class's
+    shares and factor, the sum, its accession and date."""
+    from .evaluation import raw_class_sums
+    from .share_classes import RULES, load
+    doc = load(src.extract_dir, src.ticker) if src.ticker in RULES else None
+    if not doc:
+        return
+    sums = [r for r in raw_class_sums(src.ticker, doc).values() if r]
+    if not sums:
+        return
+    top = max(sums, key=lambda r: (r["end"], r["filed"]))
+    where = f"raw instance rows of {top['accn']}"
+    for c, factor, rate in top["parts"]:
+        add_object(p, c["shares"], f"{where}: class {c['share_class']} shares")
+        add_object(p, int(factor) if float(factor).is_integer() else factor,
+                   f"{where}: class {c['share_class']} factor")
+        if rate:
+            p.add("date", rate["date"], f"{where}: class {c['share_class']} rate date")
+    add_object(p, int(top["val"]), f"{where}: sum of shares x factor")
+    p.add("count", len(top["parts"]), f"{where}: number of classes")
+    p.add("accession", top["accn"], where)
+    p.add("date", top["end"], f"{where}: cover date")
+
+
 def dcf_pool(src: Sources, inputs: val.Inputs, a: val.Assumptions | None, ov: dict) -> Pool:
     """The DCF card's sources: the raw filings, Treasury and price rows, the
     inputs and defaults, and every result of the valuation functions at these
@@ -840,6 +867,7 @@ def dcf_pool(src: Sources, inputs: val.Inputs, a: val.Assumptions | None, ov: di
     p.add("fy", inputs.diluted_fiscal_year, "valuation.company_inputs.diluted_fiscal_year")
     if inputs.price is not None and inputs.shares is not None:
         p.add("usd", inputs.price * inputs.shares, "market value of equity: cover-page shares x close")
+    add_class_rows(p, src)
     roes = src.con.execute("SELECT count(*) FROM mart.ratios WHERE ticker = ? AND ratio = 'roe' "
                            "AND value IS NOT NULL", [src.ticker]).fetchone()[0]
     p.add("count", roes, "years with an ROE in mart.ratios")

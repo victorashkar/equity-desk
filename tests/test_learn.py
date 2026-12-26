@@ -180,7 +180,7 @@ def test_every_lesson_on_every_company_matches_the_app(wh):
     # Goldman Sachs, Morgan Stanley and Wells Fargo have revenue since the bank
     # tags were added, so the margins lesson works on all 100 companies.
     assert got == {"statements": (86, 135), "margins": (100, 315), "roe_roic": (57, 171),
-                   "dcf": (50, 200), "multiples": (69, 253), "indicators": (100, 500)}
+                   "dcf": (55, 220), "multiples": (74, 273), "indicators": (100, 500)}
 
 
 def test_missing_inputs_give_no_example_and_say_why(wh):
@@ -190,9 +190,9 @@ def test_missing_inputs_give_no_example_and_say_why(wh):
     m = learn.lesson(wh, "margins", "JNJ")
     assert "Operating margin: not available" in " ".join(m.example.notes)
     assert "Operating margin" not in steps(m)
-    # Alphabet has a price but no single cover-page share count (two share classes)
-    ls = learn.lesson(wh, "multiples", "GOOGL")
-    assert ls.example is None and ls.missing == "Not available for this company: shares outstanding."
+    # Alphabet's three classes are summed (share_classes.py), so the lesson
+    # works; without a count it would say which input is missing.
+    assert learn.lesson(wh, "multiples", "GOOGL").example is not None
 
 
 def test_multiples_lesson_without_a_price_says_so(wh_unpriced):

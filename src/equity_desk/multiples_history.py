@@ -39,6 +39,7 @@ from .backtest import known_on
 from .point_in_time import FILING_FORMS, filing_dates
 from .quarterly import normalise_quarters
 from .valuation import percentile
+from . import share_classes
 from .xbrl_instance import load_annual_facts, load_company_facts
 from .xbrl_normalise import normalise
 
@@ -212,9 +213,9 @@ def recompute(ticker: str, extract_dir: Path = config.EXTRACT_DIR) -> list[dict]
         return []
     qf, af = load_company_facts(extract_dir, ticker), load_annual_facts(extract_dir, ticker)
     days = sorted(set(filing_dates(qf)) | set(filing_dates(af)))
-    cover = (json.loads((extract_dir / "sec" / f"companyfacts_{ticker}.json").read_text())
-             ["facts"].get("dei", {}).get("EntityCommonStockSharesOutstanding", {})
-             .get("units", {}).get("shares", []))
+    # The company facts' counts, and for a multi-class company its classes
+    # summed on the stated basis from the filings' own instances (share_classes.py).
+    cover = share_classes.cover_rows(extract_dir, ticker)
     split_file = extract_dir / "prices" / f"{ticker}_splits.json"
     splits = [(s["date"], s["numerator"] / s["denominator"])
               for s in (json.loads(split_file.read_text()) if split_file.exists() else [])]

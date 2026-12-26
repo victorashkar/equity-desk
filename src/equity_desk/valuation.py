@@ -99,6 +99,7 @@ from datetime import date, timedelta
 
 from . import bridge
 from .prices import split_factor, stored_splits
+from .share_classes import RULES
 
 YEARS = 5
 DEFAULT_ERP = 0.05
@@ -1021,6 +1022,9 @@ class Inputs:
     # The company's own three-year revenue growth and operating margin, which
     # the reverse DCF's implied values are read against.
     record: Record | None = None
+    # The classes behind a multi-class company's cover-page count
+    # (share_classes.py); empty for a single-class company.
+    share_classes: tuple = ()
 
     @property
     def risk_free_age(self) -> int | None:
@@ -1104,6 +1108,65 @@ class Inputs:
 # A diluted count more than twice or less than half the cover page is not a
 # dilution but a tagging error (Dilution.comparable).
 DILUTION_SCALE = 2.0
+
+
+@dataclass(frozen=True)
+class ShareClass:
+    """One class of common stock on the cover page the value per share
+    divides by, with the factor that puts it on the count's basis."""
+    ticker: str
+    share_class: str
+    member: str
+    shares: float
+    factor: float
+    factor_basis: str
+    as_of: str
+    accession: str
+    form: str
+    basis: str
+    source_url: str
+
+
+def cover_share_classes(con, ticker: str) -> tuple[ShareClass, ...]:
+    """The classes of the latest cover-page count (raw.cover_shares under the
+    accession of raw.shares_outstanding); empty for one class."""
+    rows = con.execute(
+        "SELECT c.ticker, c.share_class, c.member, c.shares, c.factor, c.factor_basis, "
+        "CAST(c.as_of AS VARCHAR), c.accession, c.form, c.basis, c.source_url "
+        "FROM raw.cover_shares c JOIN raw.shares_outstanding s "
+        "ON s.ticker = c.ticker AND s.accession = c.accession "
+        "WHERE c.ticker = ? AND c.share_class IS NOT NULL ORDER BY c.share_class",
+        [ticker]).fetchall()
+    return tuple(ShareClass(*r) for r in rows)
+
+
+def _factor_text(f: float) -> str:
+    return f"{f:,.0f}" if float(f).is_integer() else f"{f:.4f}"
+
+
+def share_class_note(classes, split_factor: float = 1.0) -> str | None:
+    """One sentence giving each class, its factor and the sum, or None."""
+    if not classes:
+        return None
+    c0 = classes[0]
+    total = round(sum(c.shares * c.factor for c in classes))
+    parts = " + ".join(f"class {c.share_class} {c.shares:,.0f} x {_factor_text(c.factor)}"
+                       for c in classes)
+    dates = sorted({b.split(" at ")[1].split(" ")[0] for c in classes
+                    for b in [c.factor_basis] if b.startswith("CommonStockConversionRate")})
+    excluded = [c.share_class for c in classes if c.factor == 0]
+    unit = RULES[c0.ticker].unit if c0.ticker in RULES else "shares"
+    text = (f"{len(classes)} classes on the {c0.form} cover page ({c0.accession}, {c0.as_of}), "
+            f"added {c0.basis}: {parts} = {total:,.0f}, in {unit}.")
+    if dates:
+        text += (" Each rate is that filing's CommonStockConversionRate fact for the class at "
+                 + ", ".join(dates) + ".")
+    if excluded:
+        text += (" Class " + ", ".join(excluded) + " counts 0: no claim on dividends or "
+                 "liquidation proceeds.")
+    if split_factor != 1:
+        text += f" Times {split_factor:g} for the splits since."
+    return text
 
 
 @dataclass(frozen=True)
@@ -1621,4 +1684,5 @@ def company_inputs(con, ticker: str) -> Inputs:
                   diluted_fiscal_year=last.get("fiscal_year") if diluted else None,
                   diluted_accession=diluted[1] if diluted else None,
                   diluted_split_factor=diluted[2] if diluted else 1.0,
-                  sbc_in_margin=sbc_in_margin(rows), record=three_year_record(rows))
+                  sbc_in_margin=sbc_in_margin(rows), record=three_year_record(rows),
+                  share_classes=cover_share_classes(con, ticker))

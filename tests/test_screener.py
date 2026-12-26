@@ -116,13 +116,13 @@ def test_universe_has_one_row_per_company_on_its_latest_year(wh):
         assert aapl[key] == pytest.approx(expected)
     # EV/EBIT 31.6x as worked out by hand in docs/HOW_IT_WORKS.md.
     assert aapl["ev_ebit"] == pytest.approx(31.59, abs=0.01)
-    # J&J has no operating income line. Alphabet has a price and EPS, so a
-    # P/E, but no single cover-page share count (two share classes), so no
-    # market cap, EV/EBIT or FCF yield.
+    # J&J has no operating income line, so no EV/EBIT but a P/E. Alphabet's
+    # cover page counts three classes, which the SEC company facts drop; their
+    # sum (share_classes.py) gives it a market cap, so EV/EBIT and FCF yield.
     assert rows["JNJ"]["operating_margin"] is None and rows["JNJ"]["ev_ebit"] is None
     assert rows["JNJ"]["pe"] is not None
-    assert rows["GOOGL"]["pe"] is not None and rows["GOOGL"]["ev_ebit"] is None
-    assert rows["GOOGL"]["fcf_yield"] is None and rows["GOOGL"]["revenue_growth"] is not None
+    assert rows["GOOGL"]["pe"] is not None and rows["GOOGL"]["ev_ebit"] == pytest.approx(26.97, abs=0.01)
+    assert rows["GOOGL"]["fcf_yield"] == pytest.approx(0.0206, abs=0.0001)
 
 
 def test_valuation_filter_with_and_without_missing(wh):

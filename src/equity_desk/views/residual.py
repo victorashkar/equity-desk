@@ -121,6 +121,9 @@ def ri_panel(inputs: val.Inputs, overrides: dict[str, float | None]) -> html.Div
         (f"Terminal value {fmt(r.terminal_value, 'usd')}, today", fmt(r.pv_terminal, "usd")),
         ("Equity value", fmt(r.equity_value, "usd")),
         (f"Shares outstanding (cover page, {inputs.shares_as_of})", fmt(inputs.shares, "shares")),
+        *([("Share classes (cover page)", val.share_class_note(inputs.share_classes,
+                                                                inputs.shares_split_factor))]
+          if inputs.share_classes else []),
         ("Book equity per share", per_share(r.book_per_share)),
         ("Residual income value per share", per_share(r.per_share)),
         ("Implied price-to-book (value / book per share)", f"{r.implied_pb:.2f}x"),

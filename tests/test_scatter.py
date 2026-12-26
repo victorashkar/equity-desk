@@ -283,8 +283,8 @@ def test_mckesson_is_named_beyond_the_axis_not_dropped(wh):
 def test_the_worked_example_in_how_it_works(wh):
     # docs/HOW_IT_WORKS.md, section 7: latest fiscal year, no filter.
     _, text, plot = scatter_panel(wh, None, None, [], True, False, *bounds(), [])
-    assert len(plot.points) == 52
-    assert "48 not plotted: EV/EBIT and ROIC not available (42), EV/EBIT not available (6)" in text
+    assert len(plot.points) == 58
+    assert "42 not plotted: EV/EBIT and ROIC not available (41), ROIC not available (1)" in text
     g = {x.division: x for x in plot.groups}
     fin = sorted(g["H"].points, key=lambda p: p.x)
     assert [(p.ticker, round(p.x, 2), round(p.y * 100, 2)) for p in fin] == [

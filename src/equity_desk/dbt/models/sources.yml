@@ -16,11 +16,16 @@ sources:
       - name: stock_splits
         description: Split events in the stored price responses (ratio = new shares per old share).
       - name: shares_outstanding
-        description: Latest cover-page share count (dei:EntityCommonStockSharesOutstanding).
+        description: >
+          Latest cover-page share count (dei:EntityCommonStockSharesOutstanding),
+          summed over the classes of a multi-class company on its stated basis.
       - name: cover_shares
         description: >
           Every cover-page share count of a 10-K or 10-Q, with the date it is
-          given for (as_of) and its filing date.
+          given for (as_of) and its filing date; for a company with more than
+          one class of common stock, one row per class read from the filing's
+          own XBRL instance (member, context and instance URL), with the
+          factor that puts it on the stated basis and how the factor was found.
       - name: treasury_yields
         description: US Treasury daily par yield curve, one row per date and tenor.
       - name: filing_passages

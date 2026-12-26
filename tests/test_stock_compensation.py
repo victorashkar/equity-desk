@@ -313,9 +313,9 @@ def test_coca_cola_default_share_by_hand(wh):
 
 
 def test_which_companies_hold_stock_pay_in_the_margin(wh):
-    # HOW_IT_WORKS section 8: of the 50 companies with a complete default DCF,
-    # 39 take the reinvestment rate from capex and depreciation (stock pay
-    # inside the margin) and 11 from reported free cash flow (a separate line).
+    # HOW_IT_WORKS section 8: of the 55 companies with a complete default DCF,
+    # 43 take the reinvestment rate from capex and depreciation (stock pay
+    # inside the margin) and 12 from reported free cash flow (a separate line).
     # Philip Morris and Southern tag no stock pay but get a default DCF, as
     # their margins already hold it; with the switch off they wait for a share.
     full, line = [], []
@@ -327,12 +327,12 @@ def test_which_companies_hold_stock_pay_in_the_margin(wh):
         full.append(t)
         if not i.sbc_in_margin:
             line.append(t)
-    assert len(full) == 50 and len(line) == 11
-    assert sorted(line) == ["ABBV", "AMD", "AVGO", "INTC", "MAR", "MSFT", "PWR", "TMO", "TSLA",
-                            "TXN", "UNP"]
+    assert len(full) == 55 and len(line) == 12
+    assert sorted(line) == ["ABBV", "AMD", "AVGO", "GOOGL", "INTC", "MAR", "MSFT", "PWR", "TMO",
+                            "TSLA", "TXN", "UNP"]
     for t in ("PM", "SO"):
         i = val.company_inputs(wh, t)
         assert t in full and i.defaults["sbc_rate"].value is None and i.sbc_in_margin
         assert [s.key for s in i.missing_assumptions({val.COUNT_SBC: False})] == ["sbc_rate"]
     how = " ".join((config.ROOT / "docs" / "HOW_IT_WORKS.md").read_text(encoding="utf-8").split())
-    assert "Of the 50 companies with a complete default DCF, 39 are in the first row and 11 in the second" in how
+    assert "Of the 55 companies with a complete default DCF, 43 are in the first row and 12 in the second" in how

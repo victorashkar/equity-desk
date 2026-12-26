@@ -147,9 +147,9 @@ def test_every_solved_value_plugged_back_returns_the_close_within_a_cent(wh):
             else:
                 # Out of reach: the value at both ends of the range is on one side of the close.
                 assert (im.value_at_low < i.price) == (im.value_at_high < i.price), (t, im.key)
-    # On the committed extract: 50 priced companies with every default, 88 of
-    # their 100 implied values solved (47 growths, 41 margins).
-    assert companies == 50 and solved == 88
+    # On the committed extract: 55 priced companies with every default, 98 of
+    # their 110 implied values solved (52 growths, 46 margins).
+    assert companies == 55 and solved == 98
 
 
 def test_coca_cola_record_against_the_mart(wh):

@@ -67,7 +67,8 @@ def test_screener_speed_reports_latency_on_the_full_universe(wh):
     # Every metric present: every company has a stored price now, so what
     # keeps a company out is a figure its filings lack (J&J has no operating
     # income, so no EV/EBIT; banks have no gross margin).
-    assert sizes["all eleven fiscal-year metrics bounded, by EV/EBIT; drop missing"] == 32
+    # 33 with the multi-class companies' summed cover-page counts (32 before).
+    assert sizes["all eleven fiscal-year metrics bounded, by EV/EBIT; drop missing"] == 33
 
 
 def test_dcf_summary_runs_every_company(wh):
@@ -86,7 +87,7 @@ def test_dcf_summary_runs_every_company(wh):
     # value gives back the close within a cent, and the count of companies
     # priced above their own three-year growth is the companies' own rows.
     rv = d["reverse_dcf"]
-    assert rv["priced"] == len(d["priced"]) == 50
+    assert rv["priced"] == len(d["priced"]) == 55
     assert rv["worst_plug_back_gap"] < 0.01
     assert rv["growth_solved"] + len(rv["growth_no_solution"]) == rv["priced"]
     above = [t for t, r in rv["companies"].items() if r["implied_growth"] is not None
@@ -173,12 +174,15 @@ def test_market_coverage_counts_what_the_prices_reach(wh):
     # A P/E needs diluted EPS; EV/EBIT a cover-page share count, both debt
     # lines, cash and operating income; FCF yield a share count, operating
     # cash flow and capex. Before every company had a price: 5, 4 and 5.
-    assert m["screener_with_value"] == {"fy": {"pe": 97, "ev_ebit": 52, "fcf_yield": 75},
-                                        "ttm": {"pe": 84, "ev_ebit": 50, "fcf_yield": 71}}
+    # The 15 companies with more than one class of common stock have a count
+    # since their classes are summed (share_classes.py): before, 97, 52 and 75
+    # (TTM 84, 50 and 71). The TTM P/E is market cap / TTM net income.
+    assert m["screener_with_value"] == {"fy": {"pe": 97, "ev_ebit": 59, "fcf_yield": 87},
+                                        "ttm": {"pe": 99, "ev_ebit": 58, "fcf_yield": 83}}
     # Constellation Energy trades from 2022-01-19, one monthly return short of 60.
     assert m["beta_regressed"] == 99 and list(m["beta_one"]) == ["CEG"]
     assert "only 59 monthly returns of CEG" in m["beta_one"]["CEG"]
     assert [c["ticker"] for c in m["beta_clipped"]] == ["AMD", "CVNA"]   # above 2.5
     assert m["price_issues"] == {"jump": 7, "split": 41}
     assert [a["ticker"] for a in m["split_adjusted_snapshot"]] == ["BKNG", "CRWD", "CVNA", "SCCO", "SPGI"]
-    assert "P/E for 97, EV/EBIT for 52, FCF yield for 75" in market_report(m)
+    assert "P/E for 97, EV/EBIT for 59, FCF yield for 87" in market_report(m)

@@ -358,6 +358,19 @@ def _sources_sheet(wb: Workbook, sources: Sources | None, inputs: val.Inputs):
         s.put(f"E{r}", acc)
         s.put(f"F{r}", form)
         s.put(f"H{r}", url)
+        # A multi-class company's count is the sum of its classes on the
+        # stated basis (share_classes.py): one line per class, read from the
+        # filing's own XBRL instance.
+        for c in inputs.share_classes:
+            r += 1
+            s.put(f"A{r}", f"  Class {c.share_class} (cover page, {c.basis})")
+            s.put(f"B{r}", c.as_of)
+            s.put(f"C{r}", c.shares, fmt="#,##0")
+            s.put(f"D{r}", f"dei:EntityCommonStockSharesOutstanding [{c.member}] x "
+                           f"{c.factor:g} ({c.factor_basis})")
+            s.put(f"E{r}", c.accession)
+            s.put(f"F{r}", c.form)
+            s.put(f"H{r}", c.source_url)
 
 
 def _save(wb: Workbook) -> bytes:
