@@ -38,7 +38,7 @@ import urllib.request
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from capture_screenshots import CHROME_CANDIDATES, Page, free_port, wait_http  # noqa: E402
+from capture_screenshots import CHROME_CANDIDATES, Page, free_port, start_app, wait_http  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 DOCS = ROOT / "docs"
@@ -77,9 +77,14 @@ def tickers() -> list[str]:
 
 
 def open_summary(page: Page, base: str, ticker: str, theme: str = "light") -> None:
-    page.call("Page.navigate", url=f"{base}/summary/{ticker}?theme={theme}")
-    page.wait(f"document.readyState === 'complete' && document.title.startsWith({json.dumps(ticker + ' ')})",
-              f"the {ticker} summary", 60)
+    url = f"{base}/summary/{ticker}?theme={theme}"
+    page.call("Page.navigate", url=url)
+    try:
+        page.wait(f"document.readyState === 'complete' && document.title.startsWith({json.dumps(ticker + ' ')})",
+                  f"the {ticker} summary", 60)
+    except RuntimeError as e:
+        seen = page.js("[location.href, document.readyState, document.title]")
+        raise RuntimeError(f"{e} at {url}; the browser has {seen}") from None
 
 
 def print_pdf(page: Page, paper: str) -> bytes:
@@ -122,11 +127,10 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     names = tickers()
     tmp = Path(tempfile.mkdtemp(prefix="equity-desk-print-"))
-    app_port, cdp_port = free_port(), free_port()
     env = {**os.environ, "EQUITY_DESK_WATCHLISTS": str(tmp / "watchlists.sqlite"),
            "EQUITY_DESK_ASSISTANT": "extractive"}
-    app = subprocess.Popen([sys.executable, "-m", "equity_desk.app", "--port", str(app_port)],
-                           env=env, cwd=ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    app, base = start_app(env, tmp / "app.log")
+    cdp_port = free_port()          # picked while the app holds its own port
     browser = subprocess.Popen([chrome, "--headless=new", f"--remote-debugging-port={cdp_port}",
                                 f"--user-data-dir={tmp / 'chrome'}", "--no-first-run",
                                 "--hide-scrollbars", "about:blank"],
@@ -134,8 +138,6 @@ def main(argv: list[str] | None = None) -> int:
     report: dict = {"run": None, "pages": {}, "faults": []}
     faults = report["faults"]
     try:
-        base = f"http://127.0.0.1:{app_port}"
-        wait_http(f"{base}/", 180)
         wait_http(f"http://127.0.0.1:{cdp_port}/json/version")
         target = next(t for t in json.loads(urllib.request.urlopen(
             f"http://127.0.0.1:{cdp_port}/json").read()) if t["type"] == "page")

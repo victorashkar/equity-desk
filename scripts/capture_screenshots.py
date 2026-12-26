@@ -53,6 +53,41 @@ def wait_http(url: str, seconds: float = 60) -> None:
     raise RuntimeError(f"{url} did not answer")
 
 
+def start_app(env: dict, log: Path, seconds: float = 180, attempts: int = 3):
+    """Start the app on a free port and wait until it is this process that
+    answers there. Returns (process, base URL).
+
+    free_port() only says a port was free a moment ago. The app takes some
+    seconds to import before it binds, and if another program takes the port
+    in that time the app exits with "Address already in use" while the other
+    program keeps answering, so the browser would load someone else's pages.
+    The app is taken to be up only once its own log says it is running on
+    the port (Werkzeug writes that line after the bind) and the port answers.
+    A lost port is retried on a new one; any other exit raises with the log.
+    """
+    for _ in range(attempts):
+        port = free_port()
+        with open(log, "wb") as out:
+            app = subprocess.Popen([sys.executable, "-m", "equity_desk.app", "--port", str(port)],
+                                   env=env, cwd=ROOT, stdout=out, stderr=subprocess.STDOUT)
+        base = f"http://127.0.0.1:{port}"
+        end = time.time() + seconds
+        while time.time() < end and app.poll() is None:
+            if f"Running on {base}" in log.read_text(encoding="utf-8", errors="replace"):
+                wait_http(f"{base}/", max(end - time.time(), 5))
+                return app, base
+            time.sleep(0.3)
+        text = log.read_text(encoding="utf-8", errors="replace")
+        if app.poll() is None:
+            app.terminate()
+            app.wait(10)
+            raise RuntimeError(f"the app did not start within {seconds:.0f} s:\n{text[-3000:]}")
+        if "Address already in use" not in text:
+            raise RuntimeError(f"the app exited with code {app.returncode}:\n{text[-3000:]}")
+        print(f"port {port} was taken before the app could bind it; trying another")
+    raise RuntimeError(f"the app could not bind a free port in {attempts} tries")
+
+
 class Page:
     """The few DevTools protocol calls this script needs."""
 
