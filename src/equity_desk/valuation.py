@@ -1,7 +1,8 @@
 """Valuation: a five-year free cash flow DCF discounted at a weighted average
 cost of capital (WACC), a WACC by terminal growth sensitivity grid, bear,
 base and bull scenarios from the company's own filed years and a tornado of
-each assumption's effect on value. The peer multiples are in multiples.py.
+each assumption's effect on value, and a Shapley attribution of the change from
+the default value to each moved assumption. The peer multiples are in multiples.py.
 
 The DCF, step by step (year t = 1..5 after the latest fiscal year, year 0):
 
@@ -94,6 +95,7 @@ are the business, but book equity and the return earned on it do.
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field, replace
 from datetime import date, timedelta
 
@@ -1126,6 +1128,134 @@ def ri_sensitivity(book_equity: float, shares: float, a: RIAssumptions,
                 row.append(None)
         values.append(row)
     return Grid(rates, roes, values)
+
+
+# ---------------------------------------------------------------- attribution: default to the sliders
+#
+# The value at the sliders differs from the default value because several
+# assumptions moved at once, and they interact: a higher margin is worth more
+# at a higher growth rate, a lower WACC more at a higher terminal growth.
+# Moving them one at a time in some order and crediting each with the change
+# it made would give a different split for every order. The Shapley value
+# (Shapley, 1953) takes the average over every order instead. For the n moved
+# assumptions N, with v(S) the value per share with the assumptions in S at
+# their new values and the rest at their defaults:
+#
+#     effect_i = sum over S in N without i of
+#                |S|! (n - |S| - 1)! / n!  x  (v(S + i) - v(S))
+#
+# exact over the 2^n subsets of the moved assumptions (13 at most: eleven
+# sliders and two switches, 8,192 DCFs). The effects add up to
+# v(N) - v({}), the value at the sliders less the default value, whatever the
+# order; one moved assumption gets the whole change; two assumptions whose
+# effects multiply split their cross term equally (tests/test_attribution.py
+# works a toy company by hand). An assumption that changes the value in no
+# combination (the stock pay share while it is counted inside the margin)
+# gets exactly zero.
+
+SWITCH_LABELS = {MID_YEAR: "Mid-year discounting (switch)",
+                 COUNT_SBC: "Count stock pay as a cost (switch)"}
+
+
+@dataclass(frozen=True)
+class Part:
+    key: str
+    label: str
+    old: float | bool               # the default
+    new: float | bool               # the value at the slider (or switch)
+    effect: float                   # US$ per share: the Shapley value
+    unit: str = "%"                 # "%", "x" (beta) or "switch"
+
+
+@dataclass(frozen=True)
+class Attribution:
+    start: float | None             # the default value per share
+    end: float | None               # the value per share at the sliders
+    parts: list[Part]               # one per moved assumption, in slider order
+    reason: str = ""                # why the attribution is not available
+
+    @property
+    def available(self) -> bool:
+        return self.start is not None and self.end is not None
+
+    @property
+    def total(self) -> float:
+        return self.end - self.start
+
+
+def shapley(n: int, value) -> tuple[list[float], float, float]:
+    """Exact Shapley values of n players: value(mask) is the worth of the
+    subset whose bits are set, called once per subset (2^n calls). Returns
+    the n values, the worth of no player and the worth of all."""
+    v = [value(mask) for mask in range(1 << n)]
+    fact = [math.factorial(k) for k in range(n + 1)]
+    weight = [fact[k] * fact[n - k - 1] / fact[n] for k in range(n)]
+    phi = []
+    for i in range(n):
+        bit = 1 << i
+        phi.append(sum(weight[bin(m).count("1")] * (v[m | bit] - v[m])
+                       for m in range(1 << n) if not m & bit))
+    return phi, v[0], v[-1]
+
+
+def _attribute(keys: list[str], labels: dict, units: dict, old: dict, new: dict,
+               value) -> Attribution:
+    """Shapley split of value(new) - value(old) over the keys whose value
+    differs. value(point) is the value per share at a dict of every key, or
+    raises ValueError where there is none; then the attribution is not
+    available and says which combination failed."""
+    moved = [k for k in keys if old[k] != new[k]]
+    failed = []
+
+    def worth(mask: int) -> float:
+        point = {**old, **{k: new[k] for j, k in enumerate(moved) if mask >> j & 1}}
+        try:
+            return value(point)
+        except ValueError as e:
+            failed.append((mask, str(e)))
+            return math.nan
+
+    phi, start, end = shapley(len(moved), worth)
+    if failed:
+        mask, why = failed[0]
+        which = [labels[k].lower() for j, k in enumerate(moved) if mask >> j & 1]
+        at = ("with " + ", ".join(which) + " moved and the rest at their defaults"
+              if which else "at the defaults")
+        return Attribution(None, None, [], f"not computed: {at}, {why}, and every combination "
+                                           "of the moved assumptions needs a value")
+    parts = [Part(k, labels[k], old[k], new[k], e, units[k]) for k, e in zip(moved, phi)]
+    return Attribution(start, end, parts)
+
+
+def attribution(base: Base, default: Assumptions, current: Assumptions) -> Attribution:
+    """Split the DCF value per share at `current` less that at `default`
+    among the moved sliders and switches by Shapley values."""
+    keys = [s.key for s in SPECS] + [MID_YEAR, COUNT_SBC]
+    labels = {**{s.key: s.label for s in SPECS}, **SWITCH_LABELS}
+    units = {**{s.key: s.unit for s in SPECS}, MID_YEAR: "switch", COUNT_SBC: "switch"}
+
+    def value(point: dict) -> float:
+        a = replace(default, **point)
+        if a.discount_rate <= a.terminal_growth:
+            raise ValueError(f"the WACC {a.discount_rate:.2%} is not above terminal growth "
+                             f"{a.terminal_growth:.2%}")
+        return dcf(base, a).per_share
+
+    return _attribute(keys, labels, units, {k: getattr(default, k) for k in keys},
+                      {k: getattr(current, k) for k in keys}, value)
+
+
+def ri_attribution(book_equity: float, shares: float, default: RIAssumptions,
+                   current: RIAssumptions) -> Attribution:
+    """The same split of the residual income value over its four sliders."""
+    keys = [s.key for s in RI_SPECS]
+
+    def value(point: dict) -> float:
+        return residual_income(book_equity, shares, RIAssumptions(**point)).per_share
+
+    return _attribute(keys, {s.key: s.label for s in RI_SPECS}, {k: "%" for k in keys},
+                      {k: getattr(default, k) for k in keys},
+                      {k: getattr(current, k) for k in keys}, value)
 
 
 # ---------------------------------------------------------------- beta from stored closes

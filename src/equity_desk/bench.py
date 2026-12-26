@@ -765,7 +765,25 @@ def dcf_summary(con, rounds: int = 200) -> dict:
         mu.value(con, i.ticker, [p.ticker for p in model.peers.get(i.ticker, [])])
         mu.traded_range(con, i.ticker)
         times.append(time.perf_counter() - t0)
+    # The waterfall's worst case: every slider one step up from its default
+    # and both switches flipped, 13 assumptions and 2^13 = 8,192 DCFs.
+    att_times, att_error, att_ok = [], 0.0, 0
+    for t in complete:
+        i = inputs[t]
+        d = i.assumptions()
+        moved = replace(d, mid_year=not d.mid_year, count_sbc=not d.count_sbc,
+                        **{s.key: getattr(d, s.key) + s.step for s in val.SPECS})
+        if moved.discount_rate <= moved.terminal_growth:
+            continue
+        t0 = time.perf_counter()
+        at = val.attribution(i.base, d, moved)
+        att_times.append(time.perf_counter() - t0)
+        if at.available:
+            att_ok += 1
+            att_error = max(att_error, abs(sum(p.effect for p in at.parts) - at.total))
     return {"companies": len(inputs), "complete_defaults": len(complete),
+            "attribution_all_moved": {**_ms_stats(att_times), "available": att_ok,
+                                      "max_sum_error": att_error},
             "financial_among_complete": sum(inputs[t].is_financial for t in complete),
             "missing": dict(sorted(missing.items(), key=lambda kv: -kv[1])),
             "grid_centre_equals_base": grid_ok, "priced": priced,
@@ -1346,6 +1364,9 @@ def report(r: dict) -> str:
         f"{d['complete_defaults']}; tornado centre equals the base case for "
         f"{d['tornado_centre_equals_base']}; largest swing: "
         + ", ".join(f"{k} {v}" for k, v in d["tornado_top_assumption"].items()),
+        f"  waterfall with all 11 sliders and both switches moved (8,192 DCFs): median "
+        f"{d['attribution_all_moved']['p50_ms']} ms (n={d['attribution_all_moved']['n']}), parts "
+        f"sum to the change within {d['attribution_all_moved']['max_sum_error']:.1e}",
         f"  one slider move (DCF, grid, scenarios, tornado, peer multiples): median {d['slider_recompute']['p50_ms']} ms, "
         f"p95 {d['slider_recompute']['p95_ms']} ms (n={d['slider_recompute']['n']})",
     ]
