@@ -284,13 +284,12 @@ flowchart LR
     PAS --> AB --> WH
     WH --> TR --> DBT --> DB
     WH --> DB
-    DB --> Q & VAL & MULT & PEER & LEARN & SRCH & ASK & SUMM
+    DB --> Q & VAL & MULT & PEER & LEARN & SRCH & ASK & SUMM & DUP
     Q --> SCR & APP & TRD
-    TRD --> APP
+    TRD & DUP --> APP
     DB & VAL --> CMP --> APP
     DB --> PCT --> SCR & APP
     DB --> MH --> APP & EVAL
-    DB --> DUP --> APP
     IND & SCR --> APP
     SCR --> SCAT --> APP
     VAL --> SURF & BT
@@ -436,12 +435,7 @@ The walk found one real fault: Dash's number box beside each slider committed it
 
 ### Peers
 
-For every company the five nearest peers by cosine similarity of 17 standardised ratios. 100 of 490 (20.4%)
-top-5 peers share the company's 2-digit SIC code, against 8.0% for random peers and a ceiling of 65.5%; no
-one of 1,000 label shuffles reached 100. The peers are companies with a similar financial shape, not
-competitors: Walmart's nearest are TJX, CVS and UPS before Costco. With the two bank ratios, 22 of the 24
-finance filers get five peers instead of 18 (56 of their 110 peer slots go to another finance filer, 30 of
-90 before): Wells Fargo's nearest are now Bank of America, BNY and Citigroup.
+For every company the five nearest peers by cosine similarity of 17 standardised ratios. 100 of 490 (20.4%) top-5 peers share the company's 2-digit SIC code, against 8.0% for random peers and a ceiling of 65.5%; no one of 1,000 label shuffles reached 100. The peers are companies with a similar financial shape, not competitors: Walmart's nearest are TJX, CVS and UPS before Costco. With the two bank ratios, 22 of the 24 finance filers get five peers instead of 18 (56 of their 110 peer slots go to another finance filer, 30 of 90 before): Wells Fargo's nearest are now Bank of America, BNY and Citigroup.
 
 ## How to run
 
