@@ -278,15 +278,24 @@ def test_schema_tests_pass_on_the_extract(tmp_path):
     stg_figure_vintages and 3 on stg_cover_shares. Four more on
     stg_cover_shares (issue #126) make 210: one count per filing and date,
     each multi-class count the sum of its classes x factor in
-    raw.cover_shares, and the number of classes present and from 0 to 6."""
+    raw.cover_shares, and the number of classes present and from 0 to 6.
+    28 for the calendar years (issue #129) make 238: 16 on
+    fundamentals_calendar (the key, the 46-day rule, contiguity, the window's
+    length and start, flows NULL on a refused year, the quarters used named,
+    the flows equal to mart.ttm's at the closing quarter, free cash flow, the
+    refusal reasons and column checks), 11 on ratios_calendar (the key, its
+    rows are calendar years, growth only when the two years join, the growth
+    formula, column checks and margin ranges), and 1 on fundamentals_quarterly:
+    every quarter ending within 46 days of a 31 December has a calendar year
+    closing on it or on a nearer quarter."""
     db = _computed_warehouse(tmp_path)
     out = pipeline.schema_tests(db, "2026-12-22", tmp_path / "dbt")
     assert out["ran"] is True
-    assert (out["tests"], out["pass"], out["warn"], out["fail"], out["error"]) == (210, 209, 1, 0, 0)
+    assert (out["tests"], out["pass"], out["warn"], out["fail"], out["error"]) == (238, 237, 1, 0, 0)
     assert out["failed"] == []
     assert out["warned"] == ["net_margin_above_1_for_review (1 rows)"]
     assert pipeline.format_schema_tests(out).startswith(
-        "dbt schema tests: 210 run, 209 pass, 1 warn, 0 fail, 0 error")
+        "dbt schema tests: 238 run, 237 pass, 1 warn, 0 fail, 0 error")
 
 
 @needs_dbt

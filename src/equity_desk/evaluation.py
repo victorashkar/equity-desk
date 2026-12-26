@@ -90,6 +90,15 @@ tables, and compares them with what the warehouse holds.
              the eight quarters are contiguous, the three year-earlier TTM
              figures, the three growths and the two margins, recomputed by
              bench.python_ttm_growth from the quarterly values rebuilt from raw.
+  calendar   Every column of mart.fundamentals_calendar (the closing quarter
+             within 46 days of 31 December, the fiscal quarters used, the
+             window's start and length, contiguity and the refusal reason,
+             each flow) and every row of mart.ratios_calendar, missing ones
+             included, recomputed by bench.python_calendar (the 46-day rule
+             and contiguity written again) from the quarterly values the
+             quarter family rebuilt from the raw 10-Q and 10-K rows, on the
+             quarter calendar whose every end the quarter family found in
+             the raw facts.
   price      Every stored Yahoo row of the 100 companies, SPY and QQQ
              (raw.prices) against the raw price file the manifest names:
              same date, open, high, low, close, split-adjusted close and
@@ -191,8 +200,9 @@ from pathlib import Path
 from . import assistant as asst
 from . import config
 from . import multiples_history as mh
-from .bench import (PCT_TOL, TTM_USD, USD_TOL, add_average_balances, add_printed_loans, python_ratios,
-                    python_ttm_growth, python_ttm_ratios)
+from .bench import (PCT_TOL, TTM_USD, USD_TOL, add_average_balances, add_printed_loans,
+                    calendar_comparisons, python_calendar, python_ratios, python_ttm_growth,
+                    python_ttm_ratios)
 from .concepts import (BRIDGE_CONCEPTS, CONCEPTS, DCF_CONCEPTS, CONCEPTS_BY_KEY, CORE_CONCEPTS, PROVISION_PARTS,
                        TEMPORARY_EQUITY, TOTAL_EQUITY_WITH_NCI, TOTAL_PROVISION)
 from .fetch import ANNUAL_FORMS, EARLIEST_QUARTER_END, QUARTERLY_FORMS, SEC_FACTS
@@ -1416,6 +1426,20 @@ def ttm_growth_checks(con, values: dict[str, dict[tuple[int, int], dict[str, flo
     return fam
 
 
+def calendar_checks(con, values: dict[str, dict[tuple[int, int], dict[str, float]]]) -> Family:
+    """Every column of mart.fundamentals_calendar and every row of
+    mart.ratios_calendar against bench.python_calendar on the quarterly
+    values rebuilt from raw; a company-year on one side only fails."""
+    fam = Family("calendar", "column")
+    cal = _calendar(con)
+    expected = {t: python_calendar([(q["fiscal_year"], q["fiscal_quarter"], q["period_start"],
+                                     q["period_end"]) for q in qs], values.get(t, {}))
+                for t, qs in cal.items()}
+    for ticker, year, column, sql, py, ok in calendar_comparisons(con, expected):
+        fam.add(ok, ticker=ticker, calendar_year=year, column=column, sql=sql, raw=py)
+    return fam
+
+
 def ttm_valuation_checks(con, fam: Family, values, extract_dir: Path,
                          raw_facts: dict[str, RawFacts] | None = None,
                          annual_values: dict | None = None) -> None:
@@ -1716,6 +1740,7 @@ def run_checks(con, extract_dir: Path = config.EXTRACT_DIR) -> dict[str, Family]
             "quarter": quarter,
             "ttm_ratio": ttm_ratio_checks(con, q_values),
             "ttm_growth": ttm_growth_checks(con, q_values),
+            "calendar": calendar_checks(con, q_values),
             "price": price_checks(con, extract_dir),
             "cover_classes": cover_class_checks(con, extract_dir),
             "multiples_history": multiples_history_checks(con, extract_dir),
@@ -2032,6 +2057,7 @@ GATED = ("faithfulness", "answer_accuracy", "refusal_accuracy", "unanswerable_ac
          "check_pass_rate", "check_pass_rate_fact", "check_pass_rate_ratio",
          "check_pass_rate_identity", "check_pass_rate_valuation", "check_pass_rate_revision",
          "check_pass_rate_quarter", "check_pass_rate_ttm_ratio", "check_pass_rate_ttm_growth",
+         "check_pass_rate_calendar",
          "check_pass_rate_price", "check_pass_rate_multiples_history",
          "check_pass_rate_company_view")
 GATED_COUNTS = ("questions", "checks", "company_view_figures")
@@ -2074,6 +2100,8 @@ def gate(current: dict, frozen: dict) -> list[str]:
     """Every score and count that is below its frozen value."""
     drops = []
     for k in GATED:
+        if k not in frozen["scores"]:      # a family added since the last freeze cannot drop
+            continue
         if current["scores"][k] < frozen["scores"][k] - 1e-9:
             drops.append(f"{k} fell from {frozen['scores'][k]:.4%} to {current['scores'][k]:.4%}")
     for k in GATED_COUNTS:

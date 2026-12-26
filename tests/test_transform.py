@@ -4,6 +4,7 @@ The dbt tests are skipped when dbt-duckdb is not installed (pip install -e ".[db
 CI installs it, so they always run there.
 """
 
+import re
 import shutil
 import sys
 from pathlib import Path
@@ -21,7 +22,7 @@ from conftest import FIXED_TODAY
 
 MARTS = ["fundamentals_wide", "ratios", "valuation_snapshot", "freshness", "revisions",
          "fundamentals_quarterly", "ttm", "ratios_ttm", "ttm_growth", "ratio_percentiles",
-         "multiples_history"]
+         "multiples_history", "fundamentals_calendar", "ratios_calendar"]
 
 HAS_DBT = bool(shutil.which("dbt") or Path(sys.executable).with_name("dbt").exists())
 needs_dbt = pytest.mark.skipif(not HAS_DBT, reason="dbt-duckdb not installed")
@@ -109,3 +110,36 @@ def test_dbt_build_fails_on_an_impossible_gross_margin(tmp_path):
     result = dbt_build(db, as_of=FIXED_TODAY, target_dir=tmp_path)
     assert result.returncode != 0
     assert "FAIL 1 gross_margin_between_minus_1_and_1" in result.stdout
+
+
+@needs_dbt
+def test_dbt_calendar_tests_catch_the_46_day_rule_both_ways_and_a_broken_window(tmp_path):
+    # Four tampered calendar rows, each caught by its own schema test:
+    #  * Coca-Cola's calendar 2025 moved to close on 31 March 2026 (90 days
+    #    after 31 December): the rule one way, a closing quarter beyond 46 days;
+    #  * Apple's calendar 2024 deleted: the rule the other way, a quarter
+    #    within 46 days of 31 December (28 December 2024) closing no year;
+    #  * Microsoft's calendar 2025 starting a week late: the window no longer
+    #    starts the day after the quarter four back ends;
+    #  * Walmart's calendar 2025 marked contiguous with a refusal reason.
+    db = tmp_path / "wh.duckdb"
+    con = build(db, config.EXTRACT_DIR, today=FIXED_TODAY)
+    con.execute("UPDATE mart.fundamentals_calendar SET period_end = DATE '2026-03-31', "
+                "days_from_year_end = 90 WHERE ticker='KO' AND calendar_year=2025")
+    con.execute("DELETE FROM mart.ratios_calendar WHERE ticker='AAPL' AND calendar_year=2024")
+    con.execute("DELETE FROM mart.fundamentals_calendar WHERE ticker='AAPL' AND calendar_year=2024")
+    con.execute("UPDATE mart.fundamentals_calendar SET window_start = window_start + 7 "
+                "WHERE ticker='MSFT' AND calendar_year=2025")
+    con.execute("UPDATE mart.fundamentals_calendar SET refusal_reason = 'a fiscal quarter is missing' "
+                "WHERE ticker='WMT' AND calendar_year=2025")
+    con.close()
+
+    result = dbt_build(db, as_of=FIXED_TODAY, target_dir=tmp_path, command="test")
+    assert result.returncode != 0
+    failed = dict((name, int(n)) for n, name in re.findall(r"FAIL (\d+) (\w+)", result.stdout))
+    assert failed["calendar_year_closes_within_46_days_of_31_december"] == 1        # KO
+    # Apple's 28 December 2024 quarter, and Coca-Cola's 31 December 2025
+    # quarter, which its moved row no longer closes on.
+    assert failed["every_quarter_within_46_days_of_31_december_has_a_calendar_year"] == 2
+    assert failed["calendar_window_starts_the_day_after_the_quarter_four_back_ends"] == 1
+    assert failed["calendar_contiguous_means_four_joined_quarters"] == 1
