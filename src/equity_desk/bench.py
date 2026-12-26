@@ -4,7 +4,9 @@
    in plain Python straight from the normalised XBRL facts (not from the
    warehouse tables) and compared; the trailing twelve-month ratios of
    mart.ratios_ttm likewise from the quarterly facts (quarterly.py), with the
-   four-quarter windows and their contiguity rule written again in Python. Percentages and multiples must agree within
+   four-quarter windows and their contiguity rule written again in Python, and
+   every column of mart.fundamentals_calendar and mart.ratios_calendar from the
+   46-day calendar-year rule written again (python_calendar). Percentages and multiples must agree within
    0.01 percentage points / 0.0001; dollar amounts within one dollar. A ratio
    that is NULL in SQL must also be uncomputable in Python (missing stays missing).
 2. XBRL concept coverage: share of the 25 core dictionary concepts found for
@@ -397,6 +399,247 @@ def ttm_summary(con) -> dict:
                     "FROM mart.ttm_growth").fetchone()])),
             "first_quarter_end": str(con.execute(
                 "SELECT min(period_end) FROM mart.fundamentals_quarterly").fetchone()[0])}
+
+
+# ------------------------------------------------------------------ calendar years
+
+CALENDAR_WINDOW_DAYS = 46     # the closing quarter ends within 46 days of 31 December
+CALENDAR_MISSING = "a fiscal quarter is missing"
+CALENDAR_NO_START = "the first quarter has no stored start date"
+CALENDAR_NO_JOIN = ("the four quarters do not join (a quarter does not start the day after "
+                    "the previous one ends)")
+CALENDAR_FLOWS = TTM_FLOWS + ("free_cash_flow",)
+CALENDAR_BALANCE = ("cash", "current_assets", "total_assets", "current_liabilities",
+                    "long_term_debt", "short_term_debt", "equity")
+
+
+def python_calendar(quarters: list[tuple[int, int, str | None, str]],
+                    values: dict[tuple[int, int], dict[str, float]]) -> dict[int, dict]:
+    """Recompute mart.fundamentals_calendar and mart.ratios_calendar for one
+    company from its quarter calendar [(fiscal year, quarter, start, end)] and
+    {(fiscal year, quarter): {concept: value}}, written from the rule:
+
+    For each calendar year Y, look at every quarter end and its distance in
+    days to 31 December Y. The quarters within 46 days are candidates; the
+    nearest closes the year (the earlier on a tie). The year's quarters are the
+    closing quarter and the three stored before it. The year is refused when
+    there are fewer than four of them or their numbers (fiscal year x 4 +
+    quarter) skip one, when the first has no start date, or when a quarter
+    does not start the day after the one before ends. A flow is the sum over
+    the four only when all four report it. Ratios are those of the TTM marts;
+    growth needs year Y - 1 refused by none of these rules, closing exactly
+    four quarters earlier and ending the day before year Y starts, and a
+    positive figure in Y - 1.
+
+    Returns {calendar_year: row}, the row's "ratios" a {ratio: value} dict."""
+    qs = sorted(quarters, key=lambda q: q[3])
+    closing: dict[int, tuple[int, int]] = {}      # year -> (position in qs, signed days)
+    for i, q in enumerate(qs):
+        end = date.fromisoformat(q[3])
+        for year in (end.year - 1, end.year):
+            days = (end - date(year, 12, 31)).days
+            if abs(days) > CALENDAR_WINDOW_DAYS:
+                continue
+            if year not in closing or abs(days) < abs(closing[year][1]):
+                closing[year] = (i, days)          # qs is in date order: earlier wins a tie
+    rows: dict[int, dict] = {}
+    for year, (i, days) in sorted(closing.items()):
+        window = qs[max(0, i - 3):i + 1]
+        number = [w[0] * 4 + w[1] for w in window]
+        if len(window) < 4 or number[-1] - number[0] != 3:
+            reason = CALENDAR_MISSING
+        elif window[0][2] is None:
+            reason = CALENDAR_NO_START
+        elif any(b[2] != _next_day(a[3]) for a, b in zip(window, window[1:])):
+            reason = CALENDAR_NO_JOIN
+        else:
+            reason = None
+        last = qs[i]
+        flows: dict[str, float | None] = {}
+        for c in TTM_FLOWS:
+            parts = [values.get((w[0], w[1]), {}).get(c) for w in window]
+            flows[c] = sum(parts) if reason is None and None not in parts else None
+        flows["free_cash_flow"] = (flows["operating_cash_flow"] - flows["capex"]
+                                   if None not in (flows["operating_cash_flow"], flows["capex"])
+                                   else None)
+        bs = values.get((last[0], last[1]), {})
+        rows[year] = {
+            "fiscal_year": last[0], "fiscal_quarter": last[1],
+            "first_fiscal_year": window[0][0], "first_fiscal_quarter": window[0][1],
+            "quarters_used": ", ".join(sorted(f"FY{w[0]} Q{w[1]}" for w in window)),
+            "window_start": window[0][2],
+            "period_end": last[3], "days_from_year_end": days,
+            "contiguous": reason is None, "refusal_reason": reason,
+            "window_days": ((date.fromisoformat(last[3]) - date.fromisoformat(window[0][2])).days + 1
+                            if reason is None else None),
+            "closing_number": number[-1],
+            **flows, **{k: bs.get(k) for k in CALENDAR_BALANCE},
+        }
+    for year, r in rows.items():
+        g = {k: r[k] for k in CALENDAR_BALANCE}.get
+        gp = r["gross_profit"]
+        if gp is None and r["revenue"] is not None and r["cost_of_revenue"] is not None:
+            gp = r["revenue"] - r["cost_of_revenue"]
+        debt = (g("long_term_debt") + g("short_term_debt")
+                if g("long_term_debt") is not None and g("short_term_debt") is not None else None)
+        tax_rate = _div(r["income_tax"], r["pretax_income"])
+        nopat = (r["operating_income"] * (1 - tax_rate)
+                 if r["operating_income"] is not None and tax_rate is not None else None)
+        invested = (g("equity") + debt - g("cash") if None not in (g("equity"), debt, g("cash"))
+                    else None)
+        prev = rows.get(year - 1)
+        join = bool(prev and r["contiguous"] and prev["contiguous"]
+                    and r["closing_number"] - prev["closing_number"] == 4
+                    and r["window_start"] == _next_day(prev["period_end"]))
+
+        def growth(c: str) -> float | None:
+            if not join or r[c] is None or prev[c] is None or prev[c] <= 0:
+                return None
+            return r[c] / prev[c] - 1
+
+        r["ratios"] = {
+            "revenue": r["revenue"], "operating_income": r["operating_income"],
+            "net_income": r["net_income"], "free_cash_flow": r["free_cash_flow"],
+            "gross_margin": _div(gp, r["revenue"]),
+            "operating_margin": _div(r["operating_income"], r["revenue"]),
+            "net_margin": _div(r["net_income"], r["revenue"]),
+            "fcf_margin": _div(r["free_cash_flow"], r["revenue"]),
+            "roe": _div(r["net_income"], g("equity")),
+            "roic": _div(nopat, invested),
+            "revenue_growth": growth("revenue"),
+            "operating_income_growth": growth("operating_income"),
+            "net_income_growth": growth("net_income"),
+            "debt_to_equity": _div(debt, g("equity")),
+            "current_ratio": _div(g("current_assets"), g("current_liabilities")),
+        }
+    return rows
+
+
+CALENDAR_COLUMNS = ("fiscal_year", "fiscal_quarter", "first_fiscal_year", "first_fiscal_quarter",
+                    "quarters_used", "window_start", "period_end", "days_from_year_end",
+                    "contiguous", "refusal_reason", "window_days") + CALENDAR_FLOWS
+CALENDAR_USD = TTM_USD + TTM_FLOWS
+
+
+def calendar_comparisons(con, expected: dict[str, dict[int, dict]]):
+    """Yield (ticker, calendar year, column or ratio, SQL value, Python value,
+    agrees) for every column of mart.fundamentals_calendar and every row of
+    mart.ratios_calendar against `expected` ({ticker: python_calendar(...)}),
+    and one 'row' item per company-year found on only one side."""
+    sql = con.execute(
+        "SELECT ticker, calendar_year, " + ", ".join(
+            f"CAST({c} AS VARCHAR)" if c in ("window_start", "period_end") else c
+            for c in CALENDAR_COLUMNS) + " FROM mart.fundamentals_calendar ORDER BY ALL").fetchall()
+    seen = set()
+    for ticker, year, *got in sql:
+        seen.add((ticker, year))
+        exp = expected.get(ticker, {}).get(year)
+        if exp is None:
+            yield ticker, year, "row", "in SQL", None, False
+            continue
+        for col, a in zip(CALENDAR_COLUMNS, got):
+            b = exp[col]
+            if col in CALENDAR_USD:
+                ok = (a is None and b is None) or (
+                    a is not None and b is not None and abs(a - b) <= USD_TOL)
+            else:
+                ok = a == b
+            yield ticker, year, col, a, b, ok
+    for ticker, years in expected.items():
+        for year in years:
+            if (ticker, year) not in seen:
+                yield ticker, year, "row", None, "in Python", False
+    for ticker, year, name, a in con.execute(
+            "SELECT ticker, calendar_year, ratio, value FROM mart.ratios_calendar ORDER BY ALL"
+            ).fetchall():
+        exp = expected.get(ticker, {}).get(year)
+        b = exp["ratios"].get(name) if exp else None
+        tol = USD_TOL if name in TTM_USD else PCT_TOL
+        ok = exp is not None and ((a is None and b is None) or (
+            a is not None and b is not None and abs(a - b) <= tol))
+        yield ticker, year, name, a, b, ok
+
+
+def reconcile_calendar(con, extract_dir: Path) -> dict:
+    """mart.fundamentals_calendar and mart.ratios_calendar against
+    python_calendar on the quarterly normaliser's output."""
+    expected = {}
+    for ticker in config.COMPANIES:
+        n = normalise_quarters(load_company_facts(extract_dir, ticker), ticker)
+        values: dict[tuple[int, int], dict[str, float]] = {}
+        for f in n.chosen:
+            values.setdefault((f.fiscal_year, f.fiscal_quarter), {})[f.concept] = f.value
+        expected[ticker] = python_calendar(
+            [(q.fiscal_year, q.fiscal_quarter, q.period_start, q.period_end) for q in n.quarters],
+            values)
+    checked = matched = both_missing = 0
+    mismatches = []
+    for ticker, year, name, a, b, ok in calendar_comparisons(con, expected):
+        checked += 1
+        matched += ok
+        both_missing += ok and a is None and b is None
+        if not ok:
+            mismatches.append({"ticker": ticker, "calendar_year": year, "column": name,
+                               "sql": a, "python": b})
+    return {"checked": checked, "matched": matched, "both_missing": both_missing,
+            "mismatch_count": len(mismatches), "mismatches": mismatches[:20]}
+
+
+def calendar_summary(con) -> dict:
+    """How many companies have each calendar year, the screener's calendar
+    year, the refusals and their reasons, and how the closing quarters sit
+    against 31 December (how many fiscal years differ from the calendar)."""
+    by_year = {y: {"companies": n, "contiguous": c, "with_revenue": rv, "with_net_income": ni,
+                   "with_free_cash_flow": f}
+               for y, n, c, rv, ni, f in con.execute(
+                   "SELECT calendar_year, count(*), count(*) FILTER (WHERE contiguous), "
+                   "count(revenue), count(net_income), count(free_cash_flow) "
+                   "FROM mart.fundamentals_calendar GROUP BY 1 ORDER BY 1").fetchall()}
+    year = queries.calendar_year(con)
+    offsets = con.execute(
+        "SELECT count(*) FILTER (WHERE days_from_year_end = 0), "
+        "count(*) FILTER (WHERE days_from_year_end <> 0 AND abs(days_from_year_end) <= 7), "
+        "count(*) FILTER (WHERE abs(days_from_year_end) > 7), "
+        "count(*) FILTER (WHERE fiscal_quarter <> 4) "
+        "FROM mart.fundamentals_calendar WHERE calendar_year = ?", [year]).fetchone()
+    growth = dict(con.execute(
+        "SELECT ratio, count(value) FROM mart.ratios_calendar WHERE calendar_year = ? "
+        "AND ratio LIKE '%growth' GROUP BY 1 ORDER BY 1", [year]).fetchall())
+    refused = con.execute(
+        "SELECT ticker, calendar_year, refusal_reason FROM mart.fundamentals_calendar "
+        "WHERE NOT contiguous ORDER BY calendar_year, ticker").fetchall()
+    reasons: dict[str, int] = {}
+    for _, _, why in refused:
+        reasons[why] = reasons.get(why, 0) + 1
+    no_revenue = [t for (t,) in con.execute(
+        "SELECT ticker FROM mart.fundamentals_calendar WHERE calendar_year = ? AND revenue IS NULL "
+        "ORDER BY ticker", [year]).fetchall()]
+    return {"screened_year": year, "by_year": by_year,
+            "screened_year_closing_quarter": {
+                "on_31_december": offsets[0], "within_7_days": offsets[1],
+                "more_than_7_days": offsets[2], "not_a_fiscal_year_end": offsets[3]},
+            "screened_year_growth": growth, "screened_year_without_revenue": no_revenue,
+            "refused": len(refused), "refusal_reasons": dict(sorted(reasons.items())),
+            "refused_after_2021": [f"{t} {y}" for t, y, _ in refused if y > 2021]}
+
+
+def calendar_report(c: dict, rec: dict) -> str:
+    y = c["screened_year"]
+    s = c["by_year"][y]
+    o = c["screened_year_closing_quarter"]
+    return "\n".join([
+        f"Calendar years: {s['contiguous']} of 100 companies have a calendar {y} (four contiguous "
+        f"quarters closing within 46 days of 31 December), {s['with_revenue']} with revenue, "
+        f"{s['with_net_income']} with net income, {s['with_free_cash_flow']} with free cash flow; "
+        f"the closing quarter ends on 31 December for {o['on_31_december']}, within 7 days for "
+        f"{o['within_7_days']} and further for {o['more_than_7_days']}; for "
+        f"{o['not_a_fiscal_year_end']} it is not a fiscal year end",
+        f"  calendar {y} growth: " + ", ".join(f"{k} {v}" for k, v in
+                                                c["screened_year_growth"].items())
+        + f"; {c['refused']} company-years refused (" + ", ".join(
+            f"{k}: {v}" for k, v in c["refusal_reasons"].items()) + ")",
+        f"  Python recomputation of every calendar column and ratio: {rec['mismatch_count']} "
+        f"mismatches in {rec['checked']:,} values ({rec['both_missing']:,} missing in both)"])
 
 
 def reconcile(con, extract_dir: Path) -> dict:
@@ -1213,6 +1456,8 @@ def run(extract_dir: Path = config.EXTRACT_DIR, as_of: date | None = None) -> di
         "ttm_ratio_reconciliation": reconcile_ttm(con, extract_dir),
         "percentile_reconciliation": reconcile_percentiles(con, extract_dir),
         "ttm": ttm_summary(con),
+        "calendar_reconciliation": reconcile_calendar(con, extract_dir),
+        "calendar": calendar_summary(con),
         "concept_coverage": coverage(con),
         "derivation_check": derivation_checks(extract_dir),
         "dcf": dcf_summary(con),
@@ -1327,6 +1572,8 @@ def report(r: dict) -> str:
         f"({r['ttm_ratio_reconciliation']['match_rate']:.2%}); "
         f"{r['ttm_ratio_reconciliation']['both_missing']:,} are missing in both",
         ttm_report(r["ttm"]),
+        *([calendar_report(r["calendar"], r["calendar_reconciliation"])]
+          if "calendar" in r else []),
         *([percentile_report(r["percentile_reconciliation"])]
           if "percentile_reconciliation" in r else []),
         f"Concept coverage (latest fiscal year, {cov['companies']} companies): {cov['overall']:.1%} of "

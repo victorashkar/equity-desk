@@ -60,6 +60,15 @@ def test_benchmark_numbers_in_the_readme_match_results_benchmark_json():
             f"EV/EBIT {m['ev_ebit']['changed']} of {m['ev_ebit']['compared']}, EV/EBITDA "
             f"{m['ev_ebitda']['changed']} of {m['ev_ebitda']['compared']}; mid-year discounting adds "
             f"a median {br['mid_year_uplift_median']:.2%} to the DCF") in RESULTS
+    c, cr = b["calendar"], b["calendar_reconciliation"]
+    y = c["by_year"][str(c["screened_year"])]
+    assert c["screened_year"] == 2025
+    assert (f"{y['contiguous']} of 100 companies have a calendar 2025 ({y['with_revenue']} with "
+            f"revenue, {y['with_net_income']} with net income, {y['with_free_cash_flow']} with free "
+            f"cash flow); {cr['mismatch_count']} mismatches in {cr['checked']:,} values "
+            f"({cr['both_missing']:,} missing in both); {c['refused']} company-years refused, all "
+            "but BlackRock 2023 in the first year of stored 10-Qs") in RESULTS
+    assert c["refused_after_2021"] == ["BLK 2023"]
     p = b["peers"]
     assert f"{p['same_sic2']} of {p['peer_slots']} ({p['same_sic2_share']:.1%})" in RESULTS
     lat = b["library"]["committed_extract"]["latency"]

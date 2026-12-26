@@ -1,8 +1,10 @@
 """The Compare tab: two to four companies side by side (compare.py builds the
 numbers).
 
-- A ratio table, ratios down and companies across, the latest fiscal year and
-  the TTM of each ratio on two lines with the formula under its name, and the
+- A ratio table, ratios down and companies across, the latest fiscal year,
+  the TTM and one calendar year (the same twelve months for every company,
+  its rule in the Period cell's tooltip) of each ratio on three lines with
+  the formula under its name, and the
   best and worst company of each line marked in words and colour. On a phone
   the same figures are stacked cards, one per company (style.css shows one
   layout or the other at 768 px).
@@ -25,6 +27,7 @@ import plotly.graph_objects as go
 from dash import dcc, html
 
 from .. import compare as cmp
+from .. import queries
 from ..queries import NOT_AVAILABLE, RATIO_LABELS, fmt
 from . import theme
 from .common import FIN_TABLE, company_options, field_label, none_figure
@@ -155,7 +158,7 @@ def _cell_title(c: cmp.Cell) -> str:
 def _cell(c: cmp.Cell) -> html.Td:
     missing = c.value is None
     body = [html.Span(c.text, className="na-value" if missing else None), mark_badge(c.mark),
-            html.Div(c.period.replace("TTM ", ""), className="cmp-period")]
+            html.Div(c.period.replace("TTM ", "").split(": ", 1)[-1], className="cmp-period")]
     if c.note:
         body.append(html.Div("not ranked", className="cmp-period"))
     return html.Td([b for b in body if b is not None], title=_cell_title(c),
@@ -170,18 +173,23 @@ def ratio_table(rows: list[cmp.Row], tickers: list[str], names: dict[str, str]) 
         html.Th([swatch(i), t], title=names.get(t, t), className="text-end")
         for i, t in enumerate(tickers)]))
     body = []
-    span = {}
+    span, first = {}, {}
     for r in rows:
         span[r.ratio] = span.get(r.ratio, 0) + 1
+        first.setdefault(r.ratio, r)
     for r in rows:
         cells = []
-        if r.period == "fy" or span[r.ratio] == 1:
+        if r is first[r.ratio]:
             formulas = " or ".join(r.formulas) or NOT_AVAILABLE
             cells.append(html.Td([html.Div(r.label),
                                   html.Div(formulas, className="cmp-formula"),
                                   html.Div(f"{r.better} is better", className="cmp-period")],
                                  rowSpan=span[r.ratio], className="cmp-ratio"))
-        cells.append(html.Td(PERIOD_LABEL[r.period], className="cmp-period-col"))
+        if r.period == "cal":
+            cells.append(html.Td(html.Span(r.heading, className="ed-help"),
+                                 title=queries.CALENDAR_RULE, className="cmp-period-col"))
+        else:
+            cells.append(html.Td(PERIOD_LABEL[r.period], className="cmp-period-col"))
         cells += [_cell(r.cells[t]) for t in tickers]
         body.append(html.Tr(cells, className="cmp-row"))
     return dbc.Table([head, html.Tbody(body)],
@@ -232,7 +240,9 @@ def dcf_cards(values: list[cmp.DcfValue]) -> html.Div:
 # ------------------------------------------------------------------ the tab
 
 INTRO = ("Pick two to four companies. Each ratio is shown on every company's latest fiscal "
-         "year and its trailing twelve months, with the formula; the best and worst company of "
+         "year, its trailing twelve months and one calendar year (the four fiscal quarters whose "
+         "last one ends within 46 days of 31 December, so every company covers the same twelve "
+         "months), with the formula; the best and worst company of "
          "each line are marked. A figure the filings do not give reads 'not available' and is "
          "never ranked, and a ratio on negative equity or capital is shown but not ranked. The "
          "link in this page's address reopens the same comparison.")

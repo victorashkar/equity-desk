@@ -267,3 +267,15 @@ def test_net_interest_margin_limitation(wh):
     ratio = dict(wh.execute("SELECT fiscal_year, value FROM mart.ratios WHERE ticker='WFC' AND "
                             "ratio='provision_to_average_loans' AND value IS NOT NULL").fetchall())
     assert max(ratio) == 2025 and 2024 not in ratio and "for 2025 only" in LIMITS
+
+
+def test_calendar_year_closing_quarters(wh):
+    c = BENCH["calendar"]["screened_year_closing_quarter"]
+    furthest, who = wh.execute(
+        "SELECT max(abs(days_from_year_end)), arg_max(ticker, abs(days_from_year_end)) "
+        "FROM mart.fundamentals_calendar WHERE calendar_year = 2025").fetchone()
+    assert (f"{c['on_31_december']} of 100 close on 31 December, {c['within_7_days']} within a "
+            f"week of it and {c['more_than_7_days']} up to {furthest} days away") in LIMITS
+    assert who == "COST" and "Costco's to 23 November 2025" in LIMITS
+    assert wh.execute("SELECT CAST(period_end AS VARCHAR) FROM mart.fundamentals_calendar "
+                      "WHERE ticker = 'WMT' AND calendar_year = 2025").fetchone()[0] == "2026-01-31"

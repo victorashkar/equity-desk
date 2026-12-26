@@ -72,6 +72,11 @@ def _empty(dark: bool, text: str) -> go.Figure:
     return fig
 
 
+def trace_uid(text: str) -> str:
+    """A trace uid Plotly can put in a CSS selector: letters, digits and dashes."""
+    return "".join(c if c.isalnum() or c == "-" else "-" for c in text)
+
+
 def scatter_figure(plot: sc.Plot, dark: bool = True, reduced: bool = False) -> go.Figure:
     """The points by division, the division medians, the axes on the chosen
     metrics (log for a multiple when asked)."""
@@ -87,7 +92,7 @@ def scatter_figure(plot: sc.Plot, dark: bool = True, reduced: bool = False) -> g
                  else g.short_name)
         fig.add_trace(go.Scatter(
             x=[plotted(p.x, plot.x) for p in g.points], y=[plotted(p.y, plot.y) for p in g.points],
-            name=f"{label} ({len(g.points)})", legendgroup=g.division, uid=f"pts-{g.division}",
+            name=f"{label} ({len(g.points)})", legendgroup=g.division, uid=trace_uid(f"pts-{g.division}"),
             mode="markers",
             marker=dict(color=colour, size=10, symbol=SYMBOLS.get(g.division, "hexagon"),
                         line=dict(color=t[GROUND], width=1.5)),
@@ -102,14 +107,17 @@ def scatter_figure(plot: sc.Plot, dark: bool = True, reduced: bool = False) -> g
         ys = [plotted(p.y, plot.y) for p in g.points]
         mx, my = plotted(g.x_median, plot.x), plotted(g.y_median, plot.y)
         line = dict(color=colour, width=1.5, dash="dash")
-        for name, lx, ly, text in (
-                (f"{g.name} median {ym.label}", [min(xs), max(xs)], [my, my],
+        for axis, name, lx, ly, text in (
+                ("y", f"{g.name} median {ym.label}", [min(xs), max(xs)], [my, my],
                  fmt(g.y_median, ym.kind)),
-                (f"{g.name} median {xm.label}", [mx, mx], [min(ys), max(ys)],
+                ("x", f"{g.name} median {xm.label}", [mx, mx], [min(ys), max(ys)],
                  fmt(g.x_median, xm.kind))):
+            # Plotly builds a CSS selector from the uid during a transition,
+            # so it holds no space or slash (a name like 'Manufacturing
+            # median EV/EBIT' broke the redraw when the points went away).
             fig.add_trace(go.Scatter(
                 x=lx, y=ly, name=name, legendgroup=g.division, showlegend=False,
-                uid=f"{name}", mode="lines", line=line, opacity=0.8,
+                uid=trace_uid(f"median-{g.division}-{axis}"), mode="lines", line=line, opacity=0.8,
                 customdata=[["", f"median of {len(g.points)}", "", "", "", ""]] * 2,
                 hovertemplate=f"{name}: {text} ({len(g.points)} companies)<extra></extra>"))
     fig.update_layout(

@@ -32,6 +32,31 @@ RATIO_LABELS = {
 BANK_RATIOS = ("provision_to_average_loans", "nii_to_average_assets", "net_interest_margin")
 
 
+# The calendar-year rule of mart.fundamentals_calendar, in words, for the
+# screener's and the Compare tab's tooltips.
+CALENDAR_RULE = ("Calendar year: each company's four contiguous fiscal quarters whose last one "
+                 "ends within 46 days of 31 December, so Walmart's year to January and Apple's "
+                 "December quarter are matched by one rule (if two quarter ends are that close, "
+                 "the nearer). A year with a missing quarter, or four quarters that do not join, "
+                 "reads 'not available'.")
+
+
+def calendar_year(con) -> int | None:
+    """The calendar year the screener and the Compare tab show: the latest
+    calendar year in mart.fundamentals_calendar for which at least half of the
+    companies have calendar-year revenue (a later year has only the few
+    companies whose quarter closing it has been filed)."""
+    return con.execute(
+        "SELECT max(calendar_year) FROM (SELECT calendar_year FROM mart.fundamentals_calendar "
+        "GROUP BY calendar_year HAVING count(revenue) * 2 >= "
+        "(SELECT count(*) FROM raw.companies))").fetchone()[0]
+
+
+def quarters_span(first_year: int, first_quarter: int, year: int, quarter: int) -> str:
+    """'FY2025 Q2 to FY2026 Q1': the fiscal quarters a calendar year sums."""
+    return f"FY{first_year} Q{first_quarter} to FY{year} Q{quarter}"
+
+
 def fmt(value: float | None, kind: str) -> str:
     """Format a figure for display. Missing values are said to be missing."""
     if value is None:

@@ -150,6 +150,22 @@ models:
       # 12 or 13 weeks, up to 17 for a fourth quarter (Costco's year is
       # 12-12-12-16 weeks, so its derived fourth quarter covers 112 days, and
       # 119 in its 53-week fiscal 2023).
+      # The 46-day rule of mart.fundamentals_calendar, the other way: every
+      # quarter ending within 46 days of a 31 December closes that calendar
+      # year for its company, or another quarter at least as near does.
+      - expression_is_true:
+          name: every_quarter_within_46_days_of_31_december_has_a_calendar_year
+          arguments:
+            expression: >
+              abs(period_end - make_date(case when month(period_end) >= 7 then year(period_end)
+                                              else year(period_end) - 1 end, 12, 31)) > 46
+              or exists (select 1 from {{ ref('fundamentals_calendar') }} c
+                         where c.ticker = fundamentals_quarterly.ticker
+                         and c.calendar_year = case when month(fundamentals_quarterly.period_end) >= 7
+                                                    then year(fundamentals_quarterly.period_end)
+                                                    else year(fundamentals_quarterly.period_end) - 1 end
+                         and abs(c.days_from_year_end) <= abs(fundamentals_quarterly.period_end
+                               - make_date(c.calendar_year, 12, 31)))
       - expression_is_true:
           name: quarter_covers_80_to_120_days
           arguments:
@@ -337,6 +353,173 @@ models:
           - accepted_range:
               name: ttm_growth_operating_margin_between_minus_5_and_1
               arguments: {min_value: -5, max_value: 1}
+
+  - name: fundamentals_calendar
+    description: >
+      Calendar-year figures per company: the sum of the four contiguous fiscal
+      quarters whose last one ends within 46 days of 31 December of the year
+      (the nearer one when two do, the earlier on a tie), with the fiscal
+      quarters used. A year whose four quarters are not contiguous is kept
+      with every flow NULL and the reason in refusal_reason.
+    data_tests:
+      # The key: one row per company and calendar year, one calendar year per
+      # closing quarter, and that quarter is a stored quarter.
+      - unique_combination:
+          arguments:
+            columns: [ticker, calendar_year]
+      - unique_combination:
+          name: calendar_closing_quarter_used_once
+          arguments:
+            columns: [ticker, quarter_index]
+      - keys_exist_in:
+          name: calendar_closing_quarter_is_a_stored_quarter
+          arguments:
+            columns: [ticker, fiscal_year, fiscal_quarter, period_end]
+            to: ref('fundamentals_quarterly')
+      # The 46-day rule, one way: every calendar year closes on a quarter end
+      # within 46 days of its 31 December.
+      - expression_is_true:
+          name: calendar_year_closes_within_46_days_of_31_december
+          arguments:
+            expression: >
+              days_from_year_end = period_end - make_date(calendar_year, 12, 31)
+              and abs(days_from_year_end) <= 46
+      # Contiguity: four quarters, the first exactly three before the last,
+      # covering a year (52 or 53 weeks, or twelve calendar months).
+      - expression_is_true:
+          name: calendar_contiguous_means_four_joined_quarters
+          arguments:
+            expression: >
+              contiguous = (refusal_reason is null)
+              and (not contiguous or (quarters_in_window = 4 and quarter_index - first_quarter_index = 3
+                                      and first_quarter_index = first_fiscal_year * 4 + first_fiscal_quarter
+                                      and window_start is not null))
+      - expression_is_true:
+          name: calendar_window_covers_350_to_380_days
+          arguments:
+            expression: "not contiguous or window_days between 350 and 380"
+      - expression_is_true:
+          name: calendar_window_starts_the_day_after_the_quarter_four_back_ends
+          arguments:
+            expression: >
+              not contiguous or not exists (select 1 from {{ ref('fundamentals_quarterly') }} q
+                where q.ticker = fundamentals_calendar.ticker
+                and q.quarter_index = fundamentals_calendar.quarter_index - 4
+                and q.period_end + 1 <> fundamentals_calendar.window_start)
+      - expression_is_true:
+          name: calendar_flows_null_unless_contiguous
+          arguments:
+            expression: >
+              contiguous or (revenue is null and cost_of_revenue is null and gross_profit is null
+              and operating_income is null and pretax_income is null and income_tax is null
+              and net_income is null and operating_cash_flow is null and capex is null)
+      - expression_is_true:
+          name: calendar_quarters_used_names_the_first_and_last_quarter
+          arguments:
+            expression: >
+              not contiguous or (quarters_used like 'FY' || first_fiscal_year || ' Q' || first_fiscal_quarter || ', %'
+                                 and quarters_used like '%, FY' || fiscal_year || ' Q' || fiscal_quarter)
+      # The same four quarters summed by mart.ttm's window give the same flows.
+      - expression_is_true:
+          name: calendar_flows_equal_the_ttm_at_the_closing_quarter
+          arguments:
+            expression: >
+              not contiguous or (select t.revenue is not distinct from fundamentals_calendar.revenue
+                and t.operating_income is not distinct from fundamentals_calendar.operating_income
+                and t.net_income is not distinct from fundamentals_calendar.net_income
+                and t.operating_cash_flow is not distinct from fundamentals_calendar.operating_cash_flow
+                and t.capex is not distinct from fundamentals_calendar.capex
+                from {{ ref('ttm') }} t where t.ticker = fundamentals_calendar.ticker
+                and t.quarter_index = fundamentals_calendar.quarter_index)
+      - expression_is_true:
+          name: calendar_free_cash_flow_is_operating_cash_flow_minus_capex
+          arguments:
+            expression: "free_cash_flow is not distinct from operating_cash_flow - capex"
+    columns:
+      - name: ticker
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_companies')
+                field: ticker
+      - name: contiguous
+        data_tests: [not_null]
+      - name: quarters_used
+        data_tests: [not_null]
+      - name: refusal_reason
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['a fiscal quarter is missing',
+                         'the first quarter has no stored start date',
+                         'the four quarters do not join (a quarter does not start the day after the previous one ends)']
+
+  - name: ratios_calendar
+    description: >
+      Calendar-year ratios per company in long form with their formulas:
+      margins, returns and leverage on mart.fundamentals_calendar, and growth
+      against the previous calendar year over eight contiguous quarters.
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [ticker, calendar_year, ratio]
+      - keys_exist_in:
+          name: ratios_calendar_rows_are_calendar_years
+          arguments:
+            columns: [ticker, calendar_year, fiscal_year, fiscal_quarter]
+            to: ref('fundamentals_calendar')
+      - expression_is_true:
+          name: calendar_growth_null_unless_the_two_years_join
+          arguments:
+            expression: >
+              ratio not in ('revenue_growth', 'operating_income_growth', 'net_income_growth')
+              or value is null
+              or (select c.contiguous and p.contiguous and p.quarter_index = c.quarter_index - 4
+                         and c.window_start = p.period_end + 1
+                  from {{ ref('fundamentals_calendar') }} c
+                  join {{ ref('fundamentals_calendar') }} p
+                    on p.ticker = c.ticker and p.calendar_year = c.calendar_year - 1
+                  where c.ticker = ratios_calendar.ticker and c.calendar_year = ratios_calendar.calendar_year)
+      - expression_is_true:
+          name: calendar_revenue_growth_is_this_year_over_last_minus_1
+          arguments:
+            expression: >
+              ratio <> 'revenue_growth' or value is null
+              or (select abs(ratios_calendar.value - (c.revenue / p.revenue - 1)) < 1e-12 and p.revenue > 0
+                  from {{ ref('fundamentals_calendar') }} c
+                  join {{ ref('fundamentals_calendar') }} p
+                    on p.ticker = c.ticker and p.calendar_year = c.calendar_year - 1
+                  where c.ticker = ratios_calendar.ticker and c.calendar_year = ratios_calendar.calendar_year)
+    columns:
+      - name: ticker
+        data_tests: [not_null]
+      - name: ratio
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [revenue, operating_income, net_income, free_cash_flow, gross_margin,
+                         operating_margin, net_margin, fcf_margin, roe, roic, revenue_growth,
+                         operating_income_growth, net_income_growth, debt_to_equity,
+                         current_ratio]
+      - name: formula
+        data_tests: [not_null]
+      - name: value
+        description: NULL when an input or a quarter is missing; never replaced by zero.
+        data_tests:
+          - accepted_range:
+              name: calendar_gross_margin_between_minus_1_and_1
+              arguments: {min_value: -1, max_value: 1}
+              config: {where: "ratio = 'gross_margin'"}
+          - accepted_range:
+              name: calendar_operating_margin_between_minus_5_and_1
+              arguments: {min_value: -5, max_value: 1}
+              config: {where: "ratio = 'operating_margin'"}
+          - accepted_range:
+              name: calendar_net_margin_between_minus_5_and_5
+              arguments: {min_value: -5, max_value: 5}
+              config: {where: "ratio = 'net_margin'"}
 
   - name: multiples_history
     description: >

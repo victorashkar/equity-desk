@@ -37,7 +37,7 @@ from collections import Counter
 from dataclasses import dataclass, field
 
 from . import screener as scr
-from .queries import fmt
+from .queries import calendar_year, fmt
 from .universe import DIVISION_NAMES, sic_division
 
 DEFAULT_X = "ev_ebit"
@@ -61,6 +61,8 @@ VALUATION_FORMULAS = {
                    "+ other claims) / TTM OperatingIncomeLoss",
         "fcf_yield": "(TTM Operating cash flow - TTM Capital expenditure) / Market cap",
     },
+    # The multiples have no calendar-year version (screener.CALENDAR_UNIVERSE_SQL).
+    "cal": {k: "no calendar-year version" for k in ("pe", "ev_ebit", "fcf_yield")},
 }
 
 FY_FORMULAS_SQL = """
@@ -76,6 +78,10 @@ JOIN mart.ttm t USING (ticker, fiscal_year, fiscal_quarter)
 WHERE t.is_latest AND r.ratio IN ({keys})
 GROUP BY ALL
 """
+CALENDAR_FORMULAS_SQL = """
+SELECT r.ticker, r.ratio, r.formula FROM mart.ratios_calendar r
+WHERE r.calendar_year = ? AND r.ratio IN ({keys})
+"""
 
 
 def formulas(con, period: str, keys: list[str]) -> dict[tuple[str, str], str]:
@@ -83,9 +89,10 @@ def formulas(con, period: str, keys: list[str]) -> dict[tuple[str, str], str]:
     out: dict[tuple[str, str], str] = {}
     ratio_keys = [k for k in keys if scr.BY_KEY[k].source == "ratios"]
     if ratio_keys:
-        sql = (FY_FORMULAS_SQL if period == "fy" else TTM_FORMULAS_SQL).format(
-            keys=", ".join("?" for _ in ratio_keys))
-        for ticker, ratio, formula in con.execute(sql, ratio_keys).fetchall():
+        sql = {"fy": FY_FORMULAS_SQL, "ttm": TTM_FORMULAS_SQL,
+               "cal": CALENDAR_FORMULAS_SQL}[period].format(keys=", ".join("?" for _ in ratio_keys))
+        params = ([calendar_year(con)] if period == "cal" else []) + ratio_keys
+        for ticker, ratio, formula in con.execute(sql, params).fetchall():
             out[(ticker, ratio)] = formula
     return out
 

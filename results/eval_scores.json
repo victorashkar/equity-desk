@@ -1,7 +1,7 @@
 {
   "run": {
     "command": "python -m equity_desk.evaluation --freeze",
-    "started_at": "2026-12-26T05:38:24-08:00",
+    "started_at": "2026-12-26T08:56:03-08:00",
     "machine": {
       "os": "macOS 26.5.1",
       "arch": "arm64",
@@ -17,7 +17,7 @@
       "scikit-learn": "1.9.1",
       "networkx": "3.6.1"
     },
-    "commit": "acd78b2a9119",
+    "commit": "7db9b8ebffff",
     "uncommitted_code_or_data": false
   },
   "extract_retrieved": "2026-12-22",
@@ -26,7 +26,7 @@
     "answer_accuracy": 0.964481,
     "refusal_accuracy": 0.863636,
     "unanswerable_accuracy": 1.0,
-    "check_pass_rate": 0.999948,
+    "check_pass_rate": 0.999949,
     "check_pass_rate_fact": 1.0,
     "check_pass_rate_provision": 1.0,
     "check_pass_rate_table": 1.0,
@@ -37,6 +37,7 @@
     "check_pass_rate_quarter": 1.0,
     "check_pass_rate_ttm_ratio": 1.0,
     "check_pass_rate_ttm_growth": 1.0,
+    "check_pass_rate_calendar": 1.0,
     "check_pass_rate_price": 1.0,
     "check_pass_rate_cover_classes": 1.0,
     "check_pass_rate_multiples_history": 1.0,
@@ -44,8 +45,8 @@
   },
   "counts": {
     "questions": 540,
-    "checks": 851535,
-    "checks_passed": 851491,
+    "checks": 869787,
+    "checks_passed": 869743,
     "company_view_figures": 386900
   },
   "checks": {
@@ -1434,6 +1435,142 @@
         "revenue_year_before": {
           "checked": 2297,
           "passed": 2297
+        }
+      },
+      "failures": []
+    },
+    "calendar": {
+      "checked": 18252,
+      "passed": 18252,
+      "pass_rate": 1.0,
+      "by_column": {
+        "capex": {
+          "checked": 507,
+          "passed": 507
+        },
+        "contiguous": {
+          "checked": 507,
+          "passed": 507
+        },
+        "cost_of_revenue": {
+          "checked": 507,
+          "passed": 507
+        },
+        "current_ratio": {
+          "checked": 507,
+          "passed": 507
+        },
+        "days_from_year_end": {
+          "checked": 507,
+          "passed": 507
+        },
+        "debt_to_equity": {
+          "checked": 507,
+          "passed": 507
+        },
+        "fcf_margin": {
+          "checked": 507,
+          "passed": 507
+        },
+        "first_fiscal_quarter": {
+          "checked": 507,
+          "passed": 507
+        },
+        "first_fiscal_year": {
+          "checked": 507,
+          "passed": 507
+        },
+        "fiscal_quarter": {
+          "checked": 507,
+          "passed": 507
+        },
+        "fiscal_year": {
+          "checked": 507,
+          "passed": 507
+        },
+        "free_cash_flow": {
+          "checked": 1014,
+          "passed": 1014
+        },
+        "gross_margin": {
+          "checked": 507,
+          "passed": 507
+        },
+        "gross_profit": {
+          "checked": 507,
+          "passed": 507
+        },
+        "income_tax": {
+          "checked": 507,
+          "passed": 507
+        },
+        "net_income": {
+          "checked": 1014,
+          "passed": 1014
+        },
+        "net_income_growth": {
+          "checked": 507,
+          "passed": 507
+        },
+        "net_margin": {
+          "checked": 507,
+          "passed": 507
+        },
+        "operating_cash_flow": {
+          "checked": 507,
+          "passed": 507
+        },
+        "operating_income": {
+          "checked": 1014,
+          "passed": 1014
+        },
+        "operating_income_growth": {
+          "checked": 507,
+          "passed": 507
+        },
+        "operating_margin": {
+          "checked": 507,
+          "passed": 507
+        },
+        "period_end": {
+          "checked": 507,
+          "passed": 507
+        },
+        "pretax_income": {
+          "checked": 507,
+          "passed": 507
+        },
+        "quarters_used": {
+          "checked": 507,
+          "passed": 507
+        },
+        "refusal_reason": {
+          "checked": 507,
+          "passed": 507
+        },
+        "revenue": {
+          "checked": 1014,
+          "passed": 1014
+        },
+        "revenue_growth": {
+          "checked": 507,
+          "passed": 507
+        },
+        "roe": {
+          "checked": 507,
+          "passed": 507
+        },
+        "roic": {
+          "checked": 507,
+          "passed": 507
+        },
+        "window_days": {
+          "checked": 507,
+          "passed": 507
+        },
+        "window_start": {
+          "checked": 507,
+          "passed": 507
         }
       },
       "failures": []

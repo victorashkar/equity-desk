@@ -1,7 +1,7 @@
 {
   "run": {
     "command": "python -m equity_desk.bench",
-    "started_at": "2026-12-26T05:39:20-08:00",
+    "started_at": "2026-12-26T08:53:20-08:00",
     "machine": {
       "os": "macOS 26.5.1",
       "arch": "arm64",
@@ -17,7 +17,7 @@
       "scikit-learn": "1.9.1",
       "networkx": "3.6.1"
     },
-    "commit": "acd78b2a9119",
+    "commit": "7db9b8ebffff",
     "uncommitted_code_or_data": false
   },
   "extract_retrieved": "2026-12-24",
@@ -106,6 +106,89 @@
       "companies_with_revenue_growth": 99
     },
     "first_quarter_end": "2021-01-02"
+  },
+  "calendar_reconciliation": {
+    "checked": 18252,
+    "matched": 18252,
+    "both_missing": 3381,
+    "mismatch_count": 0,
+    "mismatches": []
+  },
+  "calendar": {
+    "screened_year": 2025,
+    "by_year": {
+      "2020": {
+        "companies": 6,
+        "contiguous": 0,
+        "with_revenue": 0,
+        "with_net_income": 0,
+        "with_free_cash_flow": 0
+      },
+      "2021": {
+        "companies": 99,
+        "contiguous": 89,
+        "with_revenue": 86,
+        "with_net_income": 86,
+        "with_free_cash_flow": 75
+      },
+      "2022": {
+        "companies": 99,
+        "contiguous": 99,
+        "with_revenue": 98,
+        "with_net_income": 98,
+        "with_free_cash_flow": 86
+      },
+      "2023": {
+        "companies": 100,
+        "contiguous": 99,
+        "with_revenue": 98,
+        "with_net_income": 98,
+        "with_free_cash_flow": 86
+      },
+      "2024": {
+        "companies": 100,
+        "contiguous": 100,
+        "with_revenue": 99,
+        "with_net_income": 99,
+        "with_free_cash_flow": 86
+      },
+      "2025": {
+        "companies": 100,
+        "contiguous": 100,
+        "with_revenue": 99,
+        "with_net_income": 99,
+        "with_free_cash_flow": 85
+      },
+      "2026": {
+        "companies": 3,
+        "contiguous": 3,
+        "with_revenue": 3,
+        "with_net_income": 3,
+        "with_free_cash_flow": 3
+      }
+    },
+    "screened_year_closing_quarter": {
+      "on_31_december": 79,
+      "within_7_days": 6,
+      "more_than_7_days": 15,
+      "not_a_fiscal_year_end": 15
+    },
+    "screened_year_growth": {
+      "net_income_growth": 95,
+      "operating_income_growth": 71,
+      "revenue_growth": 99
+    },
+    "screened_year_without_revenue": [
+      "BNY"
+    ],
+    "refused": 17,
+    "refusal_reasons": {
+      "a fiscal quarter is missing": 8,
+      "the first quarter has no stored start date": 9
+    },
+    "refused_after_2021": [
+      "BLK 2023"
+    ]
   },
   "concept_coverage": {
     "companies": 100,
@@ -4055,8 +4138,8 @@
     "companies": 100,
     "complete_defaults": 55,
     "attribution_all_moved": {
-      "p50_ms": 75.99,
-      "p95_ms": 77.24,
+      "p50_ms": 76.77,
+      "p95_ms": 77.44,
       "n": 55,
       "available": 55,
       "max_sum_error": 9.094947017729282e-13
@@ -4693,8 +4776,8 @@
       "sbc_rate": 2
     },
     "slider_recompute": {
-      "p50_ms": 18.61,
-      "p95_ms": 20.06,
+      "p50_ms": 22.96,
+      "p95_ms": 27.65,
       "n": 200
     },
     "reverse_dcf": {
@@ -6295,8 +6378,8 @@
     "companies": 100,
     "basis": {
       "FY": 5615,
-      "TTM": 5757,
-      "none": 381
+      "none": 381,
+      "TTM": 5757
     },
     "first_ttm": "2021-11-30",
     "pe": {
@@ -27002,8 +27085,8 @@
       "documents": 10,
       "passages": 3708,
       "vocabulary": 109785,
-      "load_s": 0.008,
-      "index_build_s": 0.296,
+      "load_s": 0.01,
+      "index_build_s": 0.37,
       "retrieval": {
         "queries": 22,
         "k": 5,
@@ -27068,9 +27151,9 @@
       },
       "latency": {
         "searches": 440,
-        "median_ms": 0.89,
-        "p95_ms": 1.07,
-        "max_ms": 1.33
+        "median_ms": 0.97,
+        "p95_ms": 1.26,
+        "max_ms": 1.66
       }
     },
     "universe": {
@@ -27156,10 +27239,10 @@
     ],
     "latency_ms": {
       "median": 1.29,
-      "p95": 3.26,
-      "max": 8.17
+      "p95": 3.31,
+      "max": 8.75
     },
-    "setup_s": 0.32
+    "setup_s": 0.42
   },
   "peers": {
     "companies": 100,
@@ -27319,8 +27402,8 @@
         "in_group": 59
       }
     },
-    "fit_ms": 25.4,
-    "graph_build_ms": 3.8
+    "fit_ms": 62.6,
+    "graph_build_ms": 4.2
   },
   "freshness": {
     "as_of": "2026-12-26",
@@ -27542,18 +27625,18 @@
   },
   "speed": {
     "warehouse_build": {
-      "p50_ms": 9291.47,
-      "p95_ms": 9320.84,
+      "p50_ms": 10300.53,
+      "p95_ms": 11614.56,
       "n": 5
     },
     "company_view_queries": {
-      "p50_ms": 9.9,
-      "p95_ms": 11.13,
+      "p50_ms": 10.46,
+      "p95_ms": 13.25,
       "n": 100
     },
     "screener_refresh": {
-      "p50_ms": 3.74,
-      "p95_ms": 4.05,
+      "p50_ms": 4.14,
+      "p95_ms": 5.5,
       "n": 200,
       "universe": 100,
       "result_sizes": {

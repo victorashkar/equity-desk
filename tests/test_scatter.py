@@ -300,3 +300,16 @@ def test_the_worked_example_in_how_it_works(wh):
     assert round(mck.y * 100) == 1348
     aapl = next(p for p in plot.points if p.ticker == "AAPL")
     assert round(aapl.y * 100) == 84
+
+
+def test_every_trace_uid_is_a_valid_css_class(wh):
+    # Plotly turns a trace's uid into a CSS selector while it animates a
+    # change; a uid with a space or slash ('Manufacturing median EV/EBIT')
+    # threw in the browser and froze the chart when the points went away
+    # (a filter that leaves none, or the calendar period's EV/EBIT).
+    import re
+    _, _, plot = scatter_panel(wh, "ev_ebit", "roic", [], True, False, *bounds(), [])
+    fig = scatter_figure(plot)
+    assert len(fig.data) > 10
+    for trace in fig.data:
+        assert re.fullmatch(r"[A-Za-z0-9-]+", trace.uid), trace.uid
