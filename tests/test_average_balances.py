@@ -18,6 +18,14 @@ Printed figures, USD millions, typed by hand from each 10-K:
        "Net interest income and net yield on interest-earning assets |
        $95,868 | 2.50" (taxable-equivalent; reported net interest income
        95,443, so the adjustment is 95,868 - 95,443 = 425).
+       2024 and 2023 are on the "(Table continued from previous page)" pages,
+       "2024 | 2023", the same rows without labels. In the U.S. and non-U.S.
+       table (read by rule 9) the 14th row is the total:
+       3,537,567 | 194,410 | 5.50 | 3,325,708 | 171,068 | 5.14
+       (the consolidated table's continued page prints the same two numbers);
+       net yield "$93,060 | 2.63% | $89,747 | 2.70%". The reconciliation in
+       the MD&A: "Net interest income | 95,443 | 425 | 95,868 | 92,583 | 477
+       | 93,060 | 89,267 | 480 | 89,747" (reported, adjustment, FTE).
   BAC  "Table 8 | Average Balances and Interest Rates - FTE Basis":
        Total earning assets | 3,024,272 | ... | 2,898,868 | ... | 2,753,600
        "Net interest income/yield on earning assets (5)":
@@ -51,7 +59,10 @@ Printed figures, USD millions, typed by hand from each 10-K:
        Total interest-earning assets (c) / $373,096 | ... | $353,744 | ...
        "Net interest margin – GAAP | 1.33% | 1.22%" (on net interest income
        - GAAP, $4,944 and $4,312). 2023 is in a second table of its own,
-       whose year is not the 10-K's, so it is not read (as for JPMorgan).
+       "Average balances and interest rates | 2023" (read by rule 8):
+       Total interest-earning assets (c) / $348,160 | $20,650 | 5.93%;
+       "Net interest income – GAAP | $4,345", "Net interest margin – GAAP |
+       1.25%".
        Consolidated Balance Sheet: "Loans | 80,615 | 71,570".
 
   GS   "Statistical Disclosures", three tables one under another (average
@@ -68,13 +79,16 @@ Printed figures, USD millions, typed by hand from each 10-K:
        (the liabilities' "Total | $978,521 | $49,017 | 5.0% | ..." follows);
        "Net interest income and net interest rate spread | $10,046 | 0.9% |
        $8,611 | 0.9%". It prints a spread (5.9% - 5.0%), not a margin. 2023
-       is in a second table of its own, so it is not read (as for JPMorgan).
+       is in a second table of its own, headed "2023" (read by rule 8):
+       Total | $883,888 | $45,849 | 5.2%, liabilities' Total | $860,556 |
+       $37,619 | 4.4%, "Net interest income and net interest rate spread |
+       $8,230 | 0.8%".
 
 Net interest income (InterestIncomeExpenseNet, the stored XBRL figure):
-JPM 95,443; BAC 60,096 / 56,060 / 56,931; C 59,792 / 54,095 / 54,900;
+JPM 95,443 / 92,583 / 89,267; BAC 60,096 / 56,060 / 56,931; C 59,792 / 54,095 / 54,900;
 COF 42,878 / 31,208 / 29,241; AXP 17,364 / 15,543 / 13,134;
-SCHW 11,750 / 9,144 / 9,427; WFC 47,484 / 47,676 / 52,375; BNY 4,944 / 4,312;
-GS 13,559 / 8,056 / 6,351; MS 10,046 / 8,611 (2025 / 2024 / 2023).
+SCHW 11,750 / 9,144 / 9,427; WFC 47,484 / 47,676 / 52,375; BNY 4,944 / 4,312 / 4,345;
+GS 13,559 / 8,056 / 6,351; MS 10,046 / 8,611 / 8,230 (2025 / 2024 / 2023).
 """
 
 import json
@@ -90,43 +104,43 @@ FIXTURE = json.loads((config.ROOT / "tests" / "fixtures" / "average_balance_pass
 
 # {ticker: {year: average interest-earning assets, USD millions, as printed}}
 PRINTED_ASSETS = {
-    "JPM": {2025: 3_834_359},
+    "JPM": {2025: 3_834_359, 2024: 3_537_567, 2023: 3_325_708},
     "BAC": {2025: 3_024_272, 2024: 2_898_868, 2023: 2_753_600},
     "C": {2025: 2_426_751, 2024: 2_262_513, 2023: 2_235_278},
     "COF": {2025: 546_685, 2024: 453_481, 2023: 441_238},
     "AXP": {2025: 206_348, 2024: 186_461, 2023: 161_933},
     "SCHW": {2025: 424_233, 2024: 425_417, 2023: 471_065},
     "WFC": {2025: 1_812_031, 2024: 1_756_195, 2023: 1_727_287},
-    "BNY": {2025: 373_096, 2024: 353_744},
+    "BNY": {2025: 373_096, 2024: 353_744, 2023: 348_160},
     "GS": {2025: 1_662_383, 2024: 1_572_252, 2023: 1_436_463},
-    "MS": {2025: 997_371, 2024: 904_583},
+    "MS": {2025: 997_371, 2024: 904_583, 2023: 883_888},
 }
 # The two banks whose table is in Exhibit 13 of the 10-K, and the fixture key
 # holding the exhibit's passages.
 EXHIBIT = {"WFC": "WFC-EX-13", "BNY": "BNY-EX-13"}
 NII = {
-    "JPM": {2025: 95_443},
+    "JPM": {2025: 95_443, 2024: 92_583, 2023: 89_267},
     "BAC": {2025: 60_096, 2024: 56_060, 2023: 56_931},
     "C": {2025: 59_792, 2024: 54_095, 2023: 54_900},
     "COF": {2025: 42_878, 2024: 31_208, 2023: 29_241},
     "AXP": {2025: 17_364, 2024: 15_543, 2023: 13_134},
     "SCHW": {2025: 11_750, 2024: 9_144, 2023: 9_427},
     "WFC": {2025: 47_484, 2024: 47_676, 2023: 52_375},
-    "BNY": {2025: 4_944, 2024: 4_312},
+    "BNY": {2025: 4_944, 2024: 4_312, 2023: 4_345},
     "GS": {2025: 13_559, 2024: 8_056, 2023: 6_351},
-    "MS": {2025: 10_046, 2024: 8_611},
+    "MS": {2025: 10_046, 2024: 8_611, 2023: 8_230},
 }
 # The margin each 10-K prints, in percent, with the taxable-equivalent
 # adjustment it states (USD millions; 0 where the printed margin is on
 # reported net interest income) and the decimals it prints.
 PRINTED_MARGIN = {
-    ("JPM", 2025): (2.50, 425, 2),
+    ("JPM", 2025): (2.50, 425, 2), ("JPM", 2024): (2.63, 477, 2), ("JPM", 2023): (2.70, 480, 2),
     ("BAC", 2025): (2.01, 609, 2), ("BAC", 2024): (1.95, 619, 2), ("BAC", 2023): (2.08, 567, 2),
     ("C", 2025): (2.47, 106, 2), ("C", 2024): (2.40, 94, 2),
     ("COF", 2025): (7.84, 0, 2), ("COF", 2024): (6.88, 0, 2), ("COF", 2023): (6.63, 0, 2),
     ("AXP", 2025): (8.4, 0, 1), ("AXP", 2024): (8.3, 0, 1), ("AXP", 2023): (8.1, 0, 1),
     ("WFC", 2025): (2.64, 303, 2), ("WFC", 2024): (2.73, 340, 2), ("WFC", 2023): (3.06, 420, 2),
-    ("BNY", 2025): (1.33, 0, 2), ("BNY", 2024): (1.22, 0, 2),
+    ("BNY", 2025): (1.33, 0, 2), ("BNY", 2024): (1.22, 0, 2), ("BNY", 2023): (1.25, 0, 2),
     ("GS", 2025): (0.82, 0, 2), ("GS", 2024): (0.51, 0, 2), ("GS", 2023): (0.44, 0, 2),
 }
 # Where the margin on reported net interest income is more than 0.02 points
@@ -167,16 +181,19 @@ def test_layouts_by_year_and_by_measure():
     for t in ("BAC", "COF", "AXP", "SCHW", "WFC"):
         assert [f.column for f in read(t)[0]] == [0, 3, 6]
         assert {f.layout for f in read(t)[0]} == {"by year"}
-    # BNY prints 2025 and 2024 side by side, 2023 in a table of its own.
-    assert [(f.fiscal_year, f.column) for f in read("BNY")[0]] == [(2025, 0), (2024, 3)]
-    # JPMorgan prints one table per year: only 2025 is read from it.
-    assert [(f.fiscal_year, f.column) for f in read("JPM")[0]] == [(2025, 0)]
+    # BNY prints 2025 and 2024 side by side, 2023 in a table of its own (rule 8).
+    assert [(f.fiscal_year, f.column, f.part) for f in read("BNY")[0]] == [
+        (2025, 0, "first table"), (2024, 3, "first table"), (2023, 0, "table of its own")]
+    # JPMorgan prints 2025 on one page and 2024 and 2023 on the continued page (rule 9).
+    assert [(f.fiscal_year, f.column, f.part) for f in read("JPM")[0]] == [
+        (2025, 0, "first table"), (2024, 0, "continued page"), (2023, 3, "continued page")]
     # Goldman Sachs prints the balances alone, one cell per year; Morgan
-    # Stanley 2025 and 2024 year by year, 2023 in a table of its own.
+    # Stanley 2025 and 2024 year by year, 2023 in a table of its own (rule 8).
     assert [(f.fiscal_year, f.column, f.layout) for f in read("GS")[0]] == [
         (2025, 0, "balance only"), (2024, 1, "balance only"), (2023, 2, "balance only")]
     assert [(f.fiscal_year, f.column, f.layout) for f in read("MS")[0]] == [
-        (2025, 0, "by year"), (2024, 3, "by year")]
+        (2025, 0, "by year"), (2024, 3, "by year"), (2023, 0, "by year")]
+    assert {f.part for f in read("C")[0] + read("GS")[0] + read("WFC")[0]} == {"first table"}
 
 
 def test_goldman_sachs_total_labelled_interest_earning_assets():
@@ -220,6 +237,97 @@ def test_morgan_stanley_total_under_its_heading():
     assert ab.is_total_row(lines, lines.index(f.line)) and not ab.is_total_row(lines, liab)
     # The heading itself, with no cells, is not a row.
     assert not ab.is_total_row(lines, lines.index("Interest earning assets"))
+
+
+def _lines(key):
+    return [ln for p in sorted(FIXTURE[key]["passages"], key=lambda p: p["seq"])
+            for ln in p["text"].split("\n")]
+
+
+def test_jpmorgan_earlier_years_from_the_continued_page():
+    # Rule 9. 2024 and 2023 are on the page after "(Table continued from
+    # previous page)", headed "2024 | 2023", whose rows carry no labels.
+    f24, f23 = read("JPM")[0][1:]
+    assert f24.line == f23.line == "3,537,567 | 194,410 | 5.50 | 3,325,708 | 171,068 | 5.14"
+    assert f24.header == "2024 | 2023" and f24.passage_id == "0001628280-26-008131:1461"
+    assert (f24.printed, f23.printed) == ("3,537,567", "3,325,708")
+    # By hand, the U.S. and non-U.S. table's continued page: the 13 rows above
+    # the total (deposits with banks, resale agreements, securities borrowed,
+    # trading debt, investment securities and loans, each U.S. then non-U.S.,
+    # and all other interest-earning assets) add up to it.
+    assert (284_913 + 205_292 + 193_210 + 165_987 + 150_251 + 59_493 + 309_568 + 146_461
+            + 567_784 + 43_457 + 1_211_978 + 110_447 + 88_726) == 3_537_567
+    assert (296_784 + 202_612 + 155_304 + 161_855 + 133_805 + 59_423 + 248_541 + 128_387
+            + 568_505 + 36_295 + 1_137_162 + 110_914 + 86_121) == 3_325_708
+    # The printed yield is the interest over it: 194,410 / 3,537,567 = 5.496%
+    # (5.50 printed); 171,068 / 3,325,708 = 5.144% (5.14).
+    assert round(194_410 / 3_537_567 * 100, 2) == 5.50 and round(171_068 / 3_325_708 * 100, 2) == 5.14
+    lines = _lines("JPM")
+    # The consolidated table's continued page prints the same total as its
+    # 14th line with numbers, and its net yield row the printed margins.
+    assert lines.count(f24.line) == 2
+    assert "$93,060 | 2.63% | $89,747 | 2.70%" in lines
+    assert "Net interest income | 95,443 | 425 | 95,868 | 92,583 | 477 | 93,060 | 89,267 | 480 | 89,747" in lines
+
+
+def test_rule_9_refuses_split_rows_and_a_total_that_is_not_the_sum():
+    lines = _lines("JPM")
+    tables, _ = ab._tables(lines)
+    consolidated, by_office = (t for t in tables if max(t.years) == 2025)
+    # The consolidated table prints its loans' rate on a line of its own
+    # ("Loans | 1,400,048 | 94,056", then "6.72"): not one row per line.
+    assert "Loans | 1,400,048 | 94,056" in lines[consolidated.start:consolidated.row]
+    assert ab._continued_page(lines, consolidated) is None
+    got = ab._continued_page(lines, by_office)
+    assert got is not None and got.years == [2024, 2023] and got.cols == {2024: 0, 2023: 3}
+    # A row of the continued page changed by 10,000: the total is no longer
+    # the sum of the rows above it, so only 2025 is read.
+    k = lines.index("$284,913 | $15,157 | 5.32% | $296,784 | $15,348 | 5.17%")
+    broken = lines[:k] + ["$294,913 | $15,157 | 5.32% | $296,784 | $15,348 | 5.17%"] + lines[k + 1:]
+    assert ab._continued_page(broken, ab._tables(broken)[0][1]) is None
+    passages = [{**FIXTURE["JPM"]["passages"][0], "seq": 0, "text": "\n".join(broken)}]
+    assert [f.fiscal_year for f in ab.read_document(FIXTURE["JPM"]["document"], passages)[0]] == [2025]
+    # Without the "(Table continued from previous page)" line nothing is continued.
+    plain = [ln for ln in lines if ln != "(Table continued from previous page)"]
+    assert ab._continued_page(plain, ab._tables(plain)[0][1]) is None
+
+
+def test_bny_and_morgan_stanley_2023_from_a_table_of_its_own():
+    # Rule 8: the table below the first one, headed with the year before.
+    b = read("BNY")[0][2]
+    assert b.line == "Total interest-earning assets (c) | $348,160 | $20,650 | 5.93%"
+    assert b.header == "Average balances and interest rates | 2023"
+    assert b.passage_id == "0001390777-26-000033:EX-13:35" and b.exhibit == "EX-13"
+    # By hand: central bank deposits 103,904 + deposits with banks 13,620 +
+    # resale agreements 26,077 + total loans 64,096 + total securities
+    # 140,463 = 348,160; 20,650 / 348,160 = 5.93%.
+    assert 103_904 + 13_620 + 26_077 + 64_096 + 140_463 == 348_160
+    assert round(20_650 / 348_160 * 100, 2) == 5.93
+    bny = _lines("BNY-EX-13")
+    assert "Net interest income – GAAP | $4,345" in bny and "Net interest margin – GAAP | 1.25%" in bny
+    assert "$373,096 | $353,744 | $348,160 | 5% | 2%" in bny   # the three-year summary agrees
+    m = read("MS")[0][2]
+    assert m.line == "Total | $883,888 | $45,849 | 5.2%" and m.header == "2023"
+    assert m.passage_id == "0000895421-26-000086:936"
+    # By hand: cash 56,920 + 48,373, investment securities 153,307, loans
+    # 215,628, resale agreements 47,604 + 61,766, securities borrowed 115,279
+    # + 18,514, trading assets net 93,409 + 12,788, customer receivables and
+    # other 45,815 + 14,485 = 883,888; 45,849 / 883,888 = 5.19% (5.2% printed).
+    assert (56_920 + 48_373 + 153_307 + 215_628 + 47_604 + 61_766 + 115_279 + 18_514
+            + 93_409 + 12_788 + 45_815 + 14_485) == 883_888
+    assert round(45_849 / 883_888 * 100, 1) == 5.2
+
+
+def test_rule_8_reads_only_the_year_just_before():
+    # BNY's second table relabelled 2022: 2023 is missing, so it adds nothing.
+    passages = [{**p, "text": p["text"].replace("Average balances and interest rates | 2023",
+                                                "Average balances and interest rates | 2022")}
+                for p in FIXTURE["BNY-EX-13"]["passages"]]
+    got = ab.read_document(FIXTURE["BNY-EX-13"]["document"], passages)[0]
+    assert [f.fiscal_year for f in got] == [2025, 2024]
+    # Morgan Stanley's rate and volume tables and its deposits table below
+    # are not read: three figures only, the liabilities' totals never.
+    assert [f.value / M for f in read("MS")[0]] == [997_371, 904_583, 883_888]
 
 
 def test_a_total_with_an_unrecognised_label_reads_not_available():
@@ -369,6 +477,8 @@ def test_margins_match_the_printed_figures_by_hand():
     banks is within 0.02 points of the printed one:
 
       JPM 2025  95,443 / 3,834,359 = 2.489%; + 425: 95,868 / 3,834,359 = 2.500%  (2.50)
+      JPM 2024  92,583 / 3,537,567 = 2.617%; + 477: 93,060 / 3,537,567 = 2.631%  (2.63)
+      JPM 2023  89,267 / 3,325,708 = 2.684%; + 480: 89,747 / 3,325,708 = 2.699%  (2.70)
       BAC 2025  60,096 / 3,024,272 = 1.987%; + 609: 60,705 / 3,024,272 = 2.007%  (2.01)
       BAC 2024  56,060 / 2,898,868 = 1.934%; + 619: 1.955%                        (1.95)
       BAC 2023  56,931 / 2,753,600 = 2.068%; + 567: 2.088%                        (2.08)
@@ -385,6 +495,7 @@ def test_margins_match_the_printed_figures_by_hand():
       WFC 2023  52,375 / 1,727,287 = 3.032%; + 420: 52,795 / 1,727,287 = 3.057%  (3.06)
       BNY 2025   4,944 /   373,096 = 1.325%                                       (1.33)
       BNY 2024   4,312 /   353,744 = 1.219%                                       (1.22)
+      BNY 2023   4,345 /   348,160 = 1.248%                                       (1.25)
       GS  2025  13,559 / 1,662,383 = 0.816%                                       (0.82)
       GS  2024   8,056 / 1,572,252 = 0.512%                                       (0.51)
       GS  2023   6,351 / 1,436,463 = 0.442%                                       (0.44)
@@ -429,19 +540,26 @@ def test_schwab_is_off_by_three_hundredths_and_why():
 def test_morgan_stanley_margin_by_hand():
     # Morgan Stanley prints no margin, only the net interest rate spread
     # (yield on assets minus rate on liabilities): 5.9% - 5.0% = 0.9% in 2025,
-    # 6.0% - 5.1% = 0.9% in 2024. Its table's net interest income is the
-    # stored XBRL figure, so the margin is on the same basis as the table:
+    # 6.0% - 5.1% = 0.9% in 2024, 5.2% - 4.4% = 0.8% in 2023. Its table's
+    # net interest income is the stored XBRL figure, so the margin is on the
+    # same basis as the table:
     #   2025  10,046 / 997,371 = 1.007%
     #   2024   8,611 / 904,583 = 0.952%
+    #   2023   8,230 / 883,888 = 0.931%
     # The margin is above the spread because the interest-earning assets
     # (997,371) exceed the interest-bearing liabilities (978,521). The table's
     # net interest income is its interest income less interest expense:
-    # 59,063 - 49,017 = 10,046 and 54,135 - 45,524 = 8,611.
+    # 59,063 - 49,017 = 10,046, 54,135 - 45,524 = 8,611 and, in the 2023
+    # table, 45,849 - 37,619 = 8,230.
     text = " ".join(p["text"] for p in FIXTURE["MS"]["passages"])
     assert "Net interest income and net interest rate spread | $10,046 | 0.9% | $8,611 | 0.9%" in text
+    assert "Net interest income and net interest rate spread | $8,230 | 0.8%" in text
+    assert "Total | $860,556 | $37,619 | 4.4%" in text
     assert 59_063 - 49_017 == NII["MS"][2025] and 54_135 - 45_524 == NII["MS"][2024]
+    assert 45_849 - 37_619 == NII["MS"][2023]
     assert round(NII["MS"][2025] / PRINTED_ASSETS["MS"][2025] * 100, 3) == 1.007
     assert round(NII["MS"][2024] / PRINTED_ASSETS["MS"][2024] * 100, 3) == 0.952
+    assert round(NII["MS"][2023] / PRINTED_ASSETS["MS"][2023] * 100, 3) == 0.931
     gs = " ".join(p["text"] for p in FIXTURE["GS"]["passages"])
     assert "Net interest income | $13,559 | $8,056 | $6,351" in gs
     assert "Net yield on interest-earning assets | 0.82% | 0.51% | 0.44%" in gs
@@ -472,17 +590,21 @@ def test_not_available_where_no_table_was_read(wh):
     rows = {r["ratio"]: r for r in queries.ratios(wh, "IBKR", [2023, 2024, 2025])}
     assert rows["net_interest_margin"]["values"][2025] == queries.NOT_AVAILABLE
     assert rows["nii_to_average_assets"]["values"][2025] != queries.NOT_AVAILABLE
-    # Morgan Stanley's 2023 sits in a table of its own: not available.
+    # Morgan Stanley's 2023, in a table of its own, is read (rule 8).
     rows = {r["ratio"]: r for r in queries.ratios(wh, "MS", [2023, 2024, 2025])}
     assert [rows["net_interest_margin"]["values"][y] for y in (2023, 2024, 2025)] == [
-        queries.NOT_AVAILABLE, "1.0%", "1.0%"]
+        "0.9%", "1.0%", "1.0%"]
     rows = {r["ratio"]: r for r in queries.ratios(wh, "GS", [2023, 2024, 2025])}
     assert [rows["net_interest_margin"]["values"][y] for y in (2023, 2024, 2025)] == [
         "0.4%", "0.5%", "0.8%"]
-    # BNY's 2023 sits in a table of its own: that year alone is not available.
-    rows = {r["ratio"]: r for r in queries.ratios(wh, "BNY", [2023, 2024, 2025])}
-    assert rows["net_interest_margin"]["values"][2023] == queries.NOT_AVAILABLE
-    assert rows["net_interest_margin"]["values"][2025] == "1.3%"
+    # BNY's 2023 (a table of its own) and JPMorgan's 2024 and 2023 (a
+    # continued page) are read; 2022 is printed by neither 10-K.
+    rows = {r["ratio"]: r for r in queries.ratios(wh, "BNY", [2022, 2023, 2024, 2025])}
+    assert [rows["net_interest_margin"]["values"][y] for y in (2022, 2023, 2024, 2025)] == [
+        queries.NOT_AVAILABLE, "1.2%", "1.2%", "1.3%"]
+    rows = {r["ratio"]: r for r in queries.ratios(wh, "JPM", [2022, 2023, 2024, 2025])}
+    assert [rows["net_interest_margin"]["values"][y] for y in (2022, 2023, 2024, 2025)] == [
+        queries.NOT_AVAILABLE, "2.7%", "2.6%", "2.5%"]
     rows = {r["ratio"]: r for r in queries.ratios(wh, "WFC", [2023, 2024, 2025])}
     assert [rows["net_interest_margin"]["values"][y] for y in (2023, 2024, 2025)] == [
         "3.0%", "2.7%", "2.6%"]
@@ -502,24 +624,29 @@ def test_evaluation_traces_every_figure_to_its_passage(wh):
     fam, traced, loans = E.table_checks(wh)
     stored = json.loads((config.EXTRACT_DIR / ab.OUT_FILE).read_text())
     assert fam.failures == []
-    # 26 figures of ten filers (Wells Fargo's and BNY's from Exhibit 13,
-    # Goldman Sachs's three and Morgan Stanley's two from their 10-Ks), 4
-    # loans figures from the two exhibits' balance sheets, and 14 finance
-    # filers' 10-Ks with none (Progressive's read in its 10-K and its exhibit)
-    assert len(stored["figures"]) == 26 and sum(not d["found"] for d in stored["documents"]) == 14
+    # 30 figures, three years for each of ten filers (Wells Fargo's and
+    # BNY's from Exhibit 13), 4 loans figures from the two exhibits' balance
+    # sheets, and 14 finance filers' 10-Ks with none (Progressive's read in
+    # its 10-K and its exhibit)
+    assert len(stored["figures"]) == 30 and sum(not d["found"] for d in stored["documents"]) == 14
     assert len(stored["loans"]) == 4
-    assert fam.checked == 26 + 4 + 14
+    assert fam.checked == 30 + 4 + 14
     assert {t: sorted(v) for t, v in traced.items()} == {
         t: sorted(PRINTED_ASSETS[t]) for t in PRINTED_ASSETS}
     assert loans == {t: {y: v * M for y, v in by.items()} for t, by in PRINTED_LOANS.items()}
     assert {f["exhibit"] for f in stored["figures"] if f["ticker"] in EXHIBIT} == {"EX-13"}
     # per company [checked, passed]: three margins' and two loans' figures for
-    # Wells Fargo, two of each for BNY, all traced to an Exhibit 13 passage
-    assert fam.groups["WFC"] == [5, 5] and fam.groups["BNY"] == [4, 4]
-    # Goldman Sachs's and Morgan Stanley's figures traced to their 10-K passages
-    assert fam.groups["GS"] == [3, 3] and fam.groups["MS"] == [2, 2]
-    assert {f["passage_id"] for f in stored["figures"] if f["ticker"] in ("GS", "MS")} == {
-        "0000886982-26-000091:1391", "0000895421-26-000086:932"}
+    # Wells Fargo and for BNY, all traced to an Exhibit 13 passage
+    assert fam.groups["WFC"] == [5, 5] and fam.groups["BNY"] == [5, 5]
+    # Goldman Sachs's, Morgan Stanley's and JPMorgan's figures traced to their
+    # 10-K passages: Morgan Stanley's 2023 to its own table, JPMorgan's 2024
+    # and 2023 to the continued page
+    assert fam.groups["GS"] == [3, 3] and fam.groups["MS"] == [3, 3] and fam.groups["JPM"] == [3, 3]
+    assert {f["passage_id"] for f in stored["figures"] if f["ticker"] in ("GS", "MS", "JPM")} == {
+        "0000886982-26-000091:1391", "0000895421-26-000086:932", "0000895421-26-000086:936",
+        "0001628280-26-008131:1452", "0001628280-26-008131:1461"}
+    assert {f["passage_id"] for f in stored["figures"] if f["ticker"] == "BNY"} == {
+        "0001390777-26-000033:EX-13:30", "0001390777-26-000033:EX-13:35"}
 
 
 def test_evaluation_catches_an_exhibit_figure_pointed_at_the_10k(wh, tmp_path):

@@ -58,6 +58,30 @@ The rule, written so it can be checked by hand:
      library holds one (library.py stores it for Wells Fargo, BNY,
      Progressive and IBM, which put their MD&A and statements there). A
      figure read from it names the exhibit and the exhibit's URL.
+  8. Earlier years in a table of their own (BNY, Morgan Stanley). Below the
+     first table, a later row that passes rules 2 to 5 adds its years when
+     its header's latest year is the year just before the earliest year read
+     so far (BNY's "Average balances and interest rates | 2023" table under
+     its "2025 | 2024" one). A row whose years were read already, or whose
+     latest year is not the one just before, adds nothing.
+  9. Earlier years on a continued page (JPMorgan). A table whose header
+     holds the fiscal year may continue, after a line that reads "(Table
+     continued from previous page)", within 160 lines below its total row
+     and before any other year header naming one of its years, on a page
+     with an earlier year header ("2024 | 2023") and the same rows without
+     their labels. Rows are matched by position, so both pages must print
+     one row per line: every line with numbers between the first page's
+     header and its total row holds exactly three cells per year, and the
+     total is the k-th such line; on the continued page the k-th line with
+     numbers after its header is the total, every one of the k lines holds
+     three cells per year, and each year's balance on it must equal the sum
+     of the k - 1 balances above it within (k - 1) / 2 (rounding to the
+     printed million), so a table with subtotals or a row split over lines
+     is refused. The continued years count under rule 8's order (latest
+     first, no year read twice). JPMorgan's consolidated table splits rows
+     over lines (a loan rate on a line of its own) and is refused; its U.S.
+     and non-U.S. table, whose total is the same "Total interest-earning
+     assets", passes.
 A 10-K where no row passes in either document reads "not available":
 Interactive Brokers prints its interest-earning balances with no total row,
 and a total under any label not listed in rule 2 is not read.
@@ -115,6 +139,8 @@ BARE_LABELS = ("interest-earning assets", "interest earning assets")   # rule 2a
 BALANCE_ONLY_WITHIN = 3   # lines above the header searched for "average balance" (rule 5)
 HEADER_WINDOW = 80        # lines above the row searched for the year header
 TABLE_WINDOW = 15         # lines above the header searched for "average balance" and the unit
+CONTINUED_MARK = "(table continued from previous page)"
+CONTINUED_WITHIN = 160    # lines after a total row searched for the continued page (rule 9)
 FINANCE_SIC = (6000, 6799)
 
 _FOOTNOTE = re.compile(r"(\s*\(\s*[a-z0-9]{1,2}\s*\))+$")
@@ -146,6 +172,8 @@ class Figure:
     printed: str              # the cell as printed
     unit: int                 # 1_000_000 for "in millions"
     exhibit: str = ""         # "EX-13" when read from the annual report exhibit
+    part: str = ""            # "first table", "table of its own" (rule 8) or "continued
+                              # page" (rule 9); "" for a balance sheet loans figure
 
 
 @dataclass(frozen=True)
@@ -275,16 +303,34 @@ def fiscal_year(report_date: str) -> int:
     return y - 1 if m == 1 and d <= 7 else y
 
 
-def read_document(doc: dict, passages: list[dict]) -> tuple[list[Figure], str]:
-    """The figures of one 10-K and, when there are none, the reason."""
+@dataclass(frozen=True)
+class _Table:
+    """A total row that passes rules 2 to 5: where it is and what it holds."""
+    label_line: int           # the line with the label
+    row: int                  # the line with the cells (the label's, or the next)
+    cells: list
+    start: int                # the first line of the year header
+    years: list[int]
+    header: str
+    kind: str                 # layout
+    cols: dict[int, int]      # {year: cell index}
+    unit: int
+
+
+def _lines_of(passages: list[dict]) -> tuple[list[str], list[dict]]:
     lines: list[str] = []
     where: list[dict] = []
     for p in sorted(passages, key=lambda p: p["seq"]):
         for ln in p["text"].split("\n"):
             lines.append(ln)
             where.append(p)
-    year = fiscal_year(doc["report_date"])
-    seen_label = False
+    return lines, where
+
+
+def _tables(lines: list[str]) -> tuple[list[_Table], bool]:
+    """Every total row that passes rules 2 to 5, in document order, and
+    whether any line passed rule 2 at all."""
+    out, seen_label = [], False
     for i, ln in enumerate(lines):
         if not is_total_row(lines, i):
             continue
@@ -299,33 +345,100 @@ def read_document(doc: dict, passages: list[dict]) -> tuple[list[Figure], str]:
         start, years, header = head
         has_avg, unit = _table_unit(lines, start - TABLE_WINDOW, i)
         layout = balances(years, cells, _balance_only(lines, start))
-        if not has_avg or unit is None or layout is None or max(years) != year:
+        if not has_avg or unit is None or layout is None:
             continue
         kind, cols = layout
         if any(cells[c][2] for c in cols.values()):
             continue                                  # a percentage is not a balance
-        p = where[row]
-        printed = ln if row == i else f"{ln} | {lines[row]}"
-        return [Figure(doc["ticker"], y, cells[c][1] * unit, doc["accession"], doc["form"],
+        out.append(_Table(i, row, cells, start, years, header, kind, cols, unit))
+    return out, seen_label
+
+
+def _one_row_per_line(lines: list[str], lo: int, hi: int, n: int) -> list[int] | None:
+    """The lines in [lo, hi) that hold numeric cells, or None unless each
+    holds exactly n of them (no row split over lines, no subtotal-only line)."""
+    rows = [k for k in range(lo, hi) if numeric_cells(lines[k])]
+    return rows if all(len(numeric_cells(lines[k])) == n for k in rows) else None
+
+
+def _continued_page(lines: list[str], t: _Table) -> _Table | None:
+    """Rule 9: the same table's total row on the page that continues it with
+    earlier years and no row labels (JPMorgan), or None."""
+    mark = None
+    for j in range(t.row + 1, min(len(lines), t.row + 1 + CONTINUED_WITHIN)):
+        ys = year_cells(lines[j])
+        if ys and set(ys) & set(t.years):
+            return None                               # another table for these years starts
+        if lines[j].strip().lower() == CONTINUED_MARK:
+            mark = j
+            break
+    if mark is None:
+        return None
+    head = next((j for j in range(mark + 1, min(len(lines), mark + 3))
+                 if year_cells(lines[j]) is not None), None)
+    if head is None:
+        return None
+    years = year_cells(lines[head])
+    if len(set(years)) != len(years) or t.kind != "by year":
+        return None
+    first = _one_row_per_line(lines, t.start + 1, t.row + 1, 3 * len(t.years))
+    if first is None or first[-1] != t.row:
+        return None                                   # the first page is not one row per line
+    k = len(first)
+    rest = [j for j in range(head + 1, len(lines)) if numeric_cells(lines[j])][:k]
+    if len(rest) < k or any(len(numeric_cells(lines[j])) != 3 * len(years) for j in rest):
+        return None                                   # the continued page is not one row per line
+    cells = numeric_cells(lines[rest[-1]])
+    layout = balances(years, cells)
+    if layout is None or layout[0] != "by year" or any(cells[c][2] for c in layout[1].values()):
+        return None
+    for c in layout[1].values():                      # the total is the sum of the rows above it
+        parts = sum(numeric_cells(lines[j])[c][1] for j in rest[:-1])
+        if abs(parts - cells[c][1]) > (k - 1) / 2:
+            return None
+    return _Table(rest[-1], rest[-1], cells, head, years, lines[head], "by year", layout[1], t.unit)
+
+
+def read_document(doc: dict, passages: list[dict]) -> tuple[list[Figure], str]:
+    """The figures of one 10-K and, when there are none, the reason."""
+    lines, where = _lines_of(passages)
+    year = fiscal_year(doc["report_date"])
+    tables, seen_label = _tables(lines)
+    first = next((k for k, t in enumerate(tables) if max(t.years) == year), None)
+    if first is None:
+        return [], ("a total interest-earning assets row was found but no year header, average "
+                    "balance heading and unit fit it" if seen_label else
+                    "no row labelled total interest-earning assets, total earning assets or "
+                    "interest-earning assets, and no 'Total' under an interest-earning assets heading")
+
+    def figures(t: _Table, part: str, wanted: set[int]) -> list[Figure]:
+        p = where[t.row]
+        ln = lines[t.label_line]
+        printed = ln if t.row == t.label_line else f"{ln} | {lines[t.row]}"
+        return [Figure(doc["ticker"], y, t.cells[c][1] * t.unit, doc["accession"], doc["form"],
                        doc["filing_date"], doc["report_date"], doc["url"], p["section"],
-                       p["section_label"], p["passage_id"], printed, header, kind, c,
-                       cells[c][0], unit, doc.get("exhibit", ""))
-                for y, c in sorted(cols.items(), reverse=True)], ""
-    return [], ("a total interest-earning assets row was found but no year header, average "
-                "balance heading and unit fit it" if seen_label else
-                "no row labelled total interest-earning assets, total earning assets or "
-                "interest-earning assets, and no 'Total' under an interest-earning assets heading")
+                       p["section_label"], p["passage_id"], printed, t.header, t.kind, c,
+                       t.cells[c][0], t.unit, doc.get("exhibit", ""), part)
+                for y, c in sorted(t.cols.items(), reverse=True) if y in wanted]
+
+    out = figures(tables[first], "first table", set(tables[first].years))
+    read = set(tables[first].years)
+    for k in range(first, len(tables)):               # rules 8 and 9: the earlier years
+        options = [] if k == first else [(tables[k], "table of its own")]
+        if max(tables[k].years) == year:
+            cont = _continued_page(lines, tables[k])
+            options += [(cont, "continued page")] if cont else []
+        for t, part in options:
+            if max(t.years) == min(read) - 1 and all(y < min(read) for y in t.years):
+                out += figures(t, part, set(t.years))
+                read |= set(t.years)
+    return out, ""
 
 
 def read_balance_sheet_loans(doc: dict, passages: list[dict]) -> list[Figure]:
     """The loans line of the consolidated balance sheet in an annual report
     exhibit (rules B1 to B3), one figure per year the sheet prints."""
-    lines: list[str] = []
-    where: list[dict] = []
-    for p in sorted(passages, key=lambda p: p["seq"]):
-        for ln in p["text"].split("\n"):
-            lines.append(ln)
-            where.append(p)
+    lines, where = _lines_of(passages)
     year = fiscal_year(doc["report_date"])
     for h, ln in enumerate(lines):
         if ln.strip().lower() not in BALANCE_SHEET_HEADINGS:
@@ -423,7 +536,8 @@ def write(figures: list[Figure], outcomes: list[Outcome],
            "rule": "average_balances.py: the 'Total interest-earning assets' (or 'Total earning "
                    "assets', 'Interest-earning assets', or 'Total' under an 'Interest-earning "
                    "assets' heading) row of the average balance table in the latest 10-K, or in "
-                   "its Exhibit 13 when the 10-K's own document has none",
+                   "its Exhibit 13 when the 10-K's own document has none; earlier years from a "
+                   "table of their own below it or from its continued page",
            "documents": [asdict(o) for o in sorted(outcomes, key=lambda o: o.ticker)],
            "figures": [asdict(f) for f in sorted(figures, key=lambda f: (f.ticker, f.fiscal_year))],
            "loans_rule": "average_balances.py: the 'Loans' row of the consolidated balance sheet "
@@ -469,7 +583,7 @@ def main(argv: list[str] | None = None) -> None:
     for o in sorted(outcomes, key=lambda o: o.ticker):
         got = [f for f in figures if f.ticker == o.ticker]
         print(f"{o.ticker:6s} {o.accession}  " + (", ".join(
-            f"{f.fiscal_year}: {f.printed} ({f.layout}, {f.exhibit or f.section})" for f in got)
+            f"{f.fiscal_year}: {f.printed} ({f.layout}, {f.part}, {f.exhibit or f.section})" for f in got)
             if got else "not available: " + o.reason))
     for f in loans:
         print(f"{f.ticker:6s} {f.accession}  loans {f.fiscal_year}: {f.printed} ({f.exhibit} balance sheet)")

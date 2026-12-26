@@ -1,6 +1,6 @@
 {
  "concept": "average_interest_earning_assets",
- "rule": "average_balances.py: the 'Total interest-earning assets' (or 'Total earning assets', 'Interest-earning assets', or 'Total' under an 'Interest-earning assets' heading) row of the average balance table in the latest 10-K, or in its Exhibit 13 when the 10-K's own document has none",
+ "rule": "average_balances.py: the 'Total interest-earning assets' (or 'Total earning assets', 'Interest-earning assets', or 'Total' under an 'Interest-earning assets' heading) row of the average balance table in the latest 10-K, or in its Exhibit 13 when the 10-K's own document has none; earlier years from a table of their own below it or from its continued page",
  "documents": [
   {
    "ticker": "AMT",
@@ -238,7 +238,8 @@
    "column": 6,
    "printed": "$161,933",
    "unit": 1000000,
-   "exhibit": ""
+   "exhibit": "",
+   "part": "first table"
   },
   {
    "ticker": "AXP",
@@ -258,7 +259,8 @@
    "column": 3,
    "printed": "$186,461",
    "unit": 1000000,
-   "exhibit": ""
+   "exhibit": "",
+   "part": "first table"
   },
   {
    "ticker": "AXP",
@@ -278,7 +280,8 @@
    "column": 0,
    "printed": "$206,348",
    "unit": 1000000,
-   "exhibit": ""
+   "exhibit": "",
+   "part": "first table"
   },
   {
    "ticker": "BAC",
@@ -298,7 +301,8 @@
    "column": 6,
    "printed": "2,753,600",
    "unit": 1000000,
-   "exhibit": ""
+   "exhibit": "",
+   "part": "first table"
   },
   {
    "ticker": "BAC",
@@ -318,7 +322,8 @@
    "column": 3,
    "printed": "2,898,868",
    "unit": 1000000,
-   "exhibit": ""
+   "exhibit": "",
+   "part": "first table"
   },
   {
    "ticker": "BAC",
@@ -338,7 +343,29 @@
    "column": 0,
    "printed": "3,024,272",
    "unit": 1000000,
-   "exhibit": ""
+   "exhibit": "",
+   "part": "first table"
+  },
+  {
+   "ticker": "BNY",
+   "fiscal_year": 2023,
+   "value": 348160000000.0,
+   "accession": "0001390777-26-000033",
+   "form": "10-K",
+   "filing_date": "2026-02-25",
+   "report_date": "2025-12-31",
+   "url": "https://www.sec.gov/Archives/edgar/data/1390777/000139077726000033/bk-20251231_d2.htm",
+   "section": "EX-13",
+   "section_label": "Exhibit 13 (Annual Report)",
+   "passage_id": "0001390777-26-000033:EX-13:35",
+   "line": "Total interest-earning assets (c) | $348,160 | $20,650 | 5.93%",
+   "header": "Average balances and interest rates | 2023",
+   "layout": "by year",
+   "column": 0,
+   "printed": "$348,160",
+   "unit": 1000000,
+   "exhibit": "EX-13",
+   "part": "table of its own"
   },
   {
    "ticker": "BNY",
@@ -358,7 +385,8 @@
    "column": 3,
    "printed": "$353,744",
    "unit": 1000000,
-   "exhibit": "EX-13"
+   "exhibit": "EX-13",
+   "part": "first table"
   },
   {
    "ticker": "BNY",
@@ -378,7 +406,8 @@
    "column": 0,
    "printed": "$373,096",
    "unit": 1000000,
-   "exhibit": "EX-13"
+   "exhibit": "EX-13",
+   "part": "first table"
   },
   {
    "ticker": "C",
@@ -398,7 +427,8 @@
    "column": 2,
    "printed": "$2,235,278",
    "unit": 1000000,
-   "exhibit": ""
+   "exhibit": "",
+   "part": "first table"
   },
   {
    "ticker": "C",
@@ -418,7 +448,8 @@
    "column": 1,
    "printed": "$2,262,513",
    "unit": 1000000,
-   "exhibit": ""
+   "exhibit": "",
+   "part": "first table"
   },
   {
    "ticker": "C",
@@ -438,7 +469,8 @@
    "column": 0,
    "printed": "$2,426,751",
    "unit": 1000000,
-   "exhibit": ""
+   "exhibit": "",
+   "part": "first table"
   },
   {
    "ticker": "COF",
@@ -458,7 +490,8 @@
    "column": 6,
    "printed": "441,238",
    "unit": 1000000,
-   "exhibit": ""
+   "exhibit": "",
+   "part": "first table"
   },
   {
    "ticker": "COF",
@@ -478,7 +511,8 @@
    "column": 3,
    "printed": "453,481",
    "unit": 1000000,
-   "exhibit": ""
+   "exhibit": "",
+   "part": "first table"
   },
   {
    "ticker": "COF",
@@ -498,7 +532,8 @@
    "column": 0,
    "printed": "546,685",
    "unit": 1000000,
-   "exhibit": ""
+   "exhibit": "",
+   "part": "first table"
   },
   {
    "ticker": "GS",
@@ -518,7 +553,8 @@
    "column": 2,
    "printed": "1,436,463",
    "unit": 1000000,
-   "exhibit": ""
+   "exhibit": "",
+   "part": "first table"
   },
   {
    "ticker": "GS",
@@ -538,7 +574,8 @@
    "column": 1,
    "printed": "1,572,252",
    "unit": 1000000,
-   "exhibit": ""
+   "exhibit": "",
+   "part": "first table"
   },
   {
    "ticker": "GS",
@@ -558,7 +595,50 @@
    "column": 0,
    "printed": "1,662,383",
    "unit": 1000000,
-   "exhibit": ""
+   "exhibit": "",
+   "part": "first table"
+  },
+  {
+   "ticker": "JPM",
+   "fiscal_year": 2023,
+   "value": 3325708000000.0,
+   "accession": "0001628280-26-008131",
+   "form": "10-K",
+   "filing_date": "2026-02-13",
+   "report_date": "2025-12-31",
+   "url": "https://www.sec.gov/Archives/edgar/data/19617/000162828026008131/jpm-20251231.htm",
+   "section": "15",
+   "section_label": "Item 15. Exhibit and Financial Statement Schedules",
+   "passage_id": "0001628280-26-008131:1461",
+   "line": "3,537,567 | 194,410 | 5.50 | 3,325,708 | 171,068 | 5.14",
+   "header": "2024 | 2023",
+   "layout": "by year",
+   "column": 3,
+   "printed": "3,325,708",
+   "unit": 1000000,
+   "exhibit": "",
+   "part": "continued page"
+  },
+  {
+   "ticker": "JPM",
+   "fiscal_year": 2024,
+   "value": 3537567000000.0,
+   "accession": "0001628280-26-008131",
+   "form": "10-K",
+   "filing_date": "2026-02-13",
+   "report_date": "2025-12-31",
+   "url": "https://www.sec.gov/Archives/edgar/data/19617/000162828026008131/jpm-20251231.htm",
+   "section": "15",
+   "section_label": "Item 15. Exhibit and Financial Statement Schedules",
+   "passage_id": "0001628280-26-008131:1461",
+   "line": "3,537,567 | 194,410 | 5.50 | 3,325,708 | 171,068 | 5.14",
+   "header": "2024 | 2023",
+   "layout": "by year",
+   "column": 0,
+   "printed": "3,537,567",
+   "unit": 1000000,
+   "exhibit": "",
+   "part": "continued page"
   },
   {
    "ticker": "JPM",
@@ -578,7 +658,29 @@
    "column": 0,
    "printed": "3,834,359",
    "unit": 1000000,
-   "exhibit": ""
+   "exhibit": "",
+   "part": "first table"
+  },
+  {
+   "ticker": "MS",
+   "fiscal_year": 2023,
+   "value": 883888000000.0,
+   "accession": "0000895421-26-000086",
+   "form": "10-K",
+   "filing_date": "2026-02-19",
+   "report_date": "2025-12-31",
+   "url": "https://www.sec.gov/Archives/edgar/data/895421/000089542126000086/ms-20251231.htm",
+   "section": "full",
+   "section_label": "Full text (no item headings found)",
+   "passage_id": "0000895421-26-000086:936",
+   "line": "Total | $883,888 | $45,849 | 5.2%",
+   "header": "2023",
+   "layout": "by year",
+   "column": 0,
+   "printed": "$883,888",
+   "unit": 1000000,
+   "exhibit": "",
+   "part": "table of its own"
   },
   {
    "ticker": "MS",
@@ -598,7 +700,8 @@
    "column": 3,
    "printed": "$904,583",
    "unit": 1000000,
-   "exhibit": ""
+   "exhibit": "",
+   "part": "first table"
   },
   {
    "ticker": "MS",
@@ -618,7 +721,8 @@
    "column": 0,
    "printed": "$997,371",
    "unit": 1000000,
-   "exhibit": ""
+   "exhibit": "",
+   "part": "first table"
   },
   {
    "ticker": "SCHW",
@@ -638,7 +742,8 @@
    "column": 6,
    "printed": "471,065",
    "unit": 1000000,
-   "exhibit": ""
+   "exhibit": "",
+   "part": "first table"
   },
   {
    "ticker": "SCHW",
@@ -658,7 +763,8 @@
    "column": 3,
    "printed": "425,417",
    "unit": 1000000,
-   "exhibit": ""
+   "exhibit": "",
+   "part": "first table"
   },
   {
    "ticker": "SCHW",
@@ -678,7 +784,8 @@
    "column": 0,
    "printed": "424,233",
    "unit": 1000000,
-   "exhibit": ""
+   "exhibit": "",
+   "part": "first table"
   },
   {
    "ticker": "WFC",
@@ -698,7 +805,8 @@
    "column": 6,
    "printed": "$1,727,287",
    "unit": 1000000,
-   "exhibit": "EX-13"
+   "exhibit": "EX-13",
+   "part": "first table"
   },
   {
    "ticker": "WFC",
@@ -718,7 +826,8 @@
    "column": 3,
    "printed": "$1,756,195",
    "unit": 1000000,
-   "exhibit": "EX-13"
+   "exhibit": "EX-13",
+   "part": "first table"
   },
   {
    "ticker": "WFC",
@@ -738,7 +847,8 @@
    "column": 0,
    "printed": "$1,812,031",
    "unit": 1000000,
-   "exhibit": "EX-13"
+   "exhibit": "EX-13",
+   "part": "first table"
   }
  ],
  "loans_rule": "average_balances.py: the 'Loans' row of the consolidated balance sheet in the annual report exhibit (Exhibit 13) of the latest 10-K, used only where the company facts hold no loans value",
@@ -761,7 +871,8 @@
    "column": 1,
    "printed": "71,570",
    "unit": 1000000,
-   "exhibit": "EX-13"
+   "exhibit": "EX-13",
+   "part": ""
   },
   {
    "ticker": "BNY",
@@ -781,7 +892,8 @@
    "column": 0,
    "printed": "80,615",
    "unit": 1000000,
-   "exhibit": "EX-13"
+   "exhibit": "EX-13",
+   "part": ""
   },
   {
    "ticker": "WFC",
@@ -801,7 +913,8 @@
    "column": 1,
    "printed": "912,745",
    "unit": 1000000,
-   "exhibit": "EX-13"
+   "exhibit": "EX-13",
+   "part": ""
   },
   {
    "ticker": "WFC",
@@ -821,7 +934,8 @@
    "column": 0,
    "printed": "986,167",
    "unit": 1000000,
-   "exhibit": "EX-13"
+   "exhibit": "EX-13",
+   "part": ""
   }
  ]
 }

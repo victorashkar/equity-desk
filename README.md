@@ -31,7 +31,7 @@ fundamentals and filing text, daily for prices and Treasury yields.
 
 An evaluation suite checks every stored figure (yearly and quarterly), ratio (TTM too),
 valuation input and daily price, and the accounting identities where tagged, against the
-original SEC and Yahoo files, renders the Company view of all 100 companies and traces each of its 360,480 printed figures to its source (820,960 checks), and scores the assistant on 540 questions. The scores are frozen in
+original SEC and Yahoo files, renders the Company view of all 100 companies and traces each of its 360,480 printed figures to its source (820,964 checks), and scores the assistant on 540 questions. The scores are frozen in
 [results/eval_scores.json](results/eval_scores.json); `python -m equity_desk.evaluation
 --check` exits 1 if any score or count is below that file, and the "Evaluation suite" step
 of [.github/workflows/ci.yml](.github/workflows/ci.yml) runs it on every push and pull request.
@@ -306,7 +306,7 @@ flowchart LR
 
 ## Results
 
-Every number here was produced on 25 December 2026 on commit `bc4373e` with no uncommitted code or
+Every number here was produced on 25 December 2026 on commit `0b27364` with no uncommitted code or
 data, on an Apple M3 Ultra (28 cores, 96 GB) under macOS 26.5.1, Python 3.11.16. Each results file
 repeats this under `"run"`. Counts and scores are the same on any machine (CI recomputes them);
 timings are from this machine only.
@@ -323,7 +323,7 @@ timings are from this machine only.
 
 | Measure | Result |
 |---|---|
-| Ratio reconciliation: SQL ratios against an independent Python recomputation from the XBRL facts | 15,984 of 15,984 (100%); 5,693 of them missing in both |
+| Ratio reconciliation: SQL ratios against an independent Python recomputation from the XBRL facts | 15,984 of 15,984 (100%); 5,689 of them missing in both |
 | TTM reconciliation: SQL TTM figures, ratios and growth at every quarter end against a separate Python recomputation from the quarterly facts | 34,455 of 34,455 (100%); 10,670 of them missing in both |
 | Ratio percentiles within the SIC division and across all 100 (dbt `ratio_percentiles`) against a separate Python count of the values below each one, on ratios recomputed from the XBRL facts | 2,600 rows (latest fiscal year and TTM), 0 mismatches in 23,400 values; 1,864 ranked, 736 unranked (700 not available, 33 on negative equity, 3 on negative invested capital) |
 | How far apart the screened windows end | latest TTM of 100 of 100 companies within 92 days of the latest (2026-12-03; 93 before the XBRL-file fallback), against 8 of 100 latest fiscal years; 3,658 fourth quarters derived as the year minus three 10-Qs, 1,985 of 2,297 four-quarter windows contiguous, 1,585 eight-quarter ones (revenue growth at 1,550 quarter ends from 2022-10-01) |
@@ -333,10 +333,10 @@ timings are from this machine only.
 | dbt schema tests | 205 of 206 pass; 1 warn-only list of 1 net margin above 100% (CME 2017) for review |
 | Daily prices: every stored row, end date and split event against the raw Yahoo file | 248,999 of 248,999 rows, 102 of 102 end dates, 41 of 41 splits; 7 one-day moves above 40% flagged (AppLovin once, Carvana six times), no gaps |
 | Yahoo download of ten years (range=10y) for 102 series at most 2 requests per second | 102 requests in 50.7 s on 2026-12-24, at most 2 in any one second; the offline rebuild from the cache recorded in fetch_stats.json made 0 requests in 3.9 s and wrote the same files byte for byte |
-| Warehouse build from the extract | median 9,324 ms with ten years of prices and every figure's filing-date vintages (4,568 ms before the vintages, 3,188 ms with five years of prices) |
+| Warehouse build from the extract | median 9,276 ms with ten years of prices and every figure's filing-date vintages (4,568 ms before the vintages, 3,188 ms with five years of prices) |
 | Freshness | all five source tables 3 days old on 2026-12-25; nothing stale |
-| All queries behind one Company view | median 8.8 ms |
-| One screener refresh on all 100 companies | median 3.7 ms, p95 4.1 ms |
+| All queries behind one Company view | median 9.6 ms |
+| One screener refresh on all 100 companies | median 3.8 ms, p95 4.2 ms |
 
 The concepts most often missing are gross profit (73 companies), R&D (60) and cost of
 revenue (46), mostly banks, insurers and service companies whose statements have no such
@@ -354,7 +354,7 @@ growth with eight (`test_ttm_growth.py`) and Duke's TTM through the XBRL-file fa
 | Companies whose WACC beta is regressed on 60 monthly returns on SPY | 99 of 100 (5 before); median 1.00, 0.14 to 3.64, AMD and Carvana kept at the slider's 2.5 |
 | DCF with every default taken from the filings or stored prices | 50 of 100 companies (42 with prices for five; Philip Morris and Southern tag no stock-based compensation and need none, as their margins already hold it) |
 | Residual income for the 24 finance filers (SIC 60 to 67), defaults from the filings | 20 of 24 get a value; grid centre equals the base case for 20 of 20; value below the close for 19 of 20 (JPMorgan $179.34, 1.31x book, against $308.99, 2.26x) |
-| One DCF slider move (DCF, grid, scenarios, tornado, peer multiples, 52-week range) | median 19.3 ms with ten years of prices (16.7 ms with five) |
+| One DCF slider move (DCF, grid, scenarios, tornado, peer multiples, 52-week range) | median 18.6 ms with ten years of prices (16.7 ms with five) |
 | Enterprise to equity value bridge (leases, preferred stock, minority interests, short-term investments) against debt and cash alone: values that move by more than 5% | DCF 8 of 50 (AMD, AMT, AMZN, CSCO, SPGI, TSLA, TXN, WMB); peer-median value per share on EV/Revenue 7 of 69, EV/EBIT 6 of 50, EV/EBITDA 9 of 40; mid-year discounting adds a median 5.12% to the DCF |
 | Stock-based compensation counted once (default on): against the double count before issue #113, and against added back (off) | inside the operating margin for 39 of the 50 full default DCFs, a separate line for 11 (ABBV, AMD, AVGO, INTC, MAR, MSFT, PWR, TMO, TSLA, TXN, UNP); removing the double count changed 37 default values, 26 by more than 5%, median +9.8% (Amazon $2.80 to $37.25, Synopsys -$25.67 to $142.08, Coca-Cola $56.28 to $58.35); on against off: more than 5% for 35 of 48, median -9.0%, largest AMD ($19.70 to $8.05) and Synopsys ($309.83 to $142.08); the latest 10-K's diluted share count sits a median 1.1% above the cover page (more than 5% for 11 companies; McDonald's 716.4 is millions tagged as single shares and is flagged) |
 | Month-end multiples (dbt `multiples_history`), from only the figures and cover-page count filed by each month end | 11,753 month ends of 100 companies: 5,757 on TTM figures (from 2021-11-30), 5,615 on the latest fiscal year, 381 before any stored 10-K was filed; P/E at 8,907 (634 losses), EV/EBIT at 5,474, EV/revenue at 7,261; latest P/E below the company's own median for 46 of 81 companies with a year of history, above for 35; every row recomputed from the raw files by the evaluation suite (47,012 of 47,012 checks) |
@@ -382,8 +382,8 @@ Apple's defaults give $144.73 (WACC 10.24%) against a $342.01 close, Coca-Cola's
 | Measure | Result |
 |---|---|
 | Passage search on the committed extract (3,708 passages): right passage in the top 5, 22 hand-labelled queries | 19 of 22 (21 of 22 filtered to the company) |
-| Search latency, committed extract | median 0.92 ms, p95 1.10 ms |
-| Search latency, all 100 companies (100,206 passages, the four Exhibit 13 documents included) | median 21.3 ms, p95 26.0 ms |
+| Search latency, committed extract | median 0.90 ms, p95 1.07 ms |
+| Search latency, all 100 companies (100,206 passages, the four Exhibit 13 documents included) | median 21.9 ms, p95 26.5 ms |
 | 40 hand-written questions, no model: figures, refusals, not found | 12 of 12, 10 of 10, 8 of 8 |
 | 40 hand-written questions: passage questions answered from the labelled section | 5 of 10 |
 
@@ -396,7 +396,7 @@ Explanations of the 36 lines and 16 ratios for each of the 100 companies (5,200)
 committed extract (about 50 s) and prints, among other lines:
 
 ```
-Financial checks: 820,916 of 820,960 pass (99.99%)
+Financial checks: 820,920 of 820,964 pass (99.99%)
 Questions: 540 (366 answerable)
 No score below results/eval_scores.json.
 ```
@@ -449,7 +449,7 @@ pytest      # offline, no Ollama; dbt tests skip without the dbt extra, tests/te
 python -m equity_desk.refresh --offline  # build data/equity_desk.duckdb from the extract
 python -m equity_desk.app                # open http://127.0.0.1:8050
 python -m equity_desk.bench              # writes results/benchmark.json
-python -m equity_desk.evaluation --check # 820,960 checks and 540 questions; fails if a score drops
+python -m equity_desk.evaluation --check # 820,964 checks and 540 questions; fails if a score drops
 
 # dbt models and schema tests on the warehouse file
 pip install -e ".[dbt]"
@@ -488,7 +488,7 @@ Every count below is recomputed by `tests/test_readme_limitations.py` from the f
 - The screener's default period is each company's latest fiscal year, which is FY2026 for 23 companies and FY2025 for 77, so a screen compares years that end up to a year apart (the TTM period fixes this for most). Ratios on negative or tiny equity are shown as computed: nine companies with negative equity have a negative debt to equity, and AbbVie's FY2025 ROE is 15,367% on average equity of $27.5m.
 - The projected statements carry forward operating income only (no interest on cash, no income between operating income and pre-tax income, no buybacks beyond the DCF's stock pay line, which exists only for the 11 companies whose reinvestment rate comes from reported free cash flow), and hold every balance sheet line other than cash, working capital, net PP&E, debt and equity at its latest amount. ICE tags no net PP&E, so its amount stays in the other line.
 - A bank's gross margin is "not available" by design. Citigroup's tagged 2016 to 2018 provision includes $101m (2018) of policyholder benefits; 2019 to 2025 come from its FY2021 to FY2025 10-Ks.
-- Net interest margin uses the 10-K's average balance table, read for 10 of 24 finance filers (JPMorgan 2025 only, BNY and Morgan Stanley 2024 and 2025; Wells Fargo's and BNY's from the 10-K's Exhibit 13). Goldman Sachs labels its total "Interest-earning assets" and Morgan Stanley a bare "Total" under an "Interest earning assets" heading; each label is read by a stated rule, and a total under any other label, or none (Interactive Brokers), reads "not available". Morgan Stanley prints a spread (0.9%), not a margin, so its 1.01% is checked only by hand. On reported net interest income it sits below taxable-equivalent margins (Bank of America 1.99% vs 2.01%, Wells Fargo 2023 3.03% vs 3.06%); Schwab's is 0.03 points above its printed 2.74%. AmEx tags no loans total, and Wells Fargo none since 2022: its 2024 and 2025 loans are read from its Exhibit 13 balance sheet, so its provision to average loans exists for 2025 only.
+- Net interest margin uses the 10-K's average balance table, read for 10 of 24 finance filers, 2023 to 2025 for each (30 figures; JPMorgan's 2024 and 2023 from the unlabelled page that continues its table, matched by row position and kept only because the rows above add up to the total; BNY's and Morgan Stanley's 2023 from a table of its own; Wells Fargo's and BNY's from the 10-K's Exhibit 13); no year before 2023, since only the latest 10-K is stored. Goldman Sachs labels its total "Interest-earning assets" and Morgan Stanley a bare "Total" under an "Interest earning assets" heading; each label is read by a stated rule, and a total under any other label, or none (Interactive Brokers), reads "not available". Morgan Stanley prints a spread (0.9%), not a margin, so its 1.01% is checked only by hand. On reported net interest income it sits below taxable-equivalent margins (Bank of America 1.99% vs 2.01%, Wells Fargo 2023 3.03% vs 3.06%); Schwab's is 0.03 points above its printed 2.74%. AmEx tags no loans total, and Wells Fargo none since 2022: its 2024 and 2025 loans are read from its Exhibit 13 balance sheet, so its provision to average loans exists for 2025 only.
 - Peers compare only the ratios the dictionary can compute: Interactive Brokers and Welltower report 7 of the 17 ratios and get no peers, and financial companies are compared on fewer ratios than the rest (a median of 10 of the 17 ratios for the 24 finance, insurance and real-estate companies against 13 for the other 76).
 - TTM growth starts in late 2022 (2023 for September years like Apple's and BlackRock's new CIK) and is "not available" on a year-earlier loss. Seven companies' 13 latest 10-Qs come from each filing's XBRL file, as the SEC company facts stop early (whole-registrant figures only). TTM gross and operating margin exist for 54 and 75 companies (many 10-Qs leave them untagged); TTM P/E is market cap / TTM net income (EPS does not add up).
 - Splits come from the price data (41 events in 25 companies since December 2016), otherwise from a whole-number ratio: a 3-for-2 split before December 2016 would be among the 1,651 other revisions rather than the 78 split effects.
@@ -566,5 +566,5 @@ out.
 These follow from the limitations above, in the order I would do them:
 
 1. Time a scheduled Airflow run with real downloads.
-2. Read the earlier years that JPMorgan, BNY and Morgan Stanley print in average balance
-   tables of their own, so their net interest margins cover three years like the others'.
+2. Store the ten banks' earlier 10-Ks and read their average balance tables, so the net
+   interest margin reaches back before 2023 like the other bank ratios.
