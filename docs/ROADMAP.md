@@ -733,6 +733,24 @@ step adds trading, broker connections or investment advice.
   extract, the evaluation suite's rate checks pass for all 100 DCFs (stale
   flag 100 of 100, rate traced to its Treasury row 100 of 100), with no score
   below the frozen one.
+- After 1.0.0 (issue #137): ROE split into its DuPont parts. The dbt mart
+  `ratios_dupont` holds, for every fiscal year, the latest TTM and calendar
+  2025, the three-step parts (net margin, asset turnover and equity
+  multiplier on average assets and equity) and the five-step ones (tax
+  burden, interest burden, operating margin), each with its formula and a
+  reason when missing; a period on negative average equity is kept and
+  flagged. 18 schema tests (256 in all) include the three-part product
+  against mart.ratios' ROE within 1e-9 (872 fiscal years) and the five-part
+  product against the three-part one (624), and a dbt test tampers three
+  rows to see them fail. The Company view's DuPont card draws ROE and the
+  six parts as small multiples with the TTM marked, names the part that
+  moved ROE most between the earliest and latest fiscal year by log change
+  (82 of 100 companies split; 17 have a part that changed sign), and has a
+  table of the parts and a 'Show data' table. Coca-Cola's FY2025 parts are
+  worked by hand from its 10-K, a test removes its pre-tax income tags and
+  sees both burdens read 'not available' while the three steps stay, the
+  `dupont` family of the evaluation suite recomputes all 10,791 values from
+  the raw facts, and the view trace covers the card.
 
 ## Design changes
 

@@ -741,6 +741,158 @@ recomputes every calendar column and ratio in separate Python written from
 the rule above (0 mismatches in 18,252 values), and the evaluation suite does
 the same from the quarterly figures it rebuilt from the raw 10-Q and 10-K rows.
 
+### Where the return on equity comes from: the DuPont parts
+
+Return on equity (ROE) is net income divided by average shareholders'
+equity: how much profit the owners' money earned in a year. One number
+cannot say why it is high or low. Two companies can both earn 20% on equity,
+one by keeping a large share of each sale as profit, the other by borrowing
+heavily so that a thin profit is spread over very little equity. The
+**DuPont split** (named after the chemical company whose finance staff
+devised it about a century ago) writes ROE as a product of parts, each of
+which answers one question:
+
+    ROE = net margin       x  asset turnover      x  equity multiplier
+        = NI / revenue     x  revenue / assets    x  assets / equity
+          profit per $1       sales per $1 of        assets per $1 of
+          of sales            assets                 equity (leverage)
+
+Revenue and assets cancel, so the product is exactly NI / equity. Every asset
+is financed by equity or by liabilities, so an equity multiplier of 3.6
+means $1 of equity carries $3.60 of assets, $2.60 of them paid for by
+debt and other liabilities.
+
+The **five-step** form opens up the net margin into three more parts:
+
+    net margin = NI / pre-tax income  x  pre-tax income / operating income  x  operating income / revenue
+               = tax burden           x  interest burden                    x  operating margin
+
+The tax burden is the share of pre-tax profit left after tax (0.82 means 18%
+went in tax). The interest burden is the share of operating profit left after
+everything between operating income and pre-tax income: mostly interest, but
+also interest income, gains and equity-method income from companies the
+business part-owns. It can be above 1 when those add more than interest
+takes away, as for Coca-Cola, which earns a share of its bottlers' profits.
+
+**Averages.** Assets and equity are balance sheet figures (one date), while
+net income and revenue are earned over a year. So both are averaged over the
+balance at the start and at the end of the year, exactly as the ROE in the
+ratio table: for a fiscal year, this 10-K's year end and the previous one;
+for the TTM and the calendar year, the latest quarter end and the quarter end
+four quarters before. The first stored year has no opening balance, so its
+turnover, multiplier and ROE read "not available (no FY2015 balance sheet
+stored for the opening balance)", never a figure on the closing balance
+alone.
+
+**Worked example, Coca-Cola FY2025** ($m, 10-K 0001628280-26-010047):
+
+    average assets = (104,816 + 100,549) / 2 = 102,682.5
+    average equity = (32,169 + 24,856) / 2   =  28,512.5
+
+| Part | Arithmetic | Result |
+|---|---|---|
+| Net margin | 13,107 / 47,941 | 27.3% |
+| Asset turnover | 47,941 / 102,682.5 | 0.47x |
+| Equity multiplier | 102,682.5 / 28,512.5 | 3.60x |
+| **ROE (three steps)** | 27.3% x 0.47 x 3.60 | **46.0%** |
+| Tax burden | 13,107 / 15,998 | 0.819 |
+| Interest burden | 15,998 / 13,762 | 1.162 |
+| Operating margin | 13,762 / 47,941 | 28.7% |
+| **ROE (five steps)** | 0.819 x 1.162 x 28.7% x 0.47 x 3.60 | **46.0%** |
+
+So Coca-Cola's 46% ROE is a high margin (27 cents of profit per dollar of
+sales) on a slow asset base (47 cents of sales per dollar of assets, much of
+it brand value and investments in bottlers), multiplied 3.6 times by
+leverage. Without the leverage the same business would earn
+27.3% x 0.47 = 12.8% on its assets.
+
+**Which part moved ROE.** Because ROE is a product, its logarithm is a sum:
+ln ROE = ln(tax burden) + ln(interest burden) + ln(operating margin) +
+ln(asset turnover) + ln(equity multiplier). The change in ln ROE between two
+years is therefore exactly the sum of the changes in the log of each part,
+and each part's log change is its share of the move, whatever order the
+parts are taken in (unlike the "change one at a time" method, whose answer
+depends on the order). A log change of +0.10 is roughly a 10% rise.
+The card takes the earliest and the latest fiscal year that have all three
+parts, splits by the five parts when both years have them (else by three),
+and names the largest. For Coca-Cola, from FY2017 to FY2025:
+
+| Part | FY2017 | FY2025 | ln(FY2025 / FY2017) |
+|---|---|---|---|
+| Tax burden | 1,248 / 6,890 = 0.181 | 0.819 | +1.509 |
+| Operating margin | 21.4% | 28.7% | +0.293 |
+| Interest burden | 0.888 | 1.162 | +0.269 |
+| Equity multiplier | 4.36x | 3.60x | -0.192 |
+| Asset turnover | 0.41x | 0.47x | +0.122 |
+| **ROE** | **6.2%** | **46.0%** | **+2.000** (the sum) |
+
+The tax burden moved ROE most: in 2017 Coca-Cola booked the one-off charge
+of the US tax reform, so only 18 cents of each pre-tax dollar reached net
+income. Leverage went the other way: the multiplier fell from 4.36 to 3.60
+as equity grew faster than assets. Across the 100 companies 82 can be split
+this way; the largest mover is the equity multiplier for 21, operating
+margin for 18, tax burden for 16, net margin for 14 (three-step only), asset
+turnover for 9 and interest burden for 4. For 17 a part changed sign between
+the two years (a loss year, or equity that turned negative), and the log of
+a negative ratio does not exist, so the card names the part and does not
+split; one company has fewer than two years with all three parts.
+
+**Negative equity.** A company that has bought back more shares than its
+accumulated profits (McDonald's, Starbucks, Home Depot in some years) can
+have negative shareholders' equity. Its ROE is then negative even though it
+is profitable, which reads as a loss but is not. The mart keeps these years
+and flags them (`negative_average_equity`); on the card the ROE and
+multiplier points are crosses in the negative colour and a sentence names
+the periods. McDonald's FY2025: average equity -2,794, net income 8,563, so
+an equity multiplier of -20.53 and ROE of -306.5%. The useful parts there
+are the margin and turnover; the leverage part has no meaning. Of 999 stored
+fiscal years 66 (18 companies) are on negative average equity, and 9 of the
+100 companies end their latest fiscal year with negative equity: AbbVie,
+Booking, HCA, Lowe's, Marriott, McDonald's, McKesson, Philip Morris and
+Starbucks.
+
+**AbbVie's 15,367%.** AbbVie's equity went from +3,325 at the end of 2024 to
+-3,270 at the end of 2025, so average equity is (3,325 - 3,270) / 2 = 27.5
+($27.5 million on assets of about $134 billion) and ROE is 4,226 / 27.5 =
+153.67, or 15,367%. The parts show it at once: net margin 6.9%, asset
+turnover 0.45x, both ordinary; the equity multiplier is 4,893x. The card
+flags such a year too ("equity is negative at one of the two dates"); 12
+fiscal years are in this position.
+
+**Missing parts.** A part needs every input and a non-zero denominator,
+otherwise it is "not available" with the reason, never zero. Banks and
+insurers tag no operating income (25 companies in most years), so their
+interest burden, operating margin and five-step ROE are missing while the
+three-step parts are there. Of 999 fiscal years 872 have the three-step
+split and 624 the five-step; of the 100 TTM and calendar 2025 rows, 98 have
+the three steps and 68 the five.
+
+**Two cautions on the burdens.** The tax burden divides net income
+attributable to the company's shareholders by pre-tax income of the whole
+group, so the minority owners' share of subsidiaries also counts as "tax",
+and a tax refund or a gain in discontinued operations can push it above 1
+(158 of 956 fiscal years, 55 of them with a negative tax charge). Four
+companies (BNY, McDonald's, Oracle and Procter & Gamble in some years) are
+stored with pre-tax income tagged only as the US part
+(`IncomeLossFromContinuingOperationsBeforeIncomeTaxesDomestic`, the last tag
+in the dictionary), so their tax burden is above 1 in 31 of those 32 years
+(McDonald's 2.60 in FY2025) and their interest burden too low; the product
+is still their ROE, but the split between the two burdens is not.
+
+**How it is checked.** Eighteen dbt schema tests on `ratios_dupont`: one row
+per company and period, one TTM and one calendar year per company, a row for
+every stored fiscal year, the three parts multiplying to mart.ratios' ROE
+within 1e-9 wherever all three exist (and to net income over average
+equity), the five parts to the three-part product and the three burdens to
+the net margin, a part NULL exactly when it has a reason, and the
+negative-equity flag. The evaluation suite recomputes every part of every
+row from the raw 10-K and 10-Q figures in separate Python (`dupont` family,
+10,791 values). `tests/test_dupont.py` repeats the Coca-Cola arithmetic
+above with each input checked against the SEC file, removes Coca-Cola's
+pre-tax income tags and checks that both burdens read "not available"
+while the three steps stay, and tampers with the mart to see each schema
+test fail.
+
 ### Trends and the bridge: how to read them
 
 The tables give one number per cell. The Trends card in the Company view

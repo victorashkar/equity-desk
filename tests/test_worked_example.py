@@ -695,3 +695,58 @@ def test_terminal_cross_check_by_hand_equals_the_app(wh):
     # The growth fed back gives the same terminal value.
     back = valuation.dcf(inputs.base, inputs.assumptions(), terminal_growth=e.growth)
     assert back.terminal_value == pytest.approx(e.terminal_value, rel=1e-12)
+
+
+# ---------------------------------------------------------------- 15. the DuPont parts of ROE
+
+ASSETS = {2024: 100_549, 2025: 104_816}     # Assets, the 2026 10-K's balance sheet
+
+
+def test_dupont_inputs_are_the_filed_values(sec):
+    for year, v in ASSETS.items():
+        assert filed_value(sec, "us-gaap", "Assets", f"{year}-12-31", TEN_K) == v * 1_000_000
+
+
+def test_dupont_by_hand_equals_the_app(wh):
+    from equity_desk import dupont as dp
+    avg_a = (ASSETS[2025] + ASSETS[2024]) / 2
+    avg_e = (x("equity", 2025) + x("equity", 2024)) / 2
+    assert (avg_a, avg_e) == (102_682.5, 28_512.5)
+    hand = {"net_margin": x("net_income", 2025) / x("revenue", 2025),
+            "asset_turnover": x("revenue", 2025) / avg_a,
+            "equity_multiplier": avg_a / avg_e,
+            "tax_burden": x("net_income", 2025) / x("pretax_income", 2025),
+            "interest_burden": x("pretax_income", 2025) / x("operating_income", 2025),
+            "operating_margin": x("operating_income", 2025) / x("revenue", 2025)}
+    rows = {r["period"]: r for r in dp.rows(wh, "KO")}
+    r = rows["FY2025"]
+    for k, v in hand.items():
+        assert r[k] == pytest.approx(v, rel=1e-12), k
+    assert r["roe_three_step"] == pytest.approx(x("net_income", 2025) / avg_e, rel=1e-12)
+    assert x("pretax_income", 2025) - x("operating_income", 2025) == 2_236
+    # every figure printed in step 15, from the app's values
+    printed = {
+        "27.3%": dp.fmt(r["net_margin"], "pct"), "0.47x": dp.fmt(r["asset_turnover"], "x"),
+        "3.60x": dp.fmt(r["equity_multiplier"], "x"), "0.819": dp.fmt(r["tax_burden"], "ratio"),
+        "1.162": dp.fmt(r["interest_burden"], "ratio"), "28.7%": dp.fmt(r["operating_margin"], "pct"),
+        "46.0%": dp.fmt(r["roe_three_step"], "pct"), "27.34%": f"{r['net_margin']:.2%}",
+        "0.4669": f"{r['asset_turnover']:.4f}", "3.6013": f"{r['equity_multiplier']:.4f}",
+        "12.8%": f"{r['net_margin'] * r['asset_turnover']:.1%}",
+        "0.181": dp.fmt(rows["FY2017"]["tax_burden"], "ratio"),
+        "6.2%": dp.fmt(rows["FY2017"]["roe_three_step"], "pct"),
+        "21.4%": dp.fmt(rows["FY2017"]["operating_margin"], "pct"),
+        "0.888": dp.fmt(rows["FY2017"]["interest_burden"], "ratio"),
+        "4.36": f"{rows['FY2017']['equity_multiplier']:.2f}",
+        "0.41": f"{rows['FY2017']['asset_turnover']:.2f}",
+    }
+    for page, got in printed.items():
+        assert got == page and page in DOC.split("## Step 15")[1], page
+    att = dp.attribute(list(rows.values()))
+    logs = dict(att.changes)
+    for key, page in (("tax_burden", "+1.509"), ("operating_margin", "+0.293"),
+                      ("interest_burden", "+0.269"), ("equity_multiplier", "-0.192"),
+                      ("asset_turnover", "+0.122")):
+        assert dp.signed(logs[key]) == page and f"= {page}" in DOC
+    assert dp.signed(att.total) == "+2.000" and "= +2.000 = ln(46.0% / 6.2%)" in DOC
+    # FY2017's tax burden is 1,248 / 6,890 as filed (the 2019 10-K restated nothing).
+    assert rows["FY2017"]["net_income"] == 1_248e6 and rows["FY2017"]["pretax_income"] == 6_890e6

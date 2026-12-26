@@ -5,8 +5,9 @@ figure equity-desk shows for it: the ratios, the market multiples, the
 weighted average cost of capital (WACC), the default DCF value per share,
 the EV/EBIT range of the football field, the bear, base and bull scenarios
 and the tornado; step 12 then values a bank, JPMorgan Chase, by residual
-income, and step 13 works the first year of the three statements projected
-behind Coca-Cola's DCF. You need only a calculator (or a spreadsheet) and the filing. [HOW_IT_WORKS.md](HOW_IT_WORKS.md) explains the method in
+income, step 13 works the first year of the three statements projected
+behind Coca-Cola's DCF, step 14 checks its terminal value and step 15 splits
+its return on equity into its DuPont parts. You need only a calculator (or a spreadsheet) and the filing. [HOW_IT_WORKS.md](HOW_IT_WORKS.md) explains the method in
 general; this page is the same method applied once, with nothing left out.
 
 Each number below was produced by this project's code on the committed data
@@ -806,6 +807,60 @@ would mean the business shrinks 3% a year forever. The card's grid reruns
 the exit value for the WACC 4.88% to 6.88% and the multiple from 0.8 to 1.2
 times 7.317x ($16.89 to $27.33 a share).
 
+## Step 15. Where the 46.0% return on equity comes from (DuPont)
+
+Step 2 gives Coca-Cola's return on equity as one number, 46.0%. The DuPont
+split writes it as a product of parts, each a ratio of step 1's figures,
+plus the total assets on the balance sheet of the same 10-K (`Assets`:
+104,816 at 31 December 2025 and 100,549 at 31 December 2024). Assets and
+equity are averaged over the two year ends, as for the ROE of step 2:
+
+    average assets = (104,816 + 100,549) / 2 = 102,682.5
+    average equity = (32,169 + 24,856) / 2   =  28,512.5
+
+Three steps:
+
+    net margin        = net income / revenue           = 13,107 / 47,941       = 27.3%
+    asset turnover    = revenue / average assets       = 47,941 / 102,682.5    = 0.47x
+    equity multiplier = average assets / average equity = 102,682.5 / 28,512.5 = 3.60x
+    ROE = 27.34% x 0.4669 x 3.6013 = 46.0%
+
+Five steps, the net margin opened into three:
+
+    tax burden        = net income / income before tax       = 13,107 / 15,998 = 0.819
+    interest burden   = income before tax / operating income = 15,998 / 13,762 = 1.162
+    operating margin  = operating income / revenue           = 13,762 / 47,941 = 28.7%
+    0.819 x 1.162 x 28.7% = 27.3%, the net margin
+    ROE = 0.819 x 1.162 x 28.7% x 0.47 x 3.60 = 46.0%
+
+Revenue, income before tax, operating income and assets each appear once
+above and once below a fraction line, so both products come back to
+13,107 / 28,512.5 = 46.0%, step 2's ROE. The interest burden is above 1
+because the items between operating income and income before tax add 2,236
+(15,998 - 13,762: interest and equity income less interest expense) rather
+than taking it away. The tax burden says 82 cents of each pre-tax dollar
+reach the shareholders.
+
+What it shows: a high margin on a slow-turning asset base (47 cents of sales
+a year per dollar of assets), multiplied 3.6 times by debt. On its assets
+alone Coca-Cola earns 27.3% x 0.47 = 12.8%.
+
+**What moved it since 2017.** The earliest year with an opening balance is
+FY2017, when net income was 1,248 on income before tax of 6,890 (the
+one-off charge of the US tax reform), a tax burden of 0.181 and an ROE of
+6.2%. The log of each part's ratio FY2025 / FY2017:
+
+    tax burden        ln(0.819 / 0.181)   = +1.509
+    operating margin  ln(28.7% / 21.4%)   = +0.293
+    interest burden   ln(1.162 / 0.888)   = +0.269
+    equity multiplier ln(3.60 / 4.36)     = -0.192
+    asset turnover    ln(0.47 / 0.41)     = +0.122
+    sum                                   = +2.000 = ln(46.0% / 6.2%)
+
+The tax burden moved ROE most; leverage fell. The DuPont card prints the
+same line, and its table holds the FY2025 parts above beside the TTM's and
+calendar 2025's (the same as FY2025 for a December year end).
+
 ## Where to see the same figures in the app
 
 Build the warehouse with `python -m equity_desk.refresh --offline`, run
@@ -817,7 +872,8 @@ table, shows the grid of step 8 and, under it, the football field with the
 EV/EBIT row of step 9 in its bridge table, the terminal value cross-check of
 step 14 under it, then the scenario table of step
 10 and the tornado of step 11 next to it, then the Projection card with the
-FY2026 column of step 13. Pick JPMorgan Chase and the
+FY2026 column of step 13. The DuPont card under the ratios shows step 15.
+Pick JPMorgan Chase and the
 residual income card takes the DCF card's place: its sliders start on the
 four assumptions of step 12, the table shows the five years, and the grid
 and the price-to-book against the close sit below it.
