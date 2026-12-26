@@ -1,6 +1,7 @@
 """DCF card: assumption sliders, the result panel with its sensitivity grid,
 the reverse DCF (the growth and margin the close implies), the football field
-of value by method (football.py), the bear, base and bull
+of value by method (football.py), the terminal value against an exit
+multiple (terminal.py), the bear, base and bull
 scenarios and the tornado (scenarios.py), and the 3D value surface with the
 price drawn as a plane (surface.py)."""
 
@@ -447,6 +448,15 @@ def dcf_card() -> dbc.Card:
                    "for the peers and their multiples.", className="small text-muted mb-1"),
             graph_with_data("dcf-football", {"displaylogo": False}),
             html.Div(id="dcf-football-detail", className="small"),
+        ])), dbc.Row(dbc.Col([
+            html.H6("Terminal value: perpetuity growth against an exit multiple", className="mt-3"),
+            html.P("The terminal value above grows the year-5 cash flow forever; an analyst checks "
+                   "it against what comparable companies trade at. Left, the EV/EBITDA and EV/EBIT "
+                   "that terminal value implies; right, a terminal value at the five nearest peers' "
+                   "median EV/EBITDA and the terminal growth that implies.",
+                   className="small text-muted mb-1"),
+            html.Div(id="dcf-exit-box"),
+            graph_with_data("dcf-exit-grid", {"displaylogo": False}),
         ])), dbc.Row([
             dbc.Col([
                 html.H6("Scenarios from the company's own years", className="mt-3"),

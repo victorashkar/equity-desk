@@ -16,7 +16,8 @@ How a trace becomes rows:
 - a horizontal bar (football field, tornado, waterfall) is a row per bar: the
   bar's label, where it starts (`base`), its length (`x`) and the hover
   fields the chart names (input, basis, XBRL tag and accession);
-- a 3D surface is a grid: one row per y value, one column per x value;
+- a 3D surface or a heatmap (the DCF card's WACC by exit multiple grid) is
+  a grid: one row per y value, one column per x value;
 - a trace drawn only for layout (hoverinfo 'skip': the football field's
   invisible row markers, the waterfall's value labels) is left out, since it
   repeats what the bars carry.
@@ -99,6 +100,11 @@ CHARTS: dict[str, ChartSpec] = {
         "3D view: value per share", "The DCF (valuation.dcf) at every pair of the two inputs "
         "with the other sliders held; the price plane is the latest stored close.",
         "", "US$ per share", axes3d=("x", "y", "Value per share (US$)")),
+    "dcf-exit-grid": ChartSpec(
+        "Value per share, WACC by exit multiple", "The DCF's years 1-5 (valuation.dcf) plus a "
+        "terminal value of the exit multiple x year-5 EBITDA (valuation.exit_sensitivity); the "
+        "centre column is the five nearest peers' median EV/EBITDA from their latest 10-K and "
+        "close.", "", "US$ per share"),
     "projection-chart": ChartSpec(
         "Cash, debt and equity by year", "The latest 10-K's balance sheet (SEC EDGAR XBRL, as "
         "stored with its accession) and the five years projected from the DCF's assumptions "
@@ -256,6 +262,15 @@ def _points3d(spec: ChartSpec, scene: dict, i: int, t: dict) -> str:
     return _table(f"{spec.title}: {_name(t, i)}", heads, rows)
 
 
+def _heatmap(spec: ChartSpec, layout: dict, i: int, t: dict) -> str:
+    """A heatmap is a grid: one row per y value, one column per x value."""
+    xt, yt = _axis_title(layout, "xaxis"), _axis_title(layout, "yaxis")
+    heads = [f"{yt} (rows) by {xt} (columns)"] + [str(x) for x in t["x"]]
+    rows = ["<tr>" + _row_head(str(y)) + "".join(_num(v, spec.decimals) for v in zrow)
+            + "</tr>" for y, zrow in zip(t["y"], t["z"])]
+    return _table(f"{spec.title}: {_name(t, i)}, {spec.unit}", heads, rows)
+
+
 def _axis_title(scene: dict, axis: str) -> str:
     title = (scene.get(axis) or {}).get("title")
     return (title.get("text") if isinstance(title, dict) else title) or axis[0]
@@ -294,6 +309,8 @@ def figure_tables(figure: dict | None, spec: ChartSpec) -> list[str]:
         kind = t.get("type", "scatter")
         if kind == "surface":
             out.append(_surface(spec, scene, i, t))
+        elif kind == "heatmap":
+            out.append(_heatmap(spec, figure.get("layout") or {}, i, t))
         elif kind == "scatter3d":
             out.append(_points3d(spec, scene, i, t))
         elif _horizontal(t):
