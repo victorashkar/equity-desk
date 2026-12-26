@@ -2,7 +2,7 @@
 
 For each company the Company view is rendered with the same view functions
 the app's callbacks call (views/company.py, dcf.py, scenarios.py,
-football.py, projection.py, history.py, residual.py, attribution.py), at the default
+football.py, projection.py, history.py, residual.py, attribution.py, dupont.py), at the default
 sliders, with every stored fiscal year shown, the percentile strips on both
 bases and the valuation history on all three multiples. Every number in the
 rendered text (visible text and hover titles) and in the chart traces is
@@ -32,6 +32,9 @@ read back and matched to the record it came from:
                the peers' points; each peer's close to its raw price file
   projection   the statements and chart to projection.project, the
                assumptions to the defaults and their raw 10-K inputs
+  dupont       each chart point and table cell by position to its
+               mart.ratios_dupont row; the line naming the part that moved
+               ROE most to the log changes recomputed here
   history      every point to its mart.multiples_history row; the median,
                quartiles (PERCENTILE.INC) and the latest value's percentile
                (PERCENT_RANK) recomputed here in Python
@@ -1404,6 +1407,115 @@ def check_history(card: Card, src: Sources, multiple: str, fig, summary: str) ->
     card.prose(summary, p, f"history {multiple} summary")
 
 
+DUPONT_PARTS = {"roe_three_step": "pct", "net_margin": "pct", "asset_turnover": "x",
+                "equity_multiplier": "x", "tax_burden": "number", "interest_burden": "number",
+                "operating_margin": "pct", "roe_five_step": "pct"}
+
+
+def _dupont_row_pool(r: dict) -> Pool:
+    """A mart.ratios_dupont row's own figures: its fiscal year, its two
+    balance sheet dates and, for a reason naming the missing opening year,
+    the year before."""
+    p = Pool()
+    if r["period_type"] == "fiscal_year":
+        p.add("fy", r["fiscal_year"], "mart.ratios_dupont.fiscal_year")
+        p.add("fy", r["fiscal_year"] - 1, "the year before, named as missing")
+    for k in ("period_end", "year_before_end"):
+        if r[k] is not None:
+            p.add("date", r[k].isoformat(), f"mart.ratios_dupont.{k}")
+    for key, kind in DUPONT_PARTS.items():
+        p.add(kind, r[key], f"mart.ratios_dupont.{key} {r['period']}")
+    return p
+
+
+def check_dupont(card: Card, src: Sources, fig, attribution: str, equity: str, table) -> None:
+    """The DuPont card against mart.ratios_dupont: each chart point by
+    position, each table cell by position, the attribution sentence against
+    the log changes recomputed here from the earliest and latest fiscal years
+    with all three parts."""
+    import math
+    con, t = src.con, src.ticker
+    cur = con.execute("SELECT * FROM mart.ratios_dupont WHERE ticker = ? ORDER BY "
+                      "CASE period_type WHEN 'fiscal_year' THEN 0 WHEN 'ttm' THEN 1 ELSE 2 END, "
+                      "fiscal_year", [t])
+    cols = [d[0] for d in cur.description]
+    rows = [dict(zip(cols, r)) for r in cur.fetchall()]
+    by_period = {r["period"]: r for r in rows}
+    chart = [r for r in rows if r["period_type"] in ("fiscal_year", "ttm")]
+    labels = {"Return on equity": "roe_three_step", "Net margin": "net_margin",
+              "Asset turnover": "asset_turnover", "Equity multiplier": "equity_multiplier",
+              "Tax burden": "tax_burden", "Interest burden": "interest_burden",
+              "Operating margin": "operating_margin"}
+    drawn = set()
+    for tr in fig.data:
+        key = labels.get(tr.name)
+        card.ledger.add(key is not None, t, card.card, "dupont trace", str(tr.name), "trace",
+                        "a part of mart.ratios_dupont" if key else f"unknown trace {tr.name!r}")
+        if key is None:
+            continue
+        drawn.add(key)
+        xs = list(tr.x)
+        card.ledger.add(xs == [r["period"] for r in chart], t, card.card, f"dupont {key} periods",
+                        str(len(xs)), "count", f"{len(chart)} fiscal years and TTM in the mart")
+        scale = 100 if DUPONT_PARTS[key] == "pct" else 1
+        for x, y, cd in zip(xs, tr.y, tr.customdata):
+            r = by_period.get(x)
+            want = r and r[key]
+            card.value(y, None if want is None else want * scale, 1e-9,
+                       f"mart.ratios_dupont {x} {key}", f"dupont {key} {x}", DUPONT_PARTS[key])
+            if r:
+                card.prose(" ".join(str(c) for c in cd), _dupont_row_pool(r), f"dupont {key} {x} hover")
+    card.ledger.add(drawn == set(labels.values()) or not rows, t, card.card, "dupont traces",
+                    str(len(drawn)), "count", "all seven parts drawn")
+    reasons = Pool()
+    for r in rows:
+        reasons.extend(_dupont_row_pool(r))
+    for ann in fig.layout.annotations:
+        card.prose(ann.text or "", reasons, "dupont annotation")
+
+    # the table: the latest fiscal year, the TTM and the calendar year
+    fiscal = [r for r in rows if r["period_type"] == "fiscal_year"]
+    shown = ([fiscal[-1]] if fiscal else []) + [r for r in rows if r["period_type"] != "fiscal_year"]
+    tabs = tables(table)
+    if shown:
+        head, body = rows_of(tabs[0]) if tabs else ([], [])
+        for cell, r in zip(head[1:], shown):
+            card.prose(text_of(cell), _dupont_row_pool(r), "dupont table head")
+        keys = list(DUPONT_PARTS)
+        card.ledger.add(len(body) == len(keys), t, card.card, "dupont table rows", str(len(body)),
+                        "count", f"{len(keys)} parts")
+        for key, cells in zip(keys, body):
+            for cell, r in zip(cells[1:1 + len(shown)], shown):
+                card.cell(text_of(cell), r[key], f"mart.ratios_dupont {r['period']} {key}",
+                          f"dupont table {key} {r['period']}", DUPONT_PARTS[key])
+                if r[key] is None:
+                    card.prose(getattr(cell, "title", "") or "", _dupont_row_pool(r),
+                               f"dupont table {key} {r['period']} reason")
+
+    # the attribution, recomputed
+    p = Pool()
+    have = [r for r in fiscal if r["roe_three_step"] is not None]
+    if len(have) >= 2:
+        a, b = have[0], have[-1]
+        for r in (a, b):
+            p.add("fy", r["fiscal_year"], "earliest or latest fiscal year with all three parts")
+            p.add("pct", r["roe_three_step"], f"mart.ratios_dupont {r['period']} ROE")
+        p.add("number", math.log(b["roe_three_step"] / a["roe_three_step"])
+              if a["roe_three_step"] * b["roe_three_step"] > 0 else None, "ln(ROE latest / earliest)")
+        for key in ("tax_burden", "interest_burden", "operating_margin", "net_margin",
+                    "asset_turnover", "equity_multiplier"):
+            if a[key] is not None and b[key] is not None and a[key] * b[key] > 0:
+                p.add("number", math.log(b[key] / a[key]), f"ln({key} latest / earliest)")
+    card.prose(attribution, p, "dupont attribution")
+    q = Pool()
+    for r in rows:
+        if r["negative_average_equity"] or r["equity_note"]:
+            q.add("fy", r["fiscal_year"], f"mart.ratios_dupont {r['period']} flagged")
+        if r["period_type"] == "ttm":
+            q.add("date", r["period_end"].isoformat(), "mart.ratios_dupont TTM period end")
+    card.prose(equity, q, "dupont equity note")
+
+
 def check_residual(card: Card, src: Sources, inputs: val.Inputs, ov: dict, panel, live: str,
                    hows: list[str]) -> None:
     p = dcf_pool(src, inputs, None, {})
@@ -1540,6 +1652,7 @@ def check_company(ledger: Ledger, ctx: Context, ticker: str) -> None:
     from .views import company as cv
     from .views import attribution as av
     from .views import dcf as dv
+    from .views import dupont as dpv
     from .views import football as fv
     from .views import history as hv
     from .views import projection as pv
@@ -1603,6 +1716,8 @@ def check_company(ledger: Ledger, ctx: Context, ticker: str) -> None:
             check_surface(Card(ledger, ticker, "dcf 3d view"), src, inputs, ov, view, sfig, note, pool)
         body, pfig = pv.projection_outputs(inputs, pj.company_rows(con, ticker), ov)
         check_projection(Card(ledger, ticker, "projection"), src, inputs, ov, body, pfig, pool)
+    dfig, datt, deq, dtable = dpv.dupont_panel(con, ticker, True)
+    check_dupont(Card(ledger, ticker, "dupont"), src, dfig, datt, deq, dtable)
     for multiple, _ in mh.MULTIPLES:
         fig, text = hv.history_panel(con, ticker, multiple, True)
         check_history(Card(ledger, ticker, "valuation history"), src, multiple, fig, text)

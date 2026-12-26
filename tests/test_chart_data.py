@@ -253,6 +253,11 @@ def figures(wh) -> dict:
     # are losses (gaps, 'not available' in the table, no latest marker).
     out["history-chart KO"] = history_panel(wh, "KO", "pe", True)[0]
     out["history-chart INTC"] = history_panel(wh, "INTC", "pe", False)[0]
+    # DuPont: Coca-Cola (all five parts), JPMorgan (no operating income:
+    # the five-step panels empty) and McDonald's (negative average equity).
+    from equity_desk.views.dupont import dupont_panel
+    for ticker in ("KO", "JPM", "MCD"):
+        out[f"dupont-chart {ticker}"] = dupont_panel(wh, ticker, ticker != "JPM")[0]
     panel = compare_panel(wh, ["KO", "PM", "MRK", "JNJ"], {}, dark=True)
     out.update(zip(COMPARE_FIGURES, panel[-len(COMPARE_FIGURES):]))
     # The Screener's scatter on its defaults (ROIC against EV/EBIT) with no
@@ -272,7 +277,9 @@ def test_every_chart_with_a_toggle_is_checked(figures):
                                  "bridge KO", "bridge JNJ", "dcf-football", "dcf-tornado",
                                  "dcf-attribution", "ri-attribution",
                                  "dcf-surface rate_growth", "dcf-surface growth_margin",
-                                 "dcf-exit-grid", "history-chart KO", "history-chart INTC", *COMPARE_FIGURES,
+                                 "dcf-exit-grid", "history-chart KO", "history-chart INTC",
+                                 "dupont-chart KO", "dupont-chart JPM", "dupont-chart MCD",
+                                 *COMPARE_FIGURES,
                                  "scr-scatter"])
 def test_data_table_equals_the_traces_value_for_value(figures, key):
     fig = figures[key]
@@ -410,3 +417,30 @@ def test_a_closed_toggle_builds_nothing(figures):
     assert md.dangerously_allow_html is True and md.children.startswith("<table")
     assert source.children == ["Source: ", spec.source]
     assert cd.data_panel(None, spec).children == "This chart has no data to show."
+
+
+def test_dupont_table(figures):
+    # Coca-Cola's FY2025 row: ROE 45.969%, the equity multiplier 3.601x and
+    # the tax burden 0.819 (worked by hand in tests/test_dupont.py); FY2016
+    # has no FY2015 balance sheet, so ROE reads 'not available' with why.
+    spec = cd.CHARTS["dupont-chart"]
+    (t,) = read(figures["dupont-chart KO"], spec)
+    assert t["heads"][:4] == ["Period", "Return on equity (%)", "Return on equity: Note",
+                              "Net margin (%)"]
+    fy25 = next(r for r in t["rows"] if r[0][0] == "FY2025")
+    assert value(fy25[1]) == pytest.approx(45.9693, abs=5e-5)
+    assert value(column_of(t, "Equity multiplier (times)", "FY2025")) == pytest.approx(3.6013, abs=5e-5)
+    assert value(column_of(t, "Tax burden (ratio)", "FY2025")) == pytest.approx(0.8193, abs=5e-5)
+    fy16 = t["rows"][0]
+    assert fy16[0][0] == "FY2016" and fy16[1] == (queries.NOT_AVAILABLE, "")
+    assert fy16[2][0] == "not available: no FY2015 balance sheet stored for the opening balance"
+    assert t["rows"][-1][0][0] == "TTM"
+    # JPMorgan tags no operating income: both five-step panels are gaps.
+    (j,) = read(figures["dupont-chart JPM"], spec)
+    assert all(r[t["heads"].index("Interest burden (ratio)")] == (queries.NOT_AVAILABLE, "")
+               for r in j["rows"])
+
+
+def column_of(table: dict, head: str, row: str):
+    i = table["heads"].index(head)
+    return next(r[i] for r in table["rows"] if r[0][0] == row)

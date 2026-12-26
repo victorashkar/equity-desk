@@ -128,6 +128,16 @@ CHARTS: dict[str, ChartSpec] = {
         "cover-page share count filed by that day, the split factor from the stored split "
         "events; the median and percentiles are of the month ends shown.",
         "Month end", "times", extras=((0, "Period of the figures"), (1, "Note"))),
+    "dupont-chart": ChartSpec(
+        "Return on equity and its DuPont parts by period", "mart.ratios_dupont: the SEC EDGAR "
+        "XBRL figures of each 10-K (and the latest four 10-Q quarters for the TTM), net income, "
+        "revenue, operating and pre-tax income over the period, total assets and equity "
+        "averaged over the period end and one year earlier; the formula, or why a part is not "
+        "available, is in each Note column.", "Period", "",
+        units_by_name={"Return on equity": "%", "Net margin": "%", "Operating margin": "%",
+                       "Asset turnover": "times", "Equity multiplier": "times",
+                       "Tax burden": "ratio", "Interest burden": "ratio"},
+        decimals=3, extras=((2, "Note"),)),
     "scr-scatter": ChartSpec(
         "Screener scatter by SIC division", "The screener's rows for the filters set: the ratio "
         "marts (latest fiscal year or TTM, SEC EDGAR XBRL) and mart.valuation_snapshot (the "
