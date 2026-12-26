@@ -1125,7 +1125,7 @@ number can look absurd while the arithmetic is right:
   want profitable companies only.
 
 **Speed.** One screener refresh (read the 100 companies, apply the filters,
-sort, format the table) takes a median 3.6 ms on the machine used for the
+sort, format the table) takes a median 3.7 ms on the machine used for the
 benchmark (section 18), measured over 200 refreshes of five different screens.
 
 ### The scatter: quality against price
@@ -1904,6 +1904,60 @@ equity at 9%, so free cash flow is 150 a year for ever and a share is worth
 no debt the cost of debt changes nothing. All twenty ends agree with the
 formulas, and every bar starts at the base DCF.
 
+**The waterfall: what moved the value from the default to yours.** The
+tornado looks at small moves around one point. Once a reader has moved
+several sliders to their own case, the question is different: the value
+went from the default to mine, which change did it? Right under the result
+the card draws a waterfall: the default value as a bar from zero, then one
+floating bar per assumption moved from its default (in the sliders' order,
+green up, red down), then the value at the sliders as a bar from zero. The
+hover on a bar gives the assumption's default and its slider value and the
+running value after it; 'Show data' lists the same numbers. The switches
+count as assumptions too, so the bars always add up to the change.
+
+The hard part is that assumptions interact. A higher margin is worth more
+when sales grow faster, because there are more sales to earn it on.
+Coca-Cola's default value is $58.35. Raise revenue growth from 3.69% to
+5.50% alone and it is $64.00 (+$5.65); raise the operating margin from
+24.91% to 27.50% alone and it is $65.19 (+$6.84); do both and it is $71.42
+(+$13.08), which is $0.58 more than the two moves alone. Who gets the
+$0.58? Moving growth first and margin second gives growth $5.65 and margin
+$7.42; the other order gives growth $6.23 and margin $6.84. Neither order is
+the right one, so the card uses the average over every order, the Shapley
+value from game theory: growth $5.94 and margin $7.13, which add up to
+$13.08 exactly. With more sliders moved there are more orders (24 for four
+assumptions), and the program does not walk them one by one: it values the
+DCF once for every combination of moved and unmoved assumptions (2 x 2 x
+... = 2^n, 8,192 for all eleven sliders and both switches) and weighs each
+assumption's effect in each combination by how many orders pass through it.
+That takes well under a second even with everything moved. Three things
+follow and are tested: the bars add up to the change from the default
+(within $0.000000001 on the 55 companies with a full default DCF, at two
+random positions of every slider and switch each), one moved slider gets the
+whole change, and two assumptions whose effects multiply share the extra
+part equally. The toy company for the last one is simple enough for paper:
+revenue 1,000 that never grows, nothing reinvested, all equity at 10%, so
+the value is the after-tax profit divided by 10%, 10,000 x margin x (1 -
+tax). Moving the margin from 20% to 30% and the tax rate from 25% to 20%
+takes it from 1,500 to 2,400: the margin alone adds 750, the tax cut alone
+100, and the 50 left over (10,000 x 0.10 x 0.05) is split 25 and 25, so the
+margin gets 775 and the tax rate 125.
+
+A slider still at its default counts as not moved and gets no bar (the
+slider shows the default rounded to four decimals; the card now uses the
+unrounded default for it, as the residual income card already did, so the
+DCF at untouched sliders is the default value to the cent). If some
+combination of moved assumptions puts the WACC at or below terminal growth,
+that combination has no value and the card says which one instead of
+drawing bars that would not add up. The bars move smoothly when a slider
+moves (the design system's 200 ms), not at all when the device asks for
+reduced motion, and are redrawn at once when a bar comes or goes, since the
+chart library leaves a new row undrawn during an animation. The residual
+income card of a bank or insurer has the same waterfall over its four
+sliders: raising JPMorgan's ROE from 14.07% to 16.00% and lowering its cost
+of equity from 10.23% to 9.25% takes its value from $179.34 to $221.76, of
+which ROE gives $27.21 and the cost of equity $15.21.
+
 **How it is checked.** A test values a toy company by hand: revenue 1,000
 growing 10% a year, margin 20%, tax 25%, reinvestment 40%, discount rate 10%,
 terminal growth 2%. Because growth equals the discount rate, every year's
@@ -1927,7 +1981,7 @@ recomputed by hand (0.028425 / 0.119418 = 0.238). The grid centre is checked
 against the base case for every company with a full default DCF (55 of 55),
 and Apple's defaults are checked against the figures above. One slider move
 (DCF, grid, scenarios, tornado, the four peer multiples and the 52-week
-range) takes a median 19.9 ms (16.7 ms when five years of closes were
+range) takes a median 18.6 ms (16.7 ms when five years of closes were
 stored); reading the five peers' figures and closes, with their bridge
 lines, is most of it. Every
 tornado of the 55 companies with a full default DCF is centred on its base
@@ -2592,8 +2646,8 @@ numbers behind it anyway. So under every chart there is a **Show data**
 switch. Opened, it shows a table of exactly what the chart draws: for the
 price chart one row per trading day with the open, high, low and close and
 each indicator; for the trend charts one row per year with the XBRL tag and
-accession number of each figure; for the football field, the tornado and the
-bridge one row per bar with where it starts and how long it is; for the 3D
+accession number of each figure; for the football field, the tornado, the
+waterfalls and the bridge one row per bar with where it starts and how long it is; for the 3D
 view the full grid of values. The column headers give the units (US$ per
 share, US$ millions, percent) and a line under the table says where the
 numbers come from. The table is not typed separately: it is read off the same
@@ -2621,7 +2675,8 @@ every data table open; it fails on any problem axe rates "serious" or
 "critical". It also lists the Tab stops at 375, 768 and 1280 px and checks
 they follow the layout, and it presses Tab and the arrow keys the way a
 keyboard user would through the DCF sliders (ten then, eleven since the
-stock-based compensation slider). That walk found a real
+stock-based compensation slider), checking after each arrow press that the
+spoken value changed and that the waterfall drew a bar for that slider. That walk found a real
 fault: tabbing through a small number box beside each slider quietly rounded
 its value (Coca-Cola's revenue growth went from 3.689% to 3.5%, which
 changed the DCF), so the box was removed. What this does not prove: no person
@@ -2971,7 +3026,7 @@ segment's sales, goes to the passage search.
   2025, while its revenue was read from a tag that covers commissions and
   fees only; reading its net revenue instead (section 2) cleared them.
 
-## 14. The evaluation suite: 850,805 checks and 540 questions
+## 14. The evaluation suite: 851,535 checks and 540 questions
 
 Section 13 lists tests written for one case at a time. The evaluation suite
 (`python -m equity_desk.evaluation`) checks everything at once, and its
@@ -2983,7 +3038,7 @@ with `--freeze`.
 
 To see this for yourself, run `python -m equity_desk.evaluation --check`. It
 takes about a minute and prints, among other lines, "Financial checks:
-850,761 of 850,805 pass" and "Questions: 540", then "No score below
+851,491 of 851,535 pass" and "Questions: 540", then "No score below
 results/eval_scores.json." Those totals are the `counts` at the top of that
 file. The automatic build runs the same command in the step called
 "Evaluation suite" in `.github/workflows/ci.yml`. If any score, or the number
@@ -3149,14 +3204,14 @@ database, and compare.
   then, the split factor from the price data's split file, the enterprise
   value and the three multiples. Four checks a month end: the inputs, P/E,
   EV/EBIT and EV/revenue, "not available" ones included.
-- **Every figure on the Company view (386,170 checks, all pass).** The
+- **Every figure on the Company view (386,900 checks, all pass).** The
   checks above test the database. This one tests the page a reader sees.
   For each of the 100 companies it draws the Company view exactly as the app
   does: the four statements with every stored year and the TTM column, the
   ratios with their industry strips (ranked on the fiscal year and on the
   TTM), the valuation snapshot, the DCF card at its default sliders with the
-  scenarios, tornado, football field, terminal value check, 3D view and projection (for a bank,
-  the residual income card instead), and the valuation history on P/E,
+  waterfall, scenarios, tornado, football field, terminal value check, 3D view and projection
+  (for a bank, the residual income card and its waterfall instead), and the valuation history on P/E,
   EV/EBIT and EV/revenue. Then it reads every number off the page, in the
   text, in the hover notes and in the charts, and asks where each one came
   from.
@@ -3617,10 +3672,10 @@ trust:
   peers in the same industry) depend only on the data and the code. Anyone
   who runs the command on the same commit gets the same number, and the
   automated tests on GitHub recompute most of them on every change.
-- **Timings** (3.7 ms for a screener refresh, 19.9 ms for a DCF slider
+- **Timings** (3.7 ms for a screener refresh, 18.6 ms for a DCF slider
   move) depend on the computer. On a slower laptop they will be larger.
   Re-running on the same machine moved them by a few percent: the screener
-  refresh was 3.9 ms in an earlier run, then 3.5 ms, 3.6 ms, 3.6 ms, 3.5 ms, 3.6 ms, 3.7 ms, 3.7 ms, 3.9 ms, 3.7 ms and 3.8 ms.
+  refresh was 3.9 ms in an earlier run, then 3.5 ms, 3.6 ms, 3.6 ms, 3.5 ms, 3.6 ms, 3.7 ms, 3.7 ms, 3.9 ms, 3.7 ms, 3.8 ms and 3.7 ms.
 
 Re-running everything on 23 December 2026, after the bank lines were added,
 changed the counts the new tags touch (coverage, facts, the question set,

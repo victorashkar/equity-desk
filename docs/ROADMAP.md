@@ -676,6 +676,26 @@ step adds trading, broker connections or investment advice.
   non-finance companies whose default DCF runs, 39 get an implied
   EV/EBITDA (12 tag no depreciation) and 38 an exit multiple, 33 of those
   more than 20% apart. The view trace covers the new block.
+- After 1.0.0 (issue #128): the change from the default value to the value
+  at the sliders attributed to each moved assumption. `valuation.attribution`
+  values the DCF at every subset of the moved sliders and switches (2^n, at
+  most 8,192) and gives each its Shapley value, the average of its marginal
+  effect over every order of moving them, so the parts add up to the total
+  whatever the order; `ri_attribution` does the same over the residual
+  income card's four sliders. Both cards draw a waterfall (default value,
+  a bar per moved assumption in the sliders' order in the positive or
+  negative token, the value at the sliders) with the old and new value in
+  the hover, a 'Show data' table, the design system's transition while the
+  rows stay the same (none under reduced motion) and an immediate redraw
+  when a row comes or goes. A slider at its rounded default now counts as
+  the exact default on the DCF card too, as it did on the residual income
+  card, so an untouched slider gets no bar. Tests: the parts add up within
+  10^-9 on all 55 companies with a full default DCF at 110 random slider
+  positions, one moved slider takes the whole change, a toy company worked
+  by hand splits its margin by tax cross term 25 and 25 (775 and 125 of
+  900), the data table against the traces, the waterfall in the Company
+  view trace, the keyboard walk checks a bar is drawn after each of the 11
+  slider moves, and screenshots at 1280 and 375 px in both themes.
 
 ## Design changes
 

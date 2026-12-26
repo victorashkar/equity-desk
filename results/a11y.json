@@ -1,6 +1,6 @@
 {
   "run": {
-    "commit": "efad193e05a8f11b5eb855b4942d58e59c879f19",
+    "commit": "acd78b2a911948fe6a27ecd6aeef04184a1e01d9",
     "uncommitted_changes": false,
     "browser": "Chrome/159.0.8154.113",
     "ticker": "KO",
@@ -27,7 +27,7 @@
     "Company dark": {
       "violations": 1,
       "serious_or_critical": 0,
-      "data_tables_open": 15,
+      "data_tables_open": 17,
       "by_rule": {
         "heading-order": "moderate"
       }
@@ -87,7 +87,7 @@
     "Company light": {
       "violations": 1,
       "serious_or_critical": 0,
-      "data_tables_open": 15,
+      "data_tables_open": 17,
       "by_rule": {
         "heading-order": "moderate"
       }
@@ -143,7 +143,7 @@
       "faults": []
     },
     "Company 375": {
-      "stops": 189,
+      "stops": 204,
       "faults": []
     },
     "Compare 375": {
@@ -175,7 +175,7 @@
       "faults": []
     },
     "Company 768": {
-      "stops": 182,
+      "stops": 196,
       "faults": []
     },
     "Compare 768": {
@@ -207,7 +207,7 @@
       "faults": []
     },
     "Company 1280": {
-      "stops": 183,
+      "stops": 197,
       "faults": []
     },
     "Compare 1280": {
@@ -243,6 +243,7 @@
         "after_right": "4",
         "after_left": "3.5",
         "recomputed": true,
+        "waterfall_bar": true,
         "presses": 122
       },
       {
@@ -251,6 +252,7 @@
         "after_right": "25",
         "after_left": "24.5",
         "recomputed": true,
+        "waterfall_bar": true,
         "presses": 123
       },
       {
@@ -259,6 +261,7 @@
         "after_right": "18",
         "after_left": "17.5",
         "recomputed": true,
+        "waterfall_bar": true,
         "presses": 124
       },
       {
@@ -267,6 +270,7 @@
         "after_right": "11",
         "after_left": "10",
         "recomputed": true,
+        "waterfall_bar": true,
         "presses": 125
       },
       {
@@ -275,6 +279,7 @@
         "after_right": "-3",
         "after_left": "-3.5",
         "recomputed": true,
+        "waterfall_bar": true,
         "presses": 126
       },
       {
@@ -283,6 +288,7 @@
         "after_right": "0.25",
         "after_left": "0.2",
         "recomputed": true,
+        "waterfall_bar": true,
         "presses": 127
       },
       {
@@ -291,6 +297,7 @@
         "after_right": "5.25",
         "after_left": "5",
         "recomputed": true,
+        "waterfall_bar": true,
         "presses": 128
       },
       {
@@ -299,6 +306,7 @@
         "after_right": "3.75",
         "after_left": "3.5",
         "recomputed": true,
+        "waterfall_bar": true,
         "presses": 129
       },
       {
@@ -307,6 +315,7 @@
         "after_right": "10.5",
         "after_left": "10",
         "recomputed": true,
+        "waterfall_bar": true,
         "presses": 130
       },
       {
@@ -315,6 +324,7 @@
         "after_right": "2.75",
         "after_left": "2.5",
         "recomputed": true,
+        "waterfall_bar": true,
         "presses": 131
       },
       {
@@ -323,6 +333,7 @@
         "after_right": "0.75",
         "after_left": "0.5",
         "recomputed": true,
+        "waterfall_bar": true,
         "presses": 132
       }
     ],
