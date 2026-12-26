@@ -33,11 +33,10 @@ import subprocess
 import sys
 import tempfile
 import time
-import urllib.request
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from capture_screenshots import CHROME_CANDIDATES, Page, free_port, start_app, wait_http  # noqa: E402
+from capture_screenshots import CHROME_CANDIDATES, Page, first_page, start_app, start_chrome  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 AXE = Path(__file__).resolve().parent / "vendor" / "axe-core" / "axe.min.js"
@@ -245,19 +244,16 @@ def main() -> int:
     env = {**os.environ, "EQUITY_DESK_WATCHLISTS": str(tmp / "watchlists.sqlite"),
            "EQUITY_DESK_ASSISTANT": "extractive"}
     app, base = start_app(env, tmp / "app.log")
-    cdp_port = free_port()          # picked while the app holds its own port
-    browser = subprocess.Popen([chrome, "--headless=new", f"--remote-debugging-port={cdp_port}",
-                                f"--user-data-dir={tmp / 'chrome'}", "--no-first-run",
-                                "--hide-scrollbars", "about:blank"],
-                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:
+        browser, cdp = start_chrome(chrome, tmp / "chrome")
+    except BaseException:
+        app.terminate()
+        raise
     report: dict = {"run": None, "axe_version": None, "axe": {}, "tab_order": {}, "keyboard_walk": None}
     failed = False
     try:
         url = f"{base}/?ticker={TICKER}"
-        wait_http(f"http://127.0.0.1:{cdp_port}/json/version")
-        target = next(t for t in json.loads(urllib.request.urlopen(
-            f"http://127.0.0.1:{cdp_port}/json").read()) if t["type"] == "page")
-        page = Page(target["webSocketDebuggerUrl"])
+        page = first_page(cdp)
         set_width(page, 1280)
         page.call("Page.navigate", url=url)
         page.wait("document.getElementById('main-tab') !== null", "the app", 120)

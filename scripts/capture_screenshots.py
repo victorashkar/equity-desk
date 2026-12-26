@@ -88,6 +88,43 @@ def start_app(env: dict, log: Path, seconds: float = 180, attempts: int = 3):
     raise RuntimeError(f"the app could not bind a free port in {attempts} tries")
 
 
+def start_chrome(chrome: str, profile: Path, seconds: float = 60):
+    """Start headless Chrome with its DevTools server on a port Chrome picks
+    itself. Returns (process, DevTools base URL).
+
+    --remote-debugging-port=0 lets Chrome bind any free port, and Chrome
+    writes the port it bound as the first line of DevToolsActivePort in its
+    profile folder, so no other program can take the port between choosing
+    it and binding it (the same race start_app guards against for the app).
+    """
+    active = profile / "DevToolsActivePort"
+    active.unlink(missing_ok=True)
+    browser = subprocess.Popen([chrome, "--headless=new", "--remote-debugging-port=0",
+                                f"--user-data-dir={profile}", "--no-first-run",
+                                "--hide-scrollbars", "about:blank"],
+                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    end = time.time() + seconds
+    while time.time() < end and browser.poll() is None:
+        lines = active.read_text().splitlines() if active.exists() else []
+        if lines and lines[0].strip().isdigit():
+            cdp = f"http://127.0.0.1:{lines[0].strip()}"
+            wait_http(f"{cdp}/json/version", max(end - time.time(), 5))
+            return browser, cdp
+        time.sleep(0.2)
+    if browser.poll() is None:
+        browser.terminate()
+        browser.wait(10)
+    raise RuntimeError(f"Chrome did not open its DevTools port within {seconds:.0f} s "
+                       f"(exit code {browser.returncode})")
+
+
+def first_page(cdp: str) -> "Page":
+    """A DevTools connection to the browser's first tab."""
+    target = next(t for t in json.loads(urllib.request.urlopen(f"{cdp}/json").read())
+                  if t["type"] == "page")
+    return Page(target["webSocketDebuggerUrl"])
+
+
 class Page:
     """The few DevTools protocol calls this script needs."""
 
