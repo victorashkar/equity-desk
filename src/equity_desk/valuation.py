@@ -397,6 +397,229 @@ def sensitivity(base: Base, a: Assumptions, rate_steps=RATE_STEPS,
     return Grid(rates, growths, values)
 
 
+# ---------------------------------------------------------------- terminal value cross-check
+#
+# The perpetuity growth (Gordon) terminal value is most of every DCF here, so
+# it is checked against what comparable companies trade at. EBIT and EBITDA
+# of year 5 follow the DCF's own assumptions:
+#
+#     EBIT_5          = revenue_5 x operating margin
+#     EBITDA_5        = EBIT_5 + d x revenue_5
+#
+# where d is depreciation and amortisation / revenue over the last three
+# fiscal years (the projection's rule 1; 'not meaningful' when depreciation
+# is not tagged). The multiples the Gordon value implies at the end of year 5:
+#
+#     implied EV/EBITDA = terminal value / EBITDA_5
+#     implied EV/EBIT   = terminal value / EBIT_5
+#
+# The other way round, an exit multiple M (by default the median EV/EBITDA of
+# the five nearest peers, multiples.exit_multiple) gives a terminal value of
+# M x EBITDA_5, and the terminal growth that value implies is found from
+# TV = FCF_6 / (r - g) with FCF_6 = C x (1 + g) - W x g (C the year-5 cash
+# before working capital, W the year-5 working capital, as in dcf above):
+#
+#     TV x (r - g) = C + (C - W) x g   so   g = (TV x r - C) / (TV + C - W)
+#
+# Fed back into dcf() as the terminal growth, that g gives the exit-multiple
+# terminal value again, to the cent. The exit-multiple terminal value is
+# discounted by the DCF's own terminal factor (with the mid-year switch,
+# (1 + r)^0.5 / (1 + r)^5 as for the Gordon value), so the two methods differ
+# only in the terminal value. EXIT_BAND is the gap beyond which the card says
+# the two disagree.
+
+EXIT_BAND = 0.20                 # |exit-multiple TV / Gordon TV - 1| above this: they disagree
+# Grid columns: the exit multiple x (1 + step), so a column never turns negative.
+EXIT_STEPS = (-0.20, -0.10, 0.0, 0.10, 0.20)
+NOT_MEANINGFUL = "not meaningful"
+
+
+def growth_for_terminal_value(tv: float, r: float, cash: float, wc: float) -> float | None:
+    """The terminal growth g with (cash x (1 + g) - wc x g) / (r - g) = tv, in
+    closed form; None when no g below r gives it (tv not positive, year-5
+    cash not positive, or the solved g at or above r)."""
+    if tv <= 0 or cash <= 0 or tv + cash - wc <= 0:
+        return None
+    g = (tv * r - cash) / (tv + cash - wc)
+    if g >= r or cash * (1 + g) - wc * g <= 0:
+        return None
+    return g
+
+
+def da_share_default(rows: list[dict]) -> Default:
+    """Depreciation and amortisation / revenue over the last three fiscal
+    years that tag both (projection.depreciation_rule); None and why when
+    none does."""
+    if not rows:
+        return Default(None, "no fiscal year in the stored data")
+    fy = rows[-1]["fiscal_year"]
+    recent = [r for r in rows if r["fiscal_year"] > fy - HISTORY_YEARS]
+    used = [r for r in recent if r.get("depreciation") is not None and r.get("revenue")]
+    if not used:
+        return Default(None, "depreciation and amortisation is not tagged in "
+                             f"{_span([r['fiscal_year'] for r in recent])}, so there is no EBITDA")
+    d, rev = sum(r["depreciation"] for r in used), sum(r["revenue"] for r in used)
+    return Default(d / rev, f"depreciation and amortisation {_m(d)} / revenue {_m(rev)}, "
+                            f"{_span([r['fiscal_year'] for r in used])}")
+
+
+@dataclass(frozen=True)
+class ExitValue:
+    """The DCF with the terminal value at an exit multiple of EBITDA_5."""
+    multiple: float
+    terminal_value: float            # multiple x EBITDA_5, at the end of year 5
+    pv_terminal: float
+    enterprise_value: float
+    equity_value: float
+    per_share: float
+    growth: float | None             # the terminal growth this terminal value implies
+
+    @property
+    def terminal_share(self) -> float:
+        return self.pv_terminal / self.enterprise_value if self.enterprise_value else float("nan")
+
+
+def year5_ebit(r: DCFResult, a: Assumptions) -> float:
+    return r.years[-1].revenue * a.operating_margin
+
+
+def year5_ebitda(r: DCFResult, a: Assumptions, da_share: float) -> float:
+    return year5_ebit(r, a) + da_share * r.years[-1].revenue
+
+
+def exit_value(base: Base, a: Assumptions, da_share: float, multiple: float,
+               discount_rate: float | None = None) -> ExitValue:
+    """The DCF's years 1-5 plus an exit-multiple terminal value. The cash
+    flows do not depend on the rate, so a grid row only rediscounts them."""
+    rate = a.discount_rate if discount_rate is None else discount_rate
+    # The years 1-5, the year-5 cash and the terminal discount factor are the
+    # DCF's own; the growth passed here only keeps dcf() from refusing a grid
+    # rate at or below the slider's terminal growth, and its terminal value
+    # is not used.
+    r = dcf(base, a, rate, min(a.terminal_growth, rate - 0.01))
+    revenue5 = r.years[-1].revenue
+    tv = multiple * (revenue5 * a.operating_margin + da_share * revenue5)
+    pv_tv = tv * r.terminal_discount
+    ev = r.pv_fcf + pv_tv
+    equity = ev - base.net_claims
+    g = growth_for_terminal_value(tv, rate, r.terminal_cash, r.terminal_wc)
+    return ExitValue(multiple, tv, pv_tv, ev, equity, equity / base.shares, g)
+
+
+@dataclass(frozen=True)
+class ExitGrid:
+    rates: list[float]
+    multiples: list[float]
+    values: list[list[float]]        # values[i][j]: rates[i], multiples[j]
+
+    @property
+    def centre(self) -> float:
+        return self.values[len(self.rates) // 2][len(self.multiples) // 2]
+
+
+def exit_sensitivity(base: Base, a: Assumptions, da_share: float, multiple: float,
+                     rate_steps=RATE_STEPS, exit_steps=EXIT_STEPS) -> ExitGrid:
+    """Value per share for each WACC (rows) and exit multiple (columns)."""
+    rates = [a.discount_rate + s for s in rate_steps]
+    mults = [multiple * (1 + s) for s in exit_steps]
+    return ExitGrid(rates, mults, [[exit_value(base, a, da_share, m, r).per_share for m in mults]
+                                   for r in rates])
+
+
+@dataclass(frozen=True)
+class TerminalCheck:
+    """The perpetuity growth terminal value beside an exit multiple. A
+    multiple or value that cannot be computed is None with its reason
+    ('not meaningful: ...')."""
+    gordon: DCFResult
+    ebit5: float
+    ebitda5: float | None
+    da_share: Default
+    implied_ev_ebitda: float | None
+    implied_ev_ebitda_reason: str
+    implied_ev_ebit: float | None
+    implied_ev_ebit_reason: str
+    exit_multiple: float | None      # the multiple the exit column uses
+    exit_reason: str                 # why there is no exit column, or where the multiple is from
+    exit: ExitValue | None
+    grid: ExitGrid | None
+    band: float = EXIT_BAND
+
+    @property
+    def gap(self) -> float | None:
+        """Exit-multiple terminal value / Gordon terminal value - 1."""
+        if self.exit is None or self.gordon.terminal_value <= 0:
+            return None
+        return self.exit.terminal_value / self.gordon.terminal_value - 1
+
+    @property
+    def differs(self) -> bool:
+        return self.gap is not None and abs(self.gap) > self.band
+
+    def sentence(self) -> str:
+        """What the comparison says, in one or two sentences."""
+        g = self.gordon
+        if self.implied_ev_ebitda is not None:
+            head = (f"Terminal growth of {_pct2(g.terminal_growth)} at a WACC of "
+                    f"{_pct2(g.discount_rate)} values the business at the end of year 5 at "
+                    f"{self.implied_ev_ebitda:.1f}x that year's EBITDA")
+        else:
+            head = (f"No EV/EBITDA is implied ({self.implied_ev_ebitda_reason})")
+        if self.exit is None:
+            return head + f"; there is no exit-multiple value to compare ({self.exit_reason})."
+        e = self.exit
+        growth = (f"which implies terminal growth of {_pct2(e.growth)}" if e.growth is not None
+                  else "which no terminal growth below the WACC gives")
+        text = (f"{head}; the peers' median of {e.multiple:.1f}x gives a terminal value "
+                f"{_pct(abs(self.gap))} {'above' if self.gap >= 0 else 'below'} it, {growth}.")
+        if self.differs:
+            text += (f" The two differ by more than {_pct(self.band)}: either the terminal "
+                     "growth or the peers' multiple is out of line with the other years' "
+                     "assumptions; check which before relying on the value.")
+        else:
+            text += f" The two agree within {_pct(self.band)}."
+        return text
+
+
+def terminal_check(base: Base, a: Assumptions, da_share: Default, peer_multiple: float | None,
+                   peer_reason: str = "") -> TerminalCheck:
+    """Both terminal methods on the same assumptions. peer_multiple is the
+    peers' median EV/EBITDA (None: peer_reason says why)."""
+    r = dcf(base, a)
+    ebit5 = year5_ebit(r, a)
+    ebitda5 = None if da_share.value is None else year5_ebitda(r, a, da_share.value)
+    if ebitda5 is None:
+        im_ebitda, why_ebitda = None, f"{NOT_MEANINGFUL}: {da_share.how}"
+    elif ebitda5 <= 0:
+        im_ebitda, why_ebitda = None, (f"{NOT_MEANINGFUL}: year-5 EBITDA is {_m(ebitda5)}, not "
+                                       "positive, so a multiple of it is not a value")
+    elif r.terminal_value <= 0:
+        im_ebitda, why_ebitda = None, f"{NOT_MEANINGFUL}: the terminal value is not positive"
+    else:
+        im_ebitda, why_ebitda = r.terminal_value / ebitda5, ""
+    if ebit5 <= 0:
+        im_ebit, why_ebit = None, (f"{NOT_MEANINGFUL}: year-5 EBIT is {_m(ebit5)}, not positive, "
+                                   "so a multiple of it is not a value")
+    elif r.terminal_value <= 0:
+        im_ebit, why_ebit = None, f"{NOT_MEANINGFUL}: the terminal value is not positive"
+    else:
+        im_ebit, why_ebit = r.terminal_value / ebit5, ""
+    ex = grid = None
+    if ebitda5 is None or ebitda5 <= 0:
+        reason = why_ebitda
+    elif peer_multiple is None:
+        reason = peer_reason or f"{NOT_MEANINGFUL}: no peer EV/EBITDA"
+    elif peer_multiple <= 0:
+        reason = (f"{NOT_MEANINGFUL}: the peers' EV/EBITDA is {peer_multiple:.1f}x, not positive, "
+                  "so it values the business below nothing")
+    else:
+        reason = peer_reason
+        ex = exit_value(base, a, da_share.value, peer_multiple)
+        grid = exit_sensitivity(base, a, da_share.value, peer_multiple)
+    return TerminalCheck(r, ebit5, ebitda5, da_share, im_ebitda, why_ebitda, im_ebit, why_ebit,
+                         peer_multiple, reason, ex, grid)
+
+
 # ---------------------------------------------------------------- scenarios from the company's own history
 #
 # Bear, base and bull take revenue growth and operating margin from the
@@ -1025,6 +1248,9 @@ class Inputs:
     # The classes behind a multi-class company's cover-page count
     # (share_classes.py); empty for a single-class company.
     share_classes: tuple = ()
+    # Depreciation and amortisation / revenue (da_share_default): EBITDA_5
+    # for the terminal value cross-check.
+    da_share: Default = field(default_factory=lambda: Default(None, "not computed"))
 
     @property
     def risk_free_age(self) -> int | None:
@@ -1685,4 +1911,5 @@ def company_inputs(con, ticker: str) -> Inputs:
                   diluted_accession=diluted[1] if diluted else None,
                   diluted_split_factor=diluted[2] if diluted else 1.0,
                   sbc_in_margin=sbc_in_margin(rows), record=three_year_record(rows),
-                  share_classes=cover_share_classes(con, ticker))
+                  share_classes=cover_share_classes(con, ticker),
+                  da_share=da_share_default(rows))

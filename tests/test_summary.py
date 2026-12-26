@@ -251,6 +251,13 @@ def check_every_figure(con, ticker: str, figs: dict[str, str], peers: list[str])
         elif key in ("implied-growth", "implied-margin"):
             check_implied(text, inputs, a, "revenue_growth" if key == "implied-growth"
                           else "operating_margin", close)
+        elif key in ("implied-ev-ebitda", "implied-ev-ebit"):
+            tc = val.terminal_check(inputs.base, a, inputs.da_share, None)
+            want = tc.implied_ev_ebitda if key == "implied-ev-ebitda" else tc.implied_ev_ebit
+            if want is None:
+                assert text.startswith("not meaningful: ")
+            else:
+                assert text == f"{want:,.1f}x"
         elif key == "own-growth":
             same(text, ratios.get(("revenue_cagr_3y", max(revenue))), "pct")
         elif key == "own-margin":
@@ -368,6 +375,8 @@ def test_coca_cola_figures_checked_by_hand(client):
     assert f["free_cash_flow:2025"] == "$5,296m"
     assert f["fcf_margin:2025"] == "11.0%"
     assert f["sic"] == "2080" and f["cik"] == "21344"
+    # The terminal value $323,204m over year-5 EBITDA $15,643m (WORKED_EXAMPLE).
+    assert f["implied-ev-ebitda"] == "20.7x" and f["implied-ev-ebit"] == "22.6x"
     # Five years printed, the DCF and all three scenarios have a value.
     assert [k for k in f if k.startswith("year:")] == [f"year:{y}" for y in range(2021, 2026)]
     for k in ("dcf", "scenario:Bear:value", "scenario:Base:value", "scenario:Bull:value"):
