@@ -25,6 +25,12 @@ DCF workbook (valuation.dcf, projection.project):
                the value per share
   Sensitivity  value per share for WACC (rows) by terminal growth (columns),
                each cell a whole DCF in one formula
+  Exit sensitivity
+               value per share for WACC (rows) by exit multiple of year-5
+               EBITDA (columns), when the peers give a multiple; the DCF
+               sheet's rows 41-55 hold the cross-check itself (implied
+               EV/EBITDA and EV/EBIT, the exit-multiple terminal value and
+               the terminal growth it implies)
   Sources      every filed fact behind an input, with its tag, accession,
                form, filing date and URL, and the market data
 
@@ -50,6 +56,8 @@ from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 from openpyxl.workbook.defined_name import DefinedName
 
+from . import multiples as mu
+from . import peers as pr
 from . import projection as pj
 from . import valuation as val
 
@@ -431,8 +439,35 @@ STATEMENT_ROWS = (
 NA = "not available"
 
 
+def _terminal_inputs(inp: _Inputs, inputs: val.Inputs, peer_exit: "mu.ExitMultiple | None"):
+    """The terminal value cross-check's inputs: the D&A share behind EBITDA_5,
+    the peers' median EV/EBITDA, the band and the exit grid's steps. Where one
+    is missing a note says why and the rows that need it are left out."""
+    inp.section("Terminal value cross-check: EBITDA and the peers' exit multiple")
+    d = inputs.da_share
+    if d.value is not None:
+        inp.add("DAShare", "Depreciation and amortisation to revenue", d.value, PCT4, "%", d.how,
+                "", "EBITDA_5 = revenue_5 x (operating margin + this share).")
+    else:
+        inp.note(f"EBITDA: {val.NOT_MEANINGFUL}: {d.how}.")
+    if peer_exit is not None and peer_exit.value is not None and d.value is not None:
+        inp.add("ExitMultiple", "Exit multiple: peers' median EV/EBITDA", peer_exit.value, MULTIPLE,
+                "x", peer_exit.reason, "not from a filing",
+                "Terminal value at the end of year 5 = this x EBITDA_5. Plain EV/EBITDA (no lease "
+                "adjustment): the DCF's free cash flow is after the rent.")
+        inp.add("ExitBand", "Band beyond which the two terminal values differ", val.EXIT_BAND, PCT,
+                "%", "valuation.EXIT_BAND", "", "|exit terminal value / Gordon terminal value - 1|.")
+        for j, st in enumerate(val.EXIT_STEPS, 1):
+            inp.add(f"ExitStep{j}", f"Exit multiple step {j}", st, PCT, "%", "valuation.EXIT_STEPS",
+                    "", "Column j of the exit grid is the exit multiple x (1 + this step).")
+    elif d.value is not None:
+        why = peer_exit.reason if peer_exit is not None else "no peers were given"
+        inp.note(f"Exit multiple: {why}.")
+
+
 def _dcf_inputs(wb: Workbook, inputs: val.Inputs, a: val.Assumptions, rows: list[dict],
-                proj: pj.Projection, sources: Sources | None) -> _Inputs:
+                proj: pj.Projection, sources: Sources | None,
+                peer_exit: "mu.ExitMultiple | None" = None) -> _Inputs:
     inp = _Inputs(wb, f"{inputs.name}: DCF model inputs")
     _company_lines(inp, inputs, "at the DCF card's slider positions")
     fy = inputs.fiscal_year
@@ -541,6 +576,8 @@ def _dcf_inputs(wb: Workbook, inputs: val.Inputs, a: val.Assumptions, rows: list
     else:
         inp.section("Projection")
         inp.note(f"The three statements are not projected: {proj.reason}.")
+
+    _terminal_inputs(inp, inputs, peer_exit)
 
     inp.section("Sensitivity grid steps (added to the base case)")
     for i, st in enumerate(val.RATE_STEPS, 1):
@@ -687,6 +724,7 @@ def _projection_sheet(wb: Workbook, inputs: val.Inputs, proj: pj.Projection) -> 
 
 def _dcf_sheet(wb: Workbook, inputs: val.Inputs, prows: dict[str, int]) -> None:
     s = _Sheet(wb, "DCF", {"A": 52, "B": 16, **{c: 14 for c in YEAR_COLS}})
+    names = set(wb.defined_names)
     s.put("A1", "DCF: discount rate, present values, terminal value and value per share", bold=True)
 
     def line(r, label, formula, fmt, name=None, bold=False, fill=None):
@@ -756,6 +794,61 @@ def _dcf_sheet(wb: Workbook, inputs: val.Inputs, prows: dict[str, int]) -> None:
     if inputs.price is not None:
         line(38, f"Close on {inputs.price_date}", "=Close", PER_SHARE)
         line(39, "Value / close - 1", "=ValuePerShare/Close-1", PCT)
+    if "DAShare" in names:
+        _terminal_rows(s, line, rev5, "ExitMultiple" in names)
+
+
+def _terminal_rows(s: "_Sheet", line, rev5: str, has_exit: bool) -> None:
+    """The terminal value cross-check under the bridge (valuation.terminal_check)."""
+    nm = f'"{val.NOT_MEANINGFUL}"'
+    s.put("A41", "Terminal value cross-check (end of year 5)", bold=True)
+    line(42, "Year-5 EBIT = revenue x operating margin", f"={rev5}*Margin", USD_M, "EBIT5")
+    line(43, "Year-5 EBITDA = EBIT + D&A share x revenue", f"=EBIT5+DAShare*{rev5}", USD_M, "EBITDA5")
+    line(44, "EV/EBITDA the terminal value implies = terminal value / EBITDA",
+         f"=IF(OR(EBITDA5<=0,TerminalValue<=0),{nm},TerminalValue/EBITDA5)", MULTIPLE,
+         "ImpliedEVEBITDA")
+    line(45, "EV/EBIT the terminal value implies = terminal value / EBIT",
+         f"=IF(OR(EBIT5<=0,TerminalValue<=0),{nm},TerminalValue/EBIT5)", MULTIPLE, "ImpliedEVEBIT")
+    if not has_exit:
+        return
+    line(47, "Exit-multiple terminal value = exit multiple x EBITDA", "=ExitMultiple*EBITDA5",
+         USD_M, "ExitTV")
+    line(48, "Terminal growth it implies = (TV x WACC - cash) / (TV + cash - working capital)",
+         f"=IF(OR(TerminalCash<=0,ExitTV+TerminalCash-TerminalWC<=0),{nm},"
+         "(ExitTV*WACC-TerminalCash)/(ExitTV+TerminalCash-TerminalWC))", PCT4, "ExitGrowth")
+    line(49, "Exit-multiple terminal value today (the DCF's terminal discount factor)",
+         "=ExitTV*B21", USD_M, "PVExitTV")
+    line(50, "Enterprise value at the exit multiple", "=PVYears+PVExitTV", USD_M, "ExitEV")
+    line(51, "Share of that enterprise value from after year five", "=PVExitTV/ExitEV", PCT)
+    line(52, "Equity value at the exit multiple", "=ExitEV-NetClaims", USD_M, "ExitEquity")
+    line(53, "Value per share at the exit multiple", "=ExitEquity/Shares", PER_SHARE,
+         "ExitValuePerShare", bold=True)
+    line(54, "Exit-multiple terminal value / perpetuity growth terminal value - 1",
+         "=ExitTV/TerminalValue-1", PCT, "ExitGap")
+    line(55, "Do they differ by more than the band?",
+         '=IF(ABS(ExitGap)>ExitBand,"differ","agree")', None)
+
+
+def _exit_sensitivity_sheet(wb: Workbook) -> None:
+    s = _Sheet(wb, "Exit sensitivity", {"A": 26, **{get_column_letter(c): 14 for c in range(2, 7)}})
+    s.put("A1", "Sensitivity: value per share at an exit multiple, WACC (rows) by exit multiple of "
+                "year-5 EBITDA (columns)", bold=True)
+    s.put("A2", "Each cell is the DCF's years 1-5 discounted at its row's WACC plus a terminal "
+                "value of its column's multiple x EBITDA_5, less net claims, over shares.")
+    s.put("A4", "WACC \\ exit multiple", bold=True, fill=HEAD_FILL)
+    cols = [get_column_letter(c) for c in range(2, 7)]
+    for j, c in enumerate(cols, 1):
+        s.put(f"{c}4", f"=ExitMultiple*(1+ExitStep{j})", fmt=MULTIPLE, bold=True, fill=HEAD_FILL)
+    for i in range(1, 6):
+        r = 4 + i
+        s.put(f"A{r}", f"=WACC+RateStep{i}", fmt=PCT, bold=True, fill=HEAD_FILL)
+        for c in cols:
+            rr, m = f"$A{r}", f"{c}$4"
+            f = (f"=(SUMPRODUCT(DCF_FCF,1/(1+{rr})^(DCF_Years-Shift))"
+                 f"+{m}*EBITDA5/(1+{rr})^(DCF!$G$11-Shift)-NetClaims)/Shares")
+            centre = i == 3 and c == "D"
+            s.put(f"{c}{r}", f, fmt=PER_SHARE, bold=centre, fill=KEY_FILL if centre else None)
+    s.name("ExitGrid", "B5:F9")
 
 
 def _dcf_sensitivity_sheet(wb: Workbook) -> None:
@@ -784,9 +877,11 @@ def _dcf_sensitivity_sheet(wb: Workbook) -> None:
 
 
 def dcf_workbook(inputs: val.Inputs, overrides: dict | None, rows: list[dict],
-                 sources: Sources | None = None) -> bytes:
-    """The DCF workbook (.xlsx bytes) at these slider values. Raises
-    NotAvailable when the app shows no DCF value for them."""
+                 sources: Sources | None = None,
+                 peer_exit: "mu.ExitMultiple | None" = None) -> bytes:
+    """The DCF workbook (.xlsx bytes) at these slider values, with the
+    terminal value cross-check at the peers' median EV/EBITDA when one is
+    given. Raises NotAvailable when the app shows no DCF value for them."""
     overrides = overrides or {}
     if inputs.risk_free is None:
         raise NotAvailable("no 10-year Treasury yield is stored")
@@ -801,10 +896,12 @@ def dcf_workbook(inputs: val.Inputs, overrides: dict | None, rows: list[dict],
         raise NotAvailable("the WACC must be above terminal growth")
     proj = pj.project(rows, inputs.base, a)
     wb = Workbook()
-    _dcf_inputs(wb, inputs, a, rows, proj, sources)
+    _dcf_inputs(wb, inputs, a, rows, proj, sources, peer_exit)
     prows = _projection_sheet(wb, inputs, proj)
     _dcf_sheet(wb, inputs, prows)
     _dcf_sensitivity_sheet(wb)
+    if "ExitMultiple" in wb.defined_names:
+        _exit_sensitivity_sheet(wb)
     _sources_sheet(wb, sources, inputs)
     return _save(wb)
 
@@ -962,14 +1059,27 @@ def ri_workbook(inputs: val.Inputs, overrides: dict | None, sources: Sources | N
 
 # ---------------------------------------------------------------- what the buttons call
 
-def company_dcf_xlsx(con, ticker: str, overrides: dict | None) -> bytes:
+def company_dcf_xlsx(con, ticker: str, overrides: dict | None,
+                     peer_tickers: list[str] | None = None) -> bytes:
+    """The company's DCF workbook; the exit multiple from these peers (the
+    fitted peer model's five nearest when None)."""
     inputs = val.company_inputs(con, ticker)
-    return dcf_workbook(inputs, overrides, pj.company_rows(con, ticker), stored_sources(con, inputs))
+    if peer_tickers is None:
+        peer_tickers = [p.ticker for p in pr.load(con).peers.get(ticker, [])]
+    peer_exit = (mu.exit_multiple(mu.value(con, ticker, peer_tickers).peers) if peer_tickers
+                 else None)
+    return dcf_workbook(inputs, overrides, pj.company_rows(con, ticker), stored_sources(con, inputs),
+                        peer_exit)
 
 
 def company_ri_xlsx(con, ticker: str, overrides: dict | None) -> bytes:
     inputs = val.company_inputs(con, ticker)
     return ri_workbook(inputs, overrides, stored_sources(con, inputs))
+
+
+def sheet_names(data: bytes) -> list[str]:
+    from openpyxl import load_workbook
+    return load_workbook(io.BytesIO(data), read_only=True).sheetnames
 
 
 def filename(ticker: str, model: str) -> str:

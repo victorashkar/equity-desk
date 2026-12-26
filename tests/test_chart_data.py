@@ -113,7 +113,16 @@ def check(figure: dict, spec: cd.ChartSpec) -> int:
             continue
         name = t.get("name") or f"Series {i + 1}"
         kind = t.get("type", "scatter")
-        if kind == "surface":
+        if kind == "heatmap":
+            # The WACC by exit multiple grid: rows and columns headed by the
+            # category labels the axes print.
+            tab = next(x for x in tables if x["caption"].endswith(f": {name}, {spec.unit}"))
+            assert tab["heads"][1:] == list(t["x"])
+            assert [r[0][0] for r in tab["rows"]] == list(t["y"])
+            for row, zrow in zip(tab["rows"], t["z"]):
+                assert [value(c) for c in row[1:]] == [plotted(z) for z in zrow]
+                checked += len(zrow)
+        elif kind == "surface":
             tab = next(x for x in tables if x["caption"].endswith(f": {name}, {spec.unit}"))
             assert tab["heads"][1:] == [f"{x:,.2f}" for x in t["x"]]
             assert [r[0][0] for r in tab["rows"]] == [f"{y:,.2f}" for y in t["y"]]
@@ -212,6 +221,8 @@ def figures(wh) -> dict:
     out["dcf-tornado"] = dcf_scenarios(inputs, {}, dark=True)[1]
     for view in ("rate_growth", "growth_margin"):
         out[f"dcf-surface {view}"] = dcf_surface(inputs, {}, view, dark=True)[0]
+    from equity_desk.views.terminal import terminal_block
+    out["dcf-exit-grid"] = terminal_block(wh, inputs, {}, peers, dark=True)[1]
     from equity_desk import projection as pj
     from equity_desk.views.projection import projection_outputs
     out["projection-chart"] = projection_outputs(inputs, pj.company_rows(wh, "KO"), {}, dark=True)[1]
@@ -237,7 +248,7 @@ def test_every_chart_with_a_toggle_is_checked(figures):
                                  "trend-free_cash_flow KO", "trend-margins KO", "trend-margins JNJ",
                                  "bridge KO", "bridge JNJ", "dcf-football", "dcf-tornado",
                                  "dcf-surface rate_growth", "dcf-surface growth_margin",
-                                 "history-chart KO", "history-chart INTC", *COMPARE_FIGURES,
+                                 "dcf-exit-grid", "history-chart KO", "history-chart INTC", *COMPARE_FIGURES,
                                  "scr-scatter"])
 def test_data_table_equals_the_traces_value_for_value(figures, key):
     fig = figures[key]

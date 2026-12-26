@@ -629,3 +629,69 @@ def printed_scenarios(wh) -> list[str]:
 def test_every_printed_scenario_and_tornado_figure_is_the_apps(wh):
     missing = [s for s in printed_scenarios(wh) if s not in DOC]
     assert not missing, missing
+
+
+# ---------------------------------------------------------------- 14. the terminal value against an exit multiple
+
+VZ_DA = 18_349     # DepreciationAndAmortization, Verizon's FY2025 10-K 0000732712-26-000007
+
+
+def test_terminal_cross_check_by_hand_equals_the_app(wh):
+    from equity_desk import multiples as mu
+    facts = json.loads((config.EXTRACT_DIR / "sec" / "companyfacts_VZ.json").read_text())["facts"]
+    assert filed_value(facts, "us-gaap", "DepreciationAndAmortization", "2025-12-31",
+                       PEERS["VZ"][0]) == VZ_DA * 1_000_000
+    for year, da in ((2023, 1_128), (2024, 1_075), (2025, 1_050)):
+        assert x("depreciation", year) == da
+    # The page's arithmetic from its typed and rounded figures.
+    da_share = 3_253 / 140_756
+    ebit5 = 57_461 * 0.24912
+    ebitda5 = 14_315 + da_share * 57_461
+    assert (round(da_share * 100, 3), round(ebit5), round(ebitda5)) == (2.311, 14_315, 15_643)
+    assert round(323_193 / 15_643, 1) == 20.7 and round(323_193 / 14_315, 1) == 22.6
+    _, _, close, shares, ltd, std, cash, ebit = PEERS["VZ"]
+    vz_ev = close * shares / 1e6 + ltd + sum(std.values()) + PEER_NCI["VZ"] - cash
+    multiple = vz_ev / (ebit + VZ_DA)
+    assert round(multiple, 3) == 7.317
+    tv = 7.317 * 15_643
+    assert round(tv) == 114_460
+    c, w = 11_755 * (1 - 0.0964), -0.0338 * 57_461
+    assert (round(c), round(w)) == (10_622, -1_942)      # 10,621 and -1,941 unrounded (page)
+    g = (114_460 * 0.0588 - 10_621) / (114_460 + 10_621 + 1_941)
+    assert round(g * 100, 2) == -3.06
+    assert round(114_460 * 0.7513783) == 86_003        # the factor of step 6 to 7 places
+    per_share = (41_898 + 86_003 - NET_CLAIMS) * 1e6 / SHARES
+    assert round(per_share, 2) == 21.89
+    # The app's own figures, as printed.
+    inputs = valuation.company_inputs(wh, "KO")
+    em = mu.exit_multiple(mu.value(wh, "KO", ["MRK", "JNJ", "UNP", "IBM", "VZ"]).peers)
+    assert [p.ticker for p in em.used] == ["VZ"]
+    assert em.value == pytest.approx(multiple, rel=1e-7)        # 32-bit closes
+    ck = valuation.terminal_check(inputs.base, inputs.assumptions(), inputs.da_share, em.value)
+    e = ck.exit
+    printed = {
+        "D&A share": (f"{inputs.da_share.value:.3%}", "2.311%"),
+        "EBIT_5": (f"{ck.ebit5 / 1e6:,.0f}", "14,315"),
+        "EBITDA_5": (f"{ck.ebitda5 / 1e6:,.0f}", "15,643"),
+        "EV/EBITDA": (f"{ck.implied_ev_ebitda:.1f}x", "20.7x"),
+        "EV/EBIT": (f"{ck.implied_ev_ebit:.1f}x", "22.6x"),
+        "exit TV": (f"{e.terminal_value / 1e6:,.0f}", "114,460"),
+        "C": (f"{ck.gordon.terminal_cash / 1e6:,.0f}", "10,621"),
+        "W": (f"{ck.gordon.terminal_wc / 1e6:,.0f}", "-1,941"),
+        "g": (f"{e.growth:.2%}", "-3.06%"),
+        "PV": (f"{e.pv_terminal / 1e6:,.0f}", "86,003"),
+        "share": (f"{e.terminal_share:.1%}", "67.2%"),
+        "EV": (f"{e.enterprise_value / 1e6:,.0f}", "127,901"),
+        "equity": (f"{e.equity_value / 1e6:,.0f}", "94,175"),
+        "per share": (f"${e.per_share:.2f}", "$21.89"),
+        "gap": (f"{-ck.gap:.1%}", "64.6%"),
+        "grid": (f"${min(sum(ck.grid.values, [])):.2f} to ${max(sum(ck.grid.values, [])):.2f}",
+                 "$16.89 to $27.33"),
+    }
+    for name, (got, page) in printed.items():
+        assert got == page, name
+        assert page in DOC, name
+    assert ck.differs
+    # The growth fed back gives the same terminal value.
+    back = valuation.dcf(inputs.base, inputs.assumptions(), terminal_growth=e.growth)
+    assert back.terminal_value == pytest.approx(e.terminal_value, rel=1e-12)

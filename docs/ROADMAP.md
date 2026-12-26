@@ -658,6 +658,24 @@ step adds trading, broker connections or investment advice.
   for 87 (75), default DCF for 55 (50), residual income for 22 of 24 (20),
   valuation-history P/E at 10,265 month ends, backtest 356 cases from 59
   companies.
+- After 1.0.0 (issue #127): the DCF's terminal value checked against an
+  exit multiple. `valuation.terminal_check` gives the EV/EBITDA and EV/EBIT
+  the perpetuity growth terminal value implies at the end of year five
+  (year-5 EBITDA = EBIT + depreciation and amortisation at its three-year
+  share of revenue) and a terminal value at the five nearest peers' median
+  plain EV/EBITDA (`multiples.exit_multiple`, no lease adjustment), with the
+  terminal growth that implies in closed form, g = (TV x r - C) / (TV + C -
+  W), fed back to the same value in the tests. The DCF card shows both side
+  by side with the share of value in the terminal value, says so when they
+  are more than 20% apart, and draws a WACC by exit multiple grid with its
+  data table; the workbook adds the rows as formulas (DCF sheet rows 41 to
+  55, an Exit sensitivity sheet: 310 formula cells for Coca-Cola, 262
+  before) and the printable summary prints both implied multiples.
+  Coca-Cola: 20.7x year-5 EBITDA against Verizon's 7.3x, which would mean
+  -3.06% growth and $21.89 a share (docs/WORKED_EXAMPLE.md step 14). Of 51
+  non-finance companies whose default DCF runs, 39 get an implied
+  EV/EBITDA (12 tag no depreciation) and 38 an exit multiple, 33 of those
+  more than 20% apart. The view trace covers the new block.
 
 ## Design changes
 

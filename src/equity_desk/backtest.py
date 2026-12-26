@@ -170,12 +170,7 @@ def implied_terminal_growth(result: val.DCFResult, base: val.Base, price: float)
     r = result.discount_rate
     c, w = result.terminal_cash, result.terminal_wc
     tv_needed = (price * base.shares + base.net_claims - result.pv_fcf) / result.terminal_discount
-    if c <= 0 or tv_needed <= 0 or tv_needed + c - w <= 0:
-        return None
-    g = (tv_needed * r - c) / (tv_needed + c - w)
-    if g >= r or c * (1 + g) - w * g <= 0:
-        return None
-    return g
+    return val.growth_for_terminal_value(tv_needed, r, c, w)
 
 
 @dataclass

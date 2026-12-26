@@ -24,23 +24,27 @@ def download_button(prefix: str, what: str) -> html.Div:
     ])
 
 
-def download_model(con, ticker: str, overrides: dict, kind: str) -> tuple:
+def download_model(con, ticker: str, overrides: dict, kind: str,
+                   peer_tickers: list[str] | None = None) -> tuple:
     """(what dcc.Download sends, the note under the button) for one click.
-    kind is 'dcf' or 'ri'. Nothing is sent when the card shows no value."""
+    kind is 'dcf' or 'ri'. Nothing is sent when the card shows no value.
+    The DCF workbook's exit multiple comes from peer_tickers (the fitted
+    peer model's when None)."""
     try:
-        data = (xw.company_dcf_xlsx(con, ticker, overrides) if kind == "dcf"
+        data = (xw.company_dcf_xlsx(con, ticker, overrides, peer_tickers) if kind == "dcf"
                 else xw.company_ri_xlsx(con, ticker, overrides))
     except xw.NotAvailable as e:
         return None, f"No model to download: {e}."
     name = xw.filename(ticker, "dcf" if kind == "dcf" else "residual-income")
-    return dcc.send_bytes(data, name), f"Wrote {name}: Inputs, " + (
-        "Projection, DCF, Sensitivity and Sources sheets." if kind == "dcf" else
-        "Residual income, Sensitivity and Sources sheets.")
+    sheets = xw.sheet_names(data)
+    return dcc.send_bytes(data, name), (f"Wrote {name}: " + ", ".join(sheets[:-1])
+                                        + f" and {sheets[-1]} sheets.")
 
 
-def register(app, db) -> None:
+def register(app, db, peer_tickers=None) -> None:
     """The two buttons' callbacks. The workbook holds the values the card
-    shows at the sliders and switches as they are."""
+    shows at the sliders and switches as they are; peer_tickers(ticker)
+    gives the peers of the exit multiple (the app's fitted model)."""
     # Imported here: the two cards import download_button from this module.
     from .dcf import overrides_from_sliders
     from .residual import overrides_from_ri_sliders
@@ -53,7 +57,7 @@ def register(app, db) -> None:
         if not n:
             return no_update, no_update
         data, note = download_model(db.cursor(), ticker, overrides_from_sliders(values, mid, sbc),
-                                    "dcf")
+                                    "dcf", peer_tickers(ticker) if peer_tickers else None)
         return (data if data is not None else no_update), note
 
     @app.callback(Output("ri-download", "data"), Output("ri-download-note", "children"),

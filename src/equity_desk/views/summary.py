@@ -78,6 +78,11 @@ def _implied(im) -> str:
 NO_SOLUTION = "no solution in range"
 
 
+def _multiple(x: float | None, reason: str | None) -> str:
+    """A multiple to one decimal, or 'not meaningful' with the reason."""
+    return f"{x:,.1f}x" if x is not None else f"not meaningful: {reason}"
+
+
 def _date(key: str, d: str | None) -> str:
     return fig(key, d or NOT_AVAILABLE)
 
@@ -277,6 +282,9 @@ def valuation_card(s: sm.Summary) -> str:
                   ("Close implies (reverse DCF): growth; margin",
                    f'{fig("implied-growth", _implied(v.implied_growth))}; '
                    f'{fig("implied-margin", _implied(v.implied_margin))}'),
+                  ("Terminal value implies: EV/EBITDA; EV/EBIT",
+                   f'{fig("implied-ev-ebitda", _multiple(v.implied_ev_ebitda, v.implied_multiple_reason))}; '
+                   f'{fig("implied-ev-ebit", _multiple(v.implied_ev_ebit, "EBIT in year five is not positive"))}'),
                   ("Own last three years: growth; margin",
                    f'{fig("own-growth", _pct(v.own_growth))}; {fig("own-margin", _pct(v.own_margin))}')]
     dl = "".join(f"<dt>{k}</dt><dd>{val}</dd>" for k, val in items)

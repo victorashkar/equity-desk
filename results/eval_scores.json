@@ -1,7 +1,7 @@
 {
   "run": {
     "command": "python -m equity_desk.evaluation --freeze",
-    "started_at": "2026-12-26T01:15:28-08:00",
+    "started_at": "2026-12-26T03:26:07-08:00",
     "machine": {
       "os": "macOS 26.5.1",
       "arch": "arm64",
@@ -17,7 +17,7 @@
       "scikit-learn": "1.9.1",
       "networkx": "3.6.1"
     },
-    "commit": "9a9927cac39b",
+    "commit": "10904dc90b65",
     "uncommitted_code_or_data": false
   },
   "extract_retrieved": "2026-12-22",
@@ -44,9 +44,9 @@
   },
   "counts": {
     "questions": 540,
-    "checks": 845574,
-    "checks_passed": 845530,
-    "company_view_figures": 380939
+    "checks": 850805,
+    "checks_passed": 850761,
+    "company_view_figures": 386170
   },
   "checks": {
     "fact": {
@@ -1515,8 +1515,8 @@
       "failures": []
     },
     "company_view": {
-      "checked": 380939,
-      "passed": 380939,
+      "checked": 386170,
+      "passed": 386170,
       "pass_rate": 1.0,
       "by_card": {
         "dcf": {
@@ -1558,6 +1558,10 @@
         "statements": {
           "checked": 122491,
           "passed": 122491
+        },
+        "terminal value": {
+          "checked": 5231,
+          "passed": 5231
         },
         "valuation history": {
           "checked": 114123,

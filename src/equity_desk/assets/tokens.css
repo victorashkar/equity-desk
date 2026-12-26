@@ -75,6 +75,8 @@
   --ed-scale-low: #cce3fd;       /* DCF surface, low to high value */
   --ed-scale-mid: #338ced;
   --ed-scale-high: #0e3d7e;
+  --ed-scale-ink-dark: #000000;  /* labels on the scale: whichever is at least 4.5:1 on the cell */
+  --ed-scale-ink-light: #ffffff;
   --ed-division-b: #338ced;     /* Screener scatter, SIC division B: Mining; eight hues in a fixed order, checked for colour-blind separation */
   --ed-division-c: #e76624;     /* Screener scatter, SIC division C: Construction */
   --ed-division-d: #00a888;     /* Screener scatter, SIC division D: Manufacturing */
@@ -120,6 +122,8 @@
   --ed-scale-low: #cce3fd;
   --ed-scale-mid: #338ced;
   --ed-scale-high: #0e3d7e;
+  --ed-scale-ink-dark: #000000;
+  --ed-scale-ink-light: #ffffff;
   --ed-division-b: #257de0;     /* Screener scatter, SIC division B: Mining; the same hues stepped for the light surface */
   --ed-division-c: #f47230;     /* Screener scatter, SIC division C: Construction */
   --ed-division-d: #00b894;     /* Screener scatter, SIC division D: Manufacturing */

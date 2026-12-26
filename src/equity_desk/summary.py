@@ -123,6 +123,11 @@ class Valuation:
     implied_margin: val.Implied | None = None
     own_growth: float | None = None
     own_margin: float | None = None
+    # The EV/EBITDA and EV/EBIT the perpetuity growth terminal value implies at
+    # the end of year 5 (valuation.terminal_check); None with a short reason.
+    implied_ev_ebitda: float | None = None
+    implied_ev_ebit: float | None = None
+    implied_multiple_reason: str | None = None
 
     @property
     def gap(self) -> float | None:
@@ -259,12 +264,20 @@ def valuation(inputs: val.Inputs) -> Valuation:
                 ri_lo, ri_hi = _grid_range(val.ri_sensitivity(inputs.book_equity, inputs.shares, ra))
             except ValueError as e:
                 ri_reason = str(e)
+    ev_ebitda = ev_ebit = multiple_reason = None
+    if dcf is not None:
+        tc = val.terminal_check(inputs.base, a, inputs.da_share, None)
+        ev_ebitda, ev_ebit = tc.implied_ev_ebitda, tc.implied_ev_ebit
+        if ev_ebitda is None:
+            multiple_reason = ("no EBITDA: depreciation is not tagged" if tc.ebitda5 is None
+                               else "EBITDA in year five is not positive")
     return Valuation(inputs.fiscal_year, inputs.price, inputs.price_date, inputs.risk_free,
                      inputs.risk_free_date, dcf, reason, wacc, tg, growth, margin, lo, hi, scen,
                      scen_reason, inputs.is_financial, ri, ri_reason, ri_lo, ri_hi, coe, roe,
                      implied_g, implied_m,
                      inputs.record.growth if inputs.record else None,
-                     inputs.record.margin if inputs.record else None)
+                     inputs.record.margin if inputs.record else None,
+                     ev_ebitda, ev_ebit, multiple_reason)
 
 
 def football(con, inputs: val.Inputs, v: Valuation, peer_tickers: list[str]

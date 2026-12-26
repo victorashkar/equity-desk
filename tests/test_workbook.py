@@ -27,6 +27,7 @@ import openpyxl
 import pytest
 from openpyxl.utils import get_column_letter, range_boundaries
 
+from equity_desk import multiples as mu
 from equity_desk import projection as pj
 from equity_desk import valuation as val
 from equity_desk import workbook as xw
@@ -310,7 +311,7 @@ def test_coca_cola_workbook_equals_the_app_to_the_cent(wh, tmp_path):
     a = inputs.assumptions(over)
     rows = pj.company_rows(wh, "KO")
     assert dcf_matches(calc, inputs.base, a, rows) == LINES == 34   # 170 projected numbers
-    assert len(calc.formula_cells) == 262 and len(calc.wb.defined_names) == 95   # README
+    assert len(calc.formula_cells) == 310 and len(calc.wb.defined_names) == 115   # README
     assert round(calc.get("ValuePerShare"), 2) == 58.35
 
 
@@ -382,7 +383,7 @@ def test_inputs_carry_their_tags_accessions_and_explanations(wh):
     wb = openpyxl.load_workbook(io.BytesIO(data))
     ws = wb["Inputs"]
     rows = {r[0].value: [c.value for c in r] for r in ws.iter_rows() if r[0].value}
-    assert wb.sheetnames == ["Inputs", "Projection", "DCF", "Sensitivity", "Sources"]
+    assert wb.sheetnames == ["Inputs", "Projection", "DCF", "Sensitivity", "Exit sensitivity", "Sources"]
     for s in val.SPECS:
         name, label, value, unit, source, acc, explain = rows[xw.DCF_NAMES[s.key]]
         assert label == s.label and explain == s.explain and source
@@ -416,3 +417,77 @@ def test_download_button_writes_the_file_or_says_why_not(wh):
     assert sent["filename"] == "JPM-residual-income-model.xlsx"
     sent, note = download_model(wh, "JPM", {}, "dcf")
     assert sent is None and note == "No model to download: the latest filing lacks long term debt."
+
+
+# ---------------------------------------------------------------- 4. the terminal value cross-check
+
+def exit_matches(calc: Calc, inputs: val.Inputs, a: val.Assumptions, multiple: float):
+    """The DCF sheet's cross-check rows and the exit grid against the app."""
+    c = val.terminal_check(inputs.base, a, inputs.da_share, multiple)
+    assert calc.get("EBIT5") == pytest.approx(c.ebit5, abs=CENT)
+    assert calc.get("EBITDA5") == pytest.approx(c.ebitda5, abs=CENT)
+    assert calc.get("ImpliedEVEBITDA") == pytest.approx(c.implied_ev_ebitda, rel=1e-12)
+    assert calc.get("ImpliedEVEBIT") == pytest.approx(c.implied_ev_ebit, rel=1e-12)
+    assert calc.get("ExitTV") == pytest.approx(c.exit.terminal_value, abs=CENT)
+    assert calc.get("ExitGrowth") == pytest.approx(c.exit.growth, rel=1e-12)
+    assert calc.get("ExitValuePerShare") == pytest.approx(c.exit.per_share, abs=CENT)
+    assert calc.get("ExitGap") == pytest.approx(c.gap, rel=1e-12)
+    assert calc.value("DCF", "B55") == ("differ" if c.differs else "agree")
+    cells = calc.get("ExitGrid")
+    flat = [v for row in c.grid.values for v in row]
+    assert len(cells) == len(flat) == 25
+    assert cells == pytest.approx(flat, abs=CENT)
+    return c
+
+
+def test_toy_terminal_cross_check_by_hand(tmp_path):
+    # The toy above: revenue_5 = 1,000 x 1.1^5 = 1,610.51, margin 20%, D&A 5%
+    # of revenue: EBIT_5 = 322.102, EBITDA_5 = 322.102 + 80.5255 = 402.6275.
+    # At 8x, the exit terminal value is 8 x 402.6275 = 3,221.02, and its
+    # value today is 3,221.02 / 1.09^5, the WACC of 9%.
+    inputs = toy_inputs(da_share=val.Default(0.05, "toy: D&A 5% of revenue"))
+    peer_exit = mu.ExitMultiple(8.0, [], "toy peers' median 8.0x")
+    calc = recalc(xw.dcf_workbook(inputs, {}, [TOY], peer_exit=peer_exit), tmp_path)
+    evaluated_without_error(calc)
+    no_typed_results(calc)
+    assert calc.get("EBITDA5") == pytest.approx(402.6275, abs=1e-9)
+    assert calc.get("ExitTV") == pytest.approx(3221.02, abs=1e-9)
+    assert calc.get("PVExitTV") == pytest.approx(3221.02 / 1.09 ** 5, abs=1e-9)
+    c = exit_matches(calc, inputs, inputs.assumptions({}), 8.0)
+    # The growth the workbook solves for, fed back as terminal growth, gives
+    # the exit terminal value in the app's DCF.
+    back = val.dcf(inputs.base, inputs.assumptions({"terminal_growth": calc.get("ExitGrowth")}))
+    assert back.terminal_value == pytest.approx(c.exit.terminal_value, abs=1e-6)
+    assert "Exit sensitivity" in calc.wb.sheetnames
+
+
+def test_toy_without_depreciation_or_peers_leaves_the_rows_out_and_says_why(tmp_path):
+    inputs = toy_inputs(da_share=val.Default(None, "depreciation and amortisation is not tagged "
+                                                   "in FY2025, so there is no EBITDA"))
+    wb = openpyxl.load_workbook(io.BytesIO(xw.dcf_workbook(
+        inputs, {}, [TOY], peer_exit=mu.ExitMultiple(8.0, [], "toy"))))
+    notes = [c.value for c in wb["Inputs"]["A"] if isinstance(c.value, str)]
+    assert ("EBITDA: not meaningful: depreciation and amortisation is not tagged in FY2025, so "
+            "there is no EBITDA.") in notes
+    assert "EBITDA5" not in wb.defined_names and "Exit sensitivity" not in wb.sheetnames
+    inputs = toy_inputs(da_share=val.Default(0.05, "toy"))
+    reason = "not meaningful: none of the 1 peers has a positive EV/EBITDA (L EBITDA is negative)"
+    calc = recalc(xw.dcf_workbook(inputs, {}, [TOY], peer_exit=mu.ExitMultiple(None, [], reason)),
+                  tmp_path)
+    assert f"Exit multiple: {reason}." in [c.value for c in calc.wb["Inputs"]["A"]]
+    assert calc.get("ImpliedEVEBITDA") > 0 and "ExitTV" not in calc.wb.defined_names
+
+
+def test_coca_cola_cross_check_equals_the_app_to_the_cent(wh, tmp_path):
+    from equity_desk import peers as pr
+    inputs, values = ko_sliders(wh)
+    over = overrides_from_sliders(values, False, True)
+    peers = [p.ticker for p in pr.load(wh).peers["KO"]]
+    em = mu.exit_multiple(mu.value(wh, "KO", peers).peers)
+    calc = recalc(xw.company_dcf_xlsx(wh, "KO", over, peers), tmp_path)
+    evaluated_without_error(calc)
+    no_typed_results(calc)
+    c = exit_matches(calc, inputs, inputs.assumptions(over), em.value)
+    assert round(calc.get("ImpliedEVEBITDA"), 1) == 20.7      # WORKED_EXAMPLE step
+    assert calc.get("ExitMultiple") == pytest.approx(em.value)
+    assert c.differs

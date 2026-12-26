@@ -24,6 +24,9 @@ read back and matched to the record it came from:
                sum of raw 10-K values over the years the text names
   scenarios    the table to valuation.scenarios, the tornado's bars to
                valuation.tornado
+  terminal     the terminal value cross-check's table by position and its
+               WACC by exit multiple grid to valuation.terminal_check and
+               exit_sensitivity; the exit multiple to multiples.exit_multiple
   football     the bars to multiples.value, the DCF grid and the 52-week
                range recomputed from the raw price file; the bridge table to
                the peers' points; each peer's close to its raw price file
@@ -99,6 +102,7 @@ STATIC = [
     r"Revenue CAGR, 3 years", r"revenue cagr, 3 years", r"\bQ[1-4]\b", r"Exhibit 13",
     r"\b[369] months to date\b", r"\bEX-13\b",
     r"\bclass [A-Z]-[1-9]\b",          # share class names (Visa's B-1, CME's B-3)
+    r"\b[Yy]ear-5\b", r"\byear 5\b",   # the terminal value cross-check's year-5 EBIT(DA)
 ]
 _STATIC = re.compile("|".join(STATIC))
 
@@ -1176,6 +1180,75 @@ def check_football(card: Card, src: Sources, inputs: val.Inputs, ov: dict, peers
         card.prose(text, p, f"football{where}")
 
 
+def check_terminal(card: Card, src: Sources, inputs: val.Inputs, ov: dict, peers: list[str],
+                   box, fig, pool: Pool) -> None:
+    """The terminal value cross-check: the comparison table by position to
+    valuation.terminal_check, every grid cell and its label to
+    valuation.exit_sensitivity, every other number to those results, the
+    peers' exit multiple (multiples.exit_multiple) or the filings."""
+    a = inputs.assumptions(ov)
+    p = Pool().extend(pool)
+    if inputs.base is not None and a is not None and a.discount_rate > a.terminal_growth:
+        em = mu.exit_multiple(mu.value(src.con, inputs.ticker, peers).peers) if peers else None
+        c = val.terminal_check(inputs.base, a, inputs.da_share, em.value if em else None,
+                               em.reason if em else "")
+        add_object(p, c, "valuation.terminal_check")
+        add_object(p, em, "multiples.exit_multiple")
+        add_object(p, [1 + min(val.EXIT_STEPS), 1 + max(val.EXIT_STEPS)], "valuation.EXIT_STEPS")
+        if c.gap is not None:
+            add_object(p, abs(c.gap), "valuation.terminal_check gap")
+        add_object(p, [c.gordon.terminal_share, c.exit and c.exit.terminal_share],
+                   "terminal shares of enterprise value")
+        if c.exit is not None and c.ebit5 > 0:
+            p.add("x", c.exit.terminal_value / c.ebit5, "exit terminal value / year-5 EBIT")
+        e = c.exit
+        want = [("terminal value", c.gordon.terminal_value, e and e.terminal_value),
+                ("terminal growth", c.gordon.terminal_growth, e and e.growth),
+                ("EV/EBITDA", c.implied_ev_ebitda, e and e.multiple),
+                ("EV/EBIT", c.implied_ev_ebit,
+                 e.terminal_value / c.ebit5 if e is not None and c.ebit5 > 0 else None),
+                ("terminal value today", c.gordon.pv_terminal, e and e.pv_terminal),
+                ("terminal share", c.gordon.terminal_share, e and e.terminal_share),
+                ("enterprise value", c.gordon.enterprise_value, e and e.enterprise_value),
+                ("value per share", c.gordon.per_share, e and e.per_share)]
+        table = next((t for t in tables(box) if getattr(t, "id", None) == "dcf-exit-table"), None)
+        if table is not None:
+            _, body = rows_of(table)
+            for (label, left, right), row in zip(want, body):
+                for col, source in ((1, left), (2, right)):
+                    text = text_of(row[col])
+                    if source is None:
+                        card.ledger.add(text.startswith((val.NOT_MEANINGFUL, NA)), src.ticker,
+                                        card.card, f"terminal table: {label}", text[:40],
+                                        "not meaningful", "valuation.terminal_check has no value")
+                    else:
+                        card.cell(text.split(" (")[0], source, f"valuation.terminal_check {label}",
+                                  f"terminal table: {label}")
+        heat = [tr for tr in (fig.data if fig is not None else ()) if type(tr).__name__ == "Heatmap"]
+        if c.grid is not None:
+            if not heat:
+                card.ledger.add(False, src.ticker, card.card, "terminal grid", "", "trace",
+                                "valuation.exit_sensitivity has values the page does not draw")
+            else:
+                anns = list(fig.layout.annotations)
+                k = 0
+                for i, row in enumerate(c.grid.values):
+                    for j, x in enumerate(row):
+                        card.value(heat[0].z[i][j], x, 1e-9, f"valuation.exit_sensitivity [{i}][{j}]",
+                                   f"terminal grid [{i}][{j}]", "usd")
+                        card.cell(anns[k].text, x, f"valuation.exit_sensitivity [{i}][{j}]",
+                                  f"terminal grid label [{i}][{j}]", "usd")
+                        k += 1
+                for lab in list(heat[0].x) + list(heat[0].y):
+                    card.prose(str(lab), p, "terminal grid axis")
+        elif heat:
+            card.ledger.add(False, src.ticker, card.card, "terminal grid", "", "trace",
+                            "a grid is drawn where valuation.terminal_check has none")
+    skip = set()
+    for where, text in texts(box, skip):
+        card.prose(text, p, f"terminal{where}")
+
+
 def check_surface(card: Card, src: Sources, inputs: val.Inputs, ov: dict, view: str, fig,
                   note: str, pool: Pool) -> None:
     a = inputs.assumptions(ov)
@@ -1428,6 +1501,7 @@ def check_company(ledger: Ledger, ctx: Context, ticker: str) -> None:
     from .views import projection as pv
     from .views import residual as rv
     from .views import scenarios as sv
+    from .views import terminal as tv
 
     con = ctx.con
     src = ctx.sources(ticker)
@@ -1467,6 +1541,8 @@ def check_company(ledger: Ledger, ctx: Context, ticker: str) -> None:
         ffig, detail = fv.football(con, inputs, ov, peers)
         check_football(Card(ledger, ticker, "football field"), src, inputs, ov, peers,
                        ffig if peers else None, detail, pool)
+        tbox, tfig = tv.terminal_block(con, inputs, ov, peers)
+        check_terminal(Card(ledger, ticker, "terminal value"), src, inputs, ov, peers, tbox, tfig, pool)
         for view in ("rate_growth", "growth_margin"):
             sfig, note = dv.dcf_surface(inputs, ov, view)
             check_surface(Card(ledger, ticker, "dcf 3d view"), src, inputs, ov, view, sfig, note, pool)
