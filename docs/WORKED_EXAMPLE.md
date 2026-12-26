@@ -721,6 +721,91 @@ back to operating cash flow (0.58% x 49,710) and equity rises by the same
 DCF in also buying back 289 of shares, so cash rose by only 2,858 in FY2026
 and stock pay was counted twice.
 
+## Step 14. The terminal value against an exit multiple
+
+The terminal value of step 7 is 85.3% of Coca-Cola's enterprise value, so it
+deserves a check of its own: what multiple of earnings does "2.5% growth
+forever at a 5.88% WACC" pay for the business at the end of year 5? The DCF
+card answers under the football field.
+
+**The multiple the perpetuity growth value implies.** Year-5 EBIT and EBITDA
+follow the DCF's own assumptions. EBITDA adds back depreciation and
+amortisation at its share of revenue over the last three years (step 1):
+
+    D&A share   = (1,128 + 1,075 + 1,050) / (45,754 + 47,061 + 47,941)
+                = 3,253 / 140,756 = 2.311%
+    EBIT_5      = revenue_5 x operating margin = 57,461 x 24.912% = 14,315
+    EBITDA_5    = 14,315 + 2.311% x 57,461 = 14,315 + 1,328 = 15,643
+    EV/EBITDA   = terminal value / EBITDA_5 = 323,193 / 15,643 = 20.7x
+    EV/EBIT     = 323,193 / 14,315 = 22.6x
+
+So the default terminal growth prices Coca-Cola in five years at 20.7 times
+that year's EBITDA.
+
+**The terminal value at the peers' multiple.** The exit multiple is the
+median EV/EBITDA of the five peers of step 9. Only Verizon has one: Merck and
+IBM tag neither operating income nor depreciation in their latest 10-K,
+Johnson & Johnson no operating income and Union Pacific no depreciation.
+Verizon's `DepreciationAndAmortization` in its fiscal 2025 10-K
+(`0000732712-26-000007`) is 18,349, so with the enterprise value of step 9:
+
+    Verizon EBITDA    = 29,259 + 18,349 = 47,608
+    EV/EBITDA         = 348,358.9 / 47,608 = 7.317x
+
+This is the plain multiple. The football field's EV/EBITDA row counts
+Verizon's leases on both sides (HOW_IT_WORKS section 8); the DCF's free cash
+flow is after the rent and its enterprise value has no lease liability, so
+the matching exit multiple leaves the leases out.
+
+    exit terminal value = 7.317 x 15,643 = 114,460   (at the end of year 5)
+
+**The terminal growth that multiple implies.** Step 7 wrote the terminal
+value as TV = FCF_6 / (r - g), with FCF_6 = C x (1 + g) - W x g, where C is
+the year-5 cash before working capital and W the year-5 working capital:
+
+    C = NOPAT_5 x (1 - reinvestment rate) = 11,755 x (1 - 9.64%) = 10,621
+    W = working capital share x revenue_5 = -3.38% x 57,461 = -1,941
+
+(10,622 and -1,942 from the rounded figures; the unrounded ones give
+10,621 and -1,941.)
+
+Multiply out TV x (r - g) = C + (C - W) x g and solve for g:
+
+    g = (TV x r - C) / (TV + C - W)
+      = (114,460 x 5.8835% - 10,621) / (114,460 + 10,621 + 1,941)
+      = (6,734 - 10,621) / 127,022 = -3.06%
+
+Fed back as the terminal growth, -3.06% gives year-6 cash of
+10,621 x (1 - 3.06%) - (-1,941) x (-3.06%) = 10,296 - 59 = 10,237 and a
+terminal value of 10,237 / (5.8835% + 3.0600%) = 114,463 from these rounded
+figures, 114,460 in the app to the cent (tests/test_terminal_check.py feeds
+every implied growth back the same way).
+
+**Side by side.**
+
+    exit terminal value today = 114,460 x 0.75138 = 86,003   (67.2% of the total)
+    enterprise value          = 41,898 + 86,003 = 127,901
+    equity value              = 127,901 - 33,726 = 94,175
+    value per share           = 94,175m / 4,301,902,335 shares = $21.89
+
+| End of year 5 | Perpetuity growth | Exit multiple |
+|---|---|---|
+| Terminal value | 323,193 | 114,460 |
+| Terminal growth | 2.50% | -3.06% (implied) |
+| EV/EBITDA | 20.7x (implied) | 7.317x (Verizon) |
+| Share of enterprise value | 85.3% | 67.2% |
+| Value per share | $58.35 | $21.89 |
+
+The exit terminal value is 114,460 / 323,193 - 1 = 64.6% below the
+perpetuity one, far outside the card's 20% band, so the card says the two
+differ. Neither is right by construction: one telecom peer at 7.3x is a thin
+and unlike comparison for a beverage brand, and Coca-Cola itself trades at
+31.5x EBIT (step 3). What the check shows is that 2.5% growth at this WACC
+already pays about 21 times EBITDA, and that a typical industrial multiple
+would mean the business shrinks 3% a year forever. The card's grid reruns
+the exit value for the WACC 4.88% to 6.88% and the multiple from 0.8 to 1.2
+times 7.317x ($16.89 to $27.33 a share).
+
 ## Where to see the same figures in the app
 
 Build the warehouse with `python -m equity_desk.refresh --offline`, run
@@ -729,7 +814,8 @@ statements and ratios show steps 1 and 2 with each line's tag and accession
 number, the valuation snapshot shows step 3, and the DCF card at the bottom
 starts on the defaults of step 4, spells out the WACC of step 5 above its
 table, shows the grid of step 8 and, under it, the football field with the
-EV/EBIT row of step 9 in its bridge table, then the scenario table of step
+EV/EBIT row of step 9 in its bridge table, the terminal value cross-check of
+step 14 under it, then the scenario table of step
 10 and the tornado of step 11 next to it, then the Projection card with the
 FY2026 column of step 13. Pick JPMorgan Chase and the
 residual income card takes the DCF card's place: its sliders start on the

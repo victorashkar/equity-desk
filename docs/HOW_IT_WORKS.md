@@ -2027,6 +2027,84 @@ growth lowers its value, and AMD's and Tesla's values stay far below their
 closes at any growth from -50% to +100%. `python -m equity_desk.bench`
 prints these counts.
 
+### Checking the terminal value against what peers trade at
+
+**The problem.** The terminal value is the price of everything after year
+five, and for most companies here it is three quarters of the enterprise
+value or more (85.3% for Coca-Cola). It comes from one line, free cash flow
+in year six divided by (WACC - terminal growth), so it is easy to accept a
+2.5% growth rate without asking what it means in money. An analyst checks it
+the other way round: what multiple of earnings does that terminal value pay
+for the business, and is that a multiple companies like it actually trade at?
+
+**What the card shows.** Under the football field, a table puts two terminal
+values side by side.
+
+- *Perpetuity growth* is the DCF's own: the slider's terminal growth. Next to
+  it are the multiples it implies at the end of year five: terminal value /
+  year-5 EBITDA and terminal value / year-5 EBIT. Year-5 EBIT is year-5
+  revenue x the operating margin slider; year-5 EBITDA adds depreciation and
+  amortisation at its share of revenue over the last three fiscal years (the
+  same rule as the projection).
+- *Exit multiple* replaces the terminal value with the median EV/EBITDA of
+  the five nearest peers x year-5 EBITDA, and works out the terminal growth
+  that value would need. The growth has a closed form. With C the year-5 cash
+  before working capital and W the year-5 working capital (the two parts of
+  the year-6 cash flow, C x (1 + g) - W x g), terminal value = year-6 cash /
+  (r - g) rearranges to
+
+      g = (TV x r - C) / (TV + C - W)
+
+  and putting that g back into the DCF gives the same terminal value; the
+  tests do exactly that for toy companies and for Coca-Cola.
+
+Both columns then give the terminal value today, its share of enterprise
+value, the enterprise value and the value per share. When the two terminal
+values are more than 20% apart (`valuation.EXIT_BAND`) a sentence says so in
+bold: one of the two inputs is out of line with the other. Below the table a
+grid gives the value per share at five WACCs (the sensitivity grid's rows)
+and five exit multiples (the peers' median x 0.8, 0.9, 1, 1.1 and 1.2), with
+the numbers behind it in its "Show data" table.
+
+**Coca-Cola** (WORKED_EXAMPLE step 14): 2.5% growth at a 5.88% WACC pays
+20.7 times year-5 EBITDA. Its only peer with an EV/EBITDA is Verizon at
+7.3x; at that multiple the terminal value is 64.6% lower, which a terminal
+growth of -3.06% a year would give, and the value per share falls from $58.35
+to $21.89. The check does not say which is right. A single telecom is a poor
+comparison for a drinks company that itself trades at 31.5x EBIT; what it
+shows is how much growth the default already assumes.
+
+**Which EV/EBITDA.** The football field's EV/EBITDA counts a peer's operating
+leases on both sides when it tags them (section 8, the bridge). The exit
+multiple does not: the DCF's free cash flow is after the rent and its
+enterprise value has no lease liability, so the matching multiple is plain
+enterprise value / (operating income + depreciation and amortisation). For
+Verizon the two differ: 7.3x plain, against (348,359 + lease liability
+23,493) / (47,608 + lease cost 5,731) = 6.97x in the football field.
+
+**When it says 'not meaningful'.** No depreciation line in the last three
+years means no EBITDA, so no EV/EBITDA is implied and there is no exit
+column; the card names the years (Microsoft, Tesla and 10 others of the 51
+non-finance companies whose default DCF runs). A peer whose EBITDA or
+enterprise value is missing or negative is left out of the median and named;
+if none is left the exit column reads "not meaningful" with each peer's
+reason (Synopsys). A negative year-5 EBIT or EBITDA gives no multiple of it.
+
+**Across the companies** (default assumptions): the implied EV/EBITDA has a
+median of 9.6x over 39 companies (1.7x for Amazon, whose heavy reinvestment
+leaves little cash for the terminal value, to 22.8x), the implied EV/EBIT a
+median of 10.4x over 50. For 38 companies there is an exit multiple too; in
+33 of them the two terminal values are more than 20% apart, and the median
+terminal growth the peers' multiple implies is 4.75%, above the 2.5% default:
+peers mostly trade at higher multiples than 2.5% growth at these WACCs pays.
+
+**In the workbook.** The DCF sheet's rows 41 to 55 hold the same check as
+formulas (year-5 EBIT and EBITDA, both implied multiples, the exit terminal
+value, the growth it implies, its value today, enterprise value, value per
+share, the gap and "differ" or "agree"), and an Exit sensitivity sheet holds
+the grid; the D&A share, the peers' median and the steps are inputs on the
+Inputs sheet. The printable summary prints the two implied multiples.
+
 ### The three statements behind the DCF
 
 The DCF values one number a year, free cash flow. That hides whether the
@@ -2194,7 +2272,7 @@ workbook disagree, one of them is wrong. `tests/test_workbook.py` runs every
 formula of the exported file through the `formulas` package, a Python
 program that calculates Excel formulas the way Excel does and shares no
 code with this project, and compares the results with the app. For
-Coca-Cola at the card's default sliders the workbook has 262 formula cells;
+Coca-Cola at the card's default sliders the workbook has 310 formula cells;
 its value per share ($58.35), all 25 grid cells and all 170 projected
 numbers equal the app's to the cent (the largest difference is $0.00004, on
 lines of billions of dollars, from the order a computer adds decimals in).

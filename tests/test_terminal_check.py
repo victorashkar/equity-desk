@@ -158,3 +158,53 @@ def test_da_share_default_from_the_filings():
     d = val.da_share_default([{**r, "depreciation": None} for r in rows])
     assert d.value is None and "not tagged in FY2023-FY2025" in d.how
 
+
+def test_counts_across_the_companies_quoted_in_how_it_works(wh):
+    # docs/HOW_IT_WORKS.md, section 8, "Checking the terminal value against
+    # what peers trade at": every non-finance company whose default DCF runs.
+    import statistics
+    from pathlib import Path
+    from equity_desk import peers as pr
+    doc = (Path(__file__).resolve().parents[1] / "docs" / "HOW_IT_WORKS.md").read_text()
+    model = pr.load(wh)
+    from collections import Counter
+    runs, ebitda, ebit, exits, differ, growth, no_da, no_peer = 0, [], [], 0, 0, [], [], []
+    used = Counter()
+    for (t,) in wh.execute("SELECT ticker FROM raw.companies ORDER BY 1").fetchall():
+        inputs = val.company_inputs(wh, t)
+        a = inputs.assumptions({})
+        if inputs.is_financial or inputs.base is None or a is None or a.discount_rate <= a.terminal_growth:
+            continue
+        runs += 1
+        peers = [p.ticker for p in model.peers.get(t, [])]
+        em = mu.exit_multiple(mu.value(wh, t, peers).peers)
+        c = val.terminal_check(inputs.base, a, inputs.da_share, em.value, em.reason)
+        if c.implied_ev_ebitda is None:
+            no_da.append(t)
+        else:
+            ebitda.append(c.implied_ev_ebitda)
+        if c.implied_ev_ebit is not None:
+            ebit.append(c.implied_ev_ebit)
+        if c.exit is not None:
+            exits += 1
+            used[len(em.used)] += 1
+            differ += c.differs
+            growth.append(c.exit.growth)
+        elif c.ebitda5 is not None:
+            no_peer.append(t)
+    assert runs == 51 and len(ebitda) == 39 and len(no_da) == 12
+    assert {"MSFT", "TSLA"} <= set(no_da) and no_peer == ["SNPS"]
+    assert (round(statistics.median(ebitda), 1), round(min(ebitda), 1), round(max(ebitda), 1)) == \
+        (9.6, 1.7, 22.8)
+    assert len(ebit) == 50 and round(statistics.median(ebit), 1) == 10.4
+    assert (exits, differ) == (38, 33) and None not in growth
+    assert round(statistics.median(growth) * 100, 2) == 4.75
+    assert (used[1], used[2]) == (4, 8)
+    readme = " ".join((Path(__file__).resolve().parents[1] / "README.md").read_text().split())
+    assert ("of the 38 companies that get one, 4 rest on a single peer (Coca-Cola on Verizon, a "
+            "telecom) and 8 on two") in readme
+    assert "the 12 companies of 51 that tag no depreciation get no EV/EBITDA" in readme
+    for phrase in ("median of 9.6x over 39 companies", "(1.7x for Amazon", "to 22.8x)",
+                   "median of 10.4x over 50", "For 38 companies", "in\n33 of them",
+                   "implies is 4.75%", "Tesla and 10 others of the 51"):
+        assert phrase in doc, phrase
