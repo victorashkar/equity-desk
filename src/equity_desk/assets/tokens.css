@@ -75,6 +75,14 @@
   --ed-scale-low: #cce3fd;       /* DCF surface, low to high value */
   --ed-scale-mid: #338ced;
   --ed-scale-high: #0e3d7e;
+  --ed-division-b: #338ced;     /* Screener scatter, SIC division B: Mining; eight hues in a fixed order, checked for colour-blind separation */
+  --ed-division-c: #e76624;     /* Screener scatter, SIC division C: Construction */
+  --ed-division-d: #00a888;     /* Screener scatter, SIC division D: Manufacturing */
+  --ed-division-e: #d28e05;     /* Screener scatter, SIC division E: Transportation, communications, utilities */
+  --ed-division-f: #e24d8b;     /* Screener scatter, SIC division F: Wholesale trade */
+  --ed-division-g: #0aac23;     /* Screener scatter, SIC division G: Retail trade */
+  --ed-division-h: #9887ef;     /* Screener scatter, SIC division H: Finance, insurance, real estate */
+  --ed-division-i: #eb6263;     /* Screener scatter, SIC division I: Services */
 }
 
 [data-bs-theme="light"] {
@@ -112,4 +120,12 @@
   --ed-scale-low: #cce3fd;
   --ed-scale-mid: #338ced;
   --ed-scale-high: #0e3d7e;
+  --ed-division-b: #257de0;     /* Screener scatter, SIC division B: Mining; the same hues stepped for the light surface */
+  --ed-division-c: #f47230;     /* Screener scatter, SIC division C: Construction */
+  --ed-division-d: #00b894;     /* Screener scatter, SIC division D: Manufacturing */
+  --ed-division-e: #f2a600;     /* Screener scatter, SIC division E: Transportation, communications, utilities */
+  --ed-division-f: #ee7fac;     /* Screener scatter, SIC division F: Wholesale trade */
+  --ed-division-g: #008a17;     /* Screener scatter, SIC division G: Retail trade */
+  --ed-division-h: #6a4ce2;     /* Screener scatter, SIC division H: Finance, insurance, real estate */
+  --ed-division-i: #ec4647;     /* Screener scatter, SIC division I: Services */
 }

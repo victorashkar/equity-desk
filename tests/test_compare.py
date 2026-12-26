@@ -201,7 +201,7 @@ def _client(wh):
     app = create_app(wh, llm=None)
     client = app.server.test_client()
     client.get("/")
-    nav = next(k for k in app.callback_map if k.startswith("..ticker.value"))
+    nav = next(k for k in app.callback_map if k.startswith("..ticker.value...main-tab"))
     outputs = [{"id": "ticker", "property": "value"}, {"id": "main-tab", "property": "active_tab"},
                {"id": "compare-select", "property": "value"}, {"id": "url", "property": "search"}]
 

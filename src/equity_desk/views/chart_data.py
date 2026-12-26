@@ -55,6 +55,10 @@ class ChartSpec:
     extras: tuple = ()
     # 3D charts: headers of the x, y and z values.
     axes3d: tuple = ()
+    # Scatter of companies (the Screener's): one row per point, x and y named
+    # by the axis titles, the label column from customdata[label_index].
+    points: bool = False
+    label_index: int = 0
 
 
 SEC_SOURCE = ("SEC EDGAR XBRL company facts of each 10-K (and 10-Qs for the TTM), as stored "
@@ -106,6 +110,12 @@ CHARTS: dict[str, ChartSpec] = {
         "cover-page share count filed by that day, the split factor from the stored split "
         "events; the median and percentiles are of the month ends shown.",
         "Month end", "times", extras=((0, "Period of the figures"), (1, "Note"))),
+    "scr-scatter": ChartSpec(
+        "Screener scatter by SIC division", "The screener's rows for the filters set: the ratio "
+        "marts (latest fiscal year or TTM, SEC EDGAR XBRL) and mart.valuation_snapshot (the "
+        "latest stored close); the division medians are of the plotted companies. Percent "
+        "metrics are in percent, multiples in times.", "Ticker", "", points=True,
+        extras=((1, "Company or median"), (4, "Horizontal formula"), (5, "Vertical formula"))),
     "cmp-index": ChartSpec("Revenue, indexed to the first common year", RATIO_SOURCE,
                            "Fiscal year", "index, first common year = 100", 1,
                            extras=((0, "Revenue"),)),
@@ -251,11 +261,33 @@ def _axis_title(scene: dict, axis: str) -> str:
     return (title.get("text") if isinstance(title, dict) else title) or axis[0]
 
 
+def _scatter_points(spec: ChartSpec, layout: dict, traces: list[tuple[int, dict]]) -> str:
+    """A scatter of labelled points: a row per point of every trace, with
+    the trace's name, the point's label (a point without one, such as the
+    end of a median line, is headed by its trace's name, so no row header is
+    empty) and both coordinates."""
+    xt, yt = _axis_title(layout, "xaxis"), _axis_title(layout, "yaxis")
+    heads = ["Series", spec.category, xt, yt] + [label for _, label in spec.extras]
+    rows = []
+    for i, t in traces:
+        cd = t.get("customdata") or [None] * len(t["x"])
+        for x, y, c in zip(t["x"], t["y"], cd):
+            label = (c[spec.label_index] if c else "") or _name(t, i)
+            extras = [_cell(c[idx] if c and idx < len(c) else None, spec.decimals)
+                      for idx, _ in spec.extras]
+            rows.append("<tr>" + _text(_name(t, i)) + _row_head(label)
+                        + _num(x, spec.decimals) + _num(y, spec.decimals) + "".join(extras)
+                        + "</tr>")
+    return _table(spec.title, heads, rows)
+
+
 def figure_tables(figure: dict | None, spec: ChartSpec) -> list[str]:
     """The HTML tables of one figure (as JSON, the form Dash passes back)."""
     if not figure:
         return []
     traces = [(i, t) for i, t in enumerate(figure.get("data") or []) if _shown(t)]
+    if spec.points:
+        return [_scatter_points(spec, figure.get("layout") or {}, traces)] if traces else []
     scene = (figure.get("layout") or {}).get("scene") or {}
     out, wide_groups, bars = [], [], []
     for i, t in traces:

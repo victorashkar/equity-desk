@@ -1,6 +1,6 @@
 {
   "run": {
-    "commit": "1f66d30ba840f28f6dd317a21b9e8fd8aa55789e",
+    "commit": "efad193e05a8f11b5eb855b4942d58e59c879f19",
     "uncommitted_changes": false,
     "browser": "Chrome/159.0.8154.113",
     "ticker": "KO",
@@ -19,7 +19,7 @@
     "Screener dark": {
       "violations": 1,
       "serious_or_critical": 0,
-      "data_tables_open": 0,
+      "data_tables_open": 1,
       "by_rule": {
         "heading-order": "moderate"
       }
@@ -79,7 +79,7 @@
     "Screener light": {
       "violations": 1,
       "serious_or_critical": 0,
-      "data_tables_open": 0,
+      "data_tables_open": 1,
       "by_rule": {
         "heading-order": "moderate"
       }
@@ -139,7 +139,7 @@
   },
   "tab_order": {
     "Screener 375": {
-      "stops": 65,
+      "stops": 77,
       "faults": []
     },
     "Company 375": {
@@ -171,7 +171,7 @@
       "faults": []
     },
     "Screener 768": {
-      "stops": 119,
+      "stops": 131,
       "faults": []
     },
     "Company 768": {
@@ -203,7 +203,7 @@
       "faults": []
     },
     "Screener 1280": {
-      "stops": 65,
+      "stops": 77,
       "faults": []
     },
     "Company 1280": {

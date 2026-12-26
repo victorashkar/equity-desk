@@ -133,6 +133,21 @@ def screener_table() -> dash_table.DataTable:
     )
 
 
+def screened_rows(con, mins: list, maxs: list, exclude: list | None, period: str | None = "fy",
+                  pct_ratio: str | None = None, pct_scope: str | None = "division",
+                  pct_min=None, pct_max=None) -> tuple[list[dict], list[dict], list]:
+    """Every company, the companies that pass the filters as typed (raw values,
+    unsorted) and the filters: what the results table and the scatter above
+    it both show, so the two cannot disagree."""
+    filters = [scr.Filter(m.key, scr.parse_bound(lo, m.kind), scr.parse_bound(hi, m.kind))
+               for m, lo, hi in zip(scr.METRICS, mins, maxs)]
+    if pct_ratio:
+        filters.append(scr.Filter(scr.PERCENTILE, scr.parse_bound(pct_min, "pct"),
+                                  scr.parse_bound(pct_max, "pct")))
+    all_rows = scr.universe(con, period or "fy", pct_ratio or None, pct_scope or "division")
+    return all_rows, scr.apply_filters(all_rows, filters, bool(exclude)), filters
+
+
 def screener_result(con, mins: list, maxs: list, exclude: list | None,
                     sort_by: list | None, period: str | None = "fy",
                     pct_ratio: str | None = None, pct_scope: str | None = "division",
@@ -142,16 +157,12 @@ def screener_result(con, mins: list, maxs: list, exclude: list | None,
     period (latest fiscal year or trailing twelve months) and the percentile
     filter (a ratio, its scope and a 0 to 100 range; no ratio, no filter)."""
     period = period or "fy"
-    filters = [scr.Filter(m.key, scr.parse_bound(lo, m.kind), scr.parse_bound(hi, m.kind))
-               for m, lo, hi in zip(scr.METRICS, mins, maxs)]
-    if pct_ratio:
-        filters.append(scr.Filter(scr.PERCENTILE, scr.parse_bound(pct_min, "pct"),
-                                  scr.parse_bound(pct_max, "pct")))
     key, desc = "ticker", False
     if sort_by:
         key, desc = sort_by[0]["column_id"], sort_by[0]["direction"] == "desc"
-    all_rows = scr.universe(con, period, pct_ratio or None, pct_scope or "division")
-    rows = scr.sort_rows(scr.apply_filters(all_rows, filters, bool(exclude)), key, desc)
+    all_rows, filtered, filters = screened_rows(con, mins, maxs, exclude, period, pct_ratio,
+                                                pct_scope, pct_min, pct_max)
+    rows = scr.sort_rows(filtered, key, desc)
     active = [f for f in filters if f.active]
     with_gap = sum(any(r.get(f.metric) is None for f in active) for r in rows)
     summary = f"{len(rows)} of {len(all_rows)} companies"
@@ -182,11 +193,14 @@ def price_note(cov: queries.Coverage) -> str:
 
 
 def screener_view(cov: queries.Coverage) -> html.Div:
-    """The Screener tab: filters on the left, the results on the right."""
+    """The Screener tab: filters on the left; on the right the scatter of the
+    filtered companies above the results table."""
+    from .scatter import scatter_card       # views.scatter imports this module
     return html.Div(id="screener-view", className="ed-view", children=dbc.Row([
         dbc.Col([html.H6("Period"), period_choice(), html.H6("Filters", className="mt-2"),
                  screener_filters()], lg=3),
-        dbc.Col([html.Div(id="scr-count", className="small text-muted mb-2"),
+        dbc.Col([scatter_card(),
+                 html.Div(id="scr-count", className="small text-muted mb-2"),
                  screener_table(),
                  html.P(price_note(cov), className="small text-muted mt-2", id="scr-price-note")],
                 lg=9),

@@ -53,6 +53,78 @@ def wait_http(url: str, seconds: float = 60) -> None:
     raise RuntimeError(f"{url} did not answer")
 
 
+def start_app(env: dict, log: Path, seconds: float = 180, attempts: int = 3):
+    """Start the app on a free port and wait until it is this process that
+    answers there. Returns (process, base URL).
+
+    free_port() only says a port was free a moment ago. The app takes some
+    seconds to import before it binds, and if another program takes the port
+    in that time the app exits with "Address already in use" while the other
+    program keeps answering, so the browser would load someone else's pages.
+    The app is taken to be up only once its own log says it is running on
+    the port (Werkzeug writes that line after the bind) and the port answers.
+    A lost port is retried on a new one; any other exit raises with the log.
+    """
+    for _ in range(attempts):
+        port = free_port()
+        with open(log, "wb") as out:
+            app = subprocess.Popen([sys.executable, "-m", "equity_desk.app", "--port", str(port)],
+                                   env=env, cwd=ROOT, stdout=out, stderr=subprocess.STDOUT)
+        base = f"http://127.0.0.1:{port}"
+        end = time.time() + seconds
+        while time.time() < end and app.poll() is None:
+            if f"Running on {base}" in log.read_text(encoding="utf-8", errors="replace"):
+                wait_http(f"{base}/", max(end - time.time(), 5))
+                return app, base
+            time.sleep(0.3)
+        text = log.read_text(encoding="utf-8", errors="replace")
+        if app.poll() is None:
+            app.terminate()
+            app.wait(10)
+            raise RuntimeError(f"the app did not start within {seconds:.0f} s:\n{text[-3000:]}")
+        if "Address already in use" not in text:
+            raise RuntimeError(f"the app exited with code {app.returncode}:\n{text[-3000:]}")
+        print(f"port {port} was taken before the app could bind it; trying another")
+    raise RuntimeError(f"the app could not bind a free port in {attempts} tries")
+
+
+def start_chrome(chrome: str, profile: Path, seconds: float = 60):
+    """Start headless Chrome with its DevTools server on a port Chrome picks
+    itself. Returns (process, DevTools base URL).
+
+    --remote-debugging-port=0 lets Chrome bind any free port, and Chrome
+    writes the port it bound as the first line of DevToolsActivePort in its
+    profile folder, so no other program can take the port between choosing
+    it and binding it (the same race start_app guards against for the app).
+    """
+    active = profile / "DevToolsActivePort"
+    active.unlink(missing_ok=True)
+    browser = subprocess.Popen([chrome, "--headless=new", "--remote-debugging-port=0",
+                                f"--user-data-dir={profile}", "--no-first-run",
+                                "--hide-scrollbars", "about:blank"],
+                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    end = time.time() + seconds
+    while time.time() < end and browser.poll() is None:
+        lines = active.read_text().splitlines() if active.exists() else []
+        if lines and lines[0].strip().isdigit():
+            cdp = f"http://127.0.0.1:{lines[0].strip()}"
+            wait_http(f"{cdp}/json/version", max(end - time.time(), 5))
+            return browser, cdp
+        time.sleep(0.2)
+    if browser.poll() is None:
+        browser.terminate()
+        browser.wait(10)
+    raise RuntimeError(f"Chrome did not open its DevTools port within {seconds:.0f} s "
+                       f"(exit code {browser.returncode})")
+
+
+def first_page(cdp: str) -> "Page":
+    """A DevTools connection to the browser's first tab."""
+    target = next(t for t in json.loads(urllib.request.urlopen(f"{cdp}/json").read())
+                  if t["type"] == "page")
+    return Page(target["webSocketDebuggerUrl"])
+
+
 class Page:
     """The few DevTools protocol calls this script needs."""
 

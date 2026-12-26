@@ -33,11 +33,10 @@ import subprocess
 import sys
 import tempfile
 import time
-import urllib.request
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from capture_screenshots import CHROME_CANDIDATES, Page, free_port, wait_http  # noqa: E402
+from capture_screenshots import CHROME_CANDIDATES, Page, first_page, start_app, start_chrome  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 AXE = Path(__file__).resolve().parent / "vendor" / "axe-core" / "axe.min.js"
@@ -242,24 +241,19 @@ def main() -> int:
         print("Google Chrome not found; set CHROME to its path", file=sys.stderr)
         return 1
     tmp = Path(tempfile.mkdtemp(prefix="equity-desk-a11y-"))
-    app_port, cdp_port = free_port(), free_port()
     env = {**os.environ, "EQUITY_DESK_WATCHLISTS": str(tmp / "watchlists.sqlite"),
            "EQUITY_DESK_ASSISTANT": "extractive"}
-    app = subprocess.Popen([sys.executable, "-m", "equity_desk.app", "--port", str(app_port)],
-                           env=env, cwd=ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    browser = subprocess.Popen([chrome, "--headless=new", f"--remote-debugging-port={cdp_port}",
-                                f"--user-data-dir={tmp / 'chrome'}", "--no-first-run",
-                                "--hide-scrollbars", "about:blank"],
-                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    app, base = start_app(env, tmp / "app.log")
+    try:
+        browser, cdp = start_chrome(chrome, tmp / "chrome")
+    except BaseException:
+        app.terminate()
+        raise
     report: dict = {"run": None, "axe_version": None, "axe": {}, "tab_order": {}, "keyboard_walk": None}
     failed = False
     try:
-        url = f"http://127.0.0.1:{app_port}/?ticker={TICKER}"
-        wait_http(f"http://127.0.0.1:{app_port}/", 180)
-        wait_http(f"http://127.0.0.1:{cdp_port}/json/version")
-        target = next(t for t in json.loads(urllib.request.urlopen(
-            f"http://127.0.0.1:{cdp_port}/json").read()) if t["type"] == "page")
-        page = Page(target["webSocketDebuggerUrl"])
+        url = f"{base}/?ticker={TICKER}"
+        page = first_page(cdp)
         set_width(page, 1280)
         page.call("Page.navigate", url=url)
         page.wait("document.getElementById('main-tab') !== null", "the app", 120)

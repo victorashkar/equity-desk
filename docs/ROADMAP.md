@@ -589,6 +589,21 @@ step adds trading, broker connections or investment advice.
 
 21. (done) **Release v1.0.0**  
    What: bump the version to 1.0.0, move Unreleased entries to a 1.0.0 heading in CHANGELOG.md with the date, check every README number against results/, and tag v1.0.0. Why: mark the first complete version. Done when: CI is green on the tag commit, the changelog has the v1.0.0 entry, and the README limitations reflect the released state.
+- After 1.0.0 (issue #117): a scatter above the Screener's table. It plots
+  the companies that pass the filters, read by the same function as the
+  table, on any two of the 13 screener metrics (ROIC against EV/EBIT by
+  default), one trace per SIC division in eight new division tokens
+  (validated for colour-blind separation in both themes) with a marker
+  shape each, the division's median lines in its legend group, hover with
+  both values and their formulas, a click to the Company view, a log axis
+  for multiples and a 'Show data' table; a missing value, or one at or below
+  zero on a log axis, is counted under the chart with its reason, never
+  drawn at zero, and the axes stop at eight interquartile ranges with the
+  companies past them named. On the latest fiscal year with no filter 52
+  companies are plotted and 48 counted. tests/test_scatter.py checks each
+  point against the screener row on three screens and both periods, a
+  removed tag, the medians on a hand-worked fixture and the data table
+  against the traces.
 
 ## Design changes
 
