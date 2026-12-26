@@ -138,8 +138,9 @@ def test_wacc_limitation(wh):
                     if c["filed"] >= reg["first_filed"] and not c["beta_how"].startswith("60 monthly")})
     n_later = sum(c["filed"] >= reg["first_filed"] and not c["beta_how"].startswith("60 monthly")
                   for c in bt["case_list"])
-    assert later == ["CEG", "UBER"] and n_later == 4
-    assert f"(every 10-K filed before {reg['first_filed']}, and 4 of Uber and Constellation)" in LIMITS
+    assert later == ["APP", "CEG", "UBER"] and n_later == 8
+    assert (f"(every 10-K filed before {reg['first_filed']}, and 8 of AppLovin, Uber and "
+            "Constellation)") in LIMITS
     assert all((c["assumptions"]["beta"] == 1.0) or c["beta_how"].startswith("60 monthly")
                for c in bt["case_list"])
     assert (f"now it makes it better overall ({bt['median_abs_gap']:.1%} against "
@@ -164,26 +165,40 @@ def test_wacc_limitation(wh):
     assert val.company_inputs(wh, "JPM").defaults["working_capital_rate"].value is None
 
 
-def test_companies_without_a_cover_page_share_count(wh):
+def test_companies_with_share_classes(wh):
+    from equity_desk import share_classes as sc
     gone = [t for (t,) in wh.execute(
         "SELECT ticker FROM raw.companies WHERE ticker NOT IN "
         "(SELECT ticker FROM raw.shares_outstanding) ORDER BY ticker").fetchall()]
-    assert len(gone) == 15 and {"GOOGL", "META", "V", "MA", "BRK-B"} <= set(gone)
-    assert f"{len(gone)} companies (among them Alphabet, Meta, Visa, Mastercard and Berkshire" in LIMITS
-    snap = {t: (pe, ev) for t, pe, ev in wh.execute(
-        "SELECT ticker, pe, ev_ebit FROM mart.valuation_snapshot").fetchall()}
-    assert snap["META"][0] is not None and snap["META"][1] is None
+    assert gone == []
+    multi = [t for (t,) in wh.execute(
+        "SELECT ticker FROM raw.shares_outstanding WHERE classes > 1 ORDER BY ticker").fetchall()]
+    assert sorted(multi) == sorted(sc.RULES) and len(multi) == 15
+    assert ("15 companies (among them Alphabet, Meta, Visa, Mastercard and Berkshire Hathaway) "
+            "file their cover-page share count per class") in LIMITS
+    filings = wh.execute("SELECT count(DISTINCT accession) FROM raw.cover_shares "
+                         "WHERE share_class IS NOT NULL").fetchone()[0]
+    assert f"since 2016 ({filings} filings, 0 of 15 left without a count)" in LIMITS
+    equal = [t for t, r in sc.RULES.items() if r.default == 1 and not r.factors]
+    assert f"equal dividend and liquidation rights ({len(equal)} companies)" in LIMITS
+    # Meta now has a market cap and FCF yield; its EV/EBIT still waits for a
+    # debt line its latest 10-K does not tag.
+    snap = {t: (cap, fcf, ev) for t, cap, fcf, ev in wh.execute(
+        "SELECT ticker, market_cap, fcf_yield, ev_ebit FROM mart.valuation_snapshot").fetchall()}
+    assert snap["META"][0] is not None and snap["META"][1] is not None and snap["META"][2] is None
+    crwd = wh.execute("SELECT count(*), min(month_end), max(month_end) FROM mart.multiples_history "
+                      "WHERE ticker = 'CRWD' AND shares IS NULL AND basis IS NOT NULL").fetchone()
+    assert crwd[0] == 63 and (crwd[1].isoformat()[:7], crwd[2].isoformat()[:7]) == ("2020-03", "2025-05")
+    assert "has no count in its company facts for the 63 month ends from March 2020 to May 2025" in LIMITS
 
 
 def test_valuation_history_limitation(wh):
+    # Every company has a market cap at some month end now that the share
+    # classes are added up.
     no_cap = {t for (t,) in wh.execute(
         "SELECT ticker FROM mart.multiples_history GROUP BY ticker "
         "HAVING count(market_cap) = 0").fetchall()}
-    no_count = {t for (t,) in wh.execute(
-        "SELECT ticker FROM raw.companies WHERE ticker NOT IN "
-        "(SELECT ticker FROM raw.shares_outstanding)").fetchall()}
-    assert no_cap == no_count and len(no_cap) == 15
-    assert "no point for those same 15 companies" in LIMITS
+    assert no_cap == set()
     first, early = wh.execute(
         "SELECT min(month_end), count(DISTINCT ticker) FILTER (WHERE month_end <= DATE '2022-03-31') "
         "FROM mart.multiples_history WHERE basis = 'TTM'").fetchone()

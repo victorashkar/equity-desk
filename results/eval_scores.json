@@ -1,7 +1,7 @@
 {
   "run": {
     "command": "python -m equity_desk.evaluation --freeze",
-    "started_at": "2026-12-25T22:45:17-08:00",
+    "started_at": "2026-12-26T01:15:28-08:00",
     "machine": {
       "os": "macOS 26.5.1",
       "arch": "arm64",
@@ -17,7 +17,7 @@
       "scikit-learn": "1.9.1",
       "networkx": "3.6.1"
     },
-    "commit": "0b27364d45af",
+    "commit": "9a9927cac39b",
     "uncommitted_code_or_data": false
   },
   "extract_retrieved": "2026-12-22",
@@ -26,7 +26,7 @@
     "answer_accuracy": 0.964481,
     "refusal_accuracy": 0.863636,
     "unanswerable_accuracy": 1.0,
-    "check_pass_rate": 0.999946,
+    "check_pass_rate": 0.999948,
     "check_pass_rate_fact": 1.0,
     "check_pass_rate_provision": 1.0,
     "check_pass_rate_table": 1.0,
@@ -38,14 +38,15 @@
     "check_pass_rate_ttm_ratio": 1.0,
     "check_pass_rate_ttm_growth": 1.0,
     "check_pass_rate_price": 1.0,
+    "check_pass_rate_cover_classes": 1.0,
     "check_pass_rate_multiples_history": 1.0,
     "check_pass_rate_company_view": 1.0
   },
   "counts": {
     "questions": 540,
-    "checks": 820964,
-    "checks_passed": 820920,
-    "company_view_figures": 360480
+    "checks": 845574,
+    "checks_passed": 845530,
+    "company_view_figures": 380939
   },
   "checks": {
     "fact": {
@@ -894,8 +895,8 @@
       ]
     },
     "valuation": {
-      "checked": 4853,
-      "passed": 4853,
+      "checked": 4909,
+      "passed": 4909,
       "pass_rate": 1.0,
       "by_input": {
         "beta": {
@@ -931,8 +932,8 @@
           "passed": 100
         },
         "cash": {
-          "checked": 69,
-          "passed": 69
+          "checked": 76,
+          "passed": 76
         },
         "close": {
           "checked": 100,
@@ -999,20 +1000,20 @@
           "passed": 100
         },
         "missing starting figures": {
-          "checked": 31,
-          "passed": 31
+          "checked": 24,
+          "passed": 24
         },
         "noncontrolling_interests": {
-          "checked": 169,
-          "passed": 169
+          "checked": 176,
+          "passed": 176
         },
         "operating_lease_cost": {
           "checked": 100,
           "passed": 100
         },
         "operating_lease_liability": {
-          "checked": 169,
-          "passed": 169
+          "checked": 176,
+          "passed": 176
         },
         "operating_margin": {
           "checked": 100,
@@ -1027,20 +1028,20 @@
           "passed": 100
         },
         "preferred_stock": {
-          "checked": 169,
-          "passed": 169
+          "checked": 176,
+          "passed": 176
         },
         "redeemable_noncontrolling_interests": {
-          "checked": 169,
-          "passed": 169
+          "checked": 176,
+          "passed": 176
         },
         "reinvestment_rate": {
           "checked": 100,
           "passed": 100
         },
         "revenue": {
-          "checked": 69,
-          "passed": 69
+          "checked": 76,
+          "passed": 76
         },
         "revenue_growth": {
           "checked": 100,
@@ -1063,24 +1064,24 @@
           "passed": 100
         },
         "shares": {
-          "checked": 69,
-          "passed": 69
+          "checked": 76,
+          "passed": 76
         },
         "shares_split_factor": {
           "checked": 100,
           "passed": 100
         },
         "short_term_investments": {
-          "checked": 169,
-          "passed": 169
+          "checked": 176,
+          "passed": 176
         },
         "tax_rate": {
           "checked": 100,
           "passed": 100
         },
         "total_debt": {
-          "checked": 69,
-          "passed": 69
+          "checked": 76,
+          "passed": 76
         },
         "ttm_period_end": {
           "checked": 100,
@@ -1461,6 +1462,34 @@
       },
       "failures": []
     },
+    "cover_classes": {
+      "checked": 4095,
+      "passed": 4095,
+      "pass_rate": 1.0,
+      "by_item": {
+        "class row": {
+          "checked": 1461,
+          "passed": 1461
+        },
+        "factor": {
+          "checked": 1461,
+          "passed": 1461
+        },
+        "instance URL": {
+          "checked": 579,
+          "passed": 579
+        },
+        "latest count": {
+          "checked": 15,
+          "passed": 15
+        },
+        "summed count": {
+          "checked": 579,
+          "passed": 579
+        }
+      },
+      "failures": []
+    },
     "multiples_history": {
       "checked": 47012,
       "passed": 47012,
@@ -1486,53 +1515,53 @@
       "failures": []
     },
     "company_view": {
-      "checked": 360480,
-      "passed": 360480,
+      "checked": 380939,
+      "passed": 380939,
       "pass_rate": 1.0,
       "by_card": {
         "dcf": {
-          "checked": 11558,
-          "passed": 11558
+          "checked": 12333,
+          "passed": 12333
         },
         "dcf 3d view": {
-          "checked": 29863,
-          "passed": 29863
+          "checked": 33123,
+          "passed": 33123
         },
         "football field": {
-          "checked": 5892,
-          "passed": 5892
+          "checked": 6393,
+          "passed": 6393
         },
         "percentiles": {
           "checked": 22502,
           "passed": 22502
         },
         "projection": {
-          "checked": 12401,
-          "passed": 12401
+          "checked": 13751,
+          "passed": 13751
         },
         "ratios": {
           "checked": 45784,
           "passed": 45784
         },
         "residual income": {
-          "checked": 2601,
-          "passed": 2601
+          "checked": 2837,
+          "passed": 2837
         },
         "scenarios": {
-          "checked": 5842,
-          "passed": 5842
+          "checked": 6477,
+          "passed": 6477
         },
         "snapshot": {
-          "checked": 1054,
-          "passed": 1054
+          "checked": 1125,
+          "passed": 1125
         },
         "statements": {
           "checked": 122491,
           "passed": 122491
         },
         "valuation history": {
-          "checked": 100492,
-          "passed": 100492
+          "checked": 114123,
+          "passed": 114123
         }
       },
       "failures": []

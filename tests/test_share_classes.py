@@ -293,3 +293,24 @@ def test_every_rule_company_has_a_count_and_a_quoted_source():
         assert rows, t
         # every filing in the file is a 10-K or 10-Q filed from 2016
         assert all(f["form"] in sc.FORMS and f["filed"] >= sc.FIRST_FILED for f in doc["filings"])
+
+
+def test_the_workbook_sources_sheet_lists_each_class(wh):
+    import io
+
+    import openpyxl
+
+    from equity_desk import workbook as xw
+    wb = openpyxl.load_workbook(io.BytesIO(xw.company_dcf_xlsx(wh, "V", {})))
+    rows = [[c.value for c in r] for r in wb["Sources"].iter_rows()]
+    classes = [r for r in rows if isinstance(r[0], str) and r[0].strip().startswith("Class ")]
+    assert [r[0].strip() for r in classes] == [f"Class {c} (cover page, as converted)"
+                                              for c in ("A", "B-1", "B-2", "B-3", "C")]
+    b3 = classes[3]
+    assert b3[2] == 60_589_871 and b3[4] == "0001403161-26-000134"
+    assert "v:CommonClassB3Member" in b3[3] and "x 1.4773" in b3[3]
+    assert b3[7].endswith("/000140316126000134/v-20260930_htm.xml")
+    # A finance filer's residual income workbook lists them too (Berkshire).
+    wb = openpyxl.load_workbook(io.BytesIO(xw.company_ri_xlsx(wh, "BRK-B", {"payout_ratio": 0.0})))
+    text = [str(c.value) for r in wb["Sources"].iter_rows() for c in r if c.value]
+    assert any("us-gaap:CommonClassAMember] x 1500" in t for t in text)
