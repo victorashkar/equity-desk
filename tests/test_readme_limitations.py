@@ -224,9 +224,13 @@ def test_net_interest_margin_limitation(wh):
     read = sorted({f["ticker"] for f in stored["figures"]})
     assert f"read for {len(read)} of {len(stored['documents'])} finance filers" in LIMITS
     years = {t: sorted(f["fiscal_year"] for f in stored["figures"] if f["ticker"] == t) for t in read}
-    assert years["JPM"] == [2025] and years["BNY"] == years["MS"] == [2024, 2025]
-    assert "JPMorgan 2025 only, BNY and Morgan Stanley 2024 and 2025" in LIMITS
-    assert years["GS"] == [2023, 2024, 2025]
+    assert all(years[t] == [2023, 2024, 2025] for t in read)
+    assert f"2023 to 2025 for each ({len(stored['figures'])} figures;" in LIMITS
+    parts = {(f["ticker"], f["fiscal_year"]): f["part"] for f in stored["figures"]}
+    assert parts[("JPM", 2024)] == parts[("JPM", 2023)] == "continued page"
+    assert parts[("BNY", 2023)] == parts[("MS", 2023)] == "table of its own"
+    assert "JPMorgan's 2024 and 2023 from the unlabelled page that continues its table" in LIMITS
+    assert "BNY's and Morgan Stanley's 2023 from a table of its own" in LIMITS
     from_exhibit = sorted({f["ticker"] for f in stored["figures"] if f["exhibit"]})
     assert from_exhibit == ["BNY", "WFC"]
     assert "Wells Fargo's and BNY's from the 10-K's Exhibit 13" in LIMITS

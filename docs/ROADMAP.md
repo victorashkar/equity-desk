@@ -616,6 +616,27 @@ step adds trading, broker connections or investment advice.
   results/eval_scores.json as the `company_view` family and
   `company_view_figures`, and tests/test_view_trace.py shows a cell $1m off,
   a wrong 'not available', a stray number and a moved chart point each fail.
+- After 1.0.0 (issue #125, README "Next steps" item 2): the earlier years
+  of JPMorgan's, BNY's and Morgan Stanley's average balance tables.
+  `average_balances.py` gains two rules. Rule 8: a later table whose total
+  row passes the usual checks adds its years when its latest year is the
+  one just before the earliest read (BNY's "Average balances and interest
+  rates | 2023" table, Morgan Stanley's table headed "2023"). Rule 9: a
+  table continued after "(Table continued from previous page)" with an
+  earlier year header and no row labels is matched by row position, only
+  when both pages print one row per line and the total equals the sum of
+  the rows above it; JPMorgan's consolidated table splits its loans row
+  and is refused, its U.S. and non-U.S. table gives 3,537,567 and 3,325,708.
+  30 figures, 2023 to 2025 for each of the 10 finance filers (26 before).
+  Margins on reported net interest income: JPMorgan 2.62% and 2.68% for
+  2024 and 2023 (2.63% and 2.70% printed after the $477m and $480m
+  taxable-equivalent adjustments), BNY 2023 1.25% (1.25% printed), Morgan
+  Stanley 2023 0.93% (by hand: it prints a 0.8% spread). The percentile
+  mart ranks the latest fiscal year, which all three had, so its ten ranks
+  are unchanged. tests/test_average_balances.py parses the committed
+  passages and checks each new figure, its sum and each margin by hand; the
+  table family traces 30 average balance and 4 loans figures and 14 10-Ks
+  with no table (48 checks, 820,964 in all).
 
 ## Design changes
 
