@@ -1,6 +1,7 @@
 """DCF card: assumption sliders, the result panel with its sensitivity grid,
 the reverse DCF (the growth and margin the close implies), the beta
-regression and the value at each end of its interval (beta.py), the football field
+regression and the value at each end of its interval (beta.py), the Treasury
+yield curve behind the discount rate (rates.py), the football field
 of value by method (football.py), the terminal value against an exit
 multiple (terminal.py), the bear, base and bull
 scenarios and the tornado (scenarios.py), and the 3D value surface with the
@@ -461,6 +462,28 @@ def attribution_block(prefix: str) -> list:
     ]
 
 
+def rates_section() -> list:
+    """The Rates card under the WACC lines (views/rates.py): the stored
+    Treasury curve on three dates, and the 10-year, 2-year, spread and the
+    value per share at every month end."""
+    from .rates import EARLIER
+    return [
+        html.H6("Rates: the Treasury curve behind the discount rate", className="mt-3"),
+        html.P("The cost of equity starts from one point of this curve, the 10-year par yield "
+               "(marked). Each line is the whole curve on one day: what the US government pays "
+               "to borrow for 1 month to 30 years. Hover a point for its maturity and yield.",
+               className="small text-muted mb-1"),
+        dbc.RadioItems(id="rates-earlier", options=EARLIER, value=1, inline=True,
+                       className="small"),
+        graph_with_data("rates-curve", {"displaylogo": False}),
+        html.Div(id="rates-box", className="small"),
+        html.P("Below: the 10-year and 2-year yields and their spread at every month end, "
+               "and the DCF value per share recomputed at each month end's 10-year yield with "
+               "every other assumption at the sliders.", className="small text-muted mb-1 mt-2"),
+        graph_with_data("rates-history", {"displaylogo": False}),
+    ]
+
+
 def dcf_card() -> dbc.Card:
     """The DCF card of the Company view: sliders, result and the 3D view."""
     return dbc.Card([
@@ -487,7 +510,7 @@ def dcf_card() -> dbc.Card:
                 download_button("dcf", "DCF"),
             ], lg=4),
             dbc.Col([live_region("dcf-live"), html.Div(id="dcf-result")], lg=8),
-        ]), dbc.Row([
+        ]), dbc.Row(dbc.Col(rates_section())), dbc.Row([
             dbc.Col([
                 html.H6("Beta: the regression behind the cost of equity", className="mt-3"),
                 html.P("Each point is one month: the stock's return against SPY's. Beta is the "

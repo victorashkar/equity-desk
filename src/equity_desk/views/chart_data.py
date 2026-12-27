@@ -114,6 +114,19 @@ CHARTS: dict[str, ChartSpec] = {
         "return is that close over the previous month's, minus 1. The fitted line and its 95% "
         "band are the least-squares regression of the 60 returns (valuation.estimate_beta).",
         "Month", "%", points=True),
+    "rates-curve": ChartSpec(
+        "Treasury par yield curve on three dates", "The US Treasury's daily par yield curve "
+        "files (yield_curve_<year>.csv), as stored with their retrieval date; a date the bond "
+        "market was closed takes the latest curve before it.", "Maturity (years)", "%",
+        extras=((0, "Tenor"),)),
+    "rates-history": ChartSpec(
+        "10-year and 2-year yields, their spread and the DCF value by month end", "The US "
+        "Treasury's daily par yield curve files on the last bond market business day of each "
+        "month (bond_calendar.py; the running month at its latest curve); the DCF value is "
+        "valuation.dcf at each month end's 10-year yield with every other assumption at the "
+        "sliders (valuation.value_at_rates).", "Month end", "%",
+        units_by_name={"Spread": "percentage points", "DCF value": "US$ per share"},
+        extras=((0, "Note"),)),
     "dcf-surface": ChartSpec(
         "3D view: value per share", "The DCF (valuation.dcf) at every pair of the two inputs "
         "with the other sliders held; the price plane is the latest stored close.",
