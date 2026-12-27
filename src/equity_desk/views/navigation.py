@@ -1,7 +1,9 @@
 """Where the address takes the app, and what the app writes back into it:
 the Compare selection (?compare=KO,PM), the company (?ticker=KO) and the
 Trends card's mode (?ticker=KO&trends=q). app.py wires it to the one
-callback that owns the address."""
+callback that owns the address. A company picked in the navbar search
+(views/company_search.py) comes in here too, so it lands in the address and
+the browser's Back button returns to the company before it."""
 
 from __future__ import annotations
 
@@ -13,7 +15,20 @@ from .. import compare as cmp
 from .trends import mode_from_search, search_for
 
 
-def open_from_link(trigger, search, chosen, mode, ticker, known: set[str]) -> tuple:
+def trigger_of(triggered: list[dict]) -> str | None:
+    """The component whose change the address callback answers. On a page
+    load Dash lists every input it starts from, the empty search pick
+    (nav-pick.data = None) among them and often first; an empty pick is not
+    a pick, so the address decides. None on a call with no trigger."""
+    for t in triggered or []:
+        component = t["prop_id"].rsplit(".", 1)[0]
+        if component and not (component == "nav-pick" and not t.get("value")):
+            return component
+    return None
+
+
+def open_from_link(trigger, search, chosen, mode, ticker, known: set[str],
+                   picked_in_search: dict | None = None) -> tuple:
     """(ticker, tab, compare selection, address query, trends mode) for a
     change of the address, the Compare selection, the Trends card's mode or
     the company. A new Compare selection goes into the address
@@ -21,8 +36,20 @@ def open_from_link(trigger, search, chosen, mode, ticker, known: set[str]) -> tu
     companies are kept. /?compare=KO,PM opens the Compare tab with them,
     /?ticker=XYZ (screener and peer links) that company in the Company tab and
     /?ticker=XYZ&trends=q with the Trends card by quarter. Switching the mode,
-    or the company while the address names one, rewrites the address."""
+    or the company while the address names one, rewrites the address.
+
+    A pick in the navbar search ({"ticker": T, ...}) opens T in the Company
+    tab and always writes ?ticker=T (keeping the Trends mode), which adds a
+    history entry. Going Back to an address that names neither a company nor
+    a Compare selection (the bare address the app opens on) returns to the
+    Screener tab, where the app starts."""
     keep = (no_update,) * 5
+    if trigger == "nav-pick":
+        new = (picked_in_search or {}).get("ticker")
+        if new not in known:
+            return keep
+        return (new if new != ticker else no_update, "company", no_update,
+                search_for(new, mode), no_update)
     if trigger == "compare-select":
         picked = cmp.clean_selection(chosen, known)
         return (no_update, no_update, picked if picked != chosen else no_update,
@@ -39,6 +66,8 @@ def open_from_link(trigger, search, chosen, mode, ticker, known: set[str]) -> tu
     if picked:
         return no_update, "compare", picked, no_update, no_update
     named = parse_qs((search or "").lstrip("?")).get("ticker", [None])[0]
+    if trigger == "url" and named is None:
+        return no_update, "screener", no_update, no_update, no_update
     if named not in known:
         return keep
     return named, "company", no_update, no_update, mode_from_search(search)

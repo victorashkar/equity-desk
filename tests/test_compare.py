@@ -212,7 +212,8 @@ def _client(wh):
             "inputs": [{"id": "url", "property": "search", "value": search},
                        {"id": "compare-select", "property": "value", "value": chosen},
                        {"id": "trends-mode", "property": "value", "value": mode},
-                       {"id": "ticker", "property": "value", "value": ticker}]})
+                       {"id": "ticker", "property": "value", "value": ticker},
+                       {"id": "nav-pick", "property": "data", "value": None}]})
         return r.get_json().get("response", {})
     return app, post
 

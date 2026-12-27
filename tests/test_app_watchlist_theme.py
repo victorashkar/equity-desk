@@ -7,7 +7,8 @@ import pytest
 from equity_desk import config
 from equity_desk import watchlist as wl
 from equity_desk.app import create_app
-from equity_desk.views.theme import colour, theme_name
+from equity_desk.views.theme import (APPLY_SWITCH_JS, SYNC_SWITCH_JS, THEME_HEAD_SCRIPT,
+                                      THEME_STORAGE_KEY, colour, theme_name)
 from equity_desk.views.company import price_figure
 from equity_desk.views.watchlist import sparkline, watchlist_action, watchlist_table
 from equity_desk import queries
@@ -24,16 +25,38 @@ def store(tmp_path):
 
 # ---------------------------------------------------------------- theme
 
-def test_theme_switch_is_remembered_in_the_browser(wh):
-    switch = _find(create_app(wh).layout, "theme-light")
-    assert switch.persistence is True and switch.persistence_type == "local"
-    assert switch.value is False                      # dark by default
-    assert theme_name(False) == "dark" and theme_name(True) == "light"
-
-
-def test_page_starts_in_dark_mode_before_the_switch_is_read(wh):
+def test_theme_switch_is_remembered_by_its_own_key_not_dash_persistence(wh):
     app = create_app(wh)
-    assert '<html lang="en" data-bs-theme="dark">' in app.index_string
+    switch = _find(app.layout, "theme-light")
+    # Dash persistence would drop a choice made after the switch was set from
+    # the system theme on load (its stored starting value no longer matches
+    # the layout's), so the browser code stores it under ed-theme instead.
+    assert getattr(switch, "persistence", None) is None
+    assert switch.value is False                      # the server default: dark
+    assert theme_name(False) == "dark" and theme_name(True) == "light"
+    assert THEME_STORAGE_KEY == "ed-theme"
+    assert f"localStorage.setItem('{THEME_STORAGE_KEY}', theme)" in APPLY_SWITCH_JS
+    # Only a change that differs from the page's theme is stored, and nothing
+    # is applied before the switch has been set from the page on load.
+    assert "data-ed-theme-ready" in APPLY_SWITCH_JS and "data-ed-theme-ready" in SYNC_SWITCH_JS
+    app.server.test_client().get("/")                 # registers the clientside callbacks
+    sync, apply = app.callback_map["theme-light.value"], app.callback_map["theme-light.id"]
+    assert [i["id"] for i in sync["inputs"]] == ["url"] and sync["state"][0]["id"] == "theme-light"
+    assert [(i["id"], i["property"]) for i in apply["inputs"]] == [("theme-light", "value")]
+
+
+def test_page_picks_its_theme_in_the_head_before_the_stylesheets(wh):
+    app = create_app(wh)
+    html = app.index_string
+    # Without JavaScript the page is dark; with it, the head script sets the
+    # saved choice, else the old Dash record, else prefers-color-scheme.
+    assert '<html lang="en" data-bs-theme="dark">' in html
+    assert html.index(THEME_HEAD_SCRIPT) < html.index("{%css%}")
+    for piece in ('localStorage.getItem("ed-theme")',
+                  'localStorage.getItem("_dash_persistence.theme-light.value.true")',
+                  'matchMedia("(prefers-color-scheme: light)")',
+                  'd.setAttribute("data-bs-theme", theme)'):
+        assert piece in THEME_HEAD_SCRIPT, piece
     # The navbar has no colour of its own: style.css paints it from the tokens.
     nav = _find(app.layout, "navbar")
     assert nav.color is None and "ed-navbar" in nav.className
