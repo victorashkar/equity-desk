@@ -1,7 +1,7 @@
 {
   "run": {
     "command": "python -m equity_desk.evaluation --freeze",
-    "started_at": "2026-12-27T07:58:01-08:00",
+    "started_at": "2026-12-27T13:50:48-08:00",
     "machine": {
       "os": "macOS 26.5.1",
       "arch": "arm64",
@@ -17,7 +17,7 @@
       "scikit-learn": "1.9.1",
       "networkx": "3.6.1"
     },
-    "commit": "e1f0c59c53cf",
+    "commit": "8c1fb2411a96",
     "uncommitted_code_or_data": false
   },
   "extract_retrieved": "2026-12-22",
@@ -26,12 +26,12 @@
     "answer_accuracy": 0.964481,
     "refusal_accuracy": 0.863636,
     "unanswerable_accuracy": 1.0,
-    "check_pass_rate": 0.99996,
+    "check_pass_rate": 0.999963,
     "check_pass_rate_fact": 1.0,
     "check_pass_rate_provision": 1.0,
     "check_pass_rate_table": 1.0,
     "check_pass_rate_ratio": 1.0,
-    "check_pass_rate_identity": 0.986783,
+    "check_pass_rate_identity": 0.986771,
     "check_pass_rate_valuation": 1.0,
     "check_pass_rate_revision": 1.0,
     "check_pass_rate_quarter": 1.0,
@@ -40,6 +40,7 @@
     "check_pass_rate_calendar": 1.0,
     "check_pass_rate_dupont": 1.0,
     "check_pass_rate_quality": 1.0,
+    "check_pass_rate_working_capital": 1.0,
     "check_pass_rate_price": 1.0,
     "check_pass_rate_cover_classes": 1.0,
     "check_pass_rate_multiples_history": 1.0,
@@ -47,14 +48,14 @@
   },
   "counts": {
     "questions": 540,
-    "checks": 1110740,
-    "checks_passed": 1110696,
-    "company_view_figures": 587065
+    "checks": 1174258,
+    "checks_passed": 1174214,
+    "company_view_figures": 639367
   },
   "checks": {
     "fact": {
-      "checked": 27164,
-      "passed": 27164,
+      "checked": 29277,
+      "passed": 29277,
       "pass_rate": 1.0,
       "by_concept": {
         "buybacks": {
@@ -109,6 +110,10 @@
           "checked": 864,
           "passed": 864
         },
+        "inventory": {
+          "checked": 546,
+          "passed": 546
+        },
         "loans": {
           "checked": 143,
           "passed": 143
@@ -145,6 +150,10 @@
           "checked": 685,
           "passed": 685
         },
+        "payables": {
+          "checked": 787,
+          "passed": 787
+        },
         "ppe_net": {
           "checked": 914,
           "passed": 914
@@ -160,6 +169,10 @@
         "provision_for_credit_losses": {
           "checked": 160,
           "passed": 160
+        },
+        "receivables": {
+          "checked": 780,
+          "passed": 780
         },
         "redeemable_noncontrolling_interests": {
           "checked": 155,
@@ -473,9 +486,9 @@
       "failures": []
     },
     "identity": {
-      "checked": 3329,
-      "passed": 3285,
-      "pass_rate": 0.9867828176629618,
+      "checked": 3326,
+      "passed": 3282,
+      "pass_rate": 0.9867708959711365,
       "by_identity": {
         "assets = liabilities and equity": {
           "checked": 790,
@@ -494,8 +507,8 @@
           "passed": 531
         },
         "gross profit = revenue - cost of revenue": {
-          "checked": 263,
-          "passed": 259
+          "checked": 260,
+          "passed": 256
         },
         "liabilities and equity = liabilities + equity": {
           "checked": 587,
@@ -1102,8 +1115,8 @@
       "failures": []
     },
     "revision": {
-      "checked": 26038,
-      "passed": 26038,
+      "checked": 28151,
+      "passed": 28151,
       "pass_rate": 1.0,
       "by_concept": {
         "buybacks": {
@@ -1158,6 +1171,10 @@
           "checked": 864,
           "passed": 864
         },
+        "inventory": {
+          "checked": 546,
+          "passed": 546
+        },
         "loans": {
           "checked": 143,
           "passed": 143
@@ -1194,6 +1211,10 @@
           "checked": 657,
           "passed": 657
         },
+        "payables": {
+          "checked": 787,
+          "passed": 787
+        },
         "ppe_net": {
           "checked": 914,
           "passed": 914
@@ -1209,6 +1230,10 @@
         "provision_for_credit_losses": {
           "checked": 80,
           "passed": 80
+        },
+        "receivables": {
+          "checked": 780,
+          "passed": 780
         },
         "redeemable_noncontrolling_interests": {
           "checked": 155,
@@ -1749,6 +1774,42 @@
       },
       "failures": []
     },
+    "working_capital": {
+      "checked": 6993,
+      "passed": 6993,
+      "pass_rate": 1.0,
+      "by_measure": {
+        "average_inventory": {
+          "checked": 999,
+          "passed": 999
+        },
+        "average_payables": {
+          "checked": 999,
+          "passed": 999
+        },
+        "average_receivables": {
+          "checked": 999,
+          "passed": 999
+        },
+        "cash_conversion_cycle": {
+          "checked": 999,
+          "passed": 999
+        },
+        "dio": {
+          "checked": 999,
+          "passed": 999
+        },
+        "dpo": {
+          "checked": 999,
+          "passed": 999
+        },
+        "dso": {
+          "checked": 999,
+          "passed": 999
+        }
+      },
+      "failures": []
+    },
     "price": {
       "checked": 249244,
       "passed": 249244,
@@ -1826,8 +1887,8 @@
       "failures": []
     },
     "company_view": {
-      "checked": 587065,
-      "passed": 587065,
+      "checked": 639367,
+      "passed": 639367,
       "pass_rate": 1.0,
       "by_card": {
         "beta": {
@@ -1847,12 +1908,12 @@
           "passed": 33495
         },
         "football field": {
-          "checked": 6393,
-          "passed": 6393
+          "checked": 6396,
+          "passed": 6396
         },
         "percentiles": {
-          "checked": 22502,
-          "passed": 22502
+          "checked": 22902,
+          "passed": 22902
         },
         "projection": {
           "checked": 13751,
@@ -1863,12 +1924,12 @@
           "passed": 19750
         },
         "quarterly trends": {
-          "checked": 88357,
-          "passed": 88357
+          "checked": 88356,
+          "passed": 88356
         },
         "ratios": {
-          "checked": 45784,
-          "passed": 45784
+          "checked": 64761,
+          "passed": 64761
         },
         "residual income": {
           "checked": 2837,
@@ -1883,12 +1944,12 @@
           "passed": 1125
         },
         "statements": {
-          "checked": 125996,
-          "passed": 125996
+          "checked": 133709,
+          "passed": 133709
         },
         "terminal value": {
-          "checked": 5231,
-          "passed": 5231
+          "checked": 5232,
+          "passed": 5232
         },
         "valuation history": {
           "checked": 114123,
@@ -1897,6 +1958,10 @@
         "waterfall": {
           "checked": 730,
           "passed": 730
+        },
+        "working capital": {
+          "checked": 25209,
+          "passed": 25209
         }
       },
       "failures": []

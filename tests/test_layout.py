@@ -54,7 +54,7 @@ def test_section_menu_links_every_section_in_page_order(app):
     view = next(c for c in walk(app.layout) if getattr(c, "id", None) == "company-view")
     ids = [c.id for c in walk(view) if isinstance(getattr(c, "id", None), str)]
     targets = [t for t, _ in SECTIONS]
-    assert len(set(targets)) == len(targets) == 10
+    assert len(set(targets)) == len(targets) == 11
     # Every link's section is in the Company view, in the menu's order.
     assert all(t in ids for t in targets)
     assert sorted(targets, key=ids.index) == targets
@@ -70,7 +70,7 @@ def test_section_menu_is_a_named_nav_of_plain_links():
     assert [(a.href, a.children) for a in links] == [(f"#{t}", label) for t, label in SECTIONS]
     assert all(a.to_plotly_json()["props"]["data-target"] == a.href[1:] for a in links)
     assert [label for _, label in SECTIONS] == [
-        "Statements", "Price", "DuPont", "Quality", "Trends", "Valuation history", "Peers", "DCF",
+        "Statements", "Price", "DuPont", "Quality", "Working capital", "Trends", "Valuation history", "Peers", "DCF",
         "Projection", "Residual income"]
 
 

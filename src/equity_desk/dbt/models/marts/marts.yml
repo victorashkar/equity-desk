@@ -806,6 +806,107 @@ models:
           - accepted_range:
               arguments: {min_value: -1, max_value: 1}
 
+  - name: working_capital
+    description: >
+      The working capital cycle per company and fiscal year: days sales
+      outstanding (average receivables / revenue x 365), days inventory and
+      days payables outstanding (average inventory or payables / cost of
+      revenue x 365) and the cash conversion cycle (DSO + DIO - DPO), each on
+      the mean of the balance at this and the previous fiscal year end, NULL
+      with the reason when an input is missing and for finance, insurance and
+      real-estate filers.
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [ticker, fiscal_year]
+      - expression_is_true:
+          name: working_capital_has_every_fiscal_year
+          arguments:
+            expression: >
+              (select count(*) from {{ ref('fundamentals_wide') }})
+              = (select count(*) from {{ ref('working_capital') }})
+      - expression_is_true:
+          name: working_capital_measure_null_exactly_when_it_has_a_reason
+          arguments:
+            expression: >
+              (dso is null) = (dso_reason is not null)
+              and (dio is null) = (dio_reason is not null)
+              and (dpo is null) = (dpo_reason is not null)
+              and (cash_conversion_cycle is null) = (cycle_reason is not null)
+      # Each measure from the row's own inputs: the average of the two year
+      # ends over a positive revenue or cost of revenue, times 365.
+      - expression_is_true:
+          name: working_capital_days_follow_their_formulas
+          arguments:
+            expression: >
+              (dso is null or (abs(average_receivables - (receivables + receivables_prior) / 2) < 1e-6
+                               and revenue > 0
+                               and abs(dso - average_receivables / revenue * 365) < 1e-9))
+              and (dio is null or (abs(average_inventory - (inventory + inventory_prior) / 2) < 1e-6
+                                   and cost_of_revenue > 0
+                                   and abs(dio - average_inventory / cost_of_revenue * 365) < 1e-9))
+              and (dpo is null or (abs(average_payables - (payables + payables_prior) / 2) < 1e-6
+                                   and cost_of_revenue > 0
+                                   and abs(dpo - average_payables / cost_of_revenue * 365) < 1e-9))
+      - expression_is_true:
+          name: cash_conversion_cycle_is_dso_plus_dio_less_dpo
+          arguments:
+            expression: >
+              (cash_conversion_cycle is null) = (dso is null or dio is null or dpo is null)
+              and (cash_conversion_cycle is null
+                   or abs(cash_conversion_cycle - (dso + dio - dpo)) < 1e-9)
+      # The opening balance is the previous fiscal year's own row.
+      - expression_is_true:
+          name: working_capital_opening_balance_is_last_years_closing_balance
+          arguments:
+            expression: >
+              (receivables_prior is null and inventory_prior is null and payables_prior is null)
+              or exists (select 1 from {{ ref('fundamentals_wide') }} p
+                where p.ticker = working_capital.ticker
+                and p.fiscal_year = working_capital.fiscal_year - 1
+                and p.receivables is not distinct from working_capital.receivables_prior
+                and p.inventory is not distinct from working_capital.inventory_prior
+                and p.payables is not distinct from working_capital.payables_prior)
+      # Finance, insurance and real-estate filers get no measure, with the reason.
+      - expression_is_true:
+          name: working_capital_none_for_finance_filers
+          arguments:
+            expression: >
+              not coalesce(sic between 6000 and 6799, false)
+              or (dso is null and dio is null and dpo is null and cash_conversion_cycle is null
+                  and cycle_reason like 'SIC % is finance, insurance or real estate%')
+    columns:
+      - name: ticker
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_companies')
+                field: ticker
+      - name: fiscal_year
+        data_tests:
+          - not_null
+      # Days between 0 and 1,000: outside it an input is in the wrong unit or
+      # is not the line the formula needs.
+      - name: dso
+        data_tests:
+          - accepted_range:
+              arguments: {min_value: 0, max_value: 1000}
+      - name: dio
+        data_tests:
+          - accepted_range:
+              arguments: {min_value: 0, max_value: 1000}
+      - name: dpo
+        data_tests:
+          - accepted_range:
+              arguments: {min_value: 0, max_value: 1000}
+      # A cycle below -365 would mean suppliers wait more than a year longer
+      # than customers and stock together.
+      - name: cash_conversion_cycle
+        data_tests:
+          - accepted_range:
+              arguments: {min_value: -365, max_value: 1000}
+
   - name: multiples_history
     description: >
       Each company's P/E, EV/EBIT and EV/revenue at every month end (the last

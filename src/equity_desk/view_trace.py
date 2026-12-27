@@ -42,6 +42,11 @@ read back and matched to the record it came from:
                history cell by position to its mart.quality_scores row; the
                source figures to the same row; the weights and cut-offs to
                the published constants
+  working     the ratio table's days rows (DSO, DIO, DPO, cash conversion
+  capital      cycle) by fiscal year and the card's bars, cycle points, hovers
+               and sentence to the company's mart.working_capital rows; each
+               value's title to the same row and the accessions of the 10-K
+               facts behind it
   dupont       each chart point and table cell by position to its
                mart.ratios_dupont row; the line naming the part that moved
                ROE most to the log changes recomputed here
@@ -101,6 +106,7 @@ from . import projection as pj
 from . import queries
 from . import surface as sf
 from . import valuation as val
+from . import working_capital as wc
 
 NA = queries.NOT_AVAILABLE
 
@@ -763,8 +769,14 @@ def check_ratios(card: Card, src: Sources, table, years: list[int], ttm_row: dic
         "SELECT ratio, period, division, value, unranked_reason, division_rank, "
         "division_percentile, all_percentile, all_ranked FROM mart.ratio_percentiles "
         "WHERE ticker = ? AND basis = ?", [t, basis]).fetchall()}
+    wc_labels = {m.label: m.key for m in wc.MEASURES}
+    wc_rows = {r["fiscal_year"]: r for r in wc.rows(con, t)}
     for row in body:
         label = text_of(row[0]).replace("explain", "").strip()
+        if label in wc_labels:
+            check_working_capital_row(card, src, row, wc_labels[label], years, wc_rows,
+                                      ttm_row is not None, cells)
+            continue
         ratio, kind = label_to_ratio[label]
         if cells:
             for i, y in enumerate(years):
@@ -779,6 +791,76 @@ def check_ratios(card: Card, src: Sources, table, years: list[int], ttm_row: dic
                     card.cell(text_of(cell), None, "no TTM version of this ratio",
                               f"ratios: {label} TTM")
         check_strip(card, src, row[-1], ratio, kind, basis, pct_rows.get(ratio))
+
+
+def _wc_pool(r: dict | None, src: Sources) -> Pool:
+    """A mart.working_capital row's own figures for the text around them:
+    its days, its fiscal year and the year before, the SIC code a finance
+    filer's reason names, the 365 of the formulas, and the accessions of the
+    10-K facts behind it."""
+    p = Pool()
+    p.add("number", 365, "the days in the formulas")
+    if r is None:
+        return p
+    for k in ("dso", "dio", "dpo", "cash_conversion_cycle"):
+        p.add("number", r[k], f"mart.working_capital.{k}")
+    p.add("number", r["sic"], "mart.working_capital.sic")
+    for d in (0, 1):
+        p.add("fy", r["fiscal_year"] - d, "mart.working_capital.fiscal_year" + (" - 1" if d else ""))
+    for (concept, y), (_, acc) in wc.sources(src.con, src.ticker).items():
+        if y in (r["fiscal_year"], r["fiscal_year"] - 1):
+            p.add("accession", acc, f"staging.fundamentals {concept} FY{y}")
+    return p
+
+
+def check_working_capital_row(card: Card, src: Sources, row, key: str, years: list[int],
+                              by_year: dict[int, dict], ttm: bool, cells: bool) -> None:
+    """A days row of the ratio table: each fiscal year's cell to its
+    mart.working_capital value, its title (formula, sources or reason) to
+    the same row; the TTM and strip cells empty."""
+    where = f"ratios: {wc.BY_KEY[key].label}"
+    if cells:
+        for i, y in enumerate(years):
+            r = by_year.get(y)
+            cell = row[i + 1]
+            card.cell(text_of(cell), None if r is None else r[key],
+                      f"mart.working_capital {key} FY{y}", f"{where} FY{y}", "number")
+            card.prose(getattr(cell, "title", "") or "", _wc_pool(r, src), f"{where} FY{y} title")
+        if ttm:
+            cell = row[len(years) + 1]
+            card.ledger.add(text_of(cell) == "", src.ticker, card.card, f"{where} TTM",
+                            text_of(cell), "not available", "no TTM version of the cycle")
+    card.ledger.add(text_of(row[-1]) == "", src.ticker, card.card, f"{where} strip",
+                    text_of(row[-1]), "strip", "the cycle is not ranked")
+
+
+def check_working_capital(card: Card, src: Sources, fig, summary: str) -> None:
+    """The Working capital card against mart.working_capital: every bar and
+    cycle point by fiscal year (payables below zero), every hover's text,
+    and the sentence on the latest fiscal year."""
+    from .views import working_capital as wcv
+    rows = wc.rows(src.con, src.ticker)
+    periods = [f"FY{r['fiscal_year']}" for r in rows]
+    names = {name: (key, sign) for key, name, _, sign in wcv.TRACES}
+    names[wcv.CYCLE_TRACE] = ("cash_conversion_cycle", 1)
+    drawn = set()
+    for tr in fig.data:
+        key, sign = names.get(tr.name, (None, 1))
+        card.ledger.add(key is not None, src.ticker, card.card, "wc trace", str(tr.name), "trace",
+                        "a column of mart.working_capital" if key else f"unknown trace {tr.name!r}")
+        if key is None:
+            continue
+        drawn.add(tr.name)
+        card.ledger.add(list(tr.x) == periods, src.ticker, card.card, f"wc {key} periods",
+                        str(list(tr.x)), "fy", "the company's fiscal years")
+        for r, x, y, cd in zip(rows, tr.x, tr.y, tr.customdata):
+            v = r[key]
+            card.value(y, None if v is None else sign * v, 1e-9,
+                       f"mart.working_capital {x} {key}", f"wc {key} {x}")
+            card.prose(" ".join(str(c) for c in cd), _wc_pool(r, src), f"wc {key} {x} hover")
+    card.ledger.add(drawn == set(names), src.ticker, card.card, "wc traces", str(sorted(drawn)),
+                    "trace", "DSO, DIO, DPO and the cycle")
+    card.prose(summary, _wc_pool(rows[-1] if rows else None, src), "wc summary")
 
 
 def check_strip(card: Card, src: Sources, cell, ratio: str, kind: str, basis: str, own) -> None:
@@ -2125,6 +2207,9 @@ def check_company(ledger: Ledger, ctx: Context, ticker: str) -> None:
     dfig, datt, deq, dtable = dpv.dupont_panel(con, ticker, True)
     check_dupont(Card(ledger, ticker, "dupont"), src, dfig, datt, deq, dtable)
     check_quality(Card(ledger, ticker, "quality"), src, *qv.quality_panel(con, ticker))
+    from .views import working_capital as wcv
+    check_working_capital(Card(ledger, ticker, "working capital"), src,
+                          *wcv.working_capital_panel(con, ticker, True))
     for multiple, _ in mh.MULTIPLES:
         fig, text = hv.history_panel(con, ticker, multiple, True)
         check_history(Card(ledger, ticker, "valuation history"), src, multiple, fig, text)

@@ -23,7 +23,7 @@ from conftest import FIXED_TODAY
 MARTS = ["fundamentals_wide", "ratios", "valuation_snapshot", "freshness", "revisions",
          "fundamentals_quarterly", "ttm", "ratios_ttm", "ttm_growth", "ratio_percentiles",
          "multiples_history", "fundamentals_calendar", "ratios_calendar",
-         "ratios_dupont", "quality_scores"]
+         "ratios_dupont", "quality_scores", "working_capital"]
 
 HAS_DBT = bool(shutil.which("dbt") or Path(sys.executable).with_name("dbt").exists())
 needs_dbt = pytest.mark.skipif(not HAS_DBT, reason="dbt-duckdb not installed")

@@ -256,8 +256,15 @@ CONCEPTS: tuple[Concept, ...] = (
                        "tagged; not available in a year that lacks a part the company reports in "
                        "other years", _provision),
             core=False),
+    # CostOfRevenue before CostOfGoodsAndServicesSold: of the 100 companies
+    # only two tag both for one fiscal year with different values, and in both
+    # CostOfRevenue is the income statement's line: Caterpillar's "Cost of
+    # goods sold" ($40,199m in 2024, against $33m under the other tag from
+    # 2022 on, which made its gross margin 99.9%) and CVS's 2016 and 2017
+    # "Cost of revenues" (the other tag holds its cost of products sold).
+    # Days inventory and payables outstanding divide by this line.
     Concept("cost_of_revenue", "Cost of revenue", "income", "duration", "USD",
-            ("CostOfGoodsAndServicesSold", "CostOfRevenue", "CostOfGoodsSold",
+            ("CostOfRevenue", "CostOfGoodsAndServicesSold", "CostOfGoodsSold",
              "CostOfGoodsAndServiceExcludingDepreciationDepletionAndAmortization"),
             "Direct cost of making or buying what was sold."),
     Concept("gross_profit", "Gross profit", "income", "duration", "USD",
@@ -414,6 +421,46 @@ CONCEPTS: tuple[Concept, ...] = (
             "Profits kept in the business since it began, less losses and dividends paid: "
             "negative (an accumulated deficit) when losses or payouts have been larger.",
             core=False),
+    # The working capital cycle (issue 151, mart.working_capital). The tags
+    # and their order come from a scan of the full company facts cached in
+    # data/raw for all 100 companies (annual reports, balances at fiscal 2024
+    # and later), not from the taxonomy:
+    # - Receivables: AccountsReceivableNetCurrent is the trade receivables
+    #   line of 64 companies. 11 tag the balance sheet's "Receivables, net"
+    #   only as ReceivablesNetCurrent (Walmart, Costco, GE, RTX, Disney,
+    #   Lowe's, McKesson, Cadence, Royal Caribbean, Williams, Marsh), Verizon,
+    #   McDonald's and Marriott their "accounts and notes receivable" line as
+    #   AccountsNotesAndLoansReceivableNetCurrent, Booking and Duke Energy as
+    #   AccountsAndOtherReceivablesNetCurrent. Left out: AccountsReceivableNet,
+    #   an unclassified tag the banks, brokers and REITs use and Walmart puts
+    #   on a $4,900m part of its $11,172m line; AccountsReceivableGrossCurrent,
+    #   the note's figure before the allowance; ReceivablesFromCustomers, a
+    #   broker's margin loans.
+    # - Inventory: InventoryNet for 53 companies; Duke Energy tags its
+    #   balance sheet's "Inventory" as PublicUtilitiesInventory. A company
+    #   that tags only parts (Southern's fuel and supplies) has none here.
+    # - Payables: AccountsPayableCurrent for 69 companies, the trade payables
+    #   tag for the 7 that tag no other (Meta, Micron, Coca-Cola, T-Mobile,
+    #   Marriott, CVS, Quanta), and AccountsPayableCurrentAndNoncurrent for
+    #   NextEra, American Express and Welltower, whose balance sheet is
+    #   unclassified. AccountsPayableAndAccruedLiabilitiesCurrent is left out:
+    #   it adds accrued expenses (Coca-Cola's $14,813m against $5,649m of trade
+    #   payables at 31 December 2025), which would inflate the days payable.
+    # Not core: a bank, an insurer or a software company may have no such line.
+    Concept("receivables", "Accounts receivable", "balance", "instant", "USD",
+            ("AccountsReceivableNetCurrent", "ReceivablesNetCurrent",
+             "AccountsNotesAndLoansReceivableNetCurrent", "AccountsAndOtherReceivablesNetCurrent"),
+            "Money customers owe for goods and services already delivered, after the allowance "
+            "for amounts not expected to be collected.", core=False),
+    Concept("inventory", "Inventory", "balance", "instant", "USD",
+            ("InventoryNet", "PublicUtilitiesInventory"),
+            "Goods bought or made and not yet sold (raw materials, work in progress and finished "
+            "goods), at cost or less.", core=False),
+    Concept("payables", "Accounts payable", "balance", "instant", "USD",
+            ("AccountsPayableCurrent", "AccountsPayableTradeCurrent",
+             "AccountsPayableCurrentAndNoncurrent"),
+            "Money the company owes its suppliers for goods and services already received.",
+            core=False),
     Concept("equity", "Shareholders' equity", "balance", "instant", "USD",
             ("StockholdersEquity",
              "StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest"),
@@ -441,6 +488,11 @@ DCF_CONCEPTS = ("share_based_compensation", "ppe_net")
 # Lines read only by the quality scores (issue 138): retained earnings for
 # Altman's Z-score. Traced by the fact family, not asked about.
 QUALITY_CONCEPTS = ("retained_earnings",)
+
+# Lines read only by the working capital cycle (issue 151): receivables,
+# inventory and payables for days sales, inventory and payables outstanding.
+# Traced by the fact family, not asked about.
+WORKING_CAPITAL_CONCEPTS = ("receivables", "inventory", "payables")
 
 CONCEPTS_BY_KEY = {c.key: c for c in CONCEPTS}
 CORE_CONCEPTS = tuple(c for c in CONCEPTS if c.core)

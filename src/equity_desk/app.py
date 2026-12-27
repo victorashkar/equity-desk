@@ -1,7 +1,7 @@
 """Dash app: lays out the tabs and wires their callbacks; views/ builds each tab's parts:
 
 - Screener: range filters over every company and a scatter of the ones that pass, by SIC division.
-- Company: statements, ratios, snapshot, price chart, ROE split into its DuPont parts, quality scores, trends and a revenue to free cash flow
+- Company: statements, ratios, snapshot, price chart, ROE split into its DuPont parts, quality scores, the working capital cycle, trends and a revenue to free cash flow
   bridge, each multiple against its own month-end history, peers with reasons, and a DCF with
   sliders, the Treasury yield curve behind its rate, its beta regression, a waterfall of what moved the value, grid, football field, exit-multiple check, scenarios,
   tornado, 3D view, the statements projected behind it (finance filers: residual income); print: /summary/<T>.
@@ -35,7 +35,7 @@ from . import assistant as asst, compare as cmp, config, learn, queries
 from . import peers as pr, search as srch, valuation as val, watchlist as wl
 from . import company_search as finder_mod
 from .views import company_search as search_view, theme as theme_view
-from .views import attribution as attribution_view, beta as beta_view, chart_data, download, dupont as dupont_view, history as history_view, projection as projection_view, quality as quality_view, rates as rates_view, scatter as scatter_view, summary as summary_view, terminal as terminal_view
+from .views import attribution as attribution_view, beta as beta_view, chart_data, download, dupont as dupont_view, history as history_view, projection as projection_view, quality as quality_view, rates as rates_view, scatter as scatter_view, summary as summary_view, terminal as terminal_view, working_capital as wc_view
 from .views.ask import ask_controls, ask_result
 from .views.common import controls_and_result, page, tab_bar
 from .views.compare import COMPARE_FIGURES, COMPARE_OUTPUTS, compare_panel, compare_view
@@ -139,7 +139,7 @@ def create_app(db: duckdb.DuckDBPyConnection, watchlists: wl.WatchlistStore | No
     default = [first, *[p.ticker for p in peer_model.peers.get(first, [])]][:cmp.MAX_COMPANIES]
     app.layout = layout(con, companies, cov, symbol_options, assistant.mode, default)
     chart_data.register(app)
-    for view in (projection_view, history_view, scatter_view, attribution_view, dupont_view, quality_view, beta_view, rates_view):
+    for view in (projection_view, history_view, scatter_view, attribution_view, dupont_view, quality_view, wc_view, beta_view, rates_view):
         view.register(app, db)
     for view in (download, summary_view, terminal_view):      # these also need each company's peers
         view.register(app, db, lambda t: [p.ticker for p in peer_model.peers.get(t, [])])

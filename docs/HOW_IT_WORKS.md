@@ -270,8 +270,8 @@ downloaded files without a new download.
 **How often rules 3 and 4 matter.** `python -m equity_desk.xbrl_normalise`
 counts both on the committed extract. Tag changes are common: 41 of the 100
 companies filed revenue under more than one tag over the years. Changed
-figures are common too: for 1,776 of 26,038 company-concept-years (6.8%) the
-latest 10-K shows a different number from the one first filed. 1,264 of them move by
+figures are common too: for 1,888 of 28,151 company-concept-years (6.7%) the
+latest 10-K shows a different number from the one first filed. 1,326 of them move by
 less than 5%. Some are large and have a plain reason: after
 Amazon's 20-for-1 split in 2022, its FY2021 diluted share count went from
 515m to 10,296m, because every earlier share count is restated for a split.
@@ -321,8 +321,8 @@ mistake. Two examples, both checked by hand against the printed 10-Ks in
 | Walmart FY2023 diluted EPS | $4.27, FY2023 10-K (0000104169-23-000020), page 54 | $1.42, FY2025 10-K (0000104169-25-000021), page 53 | -$2.85 (-66.7%) | stock split, 3-for-1 (4.27 / 3 = 1.4233, printed 1.42) |
 | Walmart FY2023 diluted shares | 2,734m, same 10-K, page 54 | 8,202m, same 10-K, page 53 | +5,468m (+200%) | stock split, 3-for-1 (2,734 x 3 = 8,202) |
 
-Across the 100 companies, 1,776 of the 26,038 reported figures changed: 78
-are split effects and 1,698 other revisions. The dbt build checks the table
+Across the 100 companies, 1,888 of the 28,151 reported figures changed: 78
+are split effects and 1,810 other revisions. The dbt build checks the table
 with 13 rules, among them one row per company, line and year, a known ticker
 for every row, and change = latest - first on every row.
 
@@ -1329,6 +1329,132 @@ count, a split between the counts, a missing prior year, a score of 5 of 7,
 Z exactly on 1.81 and 2.99 and Z'' on 1.10 and 2.60, finance and missing SIC
 codes, a 10-K filed on a Saturday and one with no close in the 5 days
 before it.
+
+### Working capital: how long cash is tied up in the business
+
+A company pays for its stock before it sells it, and often sells on credit,
+so cash goes out before it comes back. Suppliers often wait to be paid too,
+which works the other way. Three counts of days measure this, and the cash
+conversion cycle nets them:
+
+    days sales outstanding (DSO)     = average receivables / revenue         x 365
+    days inventory outstanding (DIO) = average inventory   / cost of revenue x 365
+    days payables outstanding (DPO)  = average payables    / cost of revenue x 365
+
+    cash conversion cycle = DSO + DIO - DPO
+
+Read in plain words: stock sits on the shelf for DIO days, a sale waits DSO
+days for the customer to pay, and the company waits DPO days before it pays
+the supplier. The cycle is the number of days between paying the supplier
+and being paid by the customer, the days the company has to fund itself.
+Receivables are divided by revenue because they are sales not yet collected;
+inventory and payables by cost of revenue because both are carried at what
+the goods cost. "Average" is the mean of the balance at this year end and at
+the last one, as for ROE, so a year with no stored year before it has no
+value. A growing company needs more working capital every year; that is the
+working capital line in the DCF's reinvestment (section 8), and this is
+where you see why.
+
+A cycle below zero means the suppliers are paid after the customers have
+paid: the suppliers fund the stock and the receivables, and growth brings
+cash in rather than using it. On the latest fiscal year 8 of the 36
+companies with a cycle are below zero, led by Apple (-66.3 days: customers
+pay in 31.9, stock is held 15.1 and suppliers wait 113.2), Amazon (-42.2),
+Procter & Gamble (-40.9) and Microsoft (-33.4). The longest cycles are
+drugmakers and chipmakers that hold months of stock: Eli Lilly 290.7 days,
+Arista 233.2, Texas Instruments 224.2. The median is 49.9 days.
+
+Walmart and Costco are the textbook case of suppliers funding a retailer,
+and on these definitions they come out close to zero rather than below it:
+Walmart's fiscal 2025 cycle is 3.6 days and Costco's fiscal 2025 2.1 days
+(0.9 in fiscal 2026). Both collect in about four or five days and turn their
+stock in under six weeks, and both take as long to pay their suppliers as
+the stock stays on the shelf, so their suppliers fund nearly all of it.
+
+Worked example, Walmart fiscal 2025 (the year to 31 January 2025; USD
+millions from its 10-K, accession 0000104169-25-000021):
+
+    DSO = (9,975 + 8,796) / 2   / 680,985 x 365 =  5.0 days
+    DIO = (56,435 + 54,892) / 2 / 511,753 x 365 = 39.7 days
+    DPO = (58,666 + 56,812) / 2 / 511,753 x 365 = 41.2 days
+    cycle = 5.0 + 39.7 - 41.2 = 3.6 days
+
+Coca-Cola's fiscal 2025 is worked line by line in WORKED_EXAMPLE.md, step
+16: 25.2 + 90.8 - 110.3 = 5.7 days.
+
+Which lines are read. The three balance sheet lines are new concepts in the
+dictionary, chosen by scanning every us-gaap tag the 100 companies used in
+their annual reports since fiscal 2024, not from the taxonomy (concepts.py
+lists the counts): accounts receivable (AccountsReceivableNetCurrent, then
+ReceivablesNetCurrent, which Walmart and Costco use for their "Receivables,
+net", then two broader receivables lines), inventory (InventoryNet, then a
+utility's PublicUtilitiesInventory) and accounts payable
+(AccountsPayableCurrent, then the trade payables tag, then the tag of an
+unclassified balance sheet). The combined "accounts payable and accrued
+liabilities" tag is left out on purpose: Coca-Cola's balance sheet line of
+that name is $14,813m, of which only $5,649m is owed to suppliers; with it
+Coca-Cola's DPO would be 2.6 times longer. The three lines are not core
+concepts: a bank, an insurer or a software company may have no such line,
+and a missing one does not count against coverage.
+
+When there is no value. Each of the three is "not available" with the reason
+when a line is missing ("no inventory tagged at the end of FY2025", "no
+FY2015 balance sheet stored for the opening receivables"), and the cycle is
+"not available" when any of the three is. A company with no inventory line
+has a DSO and often a DPO but no cycle: its inventory is not taken to be
+zero. On the latest year that is 22 companies, most of them software,
+internet and payment companies (Alphabet, Meta, Visa, Salesforce), and also
+railways, AT&T and Waste Management, whose materials and supplies are not
+tagged as inventory. 15 more companies hold
+inventory but do not tag a cost of revenue line (GE Aerospace, RTX, Disney,
+Verizon, among others), so they have no DIO or DPO. Banks, insurers and real
+estate companies (SIC 6000 to 6799, 24 of the 100) get none of the three,
+with that reason: what they tag as receivables and payables are loans,
+premiums and broker balances, not trade credit, as for the Altman Z-score.
+On the latest fiscal year 73 companies have a DSO, 36 a DIO, 50 a DPO and 36
+a cycle.
+
+The scan turned up one wrong input elsewhere. Caterpillar tags two cost of
+revenue lines, and the one the dictionary used to try first held $33m for
+2024 against the $40,199m "Cost of goods sold" its income statement prints;
+its gross margin read 99.9% from 2022 and its inventory would have been
+184,668 days. The dictionary now tries CostOfRevenue first; of the 100
+companies only Caterpillar (2022 to 2025) and CVS (2016 and 2017, its
+"Cost of revenues") tag the two with different values, and in both
+CostOfRevenue is the line the income statement prints.
+
+Where it shows. The Company view's ratio table has four rows under the
+ratios, DSO, DIO, DPO and the cycle by fiscal year, each cell with its
+formula and the tag and accession of every line behind it in its tooltip,
+or the reason it is missing. A Working capital card draws the three over
+every stored year: DSO and DIO as bars above zero, DPO as a bar below zero
+and the cycle as a line, with a 'Show data' table. The screener has a cash
+conversion cycle column and a range filter on the latest fiscal year (it has
+no TTM or calendar-year version, since it is measured on fiscal year-end
+balances).
+
+**How it is checked.** Fourteen dbt schema tests on `working_capital`: one
+row per company and fiscal year and one for every stored year, each value
+NULL exactly when it has a reason, each of the three equal to its formula on
+the row's own inputs, the cycle equal to DSO + DIO - DPO, the opening
+balance equal to the previous year's closing balance, none for finance
+filers, and accepted ranges of 0 to 1,000 days for DSO, DIO and DPO and
+-365 to 1,000 for the cycle. The evaluation suite recomputes every value and
+average of all 999 rows from the raw SEC figures in separate Python
+(`working_capital` family), the benchmark recomputes them again from the
+extract and reports how many companies have each line, and
+`tests/test_working_capital.py` works Coca-Cola and Walmart by hand from
+their 10-Ks, checks every input against the SEC file and the printed 10-K
+text, and runs the mart's SQL on made-up companies for each rule: the first
+year, a gap year, a missing line, a revenue or cost of zero, a negative
+cycle and the edges of the finance SIC range.
+
+**What it cannot say.** Year-end balances can be managed: a company can
+collect hard or delay payments just before the year end, and a retailer's
+year end is often after the holiday season, when its stock is lowest. The
+average of two year ends does not see the seasons in between. Days are
+comparable within an industry, much less across them: a software company's
+DSO of 90 days is billing a year ahead, not slow collection.
 
 ## 4. Market multiples
 
@@ -2828,8 +2954,8 @@ reason (Synopsys). A negative year-5 EBIT or EBITDA gives no multiple of it.
 median of 9.6x over 39 companies (1.7x for Amazon, whose heavy reinvestment
 leaves little cash for the terminal value, to 22.8x), the implied EV/EBIT a
 median of 10.4x over 50. For 38 companies there is an exit multiple too; in
-33 of them the two terminal values are more than 20% apart, and the median
-terminal growth the peers' multiple implies is 4.75%, above the 2.5% default:
+34 of them the two terminal values are more than 20% apart, and the median
+terminal growth the peers' multiple implies is 4.81%, above the 2.5% default:
 peers mostly trade at higher multiples than 2.5% growth at these WACCs pays.
 
 **In the workbook.** The DCF sheet's rows 41 to 55 hold the same check as
@@ -3788,7 +3914,7 @@ segment's sales, goes to the passage search.
   2025, while its revenue was read from a tag that covers commissions and
   fees only; reading its net revenue instead (section 2) cleared them.
 
-## 14. The evaluation suite: 1,110,740 checks and 540 questions
+## 14. The evaluation suite: 1,174,258 checks and 540 questions
 
 Section 13 lists tests written for one case at a time. The evaluation suite
 (`python -m equity_desk.evaluation`) checks everything at once, and its
@@ -3800,7 +3926,7 @@ with `--freeze`.
 
 To see this for yourself, run `python -m equity_desk.evaluation --check`. It
 takes about a minute and prints, among other lines, "Financial checks:
-1,110,696 of 1,110,740 pass" and "Questions: 540", then "No score below
+1,174,214 of 1,174,258 pass" and "Questions: 540", then "No score below
 results/eval_scores.json." Those totals are the `counts` at the top of that
 file. The automatic build runs the same command in the step called
 "Evaluation suite" in `.github/workflows/ci.yml`. If any score, or the number
@@ -3815,7 +3941,7 @@ the checks that fail.
 The checks read the SEC files as downloaded (the committed extract), not the
 database, and compare.
 
-- **Facts (27,164 checks, all pass).** For every figure in the database: does
+- **Facts (29,277 checks, all pass).** For every figure in the database: does
   the SEC file contain exactly this value, under this tag, for this period,
   in this 10-K? Is a revenue or cash flow figure a full year (350 to 380 days,
   not a quarter)? Has no later 10-K restated it (section 2's "latest filing
@@ -3848,7 +3974,7 @@ database, and compare.
   recomputed from the figures found in the SEC file (net interest margin
   from the figures that passed the table checks). A ratio that is "not
   available" must be uncomputable from the file too (5,649 of them).
-- **Accounting identities (3,329 checks, 3,285 pass).** Rules that any set of
+- **Accounting identities (3,326 checks, 3,282 pass).** Rules that any set of
   accounts obeys, tested only where the company tagged every line itself, on
   the numbers of one 10-K:
 
@@ -3856,7 +3982,7 @@ database, and compare.
   |---|---|---|
   | total assets = total liabilities and equity | 790 | 790 |
   | liabilities and equity = liabilities + equity (+ minority and redeemable equity) | 587 | 547 |
-  | gross profit = revenue - cost of revenue | 263 | 259 |
+  | gross profit = revenue - cost of revenue | 260 | 256 |
   | current assets are not more than total assets | 655 | 655 |
   | current liabilities are not more than total liabilities | 531 | 531 |
   | cash is not more than current assets | 503 | 503 |
@@ -3922,7 +4048,7 @@ database, and compare.
   price files are what the download wrote from each saved Yahoo response;
   a test compares them with the saved responses on a machine that has
   them.)
-- **Revisions (26,038 checks, all pass).** Every row of the revisions table
+- **Revisions (28,151 checks, all pass).** Every row of the revisions table
   (section 2) is rebuilt from the SEC file: all the 10-K rows of that tag
   and fiscal year are collected again, the earliest gives the first value,
   accession and date, the newest the latest value, and their count the
@@ -3965,6 +4091,13 @@ database, and compare.
   function works them out from the yearly figures traced to the SEC files,
   the raw cover-page counts, the raw closes and the raw split file. A value
   missing in one place must be missing in the other.
+- **Working capital (6,993 checks, all pass).** For each of the 999
+  company-years, the seven values of the working capital cycle: DSO, DIO,
+  DPO, the cash conversion cycle and the three average balances. A separate
+  Python function works them out again from the yearly receivables,
+  inventory, payables, revenue and cost of revenue traced to the SEC files
+  and the company's SIC code. A value missing in one place must be missing
+  in the other.
 - **Share classes (4,095 checks, all pass).** For each of the 15 companies
   with more than one class of shares (section 4), each of its 579 filings
   is checked against the per-class counts read from that filing's own XBRL
@@ -3986,7 +4119,7 @@ database, and compare.
   then, the split factor from the price data's split file, the enterprise
   value and the three multiples. Four checks a month end: the inputs, P/E,
   EV/EBIT and EV/revenue, "not available" ones included.
-- **Every figure on the Company view (587,065 checks, all pass).** The
+- **Every figure on the Company view (639,367 checks, all pass).** The
   checks above test the database. This one tests the page a reader sees.
   For each of the 100 companies it draws the Company view exactly as the app
   does: the four statements with every stored year and the TTM column, the
@@ -4187,7 +4320,7 @@ the peers were picked at random, how often would one share the company's
 with are in major group 73, so a random peer would match 17 / 92 = 18% of the
 time, and five random peers about 0.9 on average. Averaged over every
 company, random peers would match 8.0% of the time. The similarity peers
-match 100 of 490 times, 20.4%, about 2.6 times as often. In none of 1,000
+match 99 of 490 times, 20.2%, about 2.5 times as often. In none of 1,000
 reshuffles of the SIC codes across companies did the peers match that often,
 so the link is not luck. But it is far from the 65.5% that a peer list built
 from the industry code first could reach (many companies are the only one in
@@ -4438,7 +4571,7 @@ be checked.
 | File | Command | What it holds |
 |---|---|---|
 | `results/benchmark.json` | `python -m equity_desk.bench` | ratio reconciliation, concept coverage, DCF and backtest, search, assistant, peers, data freshness, timings |
-| `results/benchmark_local.json` | `python -m equity_desk.bench --local` | the same search and assistant measures on the filing text of all 100 companies, and the 5,300 explanations |
+| `results/benchmark_local.json` | `python -m equity_desk.bench --local` | the same search and assistant measures on the filing text of all 100 companies, and the 5,600 explanations |
 | `results/eval_scores.json` | `python -m equity_desk.evaluation --freeze` | the evaluation suite's frozen scores (section 14) |
 
 Each file starts with a `run` block. For the run behind the current README
@@ -4452,7 +4585,7 @@ Two kinds of number come out of these runs, and they deserve different
 trust:
 
 - **Counts and scores** (15,984 of 15,984 ratios agree, 83.3% coverage, a
-  median gap of 50.8% in the backtest, 356 of 356 faithful answers, 20.4% of
+  median gap of 50.8% in the backtest, 356 of 356 faithful answers, 20.2% of
   peers in the same industry) depend only on the data and the code. Anyone
   who runs the command on the same commit gets the same number, and the
   automated tests on GitHub recompute most of them on every change.

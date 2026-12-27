@@ -278,6 +278,11 @@ def figures(wh) -> dict:
         out[f"dupont-chart {ticker}"] = dupont_panel(wh, ticker, ticker != "JPM")[0]
     panel = compare_panel(wh, ["KO", "PM", "MRK", "JNJ"], {}, dark=True)
     out.update(zip(COMPARE_FIGURES, panel[-len(COMPARE_FIGURES):]))
+    # Working capital: Walmart (a gap in its first year) and JPMorgan (a
+    # finance filer: every value missing).
+    from equity_desk.views.working_capital import working_capital_panel
+    for ticker in ("WMT", "JPM"):
+        out[f"wc-chart {ticker}"] = working_capital_panel(wh, ticker, ticker != "JPM")[0]
     # The Screener's scatter on its defaults (ROIC against EV/EBIT) with no
     # filter: every division with its points and median lines.
     n = len(scr.METRICS)

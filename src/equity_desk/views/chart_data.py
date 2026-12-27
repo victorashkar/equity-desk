@@ -173,6 +173,13 @@ CHARTS: dict[str, ChartSpec] = {
                        "Asset turnover": "times", "Equity multiplier": "times",
                        "Tax burden": "ratio", "Interest burden": "ratio"},
         decimals=3, extras=((2, "Note"),)),
+    "wc-chart": ChartSpec(
+        "Days sales, inventory and payables outstanding and the cash conversion cycle by "
+        "fiscal year", "mart.working_capital: receivables, inventory and payables at each 10-K's "
+        "year end averaged with the year before, over the year's revenue (receivables) or cost "
+        "of revenue (inventory and payables), x 365 (SEC EDGAR XBRL); payables are drawn below "
+        "zero. The formula and tags, or why a value is not available, are in each Note column.",
+        "Fiscal year", "days", 1, extras=((2, "Note"),)),
     "scr-scatter": ChartSpec(
         "Screener scatter by SIC division", "The screener's rows for the filters set: the ratio "
         "marts (latest fiscal year or TTM, SEC EDGAR XBRL) and mart.valuation_snapshot (the "
