@@ -8,7 +8,7 @@ filings do not contain is shown as "not available", never estimated.
 
 What it does:
 
-- **Screener and Company view**: statements, ratios with their formulas and a trailing twelve-month (TTM) column from the 10-Qs, a DuPont card that splits ROE into net margin, asset turnover and leverage (and the net margin into tax burden, interest burden and operating margin) over the stored years and names the part that moved it most by log change, with negative-equity years flagged, trend charts with a revenue to free cash flow bridge, a screener on the latest fiscal year, the TTM (with TTM growth) or calendar 2025 (every company's four fiscal quarters whose last one ends within 46 days of 31 December, so all are compared on the same twelve months) and, above its table, a scatter of the filtered companies on any two of its metrics by SIC division (division medians, a log scale for multiples, a missing value counted under the chart, never drawn at zero), a price chart with indicators, the five nearest peers (each with the reason), and a DCF at the weighted average cost of capital with explained sliders, a waterfall from the default value to the value at the user's sliders that splits the change among the moved assumptions by Shapley values (the average of each one's effect over every order of moving them, so the bars add up whatever the order; the residual income card has the same), a sensitivity grid, a football field against peer multiples and the traded price, a check of the terminal value against an exit multiple (the EV/EBITDA and EV/EBIT the perpetuity growth value implies at the end of year five, a terminal value at the five nearest peers' median EV/EBITDA with the terminal growth it implies, a sentence when the two are more than 20% apart and a WACC by exit multiple grid), bear, base and bull scenarios from the company's own years, a tornado of each assumption's effect, a reverse DCF (the five-year revenue growth and the operating margin at which the value equals the close, beside the company's own last three years), a valuation history card (P/E, EV/EBIT and EV/revenue at every month end of the ten stored years from only the 10-K and 10-Q figures filed by that day, against the company's own median and interquartile band, the latest value's percentile in its own history) and, under the DCF, the three statements projected year by year from its assumptions, which must balance
+- **Screener and Company view**: statements, ratios with their formulas and a trailing twelve-month (TTM) column from the 10-Qs, a DuPont card that splits ROE into net margin, asset turnover and leverage (and the net margin into tax burden, interest burden and operating margin) over the stored years and names the part that moved it most by log change, with negative-equity years flagged, an earnings quality card (the nine Piotroski F-score signals with their 10-K figures and the score out of the signals available, the Altman Z-score for manufacturers or Z'' for other companies with each term and its zone, none for banks and insurers with the reason, and Sloan's balance-sheet and cash-flow accrual ratios), trend charts with a revenue to free cash flow bridge, a screener (with F-score, Z-score and accrual ratio columns and filters) on the latest fiscal year, the TTM (with TTM growth) or calendar 2025 (every company's four fiscal quarters whose last one ends within 46 days of 31 December, so all are compared on the same twelve months) and, above its table, a scatter of the filtered companies on any two of its metrics by SIC division (division medians, a log scale for multiples, a missing value counted under the chart, never drawn at zero), a price chart with indicators, the five nearest peers (each with the reason), and a DCF at the weighted average cost of capital with explained sliders, a waterfall from the default value to the value at the user's sliders that splits the change among the moved assumptions by Shapley values (the average of each one's effect over every order of moving them, so the bars add up whatever the order; the residual income card has the same), a sensitivity grid, a football field against peer multiples and the traded price, a check of the terminal value against an exit multiple (the EV/EBITDA and EV/EBIT the perpetuity growth value implies at the end of year five, a terminal value at the five nearest peers' median EV/EBITDA with the terminal growth it implies, a sentence when the two are more than 20% apart and a WACC by exit multiple grid), bear, base and bull scenarios from the company's own years, a tornado of each assumption's effect, a reverse DCF (the five-year revenue growth and the operating margin at which the value equals the close, beside the company's own last three years), a valuation history card (P/E, EV/EBIT and EV/revenue at every month end of the ten stored years from only the 10-K and 10-Q figures filed by that day, against the company's own median and interquartile band, the latest value's percentile in its own history) and, under the DCF, the three statements projected year by year from its assumptions, which must balance
   (finance filers get a residual income value on book equity instead, and banks a net interest margin on the average interest-earning assets read from their 10-K's average balance table); next to each ratio a strip chart places the company among its SIC division (every company a dot, the median marked) with its percentile, and the screener filters on that percentile; the DCF card lists each line from enterprise value to equity value (debt, operating leases, preferred stock, minority interests, cash and short-term investments) with its tag and accession, and can discount at mid-year; revised figures are marked with their filing history, and a Revisions tab ranks the largest.
 - **Download model**: a button on the DCF card (and on the residual income card) writes the valuation at the
   chosen slider positions to an Excel workbook: an Inputs sheet with every assumption and filed starting figure,
@@ -26,8 +26,7 @@ What it does:
 - **Watchlists, a Learn tab** with six short lessons worked on stored figures, and a dark/light theme.
 - **Keyboard and screen reader**: a "Show data" toggle under every chart (price, indicators, DuPont parts, trends, waterfall, the DCF and residual income waterfalls, valuation history, football field, exit multiple grid, tornado, 3D surface, projection, Compare, Screener scatter) opens the plotted numbers as a table with units and sources, checked by a test against the chart's traces value for value; a skip link, a focus ring in its own colour, a label on every slider, filter and dropdown, and a spoken line when a slider move changes the DCF. Vendored axe-core checks every tab in both themes in CI.
 
-The ratios, the DuPont parts of ROE, multiples, trailing twelve-month (TTM) and calendar-year figures, table ages, revision history, each ratio's percentile within its industry and each company's multiples at every month end are dbt-duckdb models in [src/equity_desk/dbt](src/equity_desk/dbt) (nine staging views and fourteen marts: `fundamentals_wide`, `ratios`, `valuation_snapshot`, `freshness`, `revisions`, `fundamentals_quarterly`, `ttm`, `ratios_ttm`, `ttm_growth`, `ratio_percentiles`, `multiples_history`, `fundamentals_calendar`, `ratios_calendar`, `ratios_dupont`), formulas stored as text, checked by 256 dbt schema tests (unique keys, not null, relationships, margin and bank ratio ranges, stock-based compensation never negative, one figure per bank and year read from the average balance tables or an Exhibit 13 balance sheet, change = latest - first on revisions, one row per fiscal quarter, TTM only over four contiguous quarters and TTM growth over eight, a calendar year only from the four contiguous quarters whose last one ends within 46 days of 31 December, checked both ways, the DuPont parts multiplying back to the ROE of `ratios` within 1e-9 and the five-step product to the three-step one, percentiles from 0 to 1 and the count of companies ranked, and on the month-end multiples one row per company and month, nothing filed after the month end used and nothing filed by then skipped). Each refresh and Airflow run runs them after building the marts (the `schema_tests` step) and stops on a failed test. Two Apache Airflow DAGs keep the data current: weekly for SEC
-fundamentals and filing text, daily for prices and Treasury yields.
+The ratios, the DuPont parts of ROE, the quality scores, multiples, trailing twelve-month (TTM) and calendar-year figures, table ages, revision history, each ratio's percentile within its industry and each company's multiples at every month end are dbt-duckdb models in [src/equity_desk/dbt](src/equity_desk/dbt) (nine staging views and fifteen marts: `fundamentals_wide`, `ratios`, `valuation_snapshot`, `freshness`, `revisions`, `fundamentals_quarterly`, `ttm`, `ratios_ttm`, `ttm_growth`, `ratio_percentiles`, `multiples_history`, `fundamentals_calendar`, `ratios_calendar`, `ratios_dupont`, `quality_scores`), formulas stored as text, checked by 278 dbt schema tests (unique keys, not null, relationships, margin and bank ratio ranges, stock-based compensation never negative, one figure per bank and year read from the average balance tables or an Exhibit 13 balance sheet, change = latest - first on revisions, one row per fiscal quarter, TTM only over four contiguous quarters and TTM growth over eight, a calendar year only from the four contiguous quarters whose last one ends within 46 days of 31 December, checked both ways, the DuPont parts multiplying back to the ROE of `ratios` within 1e-9 and the five-step product to the three-step one, the F-score equal to the sum of its signals and its count to the signals present, the Z-score's variant following the SIC code and its zone Altman's cut-offs, percentiles from 0 to 1 and the count of companies ranked, and on the month-end multiples one row per company and month, nothing filed after the month end used and nothing filed by then skipped). Each refresh and Airflow run runs them after building the marts (the `schema_tests` step) and stops on a failed test. Two Apache Airflow DAGs keep the data current: weekly for SEC fundamentals and filing text, daily for prices and Treasury yields.
 
 An evaluation suite checks every stored figure (yearly and quarterly), ratio (TTM and calendar year too),
 valuation input and daily price, and the accounting identities where tagged, against the
@@ -38,8 +37,7 @@ of [.github/workflows/ci.yml](.github/workflows/ci.yml) runs it on every push an
 
 Research and education only. Not investment advice. The app does not forecast prices, does not say what happened after "similar" past moments, and does not trade.
 
-How each number is built, without code, is in [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md).
-[docs/WORKED_EXAMPLE.md](docs/WORKED_EXAMPLE.md) works Coca-Cola's FY2025 10-K by hand, from the filed figures to the
+How each number is built, without code, is in [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md). [docs/WORKED_EXAMPLE.md](docs/WORKED_EXAMPLE.md) works Coca-Cola's FY2025 10-K by hand, from the filed figures to the
 ratios, multiples, WACC and DCF value ($58.35 a share, stock-based compensation counted once, as a cost inside operating income), each step checked by a test against the SEC file and code.
 
 ## Problem
@@ -51,8 +49,8 @@ formula behind it. Reading the raw SEC data instead is harder than it looks:
 
 - Companies change tags. 41 of the 100 companies here file revenue under more than one
   XBRL tag over the years, so reading one fixed tag makes revenue stop in mid-history.
-- Past figures change. Each 10-K repeats earlier years, and 1,729 of 25,054 reported
-  figures (6.9%) differ between the first filing and the latest, through stock splits,
+- Past figures change. Each 10-K repeats earlier years, and 1,776 of 26,038 reported
+  figures (6.8%) differ between the first filing and the latest, through stock splits,
   restatements and corrected errors.
 - Lines are missing. On the latest fiscal year only 83.3% of 25 core concepts are reported
   or derivable, and only 4 of 100 companies have all 25; a gap filled with zero looks like
@@ -67,7 +65,7 @@ valuation input and assistant answer is checked against the original SEC files.
 One rule for each of the three problems, then a check that goes back to the SEC files
 rather than to the app's own output.
 
-- Tag changes: a dictionary maps 36 concepts to 73 us-gaap tags in priority order (revenue
+- Tag changes: a dictionary maps 37 concepts to 75 us-gaap tags in priority order (revenue
   alone has 6). For each fiscal year the first tag with a value wins and is shown as the
   figure's source, so revenue continues when a company switches tags.
 - Revised figures: only full-year 10-K facts are used, and when a later 10-K reports a
@@ -110,6 +108,8 @@ companies.
 | Screener P/E, EV/EBIT and FCF yield, latest fiscal year (TTM) | 97 (99), 59 (58) and 87 (83) companies (97 (84), 52 (50) and 75 (71) before the share classes of 15 companies were added up; 5, 4 and 5 with prices for five); the rest lack diluted EPS, operating income, cash flow or a debt line, and read "not available" |
 | WACC beta regressed on 60 monthly returns on SPY | 99 companies; Constellation Energy, listed in January 2022, has 59 and gets beta 1 |
 | DCF value per share with every default from the filings and prices | 55 of 100 companies with every default; the others once the missing assumptions are set |
+| Earnings quality, latest fiscal year: Piotroski F-score | 100 of 100 companies: 45 on all nine signals, 55 on fewer (34 on 8, 14 on 7, 6 on 6, 1 on 5; gross margin, the current ratio or long-term debt not tagged), the count always printed |
+| Earnings quality, latest fiscal year: Altman Z-score and Sloan accruals | Z for 19 of 25 manufacturers, Z'' for 47 of 51 other companies (the 10 others tag no operating income), none for the 24 finance, insurance and real-estate filers; zones: 35 safe, 18 grey, 13 distress; cash-flow accrual ratio for 99, balance-sheet accrual ratio for 55 |
 | Valuation backtest | 59 companies, 356 cases (the other 41 lack a line the default DCF needs in every year, such as operating income); 152 with a beta regressed on the 60 monthly returns before the filing |
 
 ## Screenshots
@@ -224,7 +224,7 @@ flowchart LR
         PR[prices<br/>gap, jump, split checks]
         WH[warehouse<br/>build schemas, load, compute]
         TR[transform<br/>run dbt model files,<br/>or dbt build]
-        DBT[dbt/<br/>stg_* views, ratios,<br/>valuation_snapshot, freshness,<br/>revisions, quarterly, ttm,<br/>ratios_ttm, ttm_growth,<br/>ratio_percentiles,<br/>multiples_history,<br/>fundamentals_calendar,<br/>ratios_calendar,<br/>ratios_dupont,<br/>256 schema tests]
+        DBT[dbt/<br/>stg_* views, ratios,<br/>valuation_snapshot, freshness,<br/>revisions, quarterly, ttm,<br/>ratios_ttm, ttm_growth,<br/>ratio_percentiles,<br/>multiples_history,<br/>fundamentals_calendar,<br/>ratios_calendar,<br/>ratios_dupont, quality_scores,<br/>278 schema tests]
     end
 
     subgraph Analytics[Analytics]
@@ -251,6 +251,7 @@ flowchart LR
         SUMM[summary<br/>one-page company summary:<br/>stored figures only]
         MH[multiples_history<br/>own P/E, EV/EBIT, EV/revenue<br/>by month end: median, band]
         DUP[dupont<br/>ROE in three and five parts,<br/>log change of each part]
+        QS[quality<br/>F-score signals, Altman Z,<br/>Sloan accruals]
     end
 
     subgraph UI[Dash app]
@@ -288,7 +289,7 @@ flowchart LR
     Q --> SCR & APP & TRD
     TRD & DUP --> APP
     DB & VAL --> CMP --> APP
-    DB --> PCT --> SCR & APP
+    DB --> PCT & QS --> SCR & APP
     DB --> MH --> APP & EVAL
     IND & SCR --> APP
     SCR --> SCAT --> APP
@@ -333,12 +334,13 @@ timings are from this machine only.
 | TTM reconciliation: SQL TTM figures, ratios and growth at every quarter end against a separate Python recomputation from the quarterly facts | 34,455 of 34,455 (100%); 10,670 of them missing in both |
 | Calendar years (dbt `fundamentals_calendar`): each company's four contiguous quarters whose last one ends within 46 days of 31 December, every column and ratio against a separate Python recomputation from the quarterly facts | 100 of 100 companies have a calendar 2025 (99 with revenue, 99 with net income, 85 with free cash flow); 0 mismatches in 18,252 values (3,381 missing in both); 17 company-years refused, all but BlackRock 2023 in the first year of stored 10-Qs |
 | DuPont parts (dbt `ratios_dupont`): every part of every fiscal year, TTM and calendar 2025 against a separate Python recomputation from the raw 10-K and 10-Q facts (evaluation family `dupont`) | 10,791 of 10,791 (100%); the three-part product equals the ROE of `ratios` within 1e-9 in all 872 fiscal years that have it, the five-part product the three-part one in 624; 66 fiscal years of 18 companies are on negative average equity and flagged |
+| Quality scores (dbt `quality_scores`): every Piotroski signal, Altman term, zone, market value of equity and Sloan accrual ratio of all 999 company-years against a separate Python recomputation from the raw SEC figures, cover-page counts, closes and splits (evaluation family `quality`) | 27,972 of 27,972 (100%); Coca-Cola FY2025 (F-score 7 of 9, Z 5.00 safe) and Netflix FY2025 (7 of 9, Z'' 5.29 safe, its 10-for-1 split put on the same basis before the share counts are compared) worked by hand in `tests/test_quality.py` |
 | Ratio percentiles within the SIC division and across all 100 (dbt `ratio_percentiles`) against a separate Python count of the values below each one, on ratios recomputed from the XBRL facts | 2,600 rows (latest fiscal year and TTM), 0 mismatches in 23,400 values; 1,864 ranked, 736 unranked (700 not available, 33 on negative equity, 3 on negative invested capital) |
 | How far apart the screened windows end | latest TTM of 100 of 100 companies within 92 days of the latest (2026-12-03; 93 before the XBRL-file fallback), against 8 of 100 latest fiscal years; 3,658 fourth quarters derived as the year minus three 10-Qs, 1,985 of 2,297 four-quarter windows contiguous, 1,585 eight-quarter ones (revenue growth at 1,550 quarter ends from 2022-10-01) |
 | XBRL concept coverage, latest fiscal year, 25 core concepts, 100 companies | 83.3% (80.4% from reported tags only; 71 values derived); 4 companies have all 25; bank lines: net interest income for 12, provision for credit losses for 16, loans for 14 |
 | Derived total liabilities against the reported figure | within 1% in 693 of 704 company-years |
 | Provision for credit losses: the tagged total, else the sum of the tagged parts (loans, lending commitments, held-to-maturity securities, other assets) | FY2025 of the 12 finance filers that report one matches the 10-K (`tests/test_provision_rule.py`; table in docs/HOW_IT_WORKS.md, sec. 2); Citigroup 9,497 + 202 + 12 + 467 = $10,178m, the 467 read from its 10-K's inline XBRL; parts within 1% of a tagged total in 15 of 17 company-years |
-| dbt schema tests | 237 of 238 pass; 1 warn-only list of 1 net margin above 100% (CME 2017) for review |
+| dbt schema tests | 277 of 278 pass; 1 warn-only list of 1 net margin above 100% (CME 2017) for review |
 | Daily prices: every stored row, end date and split event against the raw Yahoo file | 248,999 of 248,999 rows, 102 of 102 end dates, 41 of 41 splits; 7 one-day moves above 40% flagged (AppLovin once, Carvana six times), no gaps |
 | Yahoo download of ten years (range=10y) for 102 series at most 2 requests per second | 102 requests in 50.7 s on 2026-12-24, at most 2 in any one second; the offline rebuild from the cache recorded in fetch_stats.json made 0 requests in 3.9 s and wrote the same files byte for byte |
 | Warehouse build from the extract | median 9,416 ms with ten years of prices and every figure's filing-date vintages (4,568 ms before the vintages, 3,188 ms with five years of prices) |
@@ -491,7 +493,7 @@ Every count below is recomputed by `tests/test_readme_limitations.py` from the f
 - Net interest margin uses the 10-K's average balance table, read for 10 of 24 finance filers, 2023 to 2025 for each (30 figures; JPMorgan's 2024 and 2023 from the unlabelled page that continues its table, matched by row position and kept only because the rows above add up to the total; BNY's and Morgan Stanley's 2023 from a table of its own; Wells Fargo's and BNY's from the 10-K's Exhibit 13); no year before 2023, since only the latest 10-K is stored. Goldman Sachs labels its total "Interest-earning assets" and Morgan Stanley a bare "Total" under an "Interest earning assets" heading; each label is read by a stated rule, and a total under any other label, or none (Interactive Brokers), reads "not available". Morgan Stanley prints a spread (0.9%), not a margin, so its 1.01% is checked only by hand. On reported net interest income it sits below taxable-equivalent margins (Bank of America 1.99% vs 2.01%, Wells Fargo 2023 3.03% vs 3.06%); Schwab's is 0.03 points above its printed 2.74%. AmEx tags no loans total, and Wells Fargo none since 2022: its 2024 and 2025 loans are read from its Exhibit 13 balance sheet, so its provision to average loans exists for 2025 only.
 - Peers compare only the ratios the dictionary can compute: Interactive Brokers and Welltower report 7 of the 17 ratios and get no peers, and financial companies are compared on fewer ratios than the rest (a median of 10 of the 17 ratios for the 24 finance, insurance and real-estate companies against 13 for the other 76). The terminal value check's exit multiple is the median plain EV/EBITDA of whichever of the five nearest peers tag operating income, depreciation, debt and cash: of the 38 companies that get one, 4 rest on a single peer (Coca-Cola on Verizon, a telecom) and 8 on two, and the peers are chosen by financial profile, not industry. Year-5 EBITDA assumes depreciation keeps its last three years' share of revenue; the 12 companies of 51 that tag no depreciation get no EV/EBITDA.
 - TTM growth starts in late 2022 (2023 for September years like Apple's and BlackRock's new CIK) and is "not available" on a year-earlier loss. Seven companies' 13 latest 10-Qs come from each filing's XBRL file, as the SEC company facts stop early (whole-registrant figures only). TTM gross and operating margin exist for 54 and 75 companies (many 10-Qs leave them untagged); TTM P/E is market cap / TTM net income (EPS does not add up).
-- Splits come from the price data (41 events in 25 companies since December 2016), otherwise from a whole-number ratio: a 3-for-2 split before December 2016 would be among the 1,651 other revisions rather than the 78 split effects.
+- Splits come from the price data (41 events in 25 companies since December 2016), otherwise from a whole-number ratio: a 3-for-2 split before December 2016 would be among the 1,698 other revisions rather than the 78 split effects.
 - The bridge takes balance-sheet book values (preferred stock and minority interests at carrying amount, not market value) and counts an untagged line as none. Finance lease obligations count only where the debt tags include them (Coca-Cola's do; Walmart's $6,761m sit under no debt tag), and TTM multiples take the bridge lines other than debt and cash from the latest 10-K.
 - Derived short-term debt matches reported total current debt within 1% in only 53 of 85 company-years, so debt-based ratios are not strictly comparable across companies. Derived total liabilities differ from the reported figure by more than 1% in 11 of 704 checkable company-years.
 - Yahoo's chart endpoint is unofficial and for personal use; Binance data is under Binance's terms. Neither is a licensed market data feed.
@@ -513,7 +515,7 @@ and `results/benchmark.json` (coverage). `tests/test_tag_drift_revisions.py` rec
 FY2018 report, and `RevenueFromContractWithCustomerExcludingAssessedTax` from
 FY2019, when the new revenue standard (ASC 606) took effect. Across the
 universe, 41 of 100 companies report revenue under more than one tag over
-the years, and 272 of 2,732 company-concept pairs change tag at least once.
+the years, and 273 of 2,832 company-concept pairs change tag at least once.
 A pipeline that reads one fixed tag would show revenue stopping in 2018 for
 these companies. That is why the concept dictionary lists several tags per
 concept in priority order and the app shows the tag it used next to every
@@ -522,9 +524,9 @@ revenue before its `RevenuesNetOfInterestExpense` put its FY2025 net margin at 1
 
 **A figure for a past year is not fixed once it is filed.** Each 10-K repeats
 the previous years as comparative columns, and those repeats do not always
-match what was first filed. 1,729 of 25,054 (6.9%) reported figures (one
+match what was first filed. 1,776 of 26,038 (6.8%) reported figures (one
 per company, concept and year) differ between the first filing and the
-latest one under the same tag, in 93 of the 100 companies. 1,227 of these move by
+latest one under the same tag, in 93 of the 100 companies. 1,264 of these move by
 less than 5%, but some change the meaning of a ratio:
 
 - Stock splits restate every earlier share count and EPS. Amazon's FY2021
