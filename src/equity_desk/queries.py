@@ -243,6 +243,15 @@ def price_history(con, symbol: str) -> list[tuple]:
                        "WHERE symbol=? ORDER BY date", [symbol]).fetchall()
 
 
+def latest_closes(con) -> dict[str, tuple]:
+    """{symbol: (date, close)}: each stored symbol's last close, as stored
+    (the navbar search shows it beside each company)."""
+    rows = con.execute("""
+        SELECT symbol, date, close FROM raw.prices WHERE close IS NOT NULL
+        QUALIFY ROW_NUMBER() OVER (PARTITION BY symbol ORDER BY date DESC) = 1""").fetchall()
+    return {s: (d, c) for s, d, c in rows}
+
+
 def symbols(con) -> list[tuple[str, str]]:
     return con.execute("SELECT DISTINCT symbol, asset_class FROM raw.prices "
                        "ORDER BY asset_class DESC, symbol").fetchall()
