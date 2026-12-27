@@ -378,18 +378,18 @@ def test_check_command_prints_the_totals_and_exits_1_when_a_score_drops(tmp_path
     # of Company view figures to 443,651. All three must be reported as drops
     # and the command must exit 1, which fails the CI step.
     frozen = json.loads(E.SCORES_FILE.read_text())
-    assert frozen["counts"] == {"questions": 540, "checks": 1022326, "checks_passed": 1022282,
-                                "company_view_figures": 498708}
+    assert frozen["counts"] == {"questions": 540, "checks": 1110683, "checks_passed": 1110639,
+                                "company_view_figures": 587065}
     frozen["scores"]["answer_accuracy"] = 1.0
-    frozen["counts"]["checks"] = 1022327
-    frozen["counts"]["company_view_figures"] = 498709
+    frozen["counts"]["checks"] = 1110684
+    frozen["counts"]["company_view_figures"] = 587066
     raised = tmp_path / "raised.json"
     raised.write_text(json.dumps(frozen))
     with pytest.raises(SystemExit) as e:
         E.main(["--check", "--scores", str(raised)])
     assert e.value.code == 1
     out, err = capsys.readouterr()
-    assert "Financial checks: 1,022,282 of 1,022,326 pass (100.00%)" in out
+    assert "Financial checks: 1,110,639 of 1,110,683 pass (100.00%)" in out
     # 248,999 daily rows + 102 sources + 102 end dates + 41 splits
     assert "  price: 249,244 of 249,244 (100.00%)" in out
     # 2,297 calendar quarters + 31,177 quarterly values + 13 fallback 10-Qs
@@ -414,13 +414,13 @@ def test_check_command_prints_the_totals_and_exits_1_when_a_score_drops(tmp_path
     # 11,753 month ends x (inputs, P/E, EV/EBIT, EV/revenue)
     assert "  multiples_history: 47,012 of 47,012 (100.00%)" in out
     # every printed figure of the Company view of the 100 companies
-    assert "  company_view: 498,708 of 498,708 (100.00%)" in out
+    assert "  company_view: 587,065 of 587,065 (100.00%)" in out
     # 579 instance URLs + 1,461 class rows + 1,461 factors + 579 sums + 15 latest counts
     assert "  cover_classes: 4,095 of 4,095 (100.00%)" in out
     assert "Questions: 540 (366 answerable)" in out
     assert "answer_accuracy fell from 100.0000% to 96.4481%" in err
-    assert "number of checks fell from 1022327 to 1022326" in err
-    assert "number of company_view_figures fell from 498709 to 498708" in err
+    assert "number of checks fell from 1110684 to 1110683" in err
+    assert "number of company_view_figures fell from 587066 to 587065" in err
     assert "No score below" not in out
 
 
