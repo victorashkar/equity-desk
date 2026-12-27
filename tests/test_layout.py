@@ -235,3 +235,48 @@ def test_slider_rule():
         "sliders 'Tax rate' and 'Beta' overlap"]
     assert lc.slider_faults({**s, "sliders": []}) == [
         "no slider is shown on the DCF or residual income card"]
+
+
+# ---------------------------------------------------------------- the committed run
+
+def test_the_committed_browser_run_passed():
+    r = json.loads((ROOT / "results" / "layout.json").read_text())
+    assert r["passed"] is True
+    assert re.fullmatch(r"[0-9a-f]{40}", r["run"]["commit"]) and not r["run"]["uncommitted_changes"]
+    assert r["run"]["tickers"] == ["KO", "JPM", "BRK-B"] and r["run"]["widths"] == [375, 768, 1280]
+    assert len(r["pages"]) == 3 * 3 * 2
+    assert all(p["faults"] == [] and p["charts"] > 0 and p["texts_checked"] > 0 for p in r["pages"].values())
+    # Every chart fitted: at 375 px none is wider than the 351 px inside a card.
+    assert all(p["widest_chart_px"] <= 375 for k, p in r["pages"].items() if " 375 " in k)
+    # KO has the DCF and Projection links, the two finance filers the
+    # residual income link instead: 9 and 8 of the 10.
+    assert len(r["links"]) == 9
+    for key, v in r["links"].items():
+        assert v["faults"] == [] and all(s["focused"] and s["current"] == "true" for s in v["steps"])
+        targets = [s["target"] for s in v["steps"]]
+        if key.startswith("KO"):
+            assert "dcf-card" in targets and "ri-card" not in targets and len(targets) == 9
+        else:
+            assert "ri-card" in targets and "dcf-card" not in targets and len(targets) == 8
+    # The 11 DCF sliders and the 4 residual income sliders at touch size.
+    assert {k: v["sliders"] for k, v in r["sliders"].items()} == {"KO 375": 11, "JPM 375": 4,
+                                                                  "BRK-B 375": 4}
+    assert all(v["faults"] == [] for v in r["sliders"].values())
+    for v in r["motion"].values():
+        assert v["faults"] == [] and v["reduce"]["view_animation"] == "none"
+        assert v["reduce"]["scroll_after_50ms"] == v["reduce"]["scroll_settled"] > 0
+    assert len(r["resize"]) == 6 and all(v["faults"] == [] for v in r["resize"].values())
+
+
+def test_readme_quotes_the_committed_run():
+    r = json.loads((ROOT / "results" / "layout.json").read_text())
+    readme = " ".join((ROOT / "README.md").read_text(encoding="utf-8").split())
+    section = readme[readme.index("### Layout at three widths"):]
+    section = section[:section.index("###", 4)]
+    texts = sum(p["texts_checked"] for p in r["pages"].values())
+    links = sum(len(v["steps"]) for v in r["links"].values())
+    assert f"commit `{r['run']['commit'][:7]}` with no uncommitted changes" in section
+    assert f"{len(r['pages'])} pages, {texts:,} pieces of text, 0 faults" in section
+    assert f"{links} section links" in section
+    for name in ("company-375-dark.png", "company-1280-light.png"):
+        assert f"docs/screenshots/{name}" in section and (ROOT / "docs" / "screenshots" / name).exists()

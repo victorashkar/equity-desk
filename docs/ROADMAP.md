@@ -524,6 +524,17 @@ step adds trading, broker connections or investment advice.
   is worked by hand, the 10-Q filed on 1 May 2025 is shown not to be used
   on 30 April, and Walmart's January 2024 count is put on the post-split
   basis; the evaluation suite recomputes every row from the raw files.
+- After 1.0.0 (issue #150): the Company view on a phone. A sticky menu of
+  jump links to each section moves the keyboard focus to the section,
+  marks the one in view with aria-current and jumps instead of scrolling
+  under reduced motion; the cards are one column below 1200 px and two
+  from there; every Plotly chart redraws at its card's width and, below
+  768 px, puts its legend in rows and limits its axes to 4 or 5 ticks; the
+  DCF and residual income sliders get 44 px tracks and 24 px handles on a
+  phone. The breakpoints (768, 992, 1200 px) and touch sizes are tokens.
+  `scripts/layout_check.py` loads KO, JPM and BRK-B at 375, 768 and 1280
+  px in both themes in CI: 18 pages, 19,744 texts, 75 section links, 0
+  faults.
 
 ## Planned, in order
 
