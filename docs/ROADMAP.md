@@ -791,6 +791,29 @@ step adds trading, broker connections or investment advice.
   and the recalculated workbook to 1e-9; Constellation Energy (59 months)
   shows the reason instead of a chart; the view trace covers the panel with
   the switch off and on.
+- After 1.0.0 (issue #140): the Treasury yield curve behind the discount
+  rate. Three queries in `queries.py` read the stored curves (2017 to the
+  run date): the whole curve on a day (the latest on or before it), the
+  10-year and 2-year yields at every month end (the last bond market
+  business day of the month from `bond_calendar.py`, picked with
+  ROW_NUMBER over the business days and the stored curves of each month)
+  and the runs of inverted curve (gaps and islands with two ROW_NUMBERs:
+  544 business days in five stretches, 6 July 2022 to 26 August 2024 the
+  long one, deepest -1.08 points on 3 July 2023). The DCF card's Rates
+  section, under the WACC lines, draws the curve from 1 month to 30 years
+  on a log maturity axis on the DCF's date, one year earlier (three or five
+  with a switch) and the latest 10-K's filing date, with the 10-year point
+  the cost of equity uses marked and labelled with its date and stale flag;
+  below it the 10-year, 2-year and spread with the inversions shaded and,
+  as a second panel, `valuation.value_at_rates`: the DCF value per share
+  at each month end's 10-year yield with every other assumption at the
+  sliders (Apple $342.45 at 0.55% in July 2020, $144.73 at today's 5.02%).
+  Both charts carry the design system's transition (none under reduced
+  motion) and a 'Show data' table. `tests/test_rates.py` reads the raw CSV
+  files with the csv module and finds every plotted yield in them, works
+  out each month end day by day (May 2021 ends on the 28th: Memorial Day),
+  checks three inverted dates against the files' rows and three month ends
+  against full DCF runs at those yields.
 
 ## Design changes
 
