@@ -14,6 +14,7 @@ from .. import indicators as ind
 from .. import peers as pr
 from .. import percentiles as pct
 from .. import queries
+from .. import working_capital as wc
 from ..queries import fmt
 from . import theme
 from .common import (FIN_TABLE, company_options, definition_list, field_label, none_figure,
@@ -22,6 +23,7 @@ from .chart_data import graph_with_data
 from .dcf import dcf_card
 from .dupont import dupont_card
 from .quality import quality_card
+from .working_capital import working_capital_card
 from .history import history_card
 from .projection import projection_card
 from .learn import EXPLAIN_HINT, explain_result
@@ -89,12 +91,14 @@ def statement_table(lines: list[queries.Line], years: list[int],
 
 
 def ratio_table(rows: list[dict], years: list[int], ttm_header: str | None = None,
-                strips: dict[str, pct.Strip] | None = None, name: str = "") -> dbc.Table:
+                strips: dict[str, pct.Strip] | None = None, name: str = "",
+                days_rows: list[dict] | None = None) -> dbc.Table:
     """Ratios by fiscal year; with `ttm_header`, a last column of TTM ratios
     (balance sheet inputs at the latest quarter end), empty for a ratio with no
     TTM version; with `strips`, a column placing the company among its SIC
     division (percentiles.strips), empty for a ratio no company of the
-    division has."""
+    division has; `days_rows`, the working capital cycle's rows under the
+    ratios (fiscal years only, not ranked)."""
     header = html.Thead(html.Tr([html.Th("Ratio")] + [html.Th(f"FY{y}", className="text-end")
                                                        for y in years]
                                 + ([_ttm_th(ttm_header)] if ttm_header else [])
@@ -107,15 +111,40 @@ def ratio_table(rows: list[dict], years: list[int], ttm_header: str | None = Non
                                 "No TTM version of this ratio")] if ttm_header else []) +
                     ([strip_cell(strips.get(r["ratio"]), name)] if strips is not None else []))
             for r in rows]
+    body += [working_capital_row(r, years, bool(ttm_header), strips is not None)
+             for r in (days_rows or [])]
     return dbc.Table([header, html.Tbody(body)], **FIN_TABLE)
+
+
+WC_NO_TTM = ("No TTM version: the working capital cycle is measured on fiscal-year balances "
+             "averaged over two year ends")
+WC_NOT_RANKED = "Not ranked in the industry strip"
+
+
+def working_capital_row(r: dict, years: list[int], ttm: bool, strip: bool) -> html.Tr:
+    """A days row of the ratio table (working_capital.table_rows): each cell
+    with its formula and 10-K sources, or the reason it is not available, as
+    its title."""
+    cells = [html.Td(html.Span(r["label"], title=r["formula"], className="explain"))]
+    for y in years:
+        text, title = r["values"][y]
+        cells.append(html.Td(text, title=title, className="text-end" + (
+            " na-value" if text == queries.NOT_AVAILABLE else "")))
+    if ttm:
+        cells.append(html.Td("", title=WC_NO_TTM, className="text-end ttm-col"))
+    if strip:
+        cells.append(html.Td("", title=WC_NOT_RANKED, className="strip-col"))
+    return html.Tr(cells, className="wc-row")
 
 
 def ratios_panel(con, ticker: str, years: list[int], name: str, basis: str = "fy") -> dbc.Table:
     """The Company view's ratio table: the fiscal years, the latest TTM and a
-    strip per ratio ranking the latest fiscal year (basis "fy") or TTM."""
+    strip per ratio ranking the latest fiscal year (basis "fy") or TTM, then
+    the working capital cycle's days (working_capital.py) by fiscal year."""
     ttm = queries.latest_ttm(con, ticker)
     return ratio_table(queries.ratios(con, ticker, years, ttm), years,
-                       ttm.header("ratios") if ttm else None, pct.strips(con, ticker, basis), name)
+                       ttm.header("ratios") if ttm else None, pct.strips(con, ticker, basis), name,
+                       wc.table_rows(con, ticker, years))
 
 
 def strip_cell(strip: pct.Strip | None, name: str = "") -> html.Td:
@@ -328,7 +357,8 @@ def price_figure(rows: list[tuple], symbol: str, dark: bool = True,
 # replaces the DCF and Projection cards for a finance filer; assets/sections.js
 # hides the links of whichever is not shown.
 SECTIONS = [("statements-section", "Statements"), ("price-section", "Price"),
-            ("dupont-card", "DuPont"), ("quality-card", "Quality"), ("trends-card", "Trends"),
+            ("dupont-card", "DuPont"), ("quality-card", "Quality"),
+            ("wc-card", "Working capital"), ("trends-card", "Trends"),
             ("history-card", "Valuation history"), ("peers", "Peers"), ("dcf-card", "DCF"),
             ("projection-card", "Projection"), ("ri-card", "Residual income")]
 def section_menu() -> html.Nav:
@@ -346,7 +376,7 @@ def section_menu() -> html.Nav:
 def company_view(companies: list[dict], symbol_options: list[dict]) -> html.Div:
     """The Company tab: statements and ratios on the left, the price chart and
     valuation snapshot on the right, then the DuPont parts of ROE, the earnings quality and
-    distress scores, the trends and bridge, the
+    distress scores, the working capital cycle, the trends and bridge, the
     valuation history, the nearest peers and the DCF card, under a sticky menu
     of jump links to each of them."""
     return html.Div(id="company-view", className="ed-view", children=[
@@ -405,6 +435,7 @@ def company_view(companies: list[dict], symbol_options: list[dict]) -> html.Div:
         html.Div(className="ed-cards", children=[
             dupont_card(),
             quality_card(),
+            working_capital_card(),
             # The Trends, DCF and residual income cards take both columns
             # (.ed-wide): their charts and tables need the width.
             html.Div(trends_card(), className="ed-wide"),

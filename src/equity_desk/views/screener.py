@@ -11,7 +11,7 @@ from .. import screener as scr
 from .common import field_label
 
 
-UNIT_HINT = {"pct": "%", "x": "x", "score": "0-9", "z": "Z"}
+UNIT_HINT = {"pct": "%", "x": "x", "score": "0-9", "z": "Z", "days": "days"}
 
 
 def bound(name: str, box) -> html.Label:
@@ -52,7 +52,10 @@ QUALITY_NOTE = ("Quality is the latest fiscal year only ('not available' on the 
                 "the nine signals it is out of. The Z-score is the original Z for manufacturers "
                 "(distress below 1.81, safe above 2.99) or Z'' for other companies (below 1.10, "
                 "above 2.60); banks, insurers and real estate have none. Accruals are net income "
-                "less operating cash flow over average total assets.")
+                "less operating cash flow over average total assets. The cash conversion cycle "
+                "(latest fiscal year, in days) is days sales outstanding plus days inventory "
+                "outstanding minus days payables outstanding; below zero, suppliers are paid "
+                "after customers pay.")
 
 
 PERCENTILE_OPTIONS = [{"label": label, "value": key} for key, (label, _) in pct.LABELS.items()

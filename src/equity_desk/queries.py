@@ -65,6 +65,8 @@ def fmt(value: float | None, kind: str) -> str:
         return f"{value * 100:.1f}%"
     if kind == "x":
         return f"{value:.2f}x"
+    if kind == "days":
+        return f"{value:,.1f} days"
     if kind == "usd_per_share":
         return f"${value:.2f}"
     if kind == "shares":

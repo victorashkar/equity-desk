@@ -43,7 +43,10 @@ SYMBOLS = {"B": "square", "C": "triangle-down", "D": "circle", "E": "diamond",
            "F": "cross", "G": "triangle-up", "H": "star", "I": "x"}
 # The quality scores are table columns only: an F-score takes ten values and
 # the two Z variants are on different scales, so neither makes a scatter axis.
-OPTIONS = [{"label": m.label, "value": m.key} for m in scr.METRICS if m.source != "quality"]
+# The cash conversion cycle is a table column and filter only, as in its issue
+# (151); the scatter's axes are percentages and multiples.
+OPTIONS = [{"label": m.label, "value": m.key} for m in scr.METRICS
+           if m.source not in ("quality", "working_capital")]
 UNIT = {"pct": "%", "x": "x"}
 # customdata of every trace: [ticker ('' on a median line), company, x as
 # shown, y as shown, x formula, y formula]

@@ -35,6 +35,14 @@ shown with the number of signals it is out of ("6 of 7"); the Z-score is
 shown with its zone and variant (Z for manufacturers, Z'' for other
 non-finance companies); a finance filer has no Z-score.
 
+Cash conversion cycle (mart.working_capital, issue 151): days sales
+outstanding + days inventory outstanding - days payables outstanding of the
+latest fiscal year, in days, on average balances. Like the quality scores it
+is a fiscal-year measure, 'not available' on the TTM and the calendar year,
+and for a company without receivables, inventory or payables (and for every
+finance filer); a negative cycle (suppliers paid after customers) passes a
+filter like any other value.
+
 A value the filings do not give is None and is shown as "not available".
 
 Filter rules, kept deliberately simple so they can be checked by hand:
@@ -69,9 +77,10 @@ class Metric:
     key: str
     label: str
     kind: str        # "pct" (stored as a fraction, entered as a percent), "x", or a plain
-                     # number: "score" (the F-score) or "z" (the Z-score)
+                     # number: "score" (the F-score), "z" (the Z-score) or "days"
     group: str
-    source: str      # mart.ratios, mart.valuation_snapshot or mart.quality_scores
+    source: str      # mart.ratios, mart.valuation_snapshot, mart.quality_scores or
+                     # mart.working_capital
 
 
 METRICS: list[Metric] = [
@@ -91,6 +100,8 @@ METRICS: list[Metric] = [
     Metric("f_score", "Piotroski F-score", "score", "Quality", "quality"),
     Metric("z_score", "Altman Z-score", "z", "Quality", "quality"),
     Metric("cash_flow_accrual_ratio", "Accrual ratio (cash flow)", "pct", "Quality", "quality"),
+    Metric("cash_conversion_cycle", "Cash conversion cycle", "days", "Working capital",
+           "working_capital"),
 ]
 BY_KEY = {m.key: m for m in METRICS}
 
@@ -100,7 +111,8 @@ _QUALITY_KEYS = [m.key for m in METRICS if m.source == "quality"]
 # Shown beside the quality scores: the count of signals, the zone and variant.
 _QUALITY_EXTRAS = ("f_signals", "z_zone", "z_model")
 _QUALITY_COLS = ", ".join(f"q.{k}" for k in _QUALITY_KEYS + list(_QUALITY_EXTRAS))
-_NO_QUALITY = ", ".join([f"NULL::DOUBLE AS {k}" for k in _QUALITY_KEYS]
+_WC_KEYS = [m.key for m in METRICS if m.source == "working_capital"]
+_NO_QUALITY = ", ".join([f"NULL::DOUBLE AS {k}" for k in _QUALITY_KEYS + _WC_KEYS]
                         + [f"NULL::INTEGER AS f_signals", "NULL::VARCHAR AS z_zone",
                            "NULL::VARCHAR AS z_model"])
 
@@ -130,12 +142,14 @@ r AS (
 SELECT c.ticker, c.name, c.sic, c.sic_description AS industry, l.fiscal_year,
        {_cols(_RATIO_KEYS, NO_FY_VERSION)},
        {", ".join(f"v.{k}" for k in _VALUATION_KEYS)},
-       {_QUALITY_COLS}
+       {_QUALITY_COLS},
+       {", ".join(f"w.{k}" for k in _WC_KEYS)}
 FROM raw.companies c
 LEFT JOIN latest l ON l.ticker = c.ticker
 LEFT JOIN r ON r.ticker = c.ticker
 LEFT JOIN mart.valuation_snapshot v ON v.ticker = c.ticker
 LEFT JOIN mart.quality_scores q ON q.ticker = c.ticker AND q.fiscal_year = l.fiscal_year
+LEFT JOIN mart.working_capital w ON w.ticker = c.ticker AND w.fiscal_year = l.fiscal_year
 ORDER BY c.ticker
 """
 
