@@ -22,6 +22,9 @@ dependencies = [
     "networkx>=3.4",
     # the 'Download model' workbook (workbook.py)
     "openpyxl>=3.1",
+    # Student's t critical value of the beta interval (valuation.t_critical);
+    # scikit-learn already depends on it
+    "scipy>=1.11",
 ]
 
 [project.optional-dependencies]
