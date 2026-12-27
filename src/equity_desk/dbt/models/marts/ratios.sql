@@ -9,7 +9,7 @@
 -- operating income, a phone company's device payment receivables), so they
 -- stay NULL there. Net interest margin divides by the average
 -- interest-earning assets the bank prints in the average balance table of its
--- latest 10-K (stg_average_balances); a year or a bank without that figure
+-- 10-Ks (stg_average_balances); a year or a bank without that figure
 -- has no margin, never one on total assets in its place.
 WITH base AS (
     SELECT

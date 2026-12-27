@@ -33,7 +33,7 @@ sources:
       - name: average_balances
         description: >
           Average interest-earning assets read from the average balance table
-          of a bank's latest 10-K or its Exhibit 13 (average_balances.py), with
+          of a bank's 10-Ks or their Exhibit 13 (average_balances.py), with
           the accession, passage id and line as printed.
       - name: printed_loans
         description: >

@@ -113,13 +113,14 @@ models:
               name: nii_to_average_assets_between_minus_5pct_and_15pct
               arguments: {min_value: -0.05, max_value: 0.15}
               config: {where: "ratio = 'nii_to_average_assets'"}
-          # A net interest margin runs from about 1% (a universal bank with
-          # large trading books) to about 8% (a card lender: American Express
-          # 8.4%, Capital One 7.8% in 2025); outside 0% to 15% the table row
-          # read was not the average interest-earning assets.
+          # A net interest margin runs from under 1% (a universal bank with
+          # large trading books: Goldman Sachs 0.44% to 0.82% from 2019 to
+          # 2025) to about 8% (a card lender: American Express 8.4%, Capital
+          # One 7.8% in 2025); outside 0% to 10% the table row read was not
+          # the average interest-earning assets.
           - accepted_range:
-              name: net_interest_margin_between_0_and_15pct
-              arguments: {min_value: 0, max_value: 0.15}
+              name: net_interest_margin_between_0_and_10pct
+              arguments: {min_value: 0, max_value: 0.10}
               config: {where: "ratio = 'net_interest_margin'"}
           - accepted_range:
               name: net_margin_above_1_for_review

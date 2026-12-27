@@ -299,15 +299,18 @@ def test_schema_tests_pass_on_the_extract(tmp_path):
     gross margin equal to mart.ratios', the Z variant by SIC code (none for
     finance filers), Z the weighted sum of its terms, the zone at Altman's
     cut-offs, the market value point in time, the accrual ratios and column
-    checks."""
+    checks. Four on stg_average_balances (issue #149) make 282: each year
+    is one its 10-K prints (its own or the two before), from 2019, and the
+    accession and report date are kept; the net interest margin's range
+    narrows from 0%-15% to 0%-10% (same count)."""
     db = _computed_warehouse(tmp_path)
     out = pipeline.schema_tests(db, "2026-12-22", tmp_path / "dbt")
     assert out["ran"] is True
-    assert (out["tests"], out["pass"], out["warn"], out["fail"], out["error"]) == (278, 277, 1, 0, 0)
+    assert (out["tests"], out["pass"], out["warn"], out["fail"], out["error"]) == (282, 281, 1, 0, 0)
     assert out["failed"] == []
     assert out["warned"] == ["net_margin_above_1_for_review (1 rows)"]
     assert pipeline.format_schema_tests(out).startswith(
-        "dbt schema tests: 278 run, 277 pass, 1 warn, 0 fail, 0 error")
+        "dbt schema tests: 282 run, 281 pass, 1 warn, 0 fail, 0 error")
 
 
 @needs_dbt

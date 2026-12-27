@@ -590,30 +590,54 @@ def table_checks(con, extract_dir: Path = config.EXTRACT_DIR,
 
     A figure passes when: the warehouse row equals the file's (value,
     accession, passage); its document is the company's latest 10-K in the
-    submissions list (for an exhibit, the exhibit file of that 10-K, which
-    names the exhibit); the passage with its id belongs to that accession; the
-    printed line (the row, or the label and the next line) is in the passage
-    text; the cell at the stored column, read again by _printed_cells, times
-    the stated unit is the value; the passage says "millions" for a unit of
-    1,000,000; and the header's years, found in the same document, include the
-    fiscal year. A 10-K listed as not found passes when the rule, run again on
-    its passages and on those of its exhibit, still finds nothing. Returns the
-    family, {ticker: {year: value}} of the average balances that passed and
-    the same for the loans, for the ratio checks."""
-    from .average_balances import load as load_balances, read_document
-    from .library import read_passage_file
+    submissions list, or one of its earlier 10-Ks listed in
+    data/library/earlier/earlier_10ks.json (for an exhibit, the exhibit file
+    of that 10-K, which names the exhibit); the year is the 10-K's own or one
+    of the two before it (no year without a filing that prints it); no newer
+    stored 10-K, read again by the rule, prints the year (the newest wins);
+    the passage with its id belongs to that accession; the printed line (the
+    row, or the label and the next line; or the label and each line of a row
+    printed over several, which must follow one another in the document) is
+    in the passage text; the cell at the stored column, read again by
+    _printed_cells, times the stated unit is the value; the passage says
+    "millions" for a unit of 1,000,000; and the header's years, found in the
+    same document, include the fiscal year. A 10-K listed as not found passes
+    when the rule, run again on its passages and on those of its exhibit,
+    still finds nothing; a company with figures passes when every year from
+    the first year kept to its latest 10-K's has a figure or is listed as
+    missing with a reason, and a year listed as missing has none. Returns
+    the family, {ticker: {year: value}} of the average balances that passed
+    and the same for the loans, for the ratio checks."""
+    from .average_balances import FIRST_YEAR, load as load_balances, read_document
+    from .library import EARLIER_DIR, fiscal_year_of, read_earlier_index, read_passage_file
     fam = Family("table", "ticker")
     data = load_balances(extract_dir)
     traced: dict[str, dict[int, float]] = {}
     traced_loans: dict[str, dict[int, float]] = {}
     docs: dict[str, tuple[dict, list[dict]]] = {}
+    earlier = {(e["ticker"], e["accession"]) for e in read_earlier_index(library_dir)["filings"]}
+    first_year = data.get("first_year", FIRST_YEAR)
 
     def document(ticker: str, accession: str, exhibit: str = ""):
         key = f"{ticker}_10-K_{accession}" + (f"_{exhibit}" if exhibit else "")
         if key not in docs:
-            path = library_dir / f"{key}.jsonl.gz"
-            docs[key] = read_passage_file(path) if path.exists() else (None, [])
+            path = next((p for p in (library_dir / f"{key}.jsonl.gz",
+                                     library_dir / EARLIER_DIR / f"{key}.jsonl.gz")
+                         if p.exists()), None)
+            docs[key] = read_passage_file(path) if path else (None, [])
         return docs[key]
+
+    def years_read(ticker: str, accession: str, exhibit: str) -> set[int]:
+        """The years the rule reads from a stored 10-K, run again."""
+        for ex in ("", exhibit):
+            doc, passages = document(ticker, accession, ex)
+            if doc is not None:
+                got = read_document(doc, passages)[0]
+                if got:
+                    return {g.fiscal_year for g in got}
+        return set()
+
+    stored_10ks = [d for d in data["documents"]]
 
     for kind, table, figures, out in (
             ("average interest-earning assets", "average_balances", data["figures"], traced),
@@ -629,13 +653,31 @@ def table_checks(con, extract_dir: Path = config.EXTRACT_DIR,
             doc, passages = document(t, f["accession"], exhibit)
             passage = next((p for p in passages if p["passage_id"] == f["passage_id"]), None)
             lines = [ln for p in sorted(passages, key=lambda p: p["seq"]) for ln in p["text"].split("\n")]
-            numbers_line = f["line"].split(" | ", 1)[1] if (
-                passage is not None and f["line"] not in passage["text"].split("\n")) else f["line"]
-            cells = _printed_cells(numbers_line)
+            printed = f["line"].split("\n")
+            if len(printed) > 1:                       # a row printed over several lines
+                numbers_line, rest = printed[1], printed[1:]
+                cells = [c for ln in rest for c in _printed_cells(ln)]
+                follows = any(lines[j:j + len(printed)] == printed for j in range(len(lines)))
+            else:
+                numbers_line = f["line"].split(" | ", 1)[1] if (
+                    passage is not None and f["line"] not in passage["text"].split("\n")) else f["line"]
+                cells = _printed_cells(numbers_line)
+                follows = True
+            own_year = fiscal_year_of(doc["report_date"]) if doc is not None else None
+            newer = [d for d in stored_10ks if d["ticker"] == t and doc is not None
+                     and d["filing_date"] > doc["filing_date"] and d["found"]
+                     and y <= d["fiscal_year"] <= y + 2]
             if stored.get((t, y)) != (f["value"], f["accession"], f["passage_id"]):
                 problem = "the warehouse row differs from the file"
-            elif latest is None or latest["accessionNumber"] != f["accession"]:
-                problem = "not the latest 10-K in the submissions list"
+            elif latest is None or (latest["accessionNumber"] != f["accession"]
+                                    and (t, f["accession"]) not in earlier):
+                problem = "not the latest 10-K in the submissions list nor a listed earlier 10-K"
+            elif doc is None or not (own_year - 2 <= y <= own_year) or y < first_year:
+                problem = "the year is not one the 10-K prints (its own or the two before)"
+            elif any(y in years_read(t, d["accession"], d.get("exhibit", "")) for d in newer):
+                problem = "a newer stored 10-K prints this year"
+            elif not follows:
+                problem = "the lines of the row do not follow one another in the document"
             elif doc is None or passage is None or passage["accession"] != f["accession"]:
                 problem = "passage not found in the committed library"
             elif exhibit and (doc.get("exhibit") != exhibit or doc["url"] != f["url"]
@@ -668,6 +710,17 @@ def table_checks(con, extract_dir: Path = config.EXTRACT_DIR,
                 problem=None if ok else "listed as not found, but the rule finds a figure "
                                         "or the 10-K is not in the library",
                 figure="average interest-earning assets", exhibit=d.get("exhibit") or None)
+    have = {(f["ticker"], f["fiscal_year"]) for f in data["figures"]}
+    missing = {(m["ticker"], m["fiscal_year"]): m["reason"] for m in data.get("missing", [])}
+    for t in sorted({f["ticker"] for f in data["figures"]}):
+        last = max(d["fiscal_year"] for d in data["documents"] if d["ticker"] == t)
+        gaps = [y for y in range(first_year, last + 1)
+                if ((t, y) in have) == ((t, y) in missing) or ((t, y) in missing
+                                                              and not missing[(t, y)])]
+        fam.add(not gaps, ticker=t, fiscal_year=None, value=None,
+                problem=None if not gaps else f"years {gaps} have no figure and no listed reason, "
+                                              "or both",
+                figure="average interest-earning assets, every year", exhibit=None)
     return fam, traced, traced_loans
 
 
