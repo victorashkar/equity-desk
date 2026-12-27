@@ -146,6 +146,8 @@ h6 { font-size: var(--ed-text-md); font-weight: 600; }
 .learn-steps th:nth-child(3) { width: 30%; } .learn-steps th:nth-child(4) { width: 9%; }
 .learn-steps th:nth-child(5) { width: 25%; }
 .learn-steps td { white-space: normal; }
+/* The beta panel's statistics: the note under each name wraps beside the chart. */
+#dcf-beta-stats th { white-space: normal; }
 
 /* ------------------------------------------------ revision markers and history */
 /* A revised figure's marker: a small outlined tag after the value, accent for

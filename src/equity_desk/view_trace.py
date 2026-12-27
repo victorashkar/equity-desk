@@ -3,7 +3,7 @@
 For each company the Company view is rendered with the same view functions
 the app's callbacks call (views/company.py, dcf.py, scenarios.py,
 football.py, projection.py, history.py, residual.py, attribution.py, dupont.py,
-quality.py), at the default
+quality.py, beta.py), at the default
 sliders, with every stored fiscal year shown, the percentile strips on both
 bases and the valuation history on all three multiples. Every number in the
 rendered text (visible text and hover titles) and in the chart traces is
@@ -25,6 +25,11 @@ read back and matched to the record it came from:
                sum of raw 10-K values over the years the text names
   scenarios    the table to valuation.scenarios, the tornado's bars to
                valuation.tornado
+  beta         the regression's statistics and the DCF at each end of the
+               beta interval by position to valuation.estimate_beta and
+               beta_range (Blume switch off and on); every scatter point to
+               the month's two returns, the fitted line and its band to the
+               regression; no chart and the reason where it has no value
   terminal     the terminal value cross-check's table by position and its
                WACC by exit multiple grid to valuation.terminal_check and
                exit_sensitivity; the exit multiple to multiples.exit_multiple
@@ -1261,6 +1266,101 @@ def check_terminal(card: Card, src: Sources, inputs: val.Inputs, ov: dict, peers
         card.prose(text, p, f"terminal{where}")
 
 
+def check_beta(card: Card, src: Sources, inputs: val.Inputs, ov: dict, adjusted: bool, box, fig,
+               style: dict, pool: Pool) -> None:
+    """The beta panel: the statistics table by position to
+    valuation.estimate_beta, the table at each end of the interval by
+    position to valuation.beta_range, every point of the scatter to the
+    month's two returns, the fitted line and band to the regression at each
+    drawn market return; with no regression, no chart and the reason."""
+    from .views import beta as bv
+    fit = inputs.beta_fit
+    p = Pool().extend(pool)
+    add_object(p, [val.BETA_MONTHS, val.DEFAULT_BETA, val.BETA_CONFIDENCE, val.BLUME_WEIGHT,
+                   val.BLUME_PRIOR], "valuation constants")
+    skip: set[int] = set()
+    if fit is None or fit.value is None:
+        if fit is not None:
+            add_object(p, fit, "valuation.estimate_beta")
+        card.ledger.add(style == {"display": "none"} and not (fig is not None and fig.data),
+                        src.ticker, card.card, "beta chart", str(style), "trace",
+                        "no regression, so no chart is drawn")
+    else:
+        add_object(p, fit, "valuation.estimate_beta")
+        p.add("count", fit.n - 2, "degrees of freedom n - 2")
+        p.add("number", fit.sxx, "sum of squared deviations of SPY's returns")
+        table = next((t for t in tables(box) if getattr(t, "id", None) == "dcf-beta-stats"), None)
+        _, body = rows_of(table)
+        want = [(fit.value, "slope"), (fit.std_error, "standard error"), (None, "interval"),
+                (fit.intercept, "intercept"), (fit.r_squared, "R-squared"), (fit.n, "months")]
+        for (source, label), row in zip(want, body):
+            text = text_of(row[1])
+            if label == "interval":
+                lo, hi = text.split(" to ")
+                card.cell(lo, fit.low, "valuation.estimate_beta low", "beta stats: low end", "number")
+                card.cell(hi, fit.high, "valuation.estimate_beta high", "beta stats: high end", "number")
+            else:
+                card.cell(text, source, f"valuation.estimate_beta {label}", f"beta stats: {label}")
+            skip.add(id(row[1]))
+        card.ledger.add(len(body) == len(want), src.ticker, card.card, "beta stats rows",
+                        str(len(body)), "count", f"{len(want)} statistics")
+        a = inputs.assumptions(ov)
+        if inputs.base is not None and a is not None:
+            ends = val.beta_range(inputs.base, a, fit, adjusted)
+            add_object(p, ends, "valuation.beta_range")
+            add_object(p, a.beta, "beta slider")
+            lo, mid, hi = ends
+            if None not in (lo.per_share, mid.per_share, hi.per_share):
+                spread = lo.per_share - hi.per_share
+                p.add("usd", spread, "value at the low end - value at the high end")
+                p.add("pct", spread / mid.per_share, "spread / value at the regression beta")
+            table = next((t for t in tables(box) if getattr(t, "id", None) == "dcf-beta-range"), None)
+            _, body = rows_of(table)
+            for e, row in zip(ends, body):
+                for col, (source, kind) in enumerate(((e.beta, "number"), (e.cost_of_equity, "pct"),
+                                                      (e.wacc, "pct"), (e.per_share, "usd")), 1):
+                    text = text_of(row[col])
+                    if source is None:
+                        card.ledger.add(text.startswith("not computed"), src.ticker, card.card,
+                                        f"beta range: {e.label}", text[:40], "not available",
+                                        "valuation.beta_range has no value")
+                    else:
+                        card.cell(text, source, f"valuation.beta_range {e.label} [{col}]",
+                                  f"beta range: {e.label}", kind)
+                    skip.add(id(row[col]))
+            card.ledger.add(len(body) == 3, src.ticker, card.card, "beta range rows",
+                            str(len(body)), "count", "3 rows of valuation.beta_range")
+        traces = {t.name: t for t in fig.data}
+        pts = traces.get("Monthly returns")
+        card.ledger.add(pts is not None and len(pts.x) == fit.n and style == {}, src.ticker,
+                        card.card, "beta points", str(len(pts.x) if pts else 0), "count",
+                        f"{fit.n} months of valuation.estimate_beta")
+        if pts is not None:
+            for k, (x, y, cd) in enumerate(zip(pts.x, pts.y, pts.customdata)):
+                card.value(x, fit.market_returns[k] * 100, 1e-9, f"SPY return {fit.months[k]}",
+                           f"beta point {k} x")
+                card.value(y, fit.stock_returns[k] * 100, 1e-9, f"stock return {fit.months[k]}",
+                           f"beta point {k} y")
+                card.ledger.add(cd[0] == fit.months[k], src.ticker, card.card, f"beta point {k} month",
+                                str(cd[0]), "date", f"month {fit.months[k]}")
+        xs = bv.band_xs(fit)
+        for name, f in (("Fitted line", fit.fitted), ("95% band, lower edge", lambda x: fit.band(x)[0]),
+                        ("95% band, upper edge", lambda x: fit.band(x)[1])):
+            tr = traces.get(name)
+            card.ledger.add(tr is not None and len(tr.x) == len(xs), src.ticker, card.card,
+                            f"beta {name}", name, "count", f"{len(xs)} points of the regression")
+            if tr is None:
+                continue
+            for k, (gx, gy) in enumerate(zip(tr.x, tr.y)):
+                card.value(gx, xs[k] * 100, 1e-9, "valuation.estimate_beta range of SPY returns",
+                           f"beta {name} x[{k}]")
+                card.value(gy, f(xs[k]) * 100, 1e-9, f"valuation.Beta {name}", f"beta {name} y[{k}]")
+        for t in fig.data:
+            card.prose(t.name, p, "beta trace name")
+    for where, text in texts(box, skip):
+        card.prose(text, p, f"beta{where}")
+
+
 def check_surface(card: Card, src: Sources, inputs: val.Inputs, ov: dict, view: str, fig,
                   note: str, pool: Pool) -> None:
     a = inputs.assumptions(ov)
@@ -1785,6 +1885,7 @@ def check_company(ledger: Ledger, ctx: Context, ticker: str) -> None:
     check every figure on it."""
     from .views import company as cv
     from .views import attribution as av
+    from .views import beta as bev
     from .views import dcf as dv
     from .views import dupont as dpv
     from .views import quality as qv
@@ -1844,6 +1945,10 @@ def check_company(ledger: Ledger, ctx: Context, ticker: str) -> None:
         ffig, detail = fv.football(con, inputs, ov, peers)
         check_football(Card(ledger, ticker, "football field"), src, inputs, ov, peers,
                        ffig if peers else None, detail, pool)
+        for adjusted in (False, True):
+            bbox, bfig, bstyle = bev.beta_block(inputs, ov, adjusted)
+            check_beta(Card(ledger, ticker, "beta"), src, inputs, ov, adjusted, bbox, bfig, bstyle,
+                       pool)
         tbox, tfig = tv.terminal_block(con, inputs, ov, peers)
         check_terminal(Card(ledger, ticker, "terminal value"), src, inputs, ov, peers, tbox, tfig, pool)
         for view in ("rate_growth", "growth_margin"):

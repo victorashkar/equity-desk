@@ -108,6 +108,12 @@ CHARTS: dict[str, ChartSpec] = {
         "assumptions; each step is that assumption's Shapley value (valuation.ri_attribution).",
         "Step", "US$ per share", base_label="Starts at", length_label="Change",
         extras=((0, "Default"), (1, "At the slider"), (2, "Value after this step"))),
+    "dcf-beta": ChartSpec(
+        "Beta: monthly returns of the stock against SPY", "The last stored close of each month "
+        "(Yahoo Finance, split-adjusted, without dividends) of the stock and SPY; each month's "
+        "return is that close over the previous month's, minus 1. The fitted line and its 95% "
+        "band are the least-squares regression of the 60 returns (valuation.estimate_beta).",
+        "Month", "%", points=True),
     "dcf-surface": ChartSpec(
         "3D view: value per share", "The DCF (valuation.dcf) at every pair of the two inputs "
         "with the other sliders held; the price plane is the latest stored close.",

@@ -1,5 +1,6 @@
 """DCF card: assumption sliders, the result panel with its sensitivity grid,
-the reverse DCF (the growth and margin the close implies), the football field
+the reverse DCF (the growth and margin the close implies), the beta
+regression and the value at each end of its interval (beta.py), the football field
 of value by method (football.py), the terminal value against an exit
 multiple (terminal.py), the bear, base and bull
 scenarios and the tornado (scenarios.py), and the 3D value surface with the
@@ -49,17 +50,32 @@ def dcf_sliders() -> html.Div:
     return html.Div(rows, className="dcf-sliders")
 
 
-def slider_state(inputs: val.Inputs) -> tuple[list, list]:
+def slider_state(inputs: val.Inputs, blume: bool = False) -> tuple[list, list]:
     """Slider values (percent, or a plain number for beta; None where no
     default exists) and the 'Default: ...' line under each, in the order of
-    val.SPECS."""
+    val.SPECS. With the Blume switch on, beta starts at the Blume-adjusted
+    regression beta (valuation.blume_default)."""
     values, hows = [], []
     for s in val.SPECS:
-        d = inputs.defaults[s.key]
+        d = val.blume_default(inputs) if blume and s.key == "beta" else inputs.defaults[s.key]
         values.append(None if d.value is None else round(d.value * s.scale, 4))
         shown = pct(d.value) if s.unit == "%" else (None if d.value is None else f"{d.value:.2f}")
         hows.append(f"Default {shown}: {d.how}" if d.value is not None else d.how)
     return values, hows
+
+
+def dcf_defaults(inputs: val.Inputs, blume, blume_moved: bool, values: list | None,
+                 hows: list | None) -> tuple[list, list]:
+    """What the sliders show after a company change or the Blume switch: a
+    new company resets every slider to its defaults; the switch moves only
+    the beta slider, to the adjusted or the raw default, and keeps the rest."""
+    new_values, new_hows = slider_state(inputs, bool(blume))
+    if blume_moved and values and len(values) == len(new_values):
+        k = [s.key for s in val.SPECS].index("beta")
+        values, hows = list(values), list(hows)
+        values[k], hows[k] = new_values[k], new_hows[k]
+        return values, hows
+    return new_values, new_hows
 
 
 def _grid_table(grid: val.Grid) -> dbc.Table:
@@ -416,10 +432,17 @@ def overrides_from_sliders(values: list, mid_year: bool = False,
     drawn, counts as on, its default). Given the company's inputs, a slider
     still at its default (as slider_state rounds it) counts as no override,
     as on the residual income card, so the card shows the default to full
-    precision and the waterfall gives an untouched slider no bar."""
+    precision and the waterfall gives an untouched slider no bar. A beta
+    slider at the Blume-adjusted default is that default to full precision."""
     shown = slider_state(inputs)[0] if inputs is not None else [None] * len(val.SPECS)
     out = {s.key: (None if v is None or v == d else v / s.scale)
            for s, v, d in zip(val.SPECS, values, shown)}
+    if inputs is not None and out.get("beta") is not None:
+        # The beta slider at the Blume-adjusted default (as the switch sets it,
+        # rounded) is that default to full precision.
+        b = val.blume_default(inputs)
+        if b.value is not None and out["beta"] == round(b.value, 4):
+            out["beta"] = b.value
     out[val.MID_YEAR] = bool(mid_year)
     out[val.COUNT_SBC] = count_sbc is not False
     return out
@@ -456,9 +479,24 @@ def dcf_card() -> dbc.Card:
                     label="Count stock-based compensation as a cost, once (on by default: the "
                           "operating margin is already after it; off adds the slider's share of "
                           "revenue back as non-cash, as reported free cash flow does)"),
+                dbc.Switch(
+                    id="dcf-blume", value=False, className="small",
+                    label="Blume-adjusted beta: start the beta slider at 0.67 x the regression "
+                          "beta + 0.33, since betas drift toward 1 over time (off by default: "
+                          "the raw regression beta)"),
                 download_button("dcf", "DCF"),
             ], lg=4),
             dbc.Col([live_region("dcf-live"), html.Div(id="dcf-result")], lg=8),
+        ]), dbc.Row([
+            dbc.Col([
+                html.H6("Beta: the regression behind the cost of equity", className="mt-3"),
+                html.P("Each point is one month: the stock's return against SPY's. Beta is the "
+                       "slope of the fitted line; the shaded band is where the line itself could "
+                       "lie, at 95% confidence, given how scattered the months are. Hover a "
+                       "point for its month and both returns.", className="small text-muted mb-1"),
+                html.Div(graph_with_data("dcf-beta", {"displaylogo": False}), id="dcf-beta-chart"),
+            ], lg=7),
+            dbc.Col(html.Div(id="dcf-beta-box", className="small"), lg=5, className="mt-lg-5"),
         ]), dbc.Row(dbc.Col(attribution_block("dcf"))), dbc.Row(dbc.Col([
             html.H6("Football field: value per share by method", className="mt-3"),
             html.P("The DCF across its sensitivity grid, the company's own figures at the low, "
