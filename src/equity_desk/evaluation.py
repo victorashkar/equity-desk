@@ -201,8 +201,8 @@ from . import assistant as asst
 from . import config
 from . import multiples_history as mh
 from .bench import (PCT_TOL, TTM_USD, USD_TOL, add_average_balances, add_printed_loans,
-                    calendar_comparisons, python_calendar, python_ratios, python_ttm_growth,
-                    python_ttm_ratios)
+                    DUPONT_PARTS, calendar_comparisons, python_calendar, python_dupont,
+                    python_ratios, python_ttm_growth, python_ttm_ratios, shown_calendar_year)
 from .concepts import (BRIDGE_CONCEPTS, CONCEPTS, DCF_CONCEPTS, CONCEPTS_BY_KEY, CORE_CONCEPTS, PROVISION_PARTS,
                        TEMPORARY_EQUITY, TOTAL_EQUITY_WITH_NCI, TOTAL_PROVISION)
 from .fetch import ANNUAL_FORMS, EARLIEST_QUARTER_END, QUARTERLY_FORMS, SEC_FACTS
@@ -1444,6 +1444,53 @@ def calendar_checks(con, values: dict[str, dict[tuple[int, int], dict[str, float
     return fam
 
 
+def dupont_checks(con, values: dict[str, dict[int, dict[str, float]]],
+                  q_values: dict[str, dict[tuple[int, int], dict[str, float]]]) -> Family:
+    """Every DuPont part of mart.ratios_dupont (fiscal years, TTM and the
+    calendar year), missing ones included, and its negative-equity flag,
+    against bench.python_dupont on the annual values traced to the raw 10-K
+    rows and the quarterly values rebuilt from the raw 10-Q and 10-K rows;
+    a company-period on one side only fails."""
+    fam = Family("dupont", "part")
+    cal = _calendar(con)
+    quarters = {t: [(q["fiscal_year"], q["fiscal_quarter"], q["period_start"], q["period_end"])
+                    for q in qs] for t, qs in cal.items()}
+    tickers = [r[0] for r in con.execute("SELECT ticker FROM raw.companies ORDER BY 1").fetchall()]
+    year = shown_calendar_year({t: python_calendar(quarters.get(t, []), q_values.get(t, {}))
+                                for t in tickers}, len(tickers))
+    # Fiscal years: every year the warehouse stores a fact for (a year with
+    # no traced value at all has none of the parts either).
+    stored = con.execute("SELECT ticker, fiscal_year FROM mart.fundamentals_wide").fetchall()
+    annual: dict[str, dict[int, dict[str, float]]] = {}
+    for t, y in stored:
+        annual.setdefault(t, {})[y] = values.get(t, {}).get(y, {})
+    expected = {t: python_dupont(annual.get(t, {}), quarters.get(t, []), q_values.get(t, {}), year)
+                for t in tickers}
+    cols = ", ".join(DUPONT_PARTS)
+    seen = set()
+    for ticker, period, flag, *got in con.execute(
+            f"SELECT ticker, period, negative_average_equity, {cols} FROM mart.ratios_dupont "
+            "ORDER BY ALL").fetchall():
+        seen.add((ticker, period))
+        exp = expected.get(ticker, {}).get(period)
+        if exp is None:
+            fam.add(False, ticker=ticker, period=period, part="row",
+                    problem="a row in SQL with no period in Python")
+            continue
+        fam.add(exp["negative_average_equity"] == flag, ticker=ticker, period=period,
+                part="negative_average_equity", sql=flag, raw=exp["negative_average_equity"])
+        for name, sql in zip(DUPONT_PARTS, got):
+            py = exp[name]
+            ok = (sql is None and py is None) or (
+                sql is not None and py is not None and abs(sql - py) <= 1e-9 * max(1.0, abs(py)))
+            fam.add(ok, ticker=ticker, period=period, part=name, sql=sql, raw=py)
+    for t, periods in expected.items():
+        for period in sorted(set(periods) - {p for tt, p in seen if tt == t}):
+            fam.add(False, ticker=t, period=period, part="row",
+                    problem="a period in Python with no row in SQL")
+    return fam
+
+
 def ttm_valuation_checks(con, fam: Family, values, extract_dir: Path,
                          raw_facts: dict[str, RawFacts] | None = None,
                          annual_values: dict | None = None) -> None:
@@ -1745,6 +1792,7 @@ def run_checks(con, extract_dir: Path = config.EXTRACT_DIR) -> dict[str, Family]
             "ttm_ratio": ttm_ratio_checks(con, q_values),
             "ttm_growth": ttm_growth_checks(con, q_values),
             "calendar": calendar_checks(con, q_values),
+            "dupont": dupont_checks(con, values, q_values),
             "price": price_checks(con, extract_dir),
             "cover_classes": cover_class_checks(con, extract_dir),
             "multiples_history": multiples_history_checks(con, extract_dir),
@@ -2061,7 +2109,7 @@ GATED = ("faithfulness", "answer_accuracy", "refusal_accuracy", "unanswerable_ac
          "check_pass_rate", "check_pass_rate_fact", "check_pass_rate_ratio",
          "check_pass_rate_identity", "check_pass_rate_valuation", "check_pass_rate_revision",
          "check_pass_rate_quarter", "check_pass_rate_ttm_ratio", "check_pass_rate_ttm_growth",
-         "check_pass_rate_calendar",
+         "check_pass_rate_calendar", "check_pass_rate_dupont",
          "check_pass_rate_price", "check_pass_rate_multiples_history",
          "check_pass_rate_company_view")
 GATED_COUNTS = ("questions", "checks", "company_view_figures")

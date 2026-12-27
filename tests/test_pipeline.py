@@ -287,15 +287,20 @@ def test_schema_tests_pass_on_the_extract(tmp_path):
     rows are calendar years, growth only when the two years join, the growth
     formula, column checks and margin ranges), and 1 on fundamentals_quarterly:
     every quarter ending within 46 days of a 31 December has a calendar year
-    closing on it or on a nearer quarter."""
+    closing on it or on a nearer quarter. 18 on ratios_dupont (issue #137)
+    make 256: one row per company and period, one TTM and one calendar year
+    per company, a row for every fiscal year, the three parts multiplying to
+    mart.ratios' ROE and to net income over average equity, the five parts to
+    the three and the burdens to the net margin, a part NULL exactly when it
+    has a reason, the negative-equity flag and column checks."""
     db = _computed_warehouse(tmp_path)
     out = pipeline.schema_tests(db, "2026-12-22", tmp_path / "dbt")
     assert out["ran"] is True
-    assert (out["tests"], out["pass"], out["warn"], out["fail"], out["error"]) == (238, 237, 1, 0, 0)
+    assert (out["tests"], out["pass"], out["warn"], out["fail"], out["error"]) == (256, 255, 1, 0, 0)
     assert out["failed"] == []
     assert out["warned"] == ["net_margin_above_1_for_review (1 rows)"]
     assert pipeline.format_schema_tests(out).startswith(
-        "dbt schema tests: 238 run, 237 pass, 1 warn, 0 fail, 0 error")
+        "dbt schema tests: 256 run, 255 pass, 1 warn, 0 fail, 0 error")
 
 
 @needs_dbt

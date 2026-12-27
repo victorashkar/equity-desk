@@ -20,6 +20,7 @@ from .common import (FIN_TABLE, company_options, definition_list, field_label, n
                      tab_bar)
 from .chart_data import graph_with_data
 from .dcf import dcf_card
+from .dupont import dupont_card
 from .history import history_card
 from .projection import projection_card
 from .learn import EXPLAIN_HINT, explain_result
@@ -323,7 +324,7 @@ def price_figure(rows: list[tuple], symbol: str, dark: bool = True,
 
 def company_view(companies: list[dict], symbol_options: list[dict]) -> html.Div:
     """The Company tab: statements and ratios on the left, the price chart and
-    valuation snapshot on the right, then the trends and bridge, the
+    valuation snapshot on the right, then the DuPont parts of ROE, the trends and bridge, the
     valuation history, the nearest peers and the DCF card."""
     return html.Div(id="company-view", className="ed-view", children=[
         dbc.Row([
@@ -375,6 +376,7 @@ def company_view(companies: list[dict], symbol_options: list[dict]) -> html.Div:
                 ], className="mt-2"),
             ], lg=7),
         ]),
+        dupont_card(),
         trends_card(),
         history_card(),
         html.Div(id="peers", className="mt-3"),

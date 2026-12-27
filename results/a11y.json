@@ -1,6 +1,6 @@
 {
   "run": {
-    "commit": "74e0a6e46722534820f5a7dc775eabf0632e7314",
+    "commit": "b549aa41171b76a188cd6ffc9d1e55ccb3280411",
     "uncommitted_changes": false,
     "browser": "Chrome/159.0.8154.113",
     "ticker": "KO",
@@ -27,7 +27,7 @@
     "Company dark": {
       "violations": 1,
       "serious_or_critical": 0,
-      "data_tables_open": 17,
+      "data_tables_open": 18,
       "by_rule": {
         "heading-order": "moderate"
       }
@@ -87,7 +87,7 @@
     "Company light": {
       "violations": 1,
       "serious_or_critical": 0,
-      "data_tables_open": 17,
+      "data_tables_open": 18,
       "by_rule": {
         "heading-order": "moderate"
       }
@@ -143,7 +143,7 @@
       "faults": []
     },
     "Company 375": {
-      "stops": 204,
+      "stops": 214,
       "faults": []
     },
     "Compare 375": {
@@ -175,7 +175,7 @@
       "faults": []
     },
     "Company 768": {
-      "stops": 196,
+      "stops": 206,
       "faults": []
     },
     "Compare 768": {
@@ -207,7 +207,7 @@
       "faults": []
     },
     "Company 1280": {
-      "stops": 197,
+      "stops": 206,
       "faults": []
     },
     "Compare 1280": {
@@ -244,7 +244,7 @@
         "after_left": "3.5",
         "recomputed": true,
         "waterfall_bar": true,
-        "presses": 122
+        "presses": 131
       },
       {
         "label": "Operating margin (percent)",
@@ -253,7 +253,7 @@
         "after_left": "24.5",
         "recomputed": true,
         "waterfall_bar": true,
-        "presses": 123
+        "presses": 132
       },
       {
         "label": "Tax rate (percent)",
@@ -262,7 +262,7 @@
         "after_left": "17.5",
         "recomputed": true,
         "waterfall_bar": true,
-        "presses": 124
+        "presses": 133
       },
       {
         "label": "Reinvestment rate (percent)",
@@ -271,7 +271,7 @@
         "after_left": "10",
         "recomputed": true,
         "waterfall_bar": true,
-        "presses": 125
+        "presses": 134
       },
       {
         "label": "Working capital to revenue (percent)",
@@ -280,7 +280,7 @@
         "after_left": "-3.5",
         "recomputed": true,
         "waterfall_bar": true,
-        "presses": 126
+        "presses": 135
       },
       {
         "label": "Beta",
@@ -289,7 +289,7 @@
         "after_left": "0.2",
         "recomputed": true,
         "waterfall_bar": true,
-        "presses": 127
+        "presses": 136
       },
       {
         "label": "Equity risk premium (percent)",
@@ -298,7 +298,7 @@
         "after_left": "5",
         "recomputed": true,
         "waterfall_bar": true,
-        "presses": 128
+        "presses": 137
       },
       {
         "label": "Cost of debt (before tax) (percent)",
@@ -307,7 +307,7 @@
         "after_left": "3.5",
         "recomputed": true,
         "waterfall_bar": true,
-        "presses": 129
+        "presses": 138
       },
       {
         "label": "Debt weight (percent)",
@@ -316,7 +316,7 @@
         "after_left": "10",
         "recomputed": true,
         "waterfall_bar": true,
-        "presses": 130
+        "presses": 139
       },
       {
         "label": "Terminal growth (percent)",
@@ -325,7 +325,7 @@
         "after_left": "2.5",
         "recomputed": true,
         "waterfall_bar": true,
-        "presses": 131
+        "presses": 140
       },
       {
         "label": "Stock-based compensation to revenue (percent)",
@@ -334,10 +334,10 @@
         "after_left": "0.5",
         "recomputed": true,
         "waterfall_bar": true,
-        "presses": 132
+        "presses": 141
       }
     ],
-    "tab_presses": 132,
+    "tab_presses": 141,
     "after_skip_link": "Company",
     "faults": []
   },

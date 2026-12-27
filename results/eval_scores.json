@@ -1,7 +1,7 @@
 {
   "run": {
     "command": "python -m equity_desk.evaluation --freeze",
-    "started_at": "2026-12-26T08:56:03-08:00",
+    "started_at": "2026-12-26T14:39:52-08:00",
     "machine": {
       "os": "macOS 26.5.1",
       "arch": "arm64",
@@ -17,7 +17,7 @@
       "scikit-learn": "1.9.1",
       "networkx": "3.6.1"
     },
-    "commit": "7db9b8ebffff",
+    "commit": "91137d076d1d",
     "uncommitted_code_or_data": false
   },
   "extract_retrieved": "2026-12-22",
@@ -26,7 +26,7 @@
     "answer_accuracy": 0.964481,
     "refusal_accuracy": 0.863636,
     "unanswerable_accuracy": 1.0,
-    "check_pass_rate": 0.999949,
+    "check_pass_rate": 0.999952,
     "check_pass_rate_fact": 1.0,
     "check_pass_rate_provision": 1.0,
     "check_pass_rate_table": 1.0,
@@ -38,6 +38,7 @@
     "check_pass_rate_ttm_ratio": 1.0,
     "check_pass_rate_ttm_growth": 1.0,
     "check_pass_rate_calendar": 1.0,
+    "check_pass_rate_dupont": 1.0,
     "check_pass_rate_price": 1.0,
     "check_pass_rate_cover_classes": 1.0,
     "check_pass_rate_multiples_history": 1.0,
@@ -45,9 +46,9 @@
   },
   "counts": {
     "questions": 540,
-    "checks": 869787,
-    "checks_passed": 869743,
-    "company_view_figures": 386900
+    "checks": 914073,
+    "checks_passed": 914029,
+    "company_view_figures": 420395
   },
   "checks": {
     "fact": {
@@ -1575,6 +1576,50 @@
       },
       "failures": []
     },
+    "dupont": {
+      "checked": 10791,
+      "passed": 10791,
+      "pass_rate": 1.0,
+      "by_part": {
+        "asset_turnover": {
+          "checked": 1199,
+          "passed": 1199
+        },
+        "equity_multiplier": {
+          "checked": 1199,
+          "passed": 1199
+        },
+        "interest_burden": {
+          "checked": 1199,
+          "passed": 1199
+        },
+        "negative_average_equity": {
+          "checked": 1199,
+          "passed": 1199
+        },
+        "net_margin": {
+          "checked": 1199,
+          "passed": 1199
+        },
+        "operating_margin": {
+          "checked": 1199,
+          "passed": 1199
+        },
+        "roe_five_step": {
+          "checked": 1199,
+          "passed": 1199
+        },
+        "roe_three_step": {
+          "checked": 1199,
+          "passed": 1199
+        },
+        "tax_burden": {
+          "checked": 1199,
+          "passed": 1199
+        }
+      },
+      "failures": []
+    },
     "price": {
       "checked": 249244,
       "passed": 249244,
@@ -1652,8 +1697,8 @@
       "failures": []
     },
     "company_view": {
-      "checked": 386900,
-      "passed": 386900,
+      "checked": 420395,
+      "passed": 420395,
       "pass_rate": 1.0,
       "by_card": {
         "dcf": {
@@ -1663,6 +1708,10 @@
         "dcf 3d view": {
           "checked": 33123,
           "passed": 33123
+        },
+        "dupont": {
+          "checked": 33495,
+          "passed": 33495
         },
         "football field": {
           "checked": 6393,
