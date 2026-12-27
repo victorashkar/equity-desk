@@ -178,7 +178,7 @@ def ri_card() -> dbc.Card:
             dbc.Col([ri_sliders(), download_button("ri", "residual income model")], lg=4),
             dbc.Col([live_region("ri-live"), html.Div(id="ri-result")], lg=8),
         ]), dbc.Row(dbc.Col(attribution_block("ri")))]),
-    ], className="mt-3")
+    ], className="mt-3", id="ri-card")
 
 
 def card_styles(inputs: val.Inputs) -> tuple[dict, dict]:

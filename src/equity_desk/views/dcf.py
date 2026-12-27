@@ -557,4 +557,4 @@ def dcf_card() -> dbc.Card:
             graph_with_data("dcf-surface", {"displaylogo": False}),
             html.P(id="dcf-surface-note", className="small"),
         ]))]),
-    ], className="mt-3")
+    ], className="mt-3", id="dcf-card")
