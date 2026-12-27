@@ -814,6 +814,25 @@ step adds trading, broker connections or investment advice.
   out each month end day by day (May 2021 ends on the 28th: Memorial Day),
   checks three inverted dates against the files' rows and three month ends
   against full DCF runs at those yields.
+- After 1.0.0 (issue #141): a quarter mode for the Trends card. A Fiscal
+  year / Quarter switch, kept in the address (`/?ticker=WMT&trends=q`),
+  redraws the card from `trends_quarterly.py` over mart.fundamentals_quarterly:
+  revenue, operating income and free cash flow for every fiscal quarter from
+  fiscal 2021 with no hole (a quarter whose 10-Q is not stored is a labelled
+  gap), the fourth quarter (10-K year minus the three 10-Qs) hatched with its
+  formula and accessions in the hover, the three margins per quarter, and a
+  heat strip of revenue growth on the same quarter a year earlier (fiscal
+  years across, Q1 to Q4 down) on three new diverging tokens, grey at zero,
+  every cell label 4.5:1 or more. A quarter a week or more longer or shorter
+  than the year-earlier one says so (Costco's 17-week fourth quarter of
+  fiscal 2023). The pane fades in with the design system's motion, none
+  under reduced motion. `tests/test_trends_quarterly.py` works Apple's and
+  Walmart's fiscal 2026 by hand from their 10-Qs and 10-K, removes one
+  10-Q's revenue and checks the quarter, its two growth cells and the
+  derived fourth quarter read "not available"; the view trace recomputes
+  every bar, point and heat cell of all 100 companies from the mart, and the
+  data tables are checked against the traces; screenshots at 375, 768 and
+  1280 px in both themes.
 
 ## Design changes
 
