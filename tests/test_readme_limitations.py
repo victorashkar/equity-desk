@@ -237,15 +237,25 @@ def test_net_interest_margin_limitation(wh):
     from equity_desk import average_balances as ab
     stored = ab.load()
     read = sorted({f["ticker"] for f in stored["figures"]})
-    assert f"read for {len(read)} of {len(stored['documents'])} finance filers" in LIMITS
+    filers = {d["ticker"] for d in stored["documents"]}
+    assert f"read for {len(read)} of {len(filers)} finance filers" in LIMITS
     years = {t: sorted(f["fiscal_year"] for f in stored["figures"] if f["ticker"] == t) for t in read}
-    assert all(years[t] == [2023, 2024, 2025] for t in read)
-    assert f"2023 to 2025 for each ({len(stored['figures'])} figures;" in LIMITS
+    assert all(years[t] == list(range(2019, 2026)) for t in read)
+    assert f"2019 to 2025 for each ({len(stored['figures'])} figures," in LIMITS
     parts = {(f["ticker"], f["fiscal_year"]): f["part"] for f in stored["figures"]}
-    assert parts[("JPM", 2024)] == parts[("JPM", 2023)] == "continued page"
-    assert parts[("BNY", 2023)] == parts[("MS", 2023)] == "table of its own"
-    assert "JPMorgan's 2024 and 2023 from the unlabelled page that continues its table" in LIMITS
-    assert "BNY's and Morgan Stanley's 2023 from a table of its own" in LIMITS
+    assert parts[("JPM", 2024)] == parts[("JPM", 2023)] == parts[("JPM", 2021)] == "continued page"
+    assert parts[("BNY", 2023)] == parts[("MS", 2023)] == parts[("MS", 2020)] == "table of its own"
+    assert "JPMorgan's earlier years from the unlabelled page that continues its table" in LIMITS
+    assert "BNY's and Morgan Stanley's earliest year in each 10-K from a table of its own" in LIMITS
+    # the FY2019 10-Ks the rule cannot read, and the two restated years
+    unread = sorted(d["ticker"] for d in stored["documents"]
+                    if not d["found"] and d["ticker"] in read)
+    assert len(unread) == 7 and "cannot read the FY2019 10-Ks of seven banks" in LIMITS
+    gaps = {(r["ticker"], r["fiscal_year"]): round(abs(r["value"] - r["used_value"]) / 1e6)
+            for r in stored["restated"]}
+    assert gaps == {("C", 2020): 16, ("JPM", 2019): 212}
+    assert "(Citigroup 2020 and JPMorgan 2019, by $16m and $212m)" in LIMITS
+    assert "Nothing before 2019" in LIMITS and stored["missing"] == []
     from_exhibit = sorted({f["ticker"] for f in stored["figures"] if f["exhibit"]})
     assert from_exhibit == ["BNY", "WFC"]
     assert "Wells Fargo's and BNY's from the 10-K's Exhibit 13" in LIMITS

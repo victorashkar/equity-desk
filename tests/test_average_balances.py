@@ -570,7 +570,10 @@ def test_warehouse_margin_is_nii_over_the_table_figure(wh):
         "SELECT ticker, fiscal_year, value FROM mart.ratios WHERE ratio='net_interest_margin' "
         "AND value IS NOT NULL").fetchall())
     expected = {(t, y): NII[t][y] / PRINTED_ASSETS[t][y] for t in NII for y in NII[t]}
-    assert rows.keys() == expected.keys()
+    # 2023 to 2025 here; 2019 to 2022 come from the earlier 10-Ks
+    # (tests/test_earlier_average_balances.py)
+    assert {k for k in rows if k[1] >= 2023} == expected.keys()
+    assert {k for k in rows if k[1] < 2023} == {(t, y) for t in NII for y in range(2019, 2023)}
     for k, v in expected.items():
         assert rows[k] == pytest.approx(v, abs=1e-12)
     # Citigroup 2025: 2.46% next to 2.39% on average total assets
@@ -598,13 +601,14 @@ def test_not_available_where_no_table_was_read(wh):
     assert [rows["net_interest_margin"]["values"][y] for y in (2023, 2024, 2025)] == [
         "0.4%", "0.5%", "0.8%"]
     # BNY's 2023 (a table of its own) and JPMorgan's 2024 and 2023 (a
-    # continued page) are read; 2022 is printed by neither 10-K.
+    # continued page) are read; 2022 comes from their FY2022 10-Ks, stored
+    # in data/library/earlier (tests/test_earlier_average_balances.py).
     rows = {r["ratio"]: r for r in queries.ratios(wh, "BNY", [2022, 2023, 2024, 2025])}
     assert [rows["net_interest_margin"]["values"][y] for y in (2022, 2023, 2024, 2025)] == [
-        queries.NOT_AVAILABLE, "1.2%", "1.2%", "1.3%"]
+        "1.0%", "1.2%", "1.2%", "1.3%"]
     rows = {r["ratio"]: r for r in queries.ratios(wh, "JPM", [2022, 2023, 2024, 2025])}
     assert [rows["net_interest_margin"]["values"][y] for y in (2022, 2023, 2024, 2025)] == [
-        queries.NOT_AVAILABLE, "2.7%", "2.6%", "2.5%"]
+        "2.0%", "2.7%", "2.6%", "2.5%"]
     rows = {r["ratio"]: r for r in queries.ratios(wh, "WFC", [2023, 2024, 2025])}
     assert [rows["net_interest_margin"]["values"][y] for y in (2023, 2024, 2025)] == [
         "3.0%", "2.7%", "2.6%"]
@@ -624,28 +628,33 @@ def test_evaluation_traces_every_figure_to_its_passage(wh):
     fam, traced, loans = E.table_checks(wh)
     stored = json.loads((config.EXTRACT_DIR / ab.OUT_FILE).read_text())
     assert fam.failures == []
-    # 30 figures, three years for each of ten filers (Wells Fargo's and
-    # BNY's from Exhibit 13), 4 loans figures from the two exhibits' balance
-    # sheets, and 14 finance filers' 10-Ks with none (Progressive's read in
-    # its 10-K and its exhibit)
-    assert len(stored["figures"]) == 30 and sum(not d["found"] for d in stored["documents"]) == 14
+    # 70 figures, 2019 to 2025 for each of ten filers (Wells Fargo's and
+    # BNY's from Exhibit 13; 2019 to 2022 from the earlier 10-Ks), 4 loans
+    # figures from the two latest exhibits' balance sheets, 21 10-Ks with
+    # none (14 finance filers' latest, Progressive's read in its 10-K and its
+    # exhibit, and seven banks' FY2019 10-Ks), and one check per bank that
+    # every year from 2019 has a figure or a listed reason
+    assert len(stored["figures"]) == 70 and sum(not d["found"] for d in stored["documents"]) == 21
     assert len(stored["loans"]) == 4
-    assert fam.checked == 30 + 4 + 14
+    assert fam.checked == 70 + 4 + 21 + 10
     assert {t: sorted(v) for t, v in traced.items()} == {
-        t: sorted(PRINTED_ASSETS[t]) for t in PRINTED_ASSETS}
+        t: list(range(2019, 2026)) for t in PRINTED_ASSETS}
+    assert all(traced[t][y] == v * M for t, by in PRINTED_ASSETS.items() for y, v in by.items())
     assert loans == {t: {y: v * M for y, v in by.items()} for t, by in PRINTED_LOANS.items()}
     assert {f["exhibit"] for f in stored["figures"] if f["ticker"] in EXHIBIT} == {"EX-13"}
-    # per company [checked, passed]: three margins' and two loans' figures for
-    # Wells Fargo and for BNY, all traced to an Exhibit 13 passage
-    assert fam.groups["WFC"] == [5, 5] and fam.groups["BNY"] == [5, 5]
-    # Goldman Sachs's, Morgan Stanley's and JPMorgan's figures traced to their
-    # 10-K passages: Morgan Stanley's 2023 to its own table, JPMorgan's 2024
-    # and 2023 to the continued page
-    assert fam.groups["GS"] == [3, 3] and fam.groups["MS"] == [3, 3] and fam.groups["JPM"] == [3, 3]
-    assert {f["passage_id"] for f in stored["figures"] if f["ticker"] in ("GS", "MS", "JPM")} == {
+    # per company [checked, passed]: seven margins' figures, two loans'
+    # figures, the unread FY2019 10-K and the every-year check for Wells
+    # Fargo and for BNY, all figures traced to an Exhibit 13 passage
+    assert fam.groups["WFC"] == [11, 11] and fam.groups["BNY"] == [11, 11]
+    # Goldman Sachs's, Morgan Stanley's and JPMorgan's latest figures traced
+    # to their 10-K passages: Morgan Stanley's 2023 to its own table,
+    # JPMorgan's 2024 and 2023 to the continued page
+    assert fam.groups["GS"] == [8, 8] and fam.groups["MS"] == [9, 9] and fam.groups["JPM"] == [8, 8]
+    latest = [f for f in stored["figures"] if f["fiscal_year"] >= 2023]
+    assert {f["passage_id"] for f in latest if f["ticker"] in ("GS", "MS", "JPM")} == {
         "0000886982-26-000091:1391", "0000895421-26-000086:932", "0000895421-26-000086:936",
         "0001628280-26-008131:1452", "0001628280-26-008131:1461"}
-    assert {f["passage_id"] for f in stored["figures"] if f["ticker"] == "BNY"} == {
+    assert {f["passage_id"] for f in latest if f["ticker"] == "BNY"} == {
         "0001390777-26-000033:EX-13:30", "0001390777-26-000033:EX-13:35"}
 
 
@@ -677,6 +686,8 @@ def test_evaluation_catches_a_changed_figure(wh, tmp_path):
 
 
 def test_committed_file_is_what_the_parser_writes(tmp_path):
-    figures, outcomes = ab.read_library()
-    out = ab.write(figures, outcomes, tmp_path / ab.OUT_FILE, ab.read_exhibit_loans())
+    every, outcomes = ab.read_documents()
+    figures, restated = ab.newest_per_year(every)
+    assert figures == ab.read_library()[0]
+    out = ab.write(figures, outcomes, tmp_path / ab.OUT_FILE, ab.read_exhibit_loans(), restated)
     assert out == json.loads((config.EXTRACT_DIR / ab.OUT_FILE).read_text())

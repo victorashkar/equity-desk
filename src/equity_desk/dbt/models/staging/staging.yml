@@ -14,12 +14,32 @@ models:
   - name: stg_average_balances
     description: >
       Average interest-earning assets read from the average balance table a
-      bank prints in its latest 10-K, with the passage and line it came from.
+      bank prints in its 10-Ks (the latest, and the ten banks' 10-Ks for
+      fiscal 2019 to 2022), each year from the newest 10-K that prints it,
+      with the passage and line it came from.
     data_tests:
       - unique_combination:
           arguments:
             columns: [ticker, fiscal_year]
+      # No year without a filing that prints it: a 10-K's average balance
+      # table shows its own fiscal year and at most the two before (a period
+      # end in the first week of January counts for the year before).
+      - expression_is_true:
+          name: average_balance_year_is_printed_by_its_10k
+          arguments:
+            expression: >
+              fiscal_year between year(report_date - interval 7 day) - 2
+                              and year(report_date - interval 7 day)
     columns:
+      - name: fiscal_year
+        data_tests:
+          - accepted_range:
+              name: average_balance_years_from_2019
+              arguments: {min_value: 2019}
+      - name: accession
+        data_tests: [not_null]
+      - name: report_date
+        data_tests: [not_null]
       - name: ticker
         data_tests:
           - not_null

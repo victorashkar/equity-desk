@@ -460,8 +460,48 @@ $2,262,513 | $2,235,278 | $142,970 | ...", so for 2025:
 
 The rule finds the table in 10 of the 24 finance filers' latest 10-Ks
 (JPMorgan, Bank of America, Citigroup, Capital One, American Express,
-Schwab, Wells Fargo, BNY, Goldman Sachs and Morgan Stanley; 30 figures,
-2023 to 2025 for all ten). Wells Fargo and BNY do not print their discussion in the 10-K
+Schwab, Wells Fargo, BNY, Goldman Sachs and Morgan Stanley).
+
+**Going back to 2019.** A 10-K prints three years at most, so the latest
+one alone gave each bank's margin only for 2023 to 2025, and the rise in
+interest rates in 2022 and 2023 (the main event in bank margins this decade)
+could not be seen. For those ten banks the app also stores their 10-Ks for
+fiscal 2019 to 2022 (`python -m equity_desk.library --earlier`: 40 filings,
+48 documents with Wells Fargo's and BNY's Exhibit 13, fetched through the
+same rate-limited client, at most 4 requests in any one second), in a folder
+of their own (`data/library/earlier`), so search and the Library tab still
+show only the latest filings. The same rule reads them, with two additions
+for Goldman Sachs's older layout, which prints "2021" above "2020 | 2019" and
+each row's 2021 figure on one line and the two earlier years on the next:
+year-only lines next to each other form one header whatever their length,
+and a row's numbers may continue on up to two following lines that hold
+nothing but numbers. A year can then be printed by up to three 10-Ks, and
+the app keeps the **newest** 10-K's figure, as it does for every XBRL fact.
+Two years differ between 10-Ks and are kept as "restated": Citigroup's
+2020 ($2,026,060m in its 2020 10-K, $2,026,076m from its 2021 10-K on) and
+JPMorgan's 2019 ($2,345,491m, then $2,345,279m). The result: 70 figures,
+every year from 2019 to 2025 for all ten banks. The seven 10-Ks for fiscal
+2019 that the rule cannot read (they print every number on a line of its
+own, so the row of years sits more than 80 lines above the total) are
+listed with that reason; each of their years is printed again by a later
+10-K. A year no stored 10-K prints would be listed as "not available" with
+what the rule said on each 10-K that should print it.
+
+Two earlier years worked by hand:
+
+- JPMorgan 2021. Page 295 of its 2022 10-K (the continued page of the U.S.
+  and non-U.S. table, "2021 | 2020") prints total interest-earning assets
+  of 3,215,942 and "net yield on interest-earning assets" of $52,741, 1.64%.
+  Net interest income as filed was $52,311m, so the margin is
+  52,311 / 3,215,942 = **1.63%**; adding the $430m taxable-equivalent
+  adjustment gives 52,741 / 3,215,942 = 1.64%, as printed.
+- Wells Fargo 2021. Table 3 on page 8 of its 2022 Annual Report (Exhibit
+  13) prints total interest-earning assets of $1,762,664 and a margin of
+  2.05% on $36,206m taxable-equivalent net interest income ($427m added).
+  On the $35,779m filed: 35,779 / 1,762,664 = **2.03%**.
+
+Both show what the earlier years add: JPMorgan's margin went from 1.63% in
+2021 to 2.68% in 2023, Wells Fargo's from 2.03% to 3.03%, as rates rose. Wells Fargo and BNY do not print their discussion in the 10-K
 itself: Item 7 says "see the Annual Report", which is filed with the 10-K as
 Exhibit 13. The library therefore also stores that exhibit (section 11), and
 when the 10-K's own text has no table the same rule is run on the exhibit;
@@ -497,8 +537,9 @@ borrowed. Where no row passes, the margin is "not available": Interactive
 Brokers prints its interest-earning balances with no total row, and a total
 under any label not listed above is not read either. Each ratio has a
 dbt rule that fails the build outside a wide range (-5% to 25% for the
-provision ratio, -5% to 15% for net interest income to assets, 0% to 15% for
-net interest margin).
+provision ratio, -5% to 15% for net interest income to assets, 0% to 10% for
+net interest margin), and each average balance figure must be for a year its
+10-K prints (its own or one of the two before), from 2019 on.
 
 **Wells Fargo's loans.** Provision to average loans needs the loans total at
 two year ends. Since 2022 Wells Fargo tags its loans in XBRL only by
@@ -3627,7 +3668,7 @@ segment's sales, goes to the passage search.
   table above. The tests fail if the database disagrees.
 - **Full reconciliation.** The benchmark recomputes every ratio for every year
   of all 100 companies (15,984 values) a second time with separate code and
-  compares the two. All 15,984 agree, including the 5,689 that are "not
+  compares the two. All 15,984 agree, including the 5,649 that are "not
   available" in both. The same is done for the trailing twelve-month figures
   and ratios, growth included, at every quarter end: 34,455 of 34,455 agree,
   10,670 of them "not available" in both because a quarter is missing.
@@ -3710,7 +3751,7 @@ segment's sales, goes to the passage search.
   2025, while its revenue was read from a tag that covers commissions and
   fees only; reading its net revenue instead (section 2) cleared them.
 
-## 14. The evaluation suite: 1,110,683 checks and 540 questions
+## 14. The evaluation suite: 1,110,740 checks and 540 questions
 
 Section 13 lists tests written for one case at a time. The evaluation suite
 (`python -m equity_desk.evaluation`) checks everything at once, and its
@@ -3722,7 +3763,7 @@ with `--freeze`.
 
 To see this for yourself, run `python -m equity_desk.evaluation --check`. It
 takes about a minute and prints, among other lines, "Financial checks:
-1,110,639 of 1,110,683 pass" and "Questions: 540", then "No score below
+1,110,696 of 1,110,740 pass" and "Questions: 540", then "No score below
 results/eval_scores.json." Those totals are the `counts` at the top of that
 file. The automatic build runs the same command in the step called
 "Evaluation suite" in `.github/workflows/ci.yml`. If any score, or the number
@@ -3750,20 +3791,26 @@ database, and compare.
   available" when a usual part is missing. Each of Citigroup's five
   extension files must be a 10-K of Citigroup in its own filing folder: the
   latest 10-K, or an earlier one that is the newest source of some year.
-- **Average interest-earning assets and printed loans (48 checks, all
-  pass).** Each of the 30 figures read from a bank's average balance table,
+- **Average interest-earning assets and printed loans (105 checks, all
+  pass).** Each of the 70 figures read from a bank's average balance table,
   and each of the 4 loans figures read from an Exhibit 13 balance sheet, is
   found again: the passage with its id in the committed library, the printed
-  line in that passage, the number at the stored column read again by
-  separate code, the unit and the row of years, in the company's latest
-  10-K; a figure read from Exhibit 13 (Wells Fargo's and BNY's) must come
-  from that 10-K's exhibit file, which names the exhibit. Each of the 14
-  finance filers' 10-Ks listed as having no table is read again by the rule,
-  with its exhibit where it has one, and must still give nothing.
+  line in that passage (every line of a row printed over several, one after
+  another), the number at the stored column read again by separate code,
+  the unit and the row of years, in the company's latest 10-K or one of its
+  earlier 10-Ks listed in `data/library/earlier/earlier_10ks.json`; the year
+  must be one that 10-K prints, and no newer stored 10-K, read again by the
+  rule, may print it too. A figure read from Exhibit 13 (Wells Fargo's and
+  BNY's) must come from that 10-K's exhibit file, which names the exhibit.
+  Each of the 21 10-Ks listed as having no table (14 finance filers' latest
+  and seven banks' FY2019) is read again by the rule, with its exhibit where
+  it has one, and must still give nothing; and each of the ten banks must
+  have every year from 2019 either as a figure or listed missing with a
+  reason.
 - **Ratios (15,984 checks, all pass).** Every ratio of every year is
   recomputed from the figures found in the SEC file (net interest margin
   from the figures that passed the table checks). A ratio that is "not
-  available" must be uncomputable from the file too (5,689 of them).
+  available" must be uncomputable from the file too (5,649 of them).
 - **Accounting identities (3,329 checks, 3,285 pass).** Rules that any set of
   accounts obeys, tested only where the company tagged every line itself, on
   the numbers of one 10-K:

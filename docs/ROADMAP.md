@@ -853,6 +853,23 @@ step adds trading, broker connections or investment advice.
   search by keyboard, runs axe-core on the open list in both themes and
   checks the first animation frame's theme under each prefers-color-scheme;
   screenshots at 1280 and 375 px in both themes.
+- After 1.0.0 (issue #149): the banks' net interest margin back to 2019.
+  `library.build_earlier` stores the ten banks' 10-Ks for fiscal 2019 to
+  2022 (main document, and the Exhibit 13 of Wells Fargo and BNY) in
+  `data/library/earlier` with an index of what was fetched, through the
+  rate-limited client, outside the search library. `average_balances.py`
+  reads them by the same rule, now also reading a year header over adjacent
+  year-only lines and a row's numbers over up to two following numbers-only
+  lines (Goldman Sachs's 2019 to 2021 10-Ks), and keeps each year from the
+  newest 10-K that prints it (rule 10), with restated values and missing
+  years listed. 70 figures (every bank, 2019 to 2025); the FY2019 10-Ks of
+  seven banks are not read and listed with the reason. Four dbt tests on
+  stg_average_balances and the NIM range tightened to 0% to 10%; the
+  evaluation's table family checks 105 items, including that no newer
+  stored 10-K prints a figure's year; the Trends card gains a net interest
+  margin line for banks on a new token. `tests/test_earlier_average_balances.py`
+  works JPMorgan's 2021 (page 295 of its 2022 10-K) and Wells Fargo's 2021
+  (page 8 of its 2022 Exhibit 13) by hand.
 
 ## Design changes
 

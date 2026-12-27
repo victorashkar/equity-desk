@@ -134,9 +134,12 @@ def fetch(scope: str, extract_dir: Path = config.EXTRACT_DIR, raw_dir: Path = co
             # (or its Exhibit 13), and loans from an Exhibit 13 balance sheet.
             from . import average_balances as ab
             finance = ab.finance_tickers(extract_dir)
-            figures, outcomes = ab.read_library(library_dir, finance)
+            # The banks' earlier 10-Ks in library_dir/earlier do not change and
+            # are fetched once (python -m equity_desk.library --earlier).
+            every, outcomes = ab.read_documents(library_dir, finance)
+            figures, restated = ab.newest_per_year(every)
             loans = ab.read_exhibit_loans(library_dir, finance)
-            ab.write(figures, outcomes, extract_dir / ab.OUT_FILE, loans)
+            ab.write(figures, outcomes, extract_dir / ab.OUT_FILE, loans, restated)
             out["average_balances"] = {"figures": len(figures), "documents": len(outcomes),
                                        "loans": len(loans)}
     out["seconds"] = round(time.perf_counter() - t, 2)

@@ -29,7 +29,7 @@ GROUND = "raised"                    # the charts sit inside a card
 FLOW_HEIGHT, MARGIN_HEIGHT = 240, 380
 STEP_HEIGHT, BRIDGE_PAD = 34, 90
 MARGIN_TOKENS = {"gross_margin": "chart-gross", "operating_margin": "chart-operating",
-                 "net_margin": "chart-net"}
+                 "net_margin": "chart-net", "net_interest_margin": "chart-nim"}
 TTM_PATTERN = "/"                    # the TTM bar is hatched
 DERIVED_PATTERN = "/"                # so is a bridge step the tagged lines leave
 # The width follows the column; the height is the figure's own (a waterfall
@@ -117,14 +117,17 @@ def flow_figure(trends: tr.Trends, key: str, dark: bool = True) -> go.Figure:
 
 
 def margin_figure(trends: tr.Trends, dark: bool = True) -> go.Figure:
-    """Gross, operating and net margin as three lines on one percent axis; the
-    TTM point is an open marker after a dotted rule; a missing margin breaks
-    its line and the year carries a 'not available' label."""
+    """Gross, operating and net margin as three lines on one percent axis, and
+    for a bank a fourth, its net interest margin (net interest income over
+    the average interest-earning assets its 10-Ks print); the TTM point is an
+    open marker after a dotted rule; a missing margin breaks its line and the
+    year carries a 'not available' label."""
     t = _t(dark)
     fig = go.Figure()
     missing: dict[str, list[str]] = {}
-    for key, label in tr.MARGINS:
-        pts = trends.margins[key]
+    labels = dict(tr.MARGINS) | {tr.NIM[0]: tr.NIM[1] + " (% of earning assets)"}
+    for key in trends.margins:                  # a bank's net interest margin last
+        pts, label = trends.margins[key], labels[key]
         colour = t[MARGIN_TOKENS[key]]
         fig.add_trace(go.Scatter(
             x=trends.periods, y=[p.value * 100 if p.available else None for p in pts],
