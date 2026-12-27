@@ -2,7 +2,8 @@
 
 For each company the Company view is rendered with the same view functions
 the app's callbacks call (views/company.py, dcf.py, scenarios.py,
-football.py, projection.py, history.py, residual.py, attribution.py, dupont.py), at the default
+football.py, projection.py, history.py, residual.py, attribution.py, dupont.py,
+quality.py), at the default
 sliders, with every stored fiscal year shown, the percentile strips on both
 bases and the valuation history on all three multiples. Every number in the
 rendered text (visible text and hover titles) and in the chart traces is
@@ -32,6 +33,10 @@ read back and matched to the record it came from:
                the peers' points; each peer's close to its raw price file
   projection   the statements and chart to projection.project, the
                assumptions to the defaults and their raw 10-K inputs
+  quality      the headline and each signal, Altman term, accrual ratio and
+               history cell by position to its mart.quality_scores row; the
+               source figures to the same row; the weights and cut-offs to
+               the published constants
   dupont       each chart point and table cell by position to its
                mart.ratios_dupont row; the line naming the part that moved
                ROE most to the log changes recomputed here
@@ -1516,6 +1521,135 @@ def check_dupont(card: Card, src: Sources, fig, attribution: str, equity: str, t
     card.prose(equity, q, "dupont equity note")
 
 
+QUALITY_USD = ("net_income", "net_income_prior", "operating_cash_flow", "revenue", "revenue_prior",
+               "total_assets", "total_assets_prior", "total_assets_prior2", "average_assets",
+               "long_term_debt", "long_term_debt_prior", "current_assets", "current_liabilities",
+               "current_assets_prior", "current_liabilities_prior", "cash", "cash_prior",
+               "short_term_debt", "short_term_debt_prior", "depreciation", "operating_income",
+               "retained_earnings", "total_liabilities", "equity", "market_value_equity", "close")
+QUALITY_PCT = ("roa", "roa_prior", "cfo_to_assets", "leverage", "leverage_prior", "gross_margin",
+               "gross_margin_prior", "balance_sheet_accrual_ratio", "cash_flow_accrual_ratio")
+QUALITY_NUMBER = ("current_ratio", "current_ratio_prior", "asset_turnover", "asset_turnover_prior",
+                  "z_x1", "z_x2", "z_x3", "z_x4", "z_x5", "z_term1", "z_term2", "z_term3",
+                  "z_term4", "z_term5", "z_score", "shares", "shares_prior",
+                  "shares_prior_adjusted", "split_factor", "split_factor_prior", "f_score",
+                  "f_signals", "sic")
+# Figures the card prints that are not a company's: the published weights and
+# cut-offs, the years of the three papers, the rules' zero, the nine signals,
+# the 270-day and 5-day windows and the SIC range of finance filers.
+QUALITY_CONSTANTS = (0, 1, 9, 270, 5, 1968, 1995, 1996, 2000, 3999, 6000, 6799,
+                     1.2, 1.4, 3.3, 0.6, 1.0, 6.56, 3.26, 6.72, 1.05, 1.81, 2.99, 1.10, 2.60)
+
+
+def _quality_pool(r: dict, constants: bool = True) -> Pool:
+    """A mart.quality_scores row's own figures (and, for the text, the
+    published constants)."""
+    p = Pool()
+    for k in QUALITY_USD:
+        p.add("usd", r[k], f"mart.quality_scores.{k}")
+    for k in ("current_assets", "cash", "current_liabilities", "short_term_debt"):
+        if r[k] is not None and r[f"{k}_prior"] is not None:
+            p.add("usd", r[k] - r[f"{k}_prior"], f"change in mart.quality_scores.{k}")
+    for k in QUALITY_PCT:
+        p.add("pct", r[k], f"mart.quality_scores.{k}")
+    for k in QUALITY_NUMBER:
+        p.add("number", r[k], f"mart.quality_scores.{k}")
+    for k in ("period_end", "shares_as_of", "shares_as_of_prior", "filing_date", "close_date"):
+        if r[k] is not None:
+            p.add("date", r[k].isoformat(), f"mart.quality_scores.{k}")
+    for k in ("shares_accession", "shares_accession_prior"):
+        p.add("accession", r[k], f"mart.quality_scores.{k}")
+    for d in (0, 1, 2):
+        p.add("fy", r["fiscal_year"] - d, "mart.quality_scores.fiscal_year" + (f" - {d}" if d else ""))
+    if constants:
+        for c in QUALITY_CONSTANTS:
+            p.add("number", c, "a published weight, cut-off, year or rule constant")
+    return p
+
+
+def check_quality(card: Card, src: Sources, headline: str, tables_div) -> None:
+    """The quality card against mart.quality_scores: the headline and every
+    source-figure text against the latest row's figures, each signal, term,
+    ratio and history cell by position against its column."""
+    from . import quality as qs
+    rows = qs.rows(src.con, src.ticker)
+    card.ledger.add(bool(rows) or "No fiscal year" in headline, src.ticker, card.card,
+                    "quality rows", str(len(rows)), "count", "a row per stored fiscal year")
+    if not rows:
+        return
+    r = rows[-1]
+    pool = _quality_pool(r)
+    card.prose(headline, pool, "quality headline")
+    tabs = tables(tables_div)
+    signals, rest = tabs[0], tabs[1:]
+    _, body = rows_of(signals)
+    card.ledger.add(len(body) == len(qs.SIGNALS), src.ticker, card.card, "quality signal rows",
+                    str(len(body)), "count", "nine signals")
+    for s, cells in zip(qs.SIGNALS, body):
+        own = Pool()
+        own.add("pct" if s.kind == "pct" else "number", r[s.measure], f"{s.measure}")
+        if s.prior:
+            own.add("pct" if s.kind == "pct" else "number", r[s.prior], f"{s.prior}")
+        card.prose(text_of(cells[1]), pool, f"quality {s.key} rule")
+        card.prose(text_of(cells[2]), own, f"quality {s.key} compared")
+        card.prose(text_of(cells[3]), _quality_pool(r, False), f"quality {s.key} source figures")
+        result = text_of(cells[4])
+        card.cell(result.split(" (")[0], r[s.key], f"mart.quality_scores.{s.key}",
+                  f"quality {s.key} signal")
+        if r[s.key] is None:
+            card.prose(result, pool, f"quality {s.key} reason")
+    if r["z_model"] is not None:
+        weights = qs.CUTOFFS[r["z_model"]][0]
+        z, accruals, history = rest
+        _, body = rows_of(z)
+        terms = [(k, w, n) for (k, _), w, n in zip(qs.TERMS, weights, range(1, 6)) if w is not None]
+        for (key, w, n), cells in zip(terms, body):
+            card.prose(text_of(cells[1]), _quality_pool(r, False), f"quality {key} source figures")
+            card.cell(text_of(cells[2]), r[key], f"mart.quality_scores.{key}", f"quality {key}")
+            card.cell(text_of(cells[3]), w, "the published weight", f"quality {key} weight")
+            card.cell(text_of(cells[4]), r[f"z_term{n}"], f"mart.quality_scores.z_term{n}",
+                      f"quality {key} weighted")
+        last = body[len(terms)]
+        card.prose(text_of(last[0]), pool, "quality z formula")
+        card.cell(text_of(last[1]).split(" (")[0], r["z_score"], "mart.quality_scores.z_score",
+                  "quality z score")
+        card.prose(text_of(last[1]), pool, "quality z total")
+    else:
+        accruals, history = rest
+        card.prose(headline, pool, "quality z reason")
+    _, body = rows_of(accruals)
+    for key, cells in zip(("balance_sheet_accrual_ratio", "cash_flow_accrual_ratio"), body):
+        card.prose(text_of(cells[1]), _quality_pool(r, False), f"quality {key} source figures")
+        value = text_of(cells[2])
+        card.cell(value.split(" (")[0], r[key], f"mart.quality_scores.{key}", f"quality {key}")
+        if r[key] is None:
+            card.prose(value, pool, f"quality {key} reason")
+    _, body = rows_of(history)
+    card.ledger.add(len(body) == len(rows), src.ticker, card.card, "quality history rows",
+                    str(len(body)), "count", f"{len(rows)} fiscal years")
+    for row, cells in zip(reversed(rows), body):
+        y = row["fiscal_year"]
+        card.cell(text_of(cells[0]), y, "mart.quality_scores.fiscal_year", f"quality history FY{y}")
+        score = Pool()
+        score.add("number", row["f_score"], "mart.quality_scores.f_score")
+        score.add("number", row["f_signals"], "mart.quality_scores.f_signals")
+        f = text_of(cells[1])
+        card.ledger.add((f == NA) == (row["f_score"] is None), src.ticker, card.card,
+                        f"quality history FY{y} F-score", f, "not available",
+                        "F-score missing exactly when no signal is available")
+        card.prose(f, score, f"quality history FY{y} F-score")
+        card.cell(text_of(cells[2]), row["z_score"], "mart.quality_scores.z_score",
+                  f"quality history FY{y} Z")
+        card.ledger.add(text_of(cells[3]) == (row["z_zone"] or NA), src.ticker, card.card,
+                        f"quality history FY{y} zone", text_of(cells[3]), "zone",
+                        "mart.quality_scores.z_zone")
+        card.cell(text_of(cells[4]), row["cash_flow_accrual_ratio"],
+                  "mart.quality_scores.cash_flow_accrual_ratio", f"quality history FY{y} cf accruals")
+        card.cell(text_of(cells[5]), row["balance_sheet_accrual_ratio"],
+                  "mart.quality_scores.balance_sheet_accrual_ratio",
+                  f"quality history FY{y} bs accruals")
+
+
 def check_residual(card: Card, src: Sources, inputs: val.Inputs, ov: dict, panel, live: str,
                    hows: list[str]) -> None:
     p = dcf_pool(src, inputs, None, {})
@@ -1653,6 +1787,7 @@ def check_company(ledger: Ledger, ctx: Context, ticker: str) -> None:
     from .views import attribution as av
     from .views import dcf as dv
     from .views import dupont as dpv
+    from .views import quality as qv
     from .views import football as fv
     from .views import history as hv
     from .views import projection as pv
@@ -1718,6 +1853,7 @@ def check_company(ledger: Ledger, ctx: Context, ticker: str) -> None:
         check_projection(Card(ledger, ticker, "projection"), src, inputs, ov, body, pfig, pool)
     dfig, datt, deq, dtable = dpv.dupont_panel(con, ticker, True)
     check_dupont(Card(ledger, ticker, "dupont"), src, dfig, datt, deq, dtable)
+    check_quality(Card(ledger, ticker, "quality"), src, *qv.quality_panel(con, ticker))
     for multiple, _ in mh.MULTIPLES:
         fig, text = hv.history_panel(con, ticker, multiple, True)
         check_history(Card(ledger, ticker, "valuation history"), src, multiple, fig, text)

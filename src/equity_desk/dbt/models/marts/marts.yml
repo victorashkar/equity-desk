@@ -632,6 +632,179 @@ models:
           - accepted_range:
               arguments: {min_value: 0, max_value: 20}
 
+  - name: quality_scores
+    description: >
+      Earnings quality and distress per company and fiscal year: the nine
+      Piotroski F-score signals (1, 0 or NULL with the reason) and the score
+      out of the signals available, the Altman Z-score in the variant that
+      fits the company's SIC code (original Z for manufacturers, Z'' for other
+      non-finance filers, none for SIC 6000 to 6799 with the reason) with its
+      terms and zone, and Sloan's balance-sheet and cash-flow accrual ratios,
+      every input stored beside them.
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [ticker, fiscal_year]
+      - expression_is_true:
+          name: quality_scores_has_every_fiscal_year
+          arguments:
+            expression: >
+              (select count(*) from {{ ref('fundamentals_wide') }})
+              = (select count(*) from {{ ref('quality_scores') }})
+      # The score is the sum of its signals and the count is the number of
+      # signals that are not NULL: 6 of 7 is never printed as 6 of 9.
+      - expression_is_true:
+          name: f_score_is_the_sum_of_its_signals
+          arguments:
+            expression: >
+              coalesce(f_score, -1) = CASE WHEN f_signals = 0 THEN -1 ELSE
+                coalesce(f_roa, 0) + coalesce(f_cfo, 0) + coalesce(f_delta_roa, 0)
+                + coalesce(f_accrual, 0) + coalesce(f_delta_lever, 0)
+                + coalesce(f_delta_liquid, 0) + coalesce(f_eq_offer, 0)
+                + coalesce(f_delta_margin, 0) + coalesce(f_delta_turn, 0) END
+      - expression_is_true:
+          name: f_signals_counts_the_signals_available
+          arguments:
+            expression: >
+              f_signals = (f_roa is not null)::int + (f_cfo is not null)::int
+                + (f_delta_roa is not null)::int + (f_accrual is not null)::int
+                + (f_delta_lever is not null)::int + (f_delta_liquid is not null)::int
+                + (f_eq_offer is not null)::int + (f_delta_margin is not null)::int
+                + (f_delta_turn is not null)::int
+              and f_score <= f_signals
+              and coalesce(f_score_text, '') = CASE WHEN f_signals = 0 THEN ''
+                  ELSE f_score || ' of ' || f_signals END
+      - expression_is_true:
+          name: f_signal_null_exactly_when_it_has_a_reason
+          arguments:
+            expression: >
+              (f_roa is null) = (f_roa_reason is not null)
+              and (f_cfo is null) = (f_cfo_reason is not null)
+              and (f_delta_roa is null) = (f_delta_roa_reason is not null)
+              and (f_accrual is null) = (f_accrual_reason is not null)
+              and (f_delta_lever is null) = (f_delta_lever_reason is not null)
+              and (f_delta_liquid is null) = (f_delta_liquid_reason is not null)
+              and (f_eq_offer is null) = (f_eq_offer_reason is not null)
+              and (f_delta_margin is null) = (f_delta_margin_reason is not null)
+              and (f_delta_turn is null) = (f_delta_turn_reason is not null)
+      # Each signal against its own rule, recomputed from the stored measures.
+      - expression_is_true:
+          name: f_signals_follow_their_rules
+          arguments:
+            expression: >
+              (f_roa is null or f_roa = (roa > 0)::int)
+              and (f_cfo is null or f_cfo = (cfo_to_assets > 0)::int)
+              and (f_delta_roa is null or f_delta_roa = (roa > roa_prior)::int)
+              and (f_accrual is null or f_accrual = (operating_cash_flow > net_income)::int)
+              and (f_delta_lever is null or f_delta_lever = (leverage < leverage_prior)::int)
+              and (f_delta_liquid is null or f_delta_liquid = (current_ratio > current_ratio_prior)::int)
+              and (f_eq_offer is null or f_eq_offer = (shares <= shares_prior * split_factor_prior)::int)
+              and (f_delta_margin is null or f_delta_margin = (gross_margin > gross_margin_prior)::int)
+              and (f_delta_turn is null or f_delta_turn = (asset_turnover > asset_turnover_prior)::int)
+      # Gross margin on the same rule as mart.ratios.
+      - expression_is_true:
+          name: quality_gross_margin_is_mart_ratios_gross_margin
+          arguments:
+            expression: >
+              gross_margin is null
+              or (select abs(quality_scores.gross_margin - r.value) < 1e-12
+                  from {{ ref('ratios') }} r
+                  where r.ticker = quality_scores.ticker and r.fiscal_year = quality_scores.fiscal_year
+                    and r.ratio = 'gross_margin')
+      # The variant follows the SIC code; finance filers get none, with the reason.
+      - expression_is_true:
+          name: z_model_follows_the_sic_code
+          arguments:
+            expression: >
+              CASE WHEN sic between 2000 and 3999 THEN z_model = 'original'
+                   WHEN sic between 6000 and 6799 THEN z_model is null and z_score is null
+                        and z_reason like 'SIC % is finance, insurance or real estate%'
+                   WHEN sic is null THEN z_model is null and z_reason is not null
+                   ELSE z_model = 'z_double_prime' END
+      - expression_is_true:
+          name: z_score_null_exactly_when_it_has_a_reason
+          arguments:
+            expression: (z_score is null) = (z_reason is not null)
+      - expression_is_true:
+          name: z_score_is_the_sum_of_its_weighted_terms
+          arguments:
+            expression: >
+              z_score is null
+              or (z_model = 'original'
+                  and abs(z_score - (1.2 * z_x1 + 1.4 * z_x2 + 3.3 * z_x3 + 0.6 * z_x4 + 1.0 * z_x5)) < 1e-9
+                  and abs(z_score - (z_term1 + z_term2 + z_term3 + z_term4 + z_term5)) < 1e-9)
+              or (z_model = 'z_double_prime' and z_x5 is null and z_term5 is null
+                  and abs(z_score - (6.56 * z_x1 + 3.26 * z_x2 + 6.72 * z_x3 + 1.05 * z_x4)) < 1e-9
+                  and abs(z_score - (z_term1 + z_term2 + z_term3 + z_term4)) < 1e-9)
+      # The zone at the published cut-offs; a cut-off value itself is grey.
+      - expression_is_true:
+          name: z_zone_matches_the_cut_offs
+          arguments:
+            expression: >
+              coalesce(z_zone, '') = CASE
+                WHEN z_score is null THEN ''
+                WHEN z_model = 'original' THEN CASE WHEN z_score < 1.81 THEN 'distress'
+                     WHEN z_score > 2.99 THEN 'safe' ELSE 'grey' END
+                ELSE CASE WHEN z_score < 1.10 THEN 'distress'
+                     WHEN z_score > 2.60 THEN 'safe' ELSE 'grey' END END
+      # Market value of equity: the 10-K's cover count on the close's split
+      # basis times a close no later than the filing date and at most 5 days
+      # before it.
+      - expression_is_true:
+          name: z_market_value_is_point_in_time
+          arguments:
+            expression: >
+              market_value_equity is null
+              or (close_date <= filing_date and close_date >= filing_date - interval 5 day
+                  and filing_date > period_end
+                  and abs(market_value_equity - close * shares * split_factor) < 1e-3)
+      - expression_is_true:
+          name: accrual_ratios_null_exactly_when_they_have_a_reason
+          arguments:
+            expression: >
+              (balance_sheet_accrual_ratio is null) = (balance_sheet_accrual_reason is not null)
+              and (cash_flow_accrual_ratio is null) = (cash_flow_accrual_reason is not null)
+      - expression_is_true:
+          name: cash_flow_accrual_ratio_is_net_income_less_cfo_over_average_assets
+          arguments:
+            expression: >
+              cash_flow_accrual_ratio is null
+              or abs(cash_flow_accrual_ratio * (total_assets + total_assets_prior) / 2
+                     - (net_income - operating_cash_flow)) < 1
+    columns:
+      - name: ticker
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_companies')
+                field: ticker
+      - name: f_signals
+        data_tests:
+          - not_null
+          - accepted_range:
+              arguments: {min_value: 0, max_value: 9}
+      - name: z_model
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [original, z_double_prime]
+      - name: z_zone
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [distress, grey, safe]
+      # Accruals over average assets: outside -1 to 1 an input is in the
+      # wrong unit.
+      - name: cash_flow_accrual_ratio
+        data_tests:
+          - accepted_range:
+              arguments: {min_value: -1, max_value: 1}
+      - name: balance_sheet_accrual_ratio
+        data_tests:
+          - accepted_range:
+              arguments: {min_value: -1, max_value: 1}
+
   - name: multiples_history
     description: >
       Each company's P/E, EV/EBIT and EV/revenue at every month end (the last

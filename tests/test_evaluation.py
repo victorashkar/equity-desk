@@ -374,22 +374,22 @@ def test_frozen_scores_are_produced_by_this_code(wh):
 def test_check_command_prints_the_totals_and_exits_1_when_a_score_drops(tmp_path, capsys):
     # The command CI runs, against a copy of the frozen file in which one score
     # (answer accuracy 0.96995, i.e. 355 of 366) has been raised to 1.0, the
-    # number of checks to 914,074, one more than the suite has, and the number
-    # of Company view figures to 420,396. All three must be reported as drops
+    # number of checks to 967,269, one more than the suite has, and the number
+    # of Company view figures to 443,651. All three must be reported as drops
     # and the command must exit 1, which fails the CI step.
     frozen = json.loads(E.SCORES_FILE.read_text())
-    assert frozen["counts"] == {"questions": 540, "checks": 914073, "checks_passed": 914029,
-                                "company_view_figures": 420395}
+    assert frozen["counts"] == {"questions": 540, "checks": 967268, "checks_passed": 967224,
+                                "company_view_figures": 443650}
     frozen["scores"]["answer_accuracy"] = 1.0
-    frozen["counts"]["checks"] = 914074
-    frozen["counts"]["company_view_figures"] = 420396
+    frozen["counts"]["checks"] = 967269
+    frozen["counts"]["company_view_figures"] = 443651
     raised = tmp_path / "raised.json"
     raised.write_text(json.dumps(frozen))
     with pytest.raises(SystemExit) as e:
         E.main(["--check", "--scores", str(raised)])
     assert e.value.code == 1
     out, err = capsys.readouterr()
-    assert "Financial checks: 914,029 of 914,073 pass (100.00%)" in out
+    assert "Financial checks: 967,224 of 967,268 pass (100.00%)" in out
     # 248,999 daily rows + 102 sources + 102 end dates + 41 splits
     assert "  price: 249,244 of 249,244 (100.00%)" in out
     # 2,297 calendar quarters + 31,177 quarterly values + 13 fallback 10-Qs
@@ -403,6 +403,9 @@ def test_check_command_prints_the_totals_and_exits_1_when_a_score_drops(tmp_path
     # 1,199 company-periods (999 fiscal years, 100 TTM, 100 calendar 2025) x
     # (8 parts + the negative-equity flag)
     assert "  dupont: 10,791 of 10,791 (100.00%)" in out
+    # 999 fiscal years x (9 signals, score, count, Z variant, zone, 6 inputs,
+    # market value of equity, 5 terms, Z and 2 accrual ratios = 28)
+    assert "  quality: 27,972 of 27,972 (100.00%)" in out
     assert "  provision: 165 of 165 (100.00%)" in out
     # 26 figures read from the average balance tables (5 of them in Exhibit
     # 13, 5 Goldman Sachs's and Morgan Stanley's) + 4 loans figures from
@@ -411,13 +414,13 @@ def test_check_command_prints_the_totals_and_exits_1_when_a_score_drops(tmp_path
     # 11,753 month ends x (inputs, P/E, EV/EBIT, EV/revenue)
     assert "  multiples_history: 47,012 of 47,012 (100.00%)" in out
     # every printed figure of the Company view of the 100 companies
-    assert "  company_view: 420,395 of 420,395 (100.00%)" in out
+    assert "  company_view: 443,650 of 443,650 (100.00%)" in out
     # 579 instance URLs + 1,461 class rows + 1,461 factors + 579 sums + 15 latest counts
     assert "  cover_classes: 4,095 of 4,095 (100.00%)" in out
     assert "Questions: 540 (366 answerable)" in out
     assert "answer_accuracy fell from 100.0000% to 96.4481%" in err
-    assert "number of checks fell from 914074 to 914073" in err
-    assert "number of company_view_figures fell from 420396 to 420395" in err
+    assert "number of checks fell from 967269 to 967268" in err
+    assert "number of company_view_figures fell from 443651 to 443650" in err
     assert "No score below" not in out
 
 
@@ -439,10 +442,10 @@ def test_readme_and_ci_quote_the_frozen_file_and_the_gate():
 
 def test_every_revision_row_traces_to_the_raw_files(wh):
     """The revision family rebuilds each mart.revisions row from the raw facts
-    and split files; all 25,054 hold. A changed latest value is caught."""
+    and split files; all 26,038 hold. A changed latest value is caught."""
     raw = E.load_raw()
     fam = E.revision_checks(wh, raw, config.EXTRACT_DIR)
-    assert (fam.checked, fam.passed) == (25_054, 25_054)
+    assert (fam.checked, fam.passed) == (26_038, 26_038)
     con = wh.cursor()
     con.execute("CREATE TEMP TABLE rev_copy AS SELECT * FROM mart.revisions")
     con.execute("UPDATE rev_copy SET latest_value = latest_value + 1 "

@@ -751,6 +751,27 @@ step adds trading, broker connections or investment advice.
   sees both burdens read 'not available' while the three steps stay, the
   `dupont` family of the evaluation suite recomputes all 10,791 values from
   the raw facts, and the view trace covers the card.
+- After 1.0.0 (issue #138): earnings quality and distress scores. The dbt
+  mart `quality_scores` holds, for every company and fiscal year, the nine
+  Piotroski F-score signals as 1, 0 or NULL with the reason and the inputs
+  each compares (flows over opening total assets, as in the paper; a change
+  of exactly zero scores 0, an unchanged share count 1, last year's count
+  put on this year's split basis), the score out of the signals available
+  with the count, the Altman Z-score in the variant the SIC code calls for
+  (original Z for SIC 2000 to 3999 with the market value of equity at the
+  close on the 10-K filing date, Z'' for other non-finance filers, none for
+  SIC 6000 to 6799 with the reason) with its terms and zone at the
+  published cut-offs, and Sloan's balance-sheet and cash-flow accrual
+  ratios. Retained earnings joins the concept dictionary as a non-core line
+  (the extract re-trimmed from the cache, no network). 22 schema tests (278
+  in all) include the score equal to the sum of its signals and the zone
+  matching the cut-offs. The Company view's quality card lists each signal
+  and term with its 10-K figures, the screener gains F-score, Z-score and
+  cash-flow accrual columns and filters (fiscal year only), Coca-Cola's and
+  Netflix's FY2025 scores are worked by hand in `tests/test_quality.py` and
+  hand-made fixtures check every boundary, the `quality` family of the
+  evaluation suite recomputes all 27,972 values from the raw files, and the
+  view trace covers the card.
 
 ## Design changes
 

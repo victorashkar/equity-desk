@@ -405,6 +405,15 @@ CONCEPTS: tuple[Concept, ...] = (
             ("RedeemableNoncontrollingInterestEquityCarryingAmount",),
             "Minority stakes in subsidiaries that their holders can make the company buy back, "
             "shown between liabilities and equity.", core=False),
+    # Retained earnings: Altman's Z-score (quality.py, mart.quality_scores)
+    # divides it by total assets as a measure of the profits a company has
+    # kept over its life. 99 of the 100 companies tag the first tag; BlackRock
+    # tags the second. Not core: the statements and ratios do not read it.
+    Concept("retained_earnings", "Retained earnings", "balance", "instant", "USD",
+            ("RetainedEarningsAccumulatedDeficit", "RetainedEarningsUnappropriated"),
+            "Profits kept in the business since it began, less losses and dividends paid: "
+            "negative (an accumulated deficit) when losses or payouts have been larger.",
+            core=False),
     Concept("equity", "Shareholders' equity", "balance", "instant", "USD",
             ("StockholdersEquity",
              "StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest"),
@@ -428,6 +437,10 @@ BRIDGE_CONCEPTS = ("short_term_investments", "operating_lease_liability", "prefe
 # bridge lines they came after the evaluation question set was frozen, so
 # they are traced by the fact family, not asked about.
 DCF_CONCEPTS = ("share_based_compensation", "ppe_net")
+
+# Lines read only by the quality scores (issue 138): retained earnings for
+# Altman's Z-score. Traced by the fact family, not asked about.
+QUALITY_CONCEPTS = ("retained_earnings",)
 
 CONCEPTS_BY_KEY = {c.key: c for c in CONCEPTS}
 CORE_CONCEPTS = tuple(c for c in CONCEPTS if c.core)

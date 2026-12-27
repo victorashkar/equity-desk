@@ -41,7 +41,9 @@ GRAPH_CONFIG = {"displaylogo": False, "modeBarButtonsToRemove": ["select2d", "la
 # A second channel beside colour: one marker shape per division.
 SYMBOLS = {"B": "square", "C": "triangle-down", "D": "circle", "E": "diamond",
            "F": "cross", "G": "triangle-up", "H": "star", "I": "x"}
-OPTIONS = [{"label": m.label, "value": m.key} for m in scr.METRICS]
+# The quality scores are table columns only: an F-score takes ten values and
+# the two Z variants are on different scales, so neither makes a scatter axis.
+OPTIONS = [{"label": m.label, "value": m.key} for m in scr.METRICS if m.source != "quality"]
 UNIT = {"pct": "%", "x": "x"}
 # customdata of every trace: [ticker ('' on a median line), company, x as
 # shown, y as shown, x formula, y formula]

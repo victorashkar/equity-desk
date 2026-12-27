@@ -38,6 +38,7 @@ SELECT
     max(value) FILTER (WHERE concept = 'long_term_debt')               AS long_term_debt,
     max(value) FILTER (WHERE concept = 'short_term_debt')              AS short_term_debt,
     max(value) FILTER (WHERE concept = 'equity')                       AS equity,
+    max(value) FILTER (WHERE concept = 'retained_earnings')            AS retained_earnings,
     -- The bridge from enterprise value to equity value (bridge.py)
     max(value) FILTER (WHERE concept = 'short_term_investments')       AS short_term_investments,
     max(value) FILTER (WHERE concept = 'operating_lease_liability')    AS operating_lease_liability,

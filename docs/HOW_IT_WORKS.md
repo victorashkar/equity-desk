@@ -270,8 +270,8 @@ downloaded files without a new download.
 **How often rules 3 and 4 matter.** `python -m equity_desk.xbrl_normalise`
 counts both on the committed extract. Tag changes are common: 41 of the 100
 companies filed revenue under more than one tag over the years. Changed
-figures are common too: for 1,729 of 25,054 company-concept-years (6.9%) the
-latest 10-K shows a different number from the one first filed. 1,227 of them move by
+figures are common too: for 1,776 of 26,038 company-concept-years (6.8%) the
+latest 10-K shows a different number from the one first filed. 1,264 of them move by
 less than 5%. Some are large and have a plain reason: after
 Amazon's 20-for-1 split in 2022, its FY2021 diluted share count went from
 515m to 10,296m, because every earlier share count is restated for a split.
@@ -321,8 +321,8 @@ mistake. Two examples, both checked by hand against the printed 10-Ks in
 | Walmart FY2023 diluted EPS | $4.27, FY2023 10-K (0000104169-23-000020), page 54 | $1.42, FY2025 10-K (0000104169-25-000021), page 53 | -$2.85 (-66.7%) | stock split, 3-for-1 (4.27 / 3 = 1.4233, printed 1.42) |
 | Walmart FY2023 diluted shares | 2,734m, same 10-K, page 54 | 8,202m, same 10-K, page 53 | +5,468m (+200%) | stock split, 3-for-1 (2,734 x 3 = 8,202) |
 
-Across the 100 companies, 1,729 of the 25,054 reported figures changed: 78
-are split effects and 1,651 other revisions. The dbt build checks the table
+Across the 100 companies, 1,776 of the 26,038 reported figures changed: 78
+are split effects and 1,698 other revisions. The dbt build checks the table
 with 13 rules, among them one row per company, line and year, a known ticker
 for every row, and change = latest - first on every row.
 
@@ -1053,6 +1053,177 @@ companies' ranks by hand on a five-company fixture with a tie and a missing
 value, and the benchmark recomputes every rank, count, percentile and median
 in plain Python, by counting the values below each one, from ratios it
 recomputes itself from the raw SEC facts (section 13).
+
+### Earnings quality and distress: Piotroski, Altman and Sloan
+
+The ratios above say how profitable and how indebted a company is. Three
+older, widely used scores ask two other questions: are the reported profits
+backed by cash and getting better (Piotroski's F-score, Sloan's accruals),
+and does the balance sheet look like those of companies that went bankrupt
+(Altman's Z-score)? The mart `quality_scores` computes all three for every
+company and fiscal year and keeps every input next to the result, so each
+score can be traced back to the 10-K lines it came from. The Company view's
+quality card lists them for the latest fiscal year, and the screener has a
+column and a range filter for the F-score, the Z-score and the cash-flow
+accrual ratio.
+
+**Piotroski F-score (2000).** Nine yes-or-no tests, each worth 1 point.
+Profits and cash flow are divided by total assets at the *start* of the
+year (the previous 10-K's balance), as in the paper.
+
+| # | Signal | Scores 1 when |
+|---|---|---|
+| 1 | Return on assets | net income / opening assets > 0 |
+| 2 | Operating cash flow | operating cash flow / opening assets > 0 |
+| 3 | Change in ROA | this year's ROA is above last year's |
+| 4 | Accruals | operating cash flow is above net income |
+| 5 | Change in leverage | long-term debt / average assets fell |
+| 6 | Change in liquidity | the current ratio rose |
+| 7 | No new shares | the cover-page share count is not above last year's |
+| 8 | Change in gross margin | gross margin rose |
+| 9 | Change in asset turnover | revenue / opening assets rose |
+
+Rules at the edges, each tested on a made-up company:
+
+- A change of exactly zero is not an improvement and scores 0 (a ROA of
+  66 / 1,100 = 6.00% after 60 / 1,000 = 6.00% is 0). So does a profit or a
+  cash flow of exactly zero, and an operating cash flow exactly equal to net
+  income.
+- An unchanged share count is "no new shares" and scores 1. Before the two
+  counts are compared, last year's is put on this year's basis by the stock
+  splits between them: Netflix's 427,757,100 shares at the end of 2024 are
+  4,277,571,000 after its 10-for-1 split of November 2025, more than the
+  4,222,162,150 a year later, so it scores 1. Without that step the count
+  would look ten times larger and the signal would wrongly be 0. A split is
+  only known from the stored price history, so a pair of counts older than
+  the first stored close is not compared.
+- A signal whose inputs are missing is "not available", with the reason
+  ("no FY2022 10-K stored for the beginning assets", "current assets or
+  liabilities not tagged in FY2025"). It is never counted as 0.
+
+The score is the number of 1s **out of the signals that could be computed,
+and it is always printed with that count**: "6 of 7" is not "6 of 9", and
+a company should not lose points for a line its statements do not have.
+Banks are the usual case: they print no current assets or gross profit, so
+their score is out of 6 or 7. A company's first stored year has no opening
+assets and gets no score; its second has no year-before-last and is scored
+out of the six signals that need only one earlier year. On the latest fiscal
+year 45 of the 100 companies have all nine signals and 55 fewer (34 have 8,
+14 have 7, 6 have 6 and 1 has 5); the gross margin signal is the one most
+often missing (46 companies), then the current ratio (18) and leverage (14,
+where long-term debt is not tagged).
+
+**Altman Z-score (1968) and Z'' (1995).** Altman took manufacturers that had
+gone bankrupt and similar ones that had not, and found the weighted sum of
+five ratios that best told the two groups apart:
+
+    X1 = working capital / total assets       (current assets - current liabilities)
+    X2 = retained earnings / total assets     (profits kept over the company's life)
+    X3 = EBIT / total assets                  (operating income)
+    X4 = equity / total liabilities
+    X5 = revenue / total assets
+
+    Z   = 1.2 X1 + 1.4 X2 + 3.3 X3 + 0.6 X4 + 1.0 X5     X4 at market value
+    Z'' = 6.56 X1 + 3.26 X2 + 6.72 X3 + 1.05 X4           X4 at book value, no X5
+
+Which one a company gets depends on its SIC code. Manufacturers (SIC 2000 to
+3999) get the original Z, whose X4 uses the **market** value of equity. That
+value is read point in time: the share count on the cover page of the 10-K
+for the year times the closing price on the day the 10-K was filed (the last
+close on or before it, at most 5 days earlier), never today's price. Other
+non-finance companies get Z'', which Altman built for non-manufacturers: it
+drops the revenue term (a retailer turns its assets over far faster than a
+steelmaker, whatever its health) and uses book equity. Banks, insurers and
+real-estate companies (SIC 6000 to 6799) get no Z-score at all, with that
+reason: their balance sheets are loans, deposits and policy reserves, the
+model was never fitted on them, and working capital means nothing for a
+bank. On the latest fiscal year 25 companies are manufacturers (19 scored),
+51 get Z'' (47 scored) and 24 are finance filers with no Z. The 10 without a
+score (6 manufacturers such as Johnson & Johnson, Eli Lilly and Merck, and 4
+others such as ADP) do not tag operating income (EBIT); it is not rebuilt
+from other lines.
+
+The zones are Altman's published cut-offs, and a value on a cut-off is grey:
+
+| Variant | Distress | Grey | Safe |
+|---|---|---|---|
+| Z | below 1.81 | 1.81 to 2.99 | above 2.99 |
+| Z'' | below 1.10 | 1.10 to 2.60 | above 2.60 |
+
+Worked example, Coca-Cola FY2025 (original Z; USD millions from the 10-K,
+accession 0001628280-26-010047): X1 = (31,044 - 21,281) / 104,816 = 0.0931;
+X2 = 80,382 / 104,816 = 0.7669; X3 = 13,762 / 104,816 = 0.1313; X4 =
+4,300,723,069 shares x $79.84 (the close on 20 February 2026, the filing
+date) = $343,370m over total liabilities of 70,541 = 4.8677; X5 = 47,941 /
+104,816 = 0.4574. Z = 0.1118 + 1.0736 + 0.4333 + 2.9206 + 0.4574 = 5.00,
+safe. Most of it is the market's view (the X4 term, 2.92).
+
+Netflix FY2025 (Z'', a service company): X1 = 0.0367, X2 = 0.7605, X3 =
+0.2397, X4 = book equity 26,615 / liabilities 28,982 = 0.9184, so Z'' =
+0.2406 + 2.4793 + 1.6108 + 0.9643 = 5.29, safe.
+
+On the latest fiscal year 15 manufacturers are safe and 4 grey (AbbVie,
+Amgen, Intel and RTX); of the Z'' companies 20 are safe, 14 grey and 13 in
+distress.
+
+**What the Z-score cannot say.** It is a screen for balance-sheet stress, fitted on
+US manufacturers of the 1940s to 1960s, not a probability of default. Three
+cases on the stored data show its limits:
+
+- Utilities and telecoms (Duke, NextEra, Southern, AT&T) fall in Z''
+  distress because they run with little working capital and large debts
+  against regulated, steady cash flows; the model has no idea of a
+  regulated return.
+- Companies that have bought back more shares than their accumulated profits
+  (Starbucks: retained earnings -30% of assets, negative book equity) score
+  as distressed on book values whatever their cash flow.
+- A young company with years of losses behind it (Snowflake: retained
+  earnings of -104% of assets) is in distress on X2 even with cash in the
+  bank. In the other direction, a market value far above liabilities makes
+  X4 dominate: NVIDIA's Z of 62.25 says little more than "the market values
+  it highly".
+
+**Sloan accruals (1996).** Profit is cash plus accruals: revenue booked but
+not yet collected, costs not yet paid. Sloan found that companies whose
+profits were mostly accruals tended to report lower profits later. Two
+versions, each over average total assets (this year end and last):
+
+    balance sheet: [(change in current assets - change in cash)
+                    - (change in current liabilities - change in short-term debt)
+                    - depreciation and amortization] / average assets
+    cash flow:     (net income - operating cash flow) / average assets
+
+Sloan also takes the change in income taxes payable out of current
+liabilities; that line is not in the concept dictionary, so it stays in. The
+balance-sheet version needs current assets and liabilities, which banks do
+not print, and short-term debt, which companies without any do not tag, so
+it exists for 55 of the 100 companies on the latest fiscal year; the
+cash-flow version for 99. A positive cash-flow ratio means profit ran ahead
+of cash: Coca-Cola's FY2025 is (13,107 - 7,408) / 102,682.5 = 5.55% of
+average assets, the second highest of the 100, after a year in which its
+operating cash flow fell well below net income (the same fact turns its
+Piotroski accrual signal to 0). The cause is in the cash flow statement, not
+in the ratio; a high accrual ratio is a question to ask, not a finding.
+
+**How it is checked.** Twenty-two dbt schema tests on `quality_scores`: one
+row per company and fiscal year and one for every stored year, the score
+equal to the sum of its signals and the count equal to the signals present
+(so "6 of 7" can never be stored as "6 of 9"), each signal recomputed from
+its stored measures, a signal NULL exactly when it has a reason, gross margin
+equal to mart.ratios', the variant following the SIC code and finance
+filers getting no Z with the reason, Z equal to the weighted sum of its
+terms, the zone matching the cut-offs, the market value using a close no
+later than the filing date, and the accrual ratios. The evaluation suite
+recomputes every signal, measure, term, zone and accrual ratio of all 999
+rows from the raw SEC figures, cover-page counts, closes and splits in
+separate Python (`quality` family, 27,972 values). `tests/test_quality.py`
+works Coca-Cola and Netflix by hand as above, with each input checked
+against the SEC file, and runs the mart's SQL on made-up companies for
+every boundary: each change exactly zero, an unchanged and a one-share-larger
+count, a split between the counts, a missing prior year, a score of 5 of 7,
+Z exactly on 1.81 and 2.99 and Z'' on 1.10 and 2.60, finance and missing SIC
+codes, a 10-K filed on a Saturday and one with no close in the 5 days
+before it.
 
 ## 4. Market multiples
 
@@ -3304,7 +3475,7 @@ segment's sales, goes to the passage search.
   2025, while its revenue was read from a tag that covers commissions and
   fees only; reading its net revenue instead (section 2) cleared them.
 
-## 14. The evaluation suite: 914,073 checks and 540 questions
+## 14. The evaluation suite: 967,268 checks and 540 questions
 
 Section 13 lists tests written for one case at a time. The evaluation suite
 (`python -m equity_desk.evaluation`) checks everything at once, and its
@@ -3316,7 +3487,7 @@ with `--freeze`.
 
 To see this for yourself, run `python -m equity_desk.evaluation --check`. It
 takes about a minute and prints, among other lines, "Financial checks:
-914,029 of 914,073 pass" and "Questions: 540", then "No score below
+967,224 of 967,268 pass" and "Questions: 540", then "No score below
 results/eval_scores.json." Those totals are the `counts` at the top of that
 file. The automatic build runs the same command in the step called
 "Evaluation suite" in `.github/workflows/ci.yml`. If any score, or the number
@@ -3331,7 +3502,7 @@ the checks that fail.
 The checks read the SEC files as downloaded (the committed extract), not the
 database, and compare.
 
-- **Facts (26,180 checks, all pass).** For every figure in the database: does
+- **Facts (27,164 checks, all pass).** For every figure in the database: does
   the SEC file contain exactly this value, under this tag, for this period,
   in this 10-K? Is a revenue or cash flow figure a full year (350 to 380 days,
   not a quarter)? Has no later 10-K restated it (section 2's "latest filing
@@ -3432,7 +3603,7 @@ database, and compare.
   price files are what the download wrote from each saved Yahoo response;
   a test compares them with the saved responses on a machine that has
   them.)
-- **Revisions (25,054 checks, all pass).** Every row of the revisions table
+- **Revisions (26,038 checks, all pass).** Every row of the revisions table
   (section 2) is rebuilt from the SEC file: all the 10-K rows of that tag
   and fiscal year are collected again, the earliest gives the first value,
   accession and date, the newest the latest value, and their count the
@@ -3467,6 +3638,14 @@ database, and compare.
   and the negative-equity flag, recomputed by a separate Python function from
   the yearly figures traced to the SEC files and the quarterly figures worked
   out from them. A part missing in one place must be missing in the other.
+- **Quality scores (27,972 checks, all pass).** For each of the 999
+  company-years, 28 values of section 3's quality scores: the nine Piotroski
+  signals, the score and its count of signals, the Altman variant and zone,
+  the six inputs behind the signals, the market value of equity, the five
+  terms, the Z-score and the two Sloan accrual ratios. A separate Python
+  function works them out from the yearly figures traced to the SEC files,
+  the raw cover-page counts, the raw closes and the raw split file. A value
+  missing in one place must be missing in the other.
 - **Share classes (4,095 checks, all pass).** For each of the 15 companies
   with more than one class of shares (section 4), each of its 579 filings
   is checked against the per-class counts read from that filing's own XBRL
@@ -3488,14 +3667,14 @@ database, and compare.
   then, the split factor from the price data's split file, the enterprise
   value and the three multiples. Four checks a month end: the inputs, P/E,
   EV/EBIT and EV/revenue, "not available" ones included.
-- **Every figure on the Company view (420,395 checks, all pass).** The
+- **Every figure on the Company view (443,650 checks, all pass).** The
   checks above test the database. This one tests the page a reader sees.
   For each of the 100 companies it draws the Company view exactly as the app
   does: the four statements with every stored year and the TTM column, the
   ratios with their industry strips (ranked on the fiscal year and on the
   TTM), the valuation snapshot, the DCF card at its default sliders with the
   waterfall, scenarios, tornado, football field, terminal value check, 3D view and projection
-  (for a bank, the residual income card and its waterfall instead), the DuPont card, and the valuation history on P/E,
+  (for a bank, the residual income card and its waterfall instead), the DuPont card, the quality card, and the valuation history on P/E,
   EV/EBIT and EV/revenue. Then it reads every number off the page, in the
   text, in the hover notes and in the charts, and asks where each one came
   from.
@@ -3938,7 +4117,7 @@ be checked.
 | File | Command | What it holds |
 |---|---|---|
 | `results/benchmark.json` | `python -m equity_desk.bench` | ratio reconciliation, concept coverage, DCF and backtest, search, assistant, peers, data freshness, timings |
-| `results/benchmark_local.json` | `python -m equity_desk.bench --local` | the same search and assistant measures on the filing text of all 100 companies, and the 5,200 explanations |
+| `results/benchmark_local.json` | `python -m equity_desk.bench --local` | the same search and assistant measures on the filing text of all 100 companies, and the 5,300 explanations |
 | `results/eval_scores.json` | `python -m equity_desk.evaluation --freeze` | the evaluation suite's frozen scores (section 14) |
 
 Each file starts with a `run` block. For the run behind the current README

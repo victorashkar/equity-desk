@@ -1,7 +1,7 @@
 {
   "run": {
     "command": "python -m equity_desk.bench",
-    "started_at": "2026-12-26T14:44:07-08:00",
+    "started_at": "2026-12-26T17:50:05-08:00",
     "machine": {
       "os": "macOS 26.5.1",
       "arch": "arm64",
@@ -17,14 +17,14 @@
       "scikit-learn": "1.9.1",
       "networkx": "3.6.1"
     },
-    "commit": "91137d076d1d",
+    "commit": "088cec90328d",
     "uncommitted_code_or_data": false
   },
   "extract_retrieved": "2026-12-24",
   "companies": 100,
   "rows": {
-    "fundamentals": 26180,
-    "xbrl_facts": 70356,
+    "fundamentals": 27164,
+    "xbrl_facts": 72239,
     "price_rows": 250997,
     "ratio_rows": 15984
   },
@@ -832,6 +832,114 @@
         ]
       }
     },
+    "quality_lines": {
+      "retained_earnings": {
+        "companies": 100,
+        "finance_division": 24,
+        "in": [
+          "AAPL",
+          "ABBV",
+          "ABNB",
+          "ADP",
+          "AMD",
+          "AMGN",
+          "AMT",
+          "AMZN",
+          "ANET",
+          "APP",
+          "AVGO",
+          "AXP",
+          "BAC",
+          "BKNG",
+          "BLK",
+          "BNY",
+          "BRK-B",
+          "BX",
+          "C",
+          "CAT",
+          "CDNS",
+          "CEG",
+          "CMCSA",
+          "CME",
+          "COF",
+          "COST",
+          "CRM",
+          "CRWD",
+          "CSCO",
+          "CSX",
+          "CVNA",
+          "CVS",
+          "CVX",
+          "DIS",
+          "DUK",
+          "EQIX",
+          "GE",
+          "GOOGL",
+          "GS",
+          "HCA",
+          "HD",
+          "IBKR",
+          "IBM",
+          "ICE",
+          "INTC",
+          "JNJ",
+          "JPM",
+          "KO",
+          "LLY",
+          "LOW",
+          "MA",
+          "MAR",
+          "MCD",
+          "MCK",
+          "META",
+          "MRK",
+          "MRSH",
+          "MS",
+          "MSFT",
+          "MU",
+          "NEE",
+          "NEM",
+          "NET",
+          "NFLX",
+          "NVDA",
+          "ORCL",
+          "PANW",
+          "PG",
+          "PGR",
+          "PLD",
+          "PLTR",
+          "PM",
+          "PWR",
+          "RCL",
+          "RTX",
+          "SBUX",
+          "SCCO",
+          "SCHW",
+          "SNOW",
+          "SNPS",
+          "SO",
+          "SPG",
+          "SPGI",
+          "T",
+          "TJX",
+          "TMO",
+          "TMUS",
+          "TSLA",
+          "TXN",
+          "UBER",
+          "UNH",
+          "UNP",
+          "UPS",
+          "V",
+          "VZ",
+          "WELL",
+          "WFC",
+          "WM",
+          "WMB",
+          "WMT"
+        ]
+      }
+    },
     "overall_reported_only": 0.8044,
     "derived_values": 71,
     "complete_companies": 4,
@@ -1477,6 +1585,9 @@
         "dcf_lines": [
           "ppe_net",
           "share_based_compensation"
+        ],
+        "quality_lines": [
+          "retained_earnings"
         ]
       },
       "ABBV": {
@@ -1502,6 +1613,9 @@
         "dcf_lines": [
           "ppe_net",
           "share_based_compensation"
+        ],
+        "quality_lines": [
+          "retained_earnings"
         ]
       },
       "ABNB": {
@@ -1529,6 +1643,9 @@
         "dcf_lines": [
           "ppe_net",
           "share_based_compensation"
+        ],
+        "quality_lines": [
+          "retained_earnings"
         ]
       },
       "ADP": {
@@ -1552,6 +1669,9 @@
         "dcf_lines": [
           "ppe_net",
           "share_based_compensation"
+        ],
+        "quality_lines": [
+          "retained_earnings"
         ]
       },
       "AMD": {
@@ -1578,6 +1698,9 @@
         "dcf_lines": [
           "ppe_net",
           "share_based_compensation"
+        ],
+        "quality_lines": [
+          "retained_earnings"
         ]
       },
       "AMGN": {
@@ -1600,6 +1723,9 @@
         "dcf_lines": [
           "ppe_net",
           "share_based_compensation"
+        ],
+        "quality_lines": [
+          "retained_earnings"
         ]
       },
       "AMT": {
@@ -1622,6 +1748,9 @@
         "dcf_lines": [
           "ppe_net",
           "share_based_compensation"
+        ],
+        "quality_lines": [
+          "retained_earnings"
         ]
       },
       "AMZN": {
@@ -1650,6 +1779,9 @@
         "dcf_lines": [
           "ppe_net",
           "share_based_compensation"
+        ],
+        "quality_lines": [
+          "retained_earnings"
         ]
       },
       "ANET": {
@@ -1674,6 +1806,9 @@
         "dcf_lines": [
           "ppe_net",
           "share_based_compensation"
+        ],
+        "quality_lines": [
+          "retained_earnings"
         ]
       },
       "APP": {
@@ -1699,6 +1834,9 @@
         "dcf_lines": [
           "ppe_net",
           "share_based_compensation"
+        ],
+        "quality_lines": [
+          "retained_earnings"
         ]
       },
       "AVGO": {
@@ -1719,6 +1857,9 @@
         "dcf_lines": [
           "ppe_net",
           "share_based_compensation"
+        ],
+        "quality_lines": [
+          "retained_earnings"
         ]
       },
       "AXP": {
@@ -1749,6 +1890,9 @@
         "dcf_lines": [
           "ppe_net",
           "share_based_compensation"
+        ],
+        "quality_lines": [
+          "retained_earnings"
         ]
       },
       "BAC": {
@@ -1783,6 +1927,9 @@
         "dcf_lines": [
           "ppe_net",
           "share_based_compensation"
+        ],
+        "quality_lines": [
+          "retained_earnings"
         ]
       },
       "BKNG": {
@@ -1806,6 +1953,9 @@
         "dcf_lines": [
           "ppe_net",
           "share_based_compensation"
+        ],
+        "quality_lines": [
+          "retained_earnings"
         ]
       },
       "BLK": {
@@ -1834,6 +1984,9 @@
         "dcf_lines": [
           "ppe_net",
           "share_based_compensation"
+        ],
+        "quality_lines": [
+          "retained_earnings"
         ]
       },
       "BNY": {
@@ -1866,6 +2019,9 @@
         "dcf_lines": [
           "ppe_net",
           "share_based_compensation"
+        ],
+        "quality_lines": [
+          "retained_earnings"
         ]
       },
       "BRK-B": {
@@ -1897,7 +2053,10 @@
           "operating_lease_cost",
           "operating_lease_liability"
         ],
-        "dcf_lines": []
+        "dcf_lines": [],
+        "quality_lines": [
+          "retained_earnings"
+        ]
       },
       "BX": {
         "fiscal_year": 2025,
@@ -1926,6 +2085,9 @@
         "dcf_lines": [
           "ppe_net",
           "share_based_compensation"
+        ],
+        "quality_lines": [
+          "retained_earnings"
         ]
       },
       "C": {
@@ -1957,6 +2119,9 @@
         ],
         "dcf_lines": [
           "ppe_net"
+        ],
+        "quality_lines": [
+          "retained_earnings"
         ]
       },
       "CAT": {
@@ -1981,6 +2146,9 @@
         "dcf_lines": [
           "ppe_net",
           "share_based_compensation"
+        ],
+        "quality_lines": [
+          "retained_earnings"
         ]
       },
       "CDNS": {
@@ -2010,6 +2178,9 @@
         "dcf_lines": [
           "ppe_net",
           "share_based_compensation"
+        ],
+        "quality_lines": [
+          "retained_earnings"
         ]
       },
       "CEG": {
@@ -2035,6 +2206,9 @@
         "dcf_lines": [
           "ppe_net",
           "share_based_compensation"
+        ],
+        "quality_lines": [
+          "retained_earnings"
         ]
       },
       "CMCSA": {
@@ -2062,6 +2236,9 @@
         "dcf_lines": [
           "ppe_net",
           "share_based_compensation"
+        ],
+        "quality_lines": [
+          "retained_earnings"
         ]
       },
       "CME": {
@@ -2087,6 +2264,9 @@
         "dcf_lines": [
           "ppe_net",
           "share_based_compensation"
+        ],
+        "quality_lines": [
+          "retained_earnings"
         ]
       },
       "COF": {
@@ -2118,6 +2298,9 @@
         "dcf_lines": [
           "ppe_net",
           "share_based_compensation"
+        ],
+        "quality_lines": [
+          "retained_earnings"
         ]
       },
       "COST": {
@@ -2140,6 +2323,9 @@
         "dcf_lines": [
           "ppe_net",
           "share_based_compensation"
+        ],
+        "quality_lines": [
+          "retained_earnings"
         ]
       },
       "CRM": {
@@ -2161,6 +2347,9 @@
         "dcf_lines": [
           "ppe_net",
           "share_based_compensation"
+        ],
+        "quality_lines": [
+          "retained_earnings"
         ]
       },
       "CRWD": {
@@ -2189,6 +2378,9 @@
         "dcf_lines": [
           "ppe_net",
           "share_based_compensation"
+        ],
+        "quality_lines": [
+          "retained_earnings"
         ]
       },
       "CSCO": {
@@ -2213,6 +2405,9 @@
         "dcf_lines": [
           "ppe_net",
           "share_based_compensation"
+        ],
+        "quality_lines": [
+          "retained_earnings"
         ]
       },
       "CSX": {
@@ -2237,6 +2432,9 @@
         "dcf_lines": [
           "ppe_net",
           "share_based_compensation"
+        ],
+        "quality_lines": [
+          "retained_earnings"
         ]
       },
       "CVNA": {
@@ -2262,6 +2460,9 @@
         "dcf_lines": [
           "ppe_net",
           "share_based_compensation"
+        ],
+        "quality_lines": [
+          "retained_earnings"
         ]
       },
       "CVS": {
@@ -2288,6 +2489,9 @@
         "dcf_lines": [
           "ppe_net",
           "share_based_compensation"
+        ],
+        "quality_lines": [
+          "retained_earnings"
         ]
       },
       "CVX": {
@@ -2310,6 +2514,9 @@
         ],
         "dcf_lines": [
           "ppe_net"
+        ],
+        "quality_lines": [
+          "retained_earnings"
         ]
       },
       "DIS": {
@@ -2335,6 +2542,9 @@
         "dcf_lines": [
           "ppe_net",
           "share_based_compensation"
+        ],
+        "quality_lines": [
+          "retained_earnings"
         ]
       },
       "DUK": {
@@ -2362,6 +2572,9 @@
         "dcf_lines": [
           "ppe_net",
           "share_based_compensation"
+        ],
+        "quality_lines": [
+          "retained_earnings"
         ]
       },
       "EQIX": {
@@ -2388,6 +2601,9 @@
         "dcf_lines": [
           "ppe_net",
           "share_based_compensation"
+        ],
+        "quality_lines": [
+          "retained_earnings"
         ]
       },
       "GE": {
@@ -2410,6 +2626,9 @@
         ],
         "dcf_lines": [
           "share_based_compensation"
+        ],
+        "quality_lines": [
+          "retained_earnings"
         ]
       },
       "GOOGL": {
@@ -2434,6 +2653,9 @@
         "dcf_lines": [
           "ppe_net",
           "share_based_compensation"
+        ],
+        "quality_lines": [
+          "retained_earnings"
         ]
       },
       "GS": {
@@ -2465,6 +2687,9 @@
         "dcf_lines": [
           "ppe_net",
           "share_based_compensation"
+        ],
+        "quality_lines": [
+          "retained_earnings"
         ]
       },
       "HCA": {
@@ -2491,6 +2716,9 @@
         "dcf_lines": [
           "ppe_net",
           "share_based_compensation"
+        ],
+        "quality_lines": [
+          "retained_earnings"
         ]
       },
       "HD": {
@@ -2512,6 +2740,9 @@
         "dcf_lines": [
           "ppe_net",
           "share_based_compensation"
+        ],
+        "quality_lines": [
+          "retained_earnings"
         ]
       },
       "IBKR": {
@@ -2543,6 +2774,9 @@
         "dcf_lines": [
           "ppe_net",
           "share_based_compensation"
+        ],
+        "quality_lines": [
+          "retained_earnings"
         ]
       },
       "IBM": {
@@ -2567,6 +2801,9 @@
         "dcf_lines": [
           "ppe_net",
           "share_based_compensation"
+        ],
+        "quality_lines": [
+          "retained_earnings"
         ]
       },
       "ICE": {
@@ -2591,6 +2828,9 @@
         ],
         "dcf_lines": [
           "share_based_compensation"
+        ],
+        "quality_lines": [
+          "retained_earnings"
         ]
       },
       "INTC": {
@@ -2614,6 +2854,9 @@
         "dcf_lines": [
           "ppe_net",
           "share_based_compensation"
+        ],
+        "quality_lines": [
+          "retained_earnings"
         ]
       },
       "JNJ": {
@@ -2635,6 +2878,9 @@
         "dcf_lines": [
           "ppe_net",
           "share_based_compensation"
+        ],
+        "quality_lines": [
+          "retained_earnings"
         ]
       },
       "JPM": {
@@ -2667,6 +2913,9 @@
         ],
         "dcf_lines": [
           "share_based_compensation"
+        ],
+        "quality_lines": [
+          "retained_earnings"
         ]
       },
       "KO": {
@@ -2691,6 +2940,9 @@
         "dcf_lines": [
           "ppe_net",
           "share_based_compensation"
+        ],
+        "quality_lines": [
+          "retained_earnings"
         ]
       },
       "LLY": {
@@ -2713,6 +2965,9 @@
         "dcf_lines": [
           "ppe_net",
           "share_based_compensation"
+        ],
+        "quality_lines": [
+          "retained_earnings"
         ]
       },
       "LOW": {
@@ -2735,6 +2990,9 @@
         "dcf_lines": [
           "ppe_net",
           "share_based_compensation"
+        ],
+        "quality_lines": [
+          "retained_earnings"
         ]
       },
       "MA": {
@@ -2757,6 +3015,9 @@
         "dcf_lines": [
           "ppe_net",
           "share_based_compensation"
+        ],
+        "quality_lines": [
+          "retained_earnings"
         ]
       },
       "MAR": {
@@ -2782,6 +3043,9 @@
         "dcf_lines": [
           "ppe_net",
           "share_based_compensation"
+        ],
+        "quality_lines": [
+          "retained_earnings"
         ]
       },
       "MCD": {
@@ -2805,6 +3069,9 @@
         "dcf_lines": [
           "ppe_net",
           "share_based_compensation"
+        ],
+        "quality_lines": [
+          "retained_earnings"
         ]
       },
       "MCK": {
@@ -2828,6 +3095,9 @@
         "dcf_lines": [
           "ppe_net",
           "share_based_compensation"
+        ],
+        "quality_lines": [
+          "retained_earnings"
         ]
       },
       "META": {
@@ -2851,6 +3121,9 @@
         "dcf_lines": [
           "ppe_net",
           "share_based_compensation"
+        ],
+        "quality_lines": [
+          "retained_earnings"
         ]
       },
       "MRK": {
@@ -2876,6 +3149,9 @@
         "dcf_lines": [
           "ppe_net",
           "share_based_compensation"
+        ],
+        "quality_lines": [
+          "retained_earnings"
         ]
       },
       "MRSH": {
@@ -2902,6 +3178,9 @@
         "dcf_lines": [
           "ppe_net",
           "share_based_compensation"
+        ],
+        "quality_lines": [
+          "retained_earnings"
         ]
       },
       "MS": {
@@ -2934,6 +3213,9 @@
         ],
         "dcf_lines": [
           "share_based_compensation"
+        ],
+        "quality_lines": [
+          "retained_earnings"
         ]
       },
       "MSFT": {
@@ -2956,6 +3238,9 @@
         "dcf_lines": [
           "ppe_net",
           "share_based_compensation"
+        ],
+        "quality_lines": [
+          "retained_earnings"
         ]
       },
       "MU": {
@@ -2972,6 +3257,9 @@
         "dcf_lines": [
           "ppe_net",
           "share_based_compensation"
+        ],
+        "quality_lines": [
+          "retained_earnings"
         ]
       },
       "NEE": {
@@ -3000,6 +3288,9 @@
         "dcf_lines": [
           "ppe_net",
           "share_based_compensation"
+        ],
+        "quality_lines": [
+          "retained_earnings"
         ]
       },
       "NEM": {
@@ -3024,6 +3315,9 @@
         "dcf_lines": [
           "ppe_net",
           "share_based_compensation"
+        ],
+        "quality_lines": [
+          "retained_earnings"
         ]
       },
       "NET": {
@@ -3048,6 +3342,9 @@
         "dcf_lines": [
           "ppe_net",
           "share_based_compensation"
+        ],
+        "quality_lines": [
+          "retained_earnings"
         ]
       },
       "NFLX": {
@@ -3072,6 +3369,9 @@
         "dcf_lines": [
           "ppe_net",
           "share_based_compensation"
+        ],
+        "quality_lines": [
+          "retained_earnings"
         ]
       },
       "NVDA": {
@@ -3090,6 +3390,9 @@
         "dcf_lines": [
           "ppe_net",
           "share_based_compensation"
+        ],
+        "quality_lines": [
+          "retained_earnings"
         ]
       },
       "ORCL": {
@@ -3118,6 +3421,9 @@
         "dcf_lines": [
           "ppe_net",
           "share_based_compensation"
+        ],
+        "quality_lines": [
+          "retained_earnings"
         ]
       },
       "PANW": {
@@ -3145,6 +3451,9 @@
         "dcf_lines": [
           "ppe_net",
           "share_based_compensation"
+        ],
+        "quality_lines": [
+          "retained_earnings"
         ]
       },
       "PG": {
@@ -3165,6 +3474,9 @@
         "dcf_lines": [
           "ppe_net",
           "share_based_compensation"
+        ],
+        "quality_lines": [
+          "retained_earnings"
         ]
       },
       "PGR": {
@@ -3193,6 +3505,9 @@
         "dcf_lines": [
           "ppe_net",
           "share_based_compensation"
+        ],
+        "quality_lines": [
+          "retained_earnings"
         ]
       },
       "PLD": {
@@ -3221,6 +3536,9 @@
         "dcf_lines": [
           "ppe_net",
           "share_based_compensation"
+        ],
+        "quality_lines": [
+          "retained_earnings"
         ]
       },
       "PLTR": {
@@ -3247,6 +3565,9 @@
         "dcf_lines": [
           "ppe_net",
           "share_based_compensation"
+        ],
+        "quality_lines": [
+          "retained_earnings"
         ]
       },
       "PM": {
@@ -3269,6 +3590,9 @@
         ],
         "dcf_lines": [
           "ppe_net"
+        ],
+        "quality_lines": [
+          "retained_earnings"
         ]
       },
       "PWR": {
@@ -3290,6 +3614,9 @@
         "dcf_lines": [
           "ppe_net",
           "share_based_compensation"
+        ],
+        "quality_lines": [
+          "retained_earnings"
         ]
       },
       "RCL": {
@@ -3311,6 +3638,9 @@
         "dcf_lines": [
           "ppe_net",
           "share_based_compensation"
+        ],
+        "quality_lines": [
+          "retained_earnings"
         ]
       },
       "RTX": {
@@ -3336,6 +3666,9 @@
         "dcf_lines": [
           "ppe_net",
           "share_based_compensation"
+        ],
+        "quality_lines": [
+          "retained_earnings"
         ]
       },
       "SBUX": {
@@ -3360,6 +3693,9 @@
         "dcf_lines": [
           "ppe_net",
           "share_based_compensation"
+        ],
+        "quality_lines": [
+          "retained_earnings"
         ]
       },
       "SCCO": {
@@ -3385,6 +3721,9 @@
         ],
         "dcf_lines": [
           "ppe_net"
+        ],
+        "quality_lines": [
+          "retained_earnings"
         ]
       },
       "SCHW": {
@@ -3419,6 +3758,9 @@
         "dcf_lines": [
           "ppe_net",
           "share_based_compensation"
+        ],
+        "quality_lines": [
+          "retained_earnings"
         ]
       },
       "SNOW": {
@@ -3445,6 +3787,9 @@
         "dcf_lines": [
           "ppe_net",
           "share_based_compensation"
+        ],
+        "quality_lines": [
+          "retained_earnings"
         ]
       },
       "SNPS": {
@@ -3471,6 +3816,9 @@
         "dcf_lines": [
           "ppe_net",
           "share_based_compensation"
+        ],
+        "quality_lines": [
+          "retained_earnings"
         ]
       },
       "SO": {
@@ -3494,7 +3842,10 @@
           "operating_lease_cost",
           "operating_lease_liability"
         ],
-        "dcf_lines": []
+        "dcf_lines": [],
+        "quality_lines": [
+          "retained_earnings"
+        ]
       },
       "SPG": {
         "fiscal_year": 2025,
@@ -3520,7 +3871,10 @@
           "operating_lease_liability",
           "preferred_stock"
         ],
-        "dcf_lines": []
+        "dcf_lines": [],
+        "quality_lines": [
+          "retained_earnings"
+        ]
       },
       "SPGI": {
         "fiscal_year": 2025,
@@ -3543,6 +3897,9 @@
         "dcf_lines": [
           "ppe_net",
           "share_based_compensation"
+        ],
+        "quality_lines": [
+          "retained_earnings"
         ]
       },
       "T": {
@@ -3568,6 +3925,9 @@
         "dcf_lines": [
           "ppe_net",
           "share_based_compensation"
+        ],
+        "quality_lines": [
+          "retained_earnings"
         ]
       },
       "TJX": {
@@ -3592,6 +3952,9 @@
         "dcf_lines": [
           "ppe_net",
           "share_based_compensation"
+        ],
+        "quality_lines": [
+          "retained_earnings"
         ]
       },
       "TMO": {
@@ -3619,6 +3982,9 @@
         "dcf_lines": [
           "ppe_net",
           "share_based_compensation"
+        ],
+        "quality_lines": [
+          "retained_earnings"
         ]
       },
       "TMUS": {
@@ -3646,6 +4012,9 @@
         "dcf_lines": [
           "ppe_net",
           "share_based_compensation"
+        ],
+        "quality_lines": [
+          "retained_earnings"
         ]
       },
       "TSLA": {
@@ -3671,6 +4040,9 @@
         "dcf_lines": [
           "ppe_net",
           "share_based_compensation"
+        ],
+        "quality_lines": [
+          "retained_earnings"
         ]
       },
       "TXN": {
@@ -3693,6 +4065,9 @@
         "dcf_lines": [
           "ppe_net",
           "share_based_compensation"
+        ],
+        "quality_lines": [
+          "retained_earnings"
         ]
       },
       "UBER": {
@@ -3718,6 +4093,9 @@
         "dcf_lines": [
           "ppe_net",
           "share_based_compensation"
+        ],
+        "quality_lines": [
+          "retained_earnings"
         ]
       },
       "UNH": {
@@ -3742,6 +4120,9 @@
         "dcf_lines": [
           "ppe_net",
           "share_based_compensation"
+        ],
+        "quality_lines": [
+          "retained_earnings"
         ]
       },
       "UNP": {
@@ -3767,6 +4148,9 @@
         "dcf_lines": [
           "ppe_net",
           "share_based_compensation"
+        ],
+        "quality_lines": [
+          "retained_earnings"
         ]
       },
       "UPS": {
@@ -3792,6 +4176,9 @@
         "dcf_lines": [
           "ppe_net",
           "share_based_compensation"
+        ],
+        "quality_lines": [
+          "retained_earnings"
         ]
       },
       "V": {
@@ -3817,6 +4204,9 @@
         "dcf_lines": [
           "ppe_net",
           "share_based_compensation"
+        ],
+        "quality_lines": [
+          "retained_earnings"
         ]
       },
       "VZ": {
@@ -3845,6 +4235,9 @@
         ],
         "dcf_lines": [
           "ppe_net"
+        ],
+        "quality_lines": [
+          "retained_earnings"
         ]
       },
       "WELL": {
@@ -3875,6 +4268,9 @@
         ],
         "dcf_lines": [
           "share_based_compensation"
+        ],
+        "quality_lines": [
+          "retained_earnings"
         ]
       },
       "WFC": {
@@ -3907,6 +4303,9 @@
         "dcf_lines": [
           "ppe_net",
           "share_based_compensation"
+        ],
+        "quality_lines": [
+          "retained_earnings"
         ]
       },
       "WM": {
@@ -3930,6 +4329,9 @@
         "dcf_lines": [
           "ppe_net",
           "share_based_compensation"
+        ],
+        "quality_lines": [
+          "retained_earnings"
         ]
       },
       "WMB": {
@@ -3957,6 +4359,9 @@
         "dcf_lines": [
           "ppe_net",
           "share_based_compensation"
+        ],
+        "quality_lines": [
+          "retained_earnings"
         ]
       },
       "WMT": {
@@ -3982,6 +4387,9 @@
         "dcf_lines": [
           "ppe_net",
           "share_based_compensation"
+        ],
+        "quality_lines": [
+          "retained_earnings"
         ]
       }
     }
@@ -4138,8 +4546,8 @@
     "companies": 100,
     "complete_defaults": 55,
     "attribution_all_moved": {
-      "p50_ms": 75.38,
-      "p95_ms": 77.23,
+      "p50_ms": 75.68,
+      "p95_ms": 76.84,
       "n": 55,
       "available": 55,
       "max_sum_error": 9.094947017729282e-13
@@ -4776,8 +5184,8 @@
       "sbc_rate": 2
     },
     "slider_recompute": {
-      "p50_ms": 20.58,
-      "p95_ms": 22.85,
+      "p50_ms": 18.5,
+      "p95_ms": 19.73,
       "n": 200
     },
     "reverse_dcf": {
@@ -6378,8 +6786,8 @@
     "companies": 100,
     "basis": {
       "FY": 5615,
-      "TTM": 5757,
-      "none": 381
+      "none": 381,
+      "TTM": 5757
     },
     "first_ttm": "2021-11-30",
     "pe": {
@@ -27085,8 +27493,8 @@
       "documents": 10,
       "passages": 3708,
       "vocabulary": 109785,
-      "load_s": 0.009,
-      "index_build_s": 0.3,
+      "load_s": 0.008,
+      "index_build_s": 0.293,
       "retrieval": {
         "queries": 22,
         "k": 5,
@@ -27151,9 +27559,9 @@
       },
       "latency": {
         "searches": 440,
-        "median_ms": 0.88,
-        "p95_ms": 1.04,
-        "max_ms": 1.22
+        "median_ms": 0.89,
+        "p95_ms": 1.06,
+        "max_ms": 1.3
       }
     },
     "universe": {
@@ -27238,11 +27646,11 @@
       "p-msft-copilot"
     ],
     "latency_ms": {
-      "median": 1.14,
-      "p95": 3.06,
-      "max": 7.63
+      "median": 1.21,
+      "p95": 2.93,
+      "max": 7.73
     },
-    "setup_s": 0.301
+    "setup_s": 0.304
   },
   "peers": {
     "companies": 100,
@@ -27402,8 +27810,8 @@
         "in_group": 59
       }
     },
-    "fit_ms": 46.5,
-    "graph_build_ms": 3.8
+    "fit_ms": 48.2,
+    "graph_build_ms": 3.7
   },
   "freshness": {
     "as_of": "2026-12-26",
@@ -27442,7 +27850,7 @@
       },
       {
         "table": "raw.xbrl_facts",
-        "rows": 70356,
+        "rows": 72239,
         "retrieved_at": "2026-12-22T10:12:13Z",
         "age_days": 4,
         "max_age_days": 8,
@@ -27625,18 +28033,18 @@
   },
   "speed": {
     "warehouse_build": {
-      "p50_ms": 9416.32,
-      "p95_ms": 9453.21,
+      "p50_ms": 9553.47,
+      "p95_ms": 9598.38,
       "n": 5
     },
     "company_view_queries": {
-      "p50_ms": 10.08,
-      "p95_ms": 10.87,
+      "p50_ms": 9.43,
+      "p95_ms": 10.43,
       "n": 100
     },
     "screener_refresh": {
-      "p50_ms": 3.81,
-      "p95_ms": 4.16,
+      "p50_ms": 4.63,
+      "p95_ms": 5.0,
       "n": 200,
       "universe": 100,
       "result_sizes": {
