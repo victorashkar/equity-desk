@@ -1,0 +1,876 @@
+{
+ "filings": [
+  {
+   "accession": "0000004962-20-000030",
+   "cik": 4962,
+   "documents": [
+    {
+     "exhibit": "",
+     "file": "AXP_10-K_0000004962-20-000030.jsonl.gz",
+     "passages": 753,
+     "retrieved_at": "2026-12-27T15:32:56Z",
+     "url": "https://www.sec.gov/Archives/edgar/data/4962/000000496220000030/axp-20191231.htm"
+    }
+   ],
+   "filing_date": "2020-02-13",
+   "fiscal_year": 2019,
+   "index_url": "https://www.sec.gov/Archives/edgar/data/4962/000000496220000030/0000004962-20-000030-index.html",
+   "report_date": "2019-12-31",
+   "submissions_url": "https://data.sec.gov/submissions/CIK0000004962.json",
+   "ticker": "AXP",
+   "url": "https://www.sec.gov/Archives/edgar/data/4962/000000496220000030/axp-20191231.htm"
+  },
+  {
+   "accession": "0000004962-21-000013",
+   "cik": 4962,
+   "documents": [
+    {
+     "exhibit": "",
+     "file": "AXP_10-K_0000004962-21-000013.jsonl.gz",
+     "passages": 780,
+     "retrieved_at": "2026-12-27T15:32:57Z",
+     "url": "https://www.sec.gov/Archives/edgar/data/4962/000000496221000013/axp-20201231.htm"
+    }
+   ],
+   "filing_date": "2021-02-12",
+   "fiscal_year": 2020,
+   "index_url": "https://www.sec.gov/Archives/edgar/data/4962/000000496221000013/0000004962-21-000013-index.html",
+   "report_date": "2020-12-31",
+   "submissions_url": "https://data.sec.gov/submissions/CIK0000004962.json",
+   "ticker": "AXP",
+   "url": "https://www.sec.gov/Archives/edgar/data/4962/000000496221000013/axp-20201231.htm"
+  },
+  {
+   "accession": "0000004962-22-000008",
+   "cik": 4962,
+   "documents": [
+    {
+     "exhibit": "",
+     "file": "AXP_10-K_0000004962-22-000008.jsonl.gz",
+     "passages": 790,
+     "retrieved_at": "2026-12-27T15:32:57Z",
+     "url": "https://www.sec.gov/Archives/edgar/data/4962/000000496222000008/axp-20211231.htm"
+    }
+   ],
+   "filing_date": "2022-02-11",
+   "fiscal_year": 2021,
+   "index_url": "https://www.sec.gov/Archives/edgar/data/4962/000000496222000008/0000004962-22-000008-index.html",
+   "report_date": "2021-12-31",
+   "submissions_url": "https://data.sec.gov/submissions/CIK0000004962.json",
+   "ticker": "AXP",
+   "url": "https://www.sec.gov/Archives/edgar/data/4962/000000496222000008/axp-20211231.htm"
+  },
+  {
+   "accession": "0000004962-23-000006",
+   "cik": 4962,
+   "documents": [
+    {
+     "exhibit": "",
+     "file": "AXP_10-K_0000004962-23-000006.jsonl.gz",
+     "passages": 781,
+     "retrieved_at": "2026-12-27T15:32:58Z",
+     "url": "https://www.sec.gov/Archives/edgar/data/4962/000000496223000006/axp-20221231.htm"
+    }
+   ],
+   "filing_date": "2023-02-10",
+   "fiscal_year": 2022,
+   "index_url": "https://www.sec.gov/Archives/edgar/data/4962/000000496223000006/0000004962-23-000006-index.html",
+   "report_date": "2022-12-31",
+   "submissions_url": "https://data.sec.gov/submissions/CIK0000004962.json",
+   "ticker": "AXP",
+   "url": "https://www.sec.gov/Archives/edgar/data/4962/000000496223000006/axp-20221231.htm"
+  },
+  {
+   "accession": "0000070858-20-000011",
+   "cik": 70858,
+   "documents": [
+    {
+     "exhibit": "",
+     "file": "BAC_10-K_0000070858-20-000011.jsonl.gz",
+     "passages": 1124,
+     "retrieved_at": "2026-12-27T15:32:59Z",
+     "url": "https://www.sec.gov/Archives/edgar/data/70858/000007085820000011/bac-1231201910xk.htm"
+    }
+   ],
+   "filing_date": "2020-02-19",
+   "fiscal_year": 2019,
+   "index_url": "https://www.sec.gov/Archives/edgar/data/70858/000007085820000011/0000070858-20-000011-index.html",
+   "report_date": "2019-12-31",
+   "submissions_url": "https://data.sec.gov/submissions/CIK0000070858.json",
+   "ticker": "BAC",
+   "url": "https://www.sec.gov/Archives/edgar/data/70858/000007085820000011/bac-1231201910xk.htm"
+  },
+  {
+   "accession": "0000070858-21-000023",
+   "cik": 70858,
+   "documents": [
+    {
+     "exhibit": "",
+     "file": "BAC_10-K_0000070858-21-000023.jsonl.gz",
+     "passages": 1285,
+     "retrieved_at": "2026-12-27T15:33:02Z",
+     "url": "https://www.sec.gov/Archives/edgar/data/70858/000007085821000023/bac-20201231.htm"
+    }
+   ],
+   "filing_date": "2021-02-24",
+   "fiscal_year": 2020,
+   "index_url": "https://www.sec.gov/Archives/edgar/data/70858/000007085821000023/0000070858-21-000023-index.html",
+   "report_date": "2020-12-31",
+   "submissions_url": "https://data.sec.gov/submissions/CIK0000070858.json",
+   "ticker": "BAC",
+   "url": "https://www.sec.gov/Archives/edgar/data/70858/000007085821000023/bac-20201231.htm"
+  },
+  {
+   "accession": "0000070858-22-000062",
+   "cik": 70858,
+   "documents": [
+    {
+     "exhibit": "",
+     "file": "BAC_10-K_0000070858-22-000062.jsonl.gz",
+     "passages": 1239,
+     "retrieved_at": "2026-12-27T15:33:04Z",
+     "url": "https://www.sec.gov/Archives/edgar/data/70858/000007085822000062/bac-20211231.htm"
+    }
+   ],
+   "filing_date": "2022-02-22",
+   "fiscal_year": 2021,
+   "index_url": "https://www.sec.gov/Archives/edgar/data/70858/000007085822000062/0000070858-22-000062-index.html",
+   "report_date": "2021-12-31",
+   "submissions_url": "https://data.sec.gov/submissions/CIK0000070858.json",
+   "ticker": "BAC",
+   "url": "https://www.sec.gov/Archives/edgar/data/70858/000007085822000062/bac-20211231.htm"
+  },
+  {
+   "accession": "0000070858-23-000092",
+   "cik": 70858,
+   "documents": [
+    {
+     "exhibit": "",
+     "file": "BAC_10-K_0000070858-23-000092.jsonl.gz",
+     "passages": 1211,
+     "retrieved_at": "2026-12-27T15:33:06Z",
+     "url": "https://www.sec.gov/Archives/edgar/data/70858/000007085823000092/bac-20221231.htm"
+    }
+   ],
+   "filing_date": "2023-02-22",
+   "fiscal_year": 2022,
+   "index_url": "https://www.sec.gov/Archives/edgar/data/70858/000007085823000092/0000070858-23-000092-index.html",
+   "report_date": "2022-12-31",
+   "submissions_url": "https://data.sec.gov/submissions/CIK0000070858.json",
+   "ticker": "BAC",
+   "url": "https://www.sec.gov/Archives/edgar/data/70858/000007085823000092/bac-20221231.htm"
+  },
+  {
+   "accession": "0001390777-20-000044",
+   "cik": 1390777,
+   "documents": [
+    {
+     "exhibit": "",
+     "file": "BNY_10-K_0001390777-20-000044.jsonl.gz",
+     "passages": 93,
+     "retrieved_at": "2026-12-27T15:33:07Z",
+     "url": "https://www.sec.gov/Archives/edgar/data/1390777/000139077720000044/form10-k4q19.htm"
+    },
+    {
+     "exhibit": "EX-13",
+     "file": "BNY_10-K_0001390777-20-000044_EX-13.jsonl.gz",
+     "passages": 918,
+     "retrieved_at": "2026-12-27T15:33:07Z",
+     "url": "https://www.sec.gov/Archives/edgar/data/1390777/000139077720000044/form10-kex1314q19.htm"
+    }
+   ],
+   "filing_date": "2020-02-27",
+   "fiscal_year": 2019,
+   "index_url": "https://www.sec.gov/Archives/edgar/data/1390777/000139077720000044/0001390777-20-000044-index.html",
+   "report_date": "2019-12-31",
+   "submissions_url": "https://data.sec.gov/submissions/CIK0001390777.json",
+   "ticker": "BNY",
+   "url": "https://www.sec.gov/Archives/edgar/data/1390777/000139077720000044/form10-k4q19.htm"
+  },
+  {
+   "accession": "0001390777-21-000037",
+   "cik": 1390777,
+   "documents": [
+    {
+     "exhibit": "",
+     "file": "BNY_10-K_0001390777-21-000037.jsonl.gz",
+     "passages": 95,
+     "retrieved_at": "2026-12-27T15:33:08Z",
+     "url": "https://www.sec.gov/Archives/edgar/data/1390777/000139077721000037/bk-20201231.htm"
+    },
+    {
+     "exhibit": "EX-13",
+     "file": "BNY_10-K_0001390777-21-000037_EX-13.jsonl.gz",
+     "passages": 1080,
+     "retrieved_at": "2026-12-27T15:33:09Z",
+     "url": "https://www.sec.gov/Archives/edgar/data/1390777/000139077721000037/bk-20201231_d2.htm"
+    }
+   ],
+   "filing_date": "2021-02-25",
+   "fiscal_year": 2020,
+   "index_url": "https://www.sec.gov/Archives/edgar/data/1390777/000139077721000037/0001390777-21-000037-index.html",
+   "report_date": "2020-12-31",
+   "submissions_url": "https://data.sec.gov/submissions/CIK0001390777.json",
+   "ticker": "BNY",
+   "url": "https://www.sec.gov/Archives/edgar/data/1390777/000139077721000037/bk-20201231.htm"
+  },
+  {
+   "accession": "0001390777-22-000043",
+   "cik": 1390777,
+   "documents": [
+    {
+     "exhibit": "",
+     "file": "BNY_10-K_0001390777-22-000043.jsonl.gz",
+     "passages": 91,
+     "retrieved_at": "2026-12-27T15:33:09Z",
+     "url": "https://www.sec.gov/Archives/edgar/data/1390777/000139077722000043/bk-20211231.htm"
+    },
+    {
+     "exhibit": "EX-13",
+     "file": "BNY_10-K_0001390777-22-000043_EX-13.jsonl.gz",
+     "passages": 1047,
+     "retrieved_at": "2026-12-27T15:33:10Z",
+     "url": "https://www.sec.gov/Archives/edgar/data/1390777/000139077722000043/bk-20211231_d2.htm"
+    }
+   ],
+   "filing_date": "2022-02-25",
+   "fiscal_year": 2021,
+   "index_url": "https://www.sec.gov/Archives/edgar/data/1390777/000139077722000043/0001390777-22-000043-index.html",
+   "report_date": "2021-12-31",
+   "submissions_url": "https://data.sec.gov/submissions/CIK0001390777.json",
+   "ticker": "BNY",
+   "url": "https://www.sec.gov/Archives/edgar/data/1390777/000139077722000043/bk-20211231.htm"
+  },
+  {
+   "accession": "0001390777-23-000033",
+   "cik": 1390777,
+   "documents": [
+    {
+     "exhibit": "",
+     "file": "BNY_10-K_0001390777-23-000033.jsonl.gz",
+     "passages": 97,
+     "retrieved_at": "2026-12-27T15:33:11Z",
+     "url": "https://www.sec.gov/Archives/edgar/data/1390777/000139077723000033/bk-20221231.htm"
+    },
+    {
+     "exhibit": "EX-13",
+     "file": "BNY_10-K_0001390777-23-000033_EX-13.jsonl.gz",
+     "passages": 1043,
+     "retrieved_at": "2026-12-27T15:33:11Z",
+     "url": "https://www.sec.gov/Archives/edgar/data/1390777/000139077723000033/bk-20221231_d2.htm"
+    }
+   ],
+   "filing_date": "2023-02-27",
+   "fiscal_year": 2022,
+   "index_url": "https://www.sec.gov/Archives/edgar/data/1390777/000139077723000033/0001390777-23-000033-index.html",
+   "report_date": "2022-12-31",
+   "submissions_url": "https://data.sec.gov/submissions/CIK0001390777.json",
+   "ticker": "BNY",
+   "url": "https://www.sec.gov/Archives/edgar/data/1390777/000139077723000033/bk-20221231.htm"
+  },
+  {
+   "accession": "0000831001-20-000031",
+   "cik": 831001,
+   "documents": [
+    {
+     "exhibit": "",
+     "file": "C_10-K_0000831001-20-000031.jsonl.gz",
+     "passages": 1326,
+     "retrieved_at": "2026-12-27T15:33:12Z",
+     "url": "https://www.sec.gov/Archives/edgar/data/831001/000083100120000031/c-12312019x10k.htm"
+    }
+   ],
+   "filing_date": "2020-02-21",
+   "fiscal_year": 2019,
+   "index_url": "https://www.sec.gov/Archives/edgar/data/831001/000083100120000031/0000831001-20-000031-index.html",
+   "report_date": "2019-12-31",
+   "submissions_url": "https://data.sec.gov/submissions/CIK0000831001.json",
+   "ticker": "C",
+   "url": "https://www.sec.gov/Archives/edgar/data/831001/000083100120000031/c-12312019x10k.htm"
+  },
+  {
+   "accession": "0000831001-21-000042",
+   "cik": 831001,
+   "documents": [
+    {
+     "exhibit": "",
+     "file": "C_10-K_0000831001-21-000042.jsonl.gz",
+     "passages": 1606,
+     "retrieved_at": "2026-12-25T00:35:47Z",
+     "url": "https://www.sec.gov/Archives/edgar/data/831001/000083100121000042/c-20201231.htm"
+    }
+   ],
+   "filing_date": "2021-02-26",
+   "fiscal_year": 2020,
+   "index_url": "https://www.sec.gov/Archives/edgar/data/831001/000083100121000042/0000831001-21-000042-index.html",
+   "report_date": "2020-12-31",
+   "submissions_url": "https://data.sec.gov/submissions/CIK0000831001.json",
+   "ticker": "C",
+   "url": "https://www.sec.gov/Archives/edgar/data/831001/000083100121000042/c-20201231.htm"
+  },
+  {
+   "accession": "0000831001-22-000036",
+   "cik": 831001,
+   "documents": [
+    {
+     "exhibit": "",
+     "file": "C_10-K_0000831001-22-000036.jsonl.gz",
+     "passages": 1606,
+     "retrieved_at": "2026-12-25T00:35:45Z",
+     "url": "https://www.sec.gov/Archives/edgar/data/831001/000083100122000036/c-20211231.htm"
+    }
+   ],
+   "filing_date": "2022-02-28",
+   "fiscal_year": 2021,
+   "index_url": "https://www.sec.gov/Archives/edgar/data/831001/000083100122000036/0000831001-22-000036-index.html",
+   "report_date": "2021-12-31",
+   "submissions_url": "https://data.sec.gov/submissions/CIK0000831001.json",
+   "ticker": "C",
+   "url": "https://www.sec.gov/Archives/edgar/data/831001/000083100122000036/c-20211231.htm"
+  },
+  {
+   "accession": "0000831001-23-000037",
+   "cik": 831001,
+   "documents": [
+    {
+     "exhibit": "",
+     "file": "C_10-K_0000831001-23-000037.jsonl.gz",
+     "passages": 1638,
+     "retrieved_at": "2026-12-25T00:35:44Z",
+     "url": "https://www.sec.gov/Archives/edgar/data/831001/000083100123000037/c-20221231.htm"
+    }
+   ],
+   "filing_date": "2023-02-27",
+   "fiscal_year": 2022,
+   "index_url": "https://www.sec.gov/Archives/edgar/data/831001/000083100123000037/0000831001-23-000037-index.html",
+   "report_date": "2022-12-31",
+   "submissions_url": "https://data.sec.gov/submissions/CIK0000831001.json",
+   "ticker": "C",
+   "url": "https://www.sec.gov/Archives/edgar/data/831001/000083100123000037/c-20221231.htm"
+  },
+  {
+   "accession": "0000927628-20-000102",
+   "cik": 927628,
+   "documents": [
+    {
+     "exhibit": "",
+     "file": "COF_10-K_0000927628-20-000102.jsonl.gz",
+     "passages": 906,
+     "retrieved_at": "2026-12-27T15:33:18Z",
+     "url": "https://www.sec.gov/Archives/edgar/data/927628/000092762820000102/cof-12312019x10k.htm"
+    }
+   ],
+   "filing_date": "2020-02-20",
+   "fiscal_year": 2019,
+   "index_url": "https://www.sec.gov/Archives/edgar/data/927628/000092762820000102/0000927628-20-000102-index.html",
+   "report_date": "2019-12-31",
+   "submissions_url": "https://data.sec.gov/submissions/CIK0000927628.json",
+   "ticker": "COF",
+   "url": "https://www.sec.gov/Archives/edgar/data/927628/000092762820000102/cof-12312019x10k.htm"
+  },
+  {
+   "accession": "0000927628-21-000094",
+   "cik": 927628,
+   "documents": [
+    {
+     "exhibit": "",
+     "file": "COF_10-K_0000927628-21-000094.jsonl.gz",
+     "passages": 1037,
+     "retrieved_at": "2026-12-27T15:33:19Z",
+     "url": "https://www.sec.gov/Archives/edgar/data/927628/000092762821000094/cof-20201231.htm"
+    }
+   ],
+   "filing_date": "2021-02-25",
+   "fiscal_year": 2020,
+   "index_url": "https://www.sec.gov/Archives/edgar/data/927628/000092762821000094/0000927628-21-000094-index.html",
+   "report_date": "2020-12-31",
+   "submissions_url": "https://data.sec.gov/submissions/CIK0000927628.json",
+   "ticker": "COF",
+   "url": "https://www.sec.gov/Archives/edgar/data/927628/000092762821000094/cof-20201231.htm"
+  },
+  {
+   "accession": "0000927628-22-000106",
+   "cik": 927628,
+   "documents": [
+    {
+     "exhibit": "",
+     "file": "COF_10-K_0000927628-22-000106.jsonl.gz",
+     "passages": 986,
+     "retrieved_at": "2026-12-27T15:33:20Z",
+     "url": "https://www.sec.gov/Archives/edgar/data/927628/000092762822000106/cof-20211231.htm"
+    }
+   ],
+   "filing_date": "2022-02-25",
+   "fiscal_year": 2021,
+   "index_url": "https://www.sec.gov/Archives/edgar/data/927628/000092762822000106/0000927628-22-000106-index.html",
+   "report_date": "2021-12-31",
+   "submissions_url": "https://data.sec.gov/submissions/CIK0000927628.json",
+   "ticker": "COF",
+   "url": "https://www.sec.gov/Archives/edgar/data/927628/000092762822000106/cof-20211231.htm"
+  },
+  {
+   "accession": "0000927628-23-000117",
+   "cik": 927628,
+   "documents": [
+    {
+     "exhibit": "",
+     "file": "COF_10-K_0000927628-23-000117.jsonl.gz",
+     "passages": 971,
+     "retrieved_at": "2026-12-27T15:33:21Z",
+     "url": "https://www.sec.gov/Archives/edgar/data/927628/000092762823000117/cof-20221231.htm"
+    }
+   ],
+   "filing_date": "2023-02-24",
+   "fiscal_year": 2022,
+   "index_url": "https://www.sec.gov/Archives/edgar/data/927628/000092762823000117/0000927628-23-000117-index.html",
+   "report_date": "2022-12-31",
+   "submissions_url": "https://data.sec.gov/submissions/CIK0000927628.json",
+   "ticker": "COF",
+   "url": "https://www.sec.gov/Archives/edgar/data/927628/000092762823000117/cof-20221231.htm"
+  },
+  {
+   "accession": "0001193125-20-043853",
+   "cik": 886982,
+   "documents": [
+    {
+     "exhibit": "",
+     "file": "GS_10-K_0001193125-20-043853.jsonl.gz",
+     "passages": 1200,
+     "retrieved_at": "2026-12-27T15:33:22Z",
+     "url": "https://www.sec.gov/Archives/edgar/data/886982/000119312520043853/d826673d10k.htm"
+    }
+   ],
+   "filing_date": "2020-02-21",
+   "fiscal_year": 2019,
+   "index_url": "https://www.sec.gov/Archives/edgar/data/886982/000119312520043853/0001193125-20-043853-index.html",
+   "report_date": "2019-12-31",
+   "submissions_url": "https://data.sec.gov/submissions/CIK0000886982.json",
+   "ticker": "GS",
+   "url": "https://www.sec.gov/Archives/edgar/data/886982/000119312520043853/d826673d10k.htm"
+  },
+  {
+   "accession": "0001193125-21-049380",
+   "cik": 886982,
+   "documents": [
+    {
+     "exhibit": "",
+     "file": "GS_10-K_0001193125-21-049380.jsonl.gz",
+     "passages": 1304,
+     "retrieved_at": "2026-12-27T15:33:24Z",
+     "url": "https://www.sec.gov/Archives/edgar/data/886982/000119312521049380/d39654d10k.htm"
+    }
+   ],
+   "filing_date": "2021-02-22",
+   "fiscal_year": 2020,
+   "index_url": "https://www.sec.gov/Archives/edgar/data/886982/000119312521049380/0001193125-21-049380-index.html",
+   "report_date": "2020-12-31",
+   "submissions_url": "https://data.sec.gov/submissions/CIK0000886982.json",
+   "ticker": "GS",
+   "url": "https://www.sec.gov/Archives/edgar/data/886982/000119312521049380/d39654d10k.htm"
+  },
+  {
+   "accession": "0001193125-22-052682",
+   "cik": 886982,
+   "documents": [
+    {
+     "exhibit": "",
+     "file": "GS_10-K_0001193125-22-052682.jsonl.gz",
+     "passages": 1347,
+     "retrieved_at": "2026-12-27T15:33:25Z",
+     "url": "https://www.sec.gov/Archives/edgar/data/886982/000119312522052682/d192225d10k.htm"
+    }
+   ],
+   "filing_date": "2022-02-25",
+   "fiscal_year": 2021,
+   "index_url": "https://www.sec.gov/Archives/edgar/data/886982/000119312522052682/0001193125-22-052682-index.html",
+   "report_date": "2021-12-31",
+   "submissions_url": "https://data.sec.gov/submissions/CIK0000886982.json",
+   "ticker": "GS",
+   "url": "https://www.sec.gov/Archives/edgar/data/886982/000119312522052682/d192225d10k.htm"
+  },
+  {
+   "accession": "0000886982-23-000003",
+   "cik": 886982,
+   "documents": [
+    {
+     "exhibit": "",
+     "file": "GS_10-K_0000886982-23-000003.jsonl.gz",
+     "passages": 1451,
+     "retrieved_at": "2026-12-27T15:33:26Z",
+     "url": "https://www.sec.gov/Archives/edgar/data/886982/000088698223000003/gs-20221231.htm"
+    }
+   ],
+   "filing_date": "2023-02-24",
+   "fiscal_year": 2022,
+   "index_url": "https://www.sec.gov/Archives/edgar/data/886982/000088698223000003/0000886982-23-000003-index.html",
+   "report_date": "2022-12-31",
+   "submissions_url": "https://data.sec.gov/submissions/CIK0000886982.json",
+   "ticker": "GS",
+   "url": "https://www.sec.gov/Archives/edgar/data/886982/000088698223000003/gs-20221231.htm"
+  },
+  {
+   "accession": "0000019617-20-000257",
+   "cik": 19617,
+   "documents": [
+    {
+     "exhibit": "",
+     "file": "JPM_10-K_0000019617-20-000257.jsonl.gz",
+     "passages": 1431,
+     "retrieved_at": "2026-12-27T15:33:28Z",
+     "url": "https://www.sec.gov/Archives/edgar/data/19617/000001961720000257/corp10k2019.htm"
+    }
+   ],
+   "filing_date": "2020-02-25",
+   "fiscal_year": 2019,
+   "index_url": "https://www.sec.gov/Archives/edgar/data/19617/000001961720000257/0000019617-20-000257-index.html",
+   "report_date": "2019-12-31",
+   "submissions_url": "https://data.sec.gov/submissions/CIK0000019617.json",
+   "ticker": "JPM",
+   "url": "https://www.sec.gov/Archives/edgar/data/19617/000001961720000257/corp10k2019.htm"
+  },
+  {
+   "accession": "0000019617-21-000236",
+   "cik": 19617,
+   "documents": [
+    {
+     "exhibit": "",
+     "file": "JPM_10-K_0000019617-21-000236.jsonl.gz",
+     "passages": 1627,
+     "retrieved_at": "2026-12-27T15:33:30Z",
+     "url": "https://www.sec.gov/Archives/edgar/data/19617/000001961721000236/jpm-20201231.htm"
+    }
+   ],
+   "filing_date": "2021-02-23",
+   "fiscal_year": 2020,
+   "index_url": "https://www.sec.gov/Archives/edgar/data/19617/000001961721000236/0000019617-21-000236-index.html",
+   "report_date": "2020-12-31",
+   "submissions_url": "https://data.sec.gov/submissions/CIK0000019617.json",
+   "ticker": "JPM",
+   "url": "https://www.sec.gov/Archives/edgar/data/19617/000001961721000236/jpm-20201231.htm"
+  },
+  {
+   "accession": "0000019617-22-000272",
+   "cik": 19617,
+   "documents": [
+    {
+     "exhibit": "",
+     "file": "JPM_10-K_0000019617-22-000272.jsonl.gz",
+     "passages": 1499,
+     "retrieved_at": "2026-12-27T15:33:31Z",
+     "url": "https://www.sec.gov/Archives/edgar/data/19617/000001961722000272/jpm-20211231.htm"
+    }
+   ],
+   "filing_date": "2022-02-22",
+   "fiscal_year": 2021,
+   "index_url": "https://www.sec.gov/Archives/edgar/data/19617/000001961722000272/0000019617-22-000272-index.html",
+   "report_date": "2021-12-31",
+   "submissions_url": "https://data.sec.gov/submissions/CIK0000019617.json",
+   "ticker": "JPM",
+   "url": "https://www.sec.gov/Archives/edgar/data/19617/000001961722000272/jpm-20211231.htm"
+  },
+  {
+   "accession": "0000019617-23-000231",
+   "cik": 19617,
+   "documents": [
+    {
+     "exhibit": "",
+     "file": "JPM_10-K_0000019617-23-000231.jsonl.gz",
+     "passages": 1482,
+     "retrieved_at": "2026-12-27T15:33:33Z",
+     "url": "https://www.sec.gov/Archives/edgar/data/19617/000001961723000231/jpm-20221231.htm"
+    }
+   ],
+   "filing_date": "2023-02-21",
+   "fiscal_year": 2022,
+   "index_url": "https://www.sec.gov/Archives/edgar/data/19617/000001961723000231/0000019617-23-000231-index.html",
+   "report_date": "2022-12-31",
+   "submissions_url": "https://data.sec.gov/submissions/CIK0000019617.json",
+   "ticker": "JPM",
+   "url": "https://www.sec.gov/Archives/edgar/data/19617/000001961723000231/jpm-20221231.htm"
+  },
+  {
+   "accession": "0000895421-20-000265",
+   "cik": 895421,
+   "documents": [
+    {
+     "exhibit": "",
+     "file": "MS_10-K_0000895421-20-000265.jsonl.gz",
+     "passages": 946,
+     "retrieved_at": "2026-12-27T15:33:34Z",
+     "url": "https://www.sec.gov/Archives/edgar/data/895421/000089542120000265/msq4201910k.htm"
+    }
+   ],
+   "filing_date": "2020-02-27",
+   "fiscal_year": 2019,
+   "index_url": "https://www.sec.gov/Archives/edgar/data/895421/000089542120000265/0000895421-20-000265-index.html",
+   "report_date": "2019-12-31",
+   "submissions_url": "https://data.sec.gov/submissions/CIK0000895421.json",
+   "ticker": "MS",
+   "url": "https://www.sec.gov/Archives/edgar/data/895421/000089542120000265/msq4201910k.htm"
+  },
+  {
+   "accession": "0000895421-21-000286",
+   "cik": 895421,
+   "documents": [
+    {
+     "exhibit": "",
+     "file": "MS_10-K_0000895421-21-000286.jsonl.gz",
+     "passages": 1047,
+     "retrieved_at": "2026-12-27T15:33:35Z",
+     "url": "https://www.sec.gov/Archives/edgar/data/895421/000089542121000286/ms-20201231.htm"
+    }
+   ],
+   "filing_date": "2021-02-26",
+   "fiscal_year": 2020,
+   "index_url": "https://www.sec.gov/Archives/edgar/data/895421/000089542121000286/0000895421-21-000286-index.html",
+   "report_date": "2020-12-31",
+   "submissions_url": "https://data.sec.gov/submissions/CIK0000895421.json",
+   "ticker": "MS",
+   "url": "https://www.sec.gov/Archives/edgar/data/895421/000089542121000286/ms-20201231.htm"
+  },
+  {
+   "accession": "0000895421-22-000400",
+   "cik": 895421,
+   "documents": [
+    {
+     "exhibit": "",
+     "file": "MS_10-K_0000895421-22-000400.jsonl.gz",
+     "passages": 973,
+     "retrieved_at": "2026-12-27T15:33:36Z",
+     "url": "https://www.sec.gov/Archives/edgar/data/895421/000089542122000400/ms-20211231.htm"
+    }
+   ],
+   "filing_date": "2022-02-24",
+   "fiscal_year": 2021,
+   "index_url": "https://www.sec.gov/Archives/edgar/data/895421/000089542122000400/0000895421-22-000400-index.html",
+   "report_date": "2021-12-31",
+   "submissions_url": "https://data.sec.gov/submissions/CIK0000895421.json",
+   "ticker": "MS",
+   "url": "https://www.sec.gov/Archives/edgar/data/895421/000089542122000400/ms-20211231.htm"
+  },
+  {
+   "accession": "0000895421-23-000284",
+   "cik": 895421,
+   "documents": [
+    {
+     "exhibit": "",
+     "file": "MS_10-K_0000895421-23-000284.jsonl.gz",
+     "passages": 983,
+     "retrieved_at": "2026-12-27T15:33:38Z",
+     "url": "https://www.sec.gov/Archives/edgar/data/895421/000089542123000284/ms-20221231.htm"
+    }
+   ],
+   "filing_date": "2023-02-24",
+   "fiscal_year": 2022,
+   "index_url": "https://www.sec.gov/Archives/edgar/data/895421/000089542123000284/0000895421-23-000284-index.html",
+   "report_date": "2022-12-31",
+   "submissions_url": "https://data.sec.gov/submissions/CIK0000895421.json",
+   "ticker": "MS",
+   "url": "https://www.sec.gov/Archives/edgar/data/895421/000089542123000284/ms-20221231.htm"
+  },
+  {
+   "accession": "0000316709-20-000012",
+   "cik": 316709,
+   "documents": [
+    {
+     "exhibit": "",
+     "file": "SCHW_10-K_0000316709-20-000012.jsonl.gz",
+     "passages": 544,
+     "retrieved_at": "2026-12-27T15:33:39Z",
+     "url": "https://www.sec.gov/Archives/edgar/data/316709/000031670920000012/schw-12312019x10k.htm"
+    }
+   ],
+   "filing_date": "2020-02-26",
+   "fiscal_year": 2019,
+   "index_url": "https://www.sec.gov/Archives/edgar/data/316709/000031670920000012/0000316709-20-000012-index.html",
+   "report_date": "2019-12-31",
+   "submissions_url": "https://data.sec.gov/submissions/CIK0000316709.json",
+   "ticker": "SCHW",
+   "url": "https://www.sec.gov/Archives/edgar/data/316709/000031670920000012/schw-12312019x10k.htm"
+  },
+  {
+   "accession": "0000316709-21-000012",
+   "cik": 316709,
+   "documents": [
+    {
+     "exhibit": "",
+     "file": "SCHW_10-K_0000316709-21-000012.jsonl.gz",
+     "passages": 714,
+     "retrieved_at": "2026-12-27T15:33:40Z",
+     "url": "https://www.sec.gov/Archives/edgar/data/316709/000031670921000012/schw-20201231.htm"
+    }
+   ],
+   "filing_date": "2021-02-24",
+   "fiscal_year": 2020,
+   "index_url": "https://www.sec.gov/Archives/edgar/data/316709/000031670921000012/0000316709-21-000012-index.html",
+   "report_date": "2020-12-31",
+   "submissions_url": "https://data.sec.gov/submissions/CIK0000316709.json",
+   "ticker": "SCHW",
+   "url": "https://www.sec.gov/Archives/edgar/data/316709/000031670921000012/schw-20201231.htm"
+  },
+  {
+   "accession": "0000316709-22-000009",
+   "cik": 316709,
+   "documents": [
+    {
+     "exhibit": "",
+     "file": "SCHW_10-K_0000316709-22-000009.jsonl.gz",
+     "passages": 689,
+     "retrieved_at": "2026-12-27T15:33:41Z",
+     "url": "https://www.sec.gov/Archives/edgar/data/316709/000031670922000009/schw-20211231.htm"
+    }
+   ],
+   "filing_date": "2022-02-24",
+   "fiscal_year": 2021,
+   "index_url": "https://www.sec.gov/Archives/edgar/data/316709/000031670922000009/0000316709-22-000009-index.html",
+   "report_date": "2021-12-31",
+   "submissions_url": "https://data.sec.gov/submissions/CIK0000316709.json",
+   "ticker": "SCHW",
+   "url": "https://www.sec.gov/Archives/edgar/data/316709/000031670922000009/schw-20211231.htm"
+  },
+  {
+   "accession": "0000316709-23-000009",
+   "cik": 316709,
+   "documents": [
+    {
+     "exhibit": "",
+     "file": "SCHW_10-K_0000316709-23-000009.jsonl.gz",
+     "passages": 732,
+     "retrieved_at": "2026-12-27T15:33:41Z",
+     "url": "https://www.sec.gov/Archives/edgar/data/316709/000031670923000009/schw-20221231.htm"
+    }
+   ],
+   "filing_date": "2023-02-24",
+   "fiscal_year": 2022,
+   "index_url": "https://www.sec.gov/Archives/edgar/data/316709/000031670923000009/0000316709-23-000009-index.html",
+   "report_date": "2022-12-31",
+   "submissions_url": "https://data.sec.gov/submissions/CIK0000316709.json",
+   "ticker": "SCHW",
+   "url": "https://www.sec.gov/Archives/edgar/data/316709/000031670923000009/schw-20221231.htm"
+  },
+  {
+   "accession": "0000072971-20-000217",
+   "cik": 72971,
+   "documents": [
+    {
+     "exhibit": "",
+     "file": "WFC_10-K_0000072971-20-000217.jsonl.gz",
+     "passages": 114,
+     "retrieved_at": "2026-12-27T15:33:42Z",
+     "url": "https://www.sec.gov/Archives/edgar/data/72971/000007297120000217/wfc-12312019x10k.htm"
+    },
+    {
+     "exhibit": "EX-13",
+     "file": "WFC_10-K_0000072971-20-000217_EX-13.jsonl.gz",
+     "passages": 1268,
+     "retrieved_at": "2026-12-27T15:33:43Z",
+     "url": "https://www.sec.gov/Archives/edgar/data/72971/000007297120000217/wfc-12312019xex13.htm"
+    }
+   ],
+   "filing_date": "2020-02-27",
+   "fiscal_year": 2019,
+   "index_url": "https://www.sec.gov/Archives/edgar/data/72971/000007297120000217/0000072971-20-000217-index.html",
+   "report_date": "2019-12-31",
+   "submissions_url": "https://data.sec.gov/submissions/CIK0000072971.json",
+   "ticker": "WFC",
+   "url": "https://www.sec.gov/Archives/edgar/data/72971/000007297120000217/wfc-12312019x10k.htm"
+  },
+  {
+   "accession": "0000072971-21-000197",
+   "cik": 72971,
+   "documents": [
+    {
+     "exhibit": "",
+     "file": "WFC_10-K_0000072971-21-000197.jsonl.gz",
+     "passages": 125,
+     "retrieved_at": "2026-12-27T15:33:44Z",
+     "url": "https://www.sec.gov/Archives/edgar/data/72971/000007297121000197/wfc-20201231.htm"
+    },
+    {
+     "exhibit": "EX-13",
+     "file": "WFC_10-K_0000072971-21-000197_EX-13.jsonl.gz",
+     "passages": 1348,
+     "retrieved_at": "2026-12-27T15:33:46Z",
+     "url": "https://www.sec.gov/Archives/edgar/data/72971/000007297121000197/wfc-20201231_d2.htm"
+    }
+   ],
+   "filing_date": "2021-02-23",
+   "fiscal_year": 2020,
+   "index_url": "https://www.sec.gov/Archives/edgar/data/72971/000007297121000197/0000072971-21-000197-index.html",
+   "report_date": "2020-12-31",
+   "submissions_url": "https://data.sec.gov/submissions/CIK0000072971.json",
+   "ticker": "WFC",
+   "url": "https://www.sec.gov/Archives/edgar/data/72971/000007297121000197/wfc-20201231.htm"
+  },
+  {
+   "accession": "0000072971-22-000096",
+   "cik": 72971,
+   "documents": [
+    {
+     "exhibit": "",
+     "file": "WFC_10-K_0000072971-22-000096.jsonl.gz",
+     "passages": 114,
+     "retrieved_at": "2026-12-27T15:33:47Z",
+     "url": "https://www.sec.gov/Archives/edgar/data/72971/000007297122000096/wfc-20211231.htm"
+    },
+    {
+     "exhibit": "EX-13",
+     "file": "WFC_10-K_0000072971-22-000096_EX-13.jsonl.gz",
+     "passages": 1251,
+     "retrieved_at": "2026-12-27T15:33:47Z",
+     "url": "https://www.sec.gov/Archives/edgar/data/72971/000007297122000096/wfc-20211231_d2.htm"
+    }
+   ],
+   "filing_date": "2022-02-22",
+   "fiscal_year": 2021,
+   "index_url": "https://www.sec.gov/Archives/edgar/data/72971/000007297122000096/0000072971-22-000096-index.html",
+   "report_date": "2021-12-31",
+   "submissions_url": "https://data.sec.gov/submissions/CIK0000072971.json",
+   "ticker": "WFC",
+   "url": "https://www.sec.gov/Archives/edgar/data/72971/000007297122000096/wfc-20211231.htm"
+  },
+  {
+   "accession": "0000072971-23-000071",
+   "cik": 72971,
+   "documents": [
+    {
+     "exhibit": "",
+     "file": "WFC_10-K_0000072971-23-000071.jsonl.gz",
+     "passages": 127,
+     "retrieved_at": "2026-12-27T15:33:48Z",
+     "url": "https://www.sec.gov/Archives/edgar/data/72971/000007297123000071/wfc-20221231.htm"
+    },
+    {
+     "exhibit": "EX-13",
+     "file": "WFC_10-K_0000072971-23-000071_EX-13.jsonl.gz",
+     "passages": 1175,
+     "retrieved_at": "2026-12-27T15:33:49Z",
+     "url": "https://www.sec.gov/Archives/edgar/data/72971/000007297123000071/wfc-20221231_d2.htm"
+    }
+   ],
+   "filing_date": "2023-02-21",
+   "fiscal_year": 2022,
+   "index_url": "https://www.sec.gov/Archives/edgar/data/72971/000007297123000071/0000072971-23-000071-index.html",
+   "report_date": "2022-12-31",
+   "submissions_url": "https://data.sec.gov/submissions/CIK0000072971.json",
+   "ticker": "WFC",
+   "url": "https://www.sec.gov/Archives/edgar/data/72971/000007297123000071/wfc-20221231.htm"
+  }
+ ],
+ "rule": "the original 10-K of each fiscal year in the company's full EDGAR submissions (recent list and older pages), the later filed if two report the same year; its Exhibit 13 when the filing index lists one",
+ "stats": {
+  "companies": 10,
+  "documents": 48,
+  "failures": [],
+  "filings": 40,
+  "max_requests_in_any_second": 4,
+  "network_requests": 85,
+  "passages": 45994,
+  "run_at": "2026-12-27T15:33:50Z",
+  "seconds": 54.2
+ },
+ "years": [
+  2019,
+  2022
+ ]
+}

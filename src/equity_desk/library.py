@@ -44,6 +44,7 @@ warehouse loads whichever passage files exist into raw.filing_documents and
 raw.filing_passages, and search.py indexes them.
 
 Run:  python -m equity_desk.library            (fetch with the raw cache, write passages)
+      python -m equity_desk.library --earlier  (the banks' 10-Ks for fiscal 2019 to 2022)
       python -m equity_desk.library --refresh  (download the documents again)
 """
 
@@ -506,6 +507,29 @@ def passage_files(dirs: list[Path]) -> list[Path]:
     return out
 
 
+def _fetch_document(client: PoliteClient, f: Filing, refresh: bool) -> tuple[dict, list[Passage]]:
+    """Download one document through the rate-limited client and cut it into
+    passages; the document header names its URL, retrieval date and sections."""
+    got = client.get(f.url, use_cache=not refresh)
+    html = got.body.decode("utf-8", errors="replace")
+    passages, sections = passages_for(f, html)
+    document = {**asdict(f), "url": f.url, "retrieved_at": got.retrieved_at,
+                "html_bytes": len(got.body),
+                "sections": [s.key for s in sections],
+                "passages": len(passages),
+                "words": sum(len(p.text.split()) for p in passages)}
+    if not f.exhibit:
+        del document["exhibit"]      # the 10-K's own document: as before
+    return document, passages
+
+
+def _with_exhibit(client: PoliteClient, f: Filing, refresh: bool) -> list[Filing]:
+    """A 10-K and, when its filing index lists one, its Exhibit 13."""
+    index = client.get(f.index_url, use_cache=not refresh)
+    ex = exhibit_13(index.text())
+    return [f] + ([replace(f, primary_document=ex["name"], exhibit=EXHIBIT_13)] if ex else [])
+
+
 def build_library(tickers: dict[str, int] | None = None, extract_dir: Path = config.EXTRACT_DIR,
                   library_dir: Path = config.LIBRARY_DIR, raw_dir: Path = config.RAW_DIR,
                   committed: set[str] | None = None, refresh: bool = False,
@@ -526,29 +550,16 @@ def build_library(tickers: dict[str, int] | None = None, extract_dir: Path = con
             if f.form != "10-K":
                 continue
             try:
-                index = client.get(f.index_url, use_cache=not refresh)
+                wanted += _with_exhibit(client, f, refresh)[1:]
             except Exception as exc:
                 failures.append({"ticker": ticker, "accession": f.accession,
                                  "error": f"filing index: {exc}"})
-                continue
-            ex = exhibit_13(index.text())
-            if ex is not None:
-                wanted.append(replace(f, primary_document=ex["name"], exhibit=EXHIBIT_13))
         for f in wanted:
             try:
-                got = client.get(f.url, use_cache=not refresh)
+                document, passages = _fetch_document(client, f, refresh)
             except Exception as exc:   # one bad document must not stop the run
                 failures.append({"ticker": ticker, "accession": f.accession, "error": str(exc)})
                 continue
-            html = got.body.decode("utf-8", errors="replace")
-            passages, sections = passages_for(f, html)
-            document = {**asdict(f), "url": f.url, "retrieved_at": got.retrieved_at,
-                        "html_bytes": len(got.body),
-                        "sections": [s.key for s in sections],
-                        "passages": len(passages),
-                        "words": sum(len(p.text.split()) for p in passages)}
-            if not f.exhibit:
-                del document["exhibit"]      # the 10-K's own document: as before
             write_passages(library_dir / f.file_name, document, passages)
             if ticker in committed:
                 write_passages(extract_dir / "filings" / f.file_name, document, passages)
@@ -566,6 +577,117 @@ def build_library(tickers: dict[str, int] | None = None, extract_dir: Path = con
     }
     _update_summary(extract_dir / "filings" / SUMMARY_FILE, stats, docs)
     return {"stats": stats, "documents": docs}
+
+
+# -- earlier 10-Ks of the banks --------------------------------------------
+# The library above holds each company's latest 10-K only, which prints three
+# years of average balances at most, so a bank's net interest margin could not
+# reach back before 2023. For the banks whose latest 10-K has an average
+# balance table (average_balances.py), the 10-Ks for fiscal 2019 to 2022 are
+# stored as well, with their Exhibit 13 where the annual report is filed as
+# one. They go to data/library/earlier, a folder of its own, so the Library
+# tab, search and the assistant keep reading the latest filings only; the
+# average balance reader (average_balances.py) reads both folders.
+EARLIER_DIR = "earlier"
+EARLIER_YEARS = (2019, 2022)          # first and last fiscal year of the earlier 10-Ks
+EARLIER_INDEX = "earlier_10ks.json"   # in data/library/earlier: what was fetched and from where
+
+
+def fiscal_year_of(report_date: str) -> int:
+    """The fiscal year a 10-K's period end belongs to (an end in the first
+    week of January counts for the year before)."""
+    y, m, d = (int(x) for x in report_date.split("-"))
+    return y - 1 if m == 1 and d <= 7 else y
+
+
+def earlier_10ks(pages: list[dict], years: tuple[int, int] = EARLIER_YEARS) -> list[dict]:
+    """The original 10-K for each fiscal year from years[0] to years[1] in a
+    company's EDGAR submission pages (each a dict of parallel lists), oldest
+    first; amendments (10-K/A) are skipped, and if two originals report the
+    same year the later filed wins."""
+    by_year: dict[int, dict] = {}
+    for page in pages:
+        for acc, filed, report, doc, form in zip(page["accessionNumber"], page["filingDate"],
+                                                 page["reportDate"], page["primaryDocument"],
+                                                 page["form"]):
+            if form != "10-K" or not report:
+                continue
+            fy = fiscal_year_of(report)
+            if years[0] <= fy <= years[1] and (fy not in by_year
+                                               or filed > by_year[fy]["filingDate"]):
+                by_year[fy] = {"accessionNumber": acc, "filingDate": filed, "reportDate": report,
+                               "primaryDocument": doc, "fiscal_year": fy}
+    return [by_year[y] for y in sorted(by_year)]
+
+
+def earlier_banks(extract_dir: Path = config.EXTRACT_DIR) -> dict[str, int]:
+    """{ticker: CIK} of the companies whose latest 10-K gave an average balance
+    figure (data/extract/average_balances.json): the banks whose earlier 10-Ks
+    are worth storing."""
+    path = extract_dir / "average_balances.json"
+    if not path.exists():
+        return {}
+    found = {d["ticker"] for d in json.loads(path.read_text())["documents"] if d["found"]}
+    return {t: config.COMPANIES[t] for t in sorted(found) if t in config.COMPANIES}
+
+
+def build_earlier(tickers: dict[str, int] | None = None, extract_dir: Path = config.EXTRACT_DIR,
+                  library_dir: Path = config.LIBRARY_DIR, raw_dir: Path = config.RAW_DIR,
+                  refresh: bool = False, client: PoliteClient | None = None,
+                  years: tuple[int, int] = EARLIER_YEARS) -> dict:
+    """Fetch each bank's 10-Ks for fiscal years[0] to years[1] (main document
+    and Exhibit 13) through the rate-limited client and write their passages
+    to library_dir/earlier, with an index of every filing fetched."""
+    from .fetch import SEC_SUBMISSIONS, submission_pages
+    tickers = earlier_banks(extract_dir) if tickers is None else tickers
+    client = client or PoliteClient(raw_dir / "sec", config.SEC_USER_AGENT, max_per_second=8)
+    out_dir = library_dir / EARLIER_DIR
+    started = time.perf_counter()
+    filings, failures, docs = [], [], []
+    for ticker, cik in tickers.items():
+        for row in earlier_10ks(submission_pages(client, cik, not refresh), years):
+            f = Filing(ticker, cik, "10-K", row["accessionNumber"], row["filingDate"],
+                       row["reportDate"], row["primaryDocument"])
+            entry = {"ticker": ticker, "cik": cik, "fiscal_year": row["fiscal_year"],
+                     "accession": f.accession, "filing_date": f.filing_date,
+                     "report_date": f.report_date, "url": f.url, "index_url": f.index_url,
+                     "submissions_url": SEC_SUBMISSIONS.format(cik=cik), "documents": []}
+            try:
+                wanted = _with_exhibit(client, f, refresh)
+            except Exception as exc:
+                failures.append({"ticker": ticker, "accession": f.accession,
+                                 "error": f"filing index: {exc}"})
+                wanted = [f]
+            for g in wanted:
+                try:
+                    document, passages = _fetch_document(client, g, refresh)
+                except Exception as exc:
+                    failures.append({"ticker": ticker, "accession": g.accession, "error": str(exc)})
+                    continue
+                write_passages(out_dir / g.file_name, document, passages)
+                docs.append(document)
+                entry["documents"].append({"file": g.file_name, "exhibit": g.exhibit,
+                                           "url": g.url, "retrieved_at": document["retrieved_at"],
+                                           "passages": len(passages)})
+            filings.append(entry)
+    stats = {"run_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+             "companies": len(tickers), "filings": len(filings), "documents": len(docs),
+             "passages": sum(d["passages"] for d in docs), "failures": failures,
+             "network_requests": client.network_calls,
+             "seconds": round(time.perf_counter() - started, 1),
+             "max_requests_in_any_second": client.max_requests_in_any_second()}
+    out_dir.mkdir(parents=True, exist_ok=True)
+    (out_dir / EARLIER_INDEX).write_text(json.dumps(
+        {"years": list(years), "rule": "the original 10-K of each fiscal year in the company's "
+         "full EDGAR submissions (recent list and older pages), the later filed if two report "
+         "the same year; its Exhibit 13 when the filing index lists one",
+         "stats": stats, "filings": filings}, indent=1, sort_keys=True) + "\n")
+    return {"stats": stats, "filings": filings}
+
+
+def read_earlier_index(library_dir: Path = config.LIBRARY_DIR) -> dict:
+    path = library_dir / EARLIER_DIR / EARLIER_INDEX
+    return json.loads(path.read_text()) if path.exists() else {"filings": []}
 
 
 SUMMARY_FILE = "library_summary.json"
@@ -604,8 +726,19 @@ def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(description="Fetch 10-K and 10-Q documents and split them into passages")
     ap.add_argument("--refresh", action="store_true", help="download the documents again")
     ap.add_argument("--tickers", nargs="*", help="only these companies (default: the universe)")
+    ap.add_argument("--earlier", action="store_true",
+                    help="store the banks' 10-Ks for fiscal %d to %d in data/library/earlier"
+                         % EARLIER_YEARS)
     args = ap.parse_args(argv)
     tickers = ({t: config.COMPANIES[t] for t in args.tickers} if args.tickers else None)
+    if args.earlier:
+        s = build_earlier(tickers, refresh=args.refresh)["stats"]
+        print(f"{s['filings']} earlier 10-Ks of {s['companies']} banks: {s['documents']} documents, "
+              f"{s['passages']:,} passages, {s['network_requests']} network requests in "
+              f"{s['seconds']} s, at most {s['max_requests_in_any_second']} in any one second")
+        for f in s["failures"]:
+            print("failed:", f)
+        return
     out = build_library(tickers, refresh=args.refresh)
     s = out["stats"]
     print(f"{s['documents']} documents for {s['companies']} companies, {s['passages']:,} passages, "
