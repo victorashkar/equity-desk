@@ -8,7 +8,11 @@ Two read-only builders over the warehouse, kept apart from the charts
   trailing twelve months (TTM) as a final point when the TTM ends after the
   latest fiscal year. Values come from staging.fundamentals, mart.ratios and
   mart.ttm / mart.ratios_ttm as stored; nothing is recomputed here except the
-  text that says where a figure came from.
+  text that says where a figure came from. A bank (a finance filer with a net
+  interest margin in mart.ratios) also gets its net interest margin on the
+  same axis: net interest income over the average interest-earning assets
+  printed in its 10-Ks, from 2019 (stg_average_balances); it has no TTM
+  point, since the average balance table is printed only in the 10-K.
 
 * `bridge(con, ticker, period)`: a waterfall for one fiscal year (or the TTM)
   from revenue to gross profit, operating income, pretax income, net income,
@@ -36,6 +40,9 @@ FLOWS = (("revenue", "Revenue"), ("operating_income", "Operating income"),
          ("free_cash_flow", "Free cash flow"))
 MARGINS = (("gross_margin", "Gross margin"), ("operating_margin", "Operating margin"),
            ("net_margin", "Net margin"))
+# Drawn only for a bank, on the same percent axis: its base is the average
+# interest-earning assets, not revenue.
+NIM = ("net_interest_margin", "Net interest margin")
 
 # The seven totals of the bridge, in order, and the tagged lines between each
 # total and the next (sign -1: the line is subtracted on the way down).
@@ -287,7 +294,53 @@ def trends(con, ticker: str) -> Trends:
                                          tt.formulas.get(key, ""),
                                          None if value is not None else
                                          _missing_margin(numer[key], p["revenue"])))
+    nim = _net_interest_margin(con, ticker, years, show_ttm)
+    if nim:
+        margins[NIM[0]] = nim
     return Trends(ticker, periods, flows, margins, tt.period_end if show_ttm else None, ttm_note)
+
+
+def _net_interest_margin(con, ticker: str, years: list[int], show_ttm: bool) -> list[Point]:
+    """The net interest margin points of a bank, one per fiscal year (and a
+    'not available' TTM point), or [] when the company has no net interest
+    margin in any year (not a bank, or no average balance table read)."""
+    ratio = {y: (v, f) for y, v, f in con.execute(
+        "SELECT fiscal_year, value, formula FROM mart.ratios WHERE ticker=? "
+        "AND ratio='net_interest_margin'", [ticker]).fetchall()}
+    if not any(v is not None for v, _ in ratio.values()):
+        return []
+    nii = {y: (v, t, a, bool(d)) for y, v, t, a, d in con.execute(
+        "SELECT fiscal_year, value, tag, accession, derived FROM staging.fundamentals "
+        "WHERE ticker=? AND concept='net_interest_income'", [ticker]).fetchall()}
+    avg = {y: (v, a) for y, v, a in con.execute(
+        "SELECT fiscal_year, average_interest_earning_assets, accession "
+        "FROM staging.stg_average_balances WHERE ticker=?", [ticker]).fetchall()}
+    first = min(avg) if avg else None
+    out = []
+    for y in years:
+        period = f"FY{y}"
+        income = _fact_point("net_interest_income", period, nii.get((y)), "Net interest income")
+        if y in avg:
+            v, acc = avg[y]
+            assets = Point("average_interest_earning_assets", "Average interest-earning assets",
+                           period, v, "average balance table (printed, no XBRL tag)", acc, False)
+        else:
+            assets = Point("average_interest_earning_assets", "Average interest-earning assets",
+                           period, None, "", "", False,
+                           f"no stored 10-K's average balance table gives {y}"
+                           + (f" (the earlier 10-Ks are stored from fiscal {first})"
+                              if first is not None and y < first else ""))
+        value, formula = ratio.get(y, (None, ""))
+        missing = None
+        if value is None:
+            missing = assets.note if assets.value is None else (
+                "needs Net interest income" if income.value is None else "")
+        out.append(_combine(NIM[0], NIM[1], period, value, [income, assets], formula, missing))
+    if show_ttm:
+        out.append(Point(NIM[0], NIM[1], "TTM", None, "", "", False,
+                         "the average balance table is printed only in the 10-K, so there is "
+                         "no trailing twelve-month margin"))
+    return out
 
 
 def _gross_profit(pts: dict[str, Point], period: str) -> Point:

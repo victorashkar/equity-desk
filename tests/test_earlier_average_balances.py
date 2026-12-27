@@ -46,6 +46,8 @@ from equity_desk import average_balances as ab
 from equity_desk import config, queries
 from equity_desk import evaluation as E
 from equity_desk import library
+from equity_desk.views.trends import margin_figure
+from equity_desk import trends as tr
 from equity_desk.warehouse import build
 
 from conftest import FIXED_TODAY
@@ -287,3 +289,19 @@ def test_evaluation_refuses_a_gap_with_no_reason(wh, tmp_path):
     assert [f["problem"] for f in fam.failures] == [
         "years [2021] have no figure and no listed reason, or both"]
 
+
+# ------------------------------------------------------------ the Trends card
+def test_trends_card_draws_the_net_interest_margin_from_2019(wh):
+    t = tr.trends(wh, "WFC")
+    pts = t.margins["net_interest_margin"]
+    assert [p.period for p in pts] == t.periods
+    by = {p.period: p for p in pts}
+    assert [round(by[f"FY{y}"].value * 100, 2) for y in range(2019, 2026)] == [
+        round(nim(wh, "WFC", y) * 100, 2) for y in range(2019, 2026)]
+    assert by["FY2018"].value is None and "stored from fiscal 2019" in by["FY2018"].note
+    assert "0000072971-23-000071" in by["FY2021"].accession
+    if "TTM" in by:
+        assert by["TTM"].value is None and "only in the 10-K" in by["TTM"].note
+    fig = margin_figure(t, True)
+    assert fig.data[-1].name.startswith("Net interest margin")
+    assert "net_interest_margin" not in tr.trends(wh, "KO").margins

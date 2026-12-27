@@ -68,6 +68,7 @@
   --ed-chart-gross: #338ced;     /* Trends: gross, operating and net margin lines */
   --ed-chart-operating: #e76624;
   --ed-chart-net: #00a888;
+  --ed-chart-nim: #a98be0;       /* Trends: a bank's net interest margin line */
   --ed-div-neg: #e5534b;        /* diverging scale (Trends quarter growth): decline */
   --ed-div-mid: #3d4249;        /* no change: a neutral grey, no hue */
   --ed-div-pos: #4c9cf0;        /* growth */
@@ -118,6 +119,7 @@
   --ed-chart-gross: #0b5cba;
   --ed-chart-operating: #e0640f;
   --ed-chart-net: #00866b;
+  --ed-chart-nim: #6f4bb8;
   --ed-div-neg: #c62828;
   --ed-div-mid: #eeeeee;
   --ed-div-pos: #0b5cba;
