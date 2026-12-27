@@ -1759,7 +1759,8 @@ be worth it. A company is the same, with three twists:
   the 100 companies have the 60 monthly returns (median beta 1.00, from 0.14
   to 3.64); Constellation Energy, which started trading in January 2022, has
   59, so its default is 1, average market risk, and the line under the
-  slider says so. A beta above the slider's 2.5 (AMD 2.61, Carvana 3.64) is
+  slider says so (the beta panel below shows that reason instead of a
+  chart). A beta above the slider's 2.5 (AMD 2.61, Carvana 3.64) is
   kept at 2.5.
 - **Cost of debt** = interest expense / average total debt over the last two
   balance sheets: the interest rate the company actually paid. When a
@@ -1773,6 +1774,76 @@ be worth it. A company is the same, with three twists:
   Without a stored price the app uses book equity and says so. Book equity
   can be far below market value (buybacks reduce it), and when it is
   negative there is no default debt weight at all: the slider starts empty.
+
+**How sure is the beta? The beta panel.** A beta is not a fact read from a
+filing. It is an estimate from 60 points, and 60 scattered points do not pin
+a line down exactly. Draw the line again through a different five years, or
+leave out one wild month, and the slope changes. The DCF card has a beta
+panel under the result that shows how much:
+
+- **The chart.** Each dot is one month: SPY's return across, the stock's
+  return up. Hover a dot for its month and both returns; 'Show data' lists
+  all 60. The line is the least-squares line, the one that makes the squared
+  vertical distances from the dots to it as small as possible; its slope is
+  the beta. The shaded band is where the line itself could lie at 95%
+  confidence. It is narrowest in the middle of the cloud and widens at the
+  ends, because a line pivots around its centre.
+- **The standard error of beta** is the typical amount the slope would move
+  if the 60 months had come out differently. It is large when the dots sit
+  far from the line (the stock moves for its own reasons as well as the
+  market's) and small when SPY's returns are spread wide (a long lever pins
+  the slope down). The formula: s / square root of the sum of (SPY return -
+  its mean)^2, where s is the typical distance of a dot from the line,
+  square root of (sum of squared distances / (60 - 2)). It is 60 - 2 because
+  two numbers, the slope and the intercept, were already fitted from the
+  same points.
+- **The 95% interval** is beta +- t x the standard error, where t is 2.002,
+  the value from Student's t distribution for 58 degrees of freedom (with
+  many more months it would be the familiar 1.96). The idea: if the stock's
+  true beta were outside this range, data like these would be unusual.
+- **The intercept** (often called alpha) is the line's height where SPY's
+  return is zero: the stock's average monthly return in a flat market.
+  **R-squared** is the share of the stock's monthly ups and downs that SPY's
+  moves explain: 1 if every dot sat on the line, 0 if the line explained
+  nothing.
+
+Coca-Cola is the clearest case. Its beta is 0.24 with a standard error of
+0.128, so the interval runs from -0.02 to 0.49, and its R-squared is only
+0.057: SPY explains about 6% of how Coca-Cola's price moves month to month.
+At the default sliders the DCF gives $92.34 a share at the low end, $58.35
+at 0.24 and $41.56 at the high end. The same 60 months support any of those
+three values. Apple's beta is 1.06 with a standard error of 0.150 (0.76 to
+1.36): $180.04, $144.73 and $120.76. Across the 99 companies with 60 months
+the median standard error is 0.20 (51 are at 0.20 or more, from 0.128 for
+Coca-Cola to 0.899 for Carvana) and the interval contains 1, average market
+risk, for 63 of them. Of the 50 of them with a full default DCF (banks and
+insurers get the residual income card instead), the 47 with a positive value have a median gap of 80% of that value between the
+two ends of the interval. No slider on the card moves the value that much
+by a typical step, which is why the panel puts the three values next to
+the chart. Each of the three is a full DCF with only beta changed, the same
+number you get by moving the beta slider there.
+
+**The Blume adjustment.** Studies of many stocks (Marshall Blume, 1971)
+found that betas measured over one period drift toward 1 in the next: a
+very high beta is partly luck and tends to come down, a very low one tends
+to go up. The adjusted beta is 0.67 x the regression beta + 0.33 x 1, a
+weighted average that pulls the estimate a third of the way toward the
+market's 1. Some data providers show it instead of the raw beta. It is a
+switch under the sliders, off by default; on, the beta slider starts at
+the adjusted value (Coca-Cola 0.67 x 0.24 + 0.33 = 0.49, $41.74 a share)
+and the panel's three rows are adjusted the same way. It does not make the
+estimate more certain. It moves it toward 1, and that only helps if the
+stock is like the average stock in those studies. A company with no
+regression keeps a beta of 1, which the adjustment leaves at 1.
+
+In the workbook the Beta sheet holds the month-end closes behind each
+return, with the returns as formulas and the regression as Excel's own
+SLOPE, INTERCEPT, RSQ and STEYX. The standard error is STEYX / SQRT(DEVSQ)
+and the interval uses T.INV.2T. The Inputs sheet's beta is a formula
+pointing at SLOPE (or at the Blume cell when the switch is on), so a reader
+can edit a close and watch the value change. A test recalculates the sheet
+and matches every statistic to numpy's least squares and to the app within
+1e-9.
 
 **Which day's yield.** The Treasury publishes one yield curve per business
 day, and the app uses the latest 10-year yield it has stored. The DCF card,

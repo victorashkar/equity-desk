@@ -772,6 +772,25 @@ step adds trading, broker connections or investment advice.
   hand-made fixtures check every boundary, the `quality` family of the
   evaluation suite recomputes all 27,972 values from the raw files, and the
   view trace covers the card.
+- After 1.0.0 (issue #139): the beta regression and its uncertainty behind
+  the WACC. `valuation.estimate_beta` now also returns the intercept,
+  R-squared, the standard error of the slope and a 95% interval on the t
+  distribution with n - 2 degrees of freedom, and keeps the two closes
+  behind each return. The DCF card's beta panel draws the 60 monthly
+  returns against SPY's with the fitted line, its 95% confidence band, a
+  hover with each month and both returns and a 'Show data' table, and
+  beside it the cost of equity, WACC and value per share at the low end,
+  the point and the high end of the interval, each a full DCF with only
+  beta changed (Coca-Cola: beta 0.24, standard error 0.128, -0.02 to 0.49,
+  $92.34 to $41.56 a share). A switch starts the beta slider at the
+  Blume-adjusted beta, 0.67 x raw + 0.33 (off by default). The workbook
+  gains a Beta sheet: the month-end closes, the returns as formulas and
+  SLOPE, INTERCEPT, RSQ, STEYX, DEVSQ and T.INV.2T, feeding the Inputs
+  sheet's beta. A five-month toy series is worked by hand in
+  `tests/test_beta.py`; Coca-Cola's statistics match numpy's least squares
+  and the recalculated workbook to 1e-9; Constellation Energy (59 months)
+  shows the reason instead of a chart; the view trace covers the panel with
+  the switch off and on.
 
 ## Design changes
 
