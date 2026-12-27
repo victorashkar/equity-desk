@@ -99,7 +99,8 @@ def stats_table(fit: val.Beta) -> dbc.Table:
     body = [html.Tr([html.Th([k, html.Div(note, className="small text-muted fw-normal")], scope="row"),
                      html.Td(v, className="text-end text-nowrap align-top")])
             for k, v, note in rows]
-    return dbc.Table([head, html.Tbody(body)], **{**FIN_TABLE, "hover": False}, id="dcf-beta-stats")
+    return dbc.Table([head, html.Tbody(body)], **{**FIN_TABLE, "hover": False, "className": "fin-table beta-stats"},
+                     id="dcf-beta-stats")
 
 
 # The range table's row heads (valuation.beta_range's labels, shortened to fit beside the chart).
