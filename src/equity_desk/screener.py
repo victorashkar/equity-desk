@@ -27,6 +27,14 @@ priced on the latest close against the latest 10-K or TTM, the 3-year CAGR
 has no calendar version and the percentile ranks only the latest fiscal year
 and TTM, so these read "not available" in this mode.
 
+Quality scores (mart.quality_scores, issue 138): the Piotroski F-score, the
+Altman Z-score and the cash-flow accrual ratio of the latest fiscal year.
+They are fiscal-year measures with no TTM or calendar-year version, so they
+read "not available" in those modes. The F-score filters on the score and is
+shown with the number of signals it is out of ("6 of 7"); the Z-score is
+shown with its zone and variant (Z for manufacturers, Z'' for other
+non-finance companies); a finance filer has no Z-score.
+
 A value the filings do not give is None and is shown as "not available".
 
 Filter rules, kept deliberately simple so they can be checked by hand:
@@ -60,9 +68,10 @@ from .queries import NOT_AVAILABLE, calendar_year, fmt, quarters_span
 class Metric:
     key: str
     label: str
-    kind: str        # "pct" (stored as a fraction, entered as a percent) or "x"
+    kind: str        # "pct" (stored as a fraction, entered as a percent), "x", or a plain
+                     # number: "score" (the F-score) or "z" (the Z-score)
     group: str
-    source: str      # mart.ratios or mart.valuation_snapshot
+    source: str      # mart.ratios, mart.valuation_snapshot or mart.quality_scores
 
 
 METRICS: list[Metric] = [
@@ -79,11 +88,21 @@ METRICS: list[Metric] = [
     Metric("pe", "P/E", "x", "Valuation", "valuation"),
     Metric("ev_ebit", "EV/EBIT", "x", "Valuation", "valuation"),
     Metric("fcf_yield", "FCF yield", "pct", "Valuation", "valuation"),
+    Metric("f_score", "Piotroski F-score", "score", "Quality", "quality"),
+    Metric("z_score", "Altman Z-score", "z", "Quality", "quality"),
+    Metric("cash_flow_accrual_ratio", "Accrual ratio (cash flow)", "pct", "Quality", "quality"),
 ]
 BY_KEY = {m.key: m for m in METRICS}
 
 _RATIO_KEYS = [m.key for m in METRICS if m.source == "ratios"]
 _VALUATION_KEYS = [m.key for m in METRICS if m.source == "valuation"]
+_QUALITY_KEYS = [m.key for m in METRICS if m.source == "quality"]
+# Shown beside the quality scores: the count of signals, the zone and variant.
+_QUALITY_EXTRAS = ("f_signals", "z_zone", "z_model")
+_QUALITY_COLS = ", ".join(f"q.{k}" for k in _QUALITY_KEYS + list(_QUALITY_EXTRAS))
+_NO_QUALITY = ", ".join([f"NULL::DOUBLE AS {k}" for k in _QUALITY_KEYS]
+                        + [f"NULL::INTEGER AS f_signals", "NULL::VARCHAR AS z_zone",
+                           "NULL::VARCHAR AS z_model"])
 
 PERIODS = {"fy": "Latest fiscal year", "ttm": "Trailing twelve months", "cal": "Calendar year"}
 NO_TTM_VERSION = ("revenue_cagr_3y",)
@@ -110,11 +129,13 @@ r AS (
 )
 SELECT c.ticker, c.name, c.sic, c.sic_description AS industry, l.fiscal_year,
        {_cols(_RATIO_KEYS, NO_FY_VERSION)},
-       {", ".join(f"v.{k}" for k in _VALUATION_KEYS)}
+       {", ".join(f"v.{k}" for k in _VALUATION_KEYS)},
+       {_QUALITY_COLS}
 FROM raw.companies c
 LEFT JOIN latest l ON l.ticker = c.ticker
 LEFT JOIN r ON r.ticker = c.ticker
 LEFT JOIN mart.valuation_snapshot v ON v.ticker = c.ticker
+LEFT JOIN mart.quality_scores q ON q.ticker = c.ticker AND q.fiscal_year = l.fiscal_year
 ORDER BY c.ticker
 """
 
@@ -135,7 +156,8 @@ r AS (
 SELECT c.ticker, c.name, c.sic, c.sic_description AS industry, NULL::INTEGER AS fiscal_year,
        l.period_end AS ttm_end,
        {_cols(_RATIO_KEYS, NO_TTM_VERSION)},
-       {", ".join(f"v.{k}_ttm AS {k}" for k in _VALUATION_KEYS)}
+       {", ".join(f"v.{k}_ttm AS {k}" for k in _VALUATION_KEYS)},
+       {_NO_QUALITY}
 FROM raw.companies c
 LEFT JOIN latest l ON l.ticker = c.ticker
 LEFT JOIN r ON r.ticker = c.ticker
@@ -163,7 +185,8 @@ SELECT c.ticker, c.name, c.sic, c.sic_description AS industry, NULL::INTEGER AS 
        y.calendar_year, y.first_fiscal_year, y.first_fiscal_quarter, y.last_fy, y.last_fq,
        y.contiguous AS calendar_contiguous, y.refusal_reason AS calendar_refusal,
        {_cols(_RATIO_KEYS, NO_CALENDAR_VERSION)},
-       {", ".join(f"NULL::DOUBLE AS {k}" for k in _VALUATION_KEYS)}
+       {", ".join(f"NULL::DOUBLE AS {k}" for k in _VALUATION_KEYS)},
+       {_NO_QUALITY}
 FROM raw.companies c
 LEFT JOIN y ON y.ticker = c.ticker
 LEFT JOIN r ON r.ticker = c.ticker
@@ -263,6 +286,23 @@ def period_text(r: dict) -> str:
     return NOT_AVAILABLE
 
 
+Z_VARIANT = {"original": "Z", "z_double_prime": "Z''"}
+
+
+def metric_text(r: dict, m: Metric) -> str:
+    """A cell of the results table: the F-score with its count ('6 of 7'),
+    the Z-score with its zone and variant ('2.41 grey, Z''), anything else
+    by queries.fmt."""
+    v = r.get(m.key)
+    if v is None:
+        return NOT_AVAILABLE
+    if m.kind == "score":
+        return f"{v:.0f} of {r['f_signals']}"
+    if m.kind == "z":
+        return f"{v:.2f} {r['z_zone']}, {Z_VARIANT[r['z_model']]}"
+    return fmt(v, m.kind)
+
+
 def display_rows(rows: list[dict]) -> list[dict]:
     """Rows for the results table: formatted values, "not available" for None,
     and a link to the Company view."""
@@ -271,7 +311,7 @@ def display_rows(rows: list[dict]) -> list[dict]:
         d = {"ticker": f"[{r['ticker']}](/?ticker={r['ticker']})", "name": r["name"],
              "industry": r["industry"] or NOT_AVAILABLE, "fiscal_year": period_text(r)}
         for m in METRICS:
-            d[m.key] = fmt(r.get(m.key), m.kind)
+            d[m.key] = metric_text(r, m)
         p = r.get(PERCENTILE)
         d[PERCENTILE] = NOT_AVAILABLE if p is None else f"{p * 100:.0f}"
         out.append(d)

@@ -11,7 +11,7 @@ from .. import screener as scr
 from .common import field_label
 
 
-UNIT_HINT = {"pct": "%", "x": "x"}
+UNIT_HINT = {"pct": "%", "x": "x", "score": "0-9", "z": "Z"}
 
 
 def bound(name: str, box) -> html.Label:
@@ -21,8 +21,8 @@ def bound(name: str, box) -> html.Label:
 
 
 def screener_filters() -> html.Div:
-    """One min/max pair per metric, grouped as growth, profitability, leverage
-    and valuation. Percent metrics are typed in percent (15 = 15%)."""
+    """One min/max pair per metric, grouped as growth, profitability, leverage,
+    valuation and quality. Percent metrics are typed in percent (15 = 15%)."""
     groups: dict[str, list] = {}
     for m in scr.METRICS:
         groups.setdefault(m.group, []).append(dbc.Row([
@@ -36,6 +36,7 @@ def screener_filters() -> html.Div:
             dbc.Col(html.Span(UNIT_HINT[m.kind], className="small text-muted"), width=1),
         ], className="g-1 mb-1 align-items-center"))
     blocks = [html.Div([html.H6(g, className="mt-2 mb-1")] + rows) for g, rows in groups.items()]
+    blocks.append(html.P(QUALITY_NOTE, className="small text-muted mb-1", id="scr-quality-note"))
     return html.Div(blocks + [percentile_filter(),
         field_label("Missing values", "scr-exclude-missing"),
         dbc.Checklist(id="scr-exclude-missing", className="small mt-2",
@@ -44,6 +45,14 @@ def screener_filters() -> html.Div:
         html.P("Otherwise a missing value never fails a filter: the company stays in the list "
                "and the cell reads 'not available'.", className="small text-muted mt-1"),
     ])
+
+
+QUALITY_NOTE = ("Quality is the latest fiscal year only ('not available' on the TTM and the "
+                "calendar year). The F-score filter is on the score; the column says how many of "
+                "the nine signals it is out of. The Z-score is the original Z for manufacturers "
+                "(distress below 1.81, safe above 2.99) or Z'' for other companies (below 1.10, "
+                "above 2.60); banks, insurers and real estate have none. Accruals are net income "
+                "less operating cash flow over average total assets.")
 
 
 PERCENTILE_OPTIONS = [{"label": label, "value": key} for key, (label, _) in pct.LABELS.items()
