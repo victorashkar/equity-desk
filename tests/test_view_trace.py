@@ -175,10 +175,10 @@ def test_every_figure_of_the_company_view_traces_for_all_100_companies(wh, ctx):
     assert set(s["by_card"]) == {"statements", "ratios", "percentiles", "snapshot", "dcf",
                                  "scenarios", "football field", "dcf 3d view", "projection",
                                  "valuation history", "residual income", "terminal value",
-                                 "waterfall", "dupont", "quality", "beta"}
+                                 "waterfall", "dupont", "quality", "beta", "quarterly trends"}
     # The count frozen in results/eval_scores.json, which CI's --check gates.
     frozen = json.loads(E.SCORES_FILE.read_text())
-    assert s["checked"] == frozen["counts"]["company_view_figures"] == 498_708
+    assert s["checked"] == frozen["counts"]["company_view_figures"] == 587_065
 
 
 def test_the_waterfall_traces_with_sliders_moved_and_a_moved_bar_fails(wh, ctx):

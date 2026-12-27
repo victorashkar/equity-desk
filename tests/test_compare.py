@@ -203,13 +203,16 @@ def _client(wh):
     client.get("/")
     nav = next(k for k in app.callback_map if k.startswith("..ticker.value...main-tab"))
     outputs = [{"id": "ticker", "property": "value"}, {"id": "main-tab", "property": "active_tab"},
-               {"id": "compare-select", "property": "value"}, {"id": "url", "property": "search"}]
+               {"id": "compare-select", "property": "value"}, {"id": "url", "property": "search"},
+               {"id": "trends-mode", "property": "value"}]
 
-    def post(changed, search, chosen):
+    def post(changed, search, chosen, mode="fy", ticker=None):
         r = client.post("/_dash-update-component", json={
             "output": nav, "outputs": outputs, "changedPropIds": [changed],
             "inputs": [{"id": "url", "property": "search", "value": search},
-                       {"id": "compare-select", "property": "value", "value": chosen}]})
+                       {"id": "compare-select", "property": "value", "value": chosen},
+                       {"id": "trends-mode", "property": "value", "value": mode},
+                       {"id": "ticker", "property": "value", "value": ticker}]})
         return r.get_json().get("response", {})
     return app, post
 

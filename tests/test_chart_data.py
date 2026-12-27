@@ -31,7 +31,7 @@ from equity_desk.views.history import history_panel
 from equity_desk.views.scatter import scatter_panel
 from equity_desk.views.football import football
 from equity_desk.views.scenarios import dcf_scenarios
-from equity_desk.views.trends import TREND_FIGURES, trends_panel
+from equity_desk.views.trends import QUARTER_FIGURES, TREND_FIGURES, quarter_panel, trends_panel
 
 
 # ------------------------------------------------------------------ reading the HTML back
@@ -236,6 +236,11 @@ def figures(wh) -> dict:
         for gid, fig in zip(TREND_FIGURES, tp):
             out[f"{gid} {ticker}"] = fig
         out[f"bridge {ticker}"] = tp[-2]
+    # The quarter mode: Walmart (every quarter from FY2022 Q1) and Apple (FY2021
+    # Q4 a gap: its Q1 is not stored, so no fourth quarter can be derived).
+    for ticker in ("WMT", "AAPL"):
+        for gid, fig in zip(QUARTER_FIGURES, quarter_panel(wh, ticker, ticker == "WMT")):
+            out[f"{gid} {ticker}"] = fig
     inputs = val.company_inputs(wh, "KO")
     peers = [p.ticker for p in pr.load(wh).peers.get("KO", [])]
     out["dcf-football"] = football(wh, inputs, {}, peers, dark=True)[0]
@@ -287,7 +292,9 @@ def test_every_chart_with_a_toggle_is_checked(figures):
 
 @pytest.mark.parametrize("key", ["chart", "trend-revenue KO", "trend-operating_income JNJ",
                                  "trend-free_cash_flow KO", "trend-margins KO", "trend-margins JNJ",
-                                 "bridge KO", "bridge JNJ", "dcf-football", "dcf-tornado",
+                                 "bridge KO", "bridge JNJ",
+                                 *(f"{g} {t}" for g in QUARTER_FIGURES for t in ("WMT", "AAPL")),
+                                 "dcf-football", "dcf-tornado",
                                  "dcf-attribution", "ri-attribution",
                                  "dcf-surface rate_growth", "dcf-surface growth_margin",
                                  "dcf-exit-grid", "dcf-beta", "rates-curve KO", "rates-curve AAPL",

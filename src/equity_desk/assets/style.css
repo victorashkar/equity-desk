@@ -249,6 +249,16 @@ body, .ed-navbar, .card, .card-header, .nav-tabs .nav-link, .fin-table td, .fin-
   padding: var(--ed-space-1) var(--ed-space-2) 0;
 }
 
+/* Trends card: the Fiscal year / Quarter switch is a two-button group, and
+   the pane it shows fades in (ed-fade-in, --ed-duration) each time it is
+   displayed again; the prefers-reduced-motion rule above switches that off,
+   and the charts are redrawn without a Plotly transition. */
+.trends-pane { animation: ed-fade-in var(--ed-duration) var(--ed-ease); }
+.trends-mode .form-check { padding-left: 0; margin-right: 0; }
+.trends-mode .btn { border-radius: 0; }
+.trends-mode .form-check:first-child .btn { border-radius: var(--ed-radius-sm) 0 0 var(--ed-radius-sm); }
+.trends-mode .form-check:last-child .btn { border-radius: 0 var(--ed-radius-sm) var(--ed-radius-sm) 0; }
+
 /* ------------------------------------------------ Compare tab
    One colour per company (series tokens), the same in the table, the cards
    and every chart. From 768 px the ratios are a table with the companies as

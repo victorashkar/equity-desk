@@ -22,7 +22,6 @@ from __future__ import annotations
 
 import argparse
 from pathlib import Path
-from urllib.parse import parse_qs
 
 import dash_bootstrap_components as dbc
 import duckdb
@@ -47,7 +46,8 @@ from .views.revisions import revision_detail, revisions_result, revisions_summar
 from .views.residual import card_styles, overrides_from_ri_sliders, ri_outputs, ri_slider_state
 from .views.scenarios import dcf_scenarios
 from .views.screener import screener_result, screener_view
-from .views.trends import TREND_FIGURES, trends_panel
+from .views.navigation import open_from_link
+from .views.trends import TREND_FIGURES, register_quarter_mode, trends_panel
 from .views.watchlist import watchlist_action, watchlist_controls, watchlist_table
 
 NOTICE = ("Research and education only. Not investment advice. Figures come from SEC filings "
@@ -152,21 +152,11 @@ def _navigation_callbacks(app: Dash, known: set[str]) -> None:
     """Links into the Company and Compare tabs, the tab switch and the theme switch."""
     @app.callback(Output("ticker", "value"), Output("main-tab", "active_tab"),
                   Output("compare-select", "value"), Output("url", "search"),
-                  Input("url", "search"), Input("compare-select", "value"))
-    def _open_from_link(search, chosen):
-        # A new Compare selection goes into the address (?compare=KO,PM), so the
-        # page can be shared and reopened; at most four companies are kept.
-        if ctx.triggered_id == "compare-select":
-            picked = cmp.clean_selection(chosen, known)
-            return (no_update, no_update, picked if picked != chosen else no_update,
-                    cmp.search_for(picked) if len(picked) >= cmp.MIN_COMPANIES else no_update)
-        # /?compare=KO,PM opens the Compare tab with them, /?ticker=XYZ (screener
-        # and peer links) that company in the Company tab.
-        picked = cmp.selection_from_search(search, known)
-        if picked:
-            return no_update, "compare", picked, no_update
-        ticker = parse_qs((search or "").lstrip("?")).get("ticker", [None])[0]
-        return (ticker, "company", no_update, no_update) if ticker in known else (no_update,) * 4
+                  Output("trends-mode", "value"),
+                  Input("url", "search"), Input("compare-select", "value"),
+                  Input("trends-mode", "value"), Input("ticker", "value"))
+    def _open_from_link(search, chosen, mode, ticker):
+        return open_from_link(ctx.triggered_id, search, chosen, mode, ticker, known)
 
     views = [key for key, _ in TABS]
 
@@ -409,6 +399,8 @@ def _company_callbacks(app: Dash, db, companies: list[dict], cov: queries.Covera
     def _trends(ticker, light, period):
         return trends_panel(db.cursor(), ticker, period, theme_name(light) == "dark",
                             ctx.triggered_id == "ticker")
+
+    register_quarter_mode(app, db)
 
     @app.callback(Output("chart", "figure"), Input("symbol", "value"),
                   Input("indicators", "value"), Input("theme-light", "value"), Input("ticker", "value"))

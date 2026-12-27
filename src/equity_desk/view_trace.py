@@ -50,6 +50,14 @@ read back and matched to the record it came from:
                (PERCENT_RANK) recomputed here in Python
   residual     (finance filers, instead of the DCF card) the table and grid
                to valuation.residual_income and ri_sensitivity
+  quarterly    the Trends card's quarter mode: every bar, margin point and
+  trends       growth heat cell by its quarter to mart.fundamentals_quarterly,
+               recomputed here without trends_quarterly.py (free cash flow =
+               operating cash flow - capex, margins over the quarter's
+               revenue, growth on the same quarter a year earlier); the
+               quarters on the axis, the hatched fourth quarters, each hover's
+               figures, accessions and lengths, and 'not available' (n/a in a
+               heat cell) exactly where the mart has no figure
   waterfall    on either card, each bar's start and end to
                valuation.attribution or ri_attribution (the default value
                and the value at the sliders) and its labels and sentence to
@@ -64,7 +72,8 @@ chart points are matched by position; a number in a sentence is matched to
 any source of its card of the same kind, which shows it has a source but not
 that it sits in the right place in the sentence. Line explanations and
 ratio formulas are definitions, not figures, and are not read. Not covered:
-the price chart, the Trends card, the peers table, the filings list and the
+the price chart, the Trends card's fiscal-year mode (tests/test_trends.py
+checks it against the marts), the peers table, the filings list and the
 DCF card's Rates section (tests/test_rates.py checks its yields against the
 raw Treasury files and its values against full DCF runs).
 
@@ -1850,6 +1859,158 @@ def check_attribution(card: Card, src: Sources, att: val.Attribution | None, fig
     card.prose(note, p, "waterfall note")
 
 
+# ------------------------------------------------------------------ quarterly trends
+QUARTER_FLOWS = {"Revenue": "revenue", "Operating income": "operating_income",
+                 "Free cash flow": "free_cash_flow"}
+QUARTER_MARGINS = {"Gross margin": "gross_margin", "Operating margin": "operating_margin",
+                   "Net margin": "net_margin"}
+_ACCESSION = re.compile(r"\b\d{10}-\d{2}-\d{6}\b")
+
+
+def quarter_source(con, ticker: str) -> tuple[list[tuple[int, int]], dict, dict]:
+    """The quarter mode's figures recomputed here from mart.fundamentals_quarterly
+    (and the tag and accession of each value from staging.quarterly_fundamentals),
+    without trends_quarterly.py: every quarter from the first stored since
+    fiscal 2021 to the last, holes included, each flow, margin and growth on
+    the same fiscal quarter a year earlier."""
+    cols = ("fiscal_year", "fiscal_quarter", "period_start", "period_end", "revenue",
+            "cost_of_revenue", "gross_profit", "operating_income", "net_income",
+            "operating_cash_flow", "capex")
+    rows = {(r[0], r[1]): dict(zip(cols, r)) for r in con.execute(
+        f"SELECT {', '.join(cols)} FROM mart.fundamentals_quarterly WHERE ticker = ? "
+        "AND fiscal_year >= 2021", [ticker]).fetchall()}
+    idx = sorted(y * 4 + q for y, q in rows)
+    order = [((i - 1) // 4, (i - 1) % 4 + 1) for i in range(idx[0], idx[-1] + 1)] if idx else []
+    fig: dict[tuple[int, int], dict] = {}
+    for k in order:
+        r = rows.get(k) or {}
+        rev, oi, ni = r.get("revenue"), r.get("operating_income"), r.get("net_income")
+        ocf, capex = r.get("operating_cash_flow"), r.get("capex")
+        gp = r.get("gross_profit")
+        if gp is None and rev is not None and r.get("cost_of_revenue") is not None:
+            gp = rev - r["cost_of_revenue"]
+        ok = rev is not None and rev > 0
+        fig[k] = {"revenue": rev, "operating_income": oi,
+                  "free_cash_flow": ocf - capex if ocf is not None and capex is not None else None,
+                  "gross_margin": gp / rev if ok and gp is not None else None,
+                  "operating_margin": oi / rev if ok and oi is not None else None,
+                  "net_margin": ni / rev if ok and ni is not None else None,
+                  "row": r}
+    for (y, q), f in fig.items():
+        prior = fig.get((y - 1, q))
+        for key in ("revenue", "operating_income", "free_cash_flow"):
+            pv = prior[key] if prior else None
+            f[f"{key}_growth"] = (f[key] / pv - 1 if f[key] is not None and pv is not None
+                                  and pv > 0 else None)
+            f[f"{key}_prior"] = pv
+    facts: dict[tuple[int, int], set[str]] = {}
+    for y, q, acc, formula in con.execute(
+            "SELECT fiscal_year, fiscal_quarter, accession, formula FROM "
+            "staging.quarterly_fundamentals WHERE ticker = ? AND fiscal_year >= 2021",
+            [ticker]).fetchall():
+        facts.setdefault((y, q), set()).update([acc, *_ACCESSION.findall(formula or "")])
+    return order, fig, facts
+
+
+def _quarter_key(label: str) -> tuple[int, int]:
+    fy, q = label.split()
+    return int(fy[2:]), int(q[1:])
+
+
+def _quarter_pool(k: tuple[int, int], fig: dict, facts: dict) -> Pool:
+    """What the hover of one quarter may print: its own and the year-earlier
+    quarter's figures, margins and growth, their accessions, dates and lengths."""
+    p = Pool()
+    y, q = k
+    for kk in (k, (y - 1, q)):
+        f = fig.get(kk)
+        p.add("fy", kk[0], "the fiscal year of the quarter or of the year-earlier quarter")
+        for a in facts.get(kk, ()):
+            p.add("accession", a, f"staging.quarterly_fundamentals FY{kk[0]} Q{kk[1]}")
+        if not f:
+            continue
+        r = f["row"]
+        for c in ("revenue", "cost_of_revenue", "gross_profit", "operating_income", "net_income",
+                  "operating_cash_flow", "capex"):
+            p.add("usd", r.get(c), f"mart.fundamentals_quarterly.{c} FY{kk[0]} Q{kk[1]}")
+        p.add("usd", f["free_cash_flow"], "operating cash flow - capex, recomputed")
+        if f["gross_margin"] is not None:
+            p.add("usd", f["gross_margin"] * f["revenue"], "gross profit, recomputed")
+        for c in ("gross_margin", "operating_margin", "net_margin", "revenue_growth",
+                  "operating_income_growth", "free_cash_flow_growth"):
+            p.add("pct", f.get(c), f"{c} FY{kk[0]} Q{kk[1]}, recomputed")
+        if r.get("period_start") and r.get("period_end"):
+            p.add("count", (r["period_end"] - r["period_start"]).days + 1, "days in the quarter")
+    p.add("count", 2021, "the first fiscal year shown")
+    p.add("count", 1, "the 1 of the growth formula (this quarter / a year earlier - 1)")
+    return p
+
+
+def check_quarters(card: Card, con, figs, note: str) -> None:
+    """The Trends card's quarter mode against mart.fundamentals_quarterly,
+    recomputed here: every bar, point and heat cell by position (its quarter
+    on the axis), each hover's numbers to that quarter's sources, and the
+    note's quarters."""
+    t = card.ticker
+    order, fig, facts = quarter_source(con, t)
+    labels = [f"FY{y} Q{q}" for y, q in order]
+    *flows, margins, growth = figs
+    for f in flows:
+        bar = f.data[0]
+        key = QUARTER_FLOWS[bar.name]
+        card.ledger.add(list(bar.x) == labels, t, card.card, f"quarters {key} axis",
+                        str(len(bar.x)), "count", f"{len(labels)} quarters from the mart")
+        for x, y, cd in zip(bar.x, bar.y, bar.customdata):
+            k = _quarter_key(x)
+            want = fig[k][key]
+            card.value(None if y is None else y * 1e6, want, 0.5,
+                       f"mart.fundamentals_quarterly {x} {key}", f"quarters {key} {x}", "usd_m")
+            card.cell(cd[1], want, f"mart.fundamentals_quarterly {x} {key}",
+                      f"quarters {key} {x} hover value", "usd_m")
+            card.prose(cd[2], _quarter_pool(k, fig, facts), f"quarters {key} {x} hover")
+        shapes = list(bar.marker.pattern.shape)
+        card.ledger.add(shapes == ["/" if q == 4 else "" for _, q in order], t, card.card,
+                        f"quarters {key} hatching", str(shapes.count("/")), "count",
+                        "the fourth quarters, hatched")
+    for tr_ in margins.data:
+        key = QUARTER_MARGINS[tr_.name]
+        for x, y, cd in zip(tr_.x, tr_.y, tr_.customdata):
+            k = _quarter_key(x)
+            want = fig[k][key]
+            card.value(None if y is None else y / 100, want, 1e-12,
+                       f"recomputed {key} {x}", f"quarters {key} {x}", "pct")
+            card.cell(cd[1], want, f"recomputed {key} {x}", f"quarters {key} {x} hover value",
+                      "pct")
+            card.prose(cd[2], _quarter_pool(k, fig, facts), f"quarters {key} {x} hover")
+    hm = growth.data[0]
+    years = sorted({y for y, _ in order})
+    card.ledger.add(list(hm.x) == [f"FY{y}" for y in years], t, card.card, "growth columns",
+                    str(len(hm.x)), "count", f"{len(years)} fiscal years")
+    cells = {(a.x, a.y): a.text for a in growth.layout.annotations}
+    for i, qlab in enumerate(hm.y):
+        for j, ylab in enumerate(hm.x):
+            k = (int(ylab[2:]), int(qlab[1:]))
+            on_axis = k in fig
+            want = fig[k]["revenue_growth"] if on_axis else None
+            got = hm.z[i][j]
+            card.value(None if got is None else got / 100, want, 1e-12,
+                       f"recomputed revenue growth {ylab} {qlab}", f"growth {ylab} {qlab}", "pct")
+            text = cells.get((ylab, qlab))
+            if not on_axis:
+                card.ledger.add(text is None, t, card.card, f"growth {ylab} {qlab} text",
+                                str(text), "not available", "no quarter on the axis, no text")
+                continue
+            card.cell(NA if text == "n/a" else (text or ""), want,
+                      f"recomputed revenue growth {ylab} {qlab}", f"growth {ylab} {qlab} text",
+                      "pct")
+            card.prose(hm.customdata[i][j], _quarter_pool(k, fig, facts),
+                       f"growth {ylab} {qlab} hover")
+    np_ = Pool()
+    for y, q in order:
+        np_.add("fy", y, "a fiscal year on the axis")
+    card.prose(note, np_, "quarters note")
+
+
 # ------------------------------------------------------------------ one company, all companies
 @dataclass
 class Context:
@@ -1958,6 +2119,9 @@ def check_company(ledger: Ledger, ctx: Context, ticker: str) -> None:
             check_surface(Card(ledger, ticker, "dcf 3d view"), src, inputs, ov, view, sfig, note, pool)
         body, pfig = pv.projection_outputs(inputs, pj.company_rows(con, ticker), ov)
         check_projection(Card(ledger, ticker, "projection"), src, inputs, ov, body, pfig, pool)
+    from .views import trends as trv
+    *qfigs, qnote = trv.quarter_panel(con, ticker, True)
+    check_quarters(Card(ledger, ticker, "quarterly trends"), con, qfigs, qnote)
     dfig, datt, deq, dtable = dpv.dupont_panel(con, ticker, True)
     check_dupont(Card(ledger, ticker, "dupont"), src, dfig, datt, deq, dtable)
     check_quality(Card(ledger, ticker, "quality"), src, *qv.quality_panel(con, ticker))

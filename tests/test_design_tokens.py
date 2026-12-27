@@ -35,7 +35,7 @@ COLOURS = ("surface", "raised", "border", "border-strong", "text", "muted", "acc
            "chart-grid", "chart-1", "chart-2", "chart-3", "chart-4", "chart-band",
            "chart-plane", "chart-implied", "chart-marker", "chart-gross", "chart-operating",
            "chart-net", "scale-low", "scale-mid", "scale-high", "scale-ink-dark", "scale-ink-light",
-           "series-1", "series-2", "series-3", "series-4",
+           "series-1", "series-2", "series-3", "series-4", "div-neg", "div-mid", "div-pos",
            *(f"division-{d}" for d in "bcdefghi"))
 TEXT_COLOURS = ("text", "muted", "accent", "positive", "negative", "na")
 SURFACES = ("surface", "raised")

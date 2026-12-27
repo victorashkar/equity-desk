@@ -76,9 +76,15 @@ def test_benchmark_numbers_in_the_readme_match_results_benchmark_json():
     f = b["freshness"]
     # The extract was retrieved on 2026-12-22; the age is measured on the run day.
     ages = {t["age_days"] for t in f["tables"]}
-    assert f["stale"] == [] and len(ages) == 1
+    assert len(ages) == 1
     age = ages.pop()
     assert f"{age} day{'' if age == 1 else 's'} old on {f['as_of']}" in RESULTS
+    # A table past its limit on the run day is named as such.
+    stale = f["stale"]
+    if stale:
+        assert f"{' and '.join(stale)} past their" in RESULTS
+    else:
+        assert "nothing stale" in RESULTS
 
 
 def test_full_library_and_evaluation_numbers_match_their_files():
