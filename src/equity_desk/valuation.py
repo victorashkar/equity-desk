@@ -111,6 +111,11 @@ HISTORY_YEARS = 3               # margin, reinvestment and working capital use u
 BETA_MONTHS = 60                # monthly returns in the beta regression
 MARKET_SYMBOL = "SPY"           # the market in the beta regression: an S&P 500 index fund
 DEFAULT_BETA = 1.0              # average market risk, used when the closes are not stored
+BETA_CONFIDENCE = 0.95          # the beta interval: slope +- t(0.975, n - 2) x its standard error
+# Blume (1971): betas drift toward 1 over time, so the adjusted beta is
+# 0.67 x the regression beta + 0.33 x 1 (an optional switch on the DCF card).
+BLUME_WEIGHT = 0.67
+BLUME_PRIOR = 0.33
 DEBT_SPREAD = 0.015             # added to the Treasury yield when interest expense is not tagged
 # The 10-year yield is stale when it is more than this many business days
 # (Monday to Friday less the bond market's holidays, bond_calendar.py) older
@@ -1278,35 +1283,164 @@ def _next_month(m: str) -> str:
     return f"{y + mo // 12}-{mo % 12 + 1:02d}"
 
 
+def t_critical(df: int, confidence: float = BETA_CONFIDENCE) -> float:
+    """The two-sided critical value of Student's t with `df` degrees of
+    freedom: 2.0017 for 58 (60 months), 3.1824 for 3. Excel: T.INV.2T(1 -
+    confidence, df)."""
+    from scipy.stats import t
+    return float(t.ppf(1 - (1 - confidence) / 2, df))
+
+
+def blume(beta: float) -> float:
+    """The Blume-adjusted beta: 0.67 x beta + 0.33."""
+    return BLUME_WEIGHT * beta + BLUME_PRIOR
+
+
 @dataclass(frozen=True)
 class Beta:
-    value: float | None          # None when fewer than BETA_MONTHS returns exist
+    """The least-squares line of the stock's monthly returns (y) on the
+    market's (x): y = intercept + beta x x + residual. Every statistic is
+    None when fewer than BETA_MONTHS returns exist."""
+    value: float | None          # the slope: sample covariance / sample variance of the market
     months: list[str]            # the month of each return used ('YYYY-MM', return to that month)
     stock_returns: list[float]
     market_returns: list[float]
     covariance: float | None
     variance: float | None
+    intercept: float | None = None
+    r_squared: float | None = None
+    residual_std: float | None = None    # s = sqrt(sum of squared residuals / (n - 2)); Excel STEYX
+    std_error: float | None = None       # of the slope: s / sqrt(sum of (x - mean x)^2)
+    t_critical: float | None = None      # t(0.975, n - 2)
+    low: float | None = None             # slope - t x standard error
+    high: float | None = None            # slope + t x standard error
+    # (previous month-end close, month-end close) of the stock and the market
+    # behind each return, for the workbook's Beta sheet.
+    stock_closes: list[tuple[float, float]] = field(default_factory=list)
+    market_closes: list[tuple[float, float]] = field(default_factory=list)
+
+    @property
+    def n(self) -> int:
+        return len(self.months)
+
+    @property
+    def mean_market(self) -> float:
+        return sum(self.market_returns) / self.n
+
+    @property
+    def sxx(self) -> float:
+        """Sum of squared deviations of the market's returns from their mean."""
+        m = self.mean_market
+        return sum((x - m) ** 2 for x in self.market_returns)
+
+    def fitted(self, x: float) -> float:
+        return self.intercept + self.value * x
+
+    def band(self, x: float) -> tuple[float, float]:
+        """The 95% confidence band of the fitted line at market return x:
+        fitted +- t x s x sqrt(1/n + (x - mean x)^2 / Sxx). It is narrowest at
+        the mean market return and widens away from it."""
+        half = self.t_critical * self.residual_std * math.sqrt(
+            1 / self.n + (x - self.mean_market) ** 2 / self.sxx)
+        y = self.fitted(x)
+        return y - half, y + half
+
+    def reason(self, who: str = "this company") -> str:
+        """Why there is no regression, or '' when there is one."""
+        if self.value is not None:
+            return ""
+        if not self.months:
+            return (f"no stored monthly closes of {who} and {MARKET_SYMBOL} to estimate a beta "
+                    "from")
+        if self.variance is not None and self.variance <= 0:
+            return f"the {MARKET_SYMBOL} returns do not vary, so no slope can be fitted"
+        return (f"only {self.n} monthly returns of {who} and {MARKET_SYMBOL} are stored, "
+                f"{BETA_MONTHS} are needed")
+
+
+def regress(stock_returns: list[float], market_returns: list[float]) -> dict:
+    """Ordinary least squares of y (stock) on x (market), with n - 2 degrees
+    of freedom for the residuals (two numbers, intercept and slope, are
+    estimated from the data):
+
+        slope b     = Sxy / Sxx                 (= sample covariance / sample variance)
+        intercept a = mean y - b x mean x
+        R-squared   = Sxy^2 / (Sxx x Syy)
+        s           = sqrt(sum of (y - a - b x)^2 / (n - 2))
+        SE(b)       = s / sqrt(Sxx)
+        interval    = b +- t(0.975, n - 2) x SE(b)
+
+    with Sxx, Syy and Sxy the sums of squared and cross deviations from the
+    means. Needs n >= 3 and market returns that vary."""
+    n = len(market_returns)
+    my, mx = sum(stock_returns) / n, sum(market_returns) / n
+    sxx = sum((x - mx) ** 2 for x in market_returns)
+    syy = sum((y - my) ** 2 for y in stock_returns)
+    sxy = sum((x - mx) * (y - my) for x, y in zip(market_returns, stock_returns))
+    b = sxy / sxx
+    a = my - b * mx
+    sse = sum((y - a - b * x) ** 2 for x, y in zip(market_returns, stock_returns))
+    s = math.sqrt(sse / (n - 2))
+    se = s / math.sqrt(sxx)
+    t = t_critical(n - 2)
+    return {"value": b, "intercept": a, "r_squared": sxy * sxy / (sxx * syy) if syy > 0 else None,
+            "residual_std": s, "std_error": se, "t_critical": t, "low": b - t * se,
+            "high": b + t * se, "covariance": sxy / (n - 1), "variance": sxx / (n - 1)}
 
 
 def estimate_beta(stock_closes, market_closes, months: int = BETA_MONTHS) -> Beta:
-    """Slope of the stock's monthly returns on the market's: sample covariance /
-    sample variance of the market. A month's return is its last close over the
-    previous month's last close, minus 1, for consecutive calendar months in
-    which both series have a close; the last `months` such returns are used.
-    Closes are split-adjusted prices without dividends, so these are price
-    returns."""
+    """The regression of the stock's monthly returns on the market's
+    (regress). A month's return is its last close over the previous month's
+    last close, minus 1, for consecutive calendar months in which both series
+    have a close; the last `months` such returns are used. Closes are
+    split-adjusted prices without dividends, so these are price returns."""
     s, m = month_end_closes(stock_closes), month_end_closes(market_closes)
     both = [k for k in s if k in m]
-    pairs = [(b, s[b] / s[a] - 1, m[b] / m[a] - 1) for a, b in zip(both, both[1:])
-             if _next_month(a) == b]
+    pairs = [(b, s[b] / s[a] - 1, m[b] / m[a] - 1, (s[a], s[b]), (m[a], m[b]))
+             for a, b in zip(both, both[1:]) if _next_month(a) == b]
     pairs = pairs[-months:]
-    rs, rm = [p[1] for p in pairs], [p[2] for p in pairs]
-    if len(pairs) < months:
-        return Beta(None, [p[0] for p in pairs], rs, rm, None, None)
-    ms, mm = sum(rs) / len(rs), sum(rm) / len(rm)
-    cov = sum((x - ms) * (y - mm) for x, y in zip(rs, rm)) / (len(rs) - 1)
+    keep = dict(months=[p[0] for p in pairs], stock_returns=[p[1] for p in pairs],
+                market_returns=[p[2] for p in pairs], stock_closes=[p[3] for p in pairs],
+                market_closes=[p[4] for p in pairs])
+    if len(pairs) < max(months, 3):
+        return Beta(value=None, covariance=None, variance=None, **keep)
+    rm = keep["market_returns"]
+    mm = sum(rm) / len(rm)
     var = sum((y - mm) ** 2 for y in rm) / (len(rm) - 1)
-    return Beta(cov / var if var > 0 else None, [p[0] for p in pairs], rs, rm, cov, var)
+    if var <= 0:
+        return Beta(value=None, covariance=None, variance=var, **keep)
+    return Beta(**regress(keep["stock_returns"], rm), **keep)
+
+
+@dataclass(frozen=True)
+class BetaEnd:
+    """The DCF at one beta: the cost of equity, the WACC and the value per
+    share (None with the reason when the WACC is not above terminal growth)."""
+    label: str
+    beta: float
+    cost_of_equity: float
+    wacc: float
+    per_share: float | None
+    reason: str = ""
+
+
+def beta_range(base: Base, a: Assumptions, fit: Beta, adjusted: bool = False) -> list[BetaEnd]:
+    """The DCF at the low end, the point and the high end of the beta
+    interval, every other assumption as in `a`; with `adjusted`, each beta is
+    Blume-adjusted first. Each end is a full valuation.dcf run."""
+    out = []
+    tail = ", Blume-adjusted" if adjusted else ""
+    for label, b in (("Low end of the 95% interval", fit.low), ("Regression beta", fit.value),
+                     ("High end of the 95% interval", fit.high)):
+        label, b = (label + tail, blume(b)) if adjusted else (label, b)
+        at = replace(a, beta=b)
+        try:
+            v = dcf(base, at).per_share
+            why = ""
+        except ValueError as e:
+            v, why = None, str(e)
+        out.append(BetaEnd(label, b, at.cost_of_equity, at.wacc, v, why))
+    return out
 
 
 # ---------------------------------------------------------------- inputs from the warehouse
@@ -1721,14 +1855,31 @@ def _beta_default(m: Market, spec: Spec) -> Default:
         return Default(DEFAULT_BETA, f"1, average market risk: no stored monthly closes of {who} "
                                      f"and {MARKET_SYMBOL} to estimate it from")
     if b.value is None:
-        return Default(DEFAULT_BETA, f"1, average market risk: only {len(b.months)} monthly "
-                                     f"returns of {who} and {MARKET_SYMBOL} are stored, "
-                                     f"{BETA_MONTHS} are needed")
+        return Default(DEFAULT_BETA, f"1, average market risk: {b.reason(who)}")
     note = "" if _clip(b.value, spec) == b.value else f", {b.value:.2f} kept within the slider range"
     return Default(_clip(b.value, spec),
                    f"{len(b.months)} monthly returns of {who} on {MARKET_SYMBOL}, "
                    f"{b.months[0]} to {b.months[-1]}: covariance {b.covariance:.6f} / variance "
                    f"{b.variance:.6f} = {b.value:.2f}{note}")
+
+
+def blume_default(inputs: "Inputs") -> Default:
+    """The beta default with the DCF card's Blume switch on: 0.67 x the
+    regression beta + 0.33, within the slider's range. Without a regression
+    the default stays at 1, which the adjustment leaves at 1."""
+    raw = inputs.defaults["beta"]
+    b = inputs.beta_fit
+    if b is None or b.value is None:
+        return Default(raw.value, raw.how + "; the Blume adjustment needs a regression and "
+                                            "leaves a beta of 1 at 1")
+    spec = SPECS_BY_KEY["beta"]
+    v = blume(b.value)
+    note = "" if _clip(v, spec) == v else f", {v:.2f} kept within the slider range"
+    return Default(_clip(v, spec),
+                   f"Blume-adjusted: {BLUME_WEIGHT:g} x regression beta {b.value:.2f} + "
+                   f"{BLUME_PRIOR:g} = {v:.2f}{note} (the regression: {len(b.months)} monthly "
+                   f"returns of {inputs.ticker} on {MARKET_SYMBOL}, {b.months[0]} to "
+                   f"{b.months[-1]})")
 
 
 def _cost_of_debt_default(rows: list[dict], m: Market, spec: Spec) -> Default:

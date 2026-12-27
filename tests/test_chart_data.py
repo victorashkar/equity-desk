@@ -186,8 +186,11 @@ def check_points(figure: dict, spec: cd.ChartSpec, tables: list[dict], numbers: 
                                 lay["yaxis"]["title"]["text"]]
     # A point without a label (a median line's end) is headed by its trace's
     # name, so no row header is empty (axe-core's empty-table-header).
-    want = [(t["name"], c[spec.label_index] or t["name"], x, y) for t in figure["data"]
-            for x, y, c in zip(t["x"], t["y"], t["customdata"])]
+    # A trace with no customdata (the beta panel's fitted line and band) is
+    # headed by its name on every row.
+    want = [(t["name"], (c[spec.label_index] if c else "") or t["name"], x, y)
+            for t in figure["data"]
+            for x, y, c in zip(t["x"], t["y"], t.get("customdata") or [None] * len(t["x"]))]
     got = [(r[0][0], r[1][0], value(r[2]), value(r[3])) for r in tab["rows"]]
     assert got == [(n, label, plotted(x), plotted(y)) for n, label, x, y in want]
     for r in tab["rows"]:
@@ -244,6 +247,8 @@ def figures(wh) -> dict:
     out["ri-attribution"] = ri_attribution(jpm, moved_ri_sliders(jpm))[0]
     for view in ("rate_growth", "growth_margin"):
         out[f"dcf-surface {view}"] = dcf_surface(inputs, {}, view, dark=True)[0]
+    from equity_desk.views.beta import beta_block
+    out["dcf-beta"] = beta_block(inputs, {}, False, dark=True)[1]
     from equity_desk.views.terminal import terminal_block
     out["dcf-exit-grid"] = terminal_block(wh, inputs, {}, peers, dark=True)[1]
     from equity_desk import projection as pj
@@ -277,7 +282,7 @@ def test_every_chart_with_a_toggle_is_checked(figures):
                                  "bridge KO", "bridge JNJ", "dcf-football", "dcf-tornado",
                                  "dcf-attribution", "ri-attribution",
                                  "dcf-surface rate_growth", "dcf-surface growth_margin",
-                                 "dcf-exit-grid", "history-chart KO", "history-chart INTC",
+                                 "dcf-exit-grid", "dcf-beta", "history-chart KO", "history-chart INTC",
                                  "dupont-chart KO", "dupont-chart JPM", "dupont-chart MCD",
                                  *COMPARE_FIGURES,
                                  "scr-scatter"])

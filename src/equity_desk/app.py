@@ -3,7 +3,7 @@
 - Screener: range filters over every company and a scatter of the ones that pass, by SIC division.
 - Company: statements, ratios, snapshot, price chart, ROE split into its DuPont parts, quality scores, trends and a revenue to free cash flow
   bridge, each multiple against its own month-end history, peers with reasons, and a DCF with
-  sliders, a waterfall of what moved the value, grid, football field, exit-multiple check, scenarios,
+  sliders, its beta regression, a waterfall of what moved the value, grid, football field, exit-multiple check, scenarios,
   tornado, 3D view, the statements projected behind it (finance filers: residual income); print: /summary/<T>.
 - Compare: two to four companies side by side, the selection in the URL.
 - Revisions: the largest changes between a figure's first and latest 10-K,
@@ -31,7 +31,7 @@ from dash.exceptions import PreventUpdate
 
 from . import assistant as asst, compare as cmp, config, learn, queries
 from . import peers as pr, search as srch, valuation as val, watchlist as wl
-from .views import attribution as attribution_view, chart_data, download, dupont as dupont_view, history as history_view, projection as projection_view, quality as quality_view, scatter as scatter_view, summary as summary_view, terminal as terminal_view
+from .views import attribution as attribution_view, beta as beta_view, chart_data, download, dupont as dupont_view, history as history_view, projection as projection_view, quality as quality_view, scatter as scatter_view, summary as summary_view, terminal as terminal_view
 from .views.ask import ask_controls, ask_result
 from .views.common import controls_and_result, page, tab_bar
 from .views.compare import COMPARE_FIGURES, COMPARE_OUTPUTS, compare_panel, compare_view
@@ -40,7 +40,7 @@ from .views.company import (company_data_line, company_meta, company_view, filin
                             no_price_figure, peers_card, price_figure, ratios_panel, snapshot_card,
                             statement_table)
 from .views.football import football
-from .views.dcf import DCF_IN, dcf_outputs, dcf_surface, overrides_from_sliders, slider_state
+from .views.dcf import DCF_IN, dcf_defaults, dcf_outputs, dcf_surface, overrides_from_sliders
 from .views.learn import EXPLAIN_HINT, explain_result, learn_content, learn_controls
 from .views.library import library_controls, library_filing_list, library_results
 from .views.revisions import revision_detail, revisions_result, revisions_summary, revisions_view
@@ -132,7 +132,7 @@ def create_app(db: duckdb.DuckDBPyConnection, watchlists: wl.WatchlistStore | No
     default = [first, *[p.ticker for p in peer_model.peers.get(first, [])]][:cmp.MAX_COMPANIES]
     app.layout = layout(con, companies, cov, symbol_options, assistant.mode, default)
     chart_data.register(app)
-    for view in (projection_view, history_view, scatter_view, attribution_view, dupont_view, quality_view):
+    for view in (projection_view, history_view, scatter_view, attribution_view, dupont_view, quality_view, beta_view):
         view.register(app, db)
     for view in (download, summary_view, terminal_view):      # these also need each company's peers
         view.register(app, db, lambda t: [p.ticker for p in peer_model.peers.get(t, [])])
@@ -308,10 +308,10 @@ def _company_callbacks(app: Dash, db, companies: list[dict], cov: queries.Covera
 
     @app.callback(Output({"type": "dcf", "key": ALL}, "value"),
                   Output({"type": "dcf-how", "key": ALL}, "children"),
-                  Input("ticker", "value"))
-    def _dcf_defaults(ticker):
-        # A new company resets every slider to that company's defaults.
-        return slider_state(val.company_inputs(db.cursor(), ticker))
+                  Input("ticker", "value"), Input("dcf-blume", "value"),
+                  State({"type": "dcf", "key": ALL}, "value"), State({"type": "dcf-how", "key": ALL}, "children"))
+    def _dcf_defaults(ticker, blume, values, hows):  # the Blume switch moves only the beta slider
+        return dcf_defaults(val.company_inputs(db.cursor(), ticker), blume, ctx.triggered_id == "dcf-blume", values, hows)
 
     @app.callback(Output("dcf-result", "children"), Output("dcf-live", "children"),
                   Input("ticker", "value"), *DCF_IN)

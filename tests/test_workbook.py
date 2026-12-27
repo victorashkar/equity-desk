@@ -130,9 +130,11 @@ def dcf_matches(calc: Calc, base: val.Base, a: val.Assumptions, rows: list[dict]
 
 def no_typed_results(calc: Calc):
     """Outside Inputs and Sources every number is a formula, except the year
-    numbers heading the projected columns; every typed number on Inputs is a
+    numbers heading the projected columns and the stored closes on the Beta
+    sheet (the named range BetaCloses); every typed number on Inputs is a
     named input in column C; no formula reads Sources."""
     named = {c for n in calc.wb.defined_names for c in calc.cells(n) if c[0] == "Inputs"}
+    closes = set(calc.cells("BetaCloses")) if "BetaCloses" in calc.wb.defined_names else set()
     for ws in calc.wb:
         for row in ws.iter_rows():
             for c in row:
@@ -144,6 +146,8 @@ def no_typed_results(calc: Calc):
                     continue
                 if ws.title == "Inputs":
                     assert (ws.title, c.coordinate) in named, c.coordinate
+                elif ws.title == "Beta":
+                    assert (ws.title, c.coordinate) in closes, c.coordinate
                 elif ws.title != "Sources":
                     assert c.row == 4 and v in range(1, 6), (ws.title, c.coordinate, v)
 
@@ -303,7 +307,7 @@ def ko_sliders(wh):
 
 def test_coca_cola_workbook_equals_the_app_to_the_cent(wh, tmp_path):
     inputs, values = ko_sliders(wh)
-    over = overrides_from_sliders(values, False, True)
+    over = overrides_from_sliders(values, False, True, inputs)
     data = xw.company_dcf_xlsx(wh, "KO", over)
     calc = recalc(data, tmp_path)
     evaluated_without_error(calc)
@@ -311,7 +315,8 @@ def test_coca_cola_workbook_equals_the_app_to_the_cent(wh, tmp_path):
     a = inputs.assumptions(over)
     rows = pj.company_rows(wh, "KO")
     assert dcf_matches(calc, inputs.base, a, rows) == LINES == 34   # 170 projected numbers
-    assert len(calc.formula_cells) == 310 and len(calc.wb.defined_names) == 115   # README
+    # 310 on the model's sheets, 131 on the Beta sheet and the Inputs beta linked to it
+    assert len(calc.formula_cells) == 442 and len(calc.wb.defined_names) == 132   # README
     assert round(calc.get("ValuePerShare"), 2) == 58.35
 
 
@@ -383,10 +388,15 @@ def test_inputs_carry_their_tags_accessions_and_explanations(wh):
     wb = openpyxl.load_workbook(io.BytesIO(data))
     ws = wb["Inputs"]
     rows = {r[0].value: [c.value for c in r] for r in ws.iter_rows() if r[0].value}
-    assert wb.sheetnames == ["Inputs", "Projection", "DCF", "Sensitivity", "Exit sensitivity", "Sources"]
+    assert wb.sheetnames == ["Inputs", "Projection", "DCF", "Sensitivity", "Exit sensitivity", "Beta",
+                             "Sources"]
     for s in val.SPECS:
         name, label, value, unit, source, acc, explain = rows[xw.DCF_NAMES[s.key]]
         assert label == s.label and explain == s.explain and source
+        if s.key == "beta":
+            # the default beta is the regression's, so the cell links to the Beta sheet
+            assert value == "=BetaRegression" and "Linked: the Beta sheet's SLOPE" in source
+            continue
         assert value == pytest.approx(inputs_value(wh, s.key))
     # Revenue is the FY2025 10-K's Revenues fact with its accession.
     rev = rows["Revenue0"]

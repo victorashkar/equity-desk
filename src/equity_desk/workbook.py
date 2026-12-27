@@ -31,6 +31,12 @@ DCF workbook (valuation.dcf, projection.project):
                sheet's rows 41-55 hold the cross-check itself (implied
                EV/EBITDA and EV/EBIT, the exit-multiple terminal value and
                the terminal growth it implies)
+  Beta         (when 60 monthly returns are stored) the month-end closes of
+               the stock and SPY behind each return, the returns as formulas
+               and SLOPE, INTERCEPT, RSQ, STEYX, the standard error of beta
+               and its T.INV.2T interval and the Blume-adjusted beta; the
+               Inputs sheet's beta links to SLOPE (or the Blume cell) when the
+               slider holds the regression's
   Sources      every filed fact behind an input, with its tag, accession,
                form, filing date and URL, and the market data
 
@@ -38,8 +44,9 @@ Residual income workbook (valuation.residual_income): Inputs, Residual income
 (book equity, net income, dividends, residual income, discount factors, the
 fading terminal value), Sensitivity (cost of equity by ROE) and Sources.
 
-The only typed numbers are on the Inputs sheet and the year numbers 1..5 that
-head the projected columns; tests/test_workbook.py checks that. The workbook
+The only typed numbers are on the Inputs sheet, the stored closes of the Beta
+sheet (the named range BetaCloses) and the year numbers 1..5 that head the
+projected columns; tests/test_workbook.py checks that. The workbook
 is saved without cached results and asks to be recalculated on opening
 (openpyxl cannot compute), so Excel and LibreOffice show the values on load.
 Amounts are in dollars, shown in millions by the number format.
@@ -284,7 +291,8 @@ class _Inputs:
         r = self.row
         self.s.put(f"A{r}", name)
         self.s.put(f"B{r}", label)
-        self.s.put(f"C{r}", value, fmt=fmt, colour=BLUE)
+        linked = isinstance(value, str) and value.startswith("=")
+        self.s.put(f"C{r}", value, fmt=fmt, colour=GREEN if linked else BLUE)
         self.s.put(f"D{r}", unit)
         self.s.put(f"E{r}", source, wrap=True)
         self.s.put(f"F{r}", accession, wrap=True)
@@ -465,6 +473,75 @@ def _terminal_inputs(inp: _Inputs, inputs: val.Inputs, peer_exit: "mu.ExitMultip
         inp.note(f"Exit multiple: {why}.")
 
 
+BETA_FIRST = 5        # the Beta sheet's first month row
+
+
+def _beta_cell(inputs: val.Inputs, v: float, how: str) -> tuple:
+    """The Inputs sheet's beta: a formula into the Beta sheet when it is the
+    regression beta (the default, unclipped) or its Blume adjustment, else
+    the typed slider value."""
+    fit = inputs.beta_fit
+    if fit is None or fit.value is None:
+        return v, how
+    if v == fit.value:
+        return "=BetaRegression", how + ". Linked: the Beta sheet's SLOPE"
+    if v == val.blume(fit.value):
+        return "=BetaBlume", ("Blume-adjusted regression beta (the DCF card's switch). Linked: "
+                              "the Beta sheet's BlumeWeight x SLOPE + BlumePrior")
+    return v, how
+
+
+def _beta_sheet(wb: Workbook, inputs: val.Inputs) -> None:
+    """The monthly closes behind the beta, the returns as formulas and the
+    regression as SLOPE, INTERCEPT, RSQ and STEYX, feeding the Inputs sheet's
+    beta when it is the regression's."""
+    fit = inputs.beta_fit
+    s = _Sheet(wb, "Beta", {"A": 12, "B": 14, "C": 14, "D": 14, "E": 14, "F": 14, "G": 14,
+                            "I": 46, "J": 14})
+    t = inputs.ticker
+    s.put("A1", f"Beta: {len(fit.months)} monthly returns of {t} on {val.MARKET_SYMBOL}", bold=True)
+    s.put("A2", "Last stored close of each month (Yahoo Finance, split-adjusted, without "
+                "dividends); a month's return is its close over the previous month's, minus 1. "
+                "Blue cells are the stored closes.")
+    s.heading(4, ["Month", f"{t} previous close", f"{t} close", f"{val.MARKET_SYMBOL} previous close",
+                  f"{val.MARKET_SYMBOL} close", f"{t} return", f"{val.MARKET_SYMBOL} return"])
+    r = BETA_FIRST
+    for m, (s0, s1), (m0, m1) in zip(fit.months, fit.stock_closes, fit.market_closes):
+        s.put(f"A{r}", m)
+        for col, v in zip("BCDE", (s0, s1, m0, m1)):
+            s.put(f"{col}{r}", v, fmt="#,##0.0000", colour=BLUE)
+        s.put(f"F{r}", f"=C{r}/B{r}-1", fmt=PCT)
+        s.put(f"G{r}", f"=E{r}/D{r}-1", fmt=PCT)
+        r += 1
+    last = r - 1
+    s.name("BetaCloses", f"B{BETA_FIRST}:E{last}")
+    ys, xs = f"F{BETA_FIRST}:F{last}", f"G{BETA_FIRST}:G{last}"
+    s.name("StockReturns", ys)
+    s.name("MarketReturns", xs)
+    s.heading(4, ["Regression of the stock's return (y) on SPY's (x)", "Value"], start="I")
+    lines = (
+        ("BetaMonths", "Months (n)", "=COUNT(MarketReturns)", "0"),
+        ("BetaRegression", "Beta: SLOPE(y, x)", "=SLOPE(StockReturns,MarketReturns)", FACTOR),
+        ("BetaIntercept", "Intercept (alpha, a month): INTERCEPT(y, x)",
+         "=INTERCEPT(StockReturns,MarketReturns)", PCT4),
+        ("BetaRSquared", "R-squared: RSQ(y, x)", "=RSQ(StockReturns,MarketReturns)", FACTOR),
+        ("BetaSTEYX", "Standard error of the residuals s: STEYX(y, x)",
+         "=STEYX(StockReturns,MarketReturns)", "0.000000"),
+        ("BetaSxx", "Sum of squared deviations of x: DEVSQ(x)", "=DEVSQ(MarketReturns)", "0.000000"),
+        ("BetaSE", "Standard error of beta = s / SQRT(DEVSQ(x))", "=BetaSTEYX/SQRT(BetaSxx)", FACTOR),
+        ("BetaT", "t, two-sided, n - 2 degrees of freedom: T.INV.2T",
+         "=T.INV.2T(1-BetaConfidence,BetaMonths-2)", FACTOR),
+        ("BetaLow", "Low end of the interval = beta - t x SE", "=BetaRegression-BetaT*BetaSE", FACTOR),
+        ("BetaHigh", "High end of the interval = beta + t x SE", "=BetaRegression+BetaT*BetaSE", FACTOR),
+        ("BetaBlume", "Blume-adjusted beta = BlumeWeight x beta + BlumePrior",
+         "=BlumeWeight*BetaRegression+BlumePrior", FACTOR),
+    )
+    for k, (name, label, formula, fmt) in enumerate(lines, BETA_FIRST):
+        s.put(f"I{k}", label)
+        s.put(f"J{k}", formula, fmt=fmt, bold=name == "BetaRegression")
+        s.name(name, f"J{k}")
+
+
 def _dcf_inputs(wb: Workbook, inputs: val.Inputs, a: val.Assumptions, rows: list[dict],
                 proj: pj.Projection, sources: Sources | None,
                 peer_exit: "mu.ExitMultiple | None" = None) -> _Inputs:
@@ -486,8 +563,23 @@ def _dcf_inputs(wb: Workbook, inputs: val.Inputs, a: val.Assumptions, rows: list
         how = _assumption_source(s.key, v, inputs.defaults[s.key], s.scale)
         if tags:
             how += f". Lines: {tags}"
+        if s.key == "beta":
+            v, how = _beta_cell(inputs, v, how)
         inp.add(DCF_NAMES[s.key], s.label, v, FACTOR if s.unit == "x" else PCT4,
                 "x" if s.unit == "x" else "%", how, accs, s.explain)
+
+    fit = inputs.beta_fit
+    if fit is not None and fit.value is not None:
+        inp.section("Beta regression (the Beta sheet)")
+        inp.add("BetaConfidence", "Confidence of the beta interval", val.BETA_CONFIDENCE, PCT, "%",
+                "valuation.BETA_CONFIDENCE", "not from a filing",
+                "Interval = beta +- T.INV.2T(1 - this, months - 2) x the standard error of beta.")
+        inp.add("BlumeWeight", "Blume adjustment: weight on the regression beta", val.BLUME_WEIGHT,
+                FACTOR, "x", "Blume (1971), valuation.BLUME_WEIGHT", "not from a filing",
+                "Blume-adjusted beta = this x regression beta + BlumePrior.")
+        inp.add("BlumePrior", "Blume adjustment: constant (weight on a beta of 1)", val.BLUME_PRIOR,
+                FACTOR, "x", "Blume (1971), valuation.BLUME_PRIOR", "not from a filing",
+                "Betas drift toward 1 over time; this is the pull toward 1.")
 
     inp.section("Market rate and switches")
     rf_url = next((m[5] for m in (sources.market if sources else []) if m[0].startswith("10-year")), "")
@@ -902,6 +994,8 @@ def dcf_workbook(inputs: val.Inputs, overrides: dict | None, rows: list[dict],
     _dcf_sensitivity_sheet(wb)
     if "ExitMultiple" in wb.defined_names:
         _exit_sensitivity_sheet(wb)
+    if inputs.beta_fit is not None and inputs.beta_fit.value is not None:
+        _beta_sheet(wb, inputs)
     _sources_sheet(wb, sources, inputs)
     return _save(wb)
 
