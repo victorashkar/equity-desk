@@ -7,7 +7,9 @@
    four-quarter windows and their contiguity rule written again in Python, and
    every column of mart.fundamentals_calendar and mart.ratios_calendar from the
    46-day calendar-year rule written again (python_calendar), and the DuPont
-   parts of mart.ratios_dupont (python_dupont). Percentages and multiples must agree within
+   parts of mart.ratios_dupont (python_dupont), and every Piotroski signal,
+   Altman term and Sloan accrual ratio of mart.quality_scores
+   (python_quality). Percentages and multiples must agree within
    0.01 percentage points / 0.0001; dollar amounts within one dollar. A ratio
    that is NULL in SQL must also be uncomputable in Python (missing stays missing).
 2. XBRL concept coverage: share of the 25 core dictionary concepts found for
@@ -100,7 +102,8 @@ from . import screener as scr
 from . import multiples as mu
 from . import valuation as val
 from .pipeline import MAX_AGE_DAYS
-from .concepts import BRIDGE_CONCEPTS, CONCEPTS, CORE_CONCEPTS, DCF_CONCEPTS
+from .quality import DISTRESS, GREY, SAFE
+from .concepts import BRIDGE_CONCEPTS, CONCEPTS, CORE_CONCEPTS, DCF_CONCEPTS, QUALITY_CONCEPTS
 from .universe import DIVISION_NAMES, read_universe
 from .warehouse import build
 from .quarterly import normalise_quarters
@@ -660,6 +663,183 @@ def python_dupont(annual: dict[int, dict[str, float]],
     return out
 
 
+# ------------------------------------------------------------------ quality scores
+
+PIOTROSKI = ("f_roa", "f_cfo", "f_delta_roa", "f_accrual", "f_delta_lever", "f_delta_liquid",
+             "f_eq_offer", "f_delta_margin", "f_delta_turn")
+QUALITY_FIGURES = ("roa", "cfo_to_assets", "leverage", "current_ratio", "asset_turnover",
+                   "gross_margin", "market_value_equity", "z_x1", "z_x2", "z_x3", "z_x4", "z_x5",
+                   "z_score", "balance_sheet_accrual_ratio", "cash_flow_accrual_ratio")
+# Altman's weights and cut-offs: (weights of X1 to X5, distress below, safe above)
+ALTMAN = {"original": ((1.2, 1.4, 3.3, 0.6, 1.0), 1.81, 2.99),
+          "z_double_prime": ((6.56, 3.26, 6.72, 1.05, None), 1.10, 2.60)}
+TEN_K_WINDOW_DAYS = 270     # the first 10-K filed within this many days of the year end
+CLOSE_WINDOW_DAYS = 5       # a close at most this many days before the filing date
+
+
+def cover_counts(rows: list[tuple]) -> list[dict]:
+    """One cover-page count per filing from raw.cover_shares rows
+    (as_of, shares, accession, form, filed, share_class, factor), written from
+    the rule (share_classes.py), not from stg_cover_shares: a single-class
+    count as filed, a multi-class filing the sum of shares x factor over its
+    classes rounded to a whole share; a class with no factor gives no count;
+    where a filing gives two dates, the later one."""
+    by_filing: dict[str, list[tuple]] = {}
+    for r in rows:
+        by_filing.setdefault(r[2], []).append(r)
+    out = []
+    for accession, rs in by_filing.items():
+        if any(r[6] is None for r in rs):
+            continue
+        if any(r[5] is not None for r in rs):
+            as_of, shares = max(r[0] for r in rs), round(sum(r[1] * r[6] for r in rs))
+        else:
+            last = max(rs, key=lambda r: r[0])
+            as_of, shares = last[0], last[1] * last[6]
+        out.append({"accession": accession, "form": rs[0][3], "filed": rs[0][4],
+                    "as_of": as_of, "shares": shares})
+    return out
+
+
+def first_ten_k(counts: list[dict], period_end) -> dict | None:
+    """The cover count of the first 10-K filed after the year end, within
+    TEN_K_WINDOW_DAYS."""
+    from datetime import timedelta
+    hits = [c for c in counts if c["form"] == "10-K" and period_end < c["filed"]
+            <= period_end + timedelta(days=TEN_K_WINDOW_DAYS)]
+    return min(hits, key=lambda c: (c["filed"], c["accession"])) if hits else None
+
+
+def _split_product(splits: list[tuple], after, until=None) -> float:
+    out = 1.0
+    for d, ratio in splits:
+        if d > after and (until is None or d <= until):
+            out *= ratio
+    return out
+
+
+def python_quality(annual: dict[int, dict[str, float]], period_ends: dict[int, object],
+                   sic: int | None, counts: list[dict], closes: list[tuple],
+                   splits: list[tuple]) -> dict[int, dict]:
+    """Recompute mart.quality_scores for one company from the published
+    definitions (Piotroski 2000, Altman 1968 and 1995, Sloan 1996):
+    {fiscal_year: {signal or figure: value}}. `annual` is {year: {concept:
+    value}}, `closes` [(date, close)] sorted by date, `splits` [(date, ratio)]."""
+    from bisect import bisect_right
+    from datetime import timedelta
+    dates = [d for d, _ in closes]
+    first_close = dates[0] if dates else None
+
+    def pos(x):
+        return x is not None and x > 0
+
+    def gm(v):
+        gp = v.get("gross_profit")
+        if gp is None and v.get("revenue") is not None and v.get("cost_of_revenue") is not None:
+            gp = v["revenue"] - v["cost_of_revenue"]
+        return _div(gp, v.get("revenue"))
+
+    ten_ks = {y: first_ten_k(counts, e) for y, e in period_ends.items()}
+    out: dict[int, dict] = {}
+    for y in sorted(period_ends):
+        v = annual.get(y, {})
+        p1 = annual.get(y - 1, {}) if (y - 1) in period_ends else None
+        p2 = annual.get(y - 2, {}) if (y - 2) in period_ends else None
+        g = v.get
+        a0, a1 = g("total_assets"), (p1 or {}).get("total_assets")
+        a2 = (p2 or {}).get("total_assets")
+        r: dict = {}
+        r["roa"] = g("net_income") / a1 if g("net_income") is not None and pos(a1) else None
+        roa_prior = ((p1 or {}).get("net_income") / a2
+                     if (p1 or {}).get("net_income") is not None and pos(a2) else None)
+        r["cfo_to_assets"] = (g("operating_cash_flow") / a1
+                              if g("operating_cash_flow") is not None and pos(a1) else None)
+        r["leverage"] = (g("long_term_debt") / ((a0 + a1) / 2)
+                         if None not in (g("long_term_debt"), a0, a1) and a0 + a1 > 0 else None)
+        ltd1 = (p1 or {}).get("long_term_debt")
+        lev_prior = (ltd1 / ((a1 + a2) / 2) if None not in (ltd1, a1, a2) and pos(a1)
+                     and pos(a2) else None)
+        r["current_ratio"] = _div(g("current_assets"), g("current_liabilities"))
+        cr_prior = _div((p1 or {}).get("current_assets"), (p1 or {}).get("current_liabilities"))
+        r["asset_turnover"] = g("revenue") / a1 if g("revenue") is not None and pos(a1) else None
+        rev1 = (p1 or {}).get("revenue")
+        turn_prior = rev1 / a2 if rev1 is not None and pos(a2) else None
+        r["gross_margin"] = gm(v)
+        gm_prior = gm(p1) if p1 is not None else None
+
+        r["f_roa"] = None if r["roa"] is None else int(r["roa"] > 0)
+        r["f_cfo"] = None if r["cfo_to_assets"] is None else int(r["cfo_to_assets"] > 0)
+        r["f_delta_roa"] = (None if r["roa"] is None or roa_prior is None
+                            else int(r["roa"] > roa_prior))
+        r["f_accrual"] = (None if r["roa"] is None or r["cfo_to_assets"] is None
+                          else int(g("operating_cash_flow") > g("net_income")))
+        r["f_delta_lever"] = (None if r["leverage"] is None or lev_prior is None or not pos(a1)
+                              else int(r["leverage"] < lev_prior))
+        r["f_delta_liquid"] = (None if r["current_ratio"] is None or cr_prior is None
+                               else int(r["current_ratio"] > cr_prior))
+        r["f_delta_margin"] = (None if r["gross_margin"] is None or gm_prior is None
+                               else int(r["gross_margin"] > gm_prior))
+        r["f_delta_turn"] = (None if r["asset_turnover"] is None or turn_prior is None
+                             else int(r["asset_turnover"] > turn_prior))
+        k, k1 = ten_ks.get(y), ten_ks.get(y - 1)
+        if k is None or k1 is None or first_close is None or k1["as_of"] < first_close:
+            r["f_eq_offer"] = None
+        else:
+            prior = k1["shares"] * _split_product(splits, k1["as_of"], k["as_of"])
+            r["f_eq_offer"] = int(k["shares"] <= prior)
+        have = [r[s] for s in PIOTROSKI if r[s] is not None]
+        r["f_signals"] = len(have)
+        r["f_score"] = sum(have) if have else None
+
+        # Altman
+        mve = None
+        if k is not None and dates:
+            i = bisect_right(dates, k["filed"]) - 1
+            if i >= 0 and dates[i] >= k["filed"] - timedelta(days=CLOSE_WINDOW_DAYS):
+                mve = closes[i][1] * k["shares"] * _split_product(splits, k["as_of"])
+        r["market_value_equity"] = mve
+        model = (None if sic is None or 6000 <= sic <= 6799 else
+                 "original" if 2000 <= sic <= 3999 else "z_double_prime")
+        r["z_model"] = model
+        tl = g("total_liabilities")
+        if model is None or not pos(a0):
+            x1 = x2 = x3 = None
+        else:
+            x1 = (_div(g("current_assets") - g("current_liabilities"), a0)
+                  if None not in (g("current_assets"), g("current_liabilities")) else None)
+            x2, x3 = _div(g("retained_earnings"), a0), _div(g("operating_income"), a0)
+        x4 = None
+        if model is not None and pos(tl):
+            x4 = _div(mve if model == "original" else g("equity"), tl)
+        x5 = _div(g("revenue"), a0) if model == "original" and pos(a0) else None
+        r.update(z_x1=x1, z_x2=x2, z_x3=x3, z_x4=x4, z_x5=x5)
+        z = zone = None
+        if model is not None:
+            weights, low, high = ALTMAN[model]
+            xs = (x1, x2, x3, x4, x5)[:4 if model == "z_double_prime" else 5]
+            if None not in xs:
+                z = sum(w * x for w, x in zip(weights, xs))
+                zone = DISTRESS if z < low else SAFE if z > high else GREY
+        r["z_score"], r["z_zone"] = z, zone
+
+        # Sloan
+        bs = cf = None
+        if p1 is not None and None not in (a0, a1) and a0 + a1 > 0:
+            avg = (a0 + a1) / 2
+            need = ("current_assets", "cash", "current_liabilities", "short_term_debt")
+            if all(g(c) is not None and p1.get(c) is not None for c in need) \
+                    and g("depreciation") is not None:
+                d = {c: g(c) - p1[c] for c in need}
+                bs = ((d["current_assets"] - d["cash"])
+                      - (d["current_liabilities"] - d["short_term_debt"])
+                      - g("depreciation")) / avg
+            if g("net_income") is not None and g("operating_cash_flow") is not None:
+                cf = (g("net_income") - g("operating_cash_flow")) / avg
+        r["balance_sheet_accrual_ratio"], r["cash_flow_accrual_ratio"] = bs, cf
+        out[y] = r
+    return out
+
+
 def shown_calendar_year(calendars: dict[str, dict[int, dict]], companies: int) -> int | None:
     """The screener's calendar year, recomputed: the latest year at least
     half the companies have calendar-year revenue for."""
@@ -934,9 +1114,11 @@ def coverage(con) -> dict:
                                "found": len(found), "derived": derived, "of": len(CORE_CONCEPTS),
                                "missing": missing,
                                "bank_lines": sorted(c for c, _ in rows if c not in core
-                                                    and c not in BRIDGE_CONCEPTS + DCF_CONCEPTS),
+                                                    and c not in BRIDGE_CONCEPTS + DCF_CONCEPTS
+                                                    + QUALITY_CONCEPTS),
                                "bridge_lines": sorted(c for c, _ in rows if c in BRIDGE_CONCEPTS),
-                               "dcf_lines": sorted(c for c, _ in rows if c in DCF_CONCEPTS)}
+                               "dcf_lines": sorted(c for c, _ in rows if c in DCF_CONCEPTS),
+                               "quality_lines": sorted(c for c, _ in rows if c in QUALITY_CONCEPTS)}
     total_found = sum(v["found"] for v in per_company.values())
     total_derived = sum(len(v["derived"]) for v in per_company.values())
     total = sum(v["of"] for v in per_company.values())
@@ -956,12 +1138,13 @@ def coverage(con) -> dict:
         d["of"] += v["of"]
     for d in per_division.values():
         d["coverage"] = d["found"] / d["of"]
-    groups = {"bank_lines": {}, "bridge_lines": {}, "dcf_lines": {}}
+    groups = {"bank_lines": {}, "bridge_lines": {}, "dcf_lines": {}, "quality_lines": {}}
     for c in CONCEPTS:
         if c.core:
             continue
         kind = ("bridge_lines" if c.key in BRIDGE_CONCEPTS else
-                "dcf_lines" if c.key in DCF_CONCEPTS else "bank_lines")
+                "dcf_lines" if c.key in DCF_CONCEPTS else
+                "quality_lines" if c.key in QUALITY_CONCEPTS else "bank_lines")
         having = sorted(t for t, v in per_company.items() if c.key in v[kind])
         groups[kind][c.key] = {"companies": len(having),
                              "finance_division": sum(per_company[t]["division"] == "H" for t in having),
@@ -969,6 +1152,7 @@ def coverage(con) -> dict:
     return {"companies": len(per_company), "concepts": len(CORE_CONCEPTS),
             "overall": total_found / total, "bank_lines": groups["bank_lines"],
             "bridge_lines": groups["bridge_lines"], "dcf_lines": groups["dcf_lines"],
+            "quality_lines": groups["quality_lines"],
             "overall_reported_only": (total_found - total_derived) / total,
             "derived_values": total_derived, "complete_companies":
                 sum(not v["missing"] for v in per_company.values()),
@@ -1017,7 +1201,8 @@ SCREENS: list[tuple[str, list[scr.Filter], str, bool]] = [
      "fcf_yield", True),
     # The fiscal-year screen: the two TTM-only growth metrics are left out.
     ("all eleven fiscal-year metrics bounded, by EV/EBIT",
-     [scr.Filter(m.key, -1e9, 1e9) for m in scr.METRICS if m.key not in scr.NO_FY_VERSION],
+     [scr.Filter(m.key, -1e9, 1e9) for m in scr.METRICS
+      if m.key not in scr.NO_FY_VERSION and m.source != "quality"],
      "ev_ebit", False),
 ]
 

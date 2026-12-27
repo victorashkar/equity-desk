@@ -201,9 +201,10 @@ from . import assistant as asst
 from . import config
 from . import multiples_history as mh
 from .bench import (PCT_TOL, TTM_USD, USD_TOL, add_average_balances, add_printed_loans,
-                    DUPONT_PARTS, calendar_comparisons, python_calendar, python_dupont,
+                    DUPONT_PARTS, PIOTROSKI, QUALITY_FIGURES, calendar_comparisons, cover_counts,
+                    python_calendar, python_dupont, python_quality,
                     python_ratios, python_ttm_growth, python_ttm_ratios, shown_calendar_year)
-from .concepts import (BRIDGE_CONCEPTS, CONCEPTS, DCF_CONCEPTS, CONCEPTS_BY_KEY, CORE_CONCEPTS, PROVISION_PARTS,
+from .concepts import (BRIDGE_CONCEPTS, CONCEPTS, DCF_CONCEPTS, QUALITY_CONCEPTS, CONCEPTS_BY_KEY, CORE_CONCEPTS, PROVISION_PARTS,
                        TEMPORARY_EQUITY, TOTAL_EQUITY_WITH_NCI, TOTAL_PROVISION)
 from .fetch import ANNUAL_FORMS, EARLIEST_QUARTER_END, QUARTERLY_FORMS, SEC_FACTS
 from .valuation import DEBT_SPREAD, HISTORY_YEARS, SPECS_BY_KEY, STALE_RATE_BUSINESS_DAYS, STATUTORY_TAX
@@ -1491,6 +1492,60 @@ def dupont_checks(con, values: dict[str, dict[int, dict[str, float]]],
     return fam
 
 
+def quality_checks(con, values: dict[str, dict[int, dict[str, float]]]) -> Family:
+    """Every Piotroski signal, the score and its count, every Altman term, the
+    Z-score, its variant and zone, the market value of equity and both Sloan
+    accrual ratios of mart.quality_scores, missing ones included, against
+    bench.python_quality on the annual values traced to the raw 10-K rows,
+    the cover-page counts of raw.cover_shares, the closes of raw.prices and
+    the splits of raw.stock_splits; a company-year on one side only fails."""
+    fam = Family("quality", "measure")
+    sic = {t: (int(s) if s and str(s).isdigit() else None)
+           for t, s in con.execute("SELECT ticker, sic FROM raw.companies").fetchall()}
+    ends: dict[str, dict[int, object]] = {}
+    for t, y, e in con.execute("SELECT ticker, fiscal_year, period_end FROM mart.fundamentals_wide"
+                               ).fetchall():
+        ends.setdefault(t, {})[y] = e
+    cover: dict[str, list[tuple]] = {}
+    for t, *r in con.execute("SELECT ticker, as_of, shares, accession, form, filed, share_class, "
+                             "factor FROM raw.cover_shares").fetchall():
+        cover.setdefault(t, []).append(tuple(r))
+    closes: dict[str, list[tuple]] = {}
+    for t, d, c in con.execute("SELECT symbol, date, close FROM raw.prices "
+                               "WHERE asset_class = 'stock' ORDER BY symbol, date").fetchall():
+        closes.setdefault(t, []).append((d, c))
+    splits: dict[str, list[tuple]] = {}
+    for t, d, r in con.execute("SELECT symbol, date, ratio FROM raw.stock_splits").fetchall():
+        splits.setdefault(t, []).append((d, r))
+    expected = {t: python_quality(values.get(t, {}), e, sic.get(t), cover_counts(cover.get(t, [])),
+                                  closes.get(t, []), splits.get(t, []))
+                for t, e in ends.items()}
+    exact = PIOTROSKI + ("f_score", "f_signals", "z_model", "z_zone")
+    cols = ", ".join(exact + QUALITY_FIGURES)
+    seen = set()
+    for ticker, year, *got in con.execute(
+            f"SELECT ticker, fiscal_year, {cols} FROM mart.quality_scores ORDER BY ALL").fetchall():
+        seen.add((ticker, year))
+        exp = expected.get(ticker, {}).get(year)
+        if exp is None:
+            fam.add(False, ticker=ticker, fiscal_year=year, measure="row",
+                    problem="a row in SQL with no year in Python")
+            continue
+        for name, sql in zip(exact + QUALITY_FIGURES, got):
+            py = exp[name]
+            if name in exact:
+                ok = sql == py
+            else:
+                ok = (sql is None and py is None) or (
+                    sql is not None and py is not None and abs(sql - py) <= 1e-9 * max(1.0, abs(py)))
+            fam.add(ok, ticker=ticker, fiscal_year=year, measure=name, sql=sql, raw=py)
+    for t, years in expected.items():
+        for y in sorted(set(years) - {yy for tt, yy in seen if tt == t}):
+            fam.add(False, ticker=t, fiscal_year=y, measure="row",
+                    problem="a year in Python with no row in SQL")
+    return fam
+
+
 def ttm_valuation_checks(con, fam: Family, values, extract_dir: Path,
                          raw_facts: dict[str, RawFacts] | None = None,
                          annual_values: dict | None = None) -> None:
@@ -1793,6 +1848,7 @@ def run_checks(con, extract_dir: Path = config.EXTRACT_DIR) -> dict[str, Family]
             "ttm_growth": ttm_growth_checks(con, q_values),
             "calendar": calendar_checks(con, q_values),
             "dupont": dupont_checks(con, values, q_values),
+            "quality": quality_checks(con, values),
             "price": price_checks(con, extract_dir),
             "cover_classes": cover_class_checks(con, extract_dir),
             "multiples_history": multiples_history_checks(con, extract_dir),
@@ -1958,7 +2014,7 @@ def generate_questions(con, extract_dir: Path = config.EXTRACT_DIR, seed: int = 
     qs: list[dict] = []
     # 1. statement lines
     for c in CONCEPTS:
-        if c.key in BRIDGE_CONCEPTS + DCF_CONCEPTS:
+        if c.key in BRIDGE_CONCEPTS + DCF_CONCEPTS + QUALITY_CONCEPTS:
             continue          # added after the set was frozen; traced by the fact family
         kind = UNIT_KIND[c.unit]
         cands = [f for f in facts if f["concept"] == c.key
@@ -2109,7 +2165,7 @@ GATED = ("faithfulness", "answer_accuracy", "refusal_accuracy", "unanswerable_ac
          "check_pass_rate", "check_pass_rate_fact", "check_pass_rate_ratio",
          "check_pass_rate_identity", "check_pass_rate_valuation", "check_pass_rate_revision",
          "check_pass_rate_quarter", "check_pass_rate_ttm_ratio", "check_pass_rate_ttm_growth",
-         "check_pass_rate_calendar", "check_pass_rate_dupont",
+         "check_pass_rate_calendar", "check_pass_rate_dupont", "check_pass_rate_quality",
          "check_pass_rate_price", "check_pass_rate_multiples_history",
          "check_pass_rate_company_view")
 GATED_COUNTS = ("questions", "checks", "company_view_figures")

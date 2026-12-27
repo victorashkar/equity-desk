@@ -292,15 +292,22 @@ def test_schema_tests_pass_on_the_extract(tmp_path):
     per company, a row for every fiscal year, the three parts multiplying to
     mart.ratios' ROE and to net income over average equity, the five parts to
     the three and the burdens to the net margin, a part NULL exactly when it
-    has a reason, the negative-equity flag and column checks."""
+    has a reason, the negative-equity flag and column checks. 22 on
+    quality_scores (issue #138) make 278: one row per company and fiscal
+    year, the F-score the sum of its signals and its count the signals
+    present, each signal by its rule and NULL exactly when it has a reason,
+    gross margin equal to mart.ratios', the Z variant by SIC code (none for
+    finance filers), Z the weighted sum of its terms, the zone at Altman's
+    cut-offs, the market value point in time, the accrual ratios and column
+    checks."""
     db = _computed_warehouse(tmp_path)
     out = pipeline.schema_tests(db, "2026-12-22", tmp_path / "dbt")
     assert out["ran"] is True
-    assert (out["tests"], out["pass"], out["warn"], out["fail"], out["error"]) == (256, 255, 1, 0, 0)
+    assert (out["tests"], out["pass"], out["warn"], out["fail"], out["error"]) == (278, 277, 1, 0, 0)
     assert out["failed"] == []
     assert out["warned"] == ["net_margin_above_1_for_review (1 rows)"]
     assert pipeline.format_schema_tests(out).startswith(
-        "dbt schema tests: 256 run, 255 pass, 1 warn, 0 fail, 0 error")
+        "dbt schema tests: 278 run, 277 pass, 1 warn, 0 fail, 0 error")
 
 
 @needs_dbt
