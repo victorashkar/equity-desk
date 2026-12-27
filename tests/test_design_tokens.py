@@ -194,6 +194,10 @@ def test_every_colour_in_the_figures_comes_from_the_tokens(wh, name):
     from equity_desk.views.scatter import scatter_panel
     n = len(scr.METRICS)
     figs["scatter"] = scatter_panel(wh, None, None, [], dark, False, [None] * n, [None] * n, [])[0]
+    # The Rates card: three curves, the 10-year marker and its label, and the
+    # yields, spread and value with the inverted stretches shaded.
+    from equity_desk.views.rates import rates_block
+    _, figs["rates curve"], figs["rates history"] = rates_block(wh, inputs, {}, 1, dark=dark)
     allowed = _allowed(name)
     for key, fig in figs.items():
         used = _colours(fig.to_plotly_json())

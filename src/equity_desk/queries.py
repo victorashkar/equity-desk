@@ -402,3 +402,183 @@ def largest_revisions(con, kind: str, limit: int | None = None) -> list[dict]:
         {'LIMIT ' + str(int(limit)) if limit else ''}""", [kind])
     cols = [d[0] for d in cur.description]
     return [dict(zip(cols, r)) for r in cur.fetchall()]
+
+
+# ------------------------------------------------------------------ Treasury yield curves
+
+# The tenors of the Treasury's daily par yield curve file, shortest first:
+# (column name in the file, maturity in years, short label). The 2-month
+# column starts on 2018-10-16, the 4-month on 2022-10-19 and the 1.5-month
+# on 2025-02-18, so an earlier curve has fewer points.
+TENORS = (("1 Mo", 1 / 12, "1M"), ("1.5 Month", 1.5 / 12, "6W"), ("2 Mo", 2 / 12, "2M"),
+          ("3 Mo", 3 / 12, "3M"), ("4 Mo", 4 / 12, "4M"), ("6 Mo", 0.5, "6M"),
+          ("1 Yr", 1.0, "1Y"), ("2 Yr", 2.0, "2Y"), ("3 Yr", 3.0, "3Y"), ("5 Yr", 5.0, "5Y"),
+          ("7 Yr", 7.0, "7Y"), ("10 Yr", 10.0, "10Y"), ("20 Yr", 20.0, "20Y"),
+          ("30 Yr", 30.0, "30Y"))
+TENOR_YEARS = {name: years for name, years, _ in TENORS}
+
+
+@dataclass(frozen=True)
+class CurvePoint:
+    tenor: str          # the file's column name, e.g. '10 Yr'
+    years: float        # maturity in years
+    yield_pct: float    # par yield in percent, as in the file
+
+
+@dataclass(frozen=True)
+class Curve:
+    asked: str          # the date asked for
+    date: str           # the curve used: the latest stored on or before it
+    points: tuple       # CurvePoint, shortest maturity first
+    source_url: str
+
+    def at(self, tenor: str) -> float | None:
+        return next((p.yield_pct for p in self.points if p.tenor == tenor), None)
+
+
+def yield_curve(con, day: str) -> Curve | None:
+    """The whole stored par yield curve of `day`, or of the latest curve
+    date before it when the bond market was closed that day; None before the
+    first stored curve."""
+    rows = con.execute("""
+        SELECT date, tenor, yield_pct, source_url FROM raw.treasury_yields
+        WHERE date = (SELECT max(date) FROM raw.treasury_yields WHERE date <= CAST(? AS DATE))
+        """, [day]).fetchall()
+    if not rows:
+        return None
+    points = sorted((CurvePoint(t, TENOR_YEARS[t], y) for _, t, y, _ in rows), key=lambda p: p.years)
+    return Curve(str(day), str(rows[0][0]), tuple(points), rows[0][3])
+
+
+def one_year_before(day: str) -> str:
+    """The same calendar day a year earlier (28 February for 29 February)."""
+    from datetime import date
+    d = date.fromisoformat(day)
+    try:
+        return d.replace(year=d.year - 1).isoformat()
+    except ValueError:
+        return d.replace(year=d.year - 1, day=28).isoformat()
+
+
+@dataclass(frozen=True)
+class MonthEnd:
+    month: str              # 'YYYY-MM'
+    business_end: str       # the last bond market business day of the month
+    date: str               # the stored curve used: the last one on a business day of the month
+    ten_year: float         # par yields in percent
+    two_year: float
+    complete: bool          # the curve is the month's last business day
+
+    @property
+    def spread(self) -> float:
+        """10-year minus 2-year, in percentage points (both are filed to two
+        decimals, so the difference is rounded to two); below zero the curve
+        is inverted."""
+        return round(self.ten_year - self.two_year, 2)
+
+    @property
+    def note(self) -> str:
+        if self.complete:
+            return f"last business day of {self.month}"
+        return (f"month to date: the last stored curve, {self.date}; the month ends on "
+                f"{self.business_end}")
+
+
+# Business days come from bond_calendar.py: the holidays are passed in as a
+# list, so the SQL and the stale-rate check share one calendar. Calendar days
+# from the first stored month to the end of the last are numbered back from
+# each month's end among business days (ROW_NUMBER), and so are the stored
+# curves on business days; the first of each is the month end.
+MONTH_END_SQL = """
+WITH bounds AS (
+    SELECT date_trunc('month', min(date)) AS first_month,
+           last_day(max(date)) AS last_day
+    FROM raw.treasury_yields
+), business AS (
+    SELECT CAST(d AS DATE) AS day
+    FROM bounds, generate_series(CAST(first_month AS TIMESTAMP), CAST(last_day AS TIMESTAMP),
+                                 INTERVAL 1 DAY) AS g(d)
+    WHERE isodow(CAST(d AS DATE)) <= 5 AND NOT list_contains(?::DATE[], CAST(d AS DATE))
+), business_end AS (
+    SELECT strftime(day, '%Y-%m') AS month, day,
+           ROW_NUMBER() OVER (PARTITION BY date_trunc('month', day) ORDER BY day DESC) AS k
+    FROM business
+), curves AS (
+    SELECT y.date,
+           max(y.yield_pct) FILTER (WHERE y.tenor = '10 Yr') AS ten_year,
+           max(y.yield_pct) FILTER (WHERE y.tenor = '2 Yr') AS two_year
+    FROM raw.treasury_yields y JOIN business b ON b.day = y.date
+    WHERE y.tenor IN ('10 Yr', '2 Yr')
+    GROUP BY y.date
+), last_curve AS (
+    SELECT strftime(date, '%Y-%m') AS month, date, ten_year, two_year,
+           ROW_NUMBER() OVER (PARTITION BY date_trunc('month', date) ORDER BY date DESC) AS k
+    FROM curves
+    WHERE ten_year IS NOT NULL AND two_year IS NOT NULL
+)
+SELECT e.month, e.day AS business_end, c.date, c.ten_year, c.two_year, c.date = e.day AS complete
+FROM business_end e JOIN last_curve c ON c.month = e.month AND c.k = 1
+WHERE e.k = 1
+ORDER BY e.month
+"""
+
+# Runs of consecutive stored business days on which the 10-year yields less
+# than the 2-year: the gaps-and-islands rule, the day's number among all
+# curves minus its number among the inverted ones is constant within a run.
+INVERTED_SQL = """
+WITH curves AS (
+    SELECT date,
+           max(yield_pct) FILTER (WHERE tenor = '10 Yr') - max(yield_pct) FILTER (WHERE tenor = '2 Yr')
+               AS spread
+    FROM raw.treasury_yields WHERE tenor IN ('10 Yr', '2 Yr') AND NOT list_contains(?::DATE[], date)
+        AND isodow(date) <= 5
+    GROUP BY date
+), numbered AS (
+    SELECT date, spread, spread < 0 AS inverted,
+           ROW_NUMBER() OVER (ORDER BY date)
+           - ROW_NUMBER() OVER (PARTITION BY spread < 0 ORDER BY date) AS run
+    FROM curves WHERE spread IS NOT NULL
+)
+SELECT min(date) AS first_day, max(date) AS last_day, count(*) AS days,
+       round(min(spread), 2) AS deepest, arg_min(date, spread) AS deepest_day
+FROM numbered WHERE inverted
+GROUP BY run
+ORDER BY first_day
+"""
+
+
+def _holidays(con) -> list:
+    from . import bond_calendar
+    last = con.execute("SELECT max(date) FROM raw.treasury_yields").fetchone()[0]
+    return sorted(bond_calendar.holidays(last)) if last is not None else []
+
+
+def month_end_yields(con) -> list[MonthEnd]:
+    """The 10-year and 2-year par yields at every month end of the stored
+    curves: the last bond market business day of each month (bond_calendar),
+    or for the month still running, its latest stored curve."""
+    rows = con.execute(MONTH_END_SQL, [_holidays(con)]).fetchall()
+    return [MonthEnd(m, str(e), str(d), y10, y2, bool(full)) for m, e, d, y10, y2, full in rows]
+
+
+@dataclass(frozen=True)
+class Inversion:
+    first_day: str
+    last_day: str
+    days: int           # stored business days in the run
+    deepest: float      # the lowest 10-year minus 2-year, percentage points
+    deepest_day: str
+
+
+def inverted_stretches(con) -> list[Inversion]:
+    """Every run of business days on which the 10-year yielded less than the
+    2-year, oldest first."""
+    return [Inversion(str(a), str(b), n, d, str(dd))
+            for a, b, n, d, dd in con.execute(INVERTED_SQL, [_holidays(con)]).fetchall()]
+
+
+def latest_10k(con, ticker: str) -> tuple[str, str] | None:
+    """(filing date, accession) of the company's latest stored 10-K."""
+    row = con.execute("SELECT filing_date, accession FROM raw.filings WHERE ticker = ? "
+                      "AND form = '10-K' ORDER BY filing_date DESC LIMIT 1", [ticker]).fetchone()
+    return (str(row[0]), row[1]) if row else None

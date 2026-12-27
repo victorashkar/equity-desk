@@ -1443,6 +1443,33 @@ def beta_range(base: Base, a: Assumptions, fit: Beta, adjusted: bool = False) ->
     return out
 
 
+@dataclass(frozen=True)
+class RateValue:
+    """The DCF at one 10-year Treasury yield, every other assumption held:
+    the cost of equity, the WACC and the value per share (None with the
+    reason when the WACC is not above terminal growth)."""
+    risk_free: float
+    cost_of_equity: float
+    wacc: float
+    per_share: float | None
+    reason: str = ""
+
+
+def value_at_rates(base: Base, a: Assumptions, rates: list[float]) -> list[RateValue]:
+    """A full valuation.dcf run at each risk-free rate (a fraction) with only
+    the risk-free rate in `a` replaced: beta, the premium, the cost of debt
+    and the weights stay as they are, so the change in value is the rate's."""
+    out = []
+    for rf in rates:
+        at = replace(a, risk_free=rf)
+        try:
+            v, why = dcf(base, at).per_share, ""
+        except ValueError as e:
+            v, why = None, str(e)
+        out.append(RateValue(rf, at.cost_of_equity, at.wacc, v, why))
+    return out
+
+
 # ---------------------------------------------------------------- inputs from the warehouse
 
 @dataclass(frozen=True)

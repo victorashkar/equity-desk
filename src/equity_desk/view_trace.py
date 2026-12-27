@@ -64,7 +64,9 @@ chart points are matched by position; a number in a sentence is matched to
 any source of its card of the same kind, which shows it has a source but not
 that it sits in the right place in the sentence. Line explanations and
 ratio formulas are definitions, not figures, and are not read. Not covered:
-the price chart, the Trends card, the peers table and the filings list.
+the price chart, the Trends card, the peers table, the filings list and the
+DCF card's Rates section (tests/test_rates.py checks its yields against the
+raw Treasury files and its values against full DCF runs).
 
 Run:  python -m equity_desk.view_trace            (all 100 companies)
       python -m equity_desk.view_trace --tickers KO JPM

@@ -1900,6 +1900,61 @@ run of January 2027 fetches the 2027 curve. If that file is not there yet
 run does not stop: it lists the missing year, and the cards fall back to the
 last 2026 yield with its date, turning stale after two weeks.
 
+**The yield curve and the term spread.** The 10-year yield is one point of
+a curve. Each business day the Treasury publishes what the government pays
+to borrow for 14 lengths of time, from 1 month to 30 years, and the stored
+files hold every one of those curves since 2017. The Rates section of the
+DCF card, right under the WACC lines, draws the whole curve on three days:
+the day of the yield the DCF uses, one year earlier (three or five with a
+switch) and the day the company filed its latest 10-K. The maturity axis is
+on a log scale, so the six maturities under one year are not squeezed into
+the left edge. A day the bond market was closed takes the curve of the
+business day before: one year before Monday 21 December 2026 is a Sunday,
+so the earlier curve is Friday 19 December 2025. For Apple:
+
+| Curve | 3-month | 2-year | 10-year | 30-year | 10-year minus 2-year |
+|---|---|---|---|---|---|
+| 2026-12-21, the DCF's | 4.45% | 4.86% | 5.02% | 5.41% | +0.16 points |
+| 2025-12-19, a year earlier | 3.62% | 3.48% | 4.16% | 4.82% | +0.68 points |
+| 2026-11-03, Apple's 10-K filed | 4.21% | 4.61% | 4.95% | 5.32% | +0.34 points |
+
+Normally the curve slopes up: lending for longer is paid more, because the
+lender's money is tied up longer and a rise in rates would hurt more. The
+**term spread** is the 10-year yield minus the 2-year. When it is below zero
+the curve is **inverted**: the market expects short rates to fall, which in
+the past has often come before a recession. The second chart plots the
+10-year, the 2-year and the spread at every month end, and shades the days
+the curve was inverted. Counted from the stored files there are 544 such
+business days in five stretches; nearly all of them are one stretch, 6 July
+2022 to 26 August 2024 (537 days), deepest on 3 July 2023, when the 2-year
+paid 4.94% and the 10-year 3.86%, a spread of -1.08 points. The test file
+checks 28 August 2019 (1.50% and 1.47%), 1 April 2022 (2.44% and 2.39%) and
+3 July 2023 against the files' own rows.
+
+A month end is the last day of the month the bond market was open, from
+`bond_calendar.py`, not the last weekday: Monday 31 May 2021 was Memorial
+Day, so May 2021 ends on Friday 28 May (10-year 1.58%, 2-year 0.14%). The
+query (`queries.month_end_yields`, in SQL) numbers the business days and the
+stored curves of each month backwards with ROW_NUMBER and keeps the first
+of each. December 2026 is still running, so its point is the latest curve,
+21 December, and is labelled as month to date.
+
+Under the yields, a second panel answers "how much of the change in value is
+the rate?". At each month end the DCF is run again with only the 10-year
+yield changed to that month's, every other assumption at the sliders.
+Apple's value per share is $342.45 at the lowest month end, 0.55% on 31
+July 2020 (cost of equity 0.55% + 1.06 x 5% = 5.85%, WACC 5.84%), and
+$144.73 at today's 5.02% (WACC 10.24%): the same forecasts of the same
+company are worth $197.71 less a share because money costs more. Each of
+three month ends is checked in a test against a whole DCF run with that
+day's yield. Where the WACC falls to terminal growth or below, the DCF has
+no answer and the line has a gap: Coca-Cola's low beta (0.24) gives a WACC
+under 2.5% at 13 month ends of 2020 and 2021, and at 1.30% (31 August 2021)
+its WACC of 2.54% is 0.04 points above growth, so the terminal value, which
+is divided by that gap, makes the value $5,085.18. A value that explodes as
+the rate falls says the rest of the assumptions are out of range at that
+rate, not that the company was worth that much.
+
 For Apple: cost of equity 5.02% + 1.06 x 5% = 10.32%; cost of debt 6.52% x
 (1 - 16.99%) = 5.41%; debt weight $80,111m / ($80,111m + $4,970,152m) =
 1.59%; WACC = 98.41% x 10.32% + 1.59% x 5.41% = 10.24%. Apple has so little
@@ -3778,8 +3833,9 @@ database, and compare.
   card and the printed value. To run it alone:
   `python -m equity_desk.view_trace` (about 30 seconds; `--tickers KO` for
   one company). It does not cover the price chart, the Trends card, the
-  peers table or the filings list, and the DCF card is read at the default
-  sliders only.
+  peers table, the filings list or the DCF card's Rates section (whose
+  yields `tests/test_rates.py` finds in the raw Treasury files), and the
+  DCF card is read at the default sliders only.
 
 ### Part 2: 540 questions for the Ask tab
 
