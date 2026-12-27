@@ -163,6 +163,26 @@ def test_the_committed_browser_run_passed():
     assert walk_["sliders"][0]["label"] == "Revenue growth per year (percent)"
     assert walk_["sliders"][0]["value"] == "3.689"
     assert walk_["after_skip_link"] == "Company"
+    # The navbar search by keyboard alone ('/', the arrows, Enter, Escape,
+    # Back), and axe-core on its open list and its no-match message.
+    search = r["search_walk"]
+    assert search["faults"] == [] and len(search["steps"]) == 16
+    assert all(s["ok"] for s in search["steps"])
+    back = next(s for s in search["steps"] if s["step"] == "Back returns to JPM")
+    assert back["state"]["address"] == "?ticker=JPM" and back["state"]["tab"] == "Company"
+    assert sorted(r["search_axe"]) == sorted(f"navbar search, {w} {t}" for w in ("list open", "no match")
+                                             for t in ("dark", "light"))
+    assert all(v["serious_or_critical"] == 0 for v in r["search_axe"].values())
+    # The first animation frame, before the first paint, already has the
+    # theme of the emulated prefers-color-scheme; then the switch's choice wins.
+    theme = r["system_theme"]
+    assert theme["faults"] == []
+    for scheme, surface in (("dark", "rgb(15, 20, 25)"), ("light", "rgb(255, 255, 255)")):
+        first = theme["runs"][f"system {scheme}, nothing saved"]
+        assert (first["theme"], first["source"], first["body_background"]) == (scheme, "system", surface)
+        assert first["at"] <= first["first_paint"]
+    chosen = theme["runs"]["system light, dark chosen with the switch"]
+    assert (chosen["theme"], chosen["source"], chosen["saved"]) == ("dark", "saved", "dark")
     # The licence of the vendored axe-core is kept beside it.
     vendor = ROOT / "scripts" / "vendor" / "axe-core"
     head = (vendor / "axe.min.js").read_text(encoding="utf-8")[:400]

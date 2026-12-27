@@ -300,3 +300,61 @@ body, .ed-navbar, .card, .card-header, .nav-tabs .nav-link, .fin-table td, .fin-
 .fin-table td.proj-source { white-space: normal; min-width: 16rem; }
 /* The quality card's source-figure column wraps; the figures stay readable at 375 px. */
 .fin-table td.quality-source { white-space: normal; min-width: 16rem; }
+
+/* ------------------------------------------------ navbar company search
+   views/company_search.py and assets/company_search.js. On a wide screen the
+   box sits at the right end of the navbar after the theme switch; below
+   768 px the navbar wraps and the box takes its own full-width row under the
+   brand and the switch (the page order, so Tab still moves down the page).
+   The popup opens and closes with the standard motion (a fade and a short
+   slide, --ed-duration); the prefers-reduced-motion rule above switches it
+   off. */
+.ed-navbar .container-fluid { flex-wrap: wrap; }
+.ed-brand { margin-right: auto; }
+.ed-search { position: relative; width: 18rem; }
+/* dcc.Input puts the classes on a wrapper around the <input>: the wrapper
+   is the visible box and carries the focus ring, the input fills it. */
+.ed-search-input { display: flex; align-items: center; padding-right: var(--ed-space-6);
+  color: var(--ed-text); }
+.ed-search-input .dash-input-element { flex: 1; min-width: 0; width: 100%; padding: 0; border: 0;
+  background: transparent; color: inherit; font: inherit; }
+.ed-search-input .dash-input-element::placeholder { color: var(--ed-muted); opacity: 1; }
+[data-bs-theme] .ed-search-input .dash-input-element:focus-visible { outline: none !important; }
+[data-bs-theme] .ed-search-input:has(.dash-input-element:focus-visible) {
+  outline: 2px solid var(--ed-focus); outline-offset: 2px; border-color: var(--ed-border-strong); }
+.ed-search-key { position: absolute; right: var(--ed-space-2); top: 50%; transform: translateY(-50%);
+  padding: 0 var(--ed-space-1); font-size: var(--ed-text-xs); line-height: 1.4;
+  color: var(--ed-muted); background: var(--ed-raised); border: 1px solid var(--ed-border);
+  border-radius: var(--ed-radius-sm); pointer-events: none; }
+.ed-search:focus-within .ed-search-key { visibility: hidden; }
+.ed-search-panel { position: absolute; right: 0; top: calc(100% + var(--ed-space-1)); z-index: 1060;
+  width: min(30rem, calc(100vw - 2 * var(--ed-space-3))); max-height: 70vh; overflow-y: auto;
+  background: var(--ed-raised); color: var(--ed-text); border: 1px solid var(--ed-border-strong);
+  border-radius: var(--ed-radius-md); box-shadow: 0 var(--ed-space-1) var(--ed-space-4) var(--ed-shadow);
+  opacity: 0; visibility: hidden; transform: translateY(calc(-1 * var(--ed-space-2)));
+  /* visibility switches at once on opening and only at the end of the fade
+     on closing (it counts as visible while either end of it is). */
+  transition: opacity var(--ed-duration) var(--ed-ease), transform var(--ed-duration) var(--ed-ease),
+              visibility var(--ed-duration) var(--ed-ease); }
+.ed-search-panel.is-open { opacity: 1; visibility: visible; transform: none; }
+.ed-search-count { padding: var(--ed-space-2) var(--ed-space-3) 0; font-size: var(--ed-text-xs);
+  color: var(--ed-muted); }
+.ed-search-count:empty { display: none; }
+.ed-search-list { list-style: none; margin: 0; padding: var(--ed-space-1); }
+.ed-search-option { display: block; padding: var(--ed-space-2) var(--ed-space-3); cursor: pointer;
+  border-radius: var(--ed-radius-sm); border-left: 3px solid transparent; }
+.ed-search-option:hover { background: var(--ed-hover); }
+.ed-search-option.is-active { background: var(--ed-hover); border-left-color: var(--ed-accent); }
+.ed-search-line { display: flex; gap: var(--ed-space-2); align-items: baseline; min-width: 0; }
+.ed-search-ticker { font-weight: 600; color: var(--ed-accent); min-width: 3.5rem; }
+.ed-search-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ed-search-meta { justify-content: space-between; font-size: var(--ed-text-xs); color: var(--ed-muted);
+  padding-left: calc(3.5rem + var(--ed-space-2)); }
+.ed-search-close { font-variant-numeric: tabular-nums; color: var(--ed-text); white-space: nowrap; }
+.ed-search-close.text-na { color: var(--ed-na); font-style: italic; }
+.ed-search-empty { margin: 0; padding: var(--ed-space-3); font-size: var(--ed-text-md); color: var(--ed-text); }
+@media (max-width: 767.98px) {
+  .ed-search { width: 100%; flex-basis: 100%; }
+  .ed-search-panel { width: 100%; }
+  .ed-search-meta { padding-left: 0; }
+}

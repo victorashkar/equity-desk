@@ -18,6 +18,19 @@ Three parts, each of which fails the run (exit code 1) when it finds a fault:
    the live region must change after the move, and the waterfall from the
    default value must redraw with a bar for that slider. Before that, Enter on the
    skip link must move focus so that the next Tab lands on the active tab.
+4. The navbar's company search by keyboard alone: '/' focuses the box from
+   the page, typing lists the matches (the combobox says it is expanded and
+   the live region gives the count), the down and up arrows move the active
+   option (aria-activedescendant), Enter opens it in the Company view with
+   ?ticker=<T> in the address, Escape closes the list, a query with no match
+   shows its message, and the browser's Back returns to the company before.
+   axe-core runs over the navbar with the list open, and with the message,
+   in both themes.
+5. The first paint's theme: with the browser's prefers-color-scheme set to
+   dark and then light and nothing saved, the page is loaded and, at its
+   first animation frame (before anything is painted), <html> must carry
+   that theme and the body the theme's surface colour; once the switch is
+   used, a reload keeps the switched theme whatever the system says.
 
     pip install -e ".[shots]"
     python -m equity_desk.refresh --offline      # a warehouse with the marts
@@ -254,6 +267,271 @@ def keyboard_walk(page: Page) -> dict:
             "faults": faults}
 
 
+# ------------------------------------------------------------------ the navbar search
+
+SEARCH_STATE_JS = r"""(() => {
+  const box = document.getElementById('nav-search');
+  const panel = document.getElementById('nav-search-panel');
+  const opts = [...document.querySelectorAll('#nav-search-list [role=option]')];
+  const active = box.getAttribute('aria-activedescendant');
+  return {focused: document.activeElement === box, value: box.value,
+          role: box.getAttribute('role'), expanded: box.getAttribute('aria-expanded'),
+          controls: box.getAttribute('aria-controls'), active: active,
+          active_ticker: active ? JSON.parse(active).ticker : null,
+          selected: opts.filter(o => o.getAttribute('aria-selected') === 'true').map(o => JSON.parse(o.id).ticker),
+          open: panel.classList.contains('is-open') && getComputedStyle(panel).visibility === 'visible',
+          options: opts.map(o => JSON.parse(o.id).ticker),
+          status: document.getElementById('nav-search-status').innerText,
+          empty: (panel.querySelector('.ed-search-empty:not([hidden])') || {}).innerText || '',
+          address: window.location.search,
+          tab: (document.querySelector('#main-tab .nav-link.active') || {}).innerText,
+          company: (document.getElementById('company-meta') || {}).innerText || ''};
+})()"""
+
+
+def key(page: Page, name: str, code: str, vk: int, text: str | None = None) -> None:
+    for kind in ("rawKeyDown", "char", "keyUp") if text else ("rawKeyDown", "keyUp"):
+        page.call("Input.dispatchKeyEvent", type=kind, key=name, code=code, windowsVirtualKeyCode=vk,
+                  **({"text": text} if kind == "char" else {}))
+    time.sleep(0.15)
+
+
+def slash(page: Page) -> None:
+    key(page, "/", "Slash", 191, "/")
+
+
+def down(page: Page) -> None:
+    key(page, "ArrowDown", "ArrowDown", 40)
+
+
+def up(page: Page) -> None:
+    key(page, "ArrowUp", "ArrowUp", 38)
+
+
+def enter(page: Page) -> None:
+    key(page, "Enter", "Enter", 13, "\r")
+
+
+def escape(page: Page) -> None:
+    key(page, "Escape", "Escape", 27)
+
+
+def search_state(page: Page) -> dict:
+    return page.js(SEARCH_STATE_JS)
+
+
+def type_query(page: Page, text: str) -> dict:
+    """Type into the focused box and wait for the server's answer."""
+    page.call("Input.insertText", text=text)
+    page.wait("document.getElementById('nav-search-status').innerText.includes("
+              f"{json.dumps(text)})", f"the matches for {text!r}", 30)
+    time.sleep(0.6)     # the popup's opening transition
+    return search_state(page)
+
+
+def company_shown(page: Page, ticker: str, name_start: str) -> None:
+    page.wait(f"window.location.search === {json.dumps('?ticker=' + ticker)}"
+              " && (document.getElementById('company-meta') || {}).innerText"
+              f" && document.getElementById('company-meta').innerText.toUpperCase().includes({json.dumps(name_start)})",
+              f"{ticker} in the Company view", 60)
+
+
+def search_walk(page: Page) -> dict:
+    """The navbar search by keyboard alone (part 4 of the module docstring)."""
+    faults, steps = [], []
+
+    def expect(ok: bool, what: str, state: dict) -> None:
+        steps.append({"step": what, "ok": bool(ok), "state": {k: state.get(k) for k in (
+            "focused", "expanded", "active_ticker", "options", "status", "address", "tab")}})
+        if not ok:
+            faults.append(f"{what}: {state}")
+
+    open_tab(page, "Screener", TABS[0][1])
+    page.js("document.activeElement && document.activeElement.blur(); document.body.focus(); true")
+    slash(page)
+    st = search_state(page)
+    expect(st["focused"] and st["value"] == "", "'/' on the page focuses the empty search box", st)
+    expect(st["role"] == "combobox" and st["controls"] == "nav-search-list" and st["expanded"] == "false",
+           "the box is a collapsed combobox controlling the list", st)
+    st = type_query(page, "bank")
+    expect(st["open"] and st["expanded"] == "true" and st["options"] == ["BAC", "BNY", "C", "COF", "JPM", "WFC"],
+           "'bank' opens the list of the six banks", st)
+    expect(st["status"] == "6 companies match \u201cbank\u201d.", "the live region gives the count", st)
+    expect(st["active"] is None, "no option is active before an arrow key", st)
+    for _ in range(3):
+        down(page)
+    st = search_state(page)
+    expect(st["active_ticker"] == "C" and st["selected"] == ["C"], "three down arrows make C active", st)
+    up(page)
+    st = search_state(page)
+    expect(st["active_ticker"] == "BNY", "the up arrow moves back to BNY", st)
+    for _ in range(3):
+        down(page)
+    st = search_state(page)
+    expect(st["active_ticker"] == "JPM", "three more down arrows reach JPM", st)
+    enter(page)
+    try:
+        company_shown(page, "JPM", "JPMORGAN")
+        st = search_state(page)
+        expect(st["tab"] == "Company" and st["address"] == "?ticker=JPM" and not st["open"]
+               and st["value"] == "", "Enter opens JPM in the Company view, ?ticker=JPM in the address", st)
+    except RuntimeError as e:
+        expect(False, f"Enter opens JPM: {e}", search_state(page))
+
+    # Escape closes the list; the down arrow opens it again; Enter takes the
+    # first match when none is active.
+    slash(page)
+    st = type_query(page, "coca")
+    expect(st["options"] == ["KO"] and st["open"], "'coca' lists KO", st)
+    escape(page)
+    time.sleep(0.6)
+    st = search_state(page)
+    expect(not st["open"] and st["expanded"] == "false" and st["focused"],
+           "Escape closes the list and keeps the focus in the box", st)
+    down(page)
+    time.sleep(0.6)
+    st = search_state(page)
+    expect(st["open"] and st["active_ticker"] == "KO", "the down arrow opens it again on KO", st)
+    enter(page)
+    try:
+        company_shown(page, "KO", "COCA")
+        expect(True, "Enter opens KO, ?ticker=KO", search_state(page))
+    except RuntimeError as e:
+        expect(False, f"Enter opens KO: {e}", search_state(page))
+
+    # Back returns to the company before (JPM), forward to KO again.
+    page.js("history.back(); true")
+    try:
+        company_shown(page, "JPM", "JPMORGAN")
+        expect(True, "Back returns to JPM", search_state(page))
+    except RuntimeError as e:
+        expect(False, f"Back returns to JPM: {e}", search_state(page))
+    page.js("history.forward(); true")
+    try:
+        company_shown(page, "KO", "COCA")
+        expect(True, "Forward returns to KO", search_state(page))
+    except RuntimeError as e:
+        expect(False, f"Forward returns to KO: {e}", search_state(page))
+
+    # No match: a message in the popup and the live region, no options.
+    slash(page)
+    st = type_query(page, "qqqq")
+    expect(st["options"] == [] and st["expanded"] == "false" and st["open"]
+           and st["empty"].startswith("No company matches") and st["status"] == st["empty"],
+           "'qqqq' shows the no-match message", st)
+    escape(page)
+    return {"steps": steps, "faults": faults}
+
+
+def search_axe(page: Page, theme: str) -> dict:
+    """axe-core over the navbar with the list open, then with the message."""
+    out = {}
+    for query, what in (("bank", "list open"), ("qqqq", "no match")):
+        page.js("document.activeElement && document.activeElement.blur(); document.body.focus(); true")
+        slash(page)
+        page.js("document.getElementById('nav-search').select(); true")
+        st = type_query(page, query)
+        if not st["open"]:
+            raise RuntimeError(f"the search popup did not open for {query!r}: {st}")
+        res = page.js("axe.run(document.getElementById('navbar'), {resultTypes: ['violations']})"
+                      ".then(r => r.violations.map(v => ({id: v.id, impact: v.impact, help: v.help,"
+                      " nodes: v.nodes.map(n => n.target.join(' ')).slice(0, 5), count: v.nodes.length})))")
+        out[f"{what} {theme}"] = res
+        escape(page)
+    # Leave a fresh page (empty box, the focus start at the top) for the
+    # checks that follow; the theme is kept (the switch saved it).
+    page.call("Page.reload")
+    page.wait("document.getElementById('main-tab') !== null"
+              " && document.documentElement.getAttribute('data-ed-theme-ready') === '1'", "the app", 120)
+    time.sleep(2.0)
+    return out
+
+
+# ------------------------------------------------------------------ the first paint's theme
+
+# Runs before any of the page's own scripts: records the theme, the body's
+# background and the time at the first animation frame, which comes before
+# the first paint, and the first paint's time.
+FIRST_FRAME_JS = r"""
+window.__edFirst = null;
+requestAnimationFrame(() => {
+  const d = document.documentElement;
+  window.__edFirst = {theme: d.getAttribute('data-bs-theme'),
+                      source: d.getAttribute('data-ed-theme-source'),
+                      body_background: document.body ? getComputedStyle(document.body).backgroundColor : null,
+                      at: performance.now()};
+});
+"""
+FIRST_PAINT_JS = ("(() => { const p = performance.getEntriesByType('paint')"
+                  ".find(e => e.name === 'first-paint'); return p ? p.startTime : null; })()")
+
+
+def rgb(hex_colour: str) -> str:
+    h = hex_colour.lstrip("#")
+    return "rgb({}, {}, {})".format(*(int(h[i:i + 2], 16) for i in (0, 2, 4)))
+
+
+def system_theme_check(page: Page, base: str) -> dict:
+    """Part 5 of the module docstring."""
+    sys.path.insert(0, str(ROOT / "src"))
+    from equity_desk.views.theme import colour
+    faults, runs = [], {}
+    page.call("Page.enable")        # scripts added below run only with the Page domain on
+    script = page.call("Page.addScriptToEvaluateOnNewDocument", source=FIRST_FRAME_JS)["identifier"]
+
+    def load(scheme: str) -> dict:
+        page.call("Emulation.setEmulatedMedia", features=[{"name": "prefers-color-scheme", "value": scheme}])
+        page.call("Page.navigate", url=f"{base}/?ticker={TICKER}")
+        page.wait("window.__edFirst && document.getElementById('theme-light') !== null",
+                  "the app's first frame", 120)
+        page.wait("document.documentElement.getAttribute('data-ed-theme-ready') === '1'", "the switch", 60)
+        time.sleep(1.0)
+        first = page.js("window.__edFirst")
+        first["first_paint"] = page.js(FIRST_PAINT_JS)
+        first["switch_light"] = page.js("document.getElementById('theme-light').checked")
+        first["theme_after_load"] = page.js("document.documentElement.getAttribute('data-bs-theme')")
+        return first
+
+    try:
+        page.call("Page.navigate", url=f"{base}/?ticker={TICKER}")
+        page.wait("document.getElementById('main-tab') !== null", "the app", 120)
+        for scheme in ("dark", "light"):
+            page.js("localStorage.clear(); true")
+            r = load(scheme)
+            runs[f"system {scheme}, nothing saved"] = r
+            want_bg = rgb(colour(scheme, "surface"))
+            if r["theme"] != scheme or r["source"] != "system":
+                faults.append(f"system {scheme}: the first frame had theme {r['theme']} ({r['source']})")
+            if r["body_background"] != want_bg:
+                faults.append(f"system {scheme}: the first frame's body was {r['body_background']}, not {want_bg}")
+            if r["first_paint"] is not None and r["at"] > r["first_paint"]:
+                faults.append(f"system {scheme}: the first frame ({r['at']:.0f} ms) came after the first paint")
+            if r["switch_light"] != (scheme == "light") or r["theme_after_load"] != scheme:
+                faults.append(f"system {scheme}: after load the switch says light={r['switch_light']}, "
+                              f"the page {r['theme_after_load']}")
+        # The switch wins once used: on a light system, switch to dark and reload.
+        page.click("#theme-light")
+        page.wait("document.documentElement.getAttribute('data-bs-theme') === 'dark'", "the dark theme", 30)
+        saved = page.js("localStorage.getItem('ed-theme')")
+        r = load("light")
+        r["saved"] = saved
+        runs["system light, dark chosen with the switch"] = r
+        if saved != "dark" or r["theme"] != "dark" or r["source"] != "saved" or r["switch_light"]:
+            faults.append(f"the switch's choice (dark) did not win over a light system on reload: {r}")
+        # ... and the other way round.
+        page.click("#theme-light")
+        page.wait("document.documentElement.getAttribute('data-bs-theme') === 'light'", "the light theme", 30)
+        r = load("dark")
+        runs["system dark, light chosen with the switch"] = r
+        if r["theme"] != "light" or not r["switch_light"]:
+            faults.append(f"the switch's choice (light) did not win over a dark system on reload: {r}")
+    finally:
+        page.call("Page.removeScriptToEvaluateOnNewDocument", identifier=script)
+        page.js("localStorage.clear(); true")
+        page.call("Emulation.setEmulatedMedia", features=[])
+    return {"runs": runs, "faults": faults}
+
+
 def main() -> int:
     chrome = next((c for c in CHROME_CANDIDATES if c and Path(c).exists()), None)
     if chrome is None:
@@ -268,12 +546,21 @@ def main() -> int:
     except BaseException:
         app.terminate()
         raise
-    report: dict = {"run": None, "axe_version": None, "axe": {}, "tab_order": {}, "keyboard_walk": None}
+    report: dict = {"run": None, "axe_version": None, "axe": {}, "tab_order": {}, "keyboard_walk": None,
+                    "search_axe": {}, "search_walk": None, "system_theme": None}
     failed = False
     try:
         url = f"{base}/?ticker={TICKER}"
         page = first_page(cdp)
         set_width(page, 1280)
+        theme_check = system_theme_check(page, base)
+        report["system_theme"] = theme_check
+        for name, r in theme_check["runs"].items():
+            print(f"first frame, {name}: {r['theme']} ({r.get('source')}), body {r['body_background']}, "
+                  f"frame at {r['at']:.0f} ms, first paint at {r['first_paint']}")
+        for f in theme_check["faults"]:
+            failed = True
+            print("  fault: " + f)
         page.call("Page.navigate", url=url)
         page.wait("document.getElementById('main-tab') !== null", "the app", 120)
         page.js(AXE.read_text(encoding="utf-8") + "\n;true")
@@ -298,6 +585,16 @@ def main() -> int:
                     "data_tables_open": tables, "by_rule": {v["id"]: v["impact"] for v in found}}
                 print(f"axe {label:9} {theme:5}: {len(found)} violations, "
                       f"{len(bad)} serious or critical, {tables} data tables open")
+                for v in bad:
+                    failed = True
+                    print(f"  {v['impact']}: {v['id']} ({v['count']}): {v['help']}: {v['nodes']}")
+            for name, found in search_axe(page, theme).items():
+                bad = [v for v in found if v["impact"] in FAILING]
+                report["search_axe"][f"navbar search, {name}"] = {
+                    "violations": len(found), "serious_or_critical": len(bad),
+                    "by_rule": {v["id"]: v["impact"] for v in found}}
+                print(f"axe navbar search, {name}: {len(found)} violations, "
+                      f"{len(bad)} serious or critical")
                 for v in bad:
                     failed = True
                     print(f"  {v['impact']}: {v['id']} ({v['count']}): {v['help']}: {v['nodes']}")
@@ -326,6 +623,15 @@ def main() -> int:
             print(f"  {s['label']}: {s['value']} -> {s['after_right']} -> {s['after_left']} (DCF recomputed: "
                   f"{s['recomputed']}, waterfall bar: {s['waterfall_bar']})")
         for f in walk["faults"]:
+            failed = True
+            print("  fault: " + f)
+
+        swalk = search_walk(page)
+        report["search_walk"] = swalk
+        print(f"search walk: {sum(s['ok'] for s in swalk['steps'])} of {len(swalk['steps'])} steps passed")
+        for s in swalk["steps"]:
+            print(f"  {'ok  ' if s['ok'] else 'FAIL'} {s['step']}")
+        for f in swalk["faults"]:
             failed = True
             print("  fault: " + f)
     finally:

@@ -13,7 +13,10 @@
 - Ask: the cited assistant (assistant.py).
 - Learn: six lessons worked on the stored data and checked against the app
   (learn.py), and an 'explain' action on every statement line and ratio.
-- A dark/light theme switch the browser remembers.
+- A navbar search on every tab that opens a company by ticker, name or
+  business line from the keyboard ('/' focuses it), the company in the URL.
+- A dark/light theme switch the browser remembers; a first visit follows the
+  system's light or dark setting.
 
 Run:  python -m equity_desk.app   then open http://127.0.0.1:8050
 """
@@ -30,11 +33,13 @@ from dash.exceptions import PreventUpdate
 
 from . import assistant as asst, compare as cmp, config, learn, queries
 from . import peers as pr, search as srch, valuation as val, watchlist as wl
+from . import company_search as finder_mod
+from .views import company_search as search_view, theme as theme_view
 from .views import attribution as attribution_view, beta as beta_view, chart_data, download, dupont as dupont_view, history as history_view, projection as projection_view, quality as quality_view, rates as rates_view, scatter as scatter_view, summary as summary_view, terminal as terminal_view
 from .views.ask import ask_controls, ask_result
 from .views.common import controls_and_result, page, tab_bar
 from .views.compare import COMPARE_FIGURES, COMPARE_OUTPUTS, compare_panel, compare_view
-from .views.theme import DEFAULT_THEME, theme_name, theme_switch
+from .views.theme import theme_name, theme_switch
 from .views.company import (company_data_line, company_meta, company_view, filing_links,
                             no_price_figure, peers_card, price_figure, ratios_panel, snapshot_card,
                             statement_table)
@@ -46,7 +51,7 @@ from .views.revisions import revision_detail, revisions_result, revisions_summar
 from .views.residual import card_styles, overrides_from_ri_sliders, ri_outputs, ri_slider_state
 from .views.scenarios import dcf_scenarios
 from .views.screener import screener_result, screener_view
-from .views.navigation import open_from_link
+from .views.navigation import open_from_link, trigger_of
 from .views.trends import TREND_FIGURES, register_quarter_mode, trends_panel
 from .views.watchlist import watchlist_action, watchlist_controls, watchlist_table
 
@@ -73,8 +78,9 @@ TABS = [("screener", "Screener"), ("company", "Company"), ("compare", "Compare")
 
 def layout(con, companies: list[dict], cov: queries.Coverage, symbol_options: list[dict],
            ask_mode: str, compare_default: list[str]) -> html.Div:
-    """A skip link, the navbar with the theme switch, the tab bar, one view
-    per tab (only the active one is shown) and the footer."""
+    """A skip link, the navbar with the theme switch and the company search,
+    the tab bar, one view per tab (only the active one is shown) and the
+    footer."""
     return page([
         # The navbar takes its colours from the design tokens (style.css), so
         # it follows the theme without a colour prop of its own.
@@ -82,8 +88,11 @@ def layout(con, companies: list[dict], cov: queries.Coverage, symbol_options: li
             html.Div([dbc.NavbarBrand(html.H1("equity-desk"), className="fw-bold"),
                       html.Span("research terminal over SEC filings",
                                 className="text-muted small d-none d-sm-inline")],
-                     className="d-flex align-items-center"),
-            theme_switch(),
+                     className="d-flex align-items-center ed-brand"),
+            html.Div(theme_switch(), className="ed-theme"),
+            # After the switch in the page order, so on a phone, where it
+            # takes its own row below them, Tab still moves down the page.
+            search_view.search_box(),
         ], fluid=True), id="navbar", color=None, className="mb-3 border-bottom ed-navbar"),
         dcc.Store(id="wl-version", data={"n": 0, "show": None}),
         dcc.Location(id="url", refresh=False),
@@ -113,10 +122,8 @@ def create_app(db: duckdb.DuckDBPyConnection, watchlists: wl.WatchlistStore | No
     app = Dash(__name__, external_stylesheets=[dbc.themes.BOOTSTRAP],
                assets_folder=str(Path(__file__).parent / "assets"), title="equity-desk",
                meta_tags=[VIEWPORT])
-    # Start in the default theme before the switch's remembered value is read,
-    # so a dark-theme user does not see a white flash on load.
-    app.index_string = app.index_string.replace(
-        "<html>", f'<html lang="en" data-bs-theme="{DEFAULT_THEME}">')
+    # The theme is on <html> before the stylesheets load (views/theme.py).
+    app.index_string = theme_view.index_string(app.index_string)
     companies = queries.companies(con)
     cov = queries.coverage(con)
     symbol_options = [{"label": f"{s} ({cls})", "value": s} for s, cls in queries.symbols(con)]
@@ -136,6 +143,7 @@ def create_app(db: duckdb.DuckDBPyConnection, watchlists: wl.WatchlistStore | No
         view.register(app, db)
     for view in (download, summary_view, terminal_view):      # these also need each company's peers
         view.register(app, db, lambda t: [p.ticker for p in peer_model.peers.get(t, [])])
+    search_view.register(app, finder_mod.CompanyFinder(companies, queries.latest_closes(con)))
     _navigation_callbacks(app, {c["ticker"] for c in companies})
     _compare_callbacks(app, db, {c["ticker"]: c["name"] for c in companies})
     _watchlist_callbacks(app, db, store, {c["ticker"]: c["name"] for c in companies})
@@ -149,14 +157,16 @@ def create_app(db: duckdb.DuckDBPyConnection, watchlists: wl.WatchlistStore | No
 
 
 def _navigation_callbacks(app: Dash, known: set[str]) -> None:
-    """Links into the Company and Compare tabs, the tab switch and the theme switch."""
+    """Links into the Company and Compare tabs, the navbar search's pick, the
+    tab switch and the theme switch."""
     @app.callback(Output("ticker", "value"), Output("main-tab", "active_tab"),
                   Output("compare-select", "value"), Output("url", "search"),
                   Output("trends-mode", "value"),
                   Input("url", "search"), Input("compare-select", "value"),
-                  Input("trends-mode", "value"), Input("ticker", "value"))
-    def _open_from_link(search, chosen, mode, ticker):
-        return open_from_link(ctx.triggered_id, search, chosen, mode, ticker, known)
+                  Input("trends-mode", "value"), Input("ticker", "value"),
+                  Input("nav-pick", "data"))
+    def _open_from_link(search, chosen, mode, ticker, picked):
+        return open_from_link(trigger_of(ctx.triggered), search, chosen, mode, ticker, known, picked)
 
     views = [key for key, _ in TABS]
 
@@ -164,14 +174,7 @@ def _navigation_callbacks(app: Dash, known: set[str]) -> None:
     def _switch_view(tab):
         return tuple(None if v == tab else {"display": "none"} for v in views)
 
-    # Bootstrap colour mode on <html>, which also picks the token block of
-    # tokens.css; runs in the browser, so no round trip.
-    clientside_callback(
-        """function(light) {
-            document.documentElement.setAttribute('data-bs-theme', light ? 'light' : 'dark');
-            return window.dash_clientside.no_update;
-        }""",
-        Output("theme-light", "id"), Input("theme-light", "value"))
+    theme_view.register(app)     # the switch and data-bs-theme on <html>, in the browser
 
 
 def _compare_callbacks(app: Dash, db, names: dict[str, str]) -> None:
