@@ -302,15 +302,20 @@ def test_schema_tests_pass_on_the_extract(tmp_path):
     checks. Four on stg_average_balances (issue #149) make 282: each year
     is one its 10-K prints (its own or the two before), from 2019, and the
     accession and report date are kept; the net interest margin's range
-    narrows from 0%-15% to 0%-10% (same count)."""
+    narrows from 0%-15% to 0%-10% (same count). 14 on working_capital
+    (issue #151) make 296: one row per company and fiscal year, each value
+    NULL exactly when it has a reason, DSO, DIO and DPO by their formulas,
+    the cycle DSO + DIO - DPO, the opening balance last year's closing one,
+    none for finance filers, days from 0 to 1,000 and the cycle from -365 to
+    1,000."""
     db = _computed_warehouse(tmp_path)
     out = pipeline.schema_tests(db, "2026-12-22", tmp_path / "dbt")
     assert out["ran"] is True
-    assert (out["tests"], out["pass"], out["warn"], out["fail"], out["error"]) == (282, 281, 1, 0, 0)
+    assert (out["tests"], out["pass"], out["warn"], out["fail"], out["error"]) == (296, 295, 1, 0, 0)
     assert out["failed"] == []
     assert out["warned"] == ["net_margin_above_1_for_review (1 rows)"]
     assert pipeline.format_schema_tests(out).startswith(
-        "dbt schema tests: 282 run, 281 pass, 1 warn, 0 fail, 0 error")
+        "dbt schema tests: 296 run, 295 pass, 1 warn, 0 fail, 0 error")
 
 
 @needs_dbt

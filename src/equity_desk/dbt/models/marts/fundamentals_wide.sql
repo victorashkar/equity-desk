@@ -39,6 +39,10 @@ SELECT
     max(value) FILTER (WHERE concept = 'short_term_debt')              AS short_term_debt,
     max(value) FILTER (WHERE concept = 'equity')                       AS equity,
     max(value) FILTER (WHERE concept = 'retained_earnings')            AS retained_earnings,
+    -- The working capital cycle (mart.working_capital)
+    max(value) FILTER (WHERE concept = 'receivables')                  AS receivables,
+    max(value) FILTER (WHERE concept = 'inventory')                    AS inventory,
+    max(value) FILTER (WHERE concept = 'payables')                     AS payables,
     -- The bridge from enterprise value to equity value (bridge.py)
     max(value) FILTER (WHERE concept = 'short_term_investments')       AS short_term_investments,
     max(value) FILTER (WHERE concept = 'operating_lease_liability')    AS operating_lease_liability,

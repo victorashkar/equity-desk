@@ -202,9 +202,10 @@ from . import config
 from . import multiples_history as mh
 from .bench import (PCT_TOL, TTM_USD, USD_TOL, add_average_balances, add_printed_loans,
                     DUPONT_PARTS, PIOTROSKI, QUALITY_FIGURES, calendar_comparisons, cover_counts,
-                    python_calendar, python_dupont, python_quality,
+                    WORKING_CAPITAL_DAYS, WORKING_CAPITAL_FIGURES,
+                    python_calendar, python_dupont, python_quality, python_working_capital,
                     python_ratios, python_ttm_growth, python_ttm_ratios, shown_calendar_year)
-from .concepts import (BRIDGE_CONCEPTS, CONCEPTS, DCF_CONCEPTS, QUALITY_CONCEPTS, CONCEPTS_BY_KEY, CORE_CONCEPTS, PROVISION_PARTS,
+from .concepts import (BRIDGE_CONCEPTS, CONCEPTS, DCF_CONCEPTS, QUALITY_CONCEPTS, WORKING_CAPITAL_CONCEPTS, CONCEPTS_BY_KEY, CORE_CONCEPTS, PROVISION_PARTS,
                        TEMPORARY_EQUITY, TOTAL_EQUITY_WITH_NCI, TOTAL_PROVISION)
 from .fetch import ANNUAL_FORMS, EARLIEST_QUARTER_END, QUARTERLY_FORMS, SEC_FACTS
 from .valuation import DEBT_SPREAD, HISTORY_YEARS, SPECS_BY_KEY, STALE_RATE_BUSINESS_DAYS, STATUTORY_TAX
@@ -1599,6 +1600,42 @@ def quality_checks(con, values: dict[str, dict[int, dict[str, float]]]) -> Famil
     return fam
 
 
+def working_capital_checks(con, values: dict[str, dict[int, dict[str, float]]]) -> Family:
+    """Every DSO, DIO, DPO, cash conversion cycle and average balance of
+    mart.working_capital, missing ones included, against
+    bench.python_working_capital on the annual values traced to the raw 10-K
+    rows; a company-year on one side only fails."""
+    fam = Family("working_capital", "measure")
+    sic = {t: (int(s) if s and str(s).isdigit() else None)
+           for t, s in con.execute("SELECT ticker, sic FROM raw.companies").fetchall()}
+    years: dict[str, set[int]] = {}
+    for t, y in con.execute("SELECT ticker, fiscal_year FROM mart.fundamentals_wide").fetchall():
+        years.setdefault(t, set()).add(y)
+    expected = {t: python_working_capital(values.get(t, {}), ys, sic.get(t))
+                for t, ys in years.items()}
+    names = WORKING_CAPITAL_DAYS + WORKING_CAPITAL_FIGURES
+    seen = set()
+    for ticker, year, *got in con.execute(
+            f"SELECT ticker, fiscal_year, {', '.join(names)} FROM mart.working_capital "
+            "ORDER BY ALL").fetchall():
+        seen.add((ticker, year))
+        exp = expected.get(ticker, {}).get(year)
+        if exp is None:
+            fam.add(False, ticker=ticker, fiscal_year=year, measure="row",
+                    problem="a row in SQL with no year in Python")
+            continue
+        for name, sql in zip(names, got):
+            py = exp[name]
+            ok = (sql is None and py is None) or (
+                sql is not None and py is not None and abs(sql - py) <= 1e-9 * max(1.0, abs(py)))
+            fam.add(ok, ticker=ticker, fiscal_year=year, measure=name, sql=sql, raw=py)
+    for t, ys in expected.items():
+        for y in sorted(set(ys) - {yy for tt, yy in seen if tt == t}):
+            fam.add(False, ticker=t, fiscal_year=y, measure="row",
+                    problem="a year in Python with no row in SQL")
+    return fam
+
+
 def ttm_valuation_checks(con, fam: Family, values, extract_dir: Path,
                          raw_facts: dict[str, RawFacts] | None = None,
                          annual_values: dict | None = None) -> None:
@@ -1902,6 +1939,7 @@ def run_checks(con, extract_dir: Path = config.EXTRACT_DIR) -> dict[str, Family]
             "calendar": calendar_checks(con, q_values),
             "dupont": dupont_checks(con, values, q_values),
             "quality": quality_checks(con, values),
+            "working_capital": working_capital_checks(con, values),
             "price": price_checks(con, extract_dir),
             "cover_classes": cover_class_checks(con, extract_dir),
             "multiples_history": multiples_history_checks(con, extract_dir),
@@ -2067,7 +2105,7 @@ def generate_questions(con, extract_dir: Path = config.EXTRACT_DIR, seed: int = 
     qs: list[dict] = []
     # 1. statement lines
     for c in CONCEPTS:
-        if c.key in BRIDGE_CONCEPTS + DCF_CONCEPTS + QUALITY_CONCEPTS:
+        if c.key in BRIDGE_CONCEPTS + DCF_CONCEPTS + QUALITY_CONCEPTS + WORKING_CAPITAL_CONCEPTS:
             continue          # added after the set was frozen; traced by the fact family
         kind = UNIT_KIND[c.unit]
         cands = [f for f in facts if f["concept"] == c.key
@@ -2219,6 +2257,7 @@ GATED = ("faithfulness", "answer_accuracy", "refusal_accuracy", "unanswerable_ac
          "check_pass_rate_identity", "check_pass_rate_valuation", "check_pass_rate_revision",
          "check_pass_rate_quarter", "check_pass_rate_ttm_ratio", "check_pass_rate_ttm_growth",
          "check_pass_rate_calendar", "check_pass_rate_dupont", "check_pass_rate_quality",
+         "check_pass_rate_working_capital",
          "check_pass_rate_price", "check_pass_rate_multiples_history",
          "check_pass_rate_company_view")
 GATED_COUNTS = ("questions", "checks", "company_view_figures")

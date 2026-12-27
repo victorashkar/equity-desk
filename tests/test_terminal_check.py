@@ -197,14 +197,14 @@ def test_counts_across_the_companies_quoted_in_how_it_works(wh):
     assert (round(statistics.median(ebitda), 1), round(min(ebitda), 1), round(max(ebitda), 1)) == \
         (9.6, 1.7, 22.8)
     assert len(ebit) == 50 and round(statistics.median(ebit), 1) == 10.4
-    assert (exits, differ) == (38, 33) and None not in growth
-    assert round(statistics.median(growth) * 100, 2) == 4.75
+    assert (exits, differ) == (38, 34) and None not in growth
+    assert round(statistics.median(growth) * 100, 2) == 4.81
     assert (used[1], used[2]) == (4, 8)
     readme = " ".join((Path(__file__).resolve().parents[1] / "README.md").read_text().split())
     assert ("of the 38 companies that get one, 4 rest on a single peer (Coca-Cola on Verizon, a "
             "telecom) and 8 on two") in readme
     assert "the 12 companies of 51 that tag no depreciation get no EV/EBITDA" in readme
     for phrase in ("median of 9.6x over 39 companies", "(1.7x for Amazon", "to 22.8x)",
-                   "median of 10.4x over 50", "For 38 companies", "in\n33 of them",
-                   "implies is 4.75%", "Tesla and 10 others of the 51"):
+                   "median of 10.4x over 50", "For 38 companies", "in\n34 of them",
+                   "implies is 4.81%", "Tesla and 10 others of the 51"):
         assert phrase in doc, phrase
