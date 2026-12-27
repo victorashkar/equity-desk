@@ -1,7 +1,7 @@
 {
   "run": {
     "command": "python -m equity_desk.evaluation --freeze",
-    "started_at": "2026-12-27T01:51:17-08:00",
+    "started_at": "2026-12-27T07:58:01-08:00",
     "machine": {
       "os": "macOS 26.5.1",
       "arch": "arm64",
@@ -17,7 +17,7 @@
       "scikit-learn": "1.9.1",
       "networkx": "3.6.1"
     },
-    "commit": "a426479c7206",
+    "commit": "e1f0c59c53cf",
     "uncommitted_code_or_data": false
   },
   "extract_retrieved": "2026-12-22",
@@ -47,8 +47,8 @@
   },
   "counts": {
     "questions": 540,
-    "checks": 1110683,
-    "checks_passed": 1110639,
+    "checks": 1110740,
+    "checks_passed": 1110696,
     "company_view_figures": 587065
   },
   "checks": {
@@ -297,8 +297,8 @@
       "failures": []
     },
     "table": {
-      "checked": 48,
-      "passed": 48,
+      "checked": 105,
+      "passed": 105,
       "pass_rate": 1.0,
       "by_ticker": {
         "AMT": {
@@ -306,20 +306,20 @@
           "passed": 1
         },
         "AXP": {
-          "checked": 3,
-          "passed": 3
+          "checked": 8,
+          "passed": 8
         },
         "BAC": {
-          "checked": 3,
-          "passed": 3
+          "checked": 9,
+          "passed": 9
         },
         "BLK": {
           "checked": 1,
           "passed": 1
         },
         "BNY": {
-          "checked": 5,
-          "passed": 5
+          "checked": 11,
+          "passed": 11
         },
         "BRK-B": {
           "checked": 1,
@@ -330,24 +330,24 @@
           "passed": 1
         },
         "C": {
-          "checked": 3,
-          "passed": 3
+          "checked": 9,
+          "passed": 9
         },
         "CME": {
           "checked": 1,
           "passed": 1
         },
         "COF": {
-          "checked": 3,
-          "passed": 3
+          "checked": 9,
+          "passed": 9
         },
         "EQIX": {
           "checked": 1,
           "passed": 1
         },
         "GS": {
-          "checked": 3,
-          "passed": 3
+          "checked": 8,
+          "passed": 8
         },
         "IBKR": {
           "checked": 1,
@@ -358,16 +358,16 @@
           "passed": 1
         },
         "JPM": {
-          "checked": 3,
-          "passed": 3
+          "checked": 8,
+          "passed": 8
         },
         "MRSH": {
           "checked": 1,
           "passed": 1
         },
         "MS": {
-          "checked": 3,
-          "passed": 3
+          "checked": 9,
+          "passed": 9
         },
         "PGR": {
           "checked": 1,
@@ -378,8 +378,8 @@
           "passed": 1
         },
         "SCHW": {
-          "checked": 3,
-          "passed": 3
+          "checked": 9,
+          "passed": 9
         },
         "SPG": {
           "checked": 1,
@@ -394,8 +394,8 @@
           "passed": 1
         },
         "WFC": {
-          "checked": 5,
-          "passed": 5
+          "checked": 11,
+          "passed": 11
         }
       },
       "failures": []
