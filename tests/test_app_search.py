@@ -199,3 +199,15 @@ def test_typing_selecting_the_address_and_back_through_the_app(wh):
     # A redrawn list (no click) picks nothing.
     assert clicked(["KO"], "none") == 204
 
+
+def test_screenshots_of_the_open_list():
+    # scripts/capture_search.py: the list for "bank" open on Citigroup at
+    # 1280 px (scale 1) and 375 px (scale 2), in both themes.
+    import struct
+    from pathlib import Path
+    docs = Path(__file__).resolve().parents[1] / "docs"
+    for theme in ("dark", "light"):
+        for width, pixels in ((1280, 1280), (375, 750)):
+            head = (docs / f"search-{theme}-{width}.png").read_bytes()[:24]
+            assert head[:8] == b"\x89PNG\r\n\x1a\n"
+            assert struct.unpack(">II", head[16:24])[0] == pixels

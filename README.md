@@ -10,20 +10,12 @@ What it does:
 
 - **Screener and Company view**: statements, ratios with their formulas and a trailing twelve-month (TTM) column from the 10-Qs, a DuPont card that splits ROE into net margin, asset turnover and leverage (and the net margin into tax burden, interest burden and operating margin) over the stored years and names the part that moved it most by log change, with negative-equity years flagged, an earnings quality card (the nine Piotroski F-score signals with their 10-K figures and the score out of the signals available, the Altman Z-score for manufacturers or Z'' for other companies with each term and its zone, none for banks and insurers with the reason, and Sloan's balance-sheet and cash-flow accrual ratios), trend charts with a revenue to free cash flow bridge and a quarter mode (each fiscal quarter since 2021 with the derived fourth quarter hatched, and a heat strip of growth on the same quarter a year earlier, kept in the address as `?ticker=KO&trends=q`), a screener (with F-score, Z-score and accrual ratio columns and filters) on the latest fiscal year, the TTM (with TTM growth) or calendar 2025 (every company's four fiscal quarters whose last one ends within 46 days of 31 December, so all are compared on the same twelve months) and, above its table, a scatter of the filtered companies on any two of its metrics by SIC division (division medians, a log scale for multiples, a missing value counted under the chart, never drawn at zero), a price chart with indicators, the five nearest peers (each with the reason), and a DCF at the weighted average cost of capital with explained sliders, a waterfall from the default value to the value at the user's sliders that splits the change among the moved assumptions by Shapley values (the average of each one's effect over every order of moving them, so the bars add up whatever the order; the residual income card has the same), a sensitivity grid, a football field against peer multiples and the traded price, a check of the terminal value against an exit multiple (the EV/EBITDA and EV/EBIT the perpetuity growth value implies at the end of year five, a terminal value at the five nearest peers' median EV/EBITDA with the terminal growth it implies, a sentence when the two are more than 20% apart and a WACC by exit multiple grid), bear, base and bull scenarios from the company's own years, a tornado of each assumption's effect, a reverse DCF (the five-year revenue growth and the operating margin at which the value equals the close, beside the company's own last three years), a valuation history card (P/E, EV/EBIT and EV/revenue at every month end of the ten stored years from only the 10-K and 10-Q figures filed by that day, against the company's own median and interquartile band, the latest value's percentile in its own history) and, under the DCF, the three statements projected year by year from its assumptions, which must balance
   (finance filers get a residual income value on book equity instead, and banks a net interest margin on the average interest-earning assets read from their 10-K's average balance table); next to each ratio a strip chart places the company among its SIC division (every company a dot, the median marked) with its percentile, and the screener filters on that percentile; the DCF card lists each line from enterprise value to equity value (debt, operating leases, preferred stock, minority interests, cash and short-term investments) with its tag and accession, and can discount at mid-year; revised figures are marked with their filing history, and a Revisions tab ranks the largest.
-- **Download model**: a button on the DCF card (and on the residual income card) writes the valuation at the
-  chosen slider positions to an Excel workbook: an Inputs sheet with every assumption and filed starting figure,
-  its tag, accession and explanation, and Projection, DCF, Sensitivity and Sources sheets in which every other
-  number is a formula, so a reader can change an input and follow the calculation.
+- **Download model**: a button on the DCF card (and on the residual income card) writes the valuation at the chosen slider positions to an Excel workbook: an Inputs sheet with every assumption and filed starting figure, its tag, accession and explanation, and Projection, DCF, Sensitivity and Sources sheets in which every other number is a formula, so a reader can change an input and follow the calculation.
 - **Printable summary**: a link in the Company view opens `/summary/<TICKER>`, one page that prints on a single A4 or Letter sheet: the SEC business line (SIC code and division), five fiscal years of revenue, margins and free cash flow, the key ratios with their percentile and median in the SIC division, the DCF at its default assumptions with the bear, base and bull values (residual income for a finance filer), the football field, and the filings, retrieval dates and data age behind it. On paper it takes the light theme's colours, hides its controls and never splits a card; its two charts are inline SVG, so they print as vectors. A missing figure prints "not available". `python scripts/print_summaries.py` prints all 100 to PDF in headless Chrome: one page each on A4 and on Letter ([results/summary_print.json](results/summary_print.json)).
-- **Compare**: two to four companies side by side: latest fiscal-year, TTM and calendar 2025 ratios with formulas, best and worst marked
-  (a missing figure is "not available" and never ranked), revenue indexed to the first common year, margin and return
-  small multiples on shared axes and each default DCF against its close; the selection is in the address (`/?compare=KO,PM`).
-- **Library and Ask**: the latest 10-K and 10-Q of each company, split into items and passages and
-  searchable. The Ask tab answers only from the stored figures and passages; every sentence cites
-  its source, an answer whose numbers are not in the cited sources is rejected, and questions about
-  guidance, forecasts or advice get a fixed refusal. It works without any AI model and can use a
-  local Ollama model if one is installed.
-- **Watchlists, a Learn tab** with six short lessons worked on stored figures, and a dark/light theme.
+- **Compare**: two to four companies side by side: latest fiscal-year, TTM and calendar 2025 ratios with formulas, best and worst marked (a missing figure is "not available" and never ranked), revenue indexed to the first common year, margin and return small multiples on shared axes and each default DCF against its close; the selection is in the address (`/?compare=KO,PM`).
+- **Library and Ask**: the latest 10-K and 10-Q of each company, split into items and passages and searchable. The Ask tab answers only from the stored figures and passages; every sentence cites its source, an answer whose numbers are not in the cited sources is rejected, and questions about guidance, forecasts or advice get a fixed refusal. It works without any AI model and can use a local Ollama model if one is installed.
+- **Company search in the navbar** on every tab: press `/`, type a ticker, part of a name or an SEC business line ("coca", "bank"), move with the arrow keys and press Enter. Up to eight matches with ticker, name, SIC division and latest close, ranked by a tested score (exact ticker, then ticker prefix, then name, then business line) over the 100 stored companies with no network call; the company goes into the address, so Back returns to the previous one.
+- **Watchlists, a Learn tab** with six short lessons worked on stored figures, and a dark/light theme that follows the system's light or dark setting on a first visit, set before the first paint, until the switch is used.
 - **Keyboard and screen reader**: a "Show data" toggle under every chart (price, indicators, DuPont parts, trends by year and by quarter, waterfall, the DCF and residual income waterfalls, valuation history, football field, exit multiple grid, tornado, 3D surface, projection, Compare, Screener scatter) opens the plotted numbers as a table with units and sources, checked by a test against the chart's traces value for value; a skip link, a focus ring in its own colour, a label on every slider, filter and dropdown, and a spoken line when a slider move changes the DCF. Vendored axe-core checks every tab in both themes in CI.
 
 The ratios, the DuPont parts of ROE, the quality scores, multiples, trailing twelve-month (TTM) and calendar-year figures, table ages, revision history, each ratio's percentile within its industry and each company's multiples at every month end are dbt-duckdb models in [src/equity_desk/dbt](src/equity_desk/dbt) (nine staging views and fifteen marts: `fundamentals_wide`, `ratios`, `valuation_snapshot`, `freshness`, `revisions`, `fundamentals_quarterly`, `ttm`, `ratios_ttm`, `ttm_growth`, `ratio_percentiles`, `multiples_history`, `fundamentals_calendar`, `ratios_calendar`, `ratios_dupont`, `quality_scores`), formulas stored as text, checked by 278 dbt schema tests (unique keys, not null, relationships, margin and bank ratio ranges, stock-based compensation never negative, one figure per bank and year read from the average balance tables or an Exhibit 13 balance sheet, change = latest - first on revisions, one row per fiscal quarter, TTM only over four contiguous quarters and TTM growth over eight, a calendar year only from the four contiguous quarters whose last one ends within 46 days of 31 December, checked both ways, the DuPont parts multiplying back to the ROE of `ratios` within 1e-9 and the five-step product to the three-step one, the F-score equal to the sum of its signals and its count to the signals present, the Z-score's variant following the SIC code and its zone Altman's cut-offs, percentiles from 0 to 1 and the count of companies ranked, and on the month-end multiples one row per company and month, nothing filed after the month end used and nothing filed by then skipped). Each refresh and Airflow run runs them after building the marts (the `schema_tests` step) and stops on a failed test. Two Apache Airflow DAGs keep the data current: weekly for SEC fundamentals and filing text, daily for prices and Treasury yields.
@@ -114,7 +106,7 @@ companies.
 
 ## Screenshots
 
-Headless Chrome captures of the app on the committed files by `python scripts/capture_views.py`, `capture_compare.py`, `capture_football.py`, `capture_terminal.py`, `capture_attribution.py`, `capture_tornado.py`, `capture_revisions.py`, `capture_calendar.py`, `capture_ttm.py`, `capture_trends.py`, `capture_trends_quarters.py`, `capture_dupont.py`, `capture_residual.py`, `capture_percentiles.py`, `capture_history.py` and `capture_rates.py`,
+Headless Chrome captures of the app on the committed files by `python scripts/capture_views.py`, `capture_compare.py`, `capture_football.py`, `capture_terminal.py`, `capture_attribution.py`, `capture_tornado.py`, `capture_revisions.py`, `capture_calendar.py`, `capture_ttm.py`, `capture_trends.py`, `capture_trends_quarters.py`, `capture_dupont.py`, `capture_residual.py`, `capture_percentiles.py`, `capture_history.py`, `capture_rates.py` and `capture_search.py`,
 with the 97,203 passages of the 200 filings in `data/library` (taken before the four Exhibit 13 documents were added; the library now holds 100,206); colours come from `assets/tokens.css`.
 The DCF, compare, football field and tornado captures were taken before the stock pay switch was added (issue #103) and show ten sliders. Their values are today's defaults all the same: Coca-Cola's stock pay is counted once inside its operating margin, so its base DCF is $58.35, its grid runs $35.09 to $148.60, its scenarios are $30.83, $58.69 and $81.54 and beta tops the tornado ($82.33 to $44.43), as captured. Between issues #103 and #113 the switch counted stock pay twice for Coca-Cola and gave $56.28.
 
@@ -147,6 +139,7 @@ The DCF, compare, football field and tornado captures were taken before the stoc
 | Percentile in industry | Coca-Cola's ratio table with a strip per ratio: the Manufacturing division's companies as dots on FY2025 (lowest left, highest right, a ring at an end for a value beyond 1.5 interquartile ranges), the median tick and Coca-Cola as the larger accent dot, with its percentile and the count ranked (operating margin 28.7%, 61st percentile of 19; debt to equity 80th of 21); free cash flow, a dollar amount, has no strip; the same table on a 375 px phone (docs/HOW_IT_WORKS.md, sec. 3) | [percentiles-dark.png](docs/percentiles-dark.png), [percentiles-phone-dark.png](docs/percentiles-phone-dark.png) | [percentiles-light.png](docs/percentiles-light.png), [percentiles-phone-light.png](docs/percentiles-phone-light.png) |
 | Valuation history | Coca-Cola's P/E at every month end from December 2016 from the filings public that day (the first two months gaps, before the first stored 10-K was filed): 27.3x at the 2026-12-21 close, the 46th percentile of its 119 month ends, against a median of 27.7x and a middle half of 25.2x to 30.5x (the shaded band); the 12 month ends after the 2017 tax charge (up to 171.9x) are counted above the chart, off its axis; the dark capture shows the hover of 30 May 2025 (TTM to 28 March 2025, filed 1 May 2025); the same card on a 375 px phone (docs/HOW_IT_WORKS.md, sec. 4) | [history-dark.png](docs/history-dark.png), [history-phone-dark.png](docs/history-phone-dark.png) | [history-light.png](docs/history-light.png), [history-phone-light.png](docs/history-phone-light.png) |
 | Screener scatter | The screener's default scatter, ROIC against EV/EBIT on the latest fiscal year with no filter: 52 companies coloured and shaped by SIC division with each division's dashed medians (Manufacturing 33.24x and 17.5% across 17), the 48 without both values counted and listed under the chart, and the five beyond the axes named with their value (McKesson's ROIC 1347.8% on negative equity, Tesla's EV/EBIT 349.55x); the dark capture shows Coca-Cola's hover (31.45x, 16.8%, both formulas); the same card on a 375 px phone (docs/HOW_IT_WORKS.md, sec. 7) | [scatter-dark.png](docs/scatter-dark.png), [scatter-phone-dark.png](docs/scatter-phone-dark.png) | [scatter-light.png](docs/scatter-light.png), [scatter-phone-light.png](docs/scatter-phone-light.png) |
+| Navbar search | `/` pressed, "bank" typed and the down arrow pressed three times: the six matches (Bank of America and BNY by name, then Citigroup, Capital One, JPMorgan and Wells Fargo by their SEC business line, National Commercial Banks), each with its SIC division and latest close, Citigroup ($111.48) the active option; at 375 px the box takes its own row under the brand and the theme switch and the list the screen's width | [search-dark-1280.png](docs/search-dark-1280.png), [search-dark-375.png](docs/search-dark-375.png) | [search-light-1280.png](docs/search-light-1280.png), [search-light-375.png](docs/search-light-375.png) |
 
 ![DCF football field, light theme: Coca-Cola's DCF range, the four peer-multiple ranges (EV/EBITDA a single point on Verizon) and the 52-week range against the $58.35 base DCF and the $92.78 close, with the EV/EBIT hover listing Union Pacific 20.2x, Verizon 11.9x and the three peers without tagged operating income](docs/dcf-football-light.png)
 
@@ -243,6 +236,7 @@ flowchart LR
         SURF[surface<br/>3D value surfaces,<br/>implied growth and margin]
         BT[backtest<br/>DCF on past 10-Ks vs<br/>price two years later]
         SRCH[search<br/>TF-IDF cosine ranking]
+        CSR[company_search<br/>navbar search: ticker, name,<br/>business line score]
         ASK[assistant<br/>scope rule, cited answer,<br/>source check]
         OLL[Ollama, optional,<br/>local model]
         PEER[peers<br/>ratio z-scores, cosine,<br/>company / SIC / peer graph]
@@ -259,7 +253,7 @@ flowchart LR
     end
 
     subgraph UI[Dash app]
-        APP[app<br/>Screener, Company, Compare, Watchlist,<br/>Library, Ask, Learn,<br/>theme switch]
+        APP[app<br/>Screener, Company, Compare, Watchlist,<br/>Library, Ask, Learn,<br/>navbar search, theme switch]
         VIEWS[views<br/>one module per tab:<br/>tables, cards, figures]
     end
 
@@ -290,7 +284,7 @@ flowchart LR
     WH --> TR --> DBT --> DB
     WH --> DB
     DB --> Q & VAL & MULT & PEER & LEARN & SRCH & ASK & SUMM & DUP
-    Q --> SCR & APP & TRD & TRQ
+    Q --> SCR & APP & TRD & TRQ & CSR
     TRD & TRQ & DUP --> APP
     DB & VAL --> CMP --> APP
     DB --> PCT & QS --> SCR & APP
@@ -308,7 +302,7 @@ flowchart LR
     OLL -.-> ASK
     ASK --> LEARN & APP
     PEER --> APP & MULT
-    SRCH & LEARN & VIEWS & WL --> APP
+    SRCH & LEARN & VIEWS & WL & CSR --> APP
     WL <--> WLDB
     DB & BT & SRCH & ASK & PEER --> BENCH
     EXT & DB & ASK --> EVAL
@@ -467,7 +461,8 @@ python -m equity_desk.library            # latest 10-K and 10-Q text of all 100 
 pip install -e ".[shots]"
 python scripts/capture_views.py && python scripts/capture_trends.py
 python scripts/capture_trends_quarters.py   # quarter mode: checks the address and the switch, then captures
-python scripts/a11y_check.py             # axe-core, tab order, keyboard walk; writes results/a11y.json
+python scripts/capture_search.py         # the navbar search's open list at 1280 and 375 px, both themes
+python scripts/a11y_check.py             # axe-core, tab order, keyboard walks, first-paint theme; writes results/a11y.json
 ```
 
 Scheduling with Airflow is described in [docs/AIRFLOW.md](docs/AIRFLOW.md).

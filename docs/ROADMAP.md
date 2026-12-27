@@ -833,6 +833,26 @@ step adds trading, broker connections or investment advice.
   every bar, point and heat cell of all 100 companies from the mart, and the
   data tables are checked against the traces; screenshots at 375, 768 and
   1280 px in both themes.
+- After 1.0.0 (issue #142): a company search in the navbar on every tab
+  and a first visit in the system theme. `company_search.py` scores each of
+  the 100 companies for the typed text (1000 the exact ticker, 900 less one
+  per extra letter a ticker prefix, 700 a name prefix, 600 every typed word
+  starting a word of the name, 300 of the SEC business line), with no
+  network; at most eight are listed with ticker, name, SIC division and the
+  latest close, and a query with no match gets a message. '/' focuses the
+  box, the arrows move aria-activedescendant, Enter or a click opens the
+  Company view and writes `?ticker=` into the address, so Back returns to
+  the previous company; the popup follows the ARIA combobox pattern with a
+  live region giving the count, and opens and closes on the motion tokens.
+  The page opens in the theme last chosen with the switch, else in
+  prefers-color-scheme, set by a script in the head before the stylesheets.
+  `tests/test_company_search.py` ranks hand-made companies ("well" is
+  Welltower before Wells Fargo, "coca" finds KO, "bank" lists the banks, no
+  match gives the message); `tests/test_app_search.py` drives the callbacks
+  through selection, the address and Back; `scripts/a11y_check.py` walks the
+  search by keyboard, runs axe-core on the open list in both themes and
+  checks the first animation frame's theme under each prefers-color-scheme;
+  screenshots at 1280 and 375 px in both themes.
 
 ## Design changes
 

@@ -3258,7 +3258,13 @@ with, or the sparkline to see a date and price.
 
 The **light theme** switch in the top bar changes the whole page: the page
 colours and the charts change together. The browser remembers the choice, so
-the app opens in the same theme next time.
+the app opens in the same theme next time. Until the switch has been used,
+the app follows the computer: if the operating system is set to light mode,
+the first page is light, and dark otherwise (browsers pass this setting on
+as `prefers-color-scheme`). The choice is made by a few lines in the head of
+the page, before any colour is drawn, so a reader on a light system never
+sees a dark page flash first. Once you use the switch, your choice wins over
+the system setting on every later visit.
 
 Both themes come from one file, `src/equity_desk/assets/tokens.css`, which
 lists each colour once per theme under a name that says what it is for:
@@ -3276,6 +3282,45 @@ your device asks for reduced motion the small fades and slides are switched
 off. `python scripts/capture_views.py` opens every tab at 375, 768 and 1280
 px wide and measures the page: in the run that made the README pictures no
 tab was wider than its screen.
+
+### Finding a company from the top bar
+
+Picking one of 100 companies from a long drop-down on the Company tab was the
+slowest step in the app, and the browser's Back button did not undo it. The
+top bar now has a **search box** on every tab. Press `/` anywhere (outside a
+text box) and the cursor jumps into it; type a ticker, part of a name or a
+line of business, and up to eight matches appear, each with its ticker,
+name, SEC industry division and latest stored close. The up and down arrows
+move through the list, Enter opens the highlighted company (or the first one)
+in the Company view, and Escape closes the list. Nothing is fetched from the
+internet: the 100 companies are searched in memory.
+
+The order of the list follows a simple score, from best to worst:
+
+| Score | When | Example |
+|---|---|---|
+| 1000 | what you typed is the ticker | `ko` finds Coca-Cola (KO) |
+| 900, less 1 per extra letter | the ticker starts with it | `ma` finds Marriott (MAR) at 899 |
+| 700 | the company name starts with it | `coca` finds COCA COLA CO |
+| 600 | every word typed starts a word of the name | `new york` finds Bank of New York Mellon |
+| 300 | every word typed starts a word of the SEC business line | `bank` finds the "National Commercial Banks" |
+
+Capital letters and punctuation are ignored (`coca-cola` and `at&t` work, and
+`brk.b` is Berkshire's BRK-B), and the state codes the SEC adds to some names
+("AMERICAN TOWER CORP /MA/") do not count as words. Equal scores are listed
+by ticker. So `well` lists Welltower first, because WELL is its ticker, and
+then Wells Fargo, whose name only starts with it; `bank` lists Bank of
+America and Bank of New York Mellon (their names start with "bank") before
+Citigroup, Capital One, JPMorgan and Wells Fargo (their SEC business line is
+"National Commercial Banks"). When nothing matches, the box says so and
+suggests what to try instead of showing an empty list.
+
+The company you open is written into the page address (`/?ticker=JPM`), so
+the page can be bookmarked or shared, and the browser's Back button returns
+to the company you were looking at before. A screen reader hears the box
+named "Find a company by ticker, name or business line", is told whether the
+list is open and which entry is highlighted, and hears the count ("6
+companies match bank") as the list changes.
 
 ### Using the app without a mouse or without sight
 
