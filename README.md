@@ -313,7 +313,7 @@ flowchart LR
 
 ## Results
 
-Every number here was produced on 27 December 2026 on commit `e1f0c59` with no uncommitted code or data, on an Apple M3 Ultra (28 cores, 96 GB) under macOS 26.5.1, Python 3.11.16. Each results file repeats this under `"run"`. Counts and scores are the same on any machine (CI recomputes them);
+Every number here was produced on 27 December 2026 on commit `8c1fb24` with no uncommitted code or data, on an Apple M3 Ultra (28 cores, 96 GB) under macOS 26.5.1, Python 3.11.16. Each results file repeats this under `"run"`. Counts and scores are the same on any machine (CI recomputes them);
 timings are from this machine only.
 
 | Command | Writes |
@@ -342,10 +342,10 @@ timings are from this machine only.
 | dbt schema tests | 295 of 296 pass; 1 warn-only list of 1 net margin above 100% (CME 2017) for review |
 | Daily prices: every stored row, end date and split event against the raw Yahoo file | 248,999 of 248,999 rows, 102 of 102 end dates, 41 of 41 splits; 7 one-day moves above 40% flagged (AppLovin once, Carvana six times), no gaps |
 | Yahoo download of ten years (range=10y) for 102 series at most 2 requests per second | 102 requests in 50.7 s on 2026-12-24, at most 2 in any one second; the offline rebuild from the cache recorded in fetch_stats.json made 0 requests in 3.9 s and wrote the same files byte for byte |
-| Warehouse build from the extract | median 9,499 ms with ten years of prices and every figure's filing-date vintages (4,568 ms before the vintages, 3,188 ms with five years of prices) |
+| Warehouse build from the extract | median 9,584 ms with ten years of prices and every figure's filing-date vintages (4,568 ms before the vintages, 3,188 ms with five years of prices) |
 | Freshness | all five source tables 5 days old on 2026-12-27 (the extract was retrieved on 2026-12-22); raw.prices and raw.treasury_yields past their 4-day limit, the three SEC tables within their 8 days |
-| All queries behind one Company view | median 9.5 ms |
-| One screener refresh on all 100 companies | median 4.6 ms, p95 5.0 ms |
+| All queries behind one Company view | median 9.0 ms |
+| One screener refresh on all 100 companies | median 5.0 ms, p95 5.5 ms |
 
 The concepts most often missing are gross profit (73 companies), R&D (60) and cost of
 revenue (46), mostly banks, insurers and service companies whose statements have no such
@@ -361,7 +361,7 @@ line (per company in [results/coverage.md](results/coverage.md)). Hand-checked t
 | Treasury curves behind the discount rate (2017-01-03 to 2026-12-21) | 2,492 daily curves, 120 month ends on the last bond market business day (December 2026 month to date); the curve inverted (10-year below 2-year) on 544 business days in 5 stretches, the longest 2022-07-06 to 2024-08-26, deepest -1.08 points on 2023-07-03; at the month ends' 10-year yields with the other defaults held, Apple's value per share runs from $342.45 (0.55%) to $139.76 (5.29%), and Coca-Cola's WACC falls to its 2.5% terminal growth or below at 13 month ends of 2020 and 2021 (gaps); every plotted yield found in the raw CSV files (tests/test_rates.py) |
 | DCF with every default taken from the filings or stored prices | 55 of 100 companies (50 before the share classes were added up: Alphabet, Visa, Mastercard, Comcast and UPS join; 42 with prices for five; Philip Morris and Southern tag no stock-based compensation and need none, as their margins already hold it) |
 | Residual income for the 24 finance filers (SIC 60 to 67), defaults from the filings | 22 of 24 get a value; grid centre equals the base case for 22 of 22; value below the close for 20 of 22 (JPMorgan $179.34, 1.31x book, against $308.99, 2.26x); CME and Interactive Brokers join with their classes added up (20 of 24 before) |
-| One DCF slider move (DCF, grid, scenarios, tornado, peer multiples, 52-week range) | median 20.5 ms with ten years of prices (16.7 ms with five) |
+| One DCF slider move (DCF, grid, scenarios, tornado, peer multiples, 52-week range) | median 19.3 ms with ten years of prices (16.7 ms with five) |
 | Enterprise to equity value bridge (leases, preferred stock, minority interests, short-term investments) against debt and cash alone: values that move by more than 5% | DCF 9 of 55 (AMD, AMT, AMZN, CSCO, GOOGL, SPGI, TSLA, TXN, WMB); peer-median value per share on EV/Revenue 8 of 76, EV/EBIT 6 of 57, EV/EBITDA 11 of 44; mid-year discounting adds a median 5.06% to the DCF |
 | Stock-based compensation counted once (default on): against the double count before issue #113, and against added back (off) | inside the operating margin for 43 of the 55 full default DCFs, a separate line for 12 (ABBV, AMD, AVGO, GOOGL, INTC, MAR, MSFT, PWR, TMO, TSLA, TXN, UNP); removing the double count changed 41 default values, 27 by more than 5%, median +9.6% (Amazon $2.80 to $37.25, Synopsys -$25.67 to $142.08, Coca-Cola $56.28 to $58.35); on against off: more than 5% for 37 of 53, median -8.8%, largest AMD ($19.70 to $8.05) and Synopsys ($309.83 to $142.08); the latest 10-K's diluted share count sits a median 1.1% above the cover page (more than 5% for 11 companies; McDonald's 716.4 is millions tagged as single shares and is flagged) |
 | Month-end multiples (dbt `multiples_history`), from only the figures and cover-page count filed by each month end | 11,753 month ends of 100 companies: 5,757 on TTM figures (from 2021-11-30), 5,615 on the latest fiscal year, 381 before any stored 10-K was filed; P/E at 10,265 (844 losses), EV/EBIT at 6,111, EV/revenue at 7,970 (8,907, 5,474 and 7,261 before the share classes were added up); latest P/E below the company's own median for 55 of 95 companies with a year of history, above for 40; every row recomputed from the raw files by the evaluation suite (47,012 of 47,012 checks) |
@@ -384,12 +384,12 @@ Apple's defaults give $144.73 (WACC 10.24%) against a $342.01 close, Coca-Cola's
 |---|---|
 | Passage search on the committed extract (3,708 passages): right passage in the top 5, 22 hand-labelled queries | 19 of 22 (21 of 22 filtered to the company) |
 | Search latency, committed extract | median 0.89 ms, p95 1.10 ms |
-| Search latency, all 100 companies (100,206 passages, the four Exhibit 13 documents included) | median 21.9 ms, p95 26.7 ms |
+| Search latency, all 100 companies (100,206 passages, the four Exhibit 13 documents included) | median 21.2 ms, p95 25.9 ms |
 | 40 hand-written questions, no model: figures, refusals, not found | 12 of 12, 10 of 10, 8 of 8 |
 | 40 hand-written questions: passage questions answered from the labelled section | 5 of 10 |
 
-Explanations of the 37 lines and 16 ratios for each of the 100 companies (5,300) all pass the source check;
-4,145 cite a stored figure of the company and 1,955 also cite the 10-K passage (or its Exhibit 13 passage) that prints it.
+Explanations of the 40 lines and 16 ratios for each of the 100 companies (5,600) all pass the source check;
+4,356 cite a stored figure of the company and 2,131 also cite the 10-K passage (or its Exhibit 13 passage) that prints it.
 
 ### Evaluation suite
 
@@ -437,7 +437,7 @@ The walk found one real fault: Dash's number box beside each slider committed it
 
 ### Peers
 
-For every company the five nearest peers by cosine similarity of 17 standardised ratios. 100 of 490 (20.4%) top-5 peers share the company's 2-digit SIC code, against 8.0% for random peers and a ceiling of 65.5%; no one of 1,000 label shuffles reached 100. The peers are companies with a similar financial shape, not competitors: Walmart's nearest are TJX, CVS and UPS before Costco. With the two bank ratios, 22 of the 24 finance filers get five peers instead of 18 (56 of their 110 peer slots go to another finance filer, 30 of 90 before): Wells Fargo's nearest are now Bank of America, BNY and Citigroup.
+For every company the five nearest peers by cosine similarity of 17 standardised ratios. 99 of 490 (20.2%) top-5 peers share the company's 2-digit SIC code, against 8.0% for random peers and a ceiling of 65.5%; no one of 1,000 label shuffles reached 99. The peers are companies with a similar financial shape, not competitors: Walmart's nearest are TJX, CVS and UPS before Costco. With the two bank ratios, 22 of the 24 finance filers get five peers instead of 18 (56 of their 110 peer slots go to another finance filer, 30 of 90 before): Wells Fargo's nearest are now Bank of America, BNY and Citigroup.
 
 ## How to run
 

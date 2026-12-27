@@ -4320,7 +4320,7 @@ the peers were picked at random, how often would one share the company's
 with are in major group 73, so a random peer would match 17 / 92 = 18% of the
 time, and five random peers about 0.9 on average. Averaged over every
 company, random peers would match 8.0% of the time. The similarity peers
-match 100 of 490 times, 20.4%, about 2.6 times as often. In none of 1,000
+match 99 of 490 times, 20.2%, about 2.5 times as often. In none of 1,000
 reshuffles of the SIC codes across companies did the peers match that often,
 so the link is not luck. But it is far from the 65.5% that a peer list built
 from the industry code first could reach (many companies are the only one in
@@ -4571,7 +4571,7 @@ be checked.
 | File | Command | What it holds |
 |---|---|---|
 | `results/benchmark.json` | `python -m equity_desk.bench` | ratio reconciliation, concept coverage, DCF and backtest, search, assistant, peers, data freshness, timings |
-| `results/benchmark_local.json` | `python -m equity_desk.bench --local` | the same search and assistant measures on the filing text of all 100 companies, and the 5,300 explanations |
+| `results/benchmark_local.json` | `python -m equity_desk.bench --local` | the same search and assistant measures on the filing text of all 100 companies, and the 5,600 explanations |
 | `results/eval_scores.json` | `python -m equity_desk.evaluation --freeze` | the evaluation suite's frozen scores (section 14) |
 
 Each file starts with a `run` block. For the run behind the current README
@@ -4585,7 +4585,7 @@ Two kinds of number come out of these runs, and they deserve different
 trust:
 
 - **Counts and scores** (15,984 of 15,984 ratios agree, 83.3% coverage, a
-  median gap of 50.8% in the backtest, 356 of 356 faithful answers, 20.4% of
+  median gap of 50.8% in the backtest, 356 of 356 faithful answers, 20.2% of
   peers in the same industry) depend only on the data and the code. Anyone
   who runs the command on the same commit gets the same number, and the
   automated tests on GitHub recompute most of them on every change.
