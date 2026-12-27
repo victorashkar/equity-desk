@@ -129,6 +129,13 @@ def scale(theme: str) -> list[list]:
     return [[0.0, t["scale-low"]], [0.5, t["scale-mid"]], [1.0, t["scale-high"]]]
 
 
+def diverging(theme: str) -> list[list]:
+    """The diverging scale (growth against a year earlier): the decline pole,
+    a neutral grey at zero and the growth pole, each a token."""
+    t = tokens()[theme]
+    return [[0.0, t["div-neg"]], [0.5, t["div-mid"]], [1.0, t["div-pos"]]]
+
+
 def theme_switch() -> dbc.Switch:
     # persistence_type="local" keeps the choice in the browser's localStorage,
     # so the app opens in the theme the user picked last time.

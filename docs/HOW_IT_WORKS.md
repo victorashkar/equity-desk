@@ -964,6 +964,70 @@ for Apple and Coca-Cola, finds each hand-typed figure in the filing text, and
 checks for every company and year that the steps add up to the last bar
 within $1.
 
+### Quarters: the derived fourth quarter and year-on-year growth
+
+A fiscal year hides its seasons. Walmart and Costco take more of their sales
+around the holidays, chip makers ship in cycles, and a yearly bar averages
+all of that away. The **Fiscal year / Quarter** switch at the top of the
+Trends card redraws it for every fiscal quarter from fiscal 2021: revenue,
+operating income and free cash flow as bars, the three margins per quarter,
+and a heat strip of revenue growth. The choice is kept in the address
+(`/?ticker=WMT&trends=q`), so a quarter view can be bookmarked or sent.
+
+**Where a quarter's figures come from.** A company files a 10-Q after each
+of its first three quarters, and these give three-month figures. The cash flow
+statement in a 10-Q is often year to date only (six months, nine months), so
+the second quarter's cash flow is the six months minus the first three months,
+and so on. No 10-Q is filed for the fourth quarter: the 10-K reports the whole
+year instead. The fourth quarter is therefore worked out:
+
+    fourth quarter = fiscal year (10-K) - first quarter - second quarter - third quarter
+
+Walmart, fiscal 2026 (February 2025 to January 2026), $m:
+
+| | Revenue |
+|---|---|
+| Fiscal year, 10-K 0000104169-26-000055 | 713,163 |
+| Nine months to 31 October 2025, 10-Q 0000104169-26-000174 | 522,507 |
+| Fourth quarter, November to January | 713,163 - 522,507 = 190,656 |
+
+The chart draws a fourth-quarter bar hatched, and its hover gives the
+subtraction with the accession of the 10-K and of each 10-Q. Because it is a
+difference, a fourth quarter can only be as good as the three 10-Qs: if one
+of them is missing, the fourth quarter is "not available" too, never a guess.
+
+**Growth: against the same quarter a year earlier.** Walmart's fourth quarter
+is its largest every year. Compared with the quarter before it (179,496), it
+would show 6.2% "growth" that is really just the holidays. The card compares
+each quarter with the same quarter one year earlier instead. Walmart's fourth
+quarter of fiscal 2025 was 680,985 - 500,431 = 180,554, so:
+
+    growth = 190,656 / 180,554 - 1 = 5.6%
+
+The heat strip puts these figures in a grid: fiscal years across, Q1 to Q4
+down. Blue is growth, red a decline and grey about zero; the darker the
+colour, the bigger the change. Read a row across to see one season over the
+years, and a column down to see one year's seasons. A cell marked n/a is a
+quarter whose growth cannot be worked out: the quarter itself or the one a
+year earlier is missing, or the earlier figure is zero or negative (growth
+from a loss means nothing). The hover says which. Two other cases are
+flagged in the hover rather than hidden. Some retailers use 52-week years
+with a 53rd week every five or six years. Costco's fourth quarter is 16
+weeks, but it was 17 weeks in fiscal 2023, so its fiscal 2024 fourth quarter
+(112 days) is compared with one of 119 days, and part of the change is the
+missing week. And Apple's fourth quarter of fiscal 2021 is a gap, because its
+first quarter of that year is not stored and the subtraction cannot be done.
+
+**The margins by quarter** are each quarter's own figures over its own
+revenue. A fourth quarter's point is an open circle, since it comes from the
+subtraction. `tests/test_trends_quarterly.py` works Apple's and Walmart's
+fiscal 2026 by hand from the 10-Qs and the 10-K, including the derived fourth
+quarter. It removes one 10-Q's revenue (Apple's second quarter of fiscal 2025)
+and checks that the quarter, the two growth cells that need it and the fourth
+quarter worked from it all read "not available". The view trace (section 14)
+recomputes every bar, point and heat cell of all 100 companies from
+mart.fundamentals_quarterly.
+
 ### Percentile within the industry: is 18% high?
 
 A margin of 18% means little on its own. For a software company it is low,

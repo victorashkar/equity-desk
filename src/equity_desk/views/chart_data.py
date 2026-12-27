@@ -65,6 +65,10 @@ class ChartSpec:
 SEC_SOURCE = ("SEC EDGAR XBRL company facts of each 10-K (and 10-Qs for the TTM), as stored "
               "with their accession numbers; the tag, accession and derivation of each point "
               "are in the Source column.")
+QUARTER_SOURCE = ("mart.fundamentals_quarterly: each 10-Q's three-month figures (or the "
+                  "difference of two year-to-date figures), and the fourth quarter as the 10-K "
+                  "year minus the three 10-Qs; the tag, accession and formula of each point are "
+                  "in the Source column.")
 RATIO_SOURCE = ("The ratio marts (dbt models over the SEC EDGAR XBRL facts of each 10-K); "
                 "each ratio's formula is in the Compare table above.")
 
@@ -82,6 +86,18 @@ CHARTS: dict[str, ChartSpec] = {
                                       "US$ millions", 0, extras=((2, "Source"),)),
     "trend-margins": ChartSpec("Margins by fiscal year", SEC_SOURCE, "Period", "% of revenue",
                                extras=((2, "Source"),)),
+    "qtrend-revenue": ChartSpec("Revenue by fiscal quarter", QUARTER_SOURCE, "Quarter",
+                                "US$ millions", 0, extras=((2, "Source and growth"),)),
+    "qtrend-operating_income": ChartSpec("Operating income by fiscal quarter", QUARTER_SOURCE,
+                                         "Quarter", "US$ millions", 0,
+                                         extras=((2, "Source and growth"),)),
+    "qtrend-free_cash_flow": ChartSpec("Free cash flow by fiscal quarter", QUARTER_SOURCE,
+                                       "Quarter", "US$ millions", 0,
+                                       extras=((2, "Source and growth"),)),
+    "qtrend-margins": ChartSpec("Margins by fiscal quarter", QUARTER_SOURCE, "Quarter",
+                                "% of revenue", extras=((2, "Source"),)),
+    "qtrend-growth": ChartSpec("Revenue growth on the same quarter a year earlier",
+                               QUARTER_SOURCE, "Quarter", "%", 1),
     "bridge": ChartSpec("Revenue to free cash flow bridge", SEC_SOURCE, "Line", "US$ millions", 0,
                         base_label="Bar starts at", length_label="Amount",
                         extras=((0, "Line as filed"), (2, "Source"))),

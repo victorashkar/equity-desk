@@ -11,15 +11,19 @@ a gap with a "not available" label, never a zero bar.
 from __future__ import annotations
 
 import textwrap
+from urllib.parse import parse_qs
 
 import dash_bootstrap_components as dbc
 import plotly.graph_objects as go
-from dash import dcc, html
+from dash import Input, Output, dcc, html
+from dash.exceptions import PreventUpdate
 
 from .. import trends as tr
+from .. import trends_quarterly as tq
 from ..queries import NOT_AVAILABLE, fmt
 from . import theme
 from .chart_data import graph_with_data
+from .terminal import cell_ink
 
 GROUND = "raised"                    # the charts sit inside a card
 FLOW_HEIGHT, MARGIN_HEIGHT = 240, 380
@@ -265,10 +269,20 @@ def trends_card() -> dbc.Card:
     graph = lambda i: graph_with_data(i, GRAPH_CONFIG)  # noqa: E731
     return dbc.Card(id="trends-card", className="mt-3", children=[
         dbc.CardHeader(["Trends ", html.Span(
-            "(every stored fiscal year, the trailing twelve months hatched last; hover a bar "
-            "or point for its XBRL tag, accession and whether it is derived)",
+            "(by fiscal year with the trailing twelve months hatched last, or by fiscal "
+            "quarter with the derived fourth quarter hatched; hover a bar or point for its "
+            "XBRL tag, accession and whether it is derived)",
             className="small text-muted")]),
         dbc.CardBody([
+            html.Div([
+                html.Span("Show", id="trends-mode-label", className="small text-muted me-2"),
+                dbc.RadioItems(id="trends-mode", options=MODES, value="fy", inline=True,
+                               className="btn-group trends-mode", inputClassName="btn-check",
+                               labelClassName="btn btn-outline-primary btn-sm",
+                               labelCheckedClassName="active"),
+            ], role="group", **{"aria-labelledby": "trends-mode-label"},
+                className="d-flex align-items-center mb-2"),
+            html.Div(id="trends-fy-pane", className="trends-pane", children=[
             html.Div(id="trends-note", className="small text-muted mb-2"),
             dbc.Row([dbc.Col(graph(f"trend-{k}"), lg=4, className="trend-cell")
                      for k, _ in tr.FLOWS], className="g-2"),
@@ -291,6 +305,8 @@ def trends_card() -> dbc.Card:
                            className="small text-muted mb-0"),
                 ], lg=6, className="trend-cell"),
             ], className="g-2 mt-1"),
+            ]),
+            quarter_pane(),
         ]),
     ])
 
@@ -322,3 +338,268 @@ def trends_figures(trends: tr.Trends, dark: bool = True) -> tuple:
 
 def bridge_options(periods: list[str], ttm_end: str | None) -> list[dict]:
     return [{"label": f"TTM to {ttm_end}" if p == "TTM" else p, "value": p} for p in periods]
+
+
+# ---------------------------------------------------------------- quarter mode
+# The card's Fiscal year / Quarter switch. The mode is kept in the address
+# (?ticker=KO&trends=q) so a quarter view can be shared and reopened.
+MODES = [{"label": "Fiscal year", "value": "fy"}, {"label": "Quarter", "value": "q"}]
+URL_KEY, QUARTER = "trends", "q"
+QUARTER_FIGURES = [f"qtrend-{k}" for k, _ in tr.FLOWS] + ["qtrend-margins", "qtrend-growth"]
+FOURTH_PATTERN = "/"                 # a derived fourth quarter is hatched
+GROWTH_HEIGHT = 230
+
+
+def mode_from_search(search: str | None) -> str:
+    """'q' for an address with trends=q, else 'fy'."""
+    values = parse_qs((search or "").lstrip("?")).get(URL_KEY, [])
+    return QUARTER if QUARTER in values else "fy"
+
+
+def search_for(ticker: str | None, mode: str) -> str:
+    """The query string that reopens this company in this mode."""
+    parts = ([f"ticker={ticker}"] if ticker else []) + ([f"{URL_KEY}={QUARTER}"]
+                                                        if mode == QUARTER else [])
+    return "?" + "&".join(parts) if parts else ""
+
+
+def pane_styles(mode: str | None) -> tuple[dict, dict]:
+    """(fiscal-year pane, quarter pane): the hidden one is not displayed; the
+    shown one fades in by its CSS class (none under reduced motion)."""
+    hide = {"display": "none"}
+    return (hide, {}) if mode == QUARTER else ({}, hide)
+
+
+def _quarter_ticks(qt: tq.QuarterTrends) -> tuple[list[str], list[str]]:
+    """One tick per fiscal year, at its first quarter on the axis ('FY26');
+    the quarter of each bar is in its hover and in the data table."""
+    vals, text, seen = [], [], set()
+    for s in qt.slots:
+        if s.fiscal_year not in seen:
+            seen.add(s.fiscal_year)
+            vals.append(s.label)
+            text.append(f"FY{str(s.fiscal_year)[-2:]}")
+    return vals, text
+
+
+def _year_rules(fig: go.Figure, qt: tq.QuarterTrends, dark: bool) -> None:
+    """A dotted rule before each fiscal year's first quarter."""
+    colour = _t(dark)["border"]
+    for i, s in enumerate(qt.slots):
+        if i and s.fiscal_quarter == 1:
+            fig.add_shape(type="line", x0=i - 0.5, x1=i - 0.5, xref="x", y0=0, y1=1,
+                          yref="paper", line=dict(color=colour, width=1, dash="dot"))
+
+
+def _quarter_axes(fig: go.Figure, qt: tq.QuarterTrends) -> None:
+    vals, text = _quarter_ticks(qt)
+    fig.update_xaxes(type="category", categoryorder="array", categoryarray=qt.periods,
+                     tickvals=vals, ticktext=text)
+
+
+def _growth_text(g: tq.Growth) -> str:
+    if g.value is None:
+        return f"Year on year: {NOT_AVAILABLE} ({g.note})"
+    return f"Year on year, against {g.against}: {g.value * 100:+.1f}%"
+
+
+def quarter_flow_figure(qt: tq.QuarterTrends, key: str, dark: bool = True) -> go.Figure:
+    """One flow in USD millions for each fiscal quarter; the derived fourth
+    quarter hatched, its formula in the hover; a missing quarter a gap
+    labelled 'not available'."""
+    label = dict(tr.FLOWS)[key]
+    t = _t(dark)
+    pts, grow = qt.flows[key], qt.growth[key]
+    fig = go.Figure(go.Bar(
+        x=qt.periods, y=[p.value / 1e6 if p.available else None for p in pts],
+        name=label, marker=dict(color=t["accent"], line=dict(width=0), cornerradius=3,
+                                pattern=dict(shape=[FOURTH_PATTERN if f else "" for f in qt.fourth],
+                                             fgcolor=t[GROUND], fgopacity=1, solidity=0.3,
+                                             fillmode="overlay")),
+        customdata=[[p.period, fmt(p.value, "usd"),
+                     ("Fourth quarter: the 10-K year minus the three 10-Qs<br>" if f else "")
+                     + p.hover() + "<br>" + _wrap_hover(_growth_text(g))]
+                    for p, g, f in zip(pts, grow, qt.fourth)],
+        hovertemplate="<b>%{customdata[0]}</b> " + label + " %{customdata[1]}<br>"
+                      "%{customdata[2]}<extra></extra>"))
+    if pts and not any(p.available for p in pts):
+        _missing_everywhere(fig, label, pts, dark)
+    else:
+        for p in pts:
+            if not p.available:
+                _na_label(fig, p.period, NOT_AVAILABLE, dark, y=0, yanchor="bottom",
+                          textangle=-90)
+    _year_rules(fig, qt, dark)
+    _layout(fig, dark, FLOW_HEIGHT, f"{label}, USD millions")
+    _quarter_axes(fig, qt)
+    fig.update_yaxes(tickformat=",.0f", zeroline=True, zerolinecolor=t["border-strong"])
+    fig.update_layout(showlegend=False, bargap=0.2)
+    return fig
+
+
+def _wrap_hover(text: str) -> str:
+    return tr._wrap(text)
+
+
+def quarter_margin_figure(qt: tq.QuarterTrends, dark: bool = True) -> go.Figure:
+    """Gross, operating and net margin for each quarter on one percent axis;
+    a fourth quarter's point is an open marker (derived); a missing margin
+    breaks its line and the quarter carries a 'not available' label."""
+    t = _t(dark)
+    fig = go.Figure()
+    missing: dict[str, list[str]] = {}
+    for key, label in tr.MARGINS:
+        pts = qt.margins[key]
+        colour = t[MARGIN_TOKENS[key]]
+        fig.add_trace(go.Scatter(
+            x=qt.periods, y=[p.value * 100 if p.available else None for p in pts],
+            name=label, mode="lines+markers", connectgaps=False,
+            line=dict(color=colour, width=2),
+            marker=dict(color=colour, size=8,
+                        symbol=["circle-open" if f else "circle" for f in qt.fourth],
+                        line=dict(color=colour, width=2)),
+            customdata=[[p.period, fmt(p.value, "pct"), p.hover()] for p in pts],
+            hovertemplate="<b>%{customdata[0]}</b> " + label + " %{customdata[1]}<br>"
+                          "%{customdata[2]}<extra></extra>"))
+        if pts and not any(p.available for p in pts):
+            missing.setdefault("all", []).append(f"{label}: {NOT_AVAILABLE} in any quarter shown")
+        else:
+            for p in pts:
+                if not p.available:
+                    missing.setdefault(p.period, []).append(label)
+    for period, labels in missing.items():
+        if period == "all":
+            _na_label(fig, 0.5, "<br>".join(labels), dark,
+                      xref="paper", y=0.02, yref="paper", yanchor="bottom")
+        elif len(labels) == len(tr.MARGINS):
+            _na_label(fig, period, NOT_AVAILABLE, dark, y=0.02, yref="paper",
+                      yanchor="bottom", textangle=-90)
+        else:
+            _na_label(fig, period, "<br>".join(f"{lab} {NOT_AVAILABLE}" for lab in labels),
+                      dark, y=0.02, yref="paper", yanchor="bottom", textangle=-90)
+    _year_rules(fig, qt, dark)
+    _layout(fig, dark, MARGIN_HEIGHT, None)
+    _quarter_axes(fig, qt)
+    fig.update_yaxes(ticksuffix="%", zeroline=True, zerolinecolor=t["border-strong"])
+    fig.update_layout(legend=dict(orientation="h", x=0, y=1.0, yanchor="bottom",
+                                  font_size=theme.px(t["text-xs"])),
+                      hovermode="closest")
+    return fig
+
+
+def growth_scale(qt: tq.QuarterTrends, key: str = "revenue") -> float:
+    """Half the width of the colour scale, in percent: the largest growth
+    shown, rounded up to 5 points, at least 5 and at most 50 (a quarter
+    beyond takes the end colour; its cell still prints its own figure)."""
+    vals = [abs(g.value) * 100 for g in qt.growth[key] if g.available]
+    top = max(vals, default=5.0)
+    return float(min(50, max(5, 5 * -(-top // 5))))
+
+
+def growth_figure(qt: tq.QuarterTrends, dark: bool = True, key: str = "revenue") -> go.Figure:
+    """The heat strip: growth on the same fiscal quarter a year earlier, fiscal
+    years across and Q1 to Q4 down, on the diverging tokens (grey at zero).
+    Each cell prints its figure; 'n/a' is a quarter on the axis whose growth
+    is not available (the hover and the data table say why); a blank cell is
+    a quarter before the first or after the last shown."""
+    name = theme.figure_theme(dark)
+    t = _t(dark)
+    stops = theme.diverging(name)
+    years, grid = tq.growth_grid(qt, key)
+    xs, ys = [f"FY{y}" for y in years], ["Q1", "Q2", "Q3", "Q4"]
+    cap = growth_scale(qt, key)
+    z = [[g.value * 100 if g is not None and g.available else None for g in row] for row in grid]
+    hover = [[("" if g is None else
+               f"<b>{g.period}</b> {dict(tr.FLOWS)[key].lower()} growth "
+               f"{fmt(g.value, 'pct') if g.available else NOT_AVAILABLE}<br>"
+               + "<br>".join(tr._wrap(part) for part in g.note.split("; ")))
+              for g in row] for row in grid]
+    fig = go.Figure(go.Heatmap(
+        x=xs, y=ys, z=z, zmin=-cap, zmax=cap, zmid=0, colorscale=stops, xgap=2, ygap=2,
+        name=f"{dict(tr.FLOWS)[key]} growth", hoverongaps=True, customdata=hover,
+        colorbar=dict(orientation="h", thickness=8, len=0.6, x=0.5, xanchor="center",
+                      y=-0.18, yanchor="top", ticksuffix="%",
+                      tickfont=dict(size=theme.px(t["text-xs"]), color=t["muted"]),
+                      outlinewidth=0),
+        hovertemplate="%{customdata}<extra></extra>"))
+    for i, row in enumerate(grid):
+        for j, g in enumerate(row):
+            if g is None:
+                continue
+            if g.available:
+                f = 0.5 + max(-cap, min(cap, g.value * 100)) / (2 * cap)
+                fig.add_annotation(x=xs[j], y=ys[i], text=f"{g.value * 100:.1f}%",
+                                   showarrow=False,
+                                   font=dict(color=cell_ink(stops, f), size=theme.px(t["text-xs"])))
+            else:
+                fig.add_annotation(x=xs[j], y=ys[i], text="n/a", showarrow=False,
+                                   font=dict(color=t["na"], size=theme.px(t["text-xs"])))
+    _layout(fig, dark, GROWTH_HEIGHT, None)
+    fig.update_yaxes(type="category", autorange="reversed", showgrid=False)
+    fig.update_xaxes(type="category", showgrid=False, side="top")
+    fig.update_layout(plot_bgcolor=t[GROUND], margin=dict(l=8, r=8, t=8, b=48))
+    return fig
+
+
+def quarter_note(qt: tq.QuarterTrends) -> str:
+    """The line above the quarter charts: the span, the derived fourth
+    quarters and the quarters that are gaps."""
+    if not qt.slots:
+        return "No 10-Q quarter is stored for this company."
+    first, last = qt.slots[0].label, qt.slots[-1].label
+    gaps = [s.label for s, p in zip(qt.slots, qt.flows["revenue"]) if not p.available]
+    text = (f"Each fiscal quarter from {first} to {last}. A hatched bar (an open point on the "
+            "margins) is a fourth quarter: no 10-Q is filed for it, so it is the 10-K year "
+            "minus the three 10-Qs. Growth compares each quarter with the same quarter a year "
+            "earlier, never with the quarter before, so a seasonal quarter does not read as "
+            "growth.")
+    if gaps:
+        text += f" Revenue not available: {', '.join(gaps)} (hover for the reason)."
+    return text
+
+
+def quarter_panel(con, ticker: str, dark: bool) -> tuple:
+    """The quarter pane, for the app's callback: the five figures and the note."""
+    qt = tq.quarter_trends(con, ticker)
+    return (*(quarter_flow_figure(qt, k, dark) for k, _ in tr.FLOWS),
+            quarter_margin_figure(qt, dark), growth_figure(qt, dark), quarter_note(qt))
+
+
+def quarter_pane() -> html.Div:
+    graph = lambda i: graph_with_data(i, GRAPH_CONFIG)  # noqa: E731
+    return html.Div(id="trends-q-pane", className="trends-pane", style={"display": "none"},
+                    children=[
+        html.Div(id="trends-q-note", className="small text-muted mb-2"),
+        dbc.Row([dbc.Col(graph(f"qtrend-{k}"), lg=4, className="trend-cell")
+                 for k, _ in tr.FLOWS], className="g-2"),
+        dbc.Row([
+            dbc.Col([html.Div("Margins by quarter, % of revenue", className="trend-title"),
+                     graph("qtrend-margins")], lg=6, className="trend-cell"),
+            dbc.Col([html.Div("Revenue growth on the same quarter a year earlier",
+                              className="trend-title"),
+                     graph("qtrend-growth"),
+                     html.P("Blue is growth, red a decline, grey no change; 'n/a' is a quarter "
+                            "whose growth is not available (hover a cell for the reason).",
+                            className="small text-muted mb-0")],
+                    lg=6, className="trend-cell"),
+        ], className="g-2 mt-1"),
+    ])
+
+
+def register_quarter_mode(app, db) -> None:
+    """The switch shows one pane, which fades in by its CSS class (the design
+    system's --ed-duration and --ed-ease, none under prefers-reduced-motion);
+    the quarter pane is drawn only while it is shown (a new company or theme
+    redraws it then)."""
+    @app.callback(Output("trends-fy-pane", "style"), Output("trends-q-pane", "style"),
+                  Input("trends-mode", "value"))
+    def _trends_mode(mode):
+        return pane_styles(mode)
+
+    @app.callback(*[Output(i, "figure") for i in QUARTER_FIGURES],
+                  Output("trends-q-note", "children"), Input("ticker", "value"),
+                  Input("theme-light", "value"), Input("trends-mode", "value"))
+    def _trends_quarters(ticker, light, mode):
+        if mode != QUARTER or not ticker:
+            raise PreventUpdate
+        return quarter_panel(db.cursor(), ticker, not light)
