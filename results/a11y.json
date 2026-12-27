@@ -1,6 +1,6 @@
 {
   "run": {
-    "commit": "e8de900e9bcdfe72d73f1fc57ad8c405b0965947",
+    "commit": "719b5beb6ec1448ddf53519e88d78bc5471d8b7e",
     "uncommitted_changes": false,
     "browser": "Chrome/159.0.8154.113",
     "ticker": "KO",
@@ -139,99 +139,99 @@
   },
   "tab_order": {
     "Screener 375": {
-      "stops": 84,
+      "stops": 85,
       "faults": []
     },
     "Company 375": {
-      "stops": 257,
+      "stops": 258,
       "faults": []
     },
     "Compare 375": {
-      "stops": 62,
-      "faults": []
-    },
-    "Revisions 375": {
-      "stops": 33,
-      "faults": []
-    },
-    "Watchlist 375": {
-      "stops": 10,
-      "faults": []
-    },
-    "Library 375": {
-      "stops": 210,
-      "faults": []
-    },
-    "Ask 375": {
-      "stops": 6,
-      "faults": []
-    },
-    "Learn 375": {
-      "stops": 14,
-      "faults": []
-    },
-    "Screener 768": {
-      "stops": 150,
-      "faults": []
-    },
-    "Company 768": {
-      "stops": 246,
-      "faults": []
-    },
-    "Compare 768": {
       "stops": 63,
       "faults": []
     },
+    "Revisions 375": {
+      "stops": 34,
+      "faults": []
+    },
+    "Watchlist 375": {
+      "stops": 11,
+      "faults": []
+    },
+    "Library 375": {
+      "stops": 211,
+      "faults": []
+    },
+    "Ask 375": {
+      "stops": 7,
+      "faults": []
+    },
+    "Learn 375": {
+      "stops": 15,
+      "faults": []
+    },
+    "Screener 768": {
+      "stops": 151,
+      "faults": []
+    },
+    "Company 768": {
+      "stops": 247,
+      "faults": []
+    },
+    "Compare 768": {
+      "stops": 64,
+      "faults": []
+    },
     "Revisions 768": {
-      "stops": 33,
+      "stops": 34,
       "faults": []
     },
     "Watchlist 768": {
-      "stops": 10,
+      "stops": 11,
       "faults": []
     },
     "Library 768": {
-      "stops": 210,
+      "stops": 211,
       "faults": []
     },
     "Ask 768": {
-      "stops": 6,
+      "stops": 7,
       "faults": []
     },
     "Learn 768": {
-      "stops": 13,
+      "stops": 14,
       "faults": []
     },
     "Screener 1280": {
-      "stops": 84,
+      "stops": 85,
       "faults": []
     },
     "Company 1280": {
-      "stops": 243,
+      "stops": 244,
       "faults": []
     },
     "Compare 1280": {
-      "stops": 62,
+      "stops": 63,
       "faults": []
     },
     "Revisions 1280": {
-      "stops": 33,
+      "stops": 34,
       "faults": []
     },
     "Watchlist 1280": {
-      "stops": 10,
+      "stops": 11,
       "faults": []
     },
     "Library 1280": {
-      "stops": 210,
+      "stops": 211,
       "faults": []
     },
     "Ask 1280": {
-      "stops": 6,
+      "stops": 7,
       "faults": []
     },
     "Learn 1280": {
-      "stops": 13,
+      "stops": 14,
       "faults": []
     }
   },
@@ -339,6 +339,331 @@
     ],
     "tab_presses": 143,
     "after_skip_link": "Company",
+    "faults": []
+  },
+  "search_axe": {
+    "navbar search, list open dark": {
+      "violations": 0,
+      "serious_or_critical": 0,
+      "by_rule": {}
+    },
+    "navbar search, no match dark": {
+      "violations": 0,
+      "serious_or_critical": 0,
+      "by_rule": {}
+    },
+    "navbar search, list open light": {
+      "violations": 0,
+      "serious_or_critical": 0,
+      "by_rule": {}
+    },
+    "navbar search, no match light": {
+      "violations": 0,
+      "serious_or_critical": 0,
+      "by_rule": {}
+    }
+  },
+  "search_walk": {
+    "steps": [
+      {
+        "step": "'/' on the page focuses the empty search box",
+        "ok": true,
+        "state": {
+          "focused": true,
+          "expanded": "false",
+          "active_ticker": null,
+          "options": [],
+          "status": "",
+          "address": "?ticker=KO",
+          "tab": "Screener"
+        }
+      },
+      {
+        "step": "the box is a collapsed combobox controlling the list",
+        "ok": true,
+        "state": {
+          "focused": true,
+          "expanded": "false",
+          "active_ticker": null,
+          "options": [],
+          "status": "",
+          "address": "?ticker=KO",
+          "tab": "Screener"
+        }
+      },
+      {
+        "step": "'bank' opens the list of the six banks",
+        "ok": true,
+        "state": {
+          "focused": true,
+          "expanded": "true",
+          "active_ticker": null,
+          "options": [
+            "BAC",
+            "BNY",
+            "C",
+            "COF",
+            "JPM",
+            "WFC"
+          ],
+          "status": "6 companies match \u201cbank\u201d.",
+          "address": "?ticker=KO",
+          "tab": "Screener"
+        }
+      },
+      {
+        "step": "the live region gives the count",
+        "ok": true,
+        "state": {
+          "focused": true,
+          "expanded": "true",
+          "active_ticker": null,
+          "options": [
+            "BAC",
+            "BNY",
+            "C",
+            "COF",
+            "JPM",
+            "WFC"
+          ],
+          "status": "6 companies match \u201cbank\u201d.",
+          "address": "?ticker=KO",
+          "tab": "Screener"
+        }
+      },
+      {
+        "step": "no option is active before an arrow key",
+        "ok": true,
+        "state": {
+          "focused": true,
+          "expanded": "true",
+          "active_ticker": null,
+          "options": [
+            "BAC",
+            "BNY",
+            "C",
+            "COF",
+            "JPM",
+            "WFC"
+          ],
+          "status": "6 companies match \u201cbank\u201d.",
+          "address": "?ticker=KO",
+          "tab": "Screener"
+        }
+      },
+      {
+        "step": "three down arrows make C active",
+        "ok": true,
+        "state": {
+          "focused": true,
+          "expanded": "true",
+          "active_ticker": "C",
+          "options": [
+            "BAC",
+            "BNY",
+            "C",
+            "COF",
+            "JPM",
+            "WFC"
+          ],
+          "status": "6 companies match \u201cbank\u201d.",
+          "address": "?ticker=KO",
+          "tab": "Screener"
+        }
+      },
+      {
+        "step": "the up arrow moves back to BNY",
+        "ok": true,
+        "state": {
+          "focused": true,
+          "expanded": "true",
+          "active_ticker": "BNY",
+          "options": [
+            "BAC",
+            "BNY",
+            "C",
+            "COF",
+            "JPM",
+            "WFC"
+          ],
+          "status": "6 companies match \u201cbank\u201d.",
+          "address": "?ticker=KO",
+          "tab": "Screener"
+        }
+      },
+      {
+        "step": "three more down arrows reach JPM",
+        "ok": true,
+        "state": {
+          "focused": true,
+          "expanded": "true",
+          "active_ticker": "JPM",
+          "options": [
+            "BAC",
+            "BNY",
+            "C",
+            "COF",
+            "JPM",
+            "WFC"
+          ],
+          "status": "6 companies match \u201cbank\u201d.",
+          "address": "?ticker=KO",
+          "tab": "Screener"
+        }
+      },
+      {
+        "step": "Enter opens JPM in the Company view, ?ticker=JPM in the address",
+        "ok": true,
+        "state": {
+          "focused": true,
+          "expanded": "false",
+          "active_ticker": null,
+          "options": [],
+          "status": "",
+          "address": "?ticker=JPM",
+          "tab": "Company"
+        }
+      },
+      {
+        "step": "'coca' lists KO",
+        "ok": true,
+        "state": {
+          "focused": true,
+          "expanded": "true",
+          "active_ticker": null,
+          "options": [
+            "KO"
+          ],
+          "status": "1 company matches \u201c/coca\u201d.",
+          "address": "?ticker=JPM",
+          "tab": "Company"
+        }
+      },
+      {
+        "step": "Escape closes the list and keeps the focus in the box",
+        "ok": true,
+        "state": {
+          "focused": true,
+          "expanded": "false",
+          "active_ticker": null,
+          "options": [
+            "KO"
+          ],
+          "status": "1 company matches \u201c/coca\u201d.",
+          "address": "?ticker=JPM",
+          "tab": "Company"
+        }
+      },
+      {
+        "step": "the down arrow opens it again on KO",
+        "ok": true,
+        "state": {
+          "focused": true,
+          "expanded": "true",
+          "active_ticker": "KO",
+          "options": [
+            "KO"
+          ],
+          "status": "1 company matches \u201c/coca\u201d.",
+          "address": "?ticker=JPM",
+          "tab": "Company"
+        }
+      },
+      {
+        "step": "Enter opens KO, ?ticker=KO",
+        "ok": true,
+        "state": {
+          "focused": true,
+          "expanded": "false",
+          "active_ticker": null,
+          "options": [],
+          "status": "",
+          "address": "?ticker=KO",
+          "tab": "Company"
+        }
+      },
+      {
+        "step": "Back returns to JPM",
+        "ok": true,
+        "state": {
+          "focused": true,
+          "expanded": "false",
+          "active_ticker": null,
+          "options": [],
+          "status": "",
+          "address": "?ticker=JPM",
+          "tab": "Company"
+        }
+      },
+      {
+        "step": "Forward returns to KO",
+        "ok": true,
+        "state": {
+          "focused": true,
+          "expanded": "false",
+          "active_ticker": null,
+          "options": [],
+          "status": "",
+          "address": "?ticker=KO",
+          "tab": "Company"
+        }
+      },
+      {
+        "step": "'qqqq' shows the no-match message",
+        "ok": true,
+        "state": {
+          "focused": true,
+          "expanded": "false",
+          "active_ticker": null,
+          "options": [],
+          "status": "No company matches \u201c/qqqq\u201d. Try a ticker (KO), part of a name (coca) or a business line (bank).",
+          "address": "?ticker=KO",
+          "tab": "Company"
+        }
+      }
+    ],
+    "faults": []
+  },
+  "system_theme": {
+    "runs": {
+      "system dark, nothing saved": {
+        "theme": "dark",
+        "source": "system",
+        "body_background": "rgb(15, 20, 25)",
+        "at": 14,
+        "first_paint": 28,
+        "switch_light": false,
+        "theme_after_load": "dark"
+      },
+      "system light, nothing saved": {
+        "theme": "light",
+        "source": "system",
+        "body_background": "rgb(255, 255, 255)",
+        "at": 21.5,
+        "first_paint": 24,
+        "switch_light": true,
+        "theme_after_load": "light"
+      },
+      "system light, dark chosen with the switch": {
+        "theme": "dark",
+        "source": "saved",
+        "body_background": "rgb(15, 20, 25)",
+        "at": 32.700000047683716,
+        "first_paint": 48,
+        "switch_light": false,
+        "theme_after_load": "dark",
+        "saved": "dark"
+      },
+      "system dark, light chosen with the switch": {
+        "theme": "light",
+        "source": "saved",
+        "body_background": "rgb(255, 255, 255)",
+        "at": 26,
+        "first_paint": 44,
+        "switch_light": true,
+        "theme_after_load": "light"
+      }
+    },
     "faults": []
   },
   "passed": true
