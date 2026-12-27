@@ -3,7 +3,9 @@
    which picks the dark or light token block; Bootstrap 5.3 and the Dash
    components are pointed at the same tokens below, so every part of the page
    follows one switch. Layout is mobile first: the tables scroll sideways
-   with their first column held, and the columns stack below 992 px. */
+   with their first column held, and the columns stack below 992 px. The
+   breakpoints are the --ed-bp-* tokens (768, 992 and 1200 px); docs/DESIGN.md
+   states what changes at each. */
 
 /* ------------------------------------------------ Bootstrap and Dash, on the tokens */
 [data-bs-theme] {
@@ -170,6 +172,22 @@ h6 { font-size: var(--ed-text-md); font-weight: 600; }
    line below them. */
 .dcf-sliders .dcf-how, .ri-sliders .ri-how { margin-top: var(--ed-space-4); }
 
+/* On a phone or any touch screen the sliders get a finger-size track
+   (--ed-touch-target) and handle (--ed-touch-thumb), more room between
+   them, and a vertical swipe that starts on a track still scrolls the page
+   (pan-y); a sideways drag moves the slider. */
+@media (max-width: 767.98px), (pointer: coarse) {
+  .dcf-sliders .dash-slider-root, .ri-sliders .dash-slider-root {
+    height: var(--ed-touch-target); touch-action: pan-y;
+    padding: calc((var(--ed-touch-target) - var(--ed-touch-thumb)) / 2) 0;
+    --radix-slider-thumb-width: var(--ed-touch-thumb); }
+  .dcf-sliders .dash-slider-thumb, .ri-sliders .dash-slider-thumb {
+    width: var(--ed-touch-thumb); height: var(--ed-touch-thumb); }
+  .dcf-sliders > div, .ri-sliders > div { margin-bottom: var(--ed-space-5); }
+  /* The value under the larger handle needs the room above the 'Default' line. */
+  .dcf-sliders .dcf-how, .ri-sliders .ri-how { margin-top: var(--ed-space-6); }
+}
+
 /* ------------------------------------------------ keyboard focus, skip link, screen readers
    Every focusable element shows a 2 px ring in the focus token when reached
    by keyboard (:focus-visible), in place of Bootstrap's faint glow; a mouse
@@ -198,6 +216,44 @@ h6 { font-size: var(--ed-text-md); font-weight: 600; }
 .chart-data-table thead th { position: sticky; top: 0; z-index: 2;
   background-color: var(--bs-table-bg); }
 .chart-data-table td:not(.text-end) { white-space: normal; min-width: 12rem; }
+
+/* ------------------------------------------------ Company view: section menu and cards
+   views/company.section_menu and assets/sections.js. The menu sticks to the
+   top of the screen; its links scroll sideways inside their own box when
+   they do not fit (a phone), and the link of the section on screen is marked
+   with aria-current and an accent underline. The cards under the statements
+   and the price chart are one column below 1200 px (--ed-bp-xl) and two
+   from there, the Trends, DCF and residual income cards across both. A grid
+   item gets min-width 0, so a wide table or chart scrolls or shrinks inside
+   its card instead of widening the page. */
+.ed-sections { position: sticky; top: 0; z-index: var(--ed-z-sticky);
+  margin-bottom: var(--ed-space-3); padding: var(--ed-space-1) 0;
+  background: var(--ed-surface); border-bottom: 1px solid var(--ed-border); }
+.ed-sections-list { display: flex; gap: var(--ed-space-1); margin: 0; padding: 0; list-style: none;
+  overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: thin; }
+.ed-sections-list > li { flex: none; }
+.ed-sections-link { display: block; padding: var(--ed-space-1) var(--ed-space-3);
+  border-radius: var(--ed-radius-sm); color: var(--ed-muted); font-size: var(--ed-text-md);
+  text-decoration: none; white-space: nowrap; box-shadow: inset 0 -2px 0 transparent; }
+.ed-sections-link:hover { background: var(--ed-hover); color: var(--ed-text); }
+.ed-sections-link[aria-current="true"] { color: var(--ed-accent);
+  box-shadow: inset 0 -2px 0 var(--ed-accent); }
+/* The list clips what overflows it, so the ring is drawn inside the link. */
+[data-bs-theme] .ed-sections-link:focus-visible { outline-offset: -2px; }
+.ed-section { min-width: 0; }
+.ed-cards { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ed-space-4);
+  margin-top: var(--ed-space-4); align-items: start; }
+.ed-cards > * { min-width: 0; }
+/* The grid's gap spaces the cards; their own top margin would add to it. */
+.ed-cards > .mt-3, .ed-cards > * > .card:first-child { margin-top: 0 !important; }
+.ed-cards > :empty { display: none; }
+@media (min-width: 1200px) {
+  .ed-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ed-cards > .ed-wide { grid-column: 1 / -1; }
+}
+/* Every chart fits its card; assets/charts.js redraws it when the card's
+   width changes. */
+.dash-graph, .js-plotly-plot { max-width: 100%; }
 
 /* ------------------------------------------------ phone and tablet */
 @media (max-width: 767.98px) {

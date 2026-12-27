@@ -33,6 +33,23 @@
   --ed-radius-md: 0.5rem;
   --ed-radius-lg: 0.75rem;
 
+  /* Layout breakpoints: the min-width at which each layout starts. CSS
+     cannot read a custom property in a media query, so style.css writes
+     these numbers in its @media rules (max-width at 0.02 px below one, as
+     Bootstrap does), and tests/test_design_tokens.py fails on any other
+     width there; assets/charts.js reads --ed-bp-md. */
+  --ed-bp-md: 768px;          /* below: phone, one column, compact charts, touch-size sliders */
+  --ed-bp-lg: 992px;          /* the statements beside the price chart, the DCF sliders beside its value */
+  --ed-bp-xl: 1200px;         /* the Company view's cards in two columns */
+
+  /* Touch: a slider on a phone (WCAG 2.5.8 asks 24 px for a target). */
+  --ed-touch-target: 2.75rem; /* 44px: the height a finger can press on a slider's track */
+  --ed-touch-thumb: 1.5rem;   /* 24px: the slider's handle */
+
+  /* Stacking: the sticky section menu sits over the cards and charts and
+     under the navbar search's list (1060) and the skip link (1100). */
+  --ed-z-sticky: 1020;
+
   /* Motion. Switched off under prefers-reduced-motion in style.css. */
   --ed-duration-fast: 120ms;
   --ed-duration: 200ms;

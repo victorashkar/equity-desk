@@ -1,6 +1,6 @@
 {
   "run": {
-    "commit": "719b5beb6ec1448ddf53519e88d78bc5471d8b7e",
+    "commit": "eab02c8177aa1d2f7b536067990d6c19d3aca3cb",
     "uncommitted_changes": false,
     "browser": "Chrome/159.0.8154.113",
     "ticker": "KO",
@@ -143,7 +143,7 @@
       "faults": []
     },
     "Company 375": {
-      "stops": 258,
+      "stops": 267,
       "faults": []
     },
     "Compare 375": {
@@ -175,7 +175,7 @@
       "faults": []
     },
     "Company 768": {
-      "stops": 247,
+      "stops": 256,
       "faults": []
     },
     "Compare 768": {
@@ -207,7 +207,7 @@
       "faults": []
     },
     "Company 1280": {
-      "stops": 244,
+      "stops": 258,
       "faults": []
     },
     "Compare 1280": {
@@ -244,7 +244,7 @@
         "after_left": "3.5",
         "recomputed": true,
         "waterfall_bar": true,
-        "presses": 133
+        "presses": 147
       },
       {
         "label": "Operating margin (percent)",
@@ -253,7 +253,7 @@
         "after_left": "24.5",
         "recomputed": true,
         "waterfall_bar": true,
-        "presses": 134
+        "presses": 148
       },
       {
         "label": "Tax rate (percent)",
@@ -262,7 +262,7 @@
         "after_left": "17.5",
         "recomputed": true,
         "waterfall_bar": true,
-        "presses": 135
+        "presses": 149
       },
       {
         "label": "Reinvestment rate (percent)",
@@ -271,7 +271,7 @@
         "after_left": "10",
         "recomputed": true,
         "waterfall_bar": true,
-        "presses": 136
+        "presses": 150
       },
       {
         "label": "Working capital to revenue (percent)",
@@ -280,7 +280,7 @@
         "after_left": "-3.5",
         "recomputed": true,
         "waterfall_bar": true,
-        "presses": 137
+        "presses": 151
       },
       {
         "label": "Beta",
@@ -289,7 +289,7 @@
         "after_left": "0.2",
         "recomputed": true,
         "waterfall_bar": true,
-        "presses": 138
+        "presses": 152
       },
       {
         "label": "Equity risk premium (percent)",
@@ -298,7 +298,7 @@
         "after_left": "5",
         "recomputed": true,
         "waterfall_bar": true,
-        "presses": 139
+        "presses": 153
       },
       {
         "label": "Cost of debt (before tax) (percent)",
@@ -307,7 +307,7 @@
         "after_left": "3.5",
         "recomputed": true,
         "waterfall_bar": true,
-        "presses": 140
+        "presses": 154
       },
       {
         "label": "Debt weight (percent)",
@@ -316,7 +316,7 @@
         "after_left": "10",
         "recomputed": true,
         "waterfall_bar": true,
-        "presses": 141
+        "presses": 155
       },
       {
         "label": "Terminal growth (percent)",
@@ -325,7 +325,7 @@
         "after_left": "2.5",
         "recomputed": true,
         "waterfall_bar": true,
-        "presses": 142
+        "presses": 156
       },
       {
         "label": "Stock-based compensation to revenue (percent)",
@@ -334,10 +334,10 @@
         "after_left": "0.5",
         "recomputed": true,
         "waterfall_bar": true,
-        "presses": 143
+        "presses": 157
       }
     ],
-    "tab_presses": 143,
+    "tab_presses": 157,
     "after_skip_link": "Company",
     "faults": []
   },
@@ -630,8 +630,8 @@
         "theme": "dark",
         "source": "system",
         "body_background": "rgb(15, 20, 25)",
-        "at": 14,
-        "first_paint": 28,
+        "at": 12.800000190734863,
+        "first_paint": 16,
         "switch_light": false,
         "theme_after_load": "dark"
       },
@@ -639,8 +639,8 @@
         "theme": "light",
         "source": "system",
         "body_background": "rgb(255, 255, 255)",
-        "at": 21.5,
-        "first_paint": 24,
+        "at": 24.800000190734863,
+        "first_paint": 28,
         "switch_light": true,
         "theme_after_load": "light"
       },
@@ -648,8 +648,8 @@
         "theme": "dark",
         "source": "saved",
         "body_background": "rgb(15, 20, 25)",
-        "at": 32.700000047683716,
-        "first_paint": 48,
+        "at": 70.09999990463257,
+        "first_paint": 84,
         "switch_light": false,
         "theme_after_load": "dark",
         "saved": "dark"
@@ -658,8 +658,8 @@
         "theme": "light",
         "source": "saved",
         "body_background": "rgb(255, 255, 255)",
-        "at": 26,
-        "first_paint": 44,
+        "at": 21.200000047683716,
+        "first_paint": 36,
         "switch_light": true,
         "theme_after_load": "light"
       }

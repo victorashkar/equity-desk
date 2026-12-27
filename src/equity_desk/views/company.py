@@ -323,11 +323,32 @@ def price_figure(rows: list[tuple], symbol: str, dark: bool = True,
     return fig
 
 
+# The Company view's sections, in page order: the id of the element each link
+# of the section menu moves to, and the link's text. The residual income card
+# replaces the DCF and Projection cards for a finance filer; assets/sections.js
+# hides the links of whichever is not shown.
+SECTIONS = [("statements-section", "Statements"), ("price-section", "Price"),
+            ("dupont-card", "DuPont"), ("quality-card", "Quality"), ("trends-card", "Trends"),
+            ("history-card", "Valuation history"), ("peers", "Peers"), ("dcf-card", "DCF"),
+            ("projection-card", "Projection"), ("ri-card", "Residual income")]
+def section_menu() -> html.Nav:
+    """The sticky menu of jump links to each section. assets/sections.js moves
+    the focus to the section a link names, scrolls to it (smoothly unless the
+    user asks for reduced motion) and marks the section in view with
+    aria-current as the page scrolls."""
+    return html.Nav(html.Ul([html.Li(html.A(label, href=f"#{target}", className="ed-sections-link",
+                                            **{"data-target": target}))
+                             for target, label in SECTIONS], className="ed-sections-list"),
+                    id="company-sections", className="ed-sections",
+                    **{"aria-label": "Sections of the Company view"})
+
+
 def company_view(companies: list[dict], symbol_options: list[dict]) -> html.Div:
     """The Company tab: statements and ratios on the left, the price chart and
     valuation snapshot on the right, then the DuPont parts of ROE, the earnings quality and
     distress scores, the trends and bridge, the
-    valuation history, the nearest peers and the DCF card."""
+    valuation history, the nearest peers and the DCF card, under a sticky menu
+    of jump links to each of them."""
     return html.Div(id="company-view", className="ed-view", children=[
         dbc.Row([
             dbc.Col([field_label("Company", "ticker"),
@@ -340,6 +361,7 @@ def company_view(companies: list[dict], symbol_options: list[dict]) -> html.Div:
                      html.A("Printable one-page summary", id="summary-link", href="/summary/",
                             target="_blank", className="small")], md=8),
         ], className="mb-3"),
+        section_menu(),
         dbc.Row([
             dbc.Col([
                 tab_bar(STATEMENTS, "statement-tab", "income"),
@@ -362,7 +384,7 @@ def company_view(companies: list[dict], symbol_options: list[dict]) -> html.Div:
                 html.Div(id="ratios"),
                 html.Div(explain_result(None, EXPLAIN_HINT), id="explain-result",
                          className="mt-2"),
-            ], lg=5),
+            ], lg=5, id="statements-section", className="ed-section"),
             dbc.Col([
                 field_label("Symbol on the price chart", "symbol"),
                 dcc.Dropdown(id="symbol", options=symbol_options, clearable=False,
@@ -376,15 +398,21 @@ def company_view(companies: list[dict], symbol_options: list[dict]) -> html.Div:
                     dbc.Col([html.H6("Recent filings"),
                              html.Ul(id="filings", className="small")], md=6),
                 ], className="mt-2"),
-            ], lg=7),
+            ], lg=7, id="price-section", className="ed-section"),
         ]),
-        dupont_card(),
-        quality_card(),
-        trends_card(),
-        history_card(),
-        html.Div(id="peers", className="mt-3"),
-        # A finance filer (SIC 60 to 67) gets the residual income card instead
-        # of the DCF card (views/residual.card_styles).
-        html.Div([dcf_card(), projection_card()], id="dcf-card-box"),
-        html.Div(ri_card(), id="ri-card-box", style={"display": "none"}),
+        # One column below 1200 px, two from there, the wide cards across both
+        # (style.css .ed-cards).
+        html.Div(className="ed-cards", children=[
+            dupont_card(),
+            quality_card(),
+            # The Trends, DCF and residual income cards take both columns
+            # (.ed-wide): their charts and tables need the width.
+            html.Div(trends_card(), className="ed-wide"),
+            history_card(),
+            html.Div(id="peers", className="mt-3"),
+            # A finance filer (SIC 60 to 67) gets the residual income card instead
+            # of the DCF card (views/residual.card_styles).
+            html.Div([dcf_card(), projection_card()], id="dcf-card-box", className="ed-wide"),
+            html.Div(ri_card(), id="ri-card-box", className="ed-wide", style={"display": "none"}),
+        ]),
     ])

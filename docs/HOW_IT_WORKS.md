@@ -3324,6 +3324,43 @@ off. `python scripts/capture_views.py` opens every tab at 375, 768 and 1280
 px wide and measures the page: in the run that made the README pictures no
 tab was wider than its screen.
 
+### Reading the Company view on a phone or a half screen
+
+The Company view has grown to more than a dozen cards, and on a phone that is
+a very long page. Three things keep it readable at any width.
+
+**A menu of sections.** A bar of links (Statements, Price, DuPont, Quality,
+Trends, Valuation history, Peers, DCF, Projection, or Residual income for a
+bank or insurer) stays at the top of the screen while you scroll. Pressing one
+takes you to that card, and the keyboard focus goes with it, so pressing Tab
+next continues inside the card instead of back at the top. The link of the
+card you are reading is underlined, and on a phone the bar slides sideways to
+keep that link in view. If your device asks for reduced motion, the page jumps
+instead of scrolling smoothly.
+
+**Cards that rearrange.** The layout changes at three widths, written once in
+`tokens.css`: below 768 px (a phone) everything is one column; from 992 px the
+statements sit beside the price chart; from 1200 px the smaller cards (DuPont,
+quality, valuation history, peers) pair up two to a row, while the Trends and
+DCF cards keep the whole width because their charts need it. A table that is
+wider than its card, such as ten years of an income statement, scrolls sideways
+inside the card with the line names held on the left, so the page itself never
+scrolls sideways.
+
+**Charts that fit their card.** A chart is drawn at the width of its card, and
+redrawn when the card gets narrower or wider (turning a phone on its side, or
+dragging a laptop window to half the screen). On a phone, a legend that would
+take half the width beside the chart moves under it, and the axes show fewer
+numbers so they do not run into each other. The DCF sliders get a larger track
+and handle, sized for a finger.
+
+How this is checked: `python scripts/layout_check.py` opens Coca-Cola,
+JPMorgan and Berkshire Hathaway at 375, 768 and 1280 px in both themes and
+fails if anything runs past the side of the page, if a chart is wider than its
+card, if any text is smaller than 12 px, or if a menu link does not move the
+focus to its card. In the committed run that was 18 pages and 19,744 pieces of
+text with no fault.
+
 ### Finding a company from the top bar
 
 Picking one of 100 companies from a long drop-down on the Company tab was the
