@@ -1,7 +1,7 @@
 {
   "run": {
     "command": "python -m equity_desk.evaluation --freeze",
-    "started_at": "2026-12-26T14:39:52-08:00",
+    "started_at": "2026-12-26T17:48:07-08:00",
     "machine": {
       "os": "macOS 26.5.1",
       "arch": "arm64",
@@ -17,7 +17,7 @@
       "scikit-learn": "1.9.1",
       "networkx": "3.6.1"
     },
-    "commit": "91137d076d1d",
+    "commit": "088cec90328d",
     "uncommitted_code_or_data": false
   },
   "extract_retrieved": "2026-12-22",
@@ -26,7 +26,7 @@
     "answer_accuracy": 0.964481,
     "refusal_accuracy": 0.863636,
     "unanswerable_accuracy": 1.0,
-    "check_pass_rate": 0.999952,
+    "check_pass_rate": 0.999955,
     "check_pass_rate_fact": 1.0,
     "check_pass_rate_provision": 1.0,
     "check_pass_rate_table": 1.0,
@@ -39,6 +39,7 @@
     "check_pass_rate_ttm_growth": 1.0,
     "check_pass_rate_calendar": 1.0,
     "check_pass_rate_dupont": 1.0,
+    "check_pass_rate_quality": 1.0,
     "check_pass_rate_price": 1.0,
     "check_pass_rate_cover_classes": 1.0,
     "check_pass_rate_multiples_history": 1.0,
@@ -46,14 +47,14 @@
   },
   "counts": {
     "questions": 540,
-    "checks": 914073,
-    "checks_passed": 914029,
-    "company_view_figures": 420395
+    "checks": 967268,
+    "checks_passed": 967224,
+    "company_view_figures": 443650
   },
   "checks": {
     "fact": {
-      "checked": 26180,
-      "passed": 26180,
+      "checked": 27164,
+      "passed": 27164,
       "pass_rate": 1.0,
       "by_concept": {
         "buybacks": {
@@ -163,6 +164,10 @@
         "redeemable_noncontrolling_interests": {
           "checked": 155,
           "passed": 155
+        },
+        "retained_earnings": {
+          "checked": 984,
+          "passed": 984
         },
         "revenue": {
           "checked": 995,
@@ -1097,8 +1102,8 @@
       "failures": []
     },
     "revision": {
-      "checked": 25054,
-      "passed": 25054,
+      "checked": 26038,
+      "passed": 26038,
       "pass_rate": 1.0,
       "by_concept": {
         "buybacks": {
@@ -1208,6 +1213,10 @@
         "redeemable_noncontrolling_interests": {
           "checked": 155,
           "passed": 155
+        },
+        "retained_earnings": {
+          "checked": 984,
+          "passed": 984
         },
         "revenue": {
           "checked": 995,
@@ -1620,6 +1629,126 @@
       },
       "failures": []
     },
+    "quality": {
+      "checked": 27972,
+      "passed": 27972,
+      "pass_rate": 1.0,
+      "by_measure": {
+        "asset_turnover": {
+          "checked": 999,
+          "passed": 999
+        },
+        "balance_sheet_accrual_ratio": {
+          "checked": 999,
+          "passed": 999
+        },
+        "cash_flow_accrual_ratio": {
+          "checked": 999,
+          "passed": 999
+        },
+        "cfo_to_assets": {
+          "checked": 999,
+          "passed": 999
+        },
+        "current_ratio": {
+          "checked": 999,
+          "passed": 999
+        },
+        "f_accrual": {
+          "checked": 999,
+          "passed": 999
+        },
+        "f_cfo": {
+          "checked": 999,
+          "passed": 999
+        },
+        "f_delta_lever": {
+          "checked": 999,
+          "passed": 999
+        },
+        "f_delta_liquid": {
+          "checked": 999,
+          "passed": 999
+        },
+        "f_delta_margin": {
+          "checked": 999,
+          "passed": 999
+        },
+        "f_delta_roa": {
+          "checked": 999,
+          "passed": 999
+        },
+        "f_delta_turn": {
+          "checked": 999,
+          "passed": 999
+        },
+        "f_eq_offer": {
+          "checked": 999,
+          "passed": 999
+        },
+        "f_roa": {
+          "checked": 999,
+          "passed": 999
+        },
+        "f_score": {
+          "checked": 999,
+          "passed": 999
+        },
+        "f_signals": {
+          "checked": 999,
+          "passed": 999
+        },
+        "gross_margin": {
+          "checked": 999,
+          "passed": 999
+        },
+        "leverage": {
+          "checked": 999,
+          "passed": 999
+        },
+        "market_value_equity": {
+          "checked": 999,
+          "passed": 999
+        },
+        "roa": {
+          "checked": 999,
+          "passed": 999
+        },
+        "z_model": {
+          "checked": 999,
+          "passed": 999
+        },
+        "z_score": {
+          "checked": 999,
+          "passed": 999
+        },
+        "z_x1": {
+          "checked": 999,
+          "passed": 999
+        },
+        "z_x2": {
+          "checked": 999,
+          "passed": 999
+        },
+        "z_x3": {
+          "checked": 999,
+          "passed": 999
+        },
+        "z_x4": {
+          "checked": 999,
+          "passed": 999
+        },
+        "z_x5": {
+          "checked": 999,
+          "passed": 999
+        },
+        "z_zone": {
+          "checked": 999,
+          "passed": 999
+        }
+      },
+      "failures": []
+    },
     "price": {
       "checked": 249244,
       "passed": 249244,
@@ -1697,8 +1826,8 @@
       "failures": []
     },
     "company_view": {
-      "checked": 420395,
-      "passed": 420395,
+      "checked": 443650,
+      "passed": 443650,
       "pass_rate": 1.0,
       "by_card": {
         "dcf": {
@@ -1725,6 +1854,10 @@
           "checked": 13751,
           "passed": 13751
         },
+        "quality": {
+          "checked": 19750,
+          "passed": 19750
+        },
         "ratios": {
           "checked": 45784,
           "passed": 45784
@@ -1742,8 +1875,8 @@
           "passed": 1125
         },
         "statements": {
-          "checked": 122491,
-          "passed": 122491
+          "checked": 125996,
+          "passed": 125996
         },
         "terminal value": {
           "checked": 5231,

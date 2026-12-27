@@ -178,7 +178,7 @@ def test_every_figure_of_the_company_view_traces_for_all_100_companies(wh, ctx):
                                  "waterfall", "dupont", "quality"}
     # The count frozen in results/eval_scores.json, which CI's --check gates.
     frozen = json.loads(E.SCORES_FILE.read_text())
-    assert s["checked"] == frozen["counts"]["company_view_figures"] == 420_395
+    assert s["checked"] == frozen["counts"]["company_view_figures"] == 443_650
 
 
 def test_the_waterfall_traces_with_sliders_moved_and_a_moved_bar_fails(wh, ctx):
