@@ -535,6 +535,20 @@ step adds trading, broker connections or investment advice.
   `scripts/layout_check.py` loads KO, JPM and BRK-B at 375, 768 and 1280
   px in both themes in CI: 18 pages, 19,744 texts, 75 section links, 0
   faults.
+- After 1.0.0 (issue #151): the working capital cycle. Accounts receivable,
+  inventory and accounts payable join the concept dictionary as non-core
+  lines, their tags ordered by a scan of the 100 companies' cached company
+  facts (the combined payables-and-accruals tag left out). The dbt mart
+  `working_capital` gives DSO, DIO, DPO and the cash conversion cycle per
+  company and fiscal year on average balances, 'not available' with the
+  reason, none for finance filers; 14 schema tests include the accepted
+  ranges. The Company view's ratio table has the four rows with formulas
+  and sources and a Working capital card draws them; the screener has a
+  cash conversion cycle column and filter. Coca-Cola's and Walmart's fiscal
+  2025 cycles (5.7 and 3.6 days) are worked by hand; the benchmark reports
+  coverage per line and the evaluation suite recomputes every value. The
+  scan also moved CostOfRevenue ahead of CostOfGoodsAndServicesSold, which
+  fixes Caterpillar's 2022 to 2025 cost of revenue.
 
 ## Planned, in order
 

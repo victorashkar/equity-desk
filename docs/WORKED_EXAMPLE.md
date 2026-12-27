@@ -6,8 +6,9 @@ weighted average cost of capital (WACC), the default DCF value per share,
 the EV/EBIT range of the football field, the bear, base and bull scenarios
 and the tornado; step 12 then values a bank, JPMorgan Chase, by residual
 income, step 13 works the first year of the three statements projected
-behind Coca-Cola's DCF, step 14 checks its terminal value and step 15 splits
-its return on equity into its DuPont parts. You need only a calculator (or a spreadsheet) and the filing. [HOW_IT_WORKS.md](HOW_IT_WORKS.md) explains the method in
+behind Coca-Cola's DCF, step 14 checks its terminal value, step 15 splits
+its return on equity into its DuPont parts and step 16 works its working
+capital cycle. You need only a calculator (or a spreadsheet) and the filing. [HOW_IT_WORKS.md](HOW_IT_WORKS.md) explains the method in
 general; this page is the same method applied once, with nothing left out.
 
 Each number below was produced by this project's code on the committed data
@@ -861,6 +862,44 @@ The tax burden moved ROE most; leverage fell. The DuPont card prints the
 same line, and its table holds the FY2025 parts above beside the TTM's and
 calendar 2025's (the same as FY2025 for a December year end).
 
+## Step 16. The working capital cycle: 5.7 days
+
+How long Coca-Cola's cash is tied up between paying its suppliers and being
+paid by its customers. Three more lines from the same 10-K's balance sheet,
+at both year ends, with step 1's revenue (47,941) and cost of goods sold
+(18,397):
+
+| Line | 31 Dec 2025 | 31 Dec 2024 | Average | XBRL tag |
+|---|---|---|---|---|
+| Trade accounts receivable, less allowances | 3,038 | 3,569 | 3,303.5 | `AccountsReceivableNetCurrent` |
+| Inventories | 4,425 | 4,728 | 4,576.5 | `InventoryNet` |
+| Accounts payable | 5,649 | 5,468 | 5,558.5 | `AccountsPayableTradeCurrent` |
+
+The balance sheet prints "Accounts payable and accrued expenses" of 14,813;
+the note under it splits that line, and only its "Accounts payable" of
+5,649 is owed to suppliers. The rest (accrued marketing, compensation and
+other expenses) is not trade credit, so it is left out.
+
+    days sales outstanding     DSO = 3,303.5 / 47,941 x 365 =  25.2 days
+    days inventory outstanding DIO = 4,576.5 / 18,397 x 365 =  90.8 days
+    days payables outstanding  DPO = 5,558.5 / 18,397 x 365 = 110.3 days
+    cash conversion cycle = DSO + DIO - DPO = 25.15 + 90.80 - 110.28 = 5.7 days
+
+Receivables are measured against revenue (they are sales not yet
+collected), inventory and payables against cost of goods sold (both are
+carried at what the goods cost). Read in words: Coca-Cola's bottlers pay in
+about 25 days, its concentrate and packaging wait about three months to be
+sold, and it pays its own suppliers after about 110 days, so the cycle is
+under a week. With the combined payables line of 14,813 (and 21,712 a year
+earlier) the DPO would be 362.3 days and the cycle -246.4 days, a picture
+of supplier credit that the trade payables do not support.
+
+For comparison, Walmart's fiscal 2025 (HOW_IT_WORKS.md): 5.0 + 39.7 - 41.2 =
+3.6 days. The ratio table on the Company view prints these four rows under
+the ratios, each cell with the formula and the tag and accession of every
+line behind it, and the Working capital card draws them for every stored
+year.
+
 ## Where to see the same figures in the app
 
 Build the warehouse with `python -m equity_desk.refresh --offline`, run
@@ -872,7 +911,9 @@ table, shows the grid of step 8 and, under it, the football field with the
 EV/EBIT row of step 9 in its bridge table, the terminal value cross-check of
 step 14 under it, then the scenario table of step
 10 and the tornado of step 11 next to it, then the Projection card with the
-FY2026 column of step 13. The DuPont card under the ratios shows step 15.
+FY2026 column of step 13. The DuPont card under the ratios shows step 15,
+and the last four rows of the ratio table and the Working capital card step
+16.
 Pick JPMorgan Chase and the
 residual income card takes the DCF card's place: its sliders start on the
 four assumptions of step 12, the table shows the five years, and the grid
