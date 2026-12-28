@@ -68,6 +68,16 @@ the median gap with and without it. The value before the WACC (beta 1, no
 debt weight, no working capital) keeps stock pay counted, so it isolates the
 WACC.
 
+Each case also keeps the value with the synthetic cost of debt switch on
+(credit.py): the interest coverage of the fiscal year, from the facts filed
+by then, mapped to its rating and default spread in the committed table,
+plus the 10-year Treasury on the filing date. A finance filer (SIC 6000 to
+6799) or a year without a coverage has none, and the report compares the
+median gap with the switch off and on over the cases that have one. The
+table is the one retrieved in 2026 (data as of January 2026); the spreads
+of earlier years are not stored, so this measures the rating method, not
+what the table said on each filing date.
+
 Run:  python -m equity_desk.backtest
 """
 
@@ -80,6 +90,7 @@ from datetime import date, timedelta
 from pathlib import Path
 
 from . import config
+from . import credit
 from . import share_classes
 from . import valuation as val
 from .fetch import ANNUAL_FORMS
@@ -205,6 +216,12 @@ class Case:
     terminal_share: float
     assumptions: dict
     sbc_in_margin: bool          # stock pay inside the margin (rule 1), else a separate line
+    # The synthetic cost of debt switch on (credit.py); None for a finance
+    # filer or a year without an interest coverage.
+    synthetic_rating: str | None
+    synthetic_cost_of_debt: float | None
+    synthetic_per_share: float | None
+    synthetic_gap: float | None
     restated: list[str]          # "FY2021 revenue": first-reported input that differs today
 
 
@@ -222,7 +239,8 @@ def _price_on_or_before(closes: list[tuple[str, float]], d: date) -> tuple[float
 
 def run_company(company_facts: dict, ticker: str, closes: list[tuple[str, float]],
                 yields: list[tuple[str, float]], splits: list[dict],
-                market_closes: list[tuple[str, float]] | None = None) -> tuple[list[Case], list[dict]]:
+                market_closes: list[tuple[str, float]] | None = None,
+                financial: bool = False) -> tuple[list[Case], list[dict]]:
     """Every backtest case for one company, and the skipped fiscal years with reasons.
     closes, yields and market_closes (SPY, for the beta) are (ISO date, value)
     pairs in date order."""
@@ -283,6 +301,12 @@ def run_company(company_facts: dict, ticker: str, closes: list[tuple[str, float]
         # those cases have no value with stock pay added back.
         off = replace(a, count_sbc=False)
         no_sbc = val.dcf(base, off) if sbc_known or not off.uses_sbc_rate else None
+        rating = None if financial else credit.rating_from_row(last)
+        syn = None
+        if rating is not None and rating.available:
+            moved = replace(a, synthetic_cost_of_debt=rf[0] + rating.spread, synthetic_debt=True)
+            if moved.discount_rate > moved.terminal_growth:
+                syn = val.dcf(base, moved)
         grid = val.sensitivity(base, a)
         cells = [v for row in grid.values for v in row if v is not None]
         g_star = implied_terminal_growth(res, base, later[0])
@@ -304,7 +328,11 @@ def run_company(company_facts: dict, ticker: str, closes: list[tuple[str, float]
             price_in_grid_values=min(cells) <= later[0] <= max(cells),
             terminal_share=res.terminal_share,
             assumptions={s.key: defaults[s.key].value for s in val.SPECS}, restated=restated,
-            sbc_in_margin=in_margin))
+            sbc_in_margin=in_margin,
+            synthetic_rating=rating.rating if syn else None,
+            synthetic_cost_of_debt=rf[0] + rating.spread if syn else None,
+            synthetic_per_share=syn.per_share if syn else None,
+            synthetic_gap=syn.per_share / later[0] - 1 if syn else None))
     return cases, skipped
 
 
@@ -373,6 +401,7 @@ def summarise(cases: list[Case], skipped: list[dict]) -> dict:
     implied = [c.implied_terminal_growth for c in cases if c.implied_terminal_growth is not None]
     off = [c for c in cases if c.no_sbc_gap is not None]
     rates = [c.assumptions["sbc_rate"] for c in cases if c.assumptions["sbc_rate"] is not None]
+    rated = [c for c in cases if c.synthetic_gap is not None]
     return {
         "horizon_years": HORIZON_YEARS,
         "cases": n,
@@ -387,6 +416,18 @@ def summarise(cases: list[Case], skipped: list[dict]) -> dict:
         "median_gap_no_sbc": statistics.median(c.no_sbc_gap for c in off) if off else None,
         "no_sbc_below_later_price": sum(c.no_sbc_gap < 0 for c in off),
         "median_sbc_rate": statistics.median(rates) if rates else None,
+        "cases_synthetic": len(rated),
+        "median_abs_gap_rated_off": statistics.median(abs(c.gap) for c in rated) if rated else None,
+        "median_abs_gap_synthetic": (statistics.median(abs(c.synthetic_gap) for c in rated)
+                                     if rated else None),
+        "median_gap_rated_off": statistics.median(c.gap for c in rated) if rated else None,
+        "median_gap_synthetic": statistics.median(c.synthetic_gap for c in rated) if rated else None,
+        "median_cost_of_debt_rated": (statistics.median(c.assumptions["cost_of_debt"] for c in rated)
+                                      if rated else None),
+        "median_synthetic_cost_of_debt": (statistics.median(c.synthetic_cost_of_debt for c in rated)
+                                          if rated else None),
+        "synthetic_above_default": sum(c.synthetic_cost_of_debt > c.assumptions["cost_of_debt"]
+                                       for c in rated),
         "cases_sbc_in_margin": sum(c.sbc_in_margin for c in cases),
         "dcf_below_later_price": sum(c.gap < 0 for c in cases),
         "inside_grid": sum(c.inside_grid for c in cases),
@@ -411,12 +452,14 @@ def run(con, extract_dir: Path = config.EXTRACT_DIR) -> dict:
     tickers = [t for (t,) in con.execute(
         "SELECT DISTINCT symbol FROM raw.prices WHERE asset_class = 'stock' ORDER BY 1").fetchall()]
     market = val.stored_closes(con, val.MARKET_SYMBOL)
+    sic = dict(con.execute("SELECT ticker, sic FROM raw.companies").fetchall())
     cases, skipped = [], []
     for t in tickers:
         closes = val.stored_closes(con, t)
         # A multi-class company's cover counts are its classes summed (share_classes.py).
         facts = share_classes.load_facts(extract_dir, t)
-        c, s = run_company(facts, t, closes, yields, load_splits(t, extract_dir), market)
+        c, s = run_company(facts, t, closes, yields, load_splits(t, extract_dir), market,
+                           financial=str(sic.get(t) or "").startswith(val.FINANCE_SIC_PREFIXES))
         cases += c
         skipped += s
     return summarise(cases, skipped)
@@ -438,6 +481,13 @@ def report(b: dict) -> str:
             f"gap {b['median_abs_gap_no_sbc']:.1%} (median gap {b['median_gap_no_sbc']:+.1%}), below "
             f"the later price in {b['no_sbc_below_later_price']} of {b['cases_no_sbc']}; median stock pay "
             f"{b['median_sbc_rate']:.2%} of revenue",
+            f"  synthetic cost of debt (switch on) on the {b['cases_synthetic']} cases with an interest "
+            f"coverage: median absolute gap {b['median_abs_gap_synthetic']:.1%} (median gap "
+            f"{b['median_gap_synthetic']:+.1%}) against {b['median_abs_gap_rated_off']:.1%} "
+            f"({b['median_gap_rated_off']:+.1%}) with it off; median cost of debt "
+            f"{b['median_synthetic_cost_of_debt']:.2%} synthetic against "
+            f"{b['median_cost_of_debt_rated']:.2%} from interest over average debt, the synthetic "
+            f"higher in {b['synthetic_above_default']} of {b['cases_synthetic']}",
             f"  before the WACC (beta 1, no debt weight, no working capital, stock pay counted) on "
             f"the same cases: median "
             f"absolute gap {b['median_abs_gap_previous']:.1%}, below the later price in "

@@ -316,7 +316,10 @@ def test_coca_cola_workbook_equals_the_app_to_the_cent(wh, tmp_path):
     rows = pj.company_rows(wh, "KO")
     assert dcf_matches(calc, inputs.base, a, rows) == LINES == 34   # 170 projected numbers
     # 310 on the model's sheets, 131 on the Beta sheet and the Inputs beta linked to it
-    assert len(calc.formula_cells) == 442 and len(calc.wb.defined_names) == 132   # README
+    # and 5 on the Inputs sheet for the synthetic rating (coverage, rating,
+    # spread, synthetic cost of debt and DebtCost); 56 of the names are the
+    # rating table's and those five
+    assert len(calc.formula_cells) == 447 and len(calc.wb.defined_names) == 188   # README
     assert round(calc.get("ValuePerShare"), 2) == 58.35
 
 

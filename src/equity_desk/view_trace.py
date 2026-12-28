@@ -53,6 +53,13 @@ read back and matched to the record it came from:
                the same rows, every hover and both sentences to those rows,
                the 10-K accessions behind them and the market value's close,
                date and shares
+  credit       the DCF card's Credit section: every coverage point (drawn at
+               the axis edge when beyond it) and history table cell by fiscal
+               year to the company's mart.credit_metrics rows, the band
+               bounds to raw.coverage_ratings, the synthetic cost of debt to
+               the raw 10-year Treasury yield plus the spread, the default to
+               the cost of debt slider's default, every hover and sentence to
+               those sources
   dupont       each chart point and table cell by position to its
                mart.ratios_dupont row; the line naming the part that moved
                ROE most to the log changes recomputed here
@@ -114,6 +121,7 @@ from . import surface as sf
 from . import valuation as val
 from . import working_capital as wc
 from . import capital_allocation as ca
+from . import credit as cr
 
 NA = queries.NOT_AVAILABLE
 
@@ -989,6 +997,86 @@ def check_capital_allocation(card: Card, src: Sources, split_fig, totals_fig, yi
     card.ledger.add(seen == set(ynames), src.ticker, card.card, "ca yield traces", str(sorted(seen)),
                     "trace", "the four yields")
     card.prose(summary, _ca_pool(rows[-1] if rows else None, src), "ca summary")
+
+
+def _credit_pool(rows: list[dict], inputs: val.Inputs) -> Pool:
+    """What the Credit section may print: every year's measures and their
+    inputs, the band bounds and spreads of the rating table, its dates, the
+    Treasury yield and date, the synthetic and default costs of debt and
+    their gap, the axis edges and the SIC code a reason names."""
+    p = Pool()
+    for r in rows:
+        p.add("fy", r["fiscal_year"], "mart.credit_metrics.fiscal_year")
+        for k in ("ebit", "interest_expense", "ebitda", "net_debt", "total_debt", "equity"):
+            p.add("usd", r[k], f"mart.credit_metrics.{k} FY{r['fiscal_year']}")
+        for k in ("interest_coverage", "net_debt_to_ebitda"):
+            p.add("x", r[k], f"mart.credit_metrics.{k} FY{r['fiscal_year']}")
+        for k in ("default_spread", "debt_to_capital"):
+            p.add("pct", r[k], f"mart.credit_metrics.{k} FY{r['fiscal_year']}")
+        p.add("number", r["sic"], "mart.credit_metrics.sic")
+    t = cr.table()
+    for b in t.bands:
+        p.add("x", b.greater_than, f"raw.coverage_ratings {b.rating} lower bound")
+        p.add("pct", b.spread, f"raw.coverage_ratings {b.rating} spread")
+    p.add("number", int(t.data_as_of.split()[-1]), "raw.coverage_ratings.data_as_of year")
+    p.add("date", t.retrieved, "raw.coverage_ratings.retrieved")
+    for edge in (cr_view_edges()):
+        p.add("x", edge, "the chart's axis edge")
+        p.add("number", edge, "the chart's axis edge")
+    chk = cr.check(inputs)
+    p.add("pct", chk.risk_free, "raw.treasury_yields 10 Yr on the DCF's date")
+    p.add("date", chk.risk_free_date, "the DCF's Treasury date")
+    p.add("pct", chk.synthetic, "10-year Treasury + the rating's spread")
+    p.add("pct", chk.default, "the cost of debt slider's default")
+    if chk.gap is not None:
+        p.add("number", chk.gap * 100, "synthetic less default, in points")
+        p.add("number", abs(chk.gap) * 100, "synthetic less default, in points")
+    return p
+
+
+def cr_view_edges() -> tuple[float, float]:
+    from .views import credit as crv
+    return crv.CAP, crv.FLOOR
+
+
+def check_credit(card: Card, src: Sources, inputs: val.Inputs, box, fig, dcf: Pool) -> None:
+    """The Credit section against mart.credit_metrics: each point by fiscal
+    year (the coverage, or the axis edge beyond it, a gap where there is
+    none), each history cell by position, every hover and sentence."""
+    from .views import credit as crv
+    rows = cr.rows(src.con, src.ticker)
+    pool = _credit_pool(rows, inputs).extend(dcf)
+    shown = [r for r in rows if r["excluded_reason"] is None]
+    if shown:
+        tr = fig.data[0]
+        card.ledger.add(tr.name == crv.TRACE and list(tr.x) == [f"FY{r['fiscal_year']}" for r in shown],
+                        src.ticker, card.card, "credit trace", str(tr.name), "trace",
+                        "the company's fiscal years in mart.credit_metrics")
+        for r, x, y, cd in zip(shown, tr.x, tr.y, tr.customdata):
+            c = r["interest_coverage"]
+            want = None if c is None else min(max(c, crv.FLOOR), crv.CAP)
+            card.value(y, want, 1e-12, f"mart.credit_metrics {x} interest_coverage (axis-clipped)",
+                       f"credit {x}")
+            card.prose(" ".join(str(v) for v in cd), pool, f"credit {x} hover")
+    skip = set()
+    for table in tables(box):
+        skip.add(id(table))
+        _, body = rows_of(table)
+        for r, cells in zip(reversed(rows), body):
+            fy = r["fiscal_year"]
+            card.cell(text_of(cells[0]), fy, "mart.credit_metrics.fiscal_year", f"credit FY{fy}", "fy")
+            for cell, key in ((cells[1], "interest_coverage"), (cells[3], "default_spread"),
+                              (cells[4], "net_debt_to_ebitda"), (cells[5], "debt_to_capital")):
+                card.cell(text_of(cell), r[key], f"mart.credit_metrics FY{fy} {key}",
+                          f"credit FY{fy} {key}")
+                card.prose(getattr(cell, "title", None) or "", pool, f"credit FY{fy} {key} title")
+            card.ledger.add(text_of(cells[2]) == (r["rating"] or NA), src.ticker, card.card,
+                            f"credit FY{fy} rating", text_of(cells[2]), "rating",
+                            f"mart.credit_metrics FY{fy} rating {r['rating']!r}")
+        card.ledger.add(len(body) == len(rows), src.ticker, card.card, "credit table rows",
+                        str(len(body)), "rows", "one row per fiscal year")
+    for where, text in texts(box, skip):
+        card.prose(text, pool, f"credit{where}")
 
 
 def check_strip(card: Card, src: Sources, cell, ratio: str, kind: str, basis: str, own) -> None:
@@ -2327,6 +2415,9 @@ def check_company(ledger: Ledger, ctx: Context, ticker: str) -> None:
         for view in ("rate_growth", "growth_margin"):
             sfig, note = dv.dcf_surface(inputs, ov, view)
             check_surface(Card(ledger, ticker, "dcf 3d view"), src, inputs, ov, view, sfig, note, pool)
+        from .views import credit as crv
+        check_credit(Card(ledger, ticker, "credit"), src, inputs,
+                     *crv.credit_block(con, inputs, False), pool)
         body, pfig = pv.projection_outputs(inputs, pj.company_rows(con, ticker), ov)
         check_projection(Card(ledger, ticker, "projection"), src, inputs, ov, body, pfig, pool)
     from .views import trends as trv

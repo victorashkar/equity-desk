@@ -275,6 +275,19 @@ def _load_average_balances(con, extract_dir: Path) -> None:
                     f"CAST(exhibit AS VARCHAR) AS exhibit) FROM {df_name}")
 
 
+def _load_ratings(con, path: Path = config.RATINGS_FILE) -> None:
+    """The published coverage-to-rating table (data/reference), one row per
+    rating band as printed, with its position from the lowest coverage up."""
+    with path.open() as fh:
+        rows = [{**r, "position": i} for i, r in enumerate(csv.DictReader(fh), 1)]
+    con.register("ratings_df", pd.DataFrame(rows))
+    con.execute("CREATE OR REPLACE TABLE raw.coverage_ratings AS SELECT position, "
+                "CAST(coverage_greater_than AS DOUBLE) AS coverage_greater_than, "
+                "CAST(coverage_up_to AS DOUBLE) AS coverage_up_to, rating, "
+                "CAST(spread_pct AS DOUBLE) / 100 AS spread, \"table\", data_as_of, source_url, "
+                "CAST(retrieved AS DATE) AS retrieved FROM ratings_df")
+
+
 def load(con: duckdb.DuckDBPyConnection, extract_dir: Path = config.EXTRACT_DIR,
          library_dir: Path | None = None) -> None:
     """Create the schemas and (re)load every raw and staging table from the extract.
@@ -287,6 +300,7 @@ def load(con: duckdb.DuckDBPyConnection, extract_dir: Path = config.EXTRACT_DIR,
     _load_prices(con, extract_dir, manifest)
     _load_treasury(con, extract_dir, manifest)
     _load_average_balances(con, extract_dir)
+    _load_ratings(con)
     _load_filing_text(con, [extract_dir / "filings"] + ([library_dir] if library_dir else []))
 
 

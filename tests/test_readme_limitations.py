@@ -289,3 +289,17 @@ def test_calendar_year_closing_quarters(wh):
     assert who == "COST" and "Costco's to 23 November 2025" in LIMITS
     assert wh.execute("SELECT CAST(period_end AS VARCHAR) FROM mart.fundamentals_calendar "
                       "WHERE ticker = 'WMT' AND calendar_year = 2025").fetchone()[0] == "2026-01-31"
+
+
+def test_synthetic_rating_limitation(wh):
+    from equity_desk import credit
+    from equity_desk import valuation as val
+    nonfin = [t for (t, sic) in wh.execute("SELECT ticker, sic FROM raw.companies").fetchall()
+              if not str(sic).startswith(val.FINANCE_SIC_PREFIXES)]
+    unrated = [t for t in nonfin if not credit.rows(wh, t)[-1]["rating"]]
+    assert f"The latest year of {len(unrated)} of the {len(nonfin)} non-finance companies" in LIMITS
+    t = credit.table()
+    assert (t.data_as_of, t.retrieved) == ("January 2026", "2026-12-27")
+    assert f"as of {t.data_as_of}" in LIMITS and f"copied by hand on {t.retrieved}" in LIMITS
+    bt = BENCH["valuation_backtest"]
+    assert f"its {bt['cases_synthetic']} rated cases" in LIMITS

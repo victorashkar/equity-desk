@@ -14,6 +14,9 @@ The DCF, step by step (year t = 1..5 after the latest fiscal year, year 0):
     FCF_t           = NOPAT_t - reinvestment_t - stock pay_t
     cost of equity  = 10-year Treasury yield + beta x equity risk premium
     cost of debt    = pre-tax cost of debt x (1 - tax rate)        (interest is deductible)
+                      pre-tax: the slider (interest / average debt by default), or with
+                      the synthetic switch on the Treasury + the default spread of the
+                      rating the latest interest coverage maps to (credit.py)
     WACC r          = (1 - debt weight) x cost of equity + debt weight x after-tax cost of debt
     PV_t            = FCF_t / (1 + r)^t
     FCF_6           = (NOPAT_5 x (1 - reinvestment rate) - s* x revenue_5) x (1 + g_T)
@@ -99,7 +102,7 @@ import math
 from dataclasses import dataclass, field, replace
 from datetime import date, timedelta
 
-from . import bond_calendar, bridge
+from . import bond_calendar, bridge, credit
 from .prices import split_factor, stored_splits
 from .share_classes import RULES
 
@@ -213,6 +216,10 @@ MID_YEAR = "mid_year"
 # The overrides key of the stock-based compensation switch (on by default):
 # on, stock pay is a cost counted once; off, it is added back as non-cash.
 COUNT_SBC = "count_sbc"
+# The overrides key of the synthetic cost of debt switch (off by default): on,
+# the WACC's cost of debt is the 10-year Treasury plus the default spread of
+# the rating the latest interest coverage maps to (credit.py), not the slider.
+SYNTHETIC_DEBT = "synthetic_debt"
 
 
 @dataclass(frozen=True)
@@ -240,6 +247,22 @@ class Assumptions:
     # depreciation (rule 1), False when it comes from reported free cash flow,
     # which adds stock pay back (rule 2).
     sbc_in_margin: bool = True
+    # The cost of debt from the synthetic rating (credit.py): the 10-year
+    # Treasury + the default spread of the latest coverage's rating; None
+    # when the company has no rating. Used instead of cost_of_debt only with
+    # the switch on.
+    synthetic_cost_of_debt: float | None = None
+    synthetic_debt: bool = False
+
+    @property
+    def uses_synthetic_debt(self) -> bool:
+        return self.synthetic_debt and self.synthetic_cost_of_debt is not None
+
+    @property
+    def debt_cost(self) -> float:
+        """The pre-tax cost of debt the WACC and the projection's interest
+        use: the synthetic one with the switch on, else the slider's."""
+        return self.synthetic_cost_of_debt if self.uses_synthetic_debt else self.cost_of_debt
 
     @property
     def sbc_share(self) -> float:
@@ -261,7 +284,7 @@ class Assumptions:
 
     @property
     def after_tax_cost_of_debt(self) -> float:
-        return self.cost_of_debt * (1 - self.tax_rate)
+        return self.debt_cost * (1 - self.tax_rate)
 
     @property
     def wacc(self) -> float:
@@ -975,6 +998,9 @@ def tornado(base: Base, a: Assumptions, steps: dict[str, float] | None = None) -
                            f"terminal growth {moved.terminal_growth:.2%}")
         if s.key == "sbc_rate" and not a.uses_sbc_rate:
             why.append(sbc_unused_reason(a))
+        if s.key == "cost_of_debt" and a.uses_synthetic_debt:
+            why.append("the WACC uses the synthetic cost of debt (switch on), so the slider "
+                       "does not change the value")
         bars.append(Bar(s.key, s.label, lo, hi, vals[0], vals[1], "; ".join(why)))
     bars.sort(key=lambda b: (b.swing is None, -(b.swing or 0.0)))
     return Tornado(base_value, bars)
@@ -1160,7 +1186,8 @@ def ri_sensitivity(book_equity: float, shares: float, a: RIAssumptions,
 # gets exactly zero.
 
 SWITCH_LABELS = {MID_YEAR: "Mid-year discounting (switch)",
-                 COUNT_SBC: "Count stock pay as a cost (switch)"}
+                 COUNT_SBC: "Count stock pay as a cost (switch)",
+                 SYNTHETIC_DEBT: "Synthetic cost of debt (switch)"}
 
 
 @dataclass(frozen=True)
@@ -1236,9 +1263,10 @@ def _attribute(keys: list[str], labels: dict, units: dict, old: dict, new: dict,
 def attribution(base: Base, default: Assumptions, current: Assumptions) -> Attribution:
     """Split the DCF value per share at `current` less that at `default`
     among the moved sliders and switches by Shapley values."""
-    keys = [s.key for s in SPECS] + [MID_YEAR, COUNT_SBC]
+    keys = [s.key for s in SPECS] + [MID_YEAR, COUNT_SBC, SYNTHETIC_DEBT]
     labels = {**{s.key: s.label for s in SPECS}, **SWITCH_LABELS}
-    units = {**{s.key: s.unit for s in SPECS}, MID_YEAR: "switch", COUNT_SBC: "switch"}
+    units = {**{s.key: s.unit for s in SPECS}, MID_YEAR: "switch", COUNT_SBC: "switch",
+             SYNTHETIC_DEBT: "switch"}
 
     def value(point: dict) -> float:
         a = replace(default, **point)
@@ -1543,6 +1571,17 @@ class Inputs:
     # Depreciation and amortisation / revenue (da_share_default): EBITDA_5
     # for the terminal value cross-check.
     da_share: Default = field(default_factory=lambda: Default(None, "not computed"))
+    # The latest fiscal year's synthetic rating from mart.credit_metrics
+    # (credit.Rating), or None when the company has no row there.
+    credit: "credit.Rating | None" = None
+
+    @property
+    def synthetic_cost_of_debt(self) -> float | None:
+        """10-year Treasury on the DCF's date + the latest rating's default
+        spread; None without a rating or a yield."""
+        if self.credit is None or self.risk_free is None:
+            return None
+        return self.credit.cost_of_debt(self.risk_free)
 
     @property
     def risk_free_age(self) -> int | None:
@@ -1599,6 +1638,9 @@ class Inputs:
             return None
         return Assumptions(risk_free=self.risk_free, mid_year=bool(overrides.get(MID_YEAR)),
                            count_sbc=count, sbc_in_margin=self.sbc_in_margin,
+                           synthetic_cost_of_debt=self.synthetic_cost_of_debt,
+                           synthetic_debt=bool(overrides.get(SYNTHETIC_DEBT))
+                           and self.synthetic_cost_of_debt is not None,
                            **{s.key: vals[s.key] for s in SPECS})
 
     def needs_sbc_rate(self, overrides: dict[str, float | None] | None = None) -> bool:
@@ -2219,4 +2261,5 @@ def company_inputs(con, ticker: str) -> Inputs:
                   diluted_split_factor=diluted[2] if diluted else 1.0,
                   sbc_in_margin=sbc_in_margin(rows), record=three_year_record(rows),
                   share_classes=cover_share_classes(con, ticker),
-                  da_share=da_share_default(rows))
+                  da_share=da_share_default(rows),
+                  credit=credit.latest_rating(con, ticker, last.get("fiscal_year")))

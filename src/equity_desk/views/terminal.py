@@ -192,9 +192,9 @@ def register(app, db, peer_tickers) -> None:
 
     @app.callback(Output("dcf-exit-box", "children"), Output("dcf-exit-grid", "figure"),
                   Input("ticker", "value"), *DCF_IN, Input("theme-light", "value"))
-    def _dcf_exit(ticker, values, mid, sbc, light):
+    def _dcf_exit(ticker, values, mid, sbc, synth, light):
         con = db.cursor()
         inputs = val.company_inputs(con, ticker)
-        return terminal_block(con, inputs, overrides_from_sliders(values, mid, sbc, inputs),
+        return terminal_block(con, inputs, overrides_from_sliders(values, mid, sbc, inputs, synth),
                               peer_tickers(ticker),
                               dark=theme_name(light) == "dark")

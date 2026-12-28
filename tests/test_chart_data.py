@@ -290,6 +290,11 @@ def figures(wh) -> dict:
         split, totals, yields = capital_allocation_panel(wh, ticker, ticker != "JPM")[:3]
         out[f"ca-chart {ticker}"], out[f"ca-totals {ticker}"], out[f"ca-yield {ticker}"] = \
             split, totals, yields
+    # Credit: Coca-Cola (every coverage inside the axis) and Nvidia (coverage
+    # above 12x drawn at the edge, its own value in the Coverage column).
+    from equity_desk.views.credit import credit_block
+    for ticker in ("KO", "NVDA"):
+        out[f"credit-chart {ticker}"] = credit_block(wh, val.company_inputs(wh, ticker))[1]
     # The Screener's scatter on its defaults (ROIC against EV/EBIT) with no
     # filter: every division with its points and median lines.
     n = len(scr.METRICS)
@@ -309,7 +314,7 @@ def test_every_chart_with_a_toggle_is_checked(figures):
                                  "dcf-football", "dcf-tornado",
                                  "dcf-attribution", "ri-attribution",
                                  "dcf-surface rate_growth", "dcf-surface growth_margin",
-                                 "dcf-exit-grid", "dcf-beta", "rates-curve KO", "rates-curve AAPL",
+                                 "dcf-exit-grid", "dcf-beta", "rates-curve KO", "rates-curve AAPL", "credit-chart KO", "credit-chart NVDA",
                                  "rates-history KO", "rates-history AAPL", "history-chart KO", "history-chart INTC",
                                  "dupont-chart KO", "dupont-chart JPM", "dupont-chart MCD",
                                  *COMPARE_FIGURES,

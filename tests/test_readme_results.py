@@ -53,6 +53,12 @@ def test_benchmark_numbers_in_the_readme_match_results_benchmark_json():
     bt = b["valuation_backtest"]
     assert f"median absolute gap {bt['median_abs_gap']:.1%}" in RESULTS
     assert f"{bt['inside_grid']} of {bt['cases']} cases" in RESULTS
+    assert (f"{bt['cases_synthetic']} of {bt['cases']} cases: median absolute gap "
+            f"{bt['median_abs_gap_synthetic']:.1%} on and {bt['median_abs_gap_rated_off']:.1%} off "
+            f"(median gap {bt['median_gap_synthetic']:+.1%} on, {bt['median_gap_rated_off']:+.1%} "
+            f"off); median cost of debt {bt['median_synthetic_cost_of_debt']:.2%} synthetic against "
+            f"{bt['median_cost_of_debt_rated']:.2%} from interest over average debt, the synthetic "
+            f"higher in {bt['synthetic_above_default']} of {bt['cases_synthetic']}") in RESULTS
     br = b["bridge"]
     d, m = br["dcf"], br["multiples"]
     assert (f"DCF {d['changed']} of {d['compared']} ({', '.join(d['tickers'])}); peer-median value "

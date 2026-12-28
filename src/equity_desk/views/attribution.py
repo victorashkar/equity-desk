@@ -124,9 +124,10 @@ def note(att: val.Attribution, what: str, pairs: str = DCF_PAIRS) -> str:
 
 
 def dcf_attribution(inputs: val.Inputs, values: list, mid_year: bool, count_sbc,
-                    dark: bool = True, reduced: bool = False) -> tuple[go.Figure, str]:
+                    dark: bool = True, reduced: bool = False,
+                    synthetic: bool = False) -> tuple[go.Figure, str]:
     """The DCF card's waterfall and its sentence, for the sliders and switches."""
-    over = overrides_from_sliders(values, mid_year, count_sbc, inputs)
+    over = overrides_from_sliders(values, mid_year, count_sbc, inputs, synthetic)
     default, current = inputs.assumptions({}), inputs.assumptions(over)
     if inputs.base is None or current is None:
         return none_figure(dark, GROUND), "The waterfall appears once the DCF above can run."
@@ -179,9 +180,10 @@ def register(app, db) -> None:
     @app.callback(Output("dcf-attribution", "figure"), Output("dcf-attribution-note", "children"),
                   Input("ticker", "value"), *DCF_IN, Input("theme-light", "value"),
                   Input("reduced-motion", "data"), State("dcf-attribution", "figure"))
-    def _dcf_attribution(ticker, values, mid, sbc, light, reduced, previous):
+    def _dcf_attribution(ticker, values, mid, sbc, synth, light, reduced, previous):
         fig, note = dcf_attribution(val.company_inputs(db.cursor(), ticker), values, mid, sbc,
-                                    dark=theme_name(light) == "dark", reduced=bool(reduced))
+                                    dark=theme_name(light) == "dark", reduced=bool(reduced),
+                                    synthetic=bool(synth))
         return keep_rows_still(fig, previous), note
 
     @app.callback(Output("ri-attribution", "figure"), Output("ri-attribution-note", "children"),
