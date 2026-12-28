@@ -1416,3 +1416,91 @@ models:
                 partition_by: [basis, ratio]
           - accepted_range:
               arguments: {min_value: 1, max_value: 100}
+  - name: credit_metrics
+    description: >
+      Credit measures per company and fiscal year: interest coverage (EBIT /
+      interest expense), net debt / EBITDA and debt / capital, each NULL with
+      the reason when an input is missing and for finance, insurance and
+      real-estate filers; and the synthetic rating and default spread the
+      coverage maps to in the published table for large non-financial firms
+      (raw.coverage_ratings).
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [ticker, fiscal_year]
+      - expression_is_true:
+          name: credit_metrics_has_every_fiscal_year
+          arguments:
+            expression: >
+              (select count(*) from {{ ref('fundamentals_wide') }})
+              = (select count(*) from {{ ref('credit_metrics') }})
+      - expression_is_true:
+          name: credit_measure_null_exactly_when_it_has_a_reason
+          arguments:
+            expression: >
+              (interest_coverage is null) = (coverage_reason is not null)
+              and (net_debt_to_ebitda is null) = (net_debt_ebitda_reason is not null)
+              and (debt_to_capital is null) = (debt_capital_reason is not null)
+      # Every coverage gets exactly one rating, and only a coverage gets one.
+      - expression_is_true:
+          name: credit_rating_exactly_when_coverage
+          arguments:
+            expression: >
+              (rating is null) = (interest_coverage is null)
+              and (default_spread is null) = (interest_coverage is null)
+      # The band a coverage lands in holds it: at or above its lower bound
+      # (the lowest band is open below) and not above its printed upper bound
+      # by more than the step between one band's upper and the next's lower.
+      - expression_is_true:
+          name: credit_coverage_lies_in_its_band
+          arguments:
+            expression: >
+              interest_coverage is null
+              or ((rating_position = 1 or interest_coverage >= band_greater_than)
+                  and interest_coverage < band_up_to + 0.0000101)
+      - expression_is_true:
+          name: credit_measures_follow_their_formulas
+          arguments:
+            expression: >
+              (interest_coverage is null or abs(interest_coverage - ebit / interest_expense) < 1e-9)
+              and (net_debt_to_ebitda is null
+                   or (ebitda > 0 and abs(net_debt_to_ebitda
+                       - (long_term_debt + short_term_debt - cash) / (ebit + depreciation)) < 1e-9))
+              and (debt_to_capital is null
+                   or (equity > 0 and abs(debt_to_capital
+                       - (long_term_debt + short_term_debt)
+                         / (long_term_debt + short_term_debt + equity)) < 1e-9))
+      # A lower coverage never gets a narrower spread.
+      - expression_is_true:
+          name: credit_spread_falls_as_coverage_rises
+          arguments:
+            expression: >
+              not exists (select 1 from {{ ref('credit_metrics') }} o
+                where o.interest_coverage > credit_metrics.interest_coverage
+                and o.default_spread > credit_metrics.default_spread)
+      - expression_is_true:
+          name: credit_none_for_finance_filers
+          arguments:
+            expression: >
+              not coalesce(sic between 6000 and 6799, false)
+              or (interest_coverage is null and net_debt_to_ebitda is null
+                  and debt_to_capital is null and excluded_reason like 'SIC %')
+    columns:
+      - name: ticker
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_companies')
+                field: ticker
+      - name: fiscal_year
+        data_tests:
+          - not_null
+      - name: debt_to_capital
+        data_tests:
+          - accepted_range:
+              arguments: {min_value: 0, max_value: 1}
+      - name: default_spread
+        data_tests:
+          - accepted_range:
+              arguments: {min_value: 0, max_value: 0.2}

@@ -353,7 +353,7 @@ def project(rows: list[dict], base: val.Base | None, a: val.Assumptions | None) 
     cash, wc, ppe, debt, equity = last["cash"], wc0, ppe_start, debt0, last["equity"]
     for y in result.years:
         ebit = y.revenue * a.operating_margin
-        interest = a.cost_of_debt * debt
+        interest = a.debt_cost * debt
         pretax = ebit - interest
         tax = a.tax_rate * pretax
         ni = pretax - tax

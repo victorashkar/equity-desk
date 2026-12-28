@@ -1,0 +1,16 @@
+coverage_greater_than,coverage_up_to,rating,spread_pct,table,data_as_of,source_url,retrieved
+-100000,0.199999,D2/D,19.00,large non-financial service firms,January 2026,https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/ratings.html,2026-12-27
+0.2,0.649999,C2/C,16.00,large non-financial service firms,January 2026,https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/ratings.html,2026-12-27
+0.65,0.799999,Ca2/CC,12.61,large non-financial service firms,January 2026,https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/ratings.html,2026-12-27
+0.8,1.249999,Caa/CCC,8.85,large non-financial service firms,January 2026,https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/ratings.html,2026-12-27
+1.25,1.499999,B3/B-,5.09,large non-financial service firms,January 2026,https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/ratings.html,2026-12-27
+1.5,1.749999,B2/B,3.21,large non-financial service firms,January 2026,https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/ratings.html,2026-12-27
+1.75,1.999999,B1/B+,2.75,large non-financial service firms,January 2026,https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/ratings.html,2026-12-27
+2,2.2499999,Ba2/BB,1.84,large non-financial service firms,January 2026,https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/ratings.html,2026-12-27
+2.25,2.49999,Ba1/BB+,1.38,large non-financial service firms,January 2026,https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/ratings.html,2026-12-27
+2.5,2.999999,Baa2/BBB,1.11,large non-financial service firms,January 2026,https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/ratings.html,2026-12-27
+3,4.249999,A3/A-,0.89,large non-financial service firms,January 2026,https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/ratings.html,2026-12-27
+4.25,5.499999,A2/A,0.78,large non-financial service firms,January 2026,https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/ratings.html,2026-12-27
+5.5,6.499999,A1/A+,0.70,large non-financial service firms,January 2026,https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/ratings.html,2026-12-27
+6.5,8.499999,Aa2/AA,0.55,large non-financial service firms,January 2026,https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/ratings.html,2026-12-27
+8.50,100000,Aaa/AAA,0.40,large non-financial service firms,January 2026,https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/ratings.html,2026-12-27

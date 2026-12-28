@@ -35,6 +35,19 @@ sources:
           Average interest-earning assets read from the average balance table
           of a bank's 10-Ks or their Exhibit 13 (average_balances.py), with
           the accession, passage id and line as printed.
+      - name: coverage_ratings
+        description: >
+          The published table of interest coverage to a synthetic bond rating
+          and default spread for large non-financial firms (Damodaran,
+          data/reference/coverage_ratings.csv), one row per band as printed,
+          with its source URL, the date of its data and the retrieval date.
+        columns:
+          - name: position
+            data_tests: [unique, not_null]
+          - name: rating
+            data_tests: [unique, not_null]
+          - name: spread
+            data_tests: [not_null]
       - name: printed_loans
         description: >
           Loans read from the consolidated balance sheet of a bank's Exhibit 13

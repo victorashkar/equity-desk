@@ -24,10 +24,10 @@ from .chart_data import graph_with_data
 from .download import download_button
 
 
-# What every DCF callback listens to: the eleven sliders, the mid-year switch
-# and the stock-based compensation switch.
+# What every DCF callback listens to: the eleven sliders, the mid-year switch,
+# the stock-based compensation switch and the synthetic cost of debt switch.
 DCF_IN = (Input({"type": "dcf", "key": ALL}, "value"), Input("dcf-mid-year", "value"),
-          Input("dcf-sbc", "value"))
+          Input("dcf-sbc", "value"), Input("dcf-synthetic", "value"))
 
 
 def dcf_sliders() -> html.Div:
@@ -134,11 +134,16 @@ def wacc_text(inputs: val.Inputs, overrides: dict[str, float | None]) -> str:
                 + ", ".join(need) + " to compute it.")
     rf = inputs.risk_free
     ke = rf + v["beta"] * v["equity_risk_premium"]
-    kd = v["cost_of_debt"] * (1 - v["tax_rate"])
+    synth = inputs.synthetic_cost_of_debt if overrides.get(val.SYNTHETIC_DEBT) else None
+    pre = v["cost_of_debt"] if synth is None else synth
+    kd = pre * (1 - v["tax_rate"])
     w = v["debt_weight"]
+    which = ("" if synth is None else
+             f" (synthetic: 10-year Treasury + the {inputs.credit.rating} spread "
+             f"{pct(inputs.credit.spread, 2)}, switch on)")
     return (f"Cost of equity = 10-year Treasury {pct(rf, 2)} (par yield, {inputs.risk_free_date}) "
             f"+ beta {v['beta']:.2f} x equity risk premium {pct(v['equity_risk_premium'], 2)} = "
-            f"{pct(ke, 2)}. Cost of debt after tax = {pct(v['cost_of_debt'], 2)} x (1 - tax "
+            f"{pct(ke, 2)}. Cost of debt after tax = {pct(pre, 2)}{which} x (1 - tax "
             f"{pct(v['tax_rate'], 2)}) = {pct(kd, 2)}. Discount rate (WACC) = equity "
             f"{pct(1 - w, 2)} x {pct(ke, 2)} + debt {pct(w, 2)} x {pct(kd, 2)} = "
             f"{pct((1 - w) * ke + w * kd, 2)}.")
@@ -425,12 +430,14 @@ def dcf_outputs(inputs: val.Inputs, overrides: dict[str, float | None]) -> tuple
 
 def overrides_from_sliders(values: list, mid_year: bool = False,
                            count_sbc: bool | None = True,
-                           inputs: val.Inputs | None = None) -> dict[str, float | None]:
+                           inputs: val.Inputs | None = None,
+                           synthetic: bool | None = False) -> dict[str, float | None]:
     """Slider values (percent, or a plain number for beta, in the order of
     val.SPECS) as fractions keyed by assumption; None where a slider is empty.
     The mid-year switch rides along under val.MID_YEAR and the stock-based
     compensation switch under val.COUNT_SBC (None, before the switch has
-    drawn, counts as on, its default). Given the company's inputs, a slider
+    drawn, counts as on, its default), the synthetic cost of debt switch
+    under val.SYNTHETIC_DEBT (off by default). Given the company's inputs, a slider
     still at its default (as slider_state rounds it) counts as no override,
     as on the residual income card, so the card shows the default to full
     precision and the waterfall gives an untouched slider no bar. A beta
@@ -446,6 +453,7 @@ def overrides_from_sliders(values: list, mid_year: bool = False,
             out["beta"] = b.value
     out[val.MID_YEAR] = bool(mid_year)
     out[val.COUNT_SBC] = count_sbc is not False
+    out[val.SYNTHETIC_DEBT] = bool(synthetic)
     return out
 
 
@@ -484,6 +492,22 @@ def rates_section() -> list:
     ]
 
 
+def credit_section() -> list:
+    """The Credit section under the Rates card (views/credit.py): interest
+    coverage against the rating bands, the rating, spread and synthetic cost
+    of debt beside the DCF's default, and the other two credit measures."""
+    return [
+        html.H6("Credit: the cost of debt against a synthetic rating", className="mt-3"),
+        html.P("Interest coverage is operating profit (EBIT) over interest expense: how many "
+               "times the year's profit pays the year's interest. A published table turns it "
+               "into the bond rating companies with that coverage tend to have, and the extra "
+               "yield over Treasuries their bonds pay. Each band is shaded; hover a point for "
+               "its year, coverage and rating.", className="small text-muted mb-1"),
+        graph_with_data("credit-chart", {"displaylogo": False}),
+        html.Div(id="credit-box", className="small"),
+    ]
+
+
 def dcf_card() -> dbc.Card:
     """The DCF card of the Company view: sliders, result and the 3D view."""
     return dbc.Card([
@@ -503,6 +527,12 @@ def dcf_card() -> dbc.Card:
                           "operating margin is already after it; off adds the slider's share of "
                           "revenue back as non-cash, as reported free cash flow does)"),
                 dbc.Switch(
+                    id="dcf-synthetic", value=False, className="small",
+                    label="Synthetic cost of debt: use the 10-year Treasury + the default spread "
+                          "of the rating the latest interest coverage implies in the WACC, "
+                          "instead of the cost of debt slider (off by default; see Credit "
+                          "below)"),
+                dbc.Switch(
                     id="dcf-blume", value=False, className="small",
                     label="Blume-adjusted beta: start the beta slider at 0.67 x the regression "
                           "beta + 0.33, since betas drift toward 1 over time (off by default: "
@@ -510,7 +540,7 @@ def dcf_card() -> dbc.Card:
                 download_button("dcf", "DCF"),
             ], lg=4),
             dbc.Col([live_region("dcf-live"), html.Div(id="dcf-result")], lg=8),
-        ]), dbc.Row(dbc.Col(rates_section())), dbc.Row([
+        ]), dbc.Row(dbc.Col(rates_section())), dbc.Row(dbc.Col(credit_section())), dbc.Row([
             dbc.Col([
                 html.H6("Beta: the regression behind the cost of equity", className="mt-3"),
                 html.P("Each point is one month: the stock's return against SPY's. Beta is the "

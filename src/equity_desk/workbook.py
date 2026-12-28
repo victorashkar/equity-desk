@@ -13,8 +13,12 @@ and hold to the app's figures to the cent.
 
 DCF workbook (valuation.dcf, projection.project):
 
-  Inputs       the eleven assumptions, the 10-year Treasury yield, the two
-               switches (1 = on), the latest 10-K's starting figures and
+  Inputs       the eleven assumptions, the 10-year Treasury yield, the three
+               switches (1 = on), the synthetic credit rating (EBIT and
+               interest expense, the published coverage-to-rating table, the
+               coverage, rating and spread as LOOKUP formulas, the synthetic
+               cost of debt and DebtCost, the pre-tax cost of debt the WACC
+               and the projected interest use), the latest 10-K's starting figures and
                bridge lines, the projection's two rules from the filings and
                the sensitivity grid's steps
   Projection   the free cash flow build (revenue, NOPAT, capex beyond
@@ -63,6 +67,7 @@ from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 from openpyxl.workbook.defined_name import DefinedName
 
+from . import credit
 from . import multiples as mu
 from . import peers as pr
 from . import projection as pj
@@ -197,6 +202,12 @@ def stored_sources(con, inputs: val.Inputs) -> Sources:
                           "date = ?", [inputs.ticker, inputs.price_date]).fetchone()[0]
         s.market.append((f"{inputs.ticker} close", inputs.price_date, inputs.price,
                          "stored daily close", "", url or ""))
+    r = inputs.credit
+    if r is not None and r.available:
+        t = credit.table()
+        s.market.append((f"Coverage-to-rating table ({t.name})", f"data as of {t.data_as_of}",
+                         r.spread, f"A. Damodaran, retrieved {t.retrieved}; the {r.rating} spread",
+                         "", t.source_url))
     b = inputs.beta_fit
     if b is not None and b.value is not None:
         s.market.append((f"Beta of {inputs.ticker} on {val.MARKET_SYMBOL}",
@@ -542,6 +553,60 @@ def _beta_sheet(wb: Workbook, inputs: val.Inputs) -> None:
         s.name(name, f"J{k}")
 
 
+def _credit_inputs(inp: _Inputs, inputs: val.Inputs, a: val.Assumptions,
+                   sources: Sources | None) -> None:
+    """The synthetic cost of debt switch and, when the latest fiscal year has
+    an interest coverage, the table and formulas behind it; DebtCost is the
+    pre-tax cost of debt the DCF and Projection sheets use."""
+    r = inputs.credit
+    rated = r is not None and r.available and a.synthetic_cost_of_debt is not None
+    inp.add("UseSyntheticDebt", "Synthetic cost of debt in the WACC (1 = on)",
+            _yes(a.uses_synthetic_debt), FLAG, "switch", "the DCF card's switch", "",
+            "1: the WACC and the projected interest use SyntheticCostOfDebt; 0: CostOfDebt (the "
+            "slider)." + ("" if rated else " No synthetic rating here, so it stays 0."))
+    if not rated:
+        why = "the company has no credit row" if r is None else r.reason
+        inp.add("DebtCost", "Pre-tax cost of debt used (the slider's)", "=CostOfDebt", PCT4, "%",
+                "formula", "", f"No synthetic rating: {why}.")
+        return
+    fy = r.fiscal_year
+    t = credit.table()
+    inp.section(f"Synthetic credit rating (FY{fy} interest coverage, {t.name} table)")
+    for concept, name, label, v in (("operating_income", "EBIT0", "Operating income (EBIT)", r.ebit),
+                                    ("interest_expense", "Interest0", "Interest expense",
+                                     r.interest_expense)):
+        tag, acc = _fact_cols(sources, concept, fy)
+        inp.add(name, f"{label}, FY{fy}", v, "#,##0", "$", tag, acc, "")
+    first = inp.row
+    for b in t.bands:
+        inp.add(f"RatingFloor{b.position}", f"Coverage at or above: {b.rating}", b.greater_than,
+                "0.00", "x", f"printed 'greater than'; up to {b.up_to:g}", "not from a filing",
+                "The band's lower bound. " + (t.source_url if b.position == 1 else ""))
+    inp.s.name("RatingFloors", f"C{first}:C{inp.row - 1}")
+    first = inp.row
+    for b in t.bands:
+        inp.add(f"RatingName{b.position}", f"Rating {b.position}", b.rating, None, "",
+                f"{t.name}, data as of {t.data_as_of}", "not from a filing", "")
+    inp.s.name("RatingNames", f"C{first}:C{inp.row - 1}")
+    first = inp.row
+    for b in t.bands:
+        inp.add(f"RatingSpread{b.position}", f"Default spread: {b.rating}", b.spread, PCT, "%",
+                f"retrieved {t.retrieved}", "not from a filing", "")
+    inp.s.name("RatingSpreads", f"C{first}:C{inp.row - 1}")
+    inp.add("Coverage", "Interest coverage = EBIT / interest expense", "=EBIT0/Interest0", "0.00",
+            "x", "formula", "", "How many times the year's operating profit pays its interest.")
+    inp.add("SyntheticRating", "Synthetic rating", "=LOOKUP(Coverage,RatingFloors,RatingNames)",
+            None, "", "formula", "", "The last band whose lower bound the coverage reaches.")
+    inp.add("SyntheticSpread", "Default spread", "=LOOKUP(Coverage,RatingFloors,RatingSpreads)",
+            PCT4, "%", "formula", "", "")
+    inp.add("SyntheticCostOfDebt", "Synthetic cost of debt = risk-free + spread",
+            "=RiskFree+SyntheticSpread", PCT4, "%", "formula", "",
+            "What a company with this coverage would pay to borrow today.")
+    inp.add("DebtCost", "Pre-tax cost of debt used", "=IF(UseSyntheticDebt=1,SyntheticCostOfDebt,"
+            "CostOfDebt)", PCT4, "%", "formula", "", "The DCF and Projection sheets use this.")
+    inp.section("Market rate and switches (continued)")
+
+
 def _dcf_inputs(wb: Workbook, inputs: val.Inputs, a: val.Assumptions, rows: list[dict],
                 proj: pj.Projection, sources: Sources | None,
                 peer_exit: "mu.ExitMultiple | None" = None) -> _Inputs:
@@ -598,6 +663,7 @@ def _dcf_inputs(wb: Workbook, inputs: val.Inputs, a: val.Assumptions, rows: list
     in_margin_how = ("reinvestment rate from capex and depreciation: the margin is GAAP operating "
                      "income / revenue, after the stock pay expense" if a.sbc_in_margin else
                      "reinvestment rate from reported free cash flow, which adds stock pay back")
+    _credit_inputs(inp, inputs, a, sources)
     inp.add("SBCInMargin", "Operating margin already holds stock pay (1 = yes)", _yes(a.sbc_in_margin),
             FLAG, "rule", in_margin_how, "",
             "1: with CountSBC = 1 there is no separate stock pay line, with 0 the slider's share "
@@ -742,7 +808,7 @@ def _projection_sheet(wb: Workbook, inputs: val.Inputs, proj: pj.Projection) -> 
             s.put(f"A{rows['#' + key]}", key, bold=True)
     split = proj.depreciation_split
     write("interest", "Interest on opening debt (cost of debt x last year's debt)", USD_M, None,
-          lambda c, p: f"=CostOfDebt*{R('debt', p)}")
+          lambda c, p: f"=DebtCost*{R('debt', p)}")
     write("pretax_income", "Income before tax", USD_M, None,
           lambda c, p: f"={R('operating_income', c)}-{R('interest', c)}")
     write("income_tax", "Income tax", USD_M, None, lambda c, p: f"=TaxRate*{R('pretax_income', c)}")
@@ -828,7 +894,7 @@ def _dcf_sheet(wb: Workbook, inputs: val.Inputs, prows: dict[str, int]) -> None:
     s.put("A3", "Discount rate", bold=True)
     line(4, "Cost of equity = risk-free + beta x equity risk premium", "=RiskFree+Beta*ERP", PCT4,
          "CostOfEquity")
-    line(5, "Cost of debt after tax = cost of debt x (1 - tax rate)", "=CostOfDebt*(1-TaxRate)",
+    line(5, "Cost of debt after tax = cost of debt used x (1 - tax rate)", "=DebtCost*(1-TaxRate)",
          PCT4, "AfterTaxCostOfDebt")
     line(6, "WACC = equity weight x cost of equity + debt weight x after-tax cost of debt",
          "=(1-DebtWeight)*CostOfEquity+DebtWeight*AfterTaxCostOfDebt", PCT4, "WACC", bold=True)

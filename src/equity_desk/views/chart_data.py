@@ -199,6 +199,13 @@ CHARTS: dict[str, ChartSpec] = {
         "Finance close x the cover-page share count filed by then); issuance is drawn below "
         "zero. The formula and sources, or why a yield is not available, are in each Note column.",
         "Fiscal year", "%", 2, extras=((2, "Note"),)),
+    "credit-chart": ChartSpec(
+        "Interest coverage by fiscal year against the rating bands", "mart.credit_metrics: "
+        "operating income (EBIT) / interest expense from each 10-K (SEC EDGAR XBRL), drawn "
+        "between -2x and 12x (a coverage beyond is drawn at the edge; its own value is in the "
+        "Coverage column), and the rating and default spread it maps to in Damodaran's table for "
+        "large non-financial firms (data/reference/coverage_ratings.csv).",
+        "Fiscal year", "x, as drawn", 2, extras=((1, "Coverage"), (2, "Rating"), (3, "Note"))),
     "scr-scatter": ChartSpec(
         "Screener scatter by SIC division", "The screener's rows for the filters set: the ratio "
         "marts (latest fiscal year or TTM, SEC EDGAR XBRL) and mart.valuation_snapshot (the "

@@ -20,6 +20,9 @@ WATCHLIST_DB = Path(os.environ.get("EQUITY_DESK_WATCHLISTS", DATA_DIR / "watchli
 # The research universe: about 100 large US filers chosen from the SEC ticker
 # map by the rule in universe.py and stored in data/universe.csv.
 UNIVERSE_FILE = DATA_DIR / "universe.csv"
+# Published reference tables committed with the code (data/reference/README.md):
+# interest coverage to a synthetic rating and default spread.
+RATINGS_FILE = ROOT / "data" / "reference" / "coverage_ratings.csv"
 
 
 def _load_universe() -> dict[str, int]:

@@ -312,16 +312,22 @@ def test_schema_tests_pass_on_the_extract(tmp_path):
     $1, each bar the tagged line, the untagged lines named, none for banks,
     brokers and exchanges, shareholder yield its three parts on the nearest
     month-end market value, and a warn-only list of negative buybacks (GE
-    2016 as filed)."""
+    2016 as filed). 18 on credit_metrics and the rating table it reads
+    (issue #153) make 331: one row per company and fiscal year, each measure
+    NULL exactly when it has a reason, a rating exactly when there is a
+    coverage, the coverage inside its band, the three measures by their
+    formulas, no lower coverage with a narrower spread, none for finance
+    filers, debt / capital from 0 to 1, spreads from 0 to 20%, and the
+    table's positions and ratings unique."""
     db = _computed_warehouse(tmp_path)
     out = pipeline.schema_tests(db, "2026-12-22", tmp_path / "dbt")
     assert out["ran"] is True
-    assert (out["tests"], out["pass"], out["warn"], out["fail"], out["error"]) == (313, 311, 2, 0, 0)
+    assert (out["tests"], out["pass"], out["warn"], out["fail"], out["error"]) == (331, 329, 2, 0, 0)
     assert out["failed"] == []
     assert out["warned"] == ["buybacks_negative_for_review (1 rows)",
                             "net_margin_above_1_for_review (1 rows)"]
     assert pipeline.format_schema_tests(out).startswith(
-        "dbt schema tests: 313 run, 311 pass, 2 warn, 0 fail, 0 error")
+        "dbt schema tests: 331 run, 329 pass, 2 warn, 0 fail, 0 error")
 
 
 @needs_dbt
