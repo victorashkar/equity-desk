@@ -750,3 +750,54 @@ def test_dupont_by_hand_equals_the_app(wh):
     assert dp.signed(att.total) == "+2.000" and "= +2.000 = ln(46.0% / 6.2%)" in DOC
     # FY2017's tax burden is 1,248 / 6,890 as filed (the 2019 10-K restated nothing).
     assert rows["FY2017"]["net_income"] == 1_248e6 and rows["FY2017"]["pretax_income"] == 6_890e6
+
+
+# ---------------------------------------------------------------- 17. return on capital against its cost
+
+def test_economic_profit_by_hand_equals_the_app(wh):
+    from equity_desk import economic_profit as ep
+    rows = {r["fiscal_year"]: r for r in ep.rows(wh, "KO")}
+    r = rows[2025]
+    nopat = x("operating_income", 2025) * (1 - x("income_tax", 2025) / x("pretax_income", 2025))
+    # Short-term debt is the sum of its three filed parts (step 1).
+    std = {y: x("current_ltd", y) + x("commercial_paper", y) + x("other_borrowings", y)
+           for y in (2024, 2025)}
+    assert std == {2024: 2_147, 2025: 3_373}
+    ic = {y: x("equity", y) + x("long_term_debt", y) + std[y] - x("cash", y) for y in (2024, 2025)}
+    assert ic == {2024: 58_550, 2025: 67_391}
+    avg = (ic[2024] + ic[2025]) / 2
+    assert r["roic"] == pytest.approx(nopat / avg, rel=1e-12)
+    # The WACC on 31 December 2025's data: step 5's rule with that day's
+    # Treasury, beta, close and the last share count filed by then.
+    debt = x("long_term_debt", 2025) + std[2025]
+    kd = x("interest_expense", 2025) / ((debt + x("long_term_debt", 2024) + std[2024]) / 2)
+    tax = x("income_tax", 2025) / x("pretax_income", 2025)
+    market = 69.91000366210938 * 4_301_608_845 / 1e6
+    w = debt / (debt + market)
+    ke = 0.0418 + r["beta"] * 0.05
+    wacc = (1 - w) * ke + w * kd * (1 - tax)
+    assert r["wacc"] == pytest.approx(wacc, rel=1e-12)
+    assert r["economic_profit"] / 1e6 == pytest.approx((nopat / avg - wacc) * avg, rel=1e-12)
+    step = DOC.split("## Step 17")[1].split("## Where to see")[0]
+    for page, got in {"11,300.9": f"{nopat:,.1f}", "62,970.5": f"{avg:,.1f}",
+                      "17.95%": f"{r['roic']:.2%}", "16.77%": f"{nopat / ic[2025]:.2%}",
+                      "0.3877": f"{r['beta']:.4f}", "6.12%": f"{r['cost_of_equity']:.2%}",
+                      "3.67%": f"{r['cost_of_debt']:.2%}", "3.02%": f"{r['after_tax_cost_of_debt']:.2%}",
+                      "300,725": f"{r['market_equity'] / 1e6:,.0f}", "13.14%": f"{r['debt_weight']:.2%}",
+                      "86.86%": f"{1 - r['debt_weight']:.2%}", "5.71%": f"{r['wacc']:.2%}",
+                      "17.9463%": f"{r['roic']:.4%}", "5.7111%": f"{r['wacc']:.4%}",
+                      "12.2352%": f"{r['spread']:.4%}", "7,705": f"{r['economic_profit'] / 1e6:,.0f}",
+                      "3,596.3": f"{r['wacc'] * avg:,.1f}", "2.44%": f"{rows[2017]['roic']:.2%}",
+                      "6.17%": f"{rows[2017]['wacc']:.2%}"}.items():
+        assert got == page and page in step, page
+    # The growth check on step 4's defaults.
+    inputs = valuation.company_inputs(wh, "KO")
+    chk = ep.check(inputs.assumptions(), list(rows.values()))
+    n = chk.implied
+    for page, got in {"20.46%": f"{n.nopat_margin:.2%}", "-0.59%": f"{n.working_capital_share:.2%}",
+                      "9.05%": f"{n.reinvestment_share:.2%}", "40.7%": f"{n.value:.1%}",
+                      "14.61%": f"{chk.history.median:.2%}", "2.79": f"{chk.ratio:.2f}",
+                      "1.32%": f"{chk.funded_growth():.2%}", "25.3%": f"{chk.needed_reinvestment():.1%}",
+                      "3.69%": f"{n.growth:.2%}", "9.64%": f"{n.reinvestment_rate:.2%}"}.items():
+        assert got == page and page in step, page
+    assert chk.flagged and chk.history.median == rows[2021]["roic"]

@@ -7,8 +7,9 @@ the EV/EBIT range of the football field, the bear, base and bull scenarios
 and the tornado; step 12 then values a bank, JPMorgan Chase, by residual
 income, step 13 works the first year of the three statements projected
 behind Coca-Cola's DCF, step 14 checks its terminal value, step 15 splits
-its return on equity into its DuPont parts and step 16 works its working
-capital cycle. You need only a calculator (or a spreadsheet) and the filing. [HOW_IT_WORKS.md](HOW_IT_WORKS.md) explains the method in
+its return on equity into its DuPont parts, step 16 works its working
+capital cycle and step 17 sets its return on capital against its cost and
+checks the DCF's growth against it. You need only a calculator (or a spreadsheet) and the filing. [HOW_IT_WORKS.md](HOW_IT_WORKS.md) explains the method in
 general; this page is the same method applied once, with nothing left out.
 
 Each number below was produced by this project's code on the committed data
@@ -900,6 +901,81 @@ the ratios, each cell with the formula and the tag and accession of every
 line behind it, and the Working capital card draws them for every stored
 year.
 
+## Step 17. Return on capital against its cost: economic profit of $7,705m
+
+Does Coca-Cola earn more on the money invested in it than that money costs?
+The return comes from step 1's lines; the cost is step 5's WACC, but worked
+on what was known on 31 December 2025, the fiscal year end, not on the
+DCF's date a year later.
+
+**The return.** After-tax operating profit (NOPAT) at the year's own tax
+rate, over the money invested in the business, averaged over the two year
+ends:
+
+    NOPAT = operating income x (1 - income tax / income before tax)
+          = 13,762 x (1 - 2,861 / 15,998) = 13,762 x 0.82116 = 11,300.9
+    invested capital = equity + long-term debt + short-term debt - cash
+          31 Dec 2025: 32,169 + 42,119 + 3,373 - 10,270 = 67,391
+          31 Dec 2024: 24,856 + 42,375 + 2,147 - 10,828 = 58,550
+          average = (67,391 + 58,550) / 2 = 62,970.5
+    ROIC = 11,300.9 / 62,970.5 = 17.95%
+
+The ratio table's ROIC (step 2) divides the same NOPAT by the year-end
+capital only, 11,300.9 / 67,391 = 16.77%. The average is fairer here because
+the capital grew by $8.8 billion during the year and earned for only part
+of it.
+
+**The cost, as the DCF would have set it on 31 December 2025.** Every
+market input is the one dated on or before that day:
+
+    10-year Treasury, 31 Dec 2025            4.18%
+    beta, 60 monthly returns on SPY,
+      January 2021 to December 2025          0.39 (0.3877)
+    cost of equity = 4.18% + 0.3877 x 5%  =  6.12%
+    cost of debt   = 1,654 / 45,007       =  3.67%, after tax x (1 - 17.88%) = 3.02%
+    market value of equity = close $69.91 on 31 Dec 2025
+                             x 4,301.6m shares (10-Q filed 23 Oct 2025) = 300,725
+    debt weight    = 45,492 / (45,492 + 300,725) = 13.14%
+    WACC           = 86.86% x 6.12% + 13.14% x 3.02% = 5.71%
+
+Step 5's 5.88% is the same rule a year later: a Treasury of 5.02% and a beta
+of 0.24 on December 2026's data. The share count is the last one filed by
+the year end, not the 10-K's cover page of February 2026, which no one had
+on 31 December.
+
+**Economic profit.**
+
+    economic profit = (ROIC - WACC) x average invested capital
+                    = (17.9463% - 5.7111%) x 62,970.5 = 12.2352% x 62,970.5 = 7,705
+                    = NOPAT 11,300.9 - 5.71% x 62,970.5 (3,596.3) = 7,705
+
+Coca-Cola earned $7.7 billion more in fiscal 2025 than lenders and
+shareholders asked of the capital it used. In eight of the nine years with
+both figures ROIC was above the WACC; the exception is fiscal 2017, when the
+one-off charge of the US tax reform took 81% of pre-tax income and ROIC fell
+to 2.44% against a WACC of 6.17%.
+
+**What the DCF's sliders ask of new capital.** Step 4's defaults grow
+revenue 3.69% a year at an operating margin of 24.91% and a tax rate of
+17.88%, so NOPAT is 24.91% x (1 - 17.88%) = 20.46% of revenue and grows
+3.69% too. Each year the DCF reinvests 9.64% of NOPAT (capex beyond
+depreciation) and releases working capital of 3.38% of the extra revenue:
+
+    working capital share = -3.38% x 3.69% / (1.0369 x 20.46%) = -0.59% of NOPAT
+    reinvested share R    = 9.64% - 0.59% = 9.05% of NOPAT
+    return on new capital = growth / R = 3.69% / 9.05% = 40.7%
+
+That is the identity growth = reinvestment rate x return on new capital,
+solved for the return: each dollar the DCF puts back must add 40.7 cents of
+NOPAT a year for growth to reach 3.69%. Coca-Cola's median ROIC over its nine
+fiscal years 2017 to 2025 is 14.61% (fiscal 2021), and 40.7% / 14.61% = 2.79,
+more than twice, so the card warns that the sliders ask for growth the
+company's own returns cannot fund. At 14.61% the 9.05% reinvestment funds
+only 9.05% x 14.61% = 1.32% growth; 3.69% growth needs 3.69% / 14.61% = 25.3%
+of NOPAT reinvested. Either the growth slider is high or the reinvestment
+slider low: raising reinvestment to about 25% or lowering growth to about
+1.3% makes the two agree.
+
 ## Where to see the same figures in the app
 
 Build the warehouse with `python -m equity_desk.refresh --offline`, run
@@ -912,8 +988,9 @@ EV/EBIT row of step 9 in its bridge table, the terminal value cross-check of
 step 14 under it, then the scenario table of step
 10 and the tornado of step 11 next to it, then the Projection card with the
 FY2026 column of step 13. The DuPont card under the ratios shows step 15,
-and the last four rows of the ratio table and the Working capital card step
-16.
+the last four rows of the ratio table and the Working capital card step
+16, and the Return on capital card step 17, whose last paragraph is the
+growth check under the DCF's result.
 Pick JPMorgan Chase and the
 residual income card takes the DCF card's place: its sliders start on the
 four assumptions of step 12, the table shows the five years, and the grid

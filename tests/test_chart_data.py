@@ -295,6 +295,12 @@ def figures(wh) -> dict:
     from equity_desk.views.credit import credit_block
     for ticker in ("KO", "NVDA"):
         out[f"credit-chart {ticker}"] = credit_block(wh, val.company_inputs(wh, ticker))[1]
+    # Return on capital: Coca-Cola (ROIC below the WACC in FY2017 only, so the
+    # shading crosses once) and Salesforce (below in eight years, above in
+    # FY2026).
+    from equity_desk.views.economic_profit import economic_profit_panel
+    for ticker in ("KO", "CRM"):
+        out[f"ep-chart {ticker}"] = economic_profit_panel(wh, ticker, ticker == "KO")[0]
     # The Screener's scatter on its defaults (ROIC against EV/EBIT) with no
     # filter: every division with its points and median lines.
     n = len(scr.METRICS)
@@ -315,6 +321,7 @@ def test_every_chart_with_a_toggle_is_checked(figures):
                                  "dcf-attribution", "ri-attribution",
                                  "dcf-surface rate_growth", "dcf-surface growth_margin",
                                  "dcf-exit-grid", "dcf-beta", "rates-curve KO", "rates-curve AAPL", "credit-chart KO", "credit-chart NVDA",
+                                 "ep-chart KO", "ep-chart CRM",
                                  "rates-history KO", "rates-history AAPL", "history-chart KO", "history-chart INTC",
                                  "dupont-chart KO", "dupont-chart JPM", "dupont-chart MCD",
                                  *COMPARE_FIGURES,

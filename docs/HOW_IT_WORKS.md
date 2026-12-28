@@ -3235,6 +3235,111 @@ average debt, the synthetic higher in 116 of the 287. The backtest uses the
 2026 table for every year, since earlier years' spreads are not stored, so
 it tests the method rather than what the table said on each date.
 
+### Does growth pay? Return on capital against its cost
+
+**The idea in one line.** A business creates value only when the money
+invested in it earns more than that money costs. Growing is not enough: a
+company that earns 5% on capital that costs 8% destroys value faster the
+faster it grows.
+
+**The return: ROIC.** Return on invested capital is after-tax operating
+profit (NOPAT) over the money put into the business by shareholders and
+lenders, less the cash it is not using:
+
+    NOPAT            = operating income x (1 - income tax / income before tax)
+    invested capital = equity + long-term debt + short-term debt - cash
+    ROIC             = NOPAT / average of this year end's and last year end's invested capital
+
+This is the ratio table's ROIC (section 3) on the average of the two year
+ends rather than the year end alone, because profit is earned over the year
+on whatever capital was there during it.
+
+**The cost: the WACC at that year end.** The cost of the capital is the
+DCF's WACC (section 8), the return lenders and shareholders together ask
+for. For each past fiscal year the app works it out as the DCF would have
+on that year's last day, with nothing it could not have known then: the
+10-year Treasury of that day (or the last trading day before), the beta of
+the 60 monthly returns up to that month, the year's interest over its
+average debt and its tax rate, and the debt weight on that day's close
+times the last share count filed by then. Where fewer than 60 months of
+prices are stored (the prices start in December 2016, so fiscal years
+before late 2021) the DCF's own fallback applies, a beta of 1, and the
+card says so. A test runs the DCF's own default functions on the data cut
+at every year end and gets the same WACC for all 765 company-years.
+
+**Economic profit.** The difference, in dollars:
+
+    economic profit = (ROIC - WACC) x average invested capital
+                    = NOPAT - WACC x average invested capital
+
+It is the profit left after charging the business for all its capital,
+equity included. Accounting profit charges only for the debt (interest);
+shareholders' money looks free. Economic profit charges for it at the rate
+shareholders expect.
+
+**Coca-Cola, fiscal 2025.** NOPAT $11,301m on average invested capital of
+$62,971m is a ROIC of 17.9%. The WACC on 31 December 2025 was 5.7%: a
+Treasury of 4.18%, a beta of 0.39 and debt at 13% of the capital. So
+economic profit was (17.9% - 5.7%) x $62,971m = $7,705m. In eight of the
+nine years with both figures ROIC was above the WACC; the exception is
+2017, when the US tax reform charge took 81% of pre-tax income. The worked
+example (step 17) does every step by hand.
+
+**The Company view.** The card "Return on capital against its cost" draws
+ROIC and the WACC as two lines over the stored years. The gap between them
+is shaded green where ROIC is above the WACC and red where it is below; where
+the lines cross between two years the shading is split at the crossing, so
+each colour sits only on its own side. A year missing either figure is a
+gap, never a zero, and the table under the chart gives the reason (no
+operating income line, a loss year whose tax rate means nothing, average
+invested capital at or below zero, no debt line or no Treasury yield yet).
+Banks, insurers, brokers and real-estate filers get no card: their debt and
+deposits are raw material, not capital, and the app values them by residual
+income. Of the 76 other companies, 45 made an economic profit in their
+latest year with both figures, 7 an economic loss, and 24 lack one of the
+two in their latest year.
+
+**What the DCF's sliders ask of new capital.** The DCF grows revenue at g
+and puts back a share of NOPAT each year: capex beyond depreciation (the
+reinvestment slider) plus the working capital the extra revenue ties up.
+Call that share R. Because NOPAT grows with revenue, next year's NOPAT is
+higher by g x this year's NOPAT, and dividing by what was reinvested gives
+the return each new dollar must earn:
+
+    R                     = reinvestment rate + w x g / ((1 + g) x operating margin x (1 - tax))
+    return on new capital = g / R
+
+This is the identity *growth = reinvestment rate x return on new capital*,
+read backwards. 10% growth on 15% reinvested means each new dollar must
+earn 67% a year. The card sets that beside the company's own record (its
+median ROIC over the stored years, and the latest) and writes a warning
+when the implied return is more than twice or less than half the median:
+more than twice, the sliders ask for growth the company's own returns
+cannot fund; less than half, they reinvest far more than the growth needs.
+It also says what would agree: at the median ROIC, the same reinvestment
+funds R x ROIC of growth, and the growth needs g / ROIC of NOPAT reinvested.
+For Coca-Cola's defaults (3.69% growth on 9.05% reinvested) the return on
+new capital is 40.7%, 2.79 times its 14.61% median ROIC, so the card warns:
+at 14.61% the reinvestment funds about 1.3% growth.
+
+Three cases have no finite answer, and the card says which: growth with
+nothing reinvested (or with capital released, as when suppliers finance
+growth through negative working capital), which would need an unlimited
+return and is warned about; no growth and no reinvestment, which asks
+nothing of new capital; and an operating margin at or below zero, where
+there is no NOPAT to grow. Shrinking revenue while still reinvesting gives
+a negative return on new capital, money put in while profit falls, and is
+warned about as well.
+
+On the default sliders of the 51 non-financial companies whose DCF runs
+with no slider set: 13 imply more than twice their median ROIC, 6 less than
+half, 9 fall within the band, 21 grow while reinvesting nothing or
+releasing capital, and 2 have no positive after-tax margin. Many of the 21
+are companies such as Apple whose capex barely exceeds depreciation and
+whose suppliers fund their working capital: the default reinvestment
+(capex beyond depreciation) understates what growth costs them, which is
+exactly the inconsistency the check exists to show.
+
 ### The three statements behind the DCF
 
 The DCF values one number a year, free cash flow. That hides whether the
@@ -4184,7 +4289,7 @@ segment's sales, goes to the passage search.
   2025, while its revenue was read from a tag that covers commissions and
   fees only; reading its net revenue instead (section 2) cleared them.
 
-## 14. The evaluation suite: 1,305,703 checks and 540 questions
+## 14. The evaluation suite: 1,338,140 checks and 540 questions
 
 Section 13 lists tests written for one case at a time. The evaluation suite
 (`python -m equity_desk.evaluation`) checks everything at once, and its
@@ -4195,8 +4300,8 @@ unnoticed. A better score is allowed; it is kept by running the command again
 with `--freeze`.
 
 To see this for yourself, run `python -m equity_desk.evaluation --check`. It
-takes about a minute and prints, among other lines, "Financial checks:
-1,305,659 of 1,305,703 pass" and "Questions: 540", then "No score below
+takes about two minutes and prints, among other lines, "Financial checks:
+1,338,096 of 1,338,140 pass" and "Questions: 540", then "No score below
 results/eval_scores.json." Those totals are the `counts` at the top of that
 file. The automatic build runs the same command in the step called
 "Evaluation suite" in `.github/workflows/ci.yml`. If any score, or the number
@@ -4375,6 +4480,16 @@ database, and compare.
   function works them out again from the yearly cash flow lines traced to
   the SEC files, the SIC code, the fiscal year end and the month-end market
   values; a bar or yield missing in one place must be missing in the other.
+- **Return on capital against its cost (13,986 checks, all pass).** For
+  each of the 999 company-years, fourteen figures of the economic profit
+  mart: NOPAT, average invested capital and ROIC from the yearly lines
+  traced to the SEC files; the 10-year yield and its date, the beta, the
+  close and its date, the market value of equity, the cost of debt, the tax
+  rate, the debt weight and the WACC, worked out again from the Treasury
+  files, the price files of the company and SPY, the split file and the
+  cover-page counts, each cut at the fiscal year end so that nothing dated
+  later can enter; and economic profit. A figure missing in one place must
+  be missing in the other.
 - **Share classes (4,095 checks, all pass).** For each of the 15 companies
   with more than one class of shares (section 4), each of its 579 filings
   is checked against the per-class counts read from that filing's own XBRL
@@ -4396,7 +4511,7 @@ database, and compare.
   then, the split factor from the price data's split file, the enterprise
   value and the three multiples. Four checks a month end: the inputs, P/E,
   EV/EBIT and EV/revenue, "not available" ones included.
-- **Every figure on the Company view (754,205 checks, all pass).** The
+- **Every figure on the Company view (772,656 checks, all pass).** The
   checks above test the database. This one tests the page a reader sees.
   For each of the 100 companies it draws the Company view exactly as the app
   does: the four statements with every stored year and the TTM column, the

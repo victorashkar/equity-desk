@@ -25,6 +25,7 @@ from .dupont import dupont_card
 from .quality import quality_card
 from .working_capital import working_capital_card
 from .capital_allocation import capital_allocation_card
+from .economic_profit import economic_profit_card
 from .history import history_card
 from .projection import projection_card
 from .learn import EXPLAIN_HINT, explain_result
@@ -360,6 +361,7 @@ def price_figure(rows: list[tuple], symbol: str, dark: bool = True,
 SECTIONS = [("statements-section", "Statements"), ("price-section", "Price"),
             ("dupont-card", "DuPont"), ("quality-card", "Quality"),
             ("wc-card", "Working capital"), ("ca-card", "Capital allocation"),
+            ("ep-card", "Return on capital"),
             ("trends-card", "Trends"),
             ("history-card", "Valuation history"), ("peers", "Peers"), ("dcf-card", "DCF"),
             ("projection-card", "Projection"), ("ri-card", "Residual income")]
@@ -439,6 +441,7 @@ def company_view(companies: list[dict], symbol_options: list[dict]) -> html.Div:
             quality_card(),
             working_capital_card(),
             capital_allocation_card(),
+            economic_profit_card(),
             # The Trends, DCF and residual income cards take both columns
             # (.ed-wide): their charts and tables need the width.
             html.Div(trends_card(), className="ed-wide"),

@@ -60,6 +60,14 @@ read back and matched to the record it came from:
                the raw 10-year Treasury yield plus the spread, the default to
                the cost of debt slider's default, every hover and sentence to
                those sources
+  economic     the Return on capital card: every ROIC and WACC point and table
+  profit       cell by fiscal year to the company's mart.economic_profit rows,
+               every vertex of the green and red shading to the year's two
+               values or the crossing recomputed here, every hover and
+               sentence to the same rows (the WACC's yield, beta, close, dates
+               and weights); the DCF card's growth check to the sliders'
+               assumptions, the return on new capital (g / R) and the median
+               ROIC recomputed here
   dupont       each chart point and table cell by position to its
                mart.ratios_dupont row; the line naming the part that moved
                ROE most to the log changes recomputed here
@@ -122,6 +130,7 @@ from . import valuation as val
 from . import working_capital as wc
 from . import capital_allocation as ca
 from . import credit as cr
+from . import economic_profit as ep
 
 NA = queries.NOT_AVAILABLE
 
@@ -1077,6 +1086,159 @@ def check_credit(card: Card, src: Sources, inputs: val.Inputs, box, fig, dcf: Po
                         str(len(body)), "rows", "one row per fiscal year")
     for where, text in texts(box, skip):
         card.prose(text, pool, f"credit{where}")
+
+
+def _ep_pool(rows: list[dict]) -> Pool:
+    """What the Return on capital card may print: every year's ROIC, WACC and
+    their inputs, spread, invested capital and economic profit, the dates of
+    the WACC's market inputs, the fallbacks the WACC text names, the count of
+    years above the WACC and the SIC code a reason names."""
+    p = Pool()
+    shown = [r for r in rows if r["excluded_reason"] is None]
+    for r in rows:
+        fy = r["fiscal_year"]
+        lab = f"mart.economic_profit FY{fy}"
+        p.add("fy", fy, "mart.economic_profit.fiscal_year")
+        p.add("fy", fy - 1, "the year before, which invested capital is averaged with")
+        for k in ("roic", "wacc", "cost_of_equity", "risk_free", "cost_of_debt", "tax_rate",
+                  "debt_weight", "equity_risk_premium"):
+            p.add("pct", r[k], f"{lab} {k}")
+        if r["debt_weight"] is not None:
+            p.add("pct", 1 - r["debt_weight"], f"{lab} 1 - debt_weight")
+        if r["spread"] is not None:
+            p.add("number", r["spread"] * 100, f"{lab} spread, in points")
+            p.add("number", abs(r["spread"]) * 100, f"{lab} spread, in points")
+        for k in ("economic_profit", "average_invested_capital", "market_equity", "total_debt",
+                  "close"):
+            p.add("usd", r[k], f"{lab} {k}")
+        p.add("number", r["beta"], f"{lab} beta")
+        p.add("number", r["beta_months"], f"{lab} beta_months")
+        for k in ("risk_free_date", "close_date", "shares_filed", "period_end", "beta_first_month",
+                  "beta_last_month"):
+            p.add("date", r[k], f"{lab} {k}")
+        p.add("number", r["sic"], "mart.economic_profit.sic")
+    p.add("number", 60, "the 60 monthly returns of the beta rule")
+    p.add("number", 1, "the DCF's fallback beta")
+    p.add("number", 1.5, "the DCF's Treasury + 1.5 points fallback")
+    both = [r for r in shown if r["economic_profit"] is not None]
+    p.add("number", len(both), "fiscal years with both ROIC and WACC")
+    p.add("number", sum(r["economic_profit"] > 0 for r in both), "fiscal years with ROIC above WACC")
+    return p
+
+
+def check_economic_profit(card: Card, src: Sources, fig, box) -> None:
+    """The Return on capital card against mart.economic_profit: each ROIC and
+    WACC point by fiscal year (percent, a gap where the mart has none), each
+    vertex of the shading, each table cell by position, every hover and
+    sentence."""
+    from .views import economic_profit as epv
+    rows = ep.rows(src.con, src.ticker)
+    shown = [r for r in rows if r["excluded_reason"] is None]
+    pool = _ep_pool(rows)
+    by_year = {r["fiscal_year"]: r for r in shown}
+    years = [r["fiscal_year"] for r in shown]
+    lines = {epv.ROIC_TRACE: "roic", epv.WACC_TRACE: "wacc"}
+    drawn = set()
+    if shown and any(r["roic"] is not None or r["wacc"] is not None for r in shown):
+        for tr in fig.data:
+            if tr.name in lines:
+                key = lines[tr.name]
+                drawn.add(tr.name)
+                card.ledger.add(list(tr.x) == years, src.ticker, card.card, f"ep {key} years",
+                                str(list(tr.x)), "fy", "the company's fiscal years")
+                for r, y, cd in zip(shown, tr.y, tr.customdata):
+                    v = r[key]
+                    card.value(y, None if v is None else v * 100, 1e-9,
+                               f"mart.economic_profit FY{r['fiscal_year']} {key}",
+                               f"ep {key} FY{r['fiscal_year']}")
+                    card.prose(" ".join(str(c) for c in cd), pool,
+                               f"ep {key} FY{r['fiscal_year']} hover")
+                continue
+            up = tr.name == epv.ABOVE
+            card.ledger.add(tr.name in (epv.ABOVE, epv.BELOW), src.ticker, card.card,
+                            "ep shading", str(tr.name), "trace", "the green or red shading")
+            for x, y in zip(tr.x, tr.y):
+                if x is None:
+                    continue
+                if float(x).is_integer():
+                    r = by_year.get(int(x))
+                    ok = r is not None and r["spread"] is not None and (
+                        close_to(y, r["roic"] * 100, 1e-9) or close_to(y, r["wacc"] * 100, 1e-9)) \
+                        and (r["spread"] >= 0) == up or (r is not None and r["spread"] == 0)
+                    card.ledger.add(ok, src.ticker, card.card, f"ep shading FY{int(x)}", repr(y),
+                                    "trace", f"FY{int(x)} ROIC or WACC on its side")
+                    continue
+                a, b = by_year.get(int(x)), by_year.get(int(x) + 1)
+                if a is None or b is None or None in (a["spread"], b["spread"]):
+                    card.ledger.add(False, src.ticker, card.card, f"ep crossing {x}", repr(y),
+                                    "trace", "a crossing between two years with both values")
+                    continue
+                d0, d1 = a["spread"] * 100, b["spread"] * 100
+                t = d0 / (d0 - d1)
+                card.value(x, a["fiscal_year"] + t, 1e-9, "where the lines cross", f"ep crossing x {x}")
+                card.value(y, a["roic"] * 100 + t * (b["roic"] - a["roic"]) * 100, 1e-9,
+                           "the lines' value where they cross", f"ep crossing y {x}")
+        card.ledger.add(drawn == set(lines), src.ticker, card.card, "ep traces", str(sorted(drawn)),
+                        "trace", "ROIC and WACC")
+    skip = set()
+    for table in tables(box):
+        skip.add(id(table))
+        _, body = rows_of(table)
+        for r, cells in zip(reversed(shown), body):
+            fy = r["fiscal_year"]
+            card.cell(text_of(cells[0]), fy, "mart.economic_profit.fiscal_year", f"ep FY{fy}", "fy")
+            spread = None if r["spread"] is None else r["spread"] * 100
+            for cell, v, key in ((cells[1], r["roic"], "roic"), (cells[2], r["wacc"], "wacc"),
+                                 (cells[3], spread, "spread"),
+                                 (cells[4], r["average_invested_capital"], "average_invested_capital"),
+                                 (cells[5], r["economic_profit"], "economic_profit")):
+                card.cell(text_of(cell), v, f"mart.economic_profit FY{fy} {key}", f"ep FY{fy} {key}")
+                card.prose(getattr(cell, "title", None) or "", pool, f"ep FY{fy} {key} title")
+        card.ledger.add(len(body) == len(shown), src.ticker, card.card, "ep table rows",
+                        str(len(body)), "rows", "one row per fiscal year")
+    for where, text in texts(box, skip):
+        card.prose(text, pool, f"ep{where}")
+
+
+def check_growth(card: Card, src: Sources, inputs: val.Inputs, ov: dict, box, dcf: Pool) -> None:
+    """The DCF card's growth check: every number against the sliders'
+    assumptions, the return on new capital g / R and the median ROIC
+    recomputed here from mart.economic_profit."""
+    a = inputs.assumptions(ov)
+    p = Pool().extend(dcf)
+    if a is not None:
+        g, nm = a.revenue_growth, a.operating_margin * (1 - a.tax_rate)
+        for v, label in ((g, "revenue growth"), (a.reinvestment_rate, "reinvestment rate"),
+                         (nm, "operating margin x (1 - tax rate)")):
+            p.add("pct", v, label)
+            p.add("pct", -v, label + ", sign turned")
+        if nm > 0:
+            wc = a.working_capital_rate * g / ((1 + g) * nm)
+            r_share = a.reinvestment_rate + wc
+            p.add("pct", wc, "w x g / ((1 + g) x NOPAT margin)")
+            p.add("pct", r_share, "R = reinvestment rate + working capital share")
+            if r_share != 0:
+                p.add("pct", g / r_share, "g / R, the implied return on new capital")
+        roics = [(r["fiscal_year"], r["roic"]) for r in ep.rows(src.con, src.ticker)
+                 if r["roic"] is not None]
+        if roics:
+            med = statistics.median(v for _, v in roics)
+            p.add("pct", med, "median ROIC of mart.economic_profit")
+            p.add("pct", roics[-1][1], "latest ROIC of mart.economic_profit")
+            p.add("number", len(roics), "years with a ROIC")
+            for y, _ in roics:
+                p.add("fy", y, "a year with a ROIC")
+            if nm > 0:
+                p.add("pct", r_share * med, "R x median ROIC")
+                if med > 0:
+                    p.add("pct", g / med, "g / median ROIC")
+                    if r_share != 0:
+                        p.add("x", g / r_share / med, "implied / median ROIC")
+                        p.add("number", g / r_share / med, "implied / median ROIC")
+    p.add("number", ep.FLAG_HIGH, "the flag's upper multiple")
+    p.add("number", ep.FLAG_LOW, "the flag's lower multiple")
+    for where, text in texts(box, set()):
+        card.prose(text, p, f"growth{where}")
 
 
 def check_strip(card: Card, src: Sources, cell, ratio: str, kind: str, basis: str, own) -> None:
@@ -2418,6 +2580,9 @@ def check_company(ledger: Ledger, ctx: Context, ticker: str) -> None:
         from .views import credit as crv
         check_credit(Card(ledger, ticker, "credit"), src, inputs,
                      *crv.credit_block(con, inputs, False), pool)
+        from .views import economic_profit as epv
+        check_growth(Card(ledger, ticker, "growth check"), src, inputs, ov,
+                     epv.growth_block(con, inputs, ov), pool)
         body, pfig = pv.projection_outputs(inputs, pj.company_rows(con, ticker), ov)
         check_projection(Card(ledger, ticker, "projection"), src, inputs, ov, body, pfig, pool)
     from .views import trends as trv
@@ -2432,6 +2597,9 @@ def check_company(ledger: Ledger, ctx: Context, ticker: str) -> None:
     from .views import capital_allocation as cav
     check_capital_allocation(Card(ledger, ticker, "capital allocation"), src,
                              *cav.capital_allocation_panel(con, ticker, True))
+    from .views import economic_profit as epv
+    check_economic_profit(Card(ledger, ticker, "economic profit"), src,
+                          *epv.economic_profit_panel(con, ticker, True))
     for multiple, _ in mh.MULTIPLES:
         fig, text = hv.history_panel(con, ticker, multiple, True)
         check_history(Card(ledger, ticker, "valuation history"), src, multiple, fig, text)
