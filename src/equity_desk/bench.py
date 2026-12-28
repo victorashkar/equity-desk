@@ -10,7 +10,8 @@
    parts of mart.ratios_dupont (python_dupont), and every Piotroski signal,
    Altman term and Sloan accrual ratio of mart.quality_scores
    (python_quality), and every DSO, DIO, DPO and cash conversion cycle of
-   mart.working_capital (python_working_capital). Percentages and multiples must agree within
+   mart.working_capital (python_working_capital), and every bar and shareholder
+   yield of mart.capital_allocation (python_capital_allocation). Percentages and multiples must agree within
    0.01 percentage points / 0.0001; dollar amounts within one dollar. A ratio
    that is NULL in SQL must also be uncomputable in Python (missing stays missing).
 2. XBRL concept coverage: share of the 25 core dictionary concepts found for
@@ -104,8 +105,8 @@ from . import multiples as mu
 from . import valuation as val
 from .pipeline import MAX_AGE_DAYS
 from .quality import DISTRESS, GREY, SAFE
-from .concepts import (BRIDGE_CONCEPTS, CONCEPTS, CORE_CONCEPTS, DCF_CONCEPTS, QUALITY_CONCEPTS,
-                       WORKING_CAPITAL_CONCEPTS)
+from .concepts import (BRIDGE_CONCEPTS, CAPITAL_ALLOCATION_CONCEPTS, CONCEPTS, CORE_CONCEPTS,
+                       DCF_CONCEPTS, QUALITY_CONCEPTS, WORKING_CAPITAL_CONCEPTS)
 from .universe import DIVISION_NAMES, read_universe
 from .warehouse import build
 from .quarterly import normalise_quarters
@@ -949,6 +950,144 @@ def working_capital_report(w: dict, rec: dict) -> str:
         f"mismatches in {rec['checked']:,} values ({rec['both_missing']:,} missing in both)"])
 
 
+# ------------------------------------------------------- capital allocation
+
+CAPITAL_ALLOCATION_BARS = ("to_capex", "to_acquisitions", "to_dividends", "to_buybacks",
+                           "to_debt", "to_cash", "to_other")
+CAPITAL_ALLOCATION_YIELDS = ("dividend_yield", "buyback_yield", "issuance_yield",
+                             "shareholder_yield")
+# The concept behind each named bar, and its sign (debt issued is a source).
+CAPITAL_ALLOCATION_LINES = (("to_capex", "capex", 1), ("to_acquisitions", "acquisitions", 1),
+                            ("to_dividends", "dividends_paid", 1), ("to_buybacks", "buybacks", 1),
+                            ("to_debt", "net_debt_issued", -1), ("to_cash", "cash_change", 1))
+NO_SPLIT_SIC = (6000, 6299)
+NEAREST_MONTH_END_DAYS = 31
+
+
+def python_capital_allocation(annual: dict[int, dict[str, float]], years, sic: int | None,
+                              period_ends: dict[int, date], month_ends: list[tuple[date, float | None]]
+                              ) -> dict[int, dict]:
+    """Recompute mart.capital_allocation for one company: {fiscal_year: {bar
+    or yield: value or None}}. Each named bar is its tagged line (0 when
+    untagged; debt with its sign turned), the residual is operating cash flow
+    less the six; no split without operating cash flow or for SIC 6000 to
+    6299. The yields divide dividends, buybacks and shares issued (0 when
+    untagged, None when all three are) by the market value at the month end
+    nearest the fiscal year end, at most 31 days away, the earlier on a tie;
+    `month_ends` holds (month end, market value or None)."""
+    no_split = sic is not None and NO_SPLIT_SIC[0] <= sic <= NO_SPLIT_SIC[1]
+    out: dict[int, dict] = {}
+    for y in sorted(years):
+        v = annual.get(y, {})
+        r: dict = dict.fromkeys(CAPITAL_ALLOCATION_BARS + CAPITAL_ALLOCATION_YIELDS)
+        ocf = v.get("operating_cash_flow")
+        if ocf is not None and not no_split:
+            for bar, concept, sign in CAPITAL_ALLOCATION_LINES:
+                r[bar] = sign * (v.get(concept) or 0.0)
+            r["to_other"] = ocf - sum(r[b] for b, _, _ in CAPITAL_ALLOCATION_LINES)
+        end = period_ends.get(y)
+        near = [(abs((m - end).days), m, cap) for m, cap in month_ends
+                if end is not None and abs((m - end).days) <= NEAREST_MONTH_END_DAYS]
+        _, month_end, cap = min(near) if near else (None, None, None)
+        r["month_end"], r["market_cap"] = month_end, cap
+        lines = [v.get(k) for k in ("dividends_paid", "buybacks", "shares_issued")]
+        if cap is not None and any(x is not None for x in lines):
+            div, buy, issued = (x or 0.0 for x in lines)
+            r["dividend_yield"], r["buyback_yield"] = div / cap, buy / cap
+            r["issuance_yield"] = issued / cap
+            r["shareholder_yield"] = (div + buy - issued) / cap
+        out[y] = r
+    return out
+
+
+def capital_allocation_summary(con) -> dict:
+    """How many company-years have a split and a yield, the share of
+    operating cash flow left in the residual (median over the latest fiscal
+    years with positive operating cash flow), each line's share of the
+    universe's latest-year operating cash flow, and the highest and lowest
+    shareholder yields of the latest fiscal year."""
+    n, split, yields, banks = con.execute(
+        "SELECT count(*), count(to_other), count(shareholder_yield), "
+        "count(*) FILTER (WHERE sic BETWEEN 6000 AND 6299) FROM mart.capital_allocation").fetchone()
+    latest = ("SELECT * FROM mart.capital_allocation c WHERE fiscal_year = "
+              "(SELECT max(fiscal_year) FROM mart.capital_allocation x WHERE x.ticker = c.ticker)")
+    companies, with_split, with_yield = con.execute(
+        f"SELECT count(*), count(to_other), count(shareholder_yield) FROM ({latest})").fetchone()
+    median_residual = con.execute(
+        f"SELECT median(abs(to_other) / operating_cash_flow) FROM ({latest}) "
+        "WHERE to_other IS NOT NULL AND operating_cash_flow > 0").fetchone()[0]
+    cols = ", ".join(f"sum({b}) / sum(operating_cash_flow)" for b in CAPITAL_ALLOCATION_BARS)
+    shares = con.execute(f"SELECT {cols} FROM ({latest}) WHERE to_other IS NOT NULL").fetchone()
+    ranked = con.execute(f"SELECT ticker, fiscal_year, shareholder_yield FROM ({latest}) "
+                         "WHERE shareholder_yield IS NOT NULL "
+                         "ORDER BY shareholder_yield, ticker").fetchall()
+    return {"company_years": n, "with_split": split, "with_yield": yields,
+            "bank_broker_exchange_years": banks, "companies": companies,
+            "latest_with_split": with_split, "latest_with_yield": with_yield,
+            "median_residual_share_latest": median_residual,
+            "latest_shares_of_operating_cash_flow": dict(zip(CAPITAL_ALLOCATION_BARS, shares)),
+            "lowest_yields": [{"ticker": t, "fiscal_year": y, "yield": round(v, 4)}
+                              for t, y, v in ranked[:5]],
+            "highest_yields": [{"ticker": t, "fiscal_year": y, "yield": round(v, 4)}
+                               for t, y, v in ranked[-5:]]}
+
+
+def reconcile_capital_allocation(con, extract_dir: Path) -> dict:
+    """Every bar and yield of mart.capital_allocation against
+    python_capital_allocation on values normalised again from the extract
+    (the market values from mart.multiples_history, which the evaluation
+    suite recomputes from the raw prices and cover pages)."""
+    sic = {t: (int(s) if s and str(s).isdigit() else None)
+           for t, s in con.execute("SELECT ticker, sic FROM raw.companies").fetchall()}
+    checked = both_missing = 0
+    mismatches = []
+    names = CAPITAL_ALLOCATION_BARS + CAPITAL_ALLOCATION_YIELDS
+    for ticker in config.COMPANIES:
+        n = normalise(load_annual_facts(extract_dir, ticker), ticker)
+        values: dict[int, dict[str, float]] = {}
+        ends: dict[int, date] = {}
+        for f in n.chosen:
+            values.setdefault(f.fiscal_year, {})[f.concept] = f.value
+            end = date.fromisoformat(f.period_end)
+            ends[f.fiscal_year] = max(ends.get(f.fiscal_year, end), end)
+        months = con.execute("SELECT month_end, market_cap FROM mart.multiples_history "
+                             "WHERE ticker = ? ORDER BY month_end", [ticker]).fetchall()
+        expected = python_capital_allocation(values, set(values), sic.get(ticker), ends, months)
+        for year, *got in con.execute(f"SELECT fiscal_year, {', '.join(names)} FROM "
+                                      "mart.capital_allocation WHERE ticker = ? ORDER BY 1",
+                                      [ticker]).fetchall():
+            exp = expected.get(year)
+            for name, sql in zip(names, got):
+                py = None if exp is None else exp[name]
+                checked += 1
+                tol = USD_TOL if name.startswith("to_") else 1e-9
+                if sql is None and py is None:
+                    both_missing += 1
+                elif sql is None or py is None or abs(sql - py) > tol:
+                    mismatches.append({"ticker": ticker, "fiscal_year": year, "measure": name,
+                                       "sql": sql, "python": py})
+    return {"checked": checked, "both_missing": both_missing,
+            "mismatch_count": len(mismatches), "mismatches": mismatches[:20]}
+
+
+def capital_allocation_report(c: dict, rec: dict) -> str:
+    sh = c["latest_shares_of_operating_cash_flow"]
+    return "\n".join([
+        f"Capital allocation: {c['with_split']} of {c['company_years']} company-years split "
+        f"({c['bank_broker_exchange_years']} bank, broker and exchange years without one), "
+        f"{c['with_yield']} with a shareholder yield; latest fiscal year: {c['latest_with_split']} "
+        f"of {c['companies']} companies split, median residual "
+        f"{c['median_residual_share_latest']:.1%} of operating cash flow",
+        "  latest year, all companies with a split, share of operating cash flow: " + ", ".join(
+            f"{k.removeprefix('to_')} {v:.1%}" for k, v in sh.items()),
+        "  highest shareholder yields: " + ", ".join(
+            f"{y['ticker']} FY{y['fiscal_year']} {y['yield']:.1%}" for y in reversed(c["highest_yields"]))
+        + "; lowest: " + ", ".join(f"{y['ticker']} FY{y['fiscal_year']} {y['yield']:.1%}"
+                                   for y in c["lowest_yields"]),
+        f"  Python recomputation of every bar and yield: {rec['mismatch_count']} mismatches in "
+        f"{rec['checked']:,} values ({rec['both_missing']:,} missing in both)"])
+
+
 def shown_calendar_year(calendars: dict[str, dict[int, dict]], companies: int) -> int | None:
     """The screener's calendar year, recomputed: the latest year at least
     half the companies have calendar-year revenue for."""
@@ -1224,12 +1363,15 @@ def coverage(con) -> dict:
                                "missing": missing,
                                "bank_lines": sorted(c for c, _ in rows if c not in core
                                                     and c not in BRIDGE_CONCEPTS + DCF_CONCEPTS
-                                                    + QUALITY_CONCEPTS + WORKING_CAPITAL_CONCEPTS),
+                                                    + QUALITY_CONCEPTS + WORKING_CAPITAL_CONCEPTS
+                                                    + CAPITAL_ALLOCATION_CONCEPTS),
                                "bridge_lines": sorted(c for c, _ in rows if c in BRIDGE_CONCEPTS),
                                "dcf_lines": sorted(c for c, _ in rows if c in DCF_CONCEPTS),
                                "quality_lines": sorted(c for c, _ in rows if c in QUALITY_CONCEPTS),
                                "working_capital_lines": sorted(c for c, _ in rows
-                                                               if c in WORKING_CAPITAL_CONCEPTS)}
+                                                               if c in WORKING_CAPITAL_CONCEPTS),
+                               "capital_allocation_lines": sorted(
+                                   c for c, _ in rows if c in CAPITAL_ALLOCATION_CONCEPTS)}
     total_found = sum(v["found"] for v in per_company.values())
     total_derived = sum(len(v["derived"]) for v in per_company.values())
     total = sum(v["of"] for v in per_company.values())
@@ -1250,14 +1392,15 @@ def coverage(con) -> dict:
     for d in per_division.values():
         d["coverage"] = d["found"] / d["of"]
     groups = {"bank_lines": {}, "bridge_lines": {}, "dcf_lines": {}, "quality_lines": {},
-              "working_capital_lines": {}}
+              "working_capital_lines": {}, "capital_allocation_lines": {}}
     for c in CONCEPTS:
         if c.core:
             continue
         kind = ("bridge_lines" if c.key in BRIDGE_CONCEPTS else
                 "dcf_lines" if c.key in DCF_CONCEPTS else
                 "quality_lines" if c.key in QUALITY_CONCEPTS else
-                "working_capital_lines" if c.key in WORKING_CAPITAL_CONCEPTS else "bank_lines")
+                "working_capital_lines" if c.key in WORKING_CAPITAL_CONCEPTS else
+                "capital_allocation_lines" if c.key in CAPITAL_ALLOCATION_CONCEPTS else "bank_lines")
         having = sorted(t for t, v in per_company.items() if c.key in v[kind])
         groups[kind][c.key] = {"companies": len(having),
                              "finance_division": sum(per_company[t]["division"] == "H" for t in having),
@@ -1267,6 +1410,7 @@ def coverage(con) -> dict:
             "bridge_lines": groups["bridge_lines"], "dcf_lines": groups["dcf_lines"],
             "quality_lines": groups["quality_lines"],
             "working_capital_lines": groups["working_capital_lines"],
+            "capital_allocation_lines": groups["capital_allocation_lines"],
             "overall_reported_only": (total_found - total_derived) / total,
             "derived_values": total_derived, "complete_companies":
                 sum(not v["missing"] for v in per_company.values()),
@@ -1316,7 +1460,8 @@ SCREENS: list[tuple[str, list[scr.Filter], str, bool]] = [
     # The fiscal-year screen: the two TTM-only growth metrics are left out.
     ("all eleven fiscal-year metrics bounded, by EV/EBIT",
      [scr.Filter(m.key, -1e9, 1e9) for m in scr.METRICS
-      if m.key not in scr.NO_FY_VERSION and m.source not in ("quality", "working_capital")],
+      if m.key not in scr.NO_FY_VERSION and m.source not in ("quality", "working_capital",
+                                                               "capital_allocation")],
      "ev_ebit", False),
 ]
 
@@ -1846,6 +1991,8 @@ def run(extract_dir: Path = config.EXTRACT_DIR, as_of: date | None = None) -> di
         "concept_coverage": coverage(con),
         "working_capital": working_capital_summary(con),
         "working_capital_reconciliation": reconcile_working_capital(con, extract_dir),
+        "capital_allocation": capital_allocation_summary(con),
+        "capital_allocation_reconciliation": reconcile_capital_allocation(con, extract_dir),
         "derivation_check": derivation_checks(extract_dir),
         "dcf": dcf_summary(con),
         "residual_income": residual_income_summary(con),
@@ -1980,6 +2127,12 @@ def report(r: dict) -> str:
     if "working_capital" in r:
         lines.append(working_capital_report(r["working_capital"],
                                             r["working_capital_reconciliation"]))
+    if cov.get("capital_allocation_lines"):
+        lines.append("Capital allocation lines (not core; latest fiscal year): " + ", ".join(
+            f"{k} {v['companies']} companies" for k, v in cov["capital_allocation_lines"].items()))
+    if "capital_allocation" in r:
+        lines.append(capital_allocation_report(r["capital_allocation"],
+                                               r["capital_allocation_reconciliation"]))
     lines.append("Derivations against the reported figure where both exist (within 1%):")
     for k, v in r["derivation_check"].items():
         lines.append(f"  {k}: {v['within_1pct']} of {v['company_years']} company-years "

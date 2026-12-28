@@ -907,6 +907,147 @@ models:
           - accepted_range:
               arguments: {min_value: -365, max_value: 1000}
 
+  - name: capital_allocation
+    description: >
+      Where each fiscal year's operating cash flow went: capital expenditure,
+      acquisitions, dividends, buybacks, debt repaid (less debt issued), the
+      change in cash and a residual of everything else, the parts adding up to
+      operating cash flow; a line the 10-K does not tag counts as 0 and is
+      named in `untagged`. Banks, lenders, brokers, exchanges and asset
+      managers (SIC 6000 to 6299) get no split, with the reason. The
+      shareholder yield is dividends plus buybacks less shares issued over the
+      market value of equity at the month end nearest the fiscal year end
+      (mart.multiples_history).
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [ticker, fiscal_year]
+      - expression_is_true:
+          name: capital_allocation_has_every_fiscal_year
+          arguments:
+            expression: >
+              (select count(*) from {{ ref('fundamentals_wide') }})
+              = (select count(*) from {{ ref('capital_allocation') }})
+      # The issue's test: the bars add up to the cash flow statement's
+      # operating cash flow, within a dollar, in every row with a split.
+      - expression_is_true:
+          name: capital_allocation_parts_sum_to_operating_cash_flow
+          arguments:
+            expression: >
+              split_reason is not null
+              or abs(to_capex + to_acquisitions + to_dividends + to_buybacks + to_debt
+                     + to_cash + to_other - operating_cash_flow) < 1
+      - expression_is_true:
+          name: capital_allocation_split_null_exactly_when_it_has_a_reason
+          arguments:
+            expression: >
+              (split_reason is null) = (operating_cash_flow is not null
+                                        and not coalesce(sic between 6000 and 6299, false))
+              and (split_reason is null) = (to_capex is not null)
+              and (to_capex is null) = (to_acquisitions is null)
+              and (to_capex is null) = (to_dividends is null)
+              and (to_capex is null) = (to_buybacks is null)
+              and (to_capex is null) = (to_debt is null)
+              and (to_capex is null) = (to_cash is null)
+              and (to_capex is null) = (to_other is null)
+      # Each named bar is its tagged line (debt with the sign turned: a use
+      # when repaid), or 0 when the line is untagged and named as such.
+      - expression_is_true:
+          name: capital_allocation_bars_are_the_tagged_lines
+          arguments:
+            expression: >
+              split_reason is not null or (
+                to_capex = coalesce(capex, 0)
+                and to_acquisitions = coalesce(acquisitions, 0)
+                and to_dividends = coalesce(dividends_paid, 0)
+                and to_buybacks = coalesce(buybacks, 0)
+                and to_debt = -coalesce(net_debt_issued, 0)
+                and to_cash = coalesce(cash_change, 0))
+      - expression_is_true:
+          name: capital_allocation_untagged_names_every_missing_line
+          arguments:
+            expression: >
+              coalesce(untagged, '') = concat_ws(', ',
+                case when capex is null then 'capex' end,
+                case when acquisitions is null then 'acquisitions' end,
+                case when dividends_paid is null then 'dividends' end,
+                case when buybacks is null then 'buybacks' end,
+                case when net_debt_issued is null then 'debt issued or repaid' end,
+                case when cash_change is null then 'change in cash' end,
+                case when shares_issued is null then 'shares issued' end)
+      - expression_is_true:
+          name: capital_allocation_none_for_banks_brokers_and_exchanges
+          arguments:
+            expression: >
+              not coalesce(sic between 6000 and 6299, false)
+              or (to_other is null and split_reason like 'SIC % is a bank, lender, broker%')
+      - expression_is_true:
+          name: shareholder_yield_is_dividends_plus_buybacks_less_issuance
+          arguments:
+            expression: >
+              (shareholder_yield is null) = (yield_reason is not null)
+              and (shareholder_yield is null) = (dividend_yield is null)
+              and (shareholder_yield is null) = (buyback_yield is null)
+              and (shareholder_yield is null) = (issuance_yield is null)
+              and (shareholder_yield is null or (
+                abs(dividend_yield - coalesce(dividends_paid, 0) / market_cap) < 1e-12
+                and abs(buyback_yield - coalesce(buybacks, 0) / market_cap) < 1e-12
+                and abs(issuance_yield - coalesce(shares_issued, 0) / market_cap) < 1e-12
+                and abs(shareholder_yield - (dividend_yield + buyback_yield - issuance_yield)) < 1e-12))
+      # The market value is mart.multiples_history's at the month end
+      # nearest the fiscal year end, no more than 31 days away.
+      - expression_is_true:
+          name: shareholder_yield_market_value_is_the_nearest_month_end
+          arguments:
+            expression: >
+              month_end is null or (
+                days_from_year_end = abs(datediff('day', period_end, month_end))
+                and days_from_year_end <= 31
+                and exists (select 1 from {{ ref('multiples_history') }} m
+                  where m.ticker = capital_allocation.ticker and m.month_end = capital_allocation.month_end
+                  and m.market_cap is not distinct from capital_allocation.market_cap)
+                and not exists (select 1 from {{ ref('multiples_history') }} m
+                  where m.ticker = capital_allocation.ticker
+                  and abs(datediff('day', capital_allocation.period_end, m.month_end))
+                      < capital_allocation.days_from_year_end))
+    columns:
+      - name: ticker
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_companies')
+                field: ticker
+      - name: fiscal_year
+        data_tests:
+          - not_null
+      - name: to_capex
+        data_tests:
+          - accepted_range:
+              arguments: {min_value: 0}
+      - name: to_dividends
+        data_tests:
+          - accepted_range:
+              arguments: {min_value: 0}
+      # GE tags its 2016 "Purchases of GE shares for treasury" ($22,581m) with
+      # a minus sign; the figure is kept as filed and listed for review.
+      - name: to_buybacks
+        data_tests:
+          - accepted_range:
+              name: buybacks_negative_for_review
+              arguments: {min_value: 0}
+              config: {severity: warn}
+      # Yields within -50% and 50% of the market value of equity: outside it a
+      # line or the share count is in the wrong unit.
+      - name: dividend_yield
+        data_tests:
+          - accepted_range:
+              arguments: {min_value: 0, max_value: 0.5}
+      - name: shareholder_yield
+        data_tests:
+          - accepted_range:
+              arguments: {min_value: -0.5, max_value: 0.5}
+
   - name: multiples_history
     description: >
       Each company's P/E, EV/EBIT and EV/revenue at every month end (the last

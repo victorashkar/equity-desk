@@ -43,6 +43,16 @@ tables, and compares them with what the warehouse holds.
              missing, is recomputed in Python from the values found in the
              raw facts (bench.python_ratios). Within 0.0001, or $1 for free
              cash flow; missing must be missing in both.
+  capital_allocation
+             Every bar of mart.capital_allocation (capex, acquisitions,
+             dividends, buybacks, debt repaid net, change in cash and the
+             residual), missing ones included, and every dividend, buyback,
+             issuance and shareholder yield, recomputed by
+             bench.python_capital_allocation from the values traced to the
+             raw 10-K rows (net debt issued recomputed from the raw debt
+             lines by its rule) and the fiscal year ends of the stored facts;
+             the market value at the nearest month end is
+             mart.multiples_history's, which that family recomputes from raw.
   identity   Accounting identities on the values one 10-K reports for one
              period, only where every line is tagged (never on derived values):
                assets = liabilities and equity                 (exact to $1)
@@ -203,9 +213,10 @@ from . import multiples_history as mh
 from .bench import (PCT_TOL, TTM_USD, USD_TOL, add_average_balances, add_printed_loans,
                     DUPONT_PARTS, PIOTROSKI, QUALITY_FIGURES, calendar_comparisons, cover_counts,
                     WORKING_CAPITAL_DAYS, WORKING_CAPITAL_FIGURES,
+                    CAPITAL_ALLOCATION_BARS, CAPITAL_ALLOCATION_YIELDS, python_capital_allocation,
                     python_calendar, python_dupont, python_quality, python_working_capital,
                     python_ratios, python_ttm_growth, python_ttm_ratios, shown_calendar_year)
-from .concepts import (BRIDGE_CONCEPTS, CONCEPTS, DCF_CONCEPTS, QUALITY_CONCEPTS, WORKING_CAPITAL_CONCEPTS, CONCEPTS_BY_KEY, CORE_CONCEPTS, PROVISION_PARTS,
+from .concepts import (BRIDGE_CONCEPTS, CAPITAL_ALLOCATION_CONCEPTS, CONCEPTS, DCF_CONCEPTS, QUALITY_CONCEPTS, WORKING_CAPITAL_CONCEPTS, CONCEPTS_BY_KEY, CORE_CONCEPTS, PROVISION_PARTS,
                        TEMPORARY_EQUITY, TOTAL_EQUITY_WITH_NCI, TOTAL_PROVISION)
 from .fetch import ANNUAL_FORMS, EARLIEST_QUARTER_END, QUARTERLY_FORMS, SEC_FACTS
 from .valuation import DEBT_SPREAD, HISTORY_YEARS, SPECS_BY_KEY, STALE_RATE_BUSINESS_DAYS, STATUTORY_TAX
@@ -1636,6 +1647,51 @@ def working_capital_checks(con, values: dict[str, dict[int, dict[str, float]]]) 
     return fam
 
 
+def capital_allocation_checks(con, values: dict[str, dict[int, dict[str, float]]],
+                              facts: list[dict]) -> Family:
+    """Every bar and yield of mart.capital_allocation, missing ones included,
+    against bench.python_capital_allocation on the annual values traced to
+    the raw 10-K rows; a company-year on one side only fails."""
+    fam = Family("capital_allocation", "measure")
+    sic = {t: (int(s) if s and str(s).isdigit() else None)
+           for t, s in con.execute("SELECT ticker, sic FROM raw.companies").fetchall()}
+    ends: dict[str, dict[int, date]] = {}
+    for f in facts:
+        end = f["period_end"] if isinstance(f["period_end"], date) else \
+            date.fromisoformat(str(f["period_end"]))
+        by_year = ends.setdefault(f["ticker"], {})
+        by_year[f["fiscal_year"]] = max(by_year.get(f["fiscal_year"], end), end)
+    months: dict[str, list] = {}
+    for t, m, cap in con.execute("SELECT ticker, month_end, market_cap FROM mart.multiples_history "
+                                 "ORDER BY ticker, month_end").fetchall():
+        months.setdefault(t, []).append((m, cap))
+    expected = {t: python_capital_allocation(values.get(t, {}), set(by_year), sic.get(t), by_year,
+                                             months.get(t, []))
+                for t, by_year in ends.items()}
+    names = CAPITAL_ALLOCATION_BARS + CAPITAL_ALLOCATION_YIELDS
+    seen = set()
+    for ticker, year, *got in con.execute(
+            f"SELECT ticker, fiscal_year, {', '.join(names)} FROM mart.capital_allocation "
+            "ORDER BY ALL").fetchall():
+        seen.add((ticker, year))
+        exp = expected.get(ticker, {}).get(year)
+        if exp is None:
+            fam.add(False, ticker=ticker, fiscal_year=year, measure="row",
+                    problem="a row in SQL with no year in Python")
+            continue
+        for name, sql in zip(names, got):
+            py = exp[name]
+            tol = USD_TOL if name.startswith("to_") else 1e-12
+            ok = (sql is None and py is None) or (
+                sql is not None and py is not None and abs(sql - py) <= tol)
+            fam.add(ok, ticker=ticker, fiscal_year=year, measure=name, sql=sql, raw=py)
+    for t, by_year in expected.items():
+        for y in sorted(set(by_year) - {yy for tt, yy in seen if tt == t}):
+            fam.add(False, ticker=t, fiscal_year=y, measure="row",
+                    problem="a year in Python with no row in SQL")
+    return fam
+
+
 def ttm_valuation_checks(con, fam: Family, values, extract_dir: Path,
                          raw_facts: dict[str, RawFacts] | None = None,
                          annual_values: dict | None = None) -> None:
@@ -1940,6 +1996,7 @@ def run_checks(con, extract_dir: Path = config.EXTRACT_DIR) -> dict[str, Family]
             "dupont": dupont_checks(con, values, q_values),
             "quality": quality_checks(con, values),
             "working_capital": working_capital_checks(con, values),
+            "capital_allocation": capital_allocation_checks(con, values, facts),
             "price": price_checks(con, extract_dir),
             "cover_classes": cover_class_checks(con, extract_dir),
             "multiples_history": multiples_history_checks(con, extract_dir),
@@ -2105,7 +2162,8 @@ def generate_questions(con, extract_dir: Path = config.EXTRACT_DIR, seed: int = 
     qs: list[dict] = []
     # 1. statement lines
     for c in CONCEPTS:
-        if c.key in BRIDGE_CONCEPTS + DCF_CONCEPTS + QUALITY_CONCEPTS + WORKING_CAPITAL_CONCEPTS:
+        if c.key in (BRIDGE_CONCEPTS + DCF_CONCEPTS + QUALITY_CONCEPTS + WORKING_CAPITAL_CONCEPTS
+                     + CAPITAL_ALLOCATION_CONCEPTS):
             continue          # added after the set was frozen; traced by the fact family
         kind = UNIT_KIND[c.unit]
         cands = [f for f in facts if f["concept"] == c.key
@@ -2257,7 +2315,7 @@ GATED = ("faithfulness", "answer_accuracy", "refusal_accuracy", "unanswerable_ac
          "check_pass_rate_identity", "check_pass_rate_valuation", "check_pass_rate_revision",
          "check_pass_rate_quarter", "check_pass_rate_ttm_ratio", "check_pass_rate_ttm_growth",
          "check_pass_rate_calendar", "check_pass_rate_dupont", "check_pass_rate_quality",
-         "check_pass_rate_working_capital",
+         "check_pass_rate_working_capital", "check_pass_rate_capital_allocation",
          "check_pass_rate_price", "check_pass_rate_multiples_history",
          "check_pass_rate_company_view")
 GATED_COUNTS = ("questions", "checks", "company_view_figures")

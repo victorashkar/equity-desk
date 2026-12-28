@@ -156,8 +156,10 @@ def _derive(concept: Concept, inputs: dict[tuple[str, int], Fact], year: int) ->
     # document, the one place every part can be seen.
     base = max((inputs[(t, year)] for t in used),
                key=lambda f: (f.filed, f.accession, "/api/xbrl/companyfacts/" not in f.source_url))
-    if len(used) == 1:
-        # A one-input result is simply the reported tag, not a derivation.
+    if len(used) == 1 and value == base.value:
+        # A one-input result is simply the reported tag, not a derivation
+        # (unless the rule changes its sign: net debt issued from a
+        # repayments line alone).
         return Fact(**{**base.as_dict(), "concept": concept.key})
     return Fact(**{**base.as_dict(), "concept": concept.key, "tag": f"derived: {formula}",
                    "value": value, "derived": True})
