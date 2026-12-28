@@ -4300,7 +4300,7 @@ unnoticed. A better score is allowed; it is kept by running the command again
 with `--freeze`.
 
 To see this for yourself, run `python -m equity_desk.evaluation --check`. It
-takes about a minute and prints, among other lines, "Financial checks:
+takes about two minutes and prints, among other lines, "Financial checks:
 1,338,096 of 1,338,140 pass" and "Questions: 540", then "No score below
 results/eval_scores.json." Those totals are the `counts` at the top of that
 file. The automatic build runs the same command in the step called

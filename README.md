@@ -318,7 +318,7 @@ flowchart LR
 
 ## Results
 
-Every number here was produced on 27 December 2026 on commit `cbb4c28` with no uncommitted code or data, on an Apple M3 Ultra (28 cores, 96 GB) under macOS 26.5.1, Python 3.11.16. Each results file repeats this under `"run"`. Counts and scores are the same on any machine (CI recomputes them);
+Every number here was produced on 27 December 2026 on commit `cbb4c28` with no uncommitted code or data, except the evaluation suite's scores (`results/eval_scores.json`) and the economic profit rows, produced on 28 December 2026 on commit `4c5534c`, also with no uncommitted code or data; all on an Apple M3 Ultra (28 cores, 96 GB) under macOS 26.5.1, Python 3.11.16. Each results file repeats this under `"run"`. Counts and scores are the same on any machine (CI recomputes them);
 timings are from this machine only.
 
 | Command | Writes |
@@ -404,7 +404,7 @@ Explanations of the 44 lines and 16 ratios for each of the 100 companies (6,000)
 ### Evaluation suite
 
 `python -m equity_desk.evaluation --check` reruns everything on the
-committed extract (about 50 s) and prints, among other lines:
+committed extract (about 110 s) and prints, among other lines:
 
 ```
 Financial checks: 1,338,096 of 1,338,140 pass (100.00%)
