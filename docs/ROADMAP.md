@@ -590,6 +590,23 @@ step adds trading, broker connections or investment advice.
   hand (ROIC 17.95%, WACC 5.71%, economic profit $7,705m), the evaluation
   suite recomputes every row from the raw files and the view trace checks
   every figure of the card and the check.
+- After 1.0.0 (issue #161): dividends and total returns. The Yahoo chart
+  request asks for `events=div|split`, so each cash dividend (ex-date,
+  amount per share on the closes' split basis) is stored in `raw.dividends`
+  with its URL and retrieval time: 3,149 of 85 symbols, AT&T's 21 before its
+  2022 spin-off put on the closes' basis by a stated rule. The dbt model
+  `total_return_index` reinvests each dividend at the ex-date close, with
+  schema tests that every ex-date is a stored trading day, every amount is
+  positive and a day without a dividend gives the price return. The
+  backtest reports the gap against the later price plus the dividends
+  received (median absolute gap 50.6% against 50.8%), the watchlist shows
+  the 1-month and 1-year total return beside the price change, and the DCF
+  card has a switch for a beta on total returns (off by default). Each
+  fiscal year's dividends per share x the cover-page count are checked
+  against the 10-K's dividends paid: 556 of 675 within 5%, every other year
+  listed with its reason. Coca-Cola's last four ex-dates and a quarter of
+  its index are worked by hand in `tests/test_dividends.py`, and the
+  evaluation suite recomputes every index value from the raw files.
 
 ## Planned, in order
 

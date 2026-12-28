@@ -5,7 +5,7 @@ Storage: a small SQLite file (config.WATCHLIST_DB), separate from the DuckDB
 warehouse. The warehouse is rebuilt from the extract and the app opens it
 read-only; a watchlist is something the user typed and must survive a rebuild.
 
-Changes are price changes on the stored daily closes (split-adjusted, not
+Price changes are on the stored daily closes (split-adjusted, not
 dividend-adjusted, the same closes the chart draws):
 
   1 day    last close / previous stored close - 1. For stocks and ETFs the
@@ -13,6 +13,16 @@ dividend-adjusted, the same closes the chart draws):
            day, so it is the previous calendar day.
   1 month  last close / close one calendar month earlier - 1
   1 year   last close / close one calendar year earlier - 1
+
+Beside the 1-month and 1-year price changes, the total return over the same
+dates (from the same base close) counts the cash dividends going ex in
+between, each reinvested at its ex-date close (mart.total_return_index,
+dividends.py):
+
+  total return  index on the last date / index on the base date - 1
+
+For a symbol without dividends (crypto, a stock that pays none) the two are
+equal; a day without a stored dividend adds the price return, never a zero.
 
 "One month earlier" is the same day of the month before, moved back to that
 month's last day when it does not exist (31 March -> 28 or 29 February). If
@@ -33,6 +43,8 @@ from typing import Iterable
 
 MAX_NAME_LENGTH = 40
 PERIODS = (("1d", "1 day"), ("1m", "1 month"), ("1y", "1 year"))
+# Periods that also get the total return, dividends reinvested.
+TOTAL_PERIODS = ("1m", "1y")
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS watchlists (
@@ -180,6 +192,13 @@ class Change:
 
 
 @dataclass(frozen=True)
+class TotalChange:
+    base_date: date
+    pct: float          # total return, dividends reinvested at the ex-date close
+    dividends: float    # cash per share going ex after base_date up to the last date
+
+
+@dataclass(frozen=True)
 class Quote:
     symbol: str
     asset_class: str
@@ -188,6 +207,7 @@ class Quote:
     changes: dict[str, Change | None]   # keys of PERIODS
     spark_dates: list[date]             # the last year of closes, for the sparkline
     spark_closes: list[float]
+    total: dict[str, TotalChange | None] | None = None   # keys of TOTAL_PERIODS
 
 
 def _close_on_or_before(dates: list[date], closes: list[float], target: date):
@@ -220,15 +240,33 @@ def changes_from(dates: list[date], closes: list[float]) -> dict[str, Change | N
     return out
 
 
+def total_changes_from(dates: list[date], index: list[float], dividends: list[float],
+                       changes: dict[str, Change | None]) -> dict[str, TotalChange | None]:
+    """The total return over each of TOTAL_PERIODS, from the same base date
+    as the price change: index_last / index_base - 1, with the dividends per
+    share going ex after the base date. None where the price change is None."""
+    out: dict[str, TotalChange | None] = {}
+    for k in TOTAL_PERIODS:
+        ch = changes.get(k)
+        i = _close_on_or_before(dates, index, ch.base_date) if ch else None
+        out[k] = (None if i is None or not index[i] else
+                  TotalChange(dates[i], index[-1] / index[i] - 1, sum(dividends[i + 1:])))
+    return out
+
+
 def quote(con, symbol: str) -> Quote | None:
-    """Last close, changes and a one-year sparkline for one stored symbol."""
-    rows = con.execute("SELECT date, close, asset_class FROM raw.prices WHERE symbol=? "
-                       "ORDER BY date", [symbol]).fetchall()
+    """Last close, changes (price and total return) and a one-year sparkline
+    for one stored symbol."""
+    rows = con.execute("SELECT date, close, asset_class, total_return_index, dividend "
+                       "FROM mart.total_return_index WHERE symbol=? ORDER BY date",
+                       [symbol]).fetchall()
     if not rows:
         return None
     dates = [r[0] for r in rows]
     closes = [r[1] for r in rows]
     start = months_back(dates[-1], 12)
     first = next(i for i, d in enumerate(dates) if d >= start)
-    return Quote(symbol, rows[-1][2], dates[-1], closes[-1], changes_from(dates, closes),
-                 dates[first:], closes[first:])
+    changes = changes_from(dates, closes)
+    total = total_changes_from(dates, [r[3] for r in rows], [r[4] for r in rows], changes)
+    return Quote(symbol, rows[-1][2], dates[-1], closes[-1], changes,
+                 dates[first:], closes[first:], total)

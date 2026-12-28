@@ -1615,3 +1615,50 @@ models:
         data_tests:
           - accepted_range:
               arguments: {min_value: 0, max_value: 0.25}
+
+  - name: total_return_index
+    description: >
+      Daily price index (close / first close) and total return index per
+      symbol, the total return index reinvesting each cash dividend at the
+      ex-date close: index_t = index_{t-1} x (close_t + dividend_t) / close_{t-1}.
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [symbol, date]
+      - keys_exist_in:
+          name: total_return_index_rows_are_stored_closes
+          arguments:
+            columns: [symbol, date]
+            to: ref('stg_prices')
+      - expression_is_true:
+          name: total_return_is_the_price_return_plus_the_dividend_yield
+          arguments:
+            expression: "previous_close is null or abs(total_return - (price_return + dividend / previous_close)) < 1e-12"
+      # Dividends are positive, so the total return index never falls below
+      # the price index (both start at 1 on the first close).
+      - expression_is_true:
+          name: total_return_index_not_below_price_index
+          arguments:
+            expression: "total_return_index >= price_index * (1 - 1e-12)"
+      - expression_is_true:
+          name: no_dividend_means_the_price_return
+          arguments:
+            expression: "dividend > 0 or previous_close is null or abs(total_return - price_return) < 1e-12"
+    columns:
+      - name: symbol
+        data_tests: [not_null]
+      - name: date
+        data_tests: [not_null]
+      - name: dividend
+        data_tests:
+          - not_null
+          - accepted_range:
+              arguments: {min_value: 0}
+      - name: total_return_index
+        data_tests:
+          - not_null
+          - accepted_range:
+              name: total_return_index_positive
+              arguments: {min_value: 0}
+      - name: price_index
+        data_tests: [not_null]

@@ -378,10 +378,10 @@ def test_check_command_prints_the_totals_and_exits_1_when_a_score_drops(tmp_path
     # of Company view figures to 772,657. All three must be reported as drops
     # and the command must exit 1, which fails the CI step.
     frozen = json.loads(E.SCORES_FILE.read_text())
-    assert frozen["counts"] == {"questions": 540, "checks": 1338140, "checks_passed": 1338096,
+    assert frozen["counts"] == {"questions": 540, "checks": 1592286, "checks_passed": 1592242,
                                 "company_view_figures": 772656}
     frozen["scores"]["answer_accuracy"] = 1.0
-    frozen["counts"]["checks"] = 1338141
+    frozen["counts"]["checks"] = 1592287
     frozen["counts"]["company_view_figures"] = 772657
     raised = tmp_path / "raised.json"
     raised.write_text(json.dumps(frozen))
@@ -389,7 +389,7 @@ def test_check_command_prints_the_totals_and_exits_1_when_a_score_drops(tmp_path
         E.main(["--check", "--scores", str(raised)])
     assert e.value.code == 1
     out, err = capsys.readouterr()
-    assert "Financial checks: 1,338,096 of 1,338,140 pass (100.00%)" in out
+    assert "Financial checks: 1,592,242 of 1,592,286 pass (100.00%)" in out
     # 248,999 daily rows + 102 sources + 102 end dates + 41 splits
     assert "  price: 249,244 of 249,244 (100.00%)" in out
     # 2,297 calendar quarters + 31,177 quarterly values + 13 fallback 10-Qs
@@ -425,7 +425,7 @@ def test_check_command_prints_the_totals_and_exits_1_when_a_score_drops(tmp_path
     assert "  cover_classes: 4,095 of 4,095 (100.00%)" in out
     assert "Questions: 540 (366 answerable)" in out
     assert "answer_accuracy fell from 100.0000% to 96.4481%" in err
-    assert "number of checks fell from 1338141 to 1338140" in err
+    assert "number of checks fell from 1592287 to 1592286" in err
     assert "number of company_view_figures fell from 772657 to 772656" in err
     assert "No score below" not in out
 

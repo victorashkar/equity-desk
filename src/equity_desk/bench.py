@@ -96,7 +96,7 @@ from datetime import date, timedelta
 from pathlib import Path
 
 from . import assistant as asst
-from . import average_balances, backtest, config, queries, runinfo
+from . import average_balances, backtest, config, dividends, queries, runinfo
 from . import peers as pr
 from . import library as lib
 from . import search as srch
@@ -2001,6 +2001,7 @@ def run(extract_dir: Path = config.EXTRACT_DIR, as_of: date | None = None) -> di
         "market": market_coverage(con),
         "multiples_history": multiples_history_summary(con),
         "valuation_backtest": backtest.run(con, extract_dir),
+        "dividends": dividends.summary(con),
         "library": library_summary(con, extract_dir),
         "assistant": asst.measure(con),
         "peers": pr.measure(con),
@@ -2188,6 +2189,8 @@ def report(r: dict) -> str:
     if "multiples_history" in r:
         lines.append(multiples_history_report(r["multiples_history"]))
     lines.append(backtest.report(r["valuation_backtest"]))
+    if "dividends" in r:
+        lines.append(dividends.report(r["dividends"]))
     lines.append(library_report(r["library"]))
     lines.append(asst.report(r["assistant"]))
     lines.append(pr.report(r["peers"]))

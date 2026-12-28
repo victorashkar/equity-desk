@@ -33,7 +33,8 @@ def extract_without_prices(dst: Path, tickers=UNPRICED) -> Path:
     path = dst / "manifest.json"
     m = json.loads(path.read_text())
     m["files"] = [f for f in m["files"]
-                  if not any(f["file"] in (f"prices/{t}.csv", f"prices/{t}_splits.json") for t in tickers)]
+                  if not any(f["file"] in (f"prices/{t}.csv", f"prices/{t}_splits.json",
+                                           f"prices/{t}_dividends.json") for t in tickers)]
     path.write_text(json.dumps(m))
     return dst
 

@@ -104,3 +104,30 @@ def test_full_library_and_evaluation_numbers_match_their_files():
     q = load("eval_scores.json")["questions"]
     assert f"{q['faithful_answers']} of {q['answered']} (100%)" in RESULTS
     assert f"{q['refuse_correct']} of {q['refuse_n']} ({q['refuse_correct'] / q['refuse_n']:.1%})" in RESULTS
+
+
+def test_dividend_numbers_match_results_benchmark_json():
+    b = load("benchmark.json")
+    bt, d = b["valuation_backtest"], b["dividends"]
+    assert (f"median absolute gap {bt['median_abs_gap_with_dividends']:.1%} against "
+            f"{bt['median_abs_gap']:.1%} on the price alone (median gap "
+            f"{bt['median_gap_with_dividends']:+.1%} against {bt['median_gap']:+.1%}), DCF below in "
+            f"{bt['dcf_below_later_value_with_dividends']} of {bt['cases']} against "
+            f"{bt['dcf_below_later_price']}; on the {bt['cases_paying']} cases that received a "
+            f"dividend {bt['median_abs_gap_paying_with_dividends']:.1%} against "
+            f"{bt['median_abs_gap_paying']:.1%}, the dividends a median "
+            f"{bt['median_dividends_to_later_price']:.1%} of the later price") in RESULTS
+    c = d["check_10k"]
+    assert (f"{c['within']} of {c['years_checked']} fiscal years of {c['companies']} companies "
+            f"within {c['tolerance']:.0%}") in RESULTS
+    r = c["mismatches_by_reason"]
+    assert (f"preferred dividends in the tagged total {r['preferred dividends']}, payment in the "
+            f"next fiscal year {r['payment timing']}, Lilly's employee benefit trust shares "
+            f"{r['shares in the employee benefit trust']}, no stored dividend "
+            f"{r['no dividend stored']}, a possible duplicate {r['possible duplicate']}, not "
+            f"explained by the stated rules {r['not explained by the stated rules']}") in RESULTS
+    beta = d["beta"]
+    assert (f"{beta['companies']} companies: median change {beta['median_change']:+.3f}, from "
+            f"{beta['largest_fall']['total'] - beta['largest_fall']['price']:+.3f} (CME) to "
+            f"{beta['largest_rise']['total'] - beta['largest_rise']['price']:+.3f} (Carvana)") in RESULTS
+    assert f"{d['dividends']:,} dividends of {d['symbols_paying']} of the 102" in README

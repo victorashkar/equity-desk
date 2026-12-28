@@ -1,7 +1,7 @@
 {
   "run": {
     "command": "python -m equity_desk.evaluation --freeze",
-    "started_at": "2026-12-28T01:06:44-08:00",
+    "started_at": "2026-12-28T05:07:07-08:00",
     "machine": {
       "os": "macOS 26.5.1",
       "arch": "arm64",
@@ -17,7 +17,7 @@
       "scikit-learn": "1.9.1",
       "networkx": "3.6.1"
     },
-    "commit": "de8429160bb3",
+    "commit": "7d950324ecb7",
     "uncommitted_code_or_data": false
   },
   "extract_retrieved": "2026-12-22",
@@ -26,7 +26,7 @@
     "answer_accuracy": 0.964481,
     "refusal_accuracy": 0.863636,
     "unanswerable_accuracy": 1.0,
-    "check_pass_rate": 0.999967,
+    "check_pass_rate": 0.999972,
     "check_pass_rate_fact": 1.0,
     "check_pass_rate_provision": 1.0,
     "check_pass_rate_table": 1.0,
@@ -44,14 +44,15 @@
     "check_pass_rate_capital_allocation": 1.0,
     "check_pass_rate_economic_profit": 1.0,
     "check_pass_rate_price": 1.0,
+    "check_pass_rate_total_return": 1.0,
     "check_pass_rate_cover_classes": 1.0,
     "check_pass_rate_multiples_history": 1.0,
     "check_pass_rate_company_view": 1.0
   },
   "counts": {
     "questions": 540,
-    "checks": 1338140,
-    "checks_passed": 1338096,
+    "checks": 1592286,
+    "checks_passed": 1592242,
     "company_view_figures": 772656
   },
   "checks": {
@@ -1976,6 +1977,22 @@
         "split": {
           "checked": 41,
           "passed": 41
+        }
+      },
+      "failures": []
+    },
+    "total_return": {
+      "checked": 254146,
+      "passed": 254146,
+      "pass_rate": 1.0,
+      "by_item": {
+        "dividend": {
+          "checked": 3149,
+          "passed": 3149
+        },
+        "index value": {
+          "checked": 250997,
+          "passed": 250997
         }
       },
       "failures": []
