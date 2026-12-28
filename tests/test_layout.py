@@ -250,15 +250,15 @@ def test_the_committed_browser_run_passed():
     # Every chart fitted: at 375 px none is wider than the 351 px inside a card.
     assert all(p["widest_chart_px"] <= 375 for k, p in r["pages"].items() if " 375 " in k)
     # KO has the DCF and Projection links, the two finance filers the
-    # residual income link instead: 9 and 8 of the 10.
+    # residual income link instead: 11 and 10 of the 12.
     assert len(r["links"]) == 9
     for key, v in r["links"].items():
         assert v["faults"] == [] and all(s["focused"] and s["current"] == "true" for s in v["steps"])
         targets = [s["target"] for s in v["steps"]]
         if key.startswith("KO"):
-            assert "dcf-card" in targets and "ri-card" not in targets and len(targets) == 9
+            assert "dcf-card" in targets and "ri-card" not in targets and len(targets) == 11
         else:
-            assert "ri-card" in targets and "dcf-card" not in targets and len(targets) == 8
+            assert "ri-card" in targets and "dcf-card" not in targets and len(targets) == 10
     # The 11 DCF sliders and the 4 residual income sliders at touch size.
     assert {k: v["sliders"] for k, v in r["sliders"].items()} == {"KO 375": 11, "JPM 375": 4,
                                                                   "BRK-B 375": 4}
