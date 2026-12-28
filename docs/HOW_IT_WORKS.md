@@ -1794,6 +1794,68 @@ The app does not change prices, but it checks them and records what it finds:
   seven jumps (AppLovin's +46% on 7 November 2024, Carvana's +43% on 24 March
   2020 and five days for Carvana in 2022 and 2023) and no gaps.
 
+### Dividends, and price return against total return
+
+The same Yahoo request that brings the prices and splits also brings each
+cash dividend (`events=div|split`): the **ex-date**, the first day the shares
+trade without the right to the next dividend, and the cash per share. They
+are stored in `raw.dividends` with the request's address and date: 3,149
+dividends of 85 of the 102 stocks and funds over ten years. The other 17
+paid none in the stored years (Amazon, Berkshire Hathaway, Tesla, Netflix,
+AMD and Uber among them), and crypto pays none. Yahoo states each amount on the
+same basis as the split-adjusted closes: Apple paid $0.82 a share in May
+2020, before its 4-for-1 split, and the stored amount is $0.205. AT&T is the
+one exception found: Yahoo shows its dividends before the WarnerMedia
+spin-off of April 2022 as paid ($0.52 a quarter) while it divides its closes
+before that day by 1.324, so the project divides those dividends by 1.324
+too and keeps Yahoo's figure beside it.
+
+A price change, the close now over the close then, is the **price return**.
+Someone who owned the shares also received the dividends. The **total
+return** counts them as if each were spent on more of the same shares at
+the close of its ex-date, the day the price drops by about the dividend:
+
+    total return on day t = (close_t + dividend_t) / close_(t-1) - 1
+
+and an index that starts at 1 and is multiplied by 1 + that return every day
+(`mart.total_return_index`, a dbt model). On a day with no dividend the
+dividend is 0 and the day's total return is the price return. A missing
+dividend row therefore gives the price return, never a return of -100%.
+
+**Worked example, Coca-Cola from 31 August to 30 November 2026.** The close
+went from $88.67 to $95.94, and one dividend of $0.53 went ex on 15
+September, when the close was $88.71.
+
+- Price return: 95.94 / 88.67 - 1 = **+8.20%**.
+- Each day's factor can be written close_t / close_(t-1) x (1 + dividend_t /
+  close_t). Over the quarter the closes cancel down to 95.94 / 88.67, and the
+  dividend day adds 1 + 0.53 / 88.71 = 1.00597.
+- Total return: 1.08199 x 1.00597 - 1 = **+8.85%**.
+
+The dividend added 0.65 points in one quarter. Coca-Cola's four dividends
+of 2026, $2.12, are 2.3% of its last close ($92.78); Verizon's $2.81 are
+5.5% of its $50.86. Leaving them out understates what an owner earned by
+about that much every year.
+
+**Checking the dividends against the 10-Ks.** The stored dividends come from
+the price source, so the project checks them against the cash flow statement
+(`python -m equity_desk.dividends`): for each fiscal year, each dividend per
+share times the cover-page share count dated on or before its ex-date should
+come within 5% of the dividends paid the 10-K tags. Coca-Cola's fiscal 2025:
+four dividends of $0.51 times 4,301.0m, 4,304.3m, 4,303.7m and 4,301.6m shares
+give $8,777m, against $8,779m in the 10-K, 0.02% apart. Over the 675
+fiscal years of 83 companies whose whole year the prices cover, 556 come
+within 5%. Each of the other 119 is listed with a reason: a bank whose
+tagged figure includes the dividends on its preferred stock (49), a
+dividend going ex in the last weeks of one year and paid in the next (20),
+Lilly's 50 million shares in an employee benefit trust, which the cover count
+includes but whose dividends go back to the company (8), no stored dividend
+in a year the 10-K tags one (2, Carvana 2018 and T-Mobile 2017), two
+dividends a few days apart in Southern Copper's 2019 (1), and 39 that the
+stated rules do not explain (Blackstone, whose tagged figure is 1.75 to 2.06
+times the per-share dividend times its common shares, and four Costco years
+around its special dividends among them).
+
 ## 6. Chart indicators
 
 The price chart can show four standard indicators. Each is switched on or off
@@ -2221,6 +2283,17 @@ and the panel's three rows are adjusted the same way. It does not make the
 estimate more certain. It moves it toward 1, and that only helps if the
 stock is like the average stock in those studies. A company with no
 regression keeps a beta of 1, which the adjustment leaves at 1.
+
+**Price returns or total returns.** The regression uses price returns: each
+month's change in the close. A second switch, "Beta on total returns", runs
+the same regression on the months' total returns instead (section 5: the
+dividends reinvested), for both the stock and SPY, and moves only the beta
+slider; it is off by default, so the DCF never moves without the reader
+asking. The two differ little, because a dividend adds about the same small
+amount in the months it is paid whatever the market does: over the 99
+companies with 60 returns the median beta moves by +0.007, from -0.05 for CME
+to +0.05 for Carvana. Coca-Cola's goes from 0.24 to 0.23, Verizon's from 0.23
+to 0.24.
 
 In the workbook the Beta sheet holds the month-end closes behind each
 return, with the returns as formulas and the regression as Excel's own
@@ -3746,12 +3819,32 @@ moves any undershooting value up.
 **How to read it.** 356 cases from 59 large companies that are still large
 today, with two-year windows that overlap, is a bigger sample than 20 but
 still not an independent one: it describes how these defaults behaved on
-these companies from 2017 to 2026, not how a DCF does in general. The later price leaves out
-the dividends paid in the two years, which matter most for Coca-Cola. A gap is not a forecast error in the strict sense
+these companies from 2017 to 2026, not how a DCF does in general. A gap is not a forecast error in the strict sense
 either, because a DCF value is what the company is worth on the filing date,
 not a price forecast for two years later. The point is that the defaults are
 a starting point that needs the sliders, and the backtest shows by how much
 and in which direction.
+
+**With the dividends.** A DCF values the cash the company will hand its
+owners, dividends included, so comparing it with the later price alone
+leaves out what an owner was paid in between. Each case therefore also
+compares the value with the later price plus the cash dividends per share
+that went ex after the filing date and up to the later close (section 5),
+not reinvested:
+
+    gap with dividends = DCF value / (later price + dividends received) - 1
+
+Coca-Cola's fiscal 2023 10-K, filed on 20 February 2024: the default DCF gave
+$72.10 against $79.84 two years later, a gap of -9.7%. In those two years
+eight dividends went ex, four of $0.485 and four of $0.51, $3.98 in all, so
+the owner had $79.84 + $3.98 = $83.82, and the gap is 72.10 / 83.82 - 1 =
+-14.0%. Over all 356 cases the median absolute gap is 50.8% against the price
+alone and 50.6% against price plus dividends; on the 306 cases that received
+a dividend, 48.0% and 46.0%, the dividends a median 3.7% of the later price.
+Most defaults sit below the later price (236 of 356), and adding the dividends
+puts the bar higher still (244 below), so for those the gap widens; for the
+values above the price it narrows. The total is about the same, but the
+comparison is now with what an owner actually had.
 
 ## 10. Watchlists and the light and dark themes
 
@@ -3766,7 +3859,7 @@ rename and delete lists and add or remove entries; a name must be new
 stored prices can be added.
 
 For each entry the table shows the last stored closing price and three
-changes. A change is simply "new price divided by old price, minus one":
+price changes. A change is simply "new price divided by old price, minus one":
 
 | Change | Old price used |
 |---|---|
@@ -3786,8 +3879,17 @@ A worked example, Apple on 21 December 2026 (close $342.01):
 
 For Bitcoin no day is skipped: on 21 December 2026 it closed at 45,047.52
 USDT against 60,215.77 on 21 November, a change of -15,168.25 / 60,215.77 =
-**-25.19%**. These are price changes only: dividends are not added back
-(Coca-Cola's 1-year +32.43% leaves out the dividends paid during the year).
+**-25.19%**.
+
+Beside the 1-month and 1-year price changes the table shows the **total
+return** over the same dates (section 5): the dividends that went ex in
+between, each reinvested at its ex-date close. Coca-Cola over the year to 21
+December 2026: the close went from $70.06 to $92.78, a price change of
++32.43%. Four dividends of $0.53 went ex, at closes of $77.34, $80.91, $88.71
+and $93.98, so the total return is 1.32429 x (1 + 0.53 / 77.34) x (1 + 0.53 /
+80.91) x (1 + 0.53 / 88.71) x (1 + 0.53 / 93.98) - 1 = **+35.77%**. For
+Bitcoin, or a stock that paid nothing, the two columns are the same. Hover a
+total to see how much was paid.
 A month back from 31 March is the last day of February, since there is no
 31 February. When the stored history does not go back far enough, the cell
 says "not available".
@@ -4289,7 +4391,7 @@ segment's sales, goes to the passage search.
   2025, while its revenue was read from a tag that covers commissions and
   fees only; reading its net revenue instead (section 2) cleared them.
 
-## 14. The evaluation suite: 1,338,140 checks and 540 questions
+## 14. The evaluation suite: 1,592,286 checks and 540 questions
 
 Section 13 lists tests written for one case at a time. The evaluation suite
 (`python -m equity_desk.evaluation`) checks everything at once, and its
@@ -4301,7 +4403,7 @@ with `--freeze`.
 
 To see this for yourself, run `python -m equity_desk.evaluation --check`. It
 takes about two minutes and prints, among other lines, "Financial checks:
-1,338,096 of 1,338,140 pass" and "Questions: 540", then "No score below
+1,592,242 of 1,592,286 pass" and "Questions: 540", then "No score below
 results/eval_scores.json." Those totals are the `counts` at the top of that
 file. The automatic build runs the same command in the step called
 "Evaluation suite" in `.github/workflows/ci.yml`. If any score, or the number
@@ -4423,6 +4525,16 @@ database, and compare.
   price files are what the download wrote from each saved Yahoo response;
   a test compares them with the saved responses on a machine that has
   them.)
+- **Total returns (254,146 checks, all pass).** Each of the 3,149 stored
+  dividends must be the event of the same ex-date in the dividend file of
+  its response, with that response's address, and on the closes' basis
+  (AT&T's 21 before April 2022 divided by 1.324, the rest as sent; section
+  5). Then every one of the 250,997 values of the total return index is
+  worked out again in Python from the price file and the dividend file,
+  one day at a time, index = previous index x (close + dividend) / previous
+  close, and must agree with the database within one part in a billion
+  (the database takes the product as the exponential of a sum of
+  logarithms, so the two differ only by rounding).
 - **Revisions (30,482 checks, all pass).** Every row of the revisions table
   (section 2) is rebuilt from the SEC file: all the 10-K rows of that tag
   and fiscal year are collected again, the earliest gives the first value,
