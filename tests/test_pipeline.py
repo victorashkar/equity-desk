@@ -307,15 +307,21 @@ def test_schema_tests_pass_on_the_extract(tmp_path):
     NULL exactly when it has a reason, DSO, DIO and DPO by their formulas,
     the cycle DSO + DIO - DPO, the opening balance last year's closing one,
     none for finance filers, days from 0 to 1,000 and the cycle from -365 to
-    1,000."""
+    1,000. 17 on capital_allocation (issue #152) make 313: one row per
+    company and fiscal year, the bars summing to operating cash flow within
+    $1, each bar the tagged line, the untagged lines named, none for banks,
+    brokers and exchanges, shareholder yield its three parts on the nearest
+    month-end market value, and a warn-only list of negative buybacks (GE
+    2016 as filed)."""
     db = _computed_warehouse(tmp_path)
     out = pipeline.schema_tests(db, "2026-12-22", tmp_path / "dbt")
     assert out["ran"] is True
-    assert (out["tests"], out["pass"], out["warn"], out["fail"], out["error"]) == (296, 295, 1, 0, 0)
+    assert (out["tests"], out["pass"], out["warn"], out["fail"], out["error"]) == (313, 311, 2, 0, 0)
     assert out["failed"] == []
-    assert out["warned"] == ["net_margin_above_1_for_review (1 rows)"]
+    assert out["warned"] == ["buybacks_negative_for_review (1 rows)",
+                            "net_margin_above_1_for_review (1 rows)"]
     assert pipeline.format_schema_tests(out).startswith(
-        "dbt schema tests: 296 run, 295 pass, 1 warn, 0 fail, 0 error")
+        "dbt schema tests: 313 run, 311 pass, 2 warn, 0 fail, 0 error")
 
 
 @needs_dbt

@@ -43,6 +43,13 @@ and for a company without receivables, inventory or payables (and for every
 finance filer); a negative cycle (suppliers paid after customers) passes a
 filter like any other value.
 
+Shareholder yield (mart.capital_allocation, issue 152): dividends plus
+buybacks less cash from shares issued in the latest fiscal year, over the
+market value of equity at the month end nearest that fiscal year end. A
+fiscal-year measure like the two above, 'not available' on the TTM and the
+calendar year; a negative yield (more shares issued than bought back and paid
+out) passes a filter like any other value.
+
 A value the filings do not give is None and is shown as "not available".
 
 Filter rules, kept deliberately simple so they can be checked by hand:
@@ -79,8 +86,8 @@ class Metric:
     kind: str        # "pct" (stored as a fraction, entered as a percent), "x", or a plain
                      # number: "score" (the F-score), "z" (the Z-score) or "days"
     group: str
-    source: str      # mart.ratios, mart.valuation_snapshot, mart.quality_scores or
-                     # mart.working_capital
+    source: str      # mart.ratios, mart.valuation_snapshot, mart.quality_scores,
+                     # mart.working_capital or mart.capital_allocation
 
 
 METRICS: list[Metric] = [
@@ -102,6 +109,8 @@ METRICS: list[Metric] = [
     Metric("cash_flow_accrual_ratio", "Accrual ratio (cash flow)", "pct", "Quality", "quality"),
     Metric("cash_conversion_cycle", "Cash conversion cycle", "days", "Working capital",
            "working_capital"),
+    Metric("shareholder_yield", "Shareholder yield", "pct", "Capital allocation",
+           "capital_allocation"),
 ]
 BY_KEY = {m.key: m for m in METRICS}
 
@@ -112,7 +121,8 @@ _QUALITY_KEYS = [m.key for m in METRICS if m.source == "quality"]
 _QUALITY_EXTRAS = ("f_signals", "z_zone", "z_model")
 _QUALITY_COLS = ", ".join(f"q.{k}" for k in _QUALITY_KEYS + list(_QUALITY_EXTRAS))
 _WC_KEYS = [m.key for m in METRICS if m.source == "working_capital"]
-_NO_QUALITY = ", ".join([f"NULL::DOUBLE AS {k}" for k in _QUALITY_KEYS + _WC_KEYS]
+_CA_KEYS = [m.key for m in METRICS if m.source == "capital_allocation"]
+_NO_QUALITY = ", ".join([f"NULL::DOUBLE AS {k}" for k in _QUALITY_KEYS + _WC_KEYS + _CA_KEYS]
                         + [f"NULL::INTEGER AS f_signals", "NULL::VARCHAR AS z_zone",
                            "NULL::VARCHAR AS z_model"])
 
@@ -143,13 +153,15 @@ SELECT c.ticker, c.name, c.sic, c.sic_description AS industry, l.fiscal_year,
        {_cols(_RATIO_KEYS, NO_FY_VERSION)},
        {", ".join(f"v.{k}" for k in _VALUATION_KEYS)},
        {_QUALITY_COLS},
-       {", ".join(f"w.{k}" for k in _WC_KEYS)}
+       {", ".join(f"w.{k}" for k in _WC_KEYS)},
+       {", ".join(f"a.{k}" for k in _CA_KEYS)}
 FROM raw.companies c
 LEFT JOIN latest l ON l.ticker = c.ticker
 LEFT JOIN r ON r.ticker = c.ticker
 LEFT JOIN mart.valuation_snapshot v ON v.ticker = c.ticker
 LEFT JOIN mart.quality_scores q ON q.ticker = c.ticker AND q.fiscal_year = l.fiscal_year
 LEFT JOIN mart.working_capital w ON w.ticker = c.ticker AND w.fiscal_year = l.fiscal_year
+LEFT JOIN mart.capital_allocation a ON a.ticker = c.ticker AND a.fiscal_year = l.fiscal_year
 ORDER BY c.ticker
 """
 

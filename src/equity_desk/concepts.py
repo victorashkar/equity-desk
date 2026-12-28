@@ -216,6 +216,124 @@ def _lease_liability(v: Lookup, tagged: Tagged = frozenset()):
     return sum(v(t) for t in LEASE_PARTS), LEASE_PARTS, " + ".join(LEASE_PARTS)
 
 
+# Net debt issued (issue 152): the cash raised by borrowing less the cash
+# spent repaying debt in the year, read from the financing section of the cash
+# flow statement and from the tagged lines only (never from the change in the
+# balance sheet's debt). No single tag holds it: companies print between one
+# and six debt lines, under tags that overlap. The rules come from a scan of
+# the 100 companies' full company facts cached in data/raw and the cash flow
+# statements printed in the stored 10-Ks (data/library):
+# - Each "kind" is one printed line, and within a kind the first tag with a
+#   non-zero value is used (a tag with 0 is used only when no other tag of the
+#   kind has a value). Convertible notes are a kind of their own: Cisco's
+#   fiscal 2024 statement prints "Repayments of debt" ($9,826m, tagged
+#   RepaymentsOfOtherLongTermDebt) and "Repayments of Splunk convertible debt"
+#   ($3,140m) as two lines.
+# - Long-term proceeds and repayments: the generic tags, in the order below.
+#   Disney tags ProceedsFromIssuanceOfLongTermDebt ($5,075m, its printed
+#   "Borrowings") and a larger ProceedsFromIssuanceOfDebt; Verizon tags its
+#   long-term and asset-backed borrowings together ($27,600m =
+#   $18,268m + $9,338m as printed) under ProceedsFromIssuanceOfLongTermDebt
+#   and its repayments together ($19,800m) under
+#   RepaymentsOfDebtAndCapitalLeaseObligations; Micron's printed "Repayments
+#   of debt" ($9,255m in fiscal 2026) is RepaymentsOfDebt, beside a larger
+#   RepaymentsOfLongTermDebtAndCapitalSecurities. Only where no generic tag has
+#   a value are the unsecured and secured lines added (Goldman Sachs prints
+#   them as two lines, Welltower and Capital One too).
+# - Commercial paper: the net line where tagged (Apple's "Proceeds
+#   from/(Repayments of) commercial paper, net", $(2,032)m in fiscal 2025),
+#   otherwise issuances less repayments. Apple also tags the note's split of
+#   that net line by maturity (90 days or less, $(5,820)m, and more than 90
+#   days, $5,836m less $2,048m); those maturity tags are therefore left out
+#   whenever the commercial paper net line is tagged.
+# - Other short-term borrowings: the net line ProceedsFromRepaymentsOfShortTermDebt
+#   where tagged (Walmart's "Net change in short-term borrowings", Chevron's
+#   "Net borrowings (repayments) of short-term obligations", whose note splits
+#   it again by maturity); otherwise the three-months-or-less net line plus
+#   the more-than-three-months proceeds less repayments (Procter & Gamble
+#   prints these three), and the short-term and other short-term proceeds
+#   less repayments (Johnson & Johnson prints the first pair; AbbVie prints
+#   its proceeds under the first tag and its repayments under the second).
+# - Lines of credit: the net line, or the draws less the repayments.
+# A line the company prints under its own extension tag is not in the
+# company facts and stays out; the capital allocation mart's residual line
+# holds it. Finance lease principal payments are not debt here.
+DEBT_KINDS: tuple[tuple[str, int, tuple[str, ...]], ...] = (
+    # (kind, sign, tags in priority order)
+    ("long-term proceeds", 1, ("ProceedsFromIssuanceOfLongTermDebt", "ProceedsFromIssuanceOfDebt",
+                               "ProceedsFromIssuanceOfLongTermDebtAndCapitalSecuritiesNet",
+                               "ProceedsFromIssuanceOfSeniorLongTermDebt",
+                               "ProceedsFromDebtNetOfIssuanceCosts",
+                               "ProceedsFromIssuanceOfMediumTermNotes",
+                               "ProceedsFromIssuanceOfOtherLongTermDebt")),
+    ("long-term repayments", -1, ("RepaymentsOfLongTermDebt",
+                                  "RepaymentsOfDebtAndCapitalLeaseObligations", "RepaymentsOfDebt",
+                                  "RepaymentsOfLongTermDebtAndCapitalSecurities",
+                                  "RepaymentsOfSeniorDebt", "RepaymentsOfOtherLongTermDebt",
+                                  "RepaymentsOfOtherDebt")),
+    ("convertible proceeds", 1, ("ProceedsFromConvertibleDebt",)),
+    ("convertible repayments", -1, ("RepaymentsOfConvertibleDebt",)),
+    ("commercial paper, net", 1, ("ProceedsFromRepaymentsOfCommercialPaper",)),
+    ("commercial paper issued", 1, ("ProceedsFromIssuanceOfCommercialPaper",)),
+    ("commercial paper repaid", -1, ("RepaymentsOfCommercialPaper",)),
+    ("short-term, net", 1, ("ProceedsFromRepaymentsOfShortTermDebt",)),
+    ("short-term, 3 months or less, net", 1,
+     ("ProceedsFromRepaymentsOfShortTermDebtMaturingInThreeMonthsOrLess",)),
+    ("short-term, over 3 months, net", 1,
+     ("ProceedsFromRepaymentsOfShortTermDebtMaturingInMoreThanThreeMonths",)),
+    ("short-term, over 3 months, proceeds", 1, ("ProceedsFromShortTermDebtMaturingInMoreThanThreeMonths",)),
+    ("short-term, over 3 months, repayments", -1,
+     ("RepaymentsOfShortTermDebtMaturingInMoreThanThreeMonths",)),
+    ("short-term proceeds", 1, ("ProceedsFromShortTermDebt",)),
+    ("short-term repayments", -1, ("RepaymentsOfShortTermDebt",)),
+    ("other short-term proceeds", 1, ("ProceedsFromOtherShortTermDebt",)),
+    ("other short-term repayments", -1, ("RepaymentsOfOtherShortTermDebt",)),
+    ("lines of credit, net", 1, ("ProceedsFromRepaymentsOfLinesOfCredit",)),
+    ("lines of credit drawn", 1, ("ProceedsFromLinesOfCredit", "ProceedsFromLongTermLinesOfCredit")),
+    ("lines of credit repaid", -1, ("RepaymentsOfLinesOfCredit", "RepaymentsOfLongTermLinesOfCredit")),
+    ("unsecured proceeds", 1, ("ProceedsFromIssuanceOfUnsecuredDebt",)),
+    ("unsecured repayments", -1, ("RepaymentsOfUnsecuredDebt",)),
+    ("secured proceeds", 1, ("ProceedsFromIssuanceOfSecuredDebt",)),
+    ("secured repayments", -1, ("RepaymentsOfSecuredDebt",)),
+)
+DEBT_TAGS = tuple(t for _, _, tags in DEBT_KINDS for t in tags)
+_MATURITY_SPLIT = ("short-term, 3 months or less, net", "short-term, over 3 months, net",
+                   "short-term, over 3 months, proceeds", "short-term, over 3 months, repayments")
+
+
+def _kind_tag(v: Lookup, tags: tuple[str, ...]) -> str | None:
+    """The first tag of a kind with a non-zero value, else the first with a zero."""
+    with_value = [t for t in tags if v(t) is not None]
+    return next((t for t in with_value if v(t) != 0), with_value[0] if with_value else None)
+
+
+def _net_debt_issued(v: Lookup, tagged: Tagged = frozenset()):
+    """Net debt issued = the debt proceeds less the debt repayments the cash
+    flow statement tags (DEBT_KINDS, rules above); None when the year tags no
+    debt line at all."""
+    picked = {kind: (sign, _kind_tag(v, tags)) for kind, sign, tags in DEBT_KINDS}
+    skip = set()
+    if picked["commercial paper, net"][1]:
+        skip |= {"commercial paper issued", "commercial paper repaid", *_MATURITY_SPLIT}
+    if picked["short-term, net"][1]:
+        skip |= {*_MATURITY_SPLIT, "short-term proceeds", "short-term repayments",
+                 "other short-term proceeds", "other short-term repayments"}
+    if picked["short-term, over 3 months, net"][1]:
+        skip |= {"short-term, over 3 months, proceeds", "short-term, over 3 months, repayments"}
+    if picked["lines of credit, net"][1]:
+        skip |= {"lines of credit drawn", "lines of credit repaid"}
+    if picked["long-term proceeds"][1]:
+        skip |= {"unsecured proceeds", "secured proceeds"}
+    if picked["long-term repayments"][1]:
+        skip |= {"unsecured repayments", "secured repayments"}
+    used = [(sign, tag) for kind, (sign, tag) in picked.items() if tag and kind not in skip]
+    if not used:
+        return None
+    value = sum(sign * v(tag) for sign, tag in used)
+    formula = " ".join(("+ " if sign > 0 else "- ") + tag for sign, tag in used).removeprefix("+ ")
+    return value, tuple(tag for _, tag in used), formula
+
+
 @dataclass(frozen=True)
 class Concept:
     key: str
@@ -337,6 +455,53 @@ CONCEPTS: tuple[Concept, ...] = (
     Concept("buybacks", "Share repurchases", "cashflow", "duration", "USD",
             ("PaymentsForRepurchaseOfCommonStock",),
             "Cash spent buying back the company's own shares."),
+    # Where the cash went (issue 152, mart.capital_allocation). Not core:
+    # a company that buys no business, issues no shares or has no debt prints
+    # no such line. The tags come from the same scan as DEBT_KINDS:
+    # - Acquisitions: PaymentsToAcquireBusinessesNetOfCashAcquired for 66 of
+    #   the 100 companies since fiscal 2023, PaymentsToAcquireBusinessesGross
+    #   for Johnson & Johnson, Marsh and Southern, and
+    #   PaymentsToAcquireBusinessesAndInterestInAffiliates for RTX. Purchases
+    #   of equity-method stakes and other investments are left out (they are
+    #   investments, not businesses bought), and so is Coca-Cola's
+    #   "Acquisitions of businesses, equity method investments and
+    #   nonmarketable securities", which it tags with its own extension, as
+    #   Microsoft does its "Acquisition of companies, net of cash acquired and
+    #   divestitures, and purchases of intangible and other assets" ($69,132m
+    #   in fiscal 2024, the year it bought Activision Blizzard): both land in
+    #   the capital allocation's residual, never in Acquisitions.
+    # - Shares issued: the cash received for new shares, mostly from options
+    #   exercised and employee purchase plans, under six tags; the first with
+    #   a value is used.
+    # - Change in cash: the cash flow statement's last line, including the
+    #   effect of exchange rates (95 companies) and, where a company tags only
+    #   the change before that effect (5), that one.
+    Concept("acquisitions", "Acquisitions", "cashflow", "duration", "USD",
+            ("PaymentsToAcquireBusinessesNetOfCashAcquired", "PaymentsToAcquireBusinessesGross",
+             "PaymentsToAcquireBusinessesAndInterestInAffiliates"),
+            "Cash paid to buy other businesses, after the cash those businesses held.",
+            core=False),
+    Concept("net_debt_issued", "Net debt issued", "cashflow", "duration", "USD", (),
+            "Cash raised by borrowing less cash spent repaying debt: negative when the company "
+            "paid down more than it borrowed.",
+            Derivation(DEBT_TAGS, "the debt proceeds less the debt repayments tagged on the cash "
+                       "flow statement, one tag per printed line (concepts.DEBT_KINDS)",
+                       _net_debt_issued),
+            core=False),
+    Concept("shares_issued", "Shares issued", "cashflow", "duration", "USD",
+            ("ProceedsFromIssuanceOfCommonStock", "ProceedsFromStockOptionsExercised",
+             "ProceedsFromIssuanceOfSharesUnderIncentiveAndShareBasedCompensationPlansIncludingStockOptions",
+             "ProceedsFromStockPlans",
+             "ProceedsFromIssuanceOfSharesUnderIncentiveAndShareBasedCompensationPlans",
+             "ProceedsFromIssuanceOrSaleOfEquity"),
+            "Cash received for new shares, mostly from employees exercising options: it offsets "
+            "the cash returned through buybacks.", core=False),
+    Concept("cash_change", "Change in cash", "cashflow", "duration", "USD",
+            ("CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsPeriodIncreaseDecreaseIncludingExchangeRateEffect",
+             "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsPeriodIncreaseDecreaseExcludingExchangeRateEffect",
+             "CashAndCashEquivalentsPeriodIncreaseDecrease"),
+            "How much the cash balance rose (or fell) over the year: the last line of the cash "
+            "flow statement.", core=False),
     # Balance sheet
     Concept("cash", "Cash and equivalents", "balance", "instant", "USD",
             ("CashAndCashEquivalentsAtCarryingValue",
@@ -493,6 +658,10 @@ QUALITY_CONCEPTS = ("retained_earnings",)
 # inventory and payables for days sales, inventory and payables outstanding.
 # Traced by the fact family, not asked about.
 WORKING_CAPITAL_CONCEPTS = ("receivables", "inventory", "payables")
+
+# Lines read only by the capital allocation split and the shareholder yield
+# (issue 152). Traced by the fact family, not asked about.
+CAPITAL_ALLOCATION_CONCEPTS = ("acquisitions", "net_debt_issued", "shares_issued", "cash_change")
 
 CONCEPTS_BY_KEY = {c.key: c for c in CONCEPTS}
 CORE_CONCEPTS = tuple(c for c in CONCEPTS if c.core)

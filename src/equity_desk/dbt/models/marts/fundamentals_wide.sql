@@ -43,6 +43,11 @@ SELECT
     max(value) FILTER (WHERE concept = 'receivables')                  AS receivables,
     max(value) FILTER (WHERE concept = 'inventory')                    AS inventory,
     max(value) FILTER (WHERE concept = 'payables')                     AS payables,
+    -- Where the cash went (mart.capital_allocation)
+    max(value) FILTER (WHERE concept = 'acquisitions')                 AS acquisitions,
+    max(value) FILTER (WHERE concept = 'net_debt_issued')              AS net_debt_issued,
+    max(value) FILTER (WHERE concept = 'shares_issued')                AS shares_issued,
+    max(value) FILTER (WHERE concept = 'cash_change')                  AS cash_change,
     -- The bridge from enterprise value to equity value (bridge.py)
     max(value) FILTER (WHERE concept = 'short_term_investments')       AS short_term_investments,
     max(value) FILTER (WHERE concept = 'operating_lease_liability')    AS operating_lease_liability,

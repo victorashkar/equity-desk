@@ -1,7 +1,7 @@
 {
   "run": {
     "command": "python -m equity_desk.bench",
-    "started_at": "2026-12-27T13:52:10-08:00",
+    "started_at": "2026-12-27T17:11:26-08:00",
     "machine": {
       "os": "macOS 26.5.1",
       "arch": "arm64",
@@ -17,14 +17,14 @@
       "scikit-learn": "1.9.1",
       "networkx": "3.6.1"
     },
-    "commit": "8c1fb2411a96",
+    "commit": "27fbbf47eae1",
     "uncommitted_code_or_data": false
   },
   "extract_retrieved": "2026-12-24",
   "companies": 100,
   "rows": {
-    "fundamentals": 29277,
-    "xbrl_facts": 76320,
+    "fundamentals": 32564,
+    "xbrl_facts": 82835,
     "price_rows": 250997,
     "ratio_rows": 15984
   },
@@ -1171,6 +1171,344 @@
         ]
       }
     },
+    "capital_allocation_lines": {
+      "acquisitions": {
+        "companies": 57,
+        "finance_division": 12,
+        "in": [
+          "ABBV",
+          "ADP",
+          "AMGN",
+          "AMT",
+          "ANET",
+          "AVGO",
+          "AXP",
+          "BLK",
+          "BRK-B",
+          "BX",
+          "CAT",
+          "CDNS",
+          "CEG",
+          "CMCSA",
+          "COF",
+          "CRM",
+          "CRWD",
+          "CSCO",
+          "CSX",
+          "CVNA",
+          "CVS",
+          "CVX",
+          "EQIX",
+          "GE",
+          "HD",
+          "IBM",
+          "ICE",
+          "JNJ",
+          "JPM",
+          "LOW",
+          "MA",
+          "MCK",
+          "MRK",
+          "MRSH",
+          "NEM",
+          "NFLX",
+          "NVDA",
+          "PANW",
+          "PG",
+          "PLD",
+          "PWR",
+          "SBUX",
+          "SNOW",
+          "SO",
+          "SPGI",
+          "T",
+          "TMO",
+          "TMUS",
+          "TSLA",
+          "UBER",
+          "UNH",
+          "UPS",
+          "V",
+          "VZ",
+          "WM",
+          "WMB",
+          "WMT"
+        ]
+      },
+      "net_debt_issued": {
+        "companies": 95,
+        "finance_division": 23,
+        "in": [
+          "AAPL",
+          "ABBV",
+          "ADP",
+          "AMD",
+          "AMGN",
+          "AMT",
+          "AMZN",
+          "APP",
+          "AVGO",
+          "AXP",
+          "BAC",
+          "BKNG",
+          "BLK",
+          "BNY",
+          "BRK-B",
+          "BX",
+          "C",
+          "CAT",
+          "CDNS",
+          "CEG",
+          "CMCSA",
+          "CME",
+          "COF",
+          "COST",
+          "CRM",
+          "CSCO",
+          "CSX",
+          "CVNA",
+          "CVS",
+          "CVX",
+          "DIS",
+          "DUK",
+          "EQIX",
+          "GE",
+          "GOOGL",
+          "GS",
+          "HCA",
+          "HD",
+          "IBKR",
+          "IBM",
+          "ICE",
+          "INTC",
+          "JNJ",
+          "JPM",
+          "KO",
+          "LLY",
+          "LOW",
+          "MA",
+          "MAR",
+          "MCD",
+          "MCK",
+          "META",
+          "MRK",
+          "MRSH",
+          "MS",
+          "MSFT",
+          "MU",
+          "NEE",
+          "NEM",
+          "NET",
+          "NFLX",
+          "NVDA",
+          "ORCL",
+          "PANW",
+          "PG",
+          "PGR",
+          "PM",
+          "PWR",
+          "RCL",
+          "RTX",
+          "SBUX",
+          "SCCO",
+          "SCHW",
+          "SNOW",
+          "SNPS",
+          "SO",
+          "SPG",
+          "SPGI",
+          "T",
+          "TJX",
+          "TMO",
+          "TMUS",
+          "TSLA",
+          "TXN",
+          "UBER",
+          "UNH",
+          "UNP",
+          "UPS",
+          "V",
+          "VZ",
+          "WELL",
+          "WFC",
+          "WM",
+          "WMB",
+          "WMT"
+        ]
+      },
+      "shares_issued": {
+        "companies": 60,
+        "finance_division": 10,
+        "in": [
+          "ABBV",
+          "ABNB",
+          "AMD",
+          "AMT",
+          "ANET",
+          "APP",
+          "AVGO",
+          "AXP",
+          "BKNG",
+          "BLK",
+          "BNY",
+          "CAT",
+          "CDNS",
+          "COF",
+          "CRM",
+          "CRWD",
+          "CSCO",
+          "CSX",
+          "CVNA",
+          "CVS",
+          "CVX",
+          "DIS",
+          "DUK",
+          "EQIX",
+          "HD",
+          "IBM",
+          "INTC",
+          "KO",
+          "LOW",
+          "MA",
+          "MAR",
+          "MCD",
+          "MCK",
+          "MRK",
+          "MRSH",
+          "MSFT",
+          "NEE",
+          "NET",
+          "NFLX",
+          "NVDA",
+          "ORCL",
+          "PANW",
+          "PG",
+          "PLTR",
+          "SBUX",
+          "SCHW",
+          "SNOW",
+          "SO",
+          "SPGI",
+          "TJX",
+          "TSLA",
+          "TXN",
+          "UNH",
+          "UNP",
+          "UPS",
+          "V",
+          "WELL",
+          "WM",
+          "WMB",
+          "WMT"
+        ]
+      },
+      "cash_change": {
+        "companies": 100,
+        "finance_division": 24,
+        "in": [
+          "AAPL",
+          "ABBV",
+          "ABNB",
+          "ADP",
+          "AMD",
+          "AMGN",
+          "AMT",
+          "AMZN",
+          "ANET",
+          "APP",
+          "AVGO",
+          "AXP",
+          "BAC",
+          "BKNG",
+          "BLK",
+          "BNY",
+          "BRK-B",
+          "BX",
+          "C",
+          "CAT",
+          "CDNS",
+          "CEG",
+          "CMCSA",
+          "CME",
+          "COF",
+          "COST",
+          "CRM",
+          "CRWD",
+          "CSCO",
+          "CSX",
+          "CVNA",
+          "CVS",
+          "CVX",
+          "DIS",
+          "DUK",
+          "EQIX",
+          "GE",
+          "GOOGL",
+          "GS",
+          "HCA",
+          "HD",
+          "IBKR",
+          "IBM",
+          "ICE",
+          "INTC",
+          "JNJ",
+          "JPM",
+          "KO",
+          "LLY",
+          "LOW",
+          "MA",
+          "MAR",
+          "MCD",
+          "MCK",
+          "META",
+          "MRK",
+          "MRSH",
+          "MS",
+          "MSFT",
+          "MU",
+          "NEE",
+          "NEM",
+          "NET",
+          "NFLX",
+          "NVDA",
+          "ORCL",
+          "PANW",
+          "PG",
+          "PGR",
+          "PLD",
+          "PLTR",
+          "PM",
+          "PWR",
+          "RCL",
+          "RTX",
+          "SBUX",
+          "SCCO",
+          "SCHW",
+          "SNOW",
+          "SNPS",
+          "SO",
+          "SPG",
+          "SPGI",
+          "T",
+          "TJX",
+          "TMO",
+          "TMUS",
+          "TSLA",
+          "TXN",
+          "UBER",
+          "UNH",
+          "UNP",
+          "UPS",
+          "V",
+          "VZ",
+          "WELL",
+          "WFC",
+          "WM",
+          "WMB",
+          "WMT"
+        ]
+      }
+    },
     "overall_reported_only": 0.8044,
     "derived_values": 71,
     "complete_companies": 4,
@@ -1824,6 +2162,10 @@
           "inventory",
           "payables",
           "receivables"
+        ],
+        "capital_allocation_lines": [
+          "cash_change",
+          "net_debt_issued"
         ]
       },
       "ABBV": {
@@ -1857,6 +2199,12 @@
           "inventory",
           "payables",
           "receivables"
+        ],
+        "capital_allocation_lines": [
+          "acquisitions",
+          "cash_change",
+          "net_debt_issued",
+          "shares_issued"
         ]
       },
       "ABNB": {
@@ -1890,6 +2238,10 @@
         ],
         "working_capital_lines": [
           "payables"
+        ],
+        "capital_allocation_lines": [
+          "cash_change",
+          "shares_issued"
         ]
       },
       "ADP": {
@@ -1920,6 +2272,11 @@
         "working_capital_lines": [
           "payables",
           "receivables"
+        ],
+        "capital_allocation_lines": [
+          "acquisitions",
+          "cash_change",
+          "net_debt_issued"
         ]
       },
       "AMD": {
@@ -1954,6 +2311,11 @@
           "inventory",
           "payables",
           "receivables"
+        ],
+        "capital_allocation_lines": [
+          "cash_change",
+          "net_debt_issued",
+          "shares_issued"
         ]
       },
       "AMGN": {
@@ -1984,6 +2346,11 @@
           "inventory",
           "payables",
           "receivables"
+        ],
+        "capital_allocation_lines": [
+          "acquisitions",
+          "cash_change",
+          "net_debt_issued"
         ]
       },
       "AMT": {
@@ -2013,6 +2380,12 @@
         "working_capital_lines": [
           "payables",
           "receivables"
+        ],
+        "capital_allocation_lines": [
+          "acquisitions",
+          "cash_change",
+          "net_debt_issued",
+          "shares_issued"
         ]
       },
       "AMZN": {
@@ -2049,6 +2422,10 @@
           "inventory",
           "payables",
           "receivables"
+        ],
+        "capital_allocation_lines": [
+          "cash_change",
+          "net_debt_issued"
         ]
       },
       "ANET": {
@@ -2081,6 +2458,11 @@
           "inventory",
           "payables",
           "receivables"
+        ],
+        "capital_allocation_lines": [
+          "acquisitions",
+          "cash_change",
+          "shares_issued"
         ]
       },
       "APP": {
@@ -2113,6 +2495,11 @@
         "working_capital_lines": [
           "payables",
           "receivables"
+        ],
+        "capital_allocation_lines": [
+          "cash_change",
+          "net_debt_issued",
+          "shares_issued"
         ]
       },
       "AVGO": {
@@ -2141,6 +2528,12 @@
           "inventory",
           "payables",
           "receivables"
+        ],
+        "capital_allocation_lines": [
+          "acquisitions",
+          "cash_change",
+          "net_debt_issued",
+          "shares_issued"
         ]
       },
       "AXP": {
@@ -2177,6 +2570,12 @@
         ],
         "working_capital_lines": [
           "payables"
+        ],
+        "capital_allocation_lines": [
+          "acquisitions",
+          "cash_change",
+          "net_debt_issued",
+          "shares_issued"
         ]
       },
       "BAC": {
@@ -2215,7 +2614,11 @@
         "quality_lines": [
           "retained_earnings"
         ],
-        "working_capital_lines": []
+        "working_capital_lines": [],
+        "capital_allocation_lines": [
+          "cash_change",
+          "net_debt_issued"
+        ]
       },
       "BKNG": {
         "fiscal_year": 2025,
@@ -2245,6 +2648,11 @@
         "working_capital_lines": [
           "payables",
           "receivables"
+        ],
+        "capital_allocation_lines": [
+          "cash_change",
+          "net_debt_issued",
+          "shares_issued"
         ]
       },
       "BLK": {
@@ -2277,7 +2685,13 @@
         "quality_lines": [
           "retained_earnings"
         ],
-        "working_capital_lines": []
+        "working_capital_lines": [],
+        "capital_allocation_lines": [
+          "acquisitions",
+          "cash_change",
+          "net_debt_issued",
+          "shares_issued"
+        ]
       },
       "BNY": {
         "fiscal_year": 2025,
@@ -2313,7 +2727,12 @@
         "quality_lines": [
           "retained_earnings"
         ],
-        "working_capital_lines": []
+        "working_capital_lines": [],
+        "capital_allocation_lines": [
+          "cash_change",
+          "net_debt_issued",
+          "shares_issued"
+        ]
       },
       "BRK-B": {
         "fiscal_year": 2025,
@@ -2350,6 +2769,11 @@
         ],
         "working_capital_lines": [
           "inventory"
+        ],
+        "capital_allocation_lines": [
+          "acquisitions",
+          "cash_change",
+          "net_debt_issued"
         ]
       },
       "BX": {
@@ -2383,7 +2807,12 @@
         "quality_lines": [
           "retained_earnings"
         ],
-        "working_capital_lines": []
+        "working_capital_lines": [],
+        "capital_allocation_lines": [
+          "acquisitions",
+          "cash_change",
+          "net_debt_issued"
+        ]
       },
       "C": {
         "fiscal_year": 2025,
@@ -2418,7 +2847,11 @@
         "quality_lines": [
           "retained_earnings"
         ],
-        "working_capital_lines": []
+        "working_capital_lines": [],
+        "capital_allocation_lines": [
+          "cash_change",
+          "net_debt_issued"
+        ]
       },
       "CAT": {
         "fiscal_year": 2025,
@@ -2450,6 +2883,12 @@
           "inventory",
           "payables",
           "receivables"
+        ],
+        "capital_allocation_lines": [
+          "acquisitions",
+          "cash_change",
+          "net_debt_issued",
+          "shares_issued"
         ]
       },
       "CDNS": {
@@ -2486,6 +2925,12 @@
         "working_capital_lines": [
           "inventory",
           "receivables"
+        ],
+        "capital_allocation_lines": [
+          "acquisitions",
+          "cash_change",
+          "net_debt_issued",
+          "shares_issued"
         ]
       },
       "CEG": {
@@ -2519,6 +2964,11 @@
           "inventory",
           "payables",
           "receivables"
+        ],
+        "capital_allocation_lines": [
+          "acquisitions",
+          "cash_change",
+          "net_debt_issued"
         ]
       },
       "CMCSA": {
@@ -2553,6 +3003,11 @@
         "working_capital_lines": [
           "payables",
           "receivables"
+        ],
+        "capital_allocation_lines": [
+          "acquisitions",
+          "cash_change",
+          "net_debt_issued"
         ]
       },
       "CME": {
@@ -2585,6 +3040,10 @@
         "working_capital_lines": [
           "payables",
           "receivables"
+        ],
+        "capital_allocation_lines": [
+          "cash_change",
+          "net_debt_issued"
         ]
       },
       "COF": {
@@ -2620,7 +3079,13 @@
         "quality_lines": [
           "retained_earnings"
         ],
-        "working_capital_lines": []
+        "working_capital_lines": [],
+        "capital_allocation_lines": [
+          "acquisitions",
+          "cash_change",
+          "net_debt_issued",
+          "shares_issued"
+        ]
       },
       "COST": {
         "fiscal_year": 2026,
@@ -2650,6 +3115,10 @@
           "inventory",
           "payables",
           "receivables"
+        ],
+        "capital_allocation_lines": [
+          "cash_change",
+          "net_debt_issued"
         ]
       },
       "CRM": {
@@ -2677,6 +3146,12 @@
         ],
         "working_capital_lines": [
           "receivables"
+        ],
+        "capital_allocation_lines": [
+          "acquisitions",
+          "cash_change",
+          "net_debt_issued",
+          "shares_issued"
         ]
       },
       "CRWD": {
@@ -2712,6 +3187,11 @@
         "working_capital_lines": [
           "payables",
           "receivables"
+        ],
+        "capital_allocation_lines": [
+          "acquisitions",
+          "cash_change",
+          "shares_issued"
         ]
       },
       "CSCO": {
@@ -2744,6 +3224,12 @@
           "inventory",
           "payables",
           "receivables"
+        ],
+        "capital_allocation_lines": [
+          "acquisitions",
+          "cash_change",
+          "net_debt_issued",
+          "shares_issued"
         ]
       },
       "CSX": {
@@ -2775,6 +3261,12 @@
         "working_capital_lines": [
           "payables",
           "receivables"
+        ],
+        "capital_allocation_lines": [
+          "acquisitions",
+          "cash_change",
+          "net_debt_issued",
+          "shares_issued"
         ]
       },
       "CVNA": {
@@ -2808,6 +3300,12 @@
           "inventory",
           "payables",
           "receivables"
+        ],
+        "capital_allocation_lines": [
+          "acquisitions",
+          "cash_change",
+          "net_debt_issued",
+          "shares_issued"
         ]
       },
       "CVS": {
@@ -2842,6 +3340,12 @@
           "inventory",
           "payables",
           "receivables"
+        ],
+        "capital_allocation_lines": [
+          "acquisitions",
+          "cash_change",
+          "net_debt_issued",
+          "shares_issued"
         ]
       },
       "CVX": {
@@ -2872,6 +3376,12 @@
           "inventory",
           "payables",
           "receivables"
+        ],
+        "capital_allocation_lines": [
+          "acquisitions",
+          "cash_change",
+          "net_debt_issued",
+          "shares_issued"
         ]
       },
       "DIS": {
@@ -2905,6 +3415,11 @@
           "inventory",
           "payables",
           "receivables"
+        ],
+        "capital_allocation_lines": [
+          "cash_change",
+          "net_debt_issued",
+          "shares_issued"
         ]
       },
       "DUK": {
@@ -2940,6 +3455,11 @@
           "inventory",
           "payables",
           "receivables"
+        ],
+        "capital_allocation_lines": [
+          "cash_change",
+          "net_debt_issued",
+          "shares_issued"
         ]
       },
       "EQIX": {
@@ -2973,6 +3493,12 @@
         "working_capital_lines": [
           "payables",
           "receivables"
+        ],
+        "capital_allocation_lines": [
+          "acquisitions",
+          "cash_change",
+          "net_debt_issued",
+          "shares_issued"
         ]
       },
       "GE": {
@@ -3003,6 +3529,11 @@
           "inventory",
           "payables",
           "receivables"
+        ],
+        "capital_allocation_lines": [
+          "acquisitions",
+          "cash_change",
+          "net_debt_issued"
         ]
       },
       "GOOGL": {
@@ -3034,6 +3565,10 @@
         "working_capital_lines": [
           "payables",
           "receivables"
+        ],
+        "capital_allocation_lines": [
+          "cash_change",
+          "net_debt_issued"
         ]
       },
       "GS": {
@@ -3069,7 +3604,11 @@
         "quality_lines": [
           "retained_earnings"
         ],
-        "working_capital_lines": []
+        "working_capital_lines": [],
+        "capital_allocation_lines": [
+          "cash_change",
+          "net_debt_issued"
+        ]
       },
       "HCA": {
         "fiscal_year": 2025,
@@ -3103,6 +3642,10 @@
           "inventory",
           "payables",
           "receivables"
+        ],
+        "capital_allocation_lines": [
+          "cash_change",
+          "net_debt_issued"
         ]
       },
       "HD": {
@@ -3132,6 +3675,12 @@
           "inventory",
           "payables",
           "receivables"
+        ],
+        "capital_allocation_lines": [
+          "acquisitions",
+          "cash_change",
+          "net_debt_issued",
+          "shares_issued"
         ]
       },
       "IBKR": {
@@ -3167,7 +3716,11 @@
         "quality_lines": [
           "retained_earnings"
         ],
-        "working_capital_lines": []
+        "working_capital_lines": [],
+        "capital_allocation_lines": [
+          "cash_change",
+          "net_debt_issued"
+        ]
       },
       "IBM": {
         "fiscal_year": 2025,
@@ -3199,6 +3752,12 @@
           "inventory",
           "payables",
           "receivables"
+        ],
+        "capital_allocation_lines": [
+          "acquisitions",
+          "cash_change",
+          "net_debt_issued",
+          "shares_issued"
         ]
       },
       "ICE": {
@@ -3229,6 +3788,11 @@
         ],
         "working_capital_lines": [
           "receivables"
+        ],
+        "capital_allocation_lines": [
+          "acquisitions",
+          "cash_change",
+          "net_debt_issued"
         ]
       },
       "INTC": {
@@ -3260,6 +3824,11 @@
           "inventory",
           "payables",
           "receivables"
+        ],
+        "capital_allocation_lines": [
+          "cash_change",
+          "net_debt_issued",
+          "shares_issued"
         ]
       },
       "JNJ": {
@@ -3289,6 +3858,11 @@
           "inventory",
           "payables",
           "receivables"
+        ],
+        "capital_allocation_lines": [
+          "acquisitions",
+          "cash_change",
+          "net_debt_issued"
         ]
       },
       "JPM": {
@@ -3325,7 +3899,12 @@
         "quality_lines": [
           "retained_earnings"
         ],
-        "working_capital_lines": []
+        "working_capital_lines": [],
+        "capital_allocation_lines": [
+          "acquisitions",
+          "cash_change",
+          "net_debt_issued"
+        ]
       },
       "KO": {
         "fiscal_year": 2025,
@@ -3357,6 +3936,11 @@
           "inventory",
           "payables",
           "receivables"
+        ],
+        "capital_allocation_lines": [
+          "cash_change",
+          "net_debt_issued",
+          "shares_issued"
         ]
       },
       "LLY": {
@@ -3387,6 +3971,10 @@
           "inventory",
           "payables",
           "receivables"
+        ],
+        "capital_allocation_lines": [
+          "cash_change",
+          "net_debt_issued"
         ]
       },
       "LOW": {
@@ -3417,6 +4005,12 @@
           "inventory",
           "payables",
           "receivables"
+        ],
+        "capital_allocation_lines": [
+          "acquisitions",
+          "cash_change",
+          "net_debt_issued",
+          "shares_issued"
         ]
       },
       "MA": {
@@ -3446,6 +4040,12 @@
         "working_capital_lines": [
           "payables",
           "receivables"
+        ],
+        "capital_allocation_lines": [
+          "acquisitions",
+          "cash_change",
+          "net_debt_issued",
+          "shares_issued"
         ]
       },
       "MAR": {
@@ -3478,6 +4078,11 @@
         "working_capital_lines": [
           "payables",
           "receivables"
+        ],
+        "capital_allocation_lines": [
+          "cash_change",
+          "net_debt_issued",
+          "shares_issued"
         ]
       },
       "MCD": {
@@ -3509,6 +4114,11 @@
           "inventory",
           "payables",
           "receivables"
+        ],
+        "capital_allocation_lines": [
+          "cash_change",
+          "net_debt_issued",
+          "shares_issued"
         ]
       },
       "MCK": {
@@ -3540,6 +4150,12 @@
           "inventory",
           "payables",
           "receivables"
+        ],
+        "capital_allocation_lines": [
+          "acquisitions",
+          "cash_change",
+          "net_debt_issued",
+          "shares_issued"
         ]
       },
       "META": {
@@ -3570,6 +4186,10 @@
         "working_capital_lines": [
           "payables",
           "receivables"
+        ],
+        "capital_allocation_lines": [
+          "cash_change",
+          "net_debt_issued"
         ]
       },
       "MRK": {
@@ -3603,6 +4223,12 @@
           "inventory",
           "payables",
           "receivables"
+        ],
+        "capital_allocation_lines": [
+          "acquisitions",
+          "cash_change",
+          "net_debt_issued",
+          "shares_issued"
         ]
       },
       "MRSH": {
@@ -3635,6 +4261,12 @@
         ],
         "working_capital_lines": [
           "receivables"
+        ],
+        "capital_allocation_lines": [
+          "acquisitions",
+          "cash_change",
+          "net_debt_issued",
+          "shares_issued"
         ]
       },
       "MS": {
@@ -3671,7 +4303,11 @@
         "quality_lines": [
           "retained_earnings"
         ],
-        "working_capital_lines": []
+        "working_capital_lines": [],
+        "capital_allocation_lines": [
+          "cash_change",
+          "net_debt_issued"
+        ]
       },
       "MSFT": {
         "fiscal_year": 2026,
@@ -3701,6 +4337,11 @@
           "inventory",
           "payables",
           "receivables"
+        ],
+        "capital_allocation_lines": [
+          "cash_change",
+          "net_debt_issued",
+          "shares_issued"
         ]
       },
       "MU": {
@@ -3725,6 +4366,10 @@
           "inventory",
           "payables",
           "receivables"
+        ],
+        "capital_allocation_lines": [
+          "cash_change",
+          "net_debt_issued"
         ]
       },
       "NEE": {
@@ -3761,6 +4406,11 @@
           "inventory",
           "payables",
           "receivables"
+        ],
+        "capital_allocation_lines": [
+          "cash_change",
+          "net_debt_issued",
+          "shares_issued"
         ]
       },
       "NEM": {
@@ -3792,6 +4442,11 @@
         "working_capital_lines": [
           "payables",
           "receivables"
+        ],
+        "capital_allocation_lines": [
+          "acquisitions",
+          "cash_change",
+          "net_debt_issued"
         ]
       },
       "NET": {
@@ -3823,6 +4478,11 @@
         "working_capital_lines": [
           "payables",
           "receivables"
+        ],
+        "capital_allocation_lines": [
+          "cash_change",
+          "net_debt_issued",
+          "shares_issued"
         ]
       },
       "NFLX": {
@@ -3853,6 +4513,12 @@
         ],
         "working_capital_lines": [
           "payables"
+        ],
+        "capital_allocation_lines": [
+          "acquisitions",
+          "cash_change",
+          "net_debt_issued",
+          "shares_issued"
         ]
       },
       "NVDA": {
@@ -3879,6 +4545,12 @@
           "inventory",
           "payables",
           "receivables"
+        ],
+        "capital_allocation_lines": [
+          "acquisitions",
+          "cash_change",
+          "net_debt_issued",
+          "shares_issued"
         ]
       },
       "ORCL": {
@@ -3914,6 +4586,11 @@
         "working_capital_lines": [
           "payables",
           "receivables"
+        ],
+        "capital_allocation_lines": [
+          "cash_change",
+          "net_debt_issued",
+          "shares_issued"
         ]
       },
       "PANW": {
@@ -3949,6 +4626,12 @@
           "inventory",
           "payables",
           "receivables"
+        ],
+        "capital_allocation_lines": [
+          "acquisitions",
+          "cash_change",
+          "net_debt_issued",
+          "shares_issued"
         ]
       },
       "PG": {
@@ -3977,6 +4660,12 @@
           "inventory",
           "payables",
           "receivables"
+        ],
+        "capital_allocation_lines": [
+          "acquisitions",
+          "cash_change",
+          "net_debt_issued",
+          "shares_issued"
         ]
       },
       "PGR": {
@@ -4009,7 +4698,11 @@
         "quality_lines": [
           "retained_earnings"
         ],
-        "working_capital_lines": []
+        "working_capital_lines": [],
+        "capital_allocation_lines": [
+          "cash_change",
+          "net_debt_issued"
+        ]
       },
       "PLD": {
         "fiscal_year": 2025,
@@ -4041,7 +4734,11 @@
         "quality_lines": [
           "retained_earnings"
         ],
-        "working_capital_lines": []
+        "working_capital_lines": [],
+        "capital_allocation_lines": [
+          "acquisitions",
+          "cash_change"
+        ]
       },
       "PLTR": {
         "fiscal_year": 2025,
@@ -4074,6 +4771,10 @@
         "working_capital_lines": [
           "payables",
           "receivables"
+        ],
+        "capital_allocation_lines": [
+          "cash_change",
+          "shares_issued"
         ]
       },
       "PM": {
@@ -4104,6 +4805,10 @@
           "inventory",
           "payables",
           "receivables"
+        ],
+        "capital_allocation_lines": [
+          "cash_change",
+          "net_debt_issued"
         ]
       },
       "PWR": {
@@ -4133,6 +4838,11 @@
           "inventory",
           "payables",
           "receivables"
+        ],
+        "capital_allocation_lines": [
+          "acquisitions",
+          "cash_change",
+          "net_debt_issued"
         ]
       },
       "RCL": {
@@ -4162,6 +4872,10 @@
           "inventory",
           "payables",
           "receivables"
+        ],
+        "capital_allocation_lines": [
+          "cash_change",
+          "net_debt_issued"
         ]
       },
       "RTX": {
@@ -4195,6 +4909,10 @@
           "inventory",
           "payables",
           "receivables"
+        ],
+        "capital_allocation_lines": [
+          "cash_change",
+          "net_debt_issued"
         ]
       },
       "SBUX": {
@@ -4227,6 +4945,12 @@
           "inventory",
           "payables",
           "receivables"
+        ],
+        "capital_allocation_lines": [
+          "acquisitions",
+          "cash_change",
+          "net_debt_issued",
+          "shares_issued"
         ]
       },
       "SCCO": {
@@ -4260,6 +4984,10 @@
           "inventory",
           "payables",
           "receivables"
+        ],
+        "capital_allocation_lines": [
+          "cash_change",
+          "net_debt_issued"
         ]
       },
       "SCHW": {
@@ -4298,7 +5026,12 @@
         "quality_lines": [
           "retained_earnings"
         ],
-        "working_capital_lines": []
+        "working_capital_lines": [],
+        "capital_allocation_lines": [
+          "cash_change",
+          "net_debt_issued",
+          "shares_issued"
+        ]
       },
       "SNOW": {
         "fiscal_year": 2026,
@@ -4331,6 +5064,12 @@
         "working_capital_lines": [
           "payables",
           "receivables"
+        ],
+        "capital_allocation_lines": [
+          "acquisitions",
+          "cash_change",
+          "net_debt_issued",
+          "shares_issued"
         ]
       },
       "SNPS": {
@@ -4365,6 +5104,10 @@
           "inventory",
           "payables",
           "receivables"
+        ],
+        "capital_allocation_lines": [
+          "cash_change",
+          "net_debt_issued"
         ]
       },
       "SO": {
@@ -4394,6 +5137,12 @@
         ],
         "working_capital_lines": [
           "payables"
+        ],
+        "capital_allocation_lines": [
+          "acquisitions",
+          "cash_change",
+          "net_debt_issued",
+          "shares_issued"
         ]
       },
       "SPG": {
@@ -4424,7 +5173,11 @@
         "quality_lines": [
           "retained_earnings"
         ],
-        "working_capital_lines": []
+        "working_capital_lines": [],
+        "capital_allocation_lines": [
+          "cash_change",
+          "net_debt_issued"
+        ]
       },
       "SPGI": {
         "fiscal_year": 2025,
@@ -4454,6 +5207,12 @@
         "working_capital_lines": [
           "payables",
           "receivables"
+        ],
+        "capital_allocation_lines": [
+          "acquisitions",
+          "cash_change",
+          "net_debt_issued",
+          "shares_issued"
         ]
       },
       "T": {
@@ -4486,6 +5245,11 @@
         "working_capital_lines": [
           "payables",
           "receivables"
+        ],
+        "capital_allocation_lines": [
+          "acquisitions",
+          "cash_change",
+          "net_debt_issued"
         ]
       },
       "TJX": {
@@ -4518,6 +5282,11 @@
           "inventory",
           "payables",
           "receivables"
+        ],
+        "capital_allocation_lines": [
+          "cash_change",
+          "net_debt_issued",
+          "shares_issued"
         ]
       },
       "TMO": {
@@ -4553,6 +5322,11 @@
           "inventory",
           "payables",
           "receivables"
+        ],
+        "capital_allocation_lines": [
+          "acquisitions",
+          "cash_change",
+          "net_debt_issued"
         ]
       },
       "TMUS": {
@@ -4588,6 +5362,11 @@
           "inventory",
           "payables",
           "receivables"
+        ],
+        "capital_allocation_lines": [
+          "acquisitions",
+          "cash_change",
+          "net_debt_issued"
         ]
       },
       "TSLA": {
@@ -4621,6 +5400,12 @@
           "inventory",
           "payables",
           "receivables"
+        ],
+        "capital_allocation_lines": [
+          "acquisitions",
+          "cash_change",
+          "net_debt_issued",
+          "shares_issued"
         ]
       },
       "TXN": {
@@ -4651,6 +5436,11 @@
           "inventory",
           "payables",
           "receivables"
+        ],
+        "capital_allocation_lines": [
+          "cash_change",
+          "net_debt_issued",
+          "shares_issued"
         ]
       },
       "UBER": {
@@ -4683,6 +5473,11 @@
         "working_capital_lines": [
           "payables",
           "receivables"
+        ],
+        "capital_allocation_lines": [
+          "acquisitions",
+          "cash_change",
+          "net_debt_issued"
         ]
       },
       "UNH": {
@@ -4714,6 +5509,12 @@
         "working_capital_lines": [
           "inventory",
           "receivables"
+        ],
+        "capital_allocation_lines": [
+          "acquisitions",
+          "cash_change",
+          "net_debt_issued",
+          "shares_issued"
         ]
       },
       "UNP": {
@@ -4746,6 +5547,11 @@
         "working_capital_lines": [
           "payables",
           "receivables"
+        ],
+        "capital_allocation_lines": [
+          "cash_change",
+          "net_debt_issued",
+          "shares_issued"
         ]
       },
       "UPS": {
@@ -4779,6 +5585,12 @@
           "inventory",
           "payables",
           "receivables"
+        ],
+        "capital_allocation_lines": [
+          "acquisitions",
+          "cash_change",
+          "net_debt_issued",
+          "shares_issued"
         ]
       },
       "V": {
@@ -4811,6 +5623,12 @@
         "working_capital_lines": [
           "payables",
           "receivables"
+        ],
+        "capital_allocation_lines": [
+          "acquisitions",
+          "cash_change",
+          "net_debt_issued",
+          "shares_issued"
         ]
       },
       "VZ": {
@@ -4847,6 +5665,11 @@
           "inventory",
           "payables",
           "receivables"
+        ],
+        "capital_allocation_lines": [
+          "acquisitions",
+          "cash_change",
+          "net_debt_issued"
         ]
       },
       "WELL": {
@@ -4883,6 +5706,11 @@
         ],
         "working_capital_lines": [
           "payables"
+        ],
+        "capital_allocation_lines": [
+          "cash_change",
+          "net_debt_issued",
+          "shares_issued"
         ]
       },
       "WFC": {
@@ -4919,7 +5747,11 @@
         "quality_lines": [
           "retained_earnings"
         ],
-        "working_capital_lines": []
+        "working_capital_lines": [],
+        "capital_allocation_lines": [
+          "cash_change",
+          "net_debt_issued"
+        ]
       },
       "WM": {
         "fiscal_year": 2025,
@@ -4949,6 +5781,12 @@
         "working_capital_lines": [
           "payables",
           "receivables"
+        ],
+        "capital_allocation_lines": [
+          "acquisitions",
+          "cash_change",
+          "net_debt_issued",
+          "shares_issued"
         ]
       },
       "WMB": {
@@ -4984,6 +5822,12 @@
           "inventory",
           "payables",
           "receivables"
+        ],
+        "capital_allocation_lines": [
+          "acquisitions",
+          "cash_change",
+          "net_debt_issued",
+          "shares_issued"
         ]
       },
       "WMT": {
@@ -5017,6 +5861,12 @@
           "inventory",
           "payables",
           "receivables"
+        ],
+        "capital_allocation_lines": [
+          "acquisitions",
+          "cash_change",
+          "net_debt_issued",
+          "shares_issued"
         ]
       }
     }
@@ -5099,6 +5949,85 @@
   "working_capital_reconciliation": {
     "checked": 6993,
     "both_missing": 3298,
+    "mismatch_count": 0,
+    "mismatches": []
+  },
+  "capital_allocation": {
+    "company_years": 999,
+    "with_split": 855,
+    "with_yield": 935,
+    "bank_broker_exchange_years": 144,
+    "companies": 100,
+    "latest_with_split": 85,
+    "latest_with_yield": 98,
+    "median_residual_share_latest": 0.11807426496427316,
+    "latest_shares_of_operating_cash_flow": {
+      "to_capex": 0.41332354459102766,
+      "to_acquisitions": 0.051535637674403716,
+      "to_dividends": 0.1679642624767652,
+      "to_buybacks": 0.23698048846508324,
+      "to_debt": -0.09466948935077274,
+      "to_cash": 0.07078874757183329,
+      "to_other": 0.15407680857165962
+    },
+    "lowest_yields": [
+      {
+        "ticker": "CVNA",
+        "fiscal_year": 2025,
+        "yield": -0.009
+      },
+      {
+        "ticker": "INTC",
+        "fiscal_year": 2025,
+        "yield": -0.0044
+      },
+      {
+        "ticker": "BLK",
+        "fiscal_year": 2025,
+        "yield": -0.001
+      },
+      {
+        "ticker": "TSLA",
+        "fiscal_year": 2025,
+        "yield": -0.0008
+      },
+      {
+        "ticker": "NET",
+        "fiscal_year": 2025,
+        "yield": -0.0004
+      }
+    ],
+    "highest_yields": [
+      {
+        "ticker": "WFC",
+        "fiscal_year": 2025,
+        "yield": 0.0784
+      },
+      {
+        "ticker": "CVX",
+        "fiscal_year": 2025,
+        "yield": 0.0797
+      },
+      {
+        "ticker": "C",
+        "fiscal_year": 2025,
+        "yield": 0.0892
+      },
+      {
+        "ticker": "HCA",
+        "fiscal_year": 2025,
+        "yield": 0.1009
+      },
+      {
+        "ticker": "CMCSA",
+        "fiscal_year": 2025,
+        "yield": 0.1106
+      }
+    ]
+  },
+  "capital_allocation_reconciliation": {
+    "checked": 10989,
+    "both_missing": 1264,
     "mismatch_count": 0,
     "mismatches": []
   },
@@ -5254,8 +6183,8 @@
     "companies": 100,
     "complete_defaults": 55,
     "attribution_all_moved": {
-      "p50_ms": 76.6,
-      "p95_ms": 77.46,
+      "p50_ms": 76.14,
+      "p95_ms": 77.3,
       "n": 55,
       "available": 55,
       "max_sum_error": 9.094947017729282e-13
@@ -5892,8 +6821,8 @@
       "sbc_rate": 2
     },
     "slider_recompute": {
-      "p50_ms": 19.31,
-      "p95_ms": 22.18,
+      "p50_ms": 20.45,
+      "p95_ms": 23.18,
       "n": 200
     },
     "reverse_dcf": {
@@ -7494,8 +8423,8 @@
     "companies": 100,
     "basis": {
       "FY": 5615,
-      "TTM": 5757,
-      "none": 381
+      "none": 381,
+      "TTM": 5757
     },
     "first_ttm": "2021-11-30",
     "pe": {
@@ -28201,8 +29130,8 @@
       "documents": 10,
       "passages": 3708,
       "vocabulary": 109785,
-      "load_s": 0.008,
-      "index_build_s": 0.305,
+      "load_s": 0.009,
+      "index_build_s": 0.299,
       "retrieval": {
         "queries": 22,
         "k": 5,
@@ -28267,9 +29196,9 @@
       },
       "latency": {
         "searches": 440,
-        "median_ms": 0.89,
-        "p95_ms": 1.1,
-        "max_ms": 1.58
+        "median_ms": 0.91,
+        "p95_ms": 1.08,
+        "max_ms": 1.34
       }
     },
     "universe": {
@@ -28354,11 +29283,11 @@
       "p-msft-copilot"
     ],
     "latency_ms": {
-      "median": 1.27,
-      "p95": 3.39,
-      "max": 8.66
+      "median": 1.34,
+      "p95": 3.25,
+      "max": 8.47
     },
-    "setup_s": 0.333
+    "setup_s": 0.324
   },
   "peers": {
     "companies": 100,
@@ -28518,8 +29447,8 @@
         "in_group": 59
       }
     },
-    "fit_ms": 54.0,
-    "graph_build_ms": 4.2
+    "fit_ms": 49.5,
+    "graph_build_ms": 4.0
   },
   "freshness": {
     "as_of": "2026-12-27",
@@ -28558,7 +29487,7 @@
       },
       {
         "table": "raw.xbrl_facts",
-        "rows": 76320,
+        "rows": 82835,
         "retrieved_at": "2026-12-22T10:12:13Z",
         "age_days": 5,
         "max_age_days": 8,
@@ -28744,18 +29673,18 @@
   },
   "speed": {
     "warehouse_build": {
-      "p50_ms": 9584.12,
-      "p95_ms": 9806.47,
+      "p50_ms": 10014.76,
+      "p95_ms": 10154.96,
       "n": 5
     },
     "company_view_queries": {
-      "p50_ms": 8.99,
-      "p95_ms": 9.89,
+      "p50_ms": 9.2,
+      "p95_ms": 10.11,
       "n": 100
     },
     "screener_refresh": {
-      "p50_ms": 5.03,
-      "p95_ms": 5.47,
+      "p50_ms": 5.58,
+      "p95_ms": 6.11,
       "n": 200,
       "universe": 100,
       "result_sizes": {

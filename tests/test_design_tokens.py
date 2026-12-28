@@ -34,7 +34,8 @@ COLOURS = ("surface", "raised", "border", "border-strong", "text", "muted", "acc
            "on-accent", "positive", "negative", "na", "hover", "shadow", "focus",
            "chart-grid", "chart-1", "chart-2", "chart-3", "chart-4", "chart-band",
            "chart-plane", "chart-implied", "chart-marker", "chart-gross", "chart-operating",
-           "chart-net", "chart-nim", "scale-low", "scale-mid", "scale-high", "scale-ink-dark",
+           "chart-net", "chart-nim", "chart-alloc-1", "chart-alloc-2", "chart-alloc-3",
+           "chart-alloc-4", "chart-alloc-5", "chart-alloc-6", "scale-low", "scale-mid", "scale-high", "scale-ink-dark",
            "scale-ink-light",
            "series-1", "series-2", "series-3", "series-4", "div-neg", "div-mid", "div-pos",
            *(f"division-{d}" for d in "bcdefghi"))

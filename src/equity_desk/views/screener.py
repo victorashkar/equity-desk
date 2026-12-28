@@ -55,7 +55,9 @@ QUALITY_NOTE = ("Quality is the latest fiscal year only ('not available' on the 
                 "less operating cash flow over average total assets. The cash conversion cycle "
                 "(latest fiscal year, in days) is days sales outstanding plus days inventory "
                 "outstanding minus days payables outstanding; below zero, suppliers are paid "
-                "after customers pay.")
+                "after customers pay. Shareholder yield (latest fiscal year) is dividends plus "
+                "buybacks less cash from shares issued, over the market value of equity at the "
+                "month end nearest the fiscal year end.")
 
 
 PERCENTILE_OPTIONS = [{"label": label, "value": key} for key, (label, _) in pct.LABELS.items()

@@ -23,7 +23,7 @@ from conftest import FIXED_TODAY
 MARTS = ["fundamentals_wide", "ratios", "valuation_snapshot", "freshness", "revisions",
          "fundamentals_quarterly", "ttm", "ratios_ttm", "ttm_growth", "ratio_percentiles",
          "multiples_history", "fundamentals_calendar", "ratios_calendar",
-         "ratios_dupont", "quality_scores", "working_capital"]
+         "ratios_dupont", "quality_scores", "working_capital", "capital_allocation"]
 
 HAS_DBT = bool(shutil.which("dbt") or Path(sys.executable).with_name("dbt").exists())
 needs_dbt = pytest.mark.skipif(not HAS_DBT, reason="dbt-duckdb not installed")
@@ -82,9 +82,11 @@ def test_dbt_build_passes_and_matches_the_python_build(tmp_path):
     result = dbt_build(db, as_of=FIXED_TODAY, target_dir=tmp_path)
     assert result.returncode == 0, result.stdout[-3000:]
     assert "ERROR=0" in result.stdout
-    # The only finding is the warn-only review list: one net margin above 1
-    # (CME 2017, a tax benefit).
-    assert "WARN=1" in result.stdout and "WARN 1 net_margin_above_1_for_review" in result.stdout
+    # The only findings are the two warn-only review lists: one net margin
+    # above 1 (CME 2017, a tax benefit) and one negative buyback line (GE 2016,
+    # as filed).
+    assert "WARN=2" in result.stdout and "WARN 1 net_margin_above_1_for_review" in result.stdout
+    assert "WARN 1 buybacks_negative_for_review" in result.stdout
 
     assert _marts(db) == python_marts      # dbt rebuilt the marts: identical rows
     con = duckdb.connect(str(db), read_only=True)

@@ -549,6 +549,17 @@ step adds trading, broker connections or investment advice.
   coverage per line and the evaluation suite recomputes every value. The
   scan also moved CostOfRevenue ahead of CostOfGoodsAndServicesSold, which
   fixes Caterpillar's 2022 to 2025 cost of revenue.
+- After 1.0.0 (issue #152): capital allocation and shareholder yield. Cash
+  paid for acquisitions, net debt issued (tagged proceeds less repayments,
+  one tag per kind), shares issued and the change in cash join the concept
+  dictionary as non-core lines. The dbt mart `capital_allocation` splits
+  each fiscal year's operating cash flow into capex, acquisitions,
+  dividends, buybacks, net debt repaid, the change in cash and a residual,
+  schema-tested to sum to operating cash flow in every row; shareholder
+  yield is on the nearest month-end market value from `multiples_history`.
+  The Company view has a Capital allocation card, the screener and Compare
+  a shareholder yield; Apple's and Coca-Cola's fiscal 2025 are worked by
+  hand and the evaluation suite recomputes every bar.
 
 ## Planned, in order
 
