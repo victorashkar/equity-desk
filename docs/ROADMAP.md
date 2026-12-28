@@ -972,6 +972,24 @@ step adds trading, broker connections or investment advice.
   margin line for banks on a new token. `tests/test_earlier_average_balances.py`
   works JPMorgan's 2021 (page 295 of its 2022 10-K) and Wells Fargo's 2021
   (page 8 of its 2022 Exhibit 13) by hand.
+- After 1.0.0 (issue #163): the DCF's value as a distribution.
+  `valuation.simulate` draws revenue growth, operating margin, reinvestment
+  rate, WACC and terminal growth 10,000 times from triangles whose low and
+  high are the bear and bull scenarios (the tornado's 2 points without
+  them), the tornado's 5 points and the grid's 1-point edges and whose mode
+  is the slider, growth and margin at a rank correlation of 0.5 through a
+  Gaussian copula, a draw with terminal growth not below the WACC drawn
+  again and counted, from seed 163; the runs are computed as NumPy arrays in
+  dcf()'s order of operations. The DCF card gains a histogram and cumulative
+  curve with the close, base case and 10th, 50th and 90th percentiles, the
+  share of runs above the close, a contribution chart of each input's rank
+  correlation with the value, 'Show data' tables, the motion tokens and both
+  themes; the workbook a Simulation sheet. `tests/test_simulation.py`: zero
+  width gives the base case to the bit, a toy company linear in its margin
+  matches the hand-worked mean 220 and variance 2,866.67 within three
+  standard errors, the same seed gives the same percentiles, the copula's
+  rank correlation is within 0.02 of five settings; the view trace
+  recomputes every printed figure; 55 companies take 0.11 s.
 
 ## Design changes
 
