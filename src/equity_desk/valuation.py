@@ -1140,13 +1140,13 @@ def simulation_ranges(base: Base, a: Assumptions, history: History | None) -> tu
             step, spec = TORNADO_STEPS[key], SPECS_BY_KEY[key]
             out.append(SimRange(key, SIM_LABELS[key], _clip(x - step, spec), x,
                                 _clip(x + step, spec),
-                                f"the tornado's +-{step * 100:g} points (scenarios not available: "
+                                f"the tornado's step, {step * 100:g} points either way (scenarios not available: "
                                 f"fewer than {SCENARIO_MIN_YEARS} filed years)"))
     step, spec = TORNADO_STEPS["reinvestment_rate"], SPECS_BY_KEY["reinvestment_rate"]
     x = a.reinvestment_rate
     out.append(SimRange("reinvestment_rate", SIM_LABELS["reinvestment_rate"], _clip(x - step, spec),
                         x, _clip(x + step, spec),
-                        f"the tornado's +-{step * 100:g} points, kept within the slider"))
+                        f"the tornado's step, {step * 100:g} points either way, kept within the slider"))
     out.append(SimRange("wacc", "WACC", a.wacc + RATE_STEPS[0], a.wacc, a.wacc + RATE_STEPS[-1],
                         f"the sensitivity grid's rows, {RATE_STEPS[0] * 100:+g} to "
                         f"{RATE_STEPS[-1] * 100:+g} points"))

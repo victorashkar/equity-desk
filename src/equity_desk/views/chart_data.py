@@ -112,6 +112,17 @@ CHARTS: dict[str, ChartSpec] = {
         "assumption at each end of its step and the rest at the sliders (valuation.tornado).",
         "Assumption (range)", "US$ per share", base_label="Base case value",
         length_label="Change from base", extras=((0, "Input"), (1, "Value at this input"))),
+    "dcf-sim-hist": ChartSpec(
+        "Monte Carlo: distribution of value per share", "10,000 DCFs (valuation.simulate, seed "
+        "163) with revenue growth, operating margin, reinvestment rate, WACC and terminal growth "
+        "drawn from triangles between the ranges in the table beside, the rest at the sliders; "
+        "the bins run from the 1st to the 99th percentile of the runs, the cumulative share is "
+        "of all runs.", "Bin centre (US$ per share)", "% of runs", extras=((0, "Bin"),)),
+    "dcf-sim-contrib": ChartSpec(
+        "Monte Carlo: rank correlation of each input with the value", "Spearman's rank "
+        "correlation of each input's 10,000 draws with the 10,000 values (valuation.simulate).",
+        "Input", "-1 to 1", base_label="From", length_label="Rank correlation",
+        extras=((0, "Range drawn"), (1, "Direction"))),
     "dcf-attribution": ChartSpec(
         "Waterfall: from the default DCF value to the value at the sliders", "The DCF "
         "(valuation.dcf) at every combination of the moved assumptions, each at its default or "

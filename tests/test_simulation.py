@@ -207,3 +207,44 @@ def test_coca_cola_simulation_on_the_stored_data(wh):
     assert len(edges) == val.SIM_BINS + 1
     # The histogram leaves off at most the 1% at each end.
     assert counts.sum() >= 0.98 * s.runs
+
+
+# ---------------------------------------------------------------- the panel
+
+def test_panel_draws_coca_colas_runs_in_both_themes_and_without_motion(wh):
+    from equity_desk.views import simulation as sv
+    from equity_desk.views.chart_data import CHARTS, figure_tables
+    i = val.company_inputs(wh, "KO")
+    box, hist, contrib, note = sv.dcf_simulation(i, {}, dark=True)
+    s = val.simulate(i.base, i.assumptions({}), i.history, i.price)
+    bars, cum = hist.data
+    edges, counts = s.histogram()
+    assert list(bars.y) == pytest.approx([100 * c / s.runs for c in counts])
+    assert cum.y[-1] == pytest.approx(100 * float(np.mean(s.values <= edges[-1])))
+    # Five markers named at the top, each a line through both panels.
+    assert sorted(a.text for a in hist.layout.annotations) == ["Base case", "Close", "P10", "P50", "P90"]
+    assert len(hist.layout.shapes) == 10
+    assert hist.layout.transition.duration > 0
+    assert sv.dcf_simulation(i, {}, reduced=True)[1].layout.transition.duration == 0
+    light = sv.dcf_simulation(i, {}, dark=False)[1]
+    assert light.layout.template.layout.paper_bgcolor != hist.layout.template.layout.paper_bgcolor
+    # The contribution bars: one per input with a range, largest first.
+    assert list(contrib.data[0].x) == pytest.approx([c.rank_corr for c in s.contributions])
+    assert "Show data" not in note and "$" in note
+    # The 'Show data' table of the histogram has a row per bin.
+    (table,) = figure_tables(hist.to_plotly_json(), CHARTS["dcf-sim-hist"])
+    assert table.count("<tr>") == val.SIM_BINS + 1
+
+
+def test_panel_without_a_dcf_says_why(wh):
+    from equity_desk.views import simulation as sv
+    jpm = val.company_inputs(wh, "JPM")
+    box, *_ = sv.dcf_simulation(jpm, {})
+    from equity_desk.view_trace import text_of
+    assert "appears once the DCF above can run" in text_of(box) or "Not computed" in text_of(box)
+
+
+def test_label_rows_keep_close_markers_apart():
+    from equity_desk.views.simulation import label_levels
+    # 54.36 and 58.35 are 4% of a 30-to-100 axis apart: different rows.
+    assert label_levels([92.78, 58.35, 38.75, 54.36, 76.12], 30, 100) == [0, 1, 0, 0, 0]

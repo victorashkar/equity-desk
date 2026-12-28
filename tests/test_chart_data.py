@@ -245,6 +245,8 @@ def figures(wh) -> dict:
     peers = [p.ticker for p in pr.load(wh).peers.get("KO", [])]
     out["dcf-football"] = football(wh, inputs, {}, peers, dark=True)[0]
     out["dcf-tornado"] = dcf_scenarios(inputs, {}, dark=True)[1]
+    from equity_desk.views.simulation import dcf_simulation
+    _, out["dcf-sim-hist"], out["dcf-sim-contrib"], _ = dcf_simulation(inputs, {}, dark=True)
     # The waterfall with three sliders and the mid-year switch moved, and
     # JPMorgan's residual income waterfall with two sliders moved.
     out["dcf-attribution"] = dcf_attribution(inputs, moved_dcf_sliders(inputs), True, True)[0]
@@ -325,7 +327,7 @@ def test_every_chart_with_a_toggle_is_checked(figures):
                                  "trend-free_cash_flow KO", "trend-margins KO", "trend-margins JNJ",
                                  "bridge KO", "bridge JNJ",
                                  *(f"{g} {t}" for g in QUARTER_FIGURES for t in ("WMT", "AAPL")),
-                                 "dcf-football", "dcf-tornado",
+                                 "dcf-football", "dcf-tornado", "dcf-sim-hist", "dcf-sim-contrib",
                                  "dcf-attribution", "ri-attribution",
                                  "dcf-surface rate_growth", "dcf-surface growth_margin",
                                  "dcf-exit-grid", "dcf-beta", "rates-curve KO", "rates-curve AAPL", "credit-chart KO", "credit-chart NVDA",
