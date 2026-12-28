@@ -22,6 +22,7 @@ from .common import (FIN_TABLE, definition_list, live_region, none_figure, pct, 
                      risk_free_line, slider_label)
 from .chart_data import graph_with_data
 from .download import download_button
+from .economic_profit import growth_section
 
 
 # What every DCF callback listens to: the eleven sliders, the mid-year switch,
@@ -540,7 +541,8 @@ def dcf_card() -> dbc.Card:
                 download_button("dcf", "DCF"),
             ], lg=4),
             dbc.Col([live_region("dcf-live"), html.Div(id="dcf-result")], lg=8),
-        ]), dbc.Row(dbc.Col(rates_section())), dbc.Row(dbc.Col(credit_section())), dbc.Row([
+        ]), dbc.Row(dbc.Col(growth_section())), dbc.Row(dbc.Col(rates_section())),
+        dbc.Row(dbc.Col(credit_section())), dbc.Row([
             dbc.Col([
                 html.H6("Beta: the regression behind the cost of equity", className="mt-3"),
                 html.P("Each point is one month: the stock's return against SPY's. Beta is the "

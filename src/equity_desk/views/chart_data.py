@@ -206,6 +206,13 @@ CHARTS: dict[str, ChartSpec] = {
         "Coverage column), and the rating and default spread it maps to in Damodaran's table for "
         "large non-financial firms (data/reference/coverage_ratings.csv).",
         "Fiscal year", "x, as drawn", 2, extras=((1, "Coverage"), (2, "Rating"), (3, "Note"))),
+    "ep-chart": ChartSpec(
+        "ROIC and WACC by fiscal year", "mart.economic_profit: ROIC = operating income x (1 - "
+        "income tax / income before tax) over average invested capital (equity + debt - cash) "
+        "from each 10-K (SEC EDGAR XBRL); WACC = the DCF's default rules on the 10-year Treasury "
+        "yield, 60-month beta on SPY, close and cover-page count dated on or before the fiscal "
+        "year end. The shading between the lines is drawn from the same values.",
+        "Fiscal year", "%", 2, extras=((0, "Period"), (2, "Note"))),
     "scr-scatter": ChartSpec(
         "Screener scatter by SIC division", "The screener's rows for the filters set: the ratio "
         "marts (latest fiscal year or TTM, SEC EDGAR XBRL) and mart.valuation_snapshot (the "
