@@ -270,8 +270,8 @@ downloaded files without a new download.
 **How often rules 3 and 4 matter.** `python -m equity_desk.xbrl_normalise`
 counts both on the committed extract. Tag changes are common: 41 of the 100
 companies filed revenue under more than one tag over the years. Changed
-figures are common too: for 1,888 of 28,151 company-concept-years (6.7%) the
-latest 10-K shows a different number from the one first filed. 1,326 of them move by
+figures are common too: for 2,002 of 30,482 company-concept-years (6.6%) the
+latest 10-K shows a different number from the one first filed. 1,398 of them move by
 less than 5%. Some are large and have a plain reason: after
 Amazon's 20-for-1 split in 2022, its FY2021 diluted share count went from
 515m to 10,296m, because every earlier share count is restated for a split.
@@ -321,8 +321,8 @@ mistake. Two examples, both checked by hand against the printed 10-Ks in
 | Walmart FY2023 diluted EPS | $4.27, FY2023 10-K (0000104169-23-000020), page 54 | $1.42, FY2025 10-K (0000104169-25-000021), page 53 | -$2.85 (-66.7%) | stock split, 3-for-1 (4.27 / 3 = 1.4233, printed 1.42) |
 | Walmart FY2023 diluted shares | 2,734m, same 10-K, page 54 | 8,202m, same 10-K, page 53 | +5,468m (+200%) | stock split, 3-for-1 (2,734 x 3 = 8,202) |
 
-Across the 100 companies, 1,888 of the 28,151 reported figures changed: 78
-are split effects and 1,810 other revisions. The dbt build checks the table
+Across the 100 companies, 2,002 of the 30,482 reported figures changed: 78
+are split effects and 1,924 other revisions. The dbt build checks the table
 with 13 rules, among them one row per company, line and year, a known ticker
 for every row, and change = latest - first on every row.
 
@@ -1455,6 +1455,161 @@ year end is often after the holiday season, when its stock is lowest. The
 average of two year ends does not see the seasons in between. Days are
 comparable within an industry, much less across them: a software company's
 DSO of 90 days is billing a year ahead, not slow collection.
+
+### Where the cash went: capital allocation and shareholder yield
+
+The valuation says what a business is worth; it does not say what
+management did with the cash. That is one of the first questions an analyst
+asks: does the company reinvest in itself, buy other companies, pay down
+debt, or hand the cash back to its owners? The cash flow statement already
+holds most of the answer, and the Capital allocation card lays it out.
+
+Each fiscal year's operating cash flow (the cash the business itself
+produced) is split into seven parts that add up to it exactly:
+
+    operating cash flow = capex + acquisitions + dividends + buybacks
+                          + debt repaid (net) + added to cash + other
+
+- capex: cash spent on property, plant and equipment;
+- acquisitions: cash paid for businesses bought, after the cash they held;
+- dividends and buybacks: cash returned to the owners;
+- debt repaid (net): the debt repaid less the debt raised in the year. It is
+  below zero in a year the company borrowed more than it repaid: borrowing
+  was then a source of cash, not a use;
+- added to cash: the last line of the cash flow statement, below zero when
+  the company ran its cash balance down;
+- other: everything the six lines do not name, worked out as operating cash
+  flow less the six. Cash received for new shares, investments bought and
+  sold, assets sold, taxes paid on shares withheld from employees, exchange
+  rates and any line the company tags with its own name end up here.
+
+The "other" line is a residual on purpose: it is what makes the parts add
+up to the statement, and the card shows it hatched rather than hiding it.
+It is large when a company moves a lot of cash in and out of securities, or
+prints a line under its own tag.
+
+Worked example, Apple fiscal 2025 (the year to 27 September 2025, USD
+millions, from the fiscal 2025 column of its fiscal 2026 10-K, accession
+0000320193-26-000026):
+
+    operating cash flow                                  111,482
+    capex                                                 12,715
+    acquisitions (no such line)                                0
+    dividends                                             15,421
+    buybacks                                              90,711
+    debt: issued 4,481, repaid 10,932, commercial
+          paper (2,032): net issued (8,483), so repaid     8,483
+    added to cash                                          5,991
+    other = 111,482 - 133,321                            (21,839)
+
+Apple handed back 106,132 to its owners, 95% of its operating cash flow,
+and still paid down 8,483 of debt and added to its cash. The negative
+"other" says where the extra came from: it sold and redeemed 53,797 of
+marketable securities and bought only 24,407. A business student can check
+this against the 10-K line by line; the test does
+(`tests/test_capital_allocation.py`).
+
+Coca-Cola's fiscal 2025 split (10-K accession 0001628280-26-010047): of
+operating cash flow of 7,408, capex took 2,112, dividends 8,779 and
+buybacks 746; it issued 13 more debt than it repaid and drew its cash down
+by 478, and "other" is (3,738), mostly businesses and investments it sold
+and the 1,338 it received for a minority stake in a subsidiary. Dividends
+were larger than the year's operating cash flow, in the year Coca-Cola paid
+the $6,173 million contingent consideration for fairlife (March 2025, as its
+10-K says); over ten years
+(fiscal 2016 to 2025) dividends took 78.1% of Coca-Cola's operating cash flow and
+capex 19.0%. Coca-Cola's own "Acquisitions of businesses, equity method
+investments and nonmarketable securities" (461) is tagged with its own
+extension, so it counts as zero under acquisitions and sits in "other".
+
+How the debt line is read. No single tag says "net debt issued"; companies
+print one to six debt lines under overlapping tags. The rule, written from a
+scan of the 100 companies' filings and their printed cash flow statements,
+takes each printed line once: long-term issues and repayments,
+commercial paper (net, or issued less repaid), other short-term borrowings,
+lines of credit, convertible notes, and secured and unsecured debt where the
+company has no general debt line. Within one line the first tag with a value
+is used. Two traps it avoids: Apple tags its net commercial paper line and,
+from its debt note, the same amount split by maturity, which would count it
+twice; Verizon's long-term borrowings tag already includes its asset-backed
+borrowings, which it also tags apart. Only tagged lines are read: the debt
+on the balance sheet is never used to fill a gap.
+
+A missing line counts as zero, and is named. A company that buys no
+businesses has no acquisitions line, and many have no share issuance line.
+In the split such a line counts as zero (any cash under it is in "other"),
+and the hover and the table list every line the 10-K did not tag that year.
+Operating cash flow itself is never assumed: a year without it has no split.
+
+Banks, lenders, brokers, exchanges and asset managers (SIC 6000 to 6299,
+15 of the 100) get no split, with the reason. Their operating and financing
+cash flows carry customers' money: a bank's deposits are financing cash
+flows (JPMorgan's financing section brought in $269,533m in fiscal 2025),
+and an exchange's margin deposits move through it too. Insurers and real
+estate trusts keep their split.
+
+The shareholder yield is what the owners received in the year over what
+their shares were worth:
+
+    shareholder yield = (dividends + buybacks - cash from shares issued)
+                        / market value of equity
+
+The market value is the close at the month end nearest the fiscal year end
+(at most 31 days away) times the shares on the latest cover page filed by
+then, from the valuation history (section 4). Apple's year ended on 27
+September 2025, so its close of 30 September is used: $254.63 x 14,840.4m
+shares = $3,778,809m, and (15,421 + 90,711 - 0) / 3,778,809 = 2.8%.
+Coca-Cola: (8,779 + 746 - 313) / 300,725 = 3.1%. Dividends alone give the
+dividend yield (0.4% for Apple); the shareholder yield adds buybacks, which
+for many companies are the larger part, and takes off the shares issued to
+employees, which dilute the owners as buybacks concentrate them. It can be
+negative when a company issues more shares than it buys back and pays out.
+
+On the latest fiscal year 85 of the 100 companies have a split and 98 a
+shareholder yield (Amazon and Berkshire Hathaway tag no dividends, buybacks
+or shares issued in fiscal 2025). The median shareholder yield is 2.8%, the
+highest are Comcast (11.1%), HCA Healthcare (10.1%) and Citigroup (8.9%),
+and 7 companies are below zero. Across the 85 companies with a split, the
+latest year's operating cash flow went 41.3% to capex, 5.2% to
+acquisitions, 16.8% to dividends and 23.7% to buybacks; they borrowed a net
+9.5% of it and added 7.1% to cash, and "other" took 15.4%. The median
+company leaves 11.8% of its operating cash flow in "other".
+
+Where it shows. The Company view's Capital allocation card has three
+charts, each with a 'Show data' table: a bar per fiscal year with the uses
+stacked above zero and the other sources below it, operating cash flow
+marked as a diamond (the stack above zero less the stack below); the
+ten-year totals of each part as a share of the ten-year operating cash
+flow, which add up to 100%; and the dividend, buyback, issuance and
+shareholder yields over time. Every bar's tooltip names its tag and
+accession. The screener has a shareholder yield column and filter and the
+Compare tab a shareholder yield row, both on the latest fiscal year.
+
+**How it is checked.** Seventeen dbt schema tests on `capital_allocation`
+(one warn-only: General Electric tags its 2016 buyback of $22,581m with a
+minus sign, kept as filed and listed for review), among them: the parts add up to operating cash flow within a dollar in
+every row with a split; each named bar is its tagged line (or zero when the
+line is untagged and named); the yields follow their formulas; the market
+value is the one at the nearest month end; no split for banks, brokers and
+exchanges. The evaluation suite recomputes every bar and yield of all 999
+company-years in separate Python from the raw SEC figures (`capital_allocation`
+family; the debt line recomputed from the raw debt tags by its rule), the
+benchmark does it again from the extract, and the view trace matches every
+bar, diamond, yield point, hover and sentence on the card to its row.
+`tests/test_capital_allocation.py` works Apple's and Coca-Cola's fiscal
+2025 by hand from the cash flow statements printed in their 10-Ks, checks
+each debt rule on the company it was written for, and runs the mart's SQL
+on made-up companies for each rule.
+
+**What it cannot say.** The split shows where the cash went, not whether it
+was well spent: a buyback at a high price or an acquisition that later
+fails looks the same here as a good one. Stock-based pay is not cash, so a
+company that pays its staff in shares and buys them back shows the buyback
+but not the pay (the DCF counts stock pay as a cost, section 8). A line a
+company prints under its own tag counts as zero and sits in "other":
+Microsoft's acquisitions, including $69,132m for Activision Blizzard in fiscal 2024, are on
+such a line. And one year is noisy: the ten-year totals are the better
+guide to a company's habits.
 
 ## 4. Market multiples
 
@@ -3914,7 +4069,7 @@ segment's sales, goes to the passage search.
   2025, while its revenue was read from a tag that covers commissions and
   fees only; reading its net revenue instead (section 2) cleared them.
 
-## 14. The evaluation suite: 1,174,258 checks and 540 questions
+## 14. The evaluation suite: 1,294,167 checks and 540 questions
 
 Section 13 lists tests written for one case at a time. The evaluation suite
 (`python -m equity_desk.evaluation`) checks everything at once, and its
@@ -3926,7 +4081,7 @@ with `--freeze`.
 
 To see this for yourself, run `python -m equity_desk.evaluation --check`. It
 takes about a minute and prints, among other lines, "Financial checks:
-1,174,214 of 1,174,258 pass" and "Questions: 540", then "No score below
+1,294,123 of 1,294,167 pass" and "Questions: 540", then "No score below
 results/eval_scores.json." Those totals are the `counts` at the top of that
 file. The automatic build runs the same command in the step called
 "Evaluation suite" in `.github/workflows/ci.yml`. If any score, or the number
@@ -3941,7 +4096,7 @@ the checks that fail.
 The checks read the SEC files as downloaded (the committed extract), not the
 database, and compare.
 
-- **Facts (29,277 checks, all pass).** For every figure in the database: does
+- **Facts (32,564 checks, all pass).** For every figure in the database: does
   the SEC file contain exactly this value, under this tag, for this period,
   in this 10-K? Is a revenue or cash flow figure a full year (350 to 380 days,
   not a quarter)? Has no later 10-K restated it (section 2's "latest filing
@@ -4048,7 +4203,7 @@ database, and compare.
   price files are what the download wrote from each saved Yahoo response;
   a test compares them with the saved responses on a machine that has
   them.)
-- **Revisions (28,151 checks, all pass).** Every row of the revisions table
+- **Revisions (30,482 checks, all pass).** Every row of the revisions table
   (section 2) is rebuilt from the SEC file: all the 10-K rows of that tag
   and fiscal year are collected again, the earliest gives the first value,
   accession and date, the newest the latest value, and their count the
@@ -4098,6 +4253,13 @@ database, and compare.
   inventory, payables, revenue and cost of revenue traced to the SEC files
   and the company's SIC code. A value missing in one place must be missing
   in the other.
+- **Capital allocation (10,989 checks, all pass).** For each of the 999
+  company-years, the seven bars (capex, acquisitions, dividends, buybacks,
+  net debt repaid, added to cash and the residual) and the four yields
+  (dividend, buyback, issuance and shareholder yield). A separate Python
+  function works them out again from the yearly cash flow lines traced to
+  the SEC files, the SIC code, the fiscal year end and the month-end market
+  values; a bar or yield missing in one place must be missing in the other.
 - **Share classes (4,095 checks, all pass).** For each of the 15 companies
   with more than one class of shares (section 4), each of its 579 filings
   is checked against the per-class counts read from that filing's own XBRL
@@ -4119,7 +4281,7 @@ database, and compare.
   then, the split factor from the price data's split file, the enterprise
   value and the three multiples. Four checks a month end: the inputs, P/E,
   EV/EBIT and EV/revenue, "not available" ones included.
-- **Every figure on the Company view (639,367 checks, all pass).** The
+- **Every figure on the Company view (742,669 checks, all pass).** The
   checks above test the database. This one tests the page a reader sees.
   For each of the 100 companies it draws the Company view exactly as the app
   does: the four statements with every stored year and the TTM column, the
@@ -4127,7 +4289,7 @@ database, and compare.
   TTM), the valuation snapshot, the DCF card at its default sliders with the
   waterfall, beta panel (with the Blume switch off and on), scenarios, tornado, football field,
   terminal value check, 3D view and projection
-  (for a bank, the residual income card and its waterfall instead), the DuPont card, the quality card, the Trends card by quarter, and the valuation history on P/E,
+  (for a bank, the residual income card and its waterfall instead), the DuPont card, the quality card, the capital allocation card, the Trends card by quarter, and the valuation history on P/E,
   EV/EBIT and EV/revenue. Then it reads every number off the page, in the
   text, in the hover notes and in the charts, and asks where each one came
   from.
@@ -4571,7 +4733,7 @@ be checked.
 | File | Command | What it holds |
 |---|---|---|
 | `results/benchmark.json` | `python -m equity_desk.bench` | ratio reconciliation, concept coverage, DCF and backtest, search, assistant, peers, data freshness, timings |
-| `results/benchmark_local.json` | `python -m equity_desk.bench --local` | the same search and assistant measures on the filing text of all 100 companies, and the 5,600 explanations |
+| `results/benchmark_local.json` | `python -m equity_desk.bench --local` | the same search and assistant measures on the filing text of all 100 companies, and the 6,000 explanations |
 | `results/eval_scores.json` | `python -m equity_desk.evaluation --freeze` | the evaluation suite's frozen scores (section 14) |
 
 Each file starts with a `run` block. For the run behind the current README

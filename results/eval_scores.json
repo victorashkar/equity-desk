@@ -1,7 +1,7 @@
 {
   "run": {
     "command": "python -m equity_desk.evaluation --freeze",
-    "started_at": "2026-12-27T13:50:48-08:00",
+    "started_at": "2026-12-27T17:13:58-08:00",
     "machine": {
       "os": "macOS 26.5.1",
       "arch": "arm64",
@@ -17,7 +17,7 @@
       "scikit-learn": "1.9.1",
       "networkx": "3.6.1"
     },
-    "commit": "8c1fb2411a96",
+    "commit": "27fbbf47eae1",
     "uncommitted_code_or_data": false
   },
   "extract_retrieved": "2026-12-22",
@@ -26,7 +26,7 @@
     "answer_accuracy": 0.964481,
     "refusal_accuracy": 0.863636,
     "unanswerable_accuracy": 1.0,
-    "check_pass_rate": 0.999963,
+    "check_pass_rate": 0.999966,
     "check_pass_rate_fact": 1.0,
     "check_pass_rate_provision": 1.0,
     "check_pass_rate_table": 1.0,
@@ -41,6 +41,7 @@
     "check_pass_rate_dupont": 1.0,
     "check_pass_rate_quality": 1.0,
     "check_pass_rate_working_capital": 1.0,
+    "check_pass_rate_capital_allocation": 1.0,
     "check_pass_rate_price": 1.0,
     "check_pass_rate_cover_classes": 1.0,
     "check_pass_rate_multiples_history": 1.0,
@@ -48,16 +49,20 @@
   },
   "counts": {
     "questions": 540,
-    "checks": 1174258,
-    "checks_passed": 1174214,
-    "company_view_figures": 639367
+    "checks": 1294167,
+    "checks_passed": 1294123,
+    "company_view_figures": 742669
   },
   "checks": {
     "fact": {
-      "checked": 29277,
-      "passed": 29277,
+      "checked": 32564,
+      "passed": 32564,
       "pass_rate": 1.0,
       "by_concept": {
+        "acquisitions": {
+          "checked": 670,
+          "passed": 670
+        },
         "buybacks": {
           "checked": 800,
           "passed": 800
@@ -69,6 +74,10 @@
         "cash": {
           "checked": 999,
           "passed": 999
+        },
+        "cash_change": {
+          "checked": 997,
+          "passed": 997
         },
         "cost_of_revenue": {
           "checked": 570,
@@ -121,6 +130,10 @@
         "long_term_debt": {
           "checked": 870,
           "passed": 870
+        },
+        "net_debt_issued": {
+          "checked": 956,
+          "passed": 956
         },
         "net_income": {
           "checked": 986,
@@ -201,6 +214,10 @@
         "shares_diluted": {
           "checked": 955,
           "passed": 955
+        },
+        "shares_issued": {
+          "checked": 664,
+          "passed": 664
         },
         "short_term_debt": {
           "checked": 811,
@@ -1115,10 +1132,14 @@
       "failures": []
     },
     "revision": {
-      "checked": 28151,
-      "passed": 28151,
+      "checked": 30482,
+      "passed": 30482,
       "pass_rate": 1.0,
       "by_concept": {
+        "acquisitions": {
+          "checked": 670,
+          "passed": 670
+        },
         "buybacks": {
           "checked": 800,
           "passed": 800
@@ -1130,6 +1151,10 @@
         "cash": {
           "checked": 999,
           "passed": 999
+        },
+        "cash_change": {
+          "checked": 997,
+          "passed": 997
         },
         "cost_of_revenue": {
           "checked": 570,
@@ -1262,6 +1287,10 @@
         "shares_diluted": {
           "checked": 955,
           "passed": 955
+        },
+        "shares_issued": {
+          "checked": 664,
+          "passed": 664
         },
         "short_term_debt": {
           "checked": 254,
@@ -1810,6 +1839,58 @@
       },
       "failures": []
     },
+    "capital_allocation": {
+      "checked": 10989,
+      "passed": 10989,
+      "pass_rate": 1.0,
+      "by_measure": {
+        "buyback_yield": {
+          "checked": 999,
+          "passed": 999
+        },
+        "dividend_yield": {
+          "checked": 999,
+          "passed": 999
+        },
+        "issuance_yield": {
+          "checked": 999,
+          "passed": 999
+        },
+        "shareholder_yield": {
+          "checked": 999,
+          "passed": 999
+        },
+        "to_acquisitions": {
+          "checked": 999,
+          "passed": 999
+        },
+        "to_buybacks": {
+          "checked": 999,
+          "passed": 999
+        },
+        "to_capex": {
+          "checked": 999,
+          "passed": 999
+        },
+        "to_cash": {
+          "checked": 999,
+          "passed": 999
+        },
+        "to_debt": {
+          "checked": 999,
+          "passed": 999
+        },
+        "to_dividends": {
+          "checked": 999,
+          "passed": 999
+        },
+        "to_other": {
+          "checked": 999,
+          "passed": 999
+        }
+      },
+      "failures": []
+    },
     "price": {
       "checked": 249244,
       "passed": 249244,
@@ -1887,13 +1968,17 @@
       "failures": []
     },
     "company_view": {
-      "checked": 639367,
-      "passed": 639367,
+      "checked": 742669,
+      "passed": 742669,
       "pass_rate": 1.0,
       "by_card": {
         "beta": {
           "checked": 55058,
           "passed": 55058
+        },
+        "capital allocation": {
+          "checked": 91419,
+          "passed": 91419
         },
         "dcf": {
           "checked": 12333,
@@ -1944,8 +2029,8 @@
           "passed": 1125
         },
         "statements": {
-          "checked": 133709,
-          "passed": 133709
+          "checked": 145592,
+          "passed": 145592
         },
         "terminal value": {
           "checked": 5232,
