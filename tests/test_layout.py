@@ -267,6 +267,16 @@ def test_the_committed_browser_run_passed():
         assert v["faults"] == [] and v["reduce"]["view_animation"] == "none"
         assert v["reduce"]["scroll_after_50ms"] == v["reduce"]["scroll_settled"] > 0
     assert len(r["resize"]) == 6 and all(v["faults"] == [] for v in r["resize"].values())
+    # The Watchlist tab with its Risk card at the three widths in both themes:
+    # the heatmap, the drawdown chart and the sparklines inside their cards.
+    assert sorted(r["watchlist"]) == sorted(f"Watchlist {w} {t}" for w in (375, 768, 1280)
+                                            for t in ("dark", "light"))
+    assert all(p["faults"] == [] and p["charts"] >= 2 for p in r["watchlist"].values())
+    assert all(p["widest_chart_px"] <= 375 for k, p in r["watchlist"].items() if " 375 " in k)
+    motion = r["watchlist_motion"]
+    assert motion["faults"] == []
+    assert all(t["duration"] == 0 for t in motion["reduce"]["transitions"])
+    assert all(t["duration"] > 0 for t in motion["no-preference"]["transitions"])
 
 
 def test_readme_quotes_the_committed_run():

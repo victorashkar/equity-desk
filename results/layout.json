@@ -1,6 +1,6 @@
 {
   "run": {
-    "commit": "fbd59a83ed3035678a89368d88e2c5f951dfa34e",
+    "commit": "d528fdd2bfbec8620a531da60eb95b026f66c150",
     "uncommitted_changes": false,
     "browser": "Chrome/159.0.8154.113",
     "tickers": [
@@ -20,42 +20,42 @@
   },
   "pages": {
     "KO 375 dark": {
-      "texts_checked": 1944,
+      "texts_checked": 1945,
       "charts": 23,
       "widest_chart_px": 351,
       "scroll_width": 375,
       "faults": []
     },
     "KO 375 light": {
-      "texts_checked": 1944,
+      "texts_checked": 1945,
       "charts": 23,
       "widest_chart_px": 351,
       "scroll_width": 375,
       "faults": []
     },
     "KO 768 dark": {
-      "texts_checked": 1997,
+      "texts_checked": 1998,
       "charts": 23,
       "widest_chart_px": 744,
       "scroll_width": 768,
       "faults": []
     },
     "KO 768 light": {
-      "texts_checked": 1997,
+      "texts_checked": 1998,
       "charts": 23,
       "widest_chart_px": 744,
       "scroll_width": 768,
       "faults": []
     },
     "KO 1280 dark": {
-      "texts_checked": 1994,
+      "texts_checked": 1995,
       "charts": 23,
       "widest_chart_px": 1222,
       "scroll_width": 1280,
       "faults": []
     },
     "KO 1280 light": {
-      "texts_checked": 1994,
+      "texts_checked": 1995,
       "charts": 23,
       "widest_chart_px": 1222,
       "scroll_width": 1280,
@@ -216,7 +216,7 @@
         {
           "link": "Valuation history",
           "target": "history-card",
-          "top": 51,
+          "top": 50,
           "menu_bottom": 38,
           "focused": true,
           "current": "true"
@@ -224,7 +224,7 @@
         {
           "link": "Peers",
           "target": "peers",
-          "top": 65,
+          "top": 71,
           "menu_bottom": 38,
           "focused": true,
           "current": "true"
@@ -309,7 +309,7 @@
         {
           "link": "Trends",
           "target": "trends-card",
-          "top": 69,
+          "top": 76,
           "menu_bottom": 38,
           "focused": true,
           "current": "true"
@@ -519,7 +519,7 @@
         {
           "link": "Valuation history",
           "target": "history-card",
-          "top": 50,
+          "top": 51,
           "menu_bottom": 38,
           "focused": true,
           "current": "true"
@@ -620,7 +620,7 @@
         {
           "link": "Peers",
           "target": "peers",
-          "top": 51,
+          "top": 52,
           "menu_bottom": 38,
           "focused": true,
           "current": "true"
@@ -798,7 +798,7 @@
         {
           "link": "Valuation history",
           "target": "history-card",
-          "top": 51,
+          "top": 50,
           "menu_bottom": 38,
           "focused": true,
           "current": "true"
@@ -806,7 +806,7 @@
         {
           "link": "Peers",
           "target": "peers",
-          "top": 71,
+          "top": 65,
           "menu_bottom": 38,
           "focused": true,
           "current": "true"
@@ -1027,14 +1027,14 @@
     "KO 375": {
       "no-preference": {
         "target": "projection-card",
-        "scroll_after_50ms": 81,
-        "scroll_settled": 31760,
+        "scroll_after_50ms": 150,
+        "scroll_settled": 31875,
         "view_animation": "ed-fade-in"
       },
       "reduce": {
         "target": "projection-card",
-        "scroll_after_50ms": 31760,
-        "scroll_settled": 31760,
+        "scroll_after_50ms": 31875,
+        "scroll_settled": 31875,
         "view_animation": "none"
       },
       "faults": []
@@ -1072,14 +1072,14 @@
   },
   "resize": {
     "KO 1280 -> 375": {
-      "texts_checked": 1944,
+      "texts_checked": 1945,
       "charts": 23,
       "widest_chart_px": 351,
       "scroll_width": 375,
       "faults": []
     },
     "KO 375 -> 1280": {
-      "texts_checked": 1946,
+      "texts_checked": 1947,
       "charts": 23,
       "widest_chart_px": 1222,
       "scroll_width": 1280,
@@ -1113,6 +1113,79 @@
       "scroll_width": 1280,
       "faults": []
     }
+  },
+  "watchlist": {
+    "Watchlist 375 dark": {
+      "texts_checked": 299,
+      "charts": 2,
+      "widest_chart_px": 317,
+      "scroll_width": 375,
+      "faults": []
+    },
+    "Watchlist 375 light": {
+      "texts_checked": 299,
+      "charts": 2,
+      "widest_chart_px": 317,
+      "scroll_width": 375,
+      "faults": []
+    },
+    "Watchlist 768 dark": {
+      "texts_checked": 302,
+      "charts": 2,
+      "widest_chart_px": 710,
+      "scroll_width": 768,
+      "faults": []
+    },
+    "Watchlist 768 light": {
+      "texts_checked": 302,
+      "charts": 2,
+      "widest_chart_px": 710,
+      "scroll_width": 768,
+      "faults": []
+    },
+    "Watchlist 1280 dark": {
+      "texts_checked": 300,
+      "charts": 2,
+      "widest_chart_px": 439,
+      "scroll_width": 1280,
+      "faults": []
+    },
+    "Watchlist 1280 light": {
+      "texts_checked": 300,
+      "charts": 2,
+      "widest_chart_px": 439,
+      "scroll_width": 1280,
+      "faults": []
+    }
+  },
+  "watchlist_motion": {
+    "no-preference": {
+      "transitions": [
+        {
+          "chart": "wl-corr",
+          "duration": 200
+        },
+        {
+          "chart": "wl-drawdown",
+          "duration": 200
+        }
+      ],
+      "view_animation": "ed-fade-in"
+    },
+    "reduce": {
+      "transitions": [
+        {
+          "chart": "wl-corr",
+          "duration": 0
+        },
+        {
+          "chart": "wl-drawdown",
+          "duration": 0
+        }
+      ],
+      "view_animation": "none"
+    },
+    "faults": []
   },
   "passed": true
 }
