@@ -574,6 +574,22 @@ step adds trading, broker connections or investment advice.
   carry it. Every band edge is tested at and either side; Coca-Cola and
   CVS Health are worked by hand; the backtest reports the median gap with
   the switch on and off; the view trace checks every figure of the section.
+- After 1.0.0 (issue #154): return on capital against the cost of capital.
+  The dbt mart `economic_profit` gives ROIC on average invested capital
+  (NOPAT over the average of two year ends' equity + debt - cash) against
+  the WACC the DCF's default rules give on the Treasury yield, beta
+  regression, close and cover-page count dated on or before each fiscal
+  year end, and economic profit = (ROIC - WACC) x average invested
+  capital; 17 schema tests, one of them that no WACC input is dated after
+  the year end, and a test that every WACC equals valuation.py's own
+  defaults on the data cut at that day. The Company view's Return on
+  capital card draws the two lines with the spread shaded green or red;
+  the DCF card adds the return on new capital its sliders imply (growth
+  over the share of NOPAT reinvested) beside the median ROIC, with a
+  warning above twice or below half. Coca-Cola's fiscal 2025 is worked by
+  hand (ROIC 17.95%, WACC 5.71%, economic profit $7,705m), the evaluation
+  suite recomputes every row from the raw files and the view trace checks
+  every figure of the card and the check.
 
 ## Planned, in order
 
