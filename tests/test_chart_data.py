@@ -306,6 +306,14 @@ def figures(wh) -> dict:
     n = len(scr.METRICS)
     out["scr-scatter"] = scatter_panel(wh, None, None, [], True, False, [None] * n, [None] * n,
                                        [])[0]
+    # The Watchlist's Risk card: the correlation heatmap of a list mixing
+    # stocks, ETFs and crypto, and JPMorgan's drawdown over a year (not
+    # recovered) and Coca-Cola's over every stored close (recovered).
+    from equity_desk.views.risk import risk_block
+    mixed = ["KO", "JPM", "SPY", "QQQ", "BTCUSDT", "ETHUSDT"]
+    risk_1y = risk_block(wh, mixed, "1y", "JPM", dark=True)
+    out["wl-corr"], out["wl-drawdown JPM"] = risk_1y[1], risk_1y[4]
+    out["wl-drawdown KO"] = risk_block(wh, mixed, "all", "KO", dark=False)[4]
     return {k: as_browser(f) for k, f in out.items()}
 
 
@@ -325,7 +333,7 @@ def test_every_chart_with_a_toggle_is_checked(figures):
                                  "rates-history KO", "rates-history AAPL", "history-chart KO", "history-chart INTC",
                                  "dupont-chart KO", "dupont-chart JPM", "dupont-chart MCD",
                                  *COMPARE_FIGURES,
-                                 "scr-scatter"])
+                                 "scr-scatter", "wl-corr", "wl-drawdown JPM", "wl-drawdown KO"])
 def test_data_table_equals_the_traces_value_for_value(figures, key):
     fig = figures[key]
     n = check(fig, cd.CHARTS[key.split(" ")[0]])

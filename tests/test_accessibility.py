@@ -85,10 +85,10 @@ def test_every_control_has_a_label(app):
     assert unlabelled == []
     # 11 DCF and 4 residual income sliders, 2 x 17 screener bounds and the
     # percentile pair, and the dropdowns of every tab (two for the Screener's
-    # scatter axes).
+    # scatter axes, one for the symbol the Watchlist's drawdown chart draws).
     kinds = [type(c).__name__ for c, _ in controls]
     assert kinds.count("Slider") == len(val.SPECS) + len(val.RI_SPECS) == 15
-    assert kinds.count("Dropdown") == 14
+    assert kinds.count("Dropdown") == 15
 
 
 def test_slider_labels_point_at_the_slider_and_say_the_unit(app):

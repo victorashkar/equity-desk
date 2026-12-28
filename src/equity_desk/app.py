@@ -8,7 +8,8 @@
 - Compare: two to four companies side by side, the selection in the URL.
 - Revisions: the largest changes between a figure's first and latest 10-K,
   splits apart; each revised figure in the Company view opens its history.
-- Watchlist: stocks, ETFs and crypto with their changes and a sparkline.
+- Watchlist: stocks, ETFs and crypto with their changes and a sparkline, and a risk card
+  (volatility, drawdown, beta to SPY and a correlation heatmap).
 - Library: 10-K and 10-Q filings and a TF-IDF search over their passages.
 - Ask: the cited assistant (assistant.py).
 - Learn: six lessons worked on the stored data and checked against the app
@@ -34,7 +35,7 @@ from dash.exceptions import PreventUpdate
 from . import assistant as asst, compare as cmp, config, learn, queries
 from . import peers as pr, search as srch, valuation as val, watchlist as wl
 from . import company_search as finder_mod
-from .views import company_search as search_view, theme as theme_view
+from .views import company_search as search_view, risk as risk_view, theme as theme_view
 from .views import attribution as attribution_view, beta as beta_view, chart_data, download, dupont as dupont_view, history as history_view, projection as projection_view, quality as quality_view, rates as rates_view, scatter as scatter_view, summary as summary_view, terminal as terminal_view, working_capital as wc_view, capital_allocation as ca_view, credit as credit_view, economic_profit as ep_view
 from .views.ask import ask_controls, ask_result
 from .views.common import controls_and_result, page, tab_bar
@@ -53,7 +54,7 @@ from .views.scenarios import dcf_scenarios
 from .views.screener import screener_result, screener_view
 from .views.navigation import open_from_link, trigger_of
 from .views.trends import TREND_FIGURES, register_quarter_mode, trends_panel
-from .views.watchlist import watchlist_action, watchlist_controls, watchlist_table
+from .views.watchlist import watchlist_action, watchlist_controls, watchlist_table, watchlist_view
 
 NOTICE = ("Research and education only. Not investment advice. Figures come from SEC filings "
           "and public price feeds as of the retrieval dates below; missing figures are shown as "
@@ -100,7 +101,7 @@ def layout(con, companies: list[dict], cov: queries.Coverage, symbol_options: li
         tab_bar(TABS, "main-tab", "screener", className="mb-3"),
         screener_view(cov, queries.calendar_year(con)),
         revisions_view(),
-        controls_and_result("watchlist-view", watchlist_controls(symbol_options), "wl-table", 3),
+        watchlist_view(symbol_options),
         controls_and_result("library-view", library_controls(companies), "lib-results", 4),
         controls_and_result("ask-view", ask_controls(companies, ask_mode), "ask-result", 4),
         controls_and_result("learn-view", learn_controls(companies), "learn-content", 3),
@@ -147,6 +148,7 @@ def create_app(db: duckdb.DuckDBPyConnection, watchlists: wl.WatchlistStore | No
     _navigation_callbacks(app, {c["ticker"] for c in companies})
     _compare_callbacks(app, db, {c["ticker"]: c["name"] for c in companies})
     _watchlist_callbacks(app, db, store, {c["ticker"]: c["name"] for c in companies})
+    risk_view.register(app, db, store)
     _library_and_ask_callbacks(app, db, passage_index, assistant)
     _screener_callbacks(app, db)
     _revisions_callbacks(app, db)
