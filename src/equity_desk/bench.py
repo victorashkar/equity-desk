@@ -2235,20 +2235,23 @@ def coverage_markdown(r: dict) -> str:
         "credit losses, loans) and \"Bridge lines\" the lines of the enterprise value to equity "
         "bridge (short-term investments, operating lease liability and cost, preferred stock, "
         "minority interests) where the company reports them, and \"Working capital\" the "
-        "receivables, inventory and payables the cash conversion cycle reads; none counts in Found.",
+        "receivables, inventory and payables the cash conversion cycle reads, and \"Capital "
+        "allocation\" the acquisitions, net debt issued, shares issued and change in cash lines "
+        "the capital allocation split reads; none counts in Found.",
         "",
         f"Overall: {cov['overall']:.1%} ({cov['overall_reported_only']:.1%} without derived values).",
         "",
         "| Ticker | Company | SIC division | FY | Found | Derived | Missing | Bank lines | Bridge lines "
-        "| Working capital |",
-        "|---|---|---|---|---|---|---|---|---|---|",
+        "| Working capital | Capital allocation |",
+        "|---|---|---|---|---|---|---|---|---|---|---|",
     ]
     for t, v in cov["per_company"].items():
         out.append(f"| {t} | {names.get(t, '')} | {v['division']} | {v['fiscal_year']} | "
                    f"{v['found']}/{v['of']} | {', '.join(v['derived']) or '-'} | "
                    f"{', '.join(v['missing']) or '-'} | {', '.join(v['bank_lines']) or '-'} | "
                    f"{', '.join(v['bridge_lines']) or '-'} | "
-                   f"{', '.join(v.get('working_capital_lines', [])) or '-'} |")
+                   f"{', '.join(v.get('working_capital_lines', [])) or '-'} | "
+                   f"{', '.join(v.get('capital_allocation_lines', [])) or '-'} |")
     return "\n".join(out) + "\n"
 
 
