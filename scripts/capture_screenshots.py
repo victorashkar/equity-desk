@@ -34,6 +34,42 @@ CHROME_CANDIDATES = [
 ]
 WATCHLIST = "Core and crypto"
 SYMBOLS = ["AAPL", "MSFT", "KO", "SPY", "QQQ", "BTCUSDT", "ETHUSDT"]
+# The list the accessibility and layout runs open, so the Watchlist tab's
+# Risk card is drawn: stocks, ETFs and crypto together.
+RISK_LIST = "Risk check"
+RISK_SYMBOLS = ["KO", "JPM", "SPY", "QQQ", "BTCUSDT", "ETHUSDT"]
+# True once the Watchlist tab shows the list's table and both risk charts.
+WATCHLIST_READY_JS = ("document.getElementById('watchlist-view').checkVisibility()"
+                      " && document.getElementById('wl-entries') !== null"
+                      " && document.querySelector('#wl-corr .main-svg') !== null"
+                      " && document.querySelector('#wl-drawdown .main-svg') !== null"
+                      " && document.getElementById('wl-risk-table') !== null"
+                      " && !document.querySelector('[data-dash-is-loading=\"true\"]')")
+
+
+def open_watchlist_tab(page: "Page", attempts: int = 6) -> None:
+    """Click the Watchlist tab until the Risk card is drawn. A click made
+    while the page's start-up callbacks still run can be undone by them (the
+    address sets the tab), so it is repeated."""
+    click = ("[...document.querySelectorAll('#main-tab a, #main-tab button')]"
+             ".find(e => e.innerText.trim() === 'Watchlist').click(); true")
+    for i in range(attempts):
+        page.js(click)
+        try:
+            page.wait(WATCHLIST_READY_JS, "the Watchlist tab and its Risk card", 20)
+            return
+        except RuntimeError:
+            if i == attempts - 1:
+                raise
+
+
+def seed_watchlist(path: Path, name: str = RISK_LIST, symbols=RISK_SYMBOLS) -> None:
+    """Write one list into a fresh watchlist file before the app starts."""
+    from equity_desk.watchlist import WatchlistStore
+    store = WatchlistStore(path)
+    store.create(name)
+    for s in symbols:
+        store.add(name, s)
 
 
 def free_port() -> int:

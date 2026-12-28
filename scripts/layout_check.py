@@ -12,7 +12,8 @@ fails (exit code 1) on:
    wide table scrolls inside its own box; that box itself must fit), or the
    page scrolling sideways at all;
 2. a chart wider than its card: every shown Plotly chart's drawing must lie
-   inside the card (or the section) that holds it;
+   inside the card (or the section) that holds it (a chart inside a table
+   that scrolls sideways, such as a watchlist sparkline, is left to rule 1);
 3. small text: any shown text, the charts' SVG text included, under the
    --ed-text-xs token (12 px);
 4. the section menu: Enter on each of its shown links must move the keyboard
@@ -27,6 +28,12 @@ fails (exit code 1) on:
    jump (the page at the section 50 ms after Enter, and still there 600 ms
    later) and the view's fade-in animation must be off; without it the same
    link scrolls smoothly (recorded, not a fault).
+
+The Watchlist tab, opened on a list of stocks, ETFs and crypto written
+before the app starts, is checked for rules 1 to 3 at the same widths in
+both themes, with its Risk card's charts inside the card; and its two
+charts must carry the design system's transition, none with
+prefers-reduced-motion emulated.
 
 Then, without reloading, each company's page is narrowed from 1280 to 375 px
 and widened again, and the charts must still fit their cards (they redraw
@@ -53,7 +60,9 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from capture_screenshots import CHROME_CANDIDATES, Page, first_page, start_app, start_chrome  # noqa: E402
+from capture_screenshots import (CHROME_CANDIDATES, WATCHLIST_READY_JS, Page, first_page,  # noqa: E402
+                                 open_watchlist_tab, seed_watchlist, start_app,
+                                 start_chrome)
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "results" / "layout.json"
@@ -82,7 +91,7 @@ READY_JS = r"""((ticker) => {
 # Everything the checks need, measured in one pass. Plotly's text-measuring
 # SVG (#js-plotly-tester) is parked off screen by Plotly itself and never
 # shown, so it is left out.
-MEASURE_JS = r"""(() => {
+MEASURE_JS = r"""((view) => {
   const html = document.documentElement;
   const vw = html.clientWidth;
   const rootPx = parseFloat(getComputedStyle(html).fontSize);
@@ -107,9 +116,12 @@ MEASURE_JS = r"""(() => {
     }
   }
   const charts = [];
-  for (const gd of document.querySelectorAll('#company-view .js-plotly-plot')) {
+  for (const gd of document.querySelectorAll('#' + view + ' .js-plotly-plot')) {
     if (!seen(gd)) continue;
     const svg = gd.querySelector('.main-svg');
+    // A chart in a table that scrolls sideways (the watchlist's sparklines)
+    // is clipped by that box, which rule 1 checks; it is not measured here.
+    if (gd.closest('.table-responsive')) continue;
     const box = gd.closest('.card, .ed-section');
     if (!svg || !box) continue;
     const s = svg.getBoundingClientRect(), b = box.getBoundingClientRect();
@@ -140,7 +152,7 @@ MEASURE_JS = r"""(() => {
   }
   return {width: vw, scroll_width: html.scrollWidth, min_text_px: minText, texts: texts,
           overflow: overflow, charts: charts, small_text: Object.values(small)};
-})()"""
+})"""
 
 SLIDERS_JS = r"""(() => {
   const html = document.documentElement;
@@ -366,8 +378,55 @@ def screenshots(page: Page, base: str) -> None:
             shot(page, SHOTS / f"company-{width}-{theme}.png")
 
 
-def check_page(page: Page, key: str, width: int, report: dict) -> list[str]:
-    m = page.js(MEASURE_JS)
+def open_watchlist(page: Page, base: str) -> None:
+    page.call("Page.navigate", url=f"{base}/")
+    page.wait("document.getElementById('main-tab') !== null", "the app", 120)
+    open_watchlist_tab(page)
+    settle(page, 2.0)
+
+
+def set_watchlist_theme(page: Page, theme: str) -> None:
+    if page.js("document.documentElement.dataset.bsTheme") != theme:
+        page.click("#theme-light")
+        page.wait(f"document.documentElement.dataset.bsTheme === {json.dumps(theme)}", f"the {theme} theme", 30)
+        time.sleep(0.5)
+        page.wait(WATCHLIST_READY_JS, "the risk charts in the new theme", 120)
+    settle(page, 2.0)
+
+
+# The figures' transition as Plotly holds it, for the reduced-motion check.
+TRANSITIONS_JS = r"""['wl-corr', 'wl-drawdown'].map(id => {
+  const gd = document.querySelector('#' + id + ' .js-plotly-plot');
+  return {chart: id, duration: gd && gd.layout.transition ? gd.layout.transition.duration : null};
+})"""
+
+
+def watchlist_motion(page: Page, base: str) -> tuple[dict, list[str]]:
+    """The Risk card's charts animate on the design system's duration, and
+    not at all with prefers-reduced-motion emulated (set before the page
+    loads, when the app reads it)."""
+    out, faults = {}, []
+    for mode in ("no-preference", "reduce"):
+        page.call("Emulation.setEmulatedMedia", features=[{"name": "prefers-reduced-motion", "value": mode}])
+        open_watchlist(page, base)
+        out[mode] = {"transitions": page.js(TRANSITIONS_JS),
+                     "view_animation": page.js("getComputedStyle(document.getElementById('watchlist-view'))"
+                                               ".animationName")}
+    page.call("Emulation.setEmulatedMedia", features=[])
+    for t in out["reduce"]["transitions"]:
+        if t["duration"] != 0:
+            faults.append(f"with reduced motion #{t['chart']} still has a {t['duration']} ms transition")
+    for t in out["no-preference"]["transitions"]:
+        if not t["duration"]:
+            faults.append(f"#{t['chart']} has no transition without reduced motion")
+    if out["reduce"]["view_animation"] != "none":
+        faults.append(f"with reduced motion the Watchlist view still animates ({out['reduce']['view_animation']})")
+    return out, faults
+
+
+def check_page(page: Page, key: str, width: int, report: dict,
+               view: str = "company-view") -> list[str]:
+    m = page.js(f"{MEASURE_JS}({json.dumps(view)})")
     faults = overflow_faults(m) + chart_faults(m) + compact_faults(m, width < 768) + text_faults(m)
     report[key] = {"texts_checked": m["texts"], "charts": len(m["charts"]),
                    "widest_chart_px": round(max((c["width"] for c in m["charts"]), default=0)),
@@ -385,6 +444,7 @@ def main() -> int:
         print("Google Chrome not found; set CHROME to its path", file=sys.stderr)
         return 1
     tmp = Path(tempfile.mkdtemp(prefix="equity-desk-layout-"))
+    seed_watchlist(tmp / "watchlists.sqlite")
     env = {**os.environ, "EQUITY_DESK_WATCHLISTS": str(tmp / "watchlists.sqlite"),
            "EQUITY_DESK_ASSISTANT": "extractive"}
     app, base = start_app(env, tmp / "app.log")
@@ -393,7 +453,8 @@ def main() -> int:
     except BaseException:
         app.terminate()
         raise
-    report: dict = {"run": None, "pages": {}, "links": {}, "sliders": {}, "motion": {}, "resize": {}}
+    report: dict = {"run": None, "pages": {}, "links": {}, "sliders": {}, "motion": {}, "resize": {},
+                    "watchlist": {}, "watchlist_motion": None}
     failed = False
 
     def fail(faults: list[str]) -> None:
@@ -449,6 +510,24 @@ def main() -> int:
                 print(f"resized {key}: {r['charts']} charts (widest {r['widest_chart_px']} px), "
                       f"{len(faults)} faults")
                 fail(faults)
+        # The Watchlist tab with its Risk card, at the same widths and themes.
+        for width in WIDTHS:
+            set_width(page, width)
+            open_watchlist(page, base)
+            for theme in THEMES:
+                set_watchlist_theme(page, theme)
+                key = f"Watchlist {width} {theme}"
+                faults = check_page(page, key, width, report["watchlist"], "watchlist-view")
+                r = report["watchlist"][key]
+                print(f"{key:22}: {r['texts_checked']} texts, {r['charts']} charts "
+                      f"(widest {r['widest_chart_px']} px), {len(faults)} faults")
+                fail(faults)
+        set_width(page, 375)
+        motion, faults = watchlist_motion(page, base)
+        report["watchlist_motion"] = {**motion, "faults": faults}
+        print(f"Watchlist motion: {motion['no-preference']['transitions']} -> reduced "
+              f"{motion['reduce']['transitions']}, {len(faults)} faults")
+        fail(faults)
         if args.shots:
             screenshots(page, base)
     finally:
