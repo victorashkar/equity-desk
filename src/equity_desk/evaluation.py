@@ -1283,6 +1283,73 @@ def price_checks(con, extract_dir: Path) -> Family:
     return fam
 
 
+# ============================================================ total return checks
+TOTAL_RETURN_TOLERANCE = 1e-9   # relative: the mart's exp(sum of logs) against the step-by-step product
+
+
+def total_return_checks(con, extract_dir: Path) -> Family:
+    """Every stored dividend (raw.dividends) is the event of the same ex-date
+    in the raw dividend file of its response, with the manifest's URL, and on
+    the closes' basis (the amount as sent, divided by the split ratio only
+    where dividends.NOT_RESTATED names that split); no raw dividend is left
+    out. Every row of mart.total_return_index is recomputed from the raw
+    price CSV and the raw dividend file, step by step:
+
+        price index_t        = close_t / first close
+        total return index_t = index_{t-1} x (close_t + dividend_t) / close_{t-1}
+
+    and must agree within TOTAL_RETURN_TOLERANCE (relative)."""
+    from .dividends import NOT_RESTATED
+    fam = Family("total_return", "item")
+    manifest = {f["file"]: f for f in json.loads((extract_dir / "manifest.json").read_text())["files"]}
+    stored_divs: dict[tuple[str, str], tuple] = {
+        (sym, d): (a, sent, url) for sym, d, a, sent, url in con.execute(
+            "SELECT symbol, CAST(ex_date AS VARCHAR), amount, amount_as_sent, source_url "
+            "FROM raw.dividends").fetchall()}
+    index: dict[str, list[tuple[str, float, float]]] = {}
+    for sym, d, p, t in con.execute(
+            "SELECT symbol, CAST(date AS VARCHAR), price_index, total_return_index "
+            "FROM mart.total_return_index ORDER BY symbol, date").fetchall():
+        index.setdefault(sym, []).append((d, p, t))
+    for symbol in config.PRICE_STOCKS + config.ETFS + config.CRYPTO:
+        if f"prices/{symbol}.csv" not in manifest:
+            continue
+        raw_div: dict[str, float] = {}
+        name = f"prices/{symbol}_dividends.json"
+        if name in manifest:
+            ratios = {s["date"]: s["numerator"] / s["denominator"] for s in
+                      json.loads((extract_dir / "prices" / f"{symbol}_splits.json").read_text())} \
+                if (extract_dir / "prices" / f"{symbol}_splits.json").exists() else {}
+            for e in json.loads((extract_dir / name).read_text()):
+                amount = e["amount"]
+                for when in NOT_RESTATED.get(symbol, ()):
+                    if e["date"] < when:
+                        amount /= ratios[when]
+                raw_div[e["date"]] = raw_div.get(e["date"], 0.0) + amount
+                got = stored_divs.pop((symbol, e["date"]), None)
+                ok = (got is not None and abs(got[0] - amount) <= 1e-12 * max(1.0, amount)
+                      and got[1] == e["amount"] and got[2] == manifest[name]["url"])
+                fam.add(ok, item="dividend", symbol=symbol, date=e["date"],
+                        app=None if got is None else got[0], raw=amount)
+        closes = _raw_closes(extract_dir / "prices" / f"{symbol}.csv")
+        stored = index.pop(symbol, [])
+        if len(stored) != len(closes):
+            fam.add(False, item="index row count", symbol=symbol, app=len(stored), raw=len(closes))
+        tr = 1.0
+        for i, ((d, c), row) in enumerate(zip(closes, stored)):
+            if i:
+                tr *= (c + raw_div.get(d, 0.0)) / closes[i - 1][1]
+            pi = c / closes[0][1]
+            ok = (row[0] == d and abs(row[1] - pi) <= TOTAL_RETURN_TOLERANCE * pi
+                  and abs(row[2] - tr) <= TOTAL_RETURN_TOLERANCE * tr)
+            fam.add(ok, item="index value", symbol=symbol, date=d, app=row[2], raw=tr)
+    for (sym, d) in stored_divs:
+        fam.add(False, item="dividend", symbol=sym, date=d, problem="stored dividend not in the raw file")
+    for sym in index:
+        fam.add(False, item="index row count", symbol=sym, problem="index rows without a raw price file")
+    return fam
+
+
 # ============================================================ quarterly checks
 QUARTER_DAYS = (80, 100)
 
@@ -2212,6 +2279,7 @@ def run_checks(con, extract_dir: Path = config.EXTRACT_DIR) -> dict[str, Family]
             "capital_allocation": capital_allocation_checks(con, values, facts),
             "economic_profit": economic_profit_checks(con, values, facts, extract_dir),
             "price": price_checks(con, extract_dir),
+            "total_return": total_return_checks(con, extract_dir),
             "cover_classes": cover_class_checks(con, extract_dir),
             "multiples_history": multiples_history_checks(con, extract_dir),
             "company_view": company_view_checks(con, extract_dir, raw, facts)}
@@ -2531,7 +2599,8 @@ GATED = ("faithfulness", "answer_accuracy", "refusal_accuracy", "unanswerable_ac
          "check_pass_rate_calendar", "check_pass_rate_dupont", "check_pass_rate_quality",
          "check_pass_rate_working_capital", "check_pass_rate_capital_allocation",
          "check_pass_rate_economic_profit",
-         "check_pass_rate_price", "check_pass_rate_multiples_history",
+         "check_pass_rate_price", "check_pass_rate_total_return",
+         "check_pass_rate_multiples_history",
          "check_pass_rate_company_view")
 GATED_COUNTS = ("questions", "checks", "company_view_figures")
 
