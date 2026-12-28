@@ -1006,6 +1006,310 @@ def tornado(base: Base, a: Assumptions, steps: dict[str, float] | None = None) -
     return Tornado(base_value, bars)
 
 
+# ---------------------------------------------------------------- Monte Carlo: the assumptions moving together
+#
+# The grid, the tornado and the scenarios move one or two assumptions at a
+# time. simulate() moves five at once and reads the value as a distribution:
+#
+#   1. Each of revenue growth, operating margin, reinvestment rate, WACC and
+#      terminal growth gets a triangular distribution: lowest value, most
+#      likely value (the mode) and highest value. The mode is always the
+#      slider (the WACC: the WACC the sliders give). The low and high are
+#      the ranges the card already shows (simulation_ranges):
+#        growth, margin    the bear and bull scenarios (25th and 75th
+#                          percentile of the company's own years), widened
+#                          to take in the slider when it lies outside them;
+#                          the tornado's +-2 points when the scenarios are
+#                          not available (fewer than 5 filed years)
+#        reinvestment      the tornado's +-5 points, kept within the slider
+#        WACC, terminal    the sensitivity grid's edges, +-1 point each
+#        growth
+#      The triangle is the simplest distribution with a stated low, mode and
+#      high: its mean is (low + mode + high) / 3 and its variance
+#      (low^2 + mode^2 + high^2 - low x mode - low x high - mode x high) / 18.
+#   2. Growth and margin are drawn together with a rank correlation of
+#      SIM_RANK_CORRELATION (+0.5): years of faster growth tend to be years of
+#      wider margins, as fixed costs are spread over more sales. A Gaussian
+#      copula does it: two standard normals z1 and z2 are mixed into
+#      z2' = rho x z1 + sqrt(1 - rho^2) x z2 with rho = 2 sin(pi x r_s / 6),
+#      the normal correlation whose rank (Spearman) correlation is r_s; each
+#      is turned into a probability u = N(z) and the probability into a draw
+#      by the triangle's inverse distribution function
+#          x = low + sqrt(u (high - low)(mode - low))       when u < (mode - low) / (high - low)
+#          x = high - sqrt((1 - u)(high - low)(high - mode)) otherwise.
+#      Ranks survive every step, so the draws' rank correlation is r_s
+#      whatever the triangles' shapes. The other three are independent.
+#   3. A run whose terminal growth is not below its WACC has no value (the
+#      perpetuity would be infinite). It is drawn again, all five inputs,
+#      until it is valid, and the redraws are counted and printed.
+#   4. Each run is the card's DCF (dcf(), with the WACC and terminal growth
+#      overridden) with the other assumptions at the sliders; the runs are
+#      computed as arrays in the same order of operations, so a run with the
+#      slider's inputs equals the card's value exactly.
+#   5. SIM_RUNS (10,000) runs from a generator seeded with SIM_SEED, so the
+#      same sliders always give the same distribution. The standard error of
+#      the mean is the runs' standard deviation / sqrt(10,000), 1% of it.
+#
+# The contribution of each input is the rank correlation (Spearman) of its
+# draws with the values: +1 if the value always rises with it, 0 if it says
+# nothing. Correlated inputs share credit (growth also carries some of
+# margin's), so the bars are read as "how closely the value follows this
+# input", not as shares that add up.
+
+SIM_RUNS = 10_000
+SIM_SEED = 163
+SIM_RANK_CORRELATION = 0.5       # Spearman rank correlation of revenue growth and operating margin
+SIM_PERCENTILES = (0.10, 0.50, 0.90)
+SIM_BINS = 40                    # histogram bins between the 1st and 99th percentile
+SIM_TRIM = 0.01                  # share of runs at each end left off the histogram (never off the figures)
+SIM_LABELS = {"revenue_growth": "Revenue growth per year", "operating_margin": "Operating margin",
+              "reinvestment_rate": "Reinvestment rate", "wacc": "WACC",
+              "terminal_growth": "Terminal growth"}
+SIM_KEYS = tuple(SIM_LABELS)
+
+
+@dataclass(frozen=True)
+class SimRange:
+    """One input's triangular distribution: lowest, most likely and highest value."""
+    key: str
+    label: str
+    low: float
+    mode: float
+    high: float
+    source: str
+
+    @property
+    def width(self) -> float:
+        return self.high - self.low
+
+    @property
+    def mean(self) -> float:
+        return (self.low + self.mode + self.high) / 3
+
+    @property
+    def variance(self) -> float:
+        a, c, b = self.low, self.mode, self.high
+        return (a * a + b * b + c * c - a * b - a * c - b * c) / 18
+
+
+def triangular_inverse(u, low: float, mode: float, high: float):
+    """The triangular distribution's inverse CDF at probabilities u (an
+    array); exactly `mode` everywhere when the range has no width."""
+    import numpy as np
+    u = np.asarray(u, dtype=float)
+    if high == low:
+        return np.full(u.shape, float(mode))
+    split = (mode - low) / (high - low)
+    left = low + np.sqrt(u * (high - low) * (mode - low))
+    right = high - np.sqrt((1 - u) * (high - low) * (high - mode))
+    return np.where(u < split, left, right)
+
+
+def copula_correlation(rank_corr: float) -> float:
+    """The normal correlation whose Spearman rank correlation is rank_corr."""
+    return 2 * math.sin(math.pi * rank_corr / 6)
+
+
+def rank_correlation(x, y) -> float | None:
+    """Spearman's rank correlation (average ranks for ties); None when
+    either series is constant."""
+    import numpy as np
+    from scipy.stats import rankdata
+    x, y = np.asarray(x, dtype=float), np.asarray(y, dtype=float)
+    if np.all(x == x[0]) or np.all(y == y[0]):
+        return None
+    return float(np.corrcoef(rankdata(x), rankdata(y))[0, 1])
+
+
+def simulation_ranges(base: Base, a: Assumptions, history: History | None) -> tuple[SimRange, ...]:
+    """The five triangles at these sliders (see the rules above)."""
+    s = scenarios(history, base, a)
+    out = []
+    for key in ("revenue_growth", "operating_margin"):
+        x = getattr(a, key)
+        if s.available:
+            bear, bull = getattr(s.rows[0], key), getattr(s.rows[-1], key)
+            n = len(s.growth_years) if key == "revenue_growth" else len(s.margin_years)
+            years = s.growth_years if key == "revenue_growth" else s.margin_years
+            src = (f"bear and bull scenarios: 25th and 75th percentile of {n} filed years "
+                   f"({_span(years)})")
+            if x < bear or x > bull:
+                src += "; widened to take in the slider"
+            out.append(SimRange(key, SIM_LABELS[key], min(bear, x), x, max(bull, x), src))
+        else:
+            step, spec = TORNADO_STEPS[key], SPECS_BY_KEY[key]
+            out.append(SimRange(key, SIM_LABELS[key], _clip(x - step, spec), x,
+                                _clip(x + step, spec),
+                                f"the tornado's +-{step * 100:g} points (scenarios not available: "
+                                f"fewer than {SCENARIO_MIN_YEARS} filed years)"))
+    step, spec = TORNADO_STEPS["reinvestment_rate"], SPECS_BY_KEY["reinvestment_rate"]
+    x = a.reinvestment_rate
+    out.append(SimRange("reinvestment_rate", SIM_LABELS["reinvestment_rate"], _clip(x - step, spec),
+                        x, _clip(x + step, spec),
+                        f"the tornado's +-{step * 100:g} points, kept within the slider"))
+    out.append(SimRange("wacc", "WACC", a.wacc + RATE_STEPS[0], a.wacc, a.wacc + RATE_STEPS[-1],
+                        f"the sensitivity grid's rows, {RATE_STEPS[0] * 100:+g} to "
+                        f"{RATE_STEPS[-1] * 100:+g} points"))
+    g = a.terminal_growth
+    out.append(SimRange("terminal_growth", SIM_LABELS["terminal_growth"], g + GROWTH_STEPS[0], g,
+                        g + GROWTH_STEPS[-1],
+                        f"the sensitivity grid's columns, {GROWTH_STEPS[0] * 100:+g} to "
+                        f"{GROWTH_STEPS[-1] * 100:+g} points"))
+    return tuple(out)
+
+
+def dcf_values(base: Base, a: Assumptions, growth, margin, reinvestment, rate, terminal):
+    """dcf(base, a with these growth, margin and reinvestment, rate, terminal).per_share
+    for arrays of inputs, in dcf()'s order of operations (powers with an array
+    exponent, as Python's float power, so equal inputs give equal values)."""
+    import numpy as np
+    g, m, rho = (np.asarray(v, dtype=float) for v in (growth, margin, reinvestment))
+    r, g_t = np.asarray(rate, dtype=float), np.asarray(terminal, dtype=float)
+    ones = np.ones_like(r)
+    shift = 0.5 if a.mid_year else 0.0
+    revenue = base.revenue * ones
+    pv_fcf = 0 * ones
+    nopat = revenue
+    for t in range(1, YEARS + 1):
+        prev, revenue = revenue, revenue * (1 + g)
+        nopat = revenue * m * (1 - a.tax_rate)
+        capital = nopat * rho
+        wc = a.working_capital_rate * (revenue - prev)
+        sbc = a.sbc_share * revenue
+        fcf = nopat - capital - wc - sbc
+        df = 1 / np.power(1 + r, (t - shift) * ones)
+        pv_fcf = pv_fcf + fcf * df
+    cash5 = nopat * (1 - rho) - a.sbc_share * revenue
+    wc5 = a.working_capital_rate * revenue
+    tv = (cash5 * (1 + g_t) - wc5 * g_t) / (r - g_t)
+    tv_df = 1 / np.power(1 + r, (YEARS - shift) * ones)
+    ev = pv_fcf + tv * tv_df
+    return (ev - base.net_claims) / base.shares
+
+
+@dataclass(frozen=True)
+class Contribution:
+    key: str
+    label: str
+    rank_corr: float | None          # Spearman of the input's draws with the value
+    reason: str = ""                 # why there is none (a range of no width)
+
+
+@dataclass(frozen=True)
+class Simulation:
+    runs: int
+    seed: int
+    rank_corr_setting: float
+    ranges: tuple[SimRange, ...]
+    draws: dict                      # key -> array of the runs' inputs
+    values: object                   # array of the runs' value per share, in draw order
+    base_value: float                # the card's DCF at the sliders
+    redraws: int                     # runs drawn again because terminal growth >= WACC
+    price: float | None = None
+
+    def percentile(self, p: float) -> float:
+        """Straight-line percentile, as PERCENTILE.INC (and percentile() above)."""
+        import numpy as np
+        return float(np.percentile(self.values, p * 100))
+
+    @property
+    def percentiles(self) -> dict[float, float]:
+        return {p: self.percentile(p) for p in SIM_PERCENTILES}
+
+    @property
+    def mean(self) -> float:
+        return float(self.values.mean())
+
+    @property
+    def std(self) -> float:
+        return float(self.values.std(ddof=1))
+
+    @property
+    def std_error(self) -> float:
+        """Sampling error of the mean: standard deviation / sqrt(runs)."""
+        return self.std / math.sqrt(self.runs)
+
+    @property
+    def share_above_close(self) -> float | None:
+        if self.price is None:
+            return None
+        return float((self.values > self.price).mean())
+
+    @property
+    def base_percentile(self) -> float:
+        """Share of runs at or below the card's value."""
+        return float((self.values <= self.base_value).mean())
+
+    @property
+    def achieved_rank_corr(self) -> float | None:
+        return rank_correlation(self.draws["revenue_growth"], self.draws["operating_margin"])
+
+    @property
+    def contributions(self) -> list[Contribution]:
+        out = []
+        for rg in self.ranges:
+            rc = rank_correlation(self.draws[rg.key], self.values)
+            out.append(Contribution(rg.key, rg.label, rc, "" if rc is not None else
+                                    "held at the slider: its range has no width"))
+        out.sort(key=lambda c: (c.rank_corr is None, -abs(c.rank_corr or 0.0)))
+        return out
+
+    def histogram(self, bins: int = SIM_BINS, trim: float = SIM_TRIM):
+        """(bin edges, runs per bin) over the trim-th to (1 - trim)-th
+        percentile; the runs outside are left off the chart only."""
+        import numpy as np
+        lo, hi = self.percentile(trim), self.percentile(1 - trim)
+        if hi <= lo:
+            hi = lo + max(abs(lo), 1.0) * 1e-6
+        edges = np.linspace(lo, hi, bins + 1)
+        inside = self.values[(self.values >= lo) & (self.values <= hi)]
+        counts, _ = np.histogram(inside, edges)
+        return edges, counts
+
+    def share_at_or_below(self, x) -> object:
+        """Share of all runs at or below each x (the cumulative curve)."""
+        import numpy as np
+        s = np.sort(self.values)
+        return np.searchsorted(s, np.asarray(x, dtype=float), side="right") / self.runs
+
+
+def simulate(base: Base, a: Assumptions, history: History | None = None,
+             price: float | None = None, runs: int = SIM_RUNS, seed: int = SIM_SEED,
+             rank_corr: float = SIM_RANK_CORRELATION,
+             ranges: tuple[SimRange, ...] | None = None) -> Simulation:
+    """The Monte Carlo over the five ranges (simulation_ranges by default)."""
+    import numpy as np
+    from scipy.stats import norm
+    if a.discount_rate <= a.terminal_growth:
+        raise ValueError(f"discount rate {a.discount_rate:.2%} must be above terminal growth "
+                         f"{a.terminal_growth:.2%}")
+    ranges = ranges or simulation_ranges(base, a, history)
+    by_key = {rg.key: rg for rg in ranges}
+    rho = copula_correlation(rank_corr)
+    rng = np.random.default_rng(seed)
+
+    def draw(n: int) -> dict:
+        z = rng.standard_normal((n, len(SIM_KEYS)))
+        z[:, 1] = rho * z[:, 0] + math.sqrt(1 - rho * rho) * z[:, 1]
+        u = norm.cdf(z)
+        return {k: triangular_inverse(u[:, j], by_key[k].low, by_key[k].mode, by_key[k].high)
+                for j, k in enumerate(SIM_KEYS)}
+
+    d = draw(runs)
+    redraws = 0
+    bad = np.flatnonzero(d["terminal_growth"] >= d["wacc"])
+    while bad.size:
+        redraws += bad.size
+        new = draw(bad.size)
+        for k in SIM_KEYS:
+            d[k][bad] = new[k]
+        bad = bad[d["terminal_growth"][bad] >= d["wacc"][bad]]
+    values = dcf_values(base, a, d["revenue_growth"], d["operating_margin"],
+                        d["reinvestment_rate"], d["wacc"], d["terminal_growth"])
+    return Simulation(runs, seed, rank_corr, tuple(ranges), d, values,
+                      dcf(base, a).per_share, redraws, price)
+
+
 # ---------------------------------------------------------------- residual income: banks and insurers
 #
 # A bank's balance sheet is its business: deposits and borrowing are its raw
