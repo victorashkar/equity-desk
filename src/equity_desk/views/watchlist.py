@@ -158,3 +158,13 @@ def watchlist_controls(symbol_options: list[dict]) -> html.Div:
                 "at its ex-date close. Hover a change for the close it compares with."],
                className="small text-muted mt-3"),
     ])
+
+
+def watchlist_view(symbol_options: list[dict]) -> html.Div:
+    """The tab: the list controls on the left; on the right the table of
+    changes and, under it, the Risk card (views/risk.py)."""
+    from .risk import risk_card
+    return html.Div(id="watchlist-view", className="ed-view", children=dbc.Row([
+        dbc.Col(watchlist_controls(symbol_options), lg=3),
+        dbc.Col([html.Div(id="wl-table"), risk_card()], lg=9, className="ed-section"),
+    ]))

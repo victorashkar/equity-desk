@@ -607,6 +607,25 @@ step adds trading, broker connections or investment advice.
   listed with its reason. Coca-Cola's last four ex-dates and a quarter of
   its index are worked by hand in `tests/test_dividends.py`, and the
   evaluation suite recomputes every index value from the raw files.
+- After 1.0.0 (issue #162): a risk card on the Watchlist tab. `risk.py`
+  computes in SQL over mart.total_return_index, for a window of one year,
+  three years or every stored close ending at the list's latest close:
+  annualised volatility of daily log returns (x sqrt(252) for stocks and
+  ETFs, x sqrt(365) for crypto), the maximum drawdown with its peak, trough
+  and recovery dates from a running MAX window, the 1-year beta to SPY
+  (REGR_SLOPE) and the pairwise correlation (CORR) on the dates both series
+  trade, each return from the previous common date, so a crypto pair's
+  weekend is dropped for a pairing with a stock; fewer than 60 returns read
+  'not available' with the count. `views/risk.py` draws the risk table, the
+  correlation heatmap on the diverging tokens (labels at 4.59:1 or more in
+  both themes), the pairs with their shared-day counts and the chosen
+  symbol's drawdown with the worst stretch shaded, each chart with a 'Show
+  data' table and the motion tokens' transition, none under reduced motion.
+  `tests/test_watchlist_risk.py` works a ten-day toy series by hand and
+  checks the SQL against numpy on KO, SPY and BTCUSDT; the accessibility and
+  layout runs open a seeded list of six symbols (which also found the
+  Remove buttons' text below 4.5:1, now on the muted token); screenshots at
+  375 and 1280 px in both themes.
 
 ## Planned, in order
 

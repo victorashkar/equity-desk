@@ -5,6 +5,9 @@ Three parts, each of which fails the run (exit code 1) when it finds a fault:
 1. axe-core (vendored in scripts/vendor/axe-core, MPL-2.0, see README there)
    runs over every tab in the dark and the light theme, with every 'Show data'
    table under the charts opened, and any serious or critical violation fails.
+   The Watchlist tab opens on a list of stocks, ETFs and crypto written
+   before the app starts, so its Risk card (table, correlation heatmap and
+   drawdown chart) is checked with the rest.
 2. Tab order: at 375, 768 and 1280 px, on every tab, the elements the Tab key
    reaches are listed in the order the browser visits them. No element may
    have a positive tabindex, at 375 px (one column) each must sit at or below
@@ -50,7 +53,8 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from capture_screenshots import CHROME_CANDIDATES, Page, first_page, start_app, start_chrome  # noqa: E402
+from capture_screenshots import (CHROME_CANDIDATES, WATCHLIST_READY_JS, Page, first_page,  # noqa: E402
+                                 seed_watchlist, start_app, start_chrome)
 
 ROOT = Path(__file__).resolve().parents[1]
 AXE = Path(__file__).resolve().parent / "vendor" / "axe-core" / "axe.min.js"
@@ -68,7 +72,9 @@ TABS = [
                 " && document.querySelector('#dcf-result dl') !== null"),
     ("Compare", "document.querySelectorAll('#cmp-index .point').length > 0"),
     ("Revisions", "document.querySelectorAll('#rev-table tbody tr').length > 1"),
-    ("Watchlist", "document.getElementById('wl-table').innerText.length > 0"),
+    # A list of stocks, ETFs and crypto is written before the app starts, so
+    # the table, the Risk card and its two charts are checked.
+    ("Watchlist", WATCHLIST_READY_JS),
     ("Library", "document.getElementById('lib-filings').innerText.length > 0"),
     ("Ask", "document.getElementById('ask-view') !== null"),
     ("Learn", "document.getElementById('learn-content').innerText.length > 0"),
@@ -538,6 +544,7 @@ def main() -> int:
         print("Google Chrome not found; set CHROME to its path", file=sys.stderr)
         return 1
     tmp = Path(tempfile.mkdtemp(prefix="equity-desk-a11y-"))
+    seed_watchlist(tmp / "watchlists.sqlite")
     env = {**os.environ, "EQUITY_DESK_WATCHLISTS": str(tmp / "watchlists.sqlite"),
            "EQUITY_DESK_ASSISTANT": "extractive"}
     app, base = start_app(env, tmp / "app.log")

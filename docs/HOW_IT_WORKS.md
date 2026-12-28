@@ -3900,6 +3900,83 @@ is lower; the signed number beside it says the same in words, so the colour
 is never the only clue. Hover a change to see the old price it was compared
 with, or the sparkline to see a date and price.
 
+### The risk card: how bumpy, how deep, how alike
+
+Under the table, the **Risk** card answers three questions an analyst asks
+first about a basket: how much do the prices jump around, how far have they
+fallen from a high, and do they move together? Every figure describes past
+prices only. None of them says what will happen next, and none is a reason
+to buy or sell.
+
+All of it is computed in SQL (`risk.py`) from the stored daily closes with
+the dividends reinvested (the total return index of section 5), over a
+**window**: the last year by default, three years or everything stored. The
+window ends at the latest close of any symbol in the list.
+
+**Daily return.** Each day's move is measured as a *log return*: the natural
+log of today's index over the previous one, ln(I_today / I_before). For a
+small move it is almost the same as the percentage change (ln(1.01) = 0.00995
+against 1%), and log returns add up over days, which makes the maths below
+simple.
+
+**Volatility** is how widely those daily returns spread: their standard
+deviation (the typical distance from the average day). One day's spread is
+turned into a yearly figure by multiplying by the square root of the number
+of returns in a year, because if the days are independent their variances
+add up. A US stock or ETF trades about 252 days a year, so it is x sqrt(252)
+= x 15.87; crypto trades every day, so it is x sqrt(365) = x 19.10. Over the
+year to 23 December 2026 Coca-Cola's volatility was 19.0% and Bitcoin's
+49.3%: Bitcoin's daily moves were about two and a half times as wide.
+
+A ten-day example, the one `tests/test_watchlist_risk.py` works by hand:
+nine daily log returns of 0.02, -0.01, 0.03, -0.05, 0.01, 0.02, 0.03, -0.01
+and 0.02. Their average is 0.06 / 9 = 0.00667. The squared distances from
+the average add up to 0.0058 - 9 x 0.00667^2 = 0.0054; divided by 9 - 1 = 8
+that is 0.000675, whose square root, 0.02598, is the daily volatility. A
+year: 0.02598 x 15.87 = **41.2%**.
+
+**Maximum drawdown** is the worst fall from a previous high. Walking through
+the window day by day, the database keeps the highest index so far (a
+*running maximum*, `MAX(...) OVER (ORDER BY date ROWS BETWEEN UNBOUNDED
+PRECEDING AND CURRENT ROW)`), and each day's drawdown is index / running
+high - 1. The worst of these is the maximum drawdown. The card names three
+dates: the **peak** (the high the fall started from), the **trough** (the
+lowest point) and the **recovery** (the first later day back at the peak,
+or "not yet"). In the ten-day example the running total of the returns is
+0, 0.02, 0.01, 0.04, -0.01, ...; the high of 0.04 on day 4 is followed by
+-0.01 on day 5, a gap of 0.05, so the drawdown is e^-0.05 - 1 = **-4.88%**,
+and day 8 (0.05) is the first back above the high. Coca-Cola's worst stretch
+in the last year was -7.9%, from 27 February to 22 April 2026, recovered on
+18 May. The chart under the heatmap draws the chosen symbol's index and its
+drawdown with that stretch shaded.
+
+**Beta to SPY** is how much a symbol moved, on average, when SPY (the S&P 500
+fund) moved by 1%: the slope of the best straight line through its daily
+returns plotted against SPY's, over the last year whatever window is picked.
+JPMorgan's was 0.78; Coca-Cola's was -0.19, so over that year it tended, if
+anything, to move against the market. (The DCF card's beta in section 8 uses
+five years of monthly returns instead; the two answer different questions.)
+
+**Correlation** runs from -1 (always moving opposite ways) through 0 (no
+relation) to +1 (always the same way). Two series are lined up on the days
+both have a price, and each return runs from the previous shared day. That
+matters for crypto against a stock: Bitcoin has prices on Saturday and
+Sunday, the stock does not, so for the pair Bitcoin's Monday return is
+measured from Friday's close, the same stretch as the stock's. In the
+ten-day example lining up the weekend properly gives a correlation of
+0.965; pairing Monday's one-day crypto move with the stock's three-day move
+would give 0.951. In the last year SPY and QQQ were at 0.94 over 249 shared
+days, Bitcoin and Ether at 0.90 over 363, and Coca-Cola and SPY at -0.16.
+The heatmap colours each pair from red (-1) through grey (0) to blue (+1),
+prints the number in each cell in black or white (whichever stands out more,
+always at a contrast ratio of at least 4.5 to 1), and the table beside it lists
+every pair with its count of shared days.
+
+**Not available.** A standard deviation from a handful of days says very
+little, so each figure needs at least 60 daily returns (about three months
+of trading); a pair needs 60 shared days. A symbol or pair with fewer reads
+"not available" with the count and dates, never a number.
+
 The **light theme** switch in the top bar changes the whole page: the page
 colours and the charts change together. The browser remembers the choice, so
 the app opens in the same theme next time. Until the switch has been used,
@@ -4337,7 +4414,11 @@ segment's sales, goes to the passage search.
   tested on a fresh file, including refused requests (a taken name, a symbol
   already in the list, a symbol without prices). The changes for Apple, SPY
   and Bitcoin are worked out by hand from the stored prices, as in section
-  10, and the tests compare them with the app.
+  10, and the tests compare them with the app. The risk card's volatility,
+  drawdown dates, correlation and beta are worked by hand on a ten-day toy
+  series, and the SQL is checked against numpy on Coca-Cola, SPY and
+  Bitcoin, with numpy rebuilding the total return index from the stored
+  closes and dividends itself.
 - **Filing library tests.** The search scores are recomputed from the TF-IDF
   formula with separate code (section 11). Apple's 10-K income statement
   passage prints net income of $132,175 million for FY2026, and a test checks

@@ -85,10 +85,10 @@ def test_every_control_has_a_label(app):
     assert unlabelled == []
     # 11 DCF and 4 residual income sliders, 2 x 17 screener bounds and the
     # percentile pair, and the dropdowns of every tab (two for the Screener's
-    # scatter axes).
+    # scatter axes, one for the symbol the Watchlist's drawdown chart draws).
     kinds = [type(c).__name__ for c, _ in controls]
     assert kinds.count("Slider") == len(val.SPECS) + len(val.RI_SPECS) == 15
-    assert kinds.count("Dropdown") == 14
+    assert kinds.count("Dropdown") == 15
 
 
 def test_slider_labels_point_at_the_slider_and_say_the_unit(app):
@@ -155,6 +155,9 @@ def test_the_committed_browser_run_passed():
     for theme in ("dark", "light"):
         assert r["axe"][f"Company {theme}"]["data_tables_open"] == 28
         assert r["axe"][f"Compare {theme}"]["data_tables_open"] == 6
+        # The Watchlist tab opens on a seeded list, so its Risk card's two
+        # charts (correlation heatmap, drawdown) have their tables open.
+        assert r["axe"][f"Watchlist {theme}"]["data_tables_open"] == 2
     assert len(r["tab_order"]) == 3 * len(TABS)
     assert all(v["faults"] == [] for v in r["tab_order"].values())
     walk_ = r["keyboard_walk"]
@@ -206,10 +209,10 @@ def test_readme_quotes_the_committed_run():
     assert f"in {browser} with axe-core {r['axe_version']}" in section
     runs, moderate = len(r["axe"]), sum(v["violations"] for v in r["axe"].values())
     assert f"0 serious or critical violations in {runs} of {runs} runs; {moderate} moderate" in section
-    screener, company, compare = (r["axe"][f"{t} dark"]["data_tables_open"]
-                                  for t in ("Screener", "Company", "Compare"))
+    screener, company, compare, watch = (r["axe"][f"{t} dark"]["data_tables_open"]
+                                         for t in ("Screener", "Company", "Compare", "Watchlist"))
     assert (f"opened by a click ({screener} on Screener, {company} on Company, "
-            f"{compare} on Compare)") in section
+            f"{compare} on Compare, {watch} on Watchlist)") in section
     stops = sum(v["stops"] for v in r["tab_order"].values())
     assert f"({len(r['tab_order'])} pages, {stops:,} Tab stops)" in section
     walk_ = r["keyboard_walk"]

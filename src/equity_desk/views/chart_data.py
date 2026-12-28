@@ -219,6 +219,17 @@ CHARTS: dict[str, ChartSpec] = {
         "latest stored close); the division medians are of the plotted companies. Percent "
         "metrics are in percent, multiples in times.", "Ticker", "", points=True,
         extras=((1, "Company or median"), (4, "Horizontal formula"), (5, "Vertical formula"))),
+    "wl-corr": ChartSpec(
+        "Correlation of daily returns", "mart.total_return_index (the stored daily closes, "
+        "dividends reinvested at the ex-date close): CORR of the two symbols' daily log returns "
+        "on the dates both trade, each return from the previous common date (risk.py); a pair "
+        "with fewer than 60 common returns is not available.", "Symbol", "-1 to 1"),
+    "wl-drawdown": ChartSpec(
+        "Total return index and drawdown", "mart.total_return_index (the stored daily closes, "
+        "dividends reinvested at the ex-date close) over the window, rebased to 100 at its first "
+        "close; the running high is MAX over every earlier close in the window and the drawdown "
+        "is index / running high - 1 (risk.py).", "Date", "index, first close = 100",
+        units_by_name={"Drawdown": "%"}),
     "cmp-index": ChartSpec("Revenue, indexed to the first common year", RATIO_SOURCE,
                            "Fiscal year", "index, first common year = 100", 1,
                            extras=((0, "Revenue"),)),
