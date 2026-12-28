@@ -177,10 +177,10 @@ def test_every_figure_of_the_company_view_traces_for_all_100_companies(wh, ctx):
                                  "valuation history", "residual income", "terminal value",
                                  "waterfall", "dupont", "quality", "beta", "quarterly trends",
                                  "working capital", "capital allocation", "credit",
-                                 "economic profit", "growth check"}
+                                 "economic profit", "growth check", "simulation"}
     # The count frozen in results/eval_scores.json, which CI's --check gates.
     frozen = json.loads(E.SCORES_FILE.read_text())
-    assert s["checked"] == frozen["counts"]["company_view_figures"] == 772_656
+    assert s["checked"] == frozen["counts"]["company_view_figures"] == 787_548
 
 
 def test_the_waterfall_traces_with_sliders_moved_and_a_moved_bar_fails(wh, ctx):
@@ -204,3 +204,26 @@ def test_the_waterfall_traces_with_sliders_moved_and_a_moved_bar_fails(wh, ctx):
     ledger = vt.Ledger()
     vt.check_attribution(vt.Card(ledger, "KO", "waterfall"), ctx.sources("KO"), att, fig, note, pool)
     assert [f["where"] for f in ledger.failures] == ["waterfall operating_margin end"]
+
+
+def test_the_monte_carlo_traces_and_a_moved_bar_or_percentile_fails(wh, ctx):
+    from equity_desk.views import simulation as simv
+    inputs = val.company_inputs(wh, "KO")
+    values, hows = dv.slider_state(inputs)
+    ov = dv.overrides_from_sliders(values, inputs=inputs)
+    panel, live = dv.dcf_outputs(inputs, ov)
+    ledger = vt.Ledger()
+    pool = vt.check_dcf(vt.Card(ledger, "KO", "dcf"), ctx.sources("KO"), inputs, ov, panel, live, hows)
+    box, hist, contrib, note = simv.dcf_simulation(inputs, ov)
+    card = vt.Card(ledger, "KO", "simulation")
+    vt.check_simulation(card, ctx.sources("KO"), inputs, ov, box, hist, contrib, note, pool)
+    assert ledger.failures == [] and ledger.by_card["simulation"][0] > 100
+    # One bin drawn 0.1 point taller, and the note's 90th percentile a cent
+    # off: both fail, nothing else does.
+    hist.data[0].y = tuple(y + 0.1 if k == 7 else y for k, y in enumerate(hist.data[0].y))
+    p90 = val.simulate(inputs.base, inputs.assumptions(ov), inputs.history, inputs.price).percentile(0.9)
+    note = note.replace(f"${p90:,.2f}", f"${p90 + 0.01:,.2f}")
+    ledger = vt.Ledger()
+    vt.check_simulation(vt.Card(ledger, "KO", "simulation"), ctx.sources("KO"), inputs, ov, box,
+                        hist, contrib, note, pool)
+    assert sorted(f["where"] for f in ledger.failures) == ["bin 7", "simulation note"]

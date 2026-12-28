@@ -19,6 +19,7 @@ income model:
 """
 
 import io
+from dataclasses import replace
 import re
 from pathlib import Path
 
@@ -130,11 +131,13 @@ def dcf_matches(calc: Calc, base: val.Base, a: val.Assumptions, rows: list[dict]
 
 def no_typed_results(calc: Calc):
     """Outside Inputs and Sources every number is a formula, except the year
-    numbers heading the projected columns and the stored closes on the Beta
-    sheet (the named range BetaCloses); every typed number on Inputs is a
+    numbers heading the projected columns, the stored closes on the Beta
+    sheet (the named range BetaCloses) and the Simulation sheet's runs and
+    range ends (SimRuns, SimBounds); every typed number on Inputs is a
     named input in column C; no formula reads Sources."""
     named = {c for n in calc.wb.defined_names for c in calc.cells(n) if c[0] == "Inputs"}
     closes = set(calc.cells("BetaCloses")) if "BetaCloses" in calc.wb.defined_names else set()
+    runs = {c for n in ("SimRuns", "SimBounds") if n in calc.wb.defined_names for c in calc.cells(n)}
     for ws in calc.wb:
         for row in ws.iter_rows():
             for c in row:
@@ -148,6 +151,8 @@ def no_typed_results(calc: Calc):
                     assert (ws.title, c.coordinate) in named, c.coordinate
                 elif ws.title == "Beta":
                     assert (ws.title, c.coordinate) in closes, c.coordinate
+                elif ws.title == "Simulation":
+                    assert (ws.title, c.coordinate) in runs, c.coordinate
                 elif ws.title != "Sources":
                     assert c.row == 4 and v in range(1, 6), (ws.title, c.coordinate, v)
 
@@ -319,7 +324,7 @@ def test_coca_cola_workbook_equals_the_app_to_the_cent(wh, tmp_path):
     # and 5 on the Inputs sheet for the synthetic rating (coverage, rating,
     # spread, synthetic cost of debt and DebtCost); 56 of the names are the
     # rating table's and those five
-    assert len(calc.formula_cells) == 447 and len(calc.wb.defined_names) == 188   # README
+    assert len(calc.formula_cells) == 465 and len(calc.wb.defined_names) == 200   # README
     assert round(calc.get("ValuePerShare"), 2) == 58.35
 
 
@@ -392,7 +397,7 @@ def test_inputs_carry_their_tags_accessions_and_explanations(wh):
     ws = wb["Inputs"]
     rows = {r[0].value: [c.value for c in r] for r in ws.iter_rows() if r[0].value}
     assert wb.sheetnames == ["Inputs", "Projection", "DCF", "Sensitivity", "Exit sensitivity", "Beta",
-                             "Sources"]
+                             "Simulation", "Sources"]
     for s in val.SPECS:
         name, label, value, unit, source, acc, explain = rows[xw.DCF_NAMES[s.key]]
         assert label == s.label and explain == s.explain and source
@@ -504,3 +509,49 @@ def test_coca_cola_cross_check_equals_the_app_to_the_cent(wh, tmp_path):
     assert round(calc.get("ImpliedEVEBITDA"), 1) == 20.7      # WORKED_EXAMPLE step
     assert calc.get("ExitMultiple") == pytest.approx(em.value)
     assert c.differs
+
+
+# ---------------------------------------------------------------- the Simulation sheet
+
+def simulation_matches(calc: Calc, inputs: val.Inputs, a: val.Assumptions):
+    """The Simulation sheet's formulas against valuation.simulate, and a
+    sample of its stored runs against valuation.dcf on each run's inputs."""
+    s = val.simulate(inputs.base, a, inputs.history, inputs.price)
+    assert calc.get("SimCount") == s.runs == 10_000
+    assert calc.get("SimBase") == pytest.approx(val.dcf(inputs.base, a).per_share, abs=CENT)
+    for p in val.SIM_PERCENTILES:
+        assert calc.get(f"SimP{round(p * 100)}") == pytest.approx(s.percentile(p), abs=CENT)
+    assert calc.get("SimMean") == pytest.approx(s.mean, abs=CENT)
+    assert calc.get("SimSD") == pytest.approx(s.std, abs=CENT)
+    assert calc.get("SimSE") == pytest.approx(s.std_error, abs=1e-6)
+    if inputs.price is not None:
+        assert calc.get("SimAboveClose") == pytest.approx(s.share_above_close, abs=1e-12)
+    else:
+        assert "SimAboveClose" not in calc.wb.defined_names
+    # The modes are the sliders, the WACC and terminal growth ends the grid's.
+    bounds = calc.get("SimBounds")
+    for k, rg in enumerate(s.ranges):
+        assert bounds[3 * k: 3 * k + 3] == pytest.approx([rg.low, rg.mode, rg.high], abs=1e-12)
+    ws = calc.wb["Simulation"]
+    for i in range(0, s.runs, 1999):
+        g, m, rho, r, gt, v = (ws.cell(row=xw.SIM_FIRST + i, column=j).value for j in range(1, 7))
+        moved = replace(a, revenue_growth=g, operating_margin=m, reinvestment_rate=rho)
+        assert val.dcf(inputs.base, moved, r, gt).per_share == pytest.approx(v, rel=1e-12)
+
+
+def test_toy_simulation_sheet(tmp_path):
+    i = toy_inputs()
+    data = xw.dcf_workbook(i, {}, [TOY])
+    calc = recalc(data, tmp_path)
+    no_typed_results(calc)
+    evaluated_without_error(calc)
+    simulation_matches(calc, i, i.assumptions({}))
+
+
+def test_coca_cola_simulation_sheet_equals_the_app(wh, tmp_path):
+    i = val.company_inputs(wh, "KO")
+    values, _ = slider_state(i)
+    ov = overrides_from_sliders(values, inputs=i)
+    calc = recalc(xw.company_dcf_xlsx(wh, "KO", ov), tmp_path)
+    no_typed_results(calc)
+    simulation_matches(calc, i, i.assumptions(ov))

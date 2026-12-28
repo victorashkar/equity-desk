@@ -131,3 +131,17 @@ def test_dividend_numbers_match_results_benchmark_json():
             f"{beta['largest_fall']['total'] - beta['largest_fall']['price']:+.3f} (CME) to "
             f"{beta['largest_rise']['total'] - beta['largest_rise']['price']:+.3f} (Carvana)") in RESULTS
     assert f"{d['dividends']:,} dividends of {d['symbols_paying']} of the 102" in README
+
+
+def test_monte_carlo_timing_in_the_readme_matches_results_simulation_json():
+    s = load("simulation.json")
+    a = s["all_companies_s"]
+    assert s["run"]["command"] == "python -m equity_desk.bench --simulation results/simulation.json"
+    assert s["companies"] == 55 and s["runs_each"] == 10_000 and s["seed"] == 163
+    assert (f"{s['companies']} companies in {a['best']:.2f} s (best of {a['passes']} passes, median "
+            f"{a['median']:.2f} s; one company a median {s['one_company_ms']['p50_ms']:.1f} ms)") in RESULTS
+    assert f"within {s['rank_corr_worst_gap']:.4f} of the 0.5 rank correlation set" in RESULTS
+    assert (f"the base case lies between the 10th and 90th percentile for {s['base_inside_p10_p90']} "
+            f"of {s['companies']}, the close for {s['close_inside_p10_p90']} of {s['priced']}; median "
+            f"share of runs above the close {s['median_share_above_close']:.1%}") in RESULTS
+    assert s["with_redraws"] == 0 and "no redraws on the defaults" in RESULTS

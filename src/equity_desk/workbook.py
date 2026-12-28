@@ -35,6 +35,13 @@ DCF workbook (valuation.dcf, projection.project):
                sheet's rows 41-55 hold the cross-check itself (implied
                EV/EBITDA and EV/EBIT, the exit-multiple terminal value and
                the terminal growth it implies)
+  Simulation   the DCF card's Monte Carlo (valuation.simulate): the five
+               ranges (the mode links to Inputs, the WACC and terminal growth
+               ends to the grid's steps), the 10,000 runs the app drew, stored
+               as data (the named range SimRuns: Excel cannot draw the same
+               random numbers), and the runs, the base case, PERCENTILE.INC
+               at 10%, 50% and 90%, the mean, STDEV.S, its sampling error and
+               the share above the close as formulas over them
   Beta         (when 60 monthly returns are stored) the month-end closes of
                the stock and SPY behind each return, the returns as formulas
                and SLOPE, INTERCEPT, RSQ, STEYX, the standard error of beta
@@ -49,7 +56,8 @@ Residual income workbook (valuation.residual_income): Inputs, Residual income
 fading terminal value), Sensitivity (cost of equity by ROE) and Sources.
 
 The only typed numbers are on the Inputs sheet, the stored closes of the Beta
-sheet (the named range BetaCloses) and the year numbers 1..5 that head the
+sheet (the named range BetaCloses), the Simulation sheet's runs and range
+ends (SimRuns, SimBounds) and the year numbers 1..5 that head the
 projected columns; tests/test_workbook.py checks that. The workbook
 is saved without cached results and asks to be recalculated on opening
 (openpyxl cannot compute), so Excel and LibreOffice show the values on load.
@@ -1034,6 +1042,73 @@ def _dcf_sensitivity_sheet(wb: Workbook) -> None:
     s.name("SensitivityGrid", "B5:F9")
 
 
+SIM_FIRST = 25        # the Simulation sheet's first run row
+
+
+def _simulation_sheet(wb: Workbook, inputs: val.Inputs, a: val.Assumptions) -> None:
+    """The Monte Carlo of the DCF card (valuation.simulate): the five ranges,
+    the 10,000 runs the app drew (their inputs and value, stored as data in
+    blue, the named range SimRuns) and the statistics as formulas over them."""
+    sim = val.simulate(inputs.base, a, inputs.history, inputs.price)
+    s = _Sheet(wb, "Simulation", {"A": 44, "B": 14, "C": 14, "D": 14, "E": 14, "F": 16, "G": 60})
+    s.put("A1", f"Monte Carlo: {sim.runs:,} DCFs with five assumptions drawn together", bold=True)
+    s.put("A2", "Revenue growth, operating margin, reinvestment rate, WACC and terminal growth are "
+                "drawn from triangles (low, mode, high below; the mode is the slider), growth and "
+                f"margin with a rank correlation of {sim.rank_corr_setting:.2f} through a Gaussian "
+                f"copula, seed {sim.seed}; a run whose terminal growth is not below its WACC is "
+                f"drawn again ({sim.redraws:,} were). Each run's value is the DCF sheet's model at "
+                "its five inputs, the other assumptions at Inputs. Excel cannot draw the same "
+                "random numbers, so the runs are stored as data (blue) and the statistics are "
+                "formulas over them.", wrap=True)
+    s.ws.row_dimensions[2].height = 75
+    s.heading(4, ["Input", "Low", "Mode (slider)", "High", "", "", "Low and high from"])
+    modes = {"revenue_growth": "=Growth", "operating_margin": "=Margin",
+             "reinvestment_rate": "=ReinvestmentRate", "wacc": "=WACC",
+             "terminal_growth": "=TerminalGrowth"}
+    bounds = {"wacc": ("=WACC+RateStep1", "=WACC+RateStep5"),
+              "terminal_growth": ("=TerminalGrowth+GrowthStep1", "=TerminalGrowth+GrowthStep5")}
+    for k, rg in enumerate(sim.ranges, 5):
+        s.put(f"A{k}", rg.label)
+        lo, hi = bounds.get(rg.key, (rg.low, rg.high))
+        for col, v in (("B", lo), ("D", hi)):
+            s.put(f"{col}{k}", v, fmt=PCT, colour=None if isinstance(v, str) else BLUE)
+        s.put(f"C{k}", modes[rg.key], fmt=PCT, colour=GREEN)
+        s.put(f"G{k}", rg.source)
+    s.name("SimBounds", "B5:D9")
+    last = SIM_FIRST + sim.runs - 1
+    s.name("SimRuns", f"A{SIM_FIRST}:F{last}")
+    s.name("SimValues", f"F{SIM_FIRST}:F{last}")
+    s.heading(11, ["Statistic", "Value"])
+    lines = [("SimCount", "Runs", "=COUNT(SimValues)", "#,##0"),
+             ("SimBase", "Base case: the DCF sheet's value per share", "=ValuePerShare", PER_SHARE)]
+    for p in val.SIM_PERCENTILES:
+        n = round(p * 100)
+        lines.append((f"SimP{n}", f"{n}th percentile: PERCENTILE.INC", f"=_xlfn.PERCENTILE.INC(SimValues,{p})",
+                      PER_SHARE))
+    lines += [("SimMean", "Mean: AVERAGE", "=AVERAGE(SimValues)", PER_SHARE),
+              ("SimSD", "Standard deviation: STDEV.S", "=_xlfn.STDEV.S(SimValues)", PER_SHARE),
+              ("SimSE", "Sampling error of the mean = SD / SQRT(runs)", "=SimSD/SQRT(SimCount)",
+               PER_SHARE)]
+    if inputs.price is not None:
+        lines.append(("SimAboveClose", "Share of runs above the close: COUNTIF / runs",
+                      '=COUNTIF(SimValues,">"&Close)/SimCount', PCT))
+    for k, (name, label, formula, fmt) in enumerate(lines, 12):
+        s.put(f"A{k}", label)
+        s.put(f"B{k}", formula, fmt=fmt, bold=name.startswith("SimP"))
+        s.name(name, f"B{k}")
+    s.heading(SIM_FIRST - 1, ["Revenue growth", "Operating margin", "Reinvestment rate", "WACC",
+                              "Terminal growth", "Value per share"])
+    cols = [sim.draws[k] for k in val.SIM_KEYS] + [sim.values]
+    ws = s.ws
+    blue = Font(name=FONT, color=BLUE)
+    for i in range(sim.runs):
+        r = SIM_FIRST + i
+        for j, col in enumerate(cols):
+            c = ws.cell(row=r, column=j + 1, value=float(col[i]))
+            c.font = blue
+            c.number_format = PER_SHARE if j == 5 else PCT4
+
+
 def dcf_workbook(inputs: val.Inputs, overrides: dict | None, rows: list[dict],
                  sources: Sources | None = None,
                  peer_exit: "mu.ExitMultiple | None" = None) -> bytes:
@@ -1062,6 +1137,7 @@ def dcf_workbook(inputs: val.Inputs, overrides: dict | None, rows: list[dict],
         _exit_sensitivity_sheet(wb)
     if inputs.beta_fit is not None and inputs.beta_fit.value is not None:
         _beta_sheet(wb, inputs)
+    _simulation_sheet(wb, inputs, a)
     _sources_sheet(wb, sources, inputs)
     return _save(wb)
 

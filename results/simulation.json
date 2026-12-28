@@ -1,0 +1,540 @@
+{
+  "run": {
+    "command": "python -m equity_desk.bench --simulation results/simulation.json",
+    "started_at": "2026-12-28T12:03:48-08:00",
+    "machine": {
+      "os": "macOS 26.5.1",
+      "arch": "arm64",
+      "cpu": "Apple M3 Ultra",
+      "cores": 28,
+      "memory_gb": 96.0
+    },
+    "versions": {
+      "python": "3.11.16",
+      "duckdb": "2.0.1",
+      "numpy": "2.4.6",
+      "pandas": "3.1.2",
+      "scikit-learn": "1.9.1",
+      "networkx": "3.6.1"
+    },
+    "commit": "8c1c6d85cd15",
+    "uncommitted_code_or_data": false
+  },
+  "companies": 55,
+  "runs_each": 10000,
+  "seed": 163,
+  "all_companies_s": {
+    "best": 0.111,
+    "median": 0.112,
+    "passes": 5
+  },
+  "one_company_ms": {
+    "p50_ms": 2.01,
+    "p95_ms": 2.21,
+    "n": 275
+  },
+  "with_redraws": 0,
+  "redraws_total": 0,
+  "rank_corr_worst_gap": 0.0123,
+  "base_inside_p10_p90": 49,
+  "median_share_above_close": 0.0015,
+  "close_inside_p10_p90": 11,
+  "priced": 55,
+  "values": {
+    "AAPL": {
+      "p10": 113.69,
+      "p50": 135.8,
+      "p90": 162.01,
+      "base": 144.73,
+      "share_above_close": 0.0,
+      "redraws": 0,
+      "rank_corr_drawn": 0.4877
+    },
+    "GOOGL": {
+      "p10": 68.84,
+      "p50": 87.3,
+      "p90": 109.41,
+      "base": 87.58,
+      "share_above_close": 0.0,
+      "redraws": 0,
+      "rank_corr_drawn": 0.4877
+    },
+    "MSFT": {
+      "p10": 155.87,
+      "p50": 188.3,
+      "p90": 219.27,
+      "base": 213.85,
+      "share_above_close": 0.0,
+      "redraws": 0,
+      "rank_corr_drawn": 0.4877
+    },
+    "NVDA": {
+      "p10": 45.83,
+      "p50": 77.64,
+      "p90": 140.19,
+      "base": 67.38,
+      "share_above_close": 0.0977,
+      "redraws": 0,
+      "rank_corr_drawn": 0.4877
+    },
+    "AMZN": {
+      "p10": 28.08,
+      "p50": 39.86,
+      "p90": 57.86,
+      "base": 37.25,
+      "share_above_close": 0.0,
+      "redraws": 0,
+      "rank_corr_drawn": 0.4877
+    },
+    "AVGO": {
+      "p10": 43.75,
+      "p50": 95.59,
+      "p90": 145.83,
+      "base": 150.0,
+      "share_above_close": 0.0,
+      "redraws": 0,
+      "rank_corr_drawn": 0.4877
+    },
+    "TSLA": {
+      "p10": 2.54,
+      "p50": 9.32,
+      "p90": 19.19,
+      "base": 11.33,
+      "share_above_close": 0.0,
+      "redraws": 0,
+      "rank_corr_drawn": 0.4877
+    },
+    "WMT": {
+      "p10": 25.07,
+      "p50": 30.2,
+      "p90": 36.83,
+      "base": 31.3,
+      "share_above_close": 0.0,
+      "redraws": 0,
+      "rank_corr_drawn": 0.4877
+    },
+    "MU": {
+      "p10": 199.26,
+      "p50": 464.64,
+      "p90": 964.21,
+      "base": 614.43,
+      "share_above_close": 0.1946,
+      "redraws": 0,
+      "rank_corr_drawn": 0.4877
+    },
+    "AMD": {
+      "p10": 2.5,
+      "p50": 8.48,
+      "p90": 16.89,
+      "base": 8.05,
+      "share_above_close": 0.0,
+      "redraws": 0,
+      "rank_corr_drawn": 0.4877
+    },
+    "V": {
+      "p10": 287.95,
+      "p50": 326.09,
+      "p90": 372.95,
+      "base": 321.3,
+      "share_above_close": 0.0022,
+      "redraws": 0,
+      "rank_corr_drawn": 0.4877
+    },
+    "MA": {
+      "p10": 418.62,
+      "p50": 478.58,
+      "p90": 553.66,
+      "base": 475.78,
+      "share_above_close": 0.0016,
+      "redraws": 0,
+      "rank_corr_drawn": 0.4877
+    },
+    "CSCO": {
+      "p10": 35.65,
+      "p50": 42.12,
+      "p90": 49.63,
+      "base": 42.01,
+      "share_above_close": 0.0,
+      "redraws": 0,
+      "rank_corr_drawn": 0.4877
+    },
+    "ABBV": {
+      "p10": 112.49,
+      "p50": 176.0,
+      "p90": 290.93,
+      "base": 110.06,
+      "share_above_close": 0.1002,
+      "redraws": 0,
+      "rank_corr_drawn": 0.4877
+    },
+    "COST": {
+      "p10": 253.49,
+      "p50": 284.42,
+      "p90": 321.17,
+      "base": 287.53,
+      "share_above_close": 0.0,
+      "redraws": 0,
+      "rank_corr_drawn": 0.4877
+    },
+    "PG": {
+      "p10": 138.08,
+      "p50": 169.41,
+      "p90": 214.12,
+      "base": 169.12,
+      "share_above_close": 0.4216,
+      "redraws": 0,
+      "rank_corr_drawn": 0.4877
+    },
+    "KO": {
+      "p10": 38.75,
+      "p50": 54.36,
+      "p90": 76.12,
+      "base": 58.35,
+      "share_above_close": 0.0207,
+      "redraws": 0,
+      "rank_corr_drawn": 0.4877
+    },
+    "HD": {
+      "p10": 200.03,
+      "p50": 235.82,
+      "p90": 282.87,
+      "base": 210.92,
+      "share_above_close": 0.0081,
+      "redraws": 0,
+      "rank_corr_drawn": 0.4877
+    },
+    "UNH": {
+      "p10": 843.25,
+      "p50": 1029.41,
+      "p90": 1276.03,
+      "base": 1002.57,
+      "share_above_close": 1.0,
+      "redraws": 0,
+      "rank_corr_drawn": 0.4877
+    },
+    "INTC": {
+      "p10": -8.27,
+      "p50": -7.66,
+      "p90": -7.09,
+      "base": -7.63,
+      "share_above_close": 0.0,
+      "redraws": 0,
+      "rank_corr_drawn": 0.4877
+    },
+    "PM": {
+      "p10": 166.49,
+      "p50": 214.63,
+      "p90": 279.53,
+      "base": 232.69,
+      "share_above_close": 0.7757,
+      "redraws": 0,
+      "rank_corr_drawn": 0.4877
+    },
+    "TXN": {
+      "p10": 2.89,
+      "p50": 6.77,
+      "p90": 13.68,
+      "base": 3.84,
+      "share_above_close": 0.0,
+      "redraws": 0,
+      "rank_corr_drawn": 0.4877
+    },
+    "RTX": {
+      "p10": 116.66,
+      "p50": 159.76,
+      "p90": 223.29,
+      "base": 141.62,
+      "share_above_close": 0.1536,
+      "redraws": 0,
+      "rank_corr_drawn": 0.4877
+    },
+    "TMO": {
+      "p10": 189.79,
+      "p50": 261.1,
+      "p90": 387.67,
+      "base": 194.86,
+      "share_above_close": 0.0,
+      "redraws": 0,
+      "rank_corr_drawn": 0.4877
+    },
+    "CAT": {
+      "p10": 101.28,
+      "p50": 157.72,
+      "p90": 237.93,
+      "base": 174.45,
+      "share_above_close": 0.0,
+      "redraws": 0,
+      "rank_corr_drawn": 0.4877
+    },
+    "AMGN": {
+      "p10": 337.87,
+      "p50": 499.5,
+      "p90": 725.47,
+      "base": 473.04,
+      "share_above_close": 0.5653,
+      "redraws": 0,
+      "rank_corr_drawn": 0.4877
+    },
+    "NFLX": {
+      "p10": 23.74,
+      "p50": 35.73,
+      "p90": 50.56,
+      "base": 36.63,
+      "share_above_close": 0.0034,
+      "redraws": 0,
+      "rank_corr_drawn": 0.4877
+    },
+    "DIS": {
+      "p10": 69.1,
+      "p50": 86.7,
+      "p90": 107.26,
+      "base": 86.46,
+      "share_above_close": 0.0015,
+      "redraws": 0,
+      "rank_corr_drawn": 0.4877
+    },
+    "MCD": {
+      "p10": 32.01,
+      "p50": 61.29,
+      "p90": 98.64,
+      "base": 88.65,
+      "share_above_close": 0.0,
+      "redraws": 0,
+      "rank_corr_drawn": 0.4877
+    },
+    "TMUS": {
+      "p10": 168.07,
+      "p50": 262.54,
+      "p90": 375.51,
+      "base": 305.47,
+      "share_above_close": 0.8947,
+      "redraws": 0,
+      "rank_corr_drawn": 0.4877
+    },
+    "UNP": {
+      "p10": 75.72,
+      "p50": 99.91,
+      "p90": 133.25,
+      "base": 89.53,
+      "share_above_close": 0.0,
+      "redraws": 0,
+      "rank_corr_drawn": 0.4877
+    },
+    "T": {
+      "p10": 38.87,
+      "p50": 59.82,
+      "p90": 90.3,
+      "base": 77.59,
+      "share_above_close": 0.9964,
+      "redraws": 0,
+      "rank_corr_drawn": 0.4877
+    },
+    "SPGI": {
+      "p10": 246.62,
+      "p50": 294.66,
+      "p90": 353.35,
+      "base": 287.9,
+      "share_above_close": 0.0,
+      "redraws": 0,
+      "rank_corr_drawn": 0.4877
+    },
+    "CRM": {
+      "p10": 58.09,
+      "p50": 115.56,
+      "p90": 181.3,
+      "base": 127.38,
+      "share_above_close": 0.223,
+      "redraws": 0,
+      "rank_corr_drawn": 0.4877
+    },
+    "UBER": {
+      "p10": -180.63,
+      "p50": -53.28,
+      "p90": 40.71,
+      "base": 42.48,
+      "share_above_close": 0.0328,
+      "redraws": 0,
+      "rank_corr_drawn": 0.4877
+    },
+    "LOW": {
+      "p10": 103.49,
+      "p50": 150.62,
+      "p90": 216.75,
+      "base": 142.87,
+      "share_above_close": 0.0958,
+      "redraws": 0,
+      "rank_corr_drawn": 0.4877
+    },
+    "MCK": {
+      "p10": 957.17,
+      "p50": 1449.54,
+      "p90": 2022.95,
+      "base": 1877.3,
+      "share_above_close": 0.8168,
+      "redraws": 0,
+      "rank_corr_drawn": 0.4877
+    },
+    "SBUX": {
+      "p10": 24.68,
+      "p50": 32.82,
+      "p90": 45.98,
+      "base": 22.83,
+      "share_above_close": 0.0,
+      "redraws": 0,
+      "rank_corr_drawn": 0.4877
+    },
+    "BKNG": {
+      "p10": 186.23,
+      "p50": 228.93,
+      "p90": 286.58,
+      "base": 222.4,
+      "share_above_close": 0.9994,
+      "redraws": 0,
+      "rank_corr_drawn": 0.4877
+    },
+    "SO": {
+      "p10": -47.58,
+      "p50": -38.56,
+      "p90": -23.33,
+      "base": -39.4,
+      "share_above_close": 0.0,
+      "redraws": 0,
+      "rank_corr_drawn": 0.4877
+    },
+    "MAR": {
+      "p10": 45.58,
+      "p50": 100.7,
+      "p90": 201.81,
+      "base": 92.77,
+      "share_above_close": 0.0,
+      "redraws": 0,
+      "rank_corr_drawn": 0.4877
+    },
+    "CVS": {
+      "p10": 166.61,
+      "p50": 245.99,
+      "p90": 370.19,
+      "base": 181.08,
+      "share_above_close": 1.0,
+      "redraws": 0,
+      "rank_corr_drawn": 0.4877
+    },
+    "MRSH": {
+      "p10": 199.71,
+      "p50": 248.76,
+      "p90": 311.44,
+      "base": 283.36,
+      "share_above_close": 0.825,
+      "redraws": 0,
+      "rank_corr_drawn": 0.4877
+    },
+    "ICE": {
+      "p10": 95.01,
+      "p50": 116.55,
+      "p90": 142.57,
+      "base": 123.36,
+      "share_above_close": 0.0024,
+      "redraws": 0,
+      "rank_corr_drawn": 0.4877
+    },
+    "PWR": {
+      "p10": 79.63,
+      "p50": 101.26,
+      "p90": 124.32,
+      "base": 116.4,
+      "share_above_close": 0.0,
+      "redraws": 0,
+      "rank_corr_drawn": 0.4877
+    },
+    "DUK": {
+      "p10": -84.26,
+      "p50": -72.92,
+      "p90": -54.42,
+      "base": -74.29,
+      "share_above_close": 0.0,
+      "redraws": 0,
+      "rank_corr_drawn": 0.4877
+    },
+    "CEG": {
+      "p10": 15.87,
+      "p50": 47.59,
+      "p90": 76.27,
+      "base": 61.77,
+      "share_above_close": 0.0,
+      "redraws": 0,
+      "rank_corr_drawn": 0.4877
+    },
+    "CMCSA": {
+      "p10": 99.87,
+      "p50": 136.41,
+      "p90": 194.42,
+      "base": 113.94,
+      "share_above_close": 1.0,
+      "redraws": 0,
+      "rank_corr_drawn": 0.4877
+    },
+    "UPS": {
+      "p10": 63.16,
+      "p50": 85.07,
+      "p90": 122.32,
+      "base": 59.22,
+      "share_above_close": 0.1546,
+      "redraws": 0,
+      "rank_corr_drawn": 0.4877
+    },
+    "WM": {
+      "p10": 122.22,
+      "p50": 159.64,
+      "p90": 210.7,
+      "base": 172.24,
+      "share_above_close": 0.033,
+      "redraws": 0,
+      "rank_corr_drawn": 0.4877
+    },
+    "AMT": {
+      "p10": 55.19,
+      "p50": 90.92,
+      "p90": 139.21,
+      "base": 88.02,
+      "share_above_close": 0.0039,
+      "redraws": 0,
+      "rank_corr_drawn": 0.4877
+    },
+    "SNPS": {
+      "p10": 90.68,
+      "p50": 127.86,
+      "p90": 171.02,
+      "base": 142.08,
+      "share_above_close": 0.0,
+      "redraws": 0,
+      "rank_corr_drawn": 0.4877
+    },
+    "WMB": {
+      "p10": -6.26,
+      "p50": 3.94,
+      "p90": 14.79,
+      "base": 11.25,
+      "share_above_close": 0.0,
+      "redraws": 0,
+      "rank_corr_drawn": 0.4877
+    },
+    "CSX": {
+      "p10": 9.68,
+      "p50": 13.41,
+      "p90": 19.09,
+      "base": 10.19,
+      "share_above_close": 0.0,
+      "redraws": 0,
+      "rank_corr_drawn": 0.4877
+    },
+    "RCL": {
+      "p10": -37.06,
+      "p50": 20.78,
+      "p90": 78.43,
+      "base": 101.69,
+      "share_above_close": 0.0,
+      "redraws": 0,
+      "rank_corr_drawn": 0.4877
+    }
+  }
+}

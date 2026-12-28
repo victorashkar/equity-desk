@@ -4,7 +4,8 @@ regression and the value at each end of its interval (beta.py), the Treasury
 yield curve behind the discount rate (rates.py), the football field
 of value by method (football.py), the terminal value against an exit
 multiple (terminal.py), the bear, base and bull
-scenarios and the tornado (scenarios.py), and the 3D value surface with the
+scenarios and the tornado (scenarios.py), the Monte Carlo over the
+assumption ranges (simulation.py), and the 3D value surface with the
 price drawn as a plane (surface.py)."""
 
 from __future__ import annotations
@@ -23,6 +24,7 @@ from .common import (FIN_TABLE, definition_list, live_region, none_figure, pct, 
 from .chart_data import graph_with_data
 from .download import download_button
 from .economic_profit import growth_section
+from .simulation import simulation_section
 
 
 # What every DCF callback listens to: the eleven sliders, the mid-year switch,
@@ -594,7 +596,7 @@ def dcf_card() -> dbc.Card:
                 graph_with_data("dcf-tornado", {"displaylogo": False}),
                 html.P(id="dcf-tornado-note", className="small"),
             ], lg=7),
-        ]), dbc.Row(dbc.Col([
+        ]), dbc.Row(dbc.Col(simulation_section())), dbc.Row(dbc.Col([
             html.H6("3D view: value per share against the price", className="mt-3"),
             dbc.RadioItems(id="dcf-surface-view", options=SURFACE_VIEWS,
                            value="rate_growth", inline=True, className="small"),

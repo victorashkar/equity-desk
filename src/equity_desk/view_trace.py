@@ -3,7 +3,7 @@
 For each company the Company view is rendered with the same view functions
 the app's callbacks call (views/company.py, dcf.py, scenarios.py,
 football.py, projection.py, history.py, residual.py, attribution.py, dupont.py,
-quality.py, beta.py), at the default
+quality.py, beta.py, simulation.py), at the default
 sliders, with every stored fiscal year shown, the percentile strips on both
 bases and the valuation history on all three multiples. Every number in the
 rendered text (visible text and hover titles) and in the chart traces is
@@ -25,6 +25,14 @@ read back and matched to the record it came from:
                sum of raw 10-K values over the years the text names
   scenarios    the table to valuation.scenarios, the tornado's bars to
                valuation.tornado
+  simulation   the Monte Carlo panel: the 10,000 runs drawn again with the
+               stated seed and every statistic recomputed here in plain
+               Python (PERCENTILE.INC, mean, sample standard deviation, the
+               share above the close, Spearman's rank correlation written
+               again); each range to the scenarios, the tornado's steps and
+               the grid's edges; each histogram bar and cumulative point to
+               the runs counted in its bin; each marker to its value and its
+               two lines; each contribution bar to its rank correlation
   beta         the regression's statistics and the DCF at each end of the
                beta interval by position to valuation.estimate_beta and
                beta_range (Blume switch off and on); every scatter point to
@@ -1596,6 +1604,199 @@ def check_scenarios(card: Card, src: Sources, inputs: val.Inputs, ov: dict, box,
     card.prose(note, p, "tornado note")
 
 
+def spearman(x: list[float], y: list[float]) -> float | None:
+    """Spearman's rank correlation written again: average ranks for ties,
+    then Pearson's correlation of the ranks; None for a constant series."""
+    def ranks(v):
+        order = sorted(range(len(v)), key=lambda k: v[k])
+        r = [0.0] * len(v)
+        i = 0
+        while i < len(order):
+            j = i
+            while j + 1 < len(order) and v[order[j + 1]] == v[order[i]]:
+                j += 1
+            for k in order[i:j + 1]:
+                r[k] = (i + j) / 2 + 1
+            i = j + 1
+        return r
+    if len(set(x)) == 1 or len(set(y)) == 1:
+        return None
+    rx, ry = ranks(x), ranks(y)
+    mx, my = statistics.fmean(rx), statistics.fmean(ry)
+    sxy = sum((a - mx) * (b - my) for a, b in zip(rx, ry))
+    sxx = sum((a - mx) ** 2 for a in rx)
+    syy = sum((b - my) ** 2 for b in ry)
+    return sxy / (sxx * syy) ** 0.5
+
+
+def expected_ranges(inputs: val.Inputs, a: val.Assumptions) -> dict[str, tuple[float, float, float]]:
+    """Each input's (low, mode, high) by the rules HOW_IT_WORKS states,
+    from the scenarios table, the tornado's steps and the grid's edges."""
+    s = val.scenarios(inputs.history, inputs.base, a)
+    out = {}
+    for key in ("revenue_growth", "operating_margin"):
+        x = getattr(a, key)
+        if s.available:
+            out[key] = (min(getattr(s.rows[0], key), x), x, max(getattr(s.rows[2], key), x))
+        else:
+            spec = val.SPECS_BY_KEY[key]
+            out[key] = (max(spec.low, x - 0.02), x, min(spec.high, x + 0.02))
+    x, spec = a.reinvestment_rate, val.SPECS_BY_KEY["reinvestment_rate"]
+    out["reinvestment_rate"] = (max(spec.low, x - 0.05), x, min(spec.high, x + 0.05))
+    out["wacc"] = (a.wacc - 0.01, a.wacc, a.wacc + 0.01)
+    out["terminal_growth"] = (a.terminal_growth - 0.01, a.terminal_growth, a.terminal_growth + 0.01)
+    return out
+
+
+def check_simulation(card: Card, src: Sources, inputs: val.Inputs, ov: dict, box, hist, contrib,
+                     note: str, pool: Pool) -> None:
+    """The Monte Carlo panel: the runs are drawn once more with the stated
+    seed, and every printed statistic is recomputed here in plain Python from
+    the runs (PERCENTILE.INC, mean, sample standard deviation, the count
+    above the close, Spearman written again); the ranges to the scenarios,
+    the tornado's steps and the grid's edges; each bar and the cumulative
+    curve to the runs counted in each bin."""
+    a = inputs.assumptions(ov)
+    p = Pool().extend(pool)
+    if inputs.base is None or a is None or a.discount_rate <= a.terminal_growth:
+        for where, text in texts(box, set()):
+            card.prose(text, p, f"simulation{where}")
+        return
+    sim = val.simulate(inputs.base, a, inputs.history, inputs.price)
+    values = [float(v) for v in sim.values]
+    n = len(values)
+    base = val.dcf(inputs.base, a).per_share
+    pcts = {q: percentile_inc(values, q) for q in val.SIM_PERCENTILES}
+    mean, sd = statistics.fmean(values), statistics.stdev(values)
+    price = inputs.price
+    above = None if price is None else sum(v > price for v in values) / n
+    draws = {k: [float(x) for x in sim.draws[k]] for k in val.SIM_KEYS}
+    achieved = spearman(draws["revenue_growth"], draws["operating_margin"])
+    corr = {k: spearman(draws[k], values) for k in val.SIM_KEYS}
+    rows = {
+        "Runs": [("count", n, "runs"), ("count", val.SIM_SEED, "seed")],
+        "Base case": [("usd", base, "valuation.dcf at the sliders"),
+                      ("ordinal", 100 * sum(v <= base for v in values) / n, "share of runs at or below the base")],
+        "10th percentile": [("usd", pcts[0.10], "PERCENTILE.INC of the runs, 0.10"), ("ordinal", 10, "")],
+        "50th percentile": [("usd", pcts[0.50], "PERCENTILE.INC of the runs, 0.50"), ("ordinal", 50, "")],
+        "90th percentile": [("usd", pcts[0.90], "PERCENTILE.INC of the runs, 0.90"), ("ordinal", 90, "")],
+        "Mean": [("usd", mean, "mean of the runs"), ("usd", sd, "sample standard deviation"),
+                 ("usd", sd / n ** 0.5, "standard deviation / sqrt(runs)")],
+        "Share of runs above": [("pct", above, "runs above the close / runs"),
+                                ("usd", price, "the close"), ("date", inputs.price_date, "close date")],
+        "Redrawn": [("count", sim.redraws, "runs drawn again")],
+        "Rank correlation": [("number", val.SIM_RANK_CORRELATION, "the stated setting"),
+                             ("number", achieved, "Spearman of the growth and margin draws")],
+    }
+    for term, text in definitions(box):
+        key = next((k for k in rows if term.startswith(k)), None)
+        if key is None:
+            card.ledger.add(False, src.ticker, card.card, f"simulation {term}", term, "?",
+                            "a line the trace does not know")
+            continue
+        rp = Pool()
+        for kind, v, label in rows[key]:
+            rp.add(kind, v, label)
+            if kind == "usd" and price is not None and key.startswith("Share"):
+                rp.add("pct", above, "runs above the close / runs")
+        card.prose(term, rp, f"simulation term {key}")
+        card.prose(text, rp, f"simulation {key}")
+    skip: set[int] = set()
+    want = expected_ranges(inputs, a)
+    for tbl in tables(box):
+        _, body = rows_of(tbl)
+        for key, row in zip(val.SIM_KEYS, body):
+            for cell, x, end in zip(row[1:4], want[key], ("low", "mode", "high")):
+                card.cell(text_of(cell), x, f"{key} {end} by the stated rule", f"range {key} {end}", "pct")
+                skip.add(id(cell))
+        card.ledger.add(len(body) == len(val.SIM_KEYS), src.ticker, card.card, "range rows",
+                        str(len(body)), "count", "five ranges")
+    sp = Pool().extend(p)
+    sc = val.scenarios(inputs.history, inputs.base, a)
+    sp.add("count", len(sc.growth_years), "yearly growth rates")
+    sp.add("count", len(sc.margin_years), "operating margins")
+    _fy_pool(sp, sc.growth_years + sc.margin_years)
+    for o in (25, 75):
+        sp.add("ordinal", o, "the bear and bull percentiles")
+    for step in (5, 2, 1, -1):
+        sp.add("number", step, "a stated step in points")
+    sp.add("count", val.SCENARIO_MIN_YEARS, "years the scenarios need")
+    for where, text in texts(box, skip | {id(x) for x in walk(box) if type(x).__name__ == "Dl"}):
+        card.prose(text, sp, f"simulation{where}")
+    # The distribution: bins between the 1st and 99th percentile of the runs.
+    lo, hi = percentile_inc(values, val.SIM_TRIM), percentile_inc(values, 1 - val.SIM_TRIM)
+    k = val.SIM_BINS
+    edges = [lo + (hi - lo) * i / k for i in range(k + 1)]
+    srt = sorted(values)
+    import bisect
+    inside = [v for v in values if lo <= v <= hi]
+    counts = [0] * k
+    for v in inside:
+        counts[min(int((v - lo) / (hi - lo) * k), k - 1)] += 1
+    bars = [t for t in hist.data if type(t).__name__ == "Bar"]
+    lines = [t for t in hist.data if type(t).__name__ == "Scatter"]
+    ep = Pool()
+    for e in edges:
+        ep.add("usd", e, "a bin edge")
+    if bars:
+        b = bars[0]
+        card.ledger.add(len(b.y) == k, src.ticker, card.card, "distribution bins", str(len(b.y)),
+                        "count", f"{k} bins")
+        for i, (x, y) in enumerate(zip(b.x, b.y)):
+            # A run on an edge may fall either side by floating point: allow one run.
+            card.value(y, 100 * counts[i] / n, 100 / n + 1e-9, f"runs in bin {i} / runs", f"bin {i}", "pct")
+            card.value(x, (edges[i] + edges[i + 1]) / 2, 0.005, f"centre of bin {i}", f"bin {i} centre", "usd")
+            card.prose(b.customdata[i][0], ep, f"bin {i} range")
+    if lines:
+        c = lines[0]
+        for i, y in enumerate(c.y):
+            want_c = 100 * bisect.bisect_right(srt, edges[i + 1]) / n
+            card.value(y, want_c, 100 / n + 1e-9, f"runs at or below the top of bin {i}",
+                       f"cumulative {i}", "pct")
+    marks = {"Close": price, "Base case": base, "P10": pcts[0.10], "P50": pcts[0.50], "P90": pcts[0.90]}
+    shapes = [s for s in hist.layout.shapes]
+    anns = [x for x in hist.layout.annotations]
+    for ann in anns:
+        want_x = marks.get(ann.text)
+        card.value(ann.x, want_x, 1e-9, f"{ann.text} marker", f"marker {ann.text}", "usd")
+        hits = sum(abs(float(s.x0) - want_x) < 1e-9 for s in shapes) if want_x is not None else 0
+        card.ledger.add(hits == 2, src.ticker, card.card, f"marker {ann.text} lines", str(hits), "count",
+                        "a line through both panels")
+    card.ledger.add(len(anns) == (5 if price is not None else 4), src.ticker, card.card,
+                    "markers", str(len(anns)), "count", "close, base case and three percentiles")
+    # The contribution chart.
+    cp = Pool()
+    for key, (l, _, h) in want.items():
+        cp.add("pct", l, f"{key} low")
+        cp.add("pct", h, f"{key} high")
+    cb = [t for t in contrib.data if type(t).__name__ == "Bar"]
+    labels = {val.SIM_LABELS[k]: k for k in val.SIM_KEYS}
+    if cb:
+        b = cb[0]
+        drawn = [k for k in val.SIM_KEYS if corr[k] is not None]
+        card.ledger.add(len(b.x) == len(drawn), src.ticker, card.card, "contribution bars",
+                        str(len(b.x)), "count", f"{len(drawn)} inputs with a range")
+        for y, x, text, cd in zip(b.y, b.x, b.text, b.customdata):
+            key = labels.get(y)
+            card.value(x, corr.get(key), 1e-9, f"Spearman of {key} with the value", f"contribution {y}", "number")
+            rp = Pool()
+            rp.add("number", corr.get(key), f"Spearman of {key} with the value")
+            card.prose(text, rp, f"contribution label {y}")
+            card.prose(cd[0], cp, f"contribution range {y}")
+    for ann in contrib.layout.annotations:
+        card.prose(ann.text, Pool(), "contribution annotation")
+    np_ = Pool().extend(ep)
+    for kind, v, label in (("usd", pcts[0.10], "P10"), ("usd", pcts[0.90], "P90"),
+                           ("pct", above, "share above the close"),
+                           ("count", n - len(inside), "runs beyond the chart"),
+                           ("ordinal", 1, "the 1st percentile"), ("ordinal", 99, "the 99th percentile")):
+        np_.add(kind, v, label)
+    top = max((k for k in val.SIM_KEYS if corr[k] is not None), key=lambda k: abs(corr[k]), default=None)
+    if top is not None:
+        np_.add("number", corr[top], f"Spearman of {top}, the largest")
+    card.prose(note, np_, "simulation note")
+
+
 def check_football(card: Card, src: Sources, inputs: val.Inputs, ov: dict, peers: list[str],
                    fig, detail, pool: Pool) -> None:
     con = src.con
@@ -2565,6 +2766,9 @@ def check_company(ledger: Ledger, ctx: Context, ticker: str) -> None:
                           *av.dcf_attribution(inputs, values, False, True), pool)
         box, tfig, tnote = sv.dcf_scenarios(inputs, ov)
         check_scenarios(Card(ledger, ticker, "scenarios"), src, inputs, ov, box, tfig, tnote, pool)
+        from .views import simulation as simv
+        check_simulation(Card(ledger, ticker, "simulation"), src, inputs, ov,
+                         *simv.dcf_simulation(inputs, ov), pool)
         ffig, detail = fv.football(con, inputs, ov, peers)
         check_football(Card(ledger, ticker, "football field"), src, inputs, ov, peers,
                        ffig if peers else None, detail, pool)

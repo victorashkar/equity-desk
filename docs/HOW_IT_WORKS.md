@@ -3023,6 +3023,146 @@ DCF; beta tops 20 of them, the equity risk premium and the operating margin
 15 each, the reinvestment rate 3 and stock-based compensation 2 (two of the
 12 companies where it is a separate line).
 
+### Monte Carlo: the value when the assumptions move together
+
+The sensitivity grid moves two assumptions, the tornado one at a time, and
+the scenarios two together. In real life the five inputs that matter most
+are all uncertain at once. The Monte Carlo panel under the tornado asks: if
+each of them could land anywhere in a sensible range, what does the spread
+of values look like?
+
+**The ranges.** Five inputs are drawn: revenue growth, operating margin,
+reinvestment rate, the WACC and terminal growth. Each gets a lowest value, a
+most likely value and a highest value, and none of them is new: they are the
+ranges the card already shows.
+
+- Growth and margin run from the bear to the bull scenario (the 25th and
+  75th percentile of the company's own years, above). If the slider sits
+  outside that band the range is widened to take it in. A company with fewer
+  than five filed years has no scenarios and uses the tornado's 2 points
+  either way.
+- The reinvestment rate uses the tornado's 5 points either way.
+- The WACC and terminal growth run 1 point either way, the edges of the
+  sensitivity grid.
+- The most likely value is always the slider (for the WACC, the WACC the
+  sliders give), so moving a slider moves the whole distribution.
+
+**The draws.** Between the low, most likely and high value the program uses
+a triangle: the chance is highest at the most likely value and falls in a
+straight line to zero at both ends. It is the simplest shape that needs only
+those three numbers, and its average is easy to state, (low + most likely +
+high) / 3. Each input is drawn 10,000 times, and each set of five draws is
+one full DCF with every other assumption at the sliders. That gives 10,000
+values per share.
+
+Growth and margin are not drawn separately. In a year when sales grow fast,
+fixed costs are spread over more sales and margins tend to widen, so the
+panel draws them with a rank correlation of 0.5: when growth is drawn high,
+margin tends to be drawn high too, though not always. The method is called a
+Gaussian copula: draw two bell-curve numbers that move together, turn each
+into a percentile (0 to 100%), and read that percentile off the input's own
+triangle. A percentile keeps its order through every step, so the order of
+the draws (which is what a rank correlation measures) is linked exactly as
+set, whatever the shape of the triangles. The bell-curve correlation that
+gives a rank correlation of 0.5 is 2 x sin(pi x 0.5 / 6) = 0.518. The other
+three inputs are drawn independently.
+
+A DCF has no value when terminal growth is at or above the WACC (the cash
+flow would grow faster than it is discounted, for ever). Such a draw is
+thrown away and drawn again, and the panel prints how many were. With the
+default sliders none of the 55 companies needs one, because their WACC is
+more than 2 points above terminal growth; moving the sliders closer together
+makes some.
+
+The random numbers come from a generator started from a fixed seed (163),
+so the same sliders always give the same 10,000 values, the same chart and
+the same figures.
+
+**What the panel shows.**
+
+- Top: how many runs land at each value per share, in 40 equal bins from
+  the 1st to the 99th percentile of the runs. The 1% at each end are left
+  off the chart only, so a few extreme runs do not squash the rest; every
+  figure counts them. Below it, on the same value axis: the share of all
+  runs at or below each value (the cumulative curve). Read across from 50%
+  to find the median, from 90% to find the value that only one run in ten
+  beats.
+- Lines through both panels mark the close, the card's base case (the DCF
+  at the sliders) and the 10th, 50th and 90th percentiles. Eight runs in ten
+  fall between the 10th and the 90th.
+- The figures: the percentiles, the mean, the standard deviation and the
+  sampling error of the mean (standard deviation / square root of 10,000:
+  how far the mean could move with a different seed), the share of runs
+  worth more than the close, the redraws, and the rank correlation the draws
+  actually reached beside the 0.5 that was set.
+- The contribution chart: for each input, the rank correlation of its
+  10,000 draws with the 10,000 values. +1 would mean the value always rises
+  with it, -1 that it always falls, 0 that it says nothing. Because growth
+  and margin move together, each carries some of the other's effect, so the
+  bars are "how closely the value follows this input", not shares that add
+  up to 100%.
+- The ranges table, with where each low and high comes from, and a 'Show
+  data' table under each chart.
+
+**Coca-Cola on the defaults.** The runs give a 10th percentile of $38.75,
+a median of $54.36 and a 90th percentile of $76.12; the mean is $56.29 with
+a standard deviation of $15.07, so the sampling error of the mean is $0.15.
+Only 2.1% of the runs are worth more than the $92.78 close. The card's base
+case, $58.35, sits at the 60th percentile, above the median: Coca-Cola's
+bear growth year (-5.28%, from selling its bottlers in 2017 and 2018) pulls
+the growth triangle far down while its bull year is only 8.65%, so the
+average growth drawn is (-5.28% + 3.69% + 8.65%) / 3 = 2.35%, below the
+3.69% slider. The value follows revenue growth most closely (+0.66), then
+the WACC (-0.51), terminal growth (+0.47) and the margin (+0.44); the
+reinvestment rate barely matters (-0.10). The draws reached a rank
+correlation of 0.488 between growth and margin against the 0.5 set.
+
+The same is true more widely: on the defaults the close lies between the
+10th and 90th percentile for 11 of the 55 companies, and the median share of
+runs above the close is 0.1%. That is the DCF's verdict, not a new one: the
+same defaults put most of these values below their prices (README, Results).
+The simulation shows that moving the five main inputs together across their
+usual ranges is not enough to close that gap for most of them.
+
+**How it is checked.** Four tests are the issue's own conditions.
+
+- With every range set to zero width (low = most likely = high), every one
+  of the 10,000 runs equals the card's DCF exactly, to the last bit, for a
+  plain toy company and for one with debt, working capital, stock pay added
+  back and mid-year discounting.
+- A toy company whose value is a straight line in one input, worked by hand:
+  revenue 100 that never grows, no tax, nothing reinvested, no debt, one
+  share, a 10% WACC and no terminal growth. Its free cash flow is 100 x
+  margin for ever, so its value is 100 x margin / 10% = 1,000 x margin. With
+  the margin drawn from a triangle of 10%, 20% and 36%, the margin's mean is
+  (0.10 + 0.20 + 0.36) / 3 = 0.22 and its variance (0.01 + 0.04 + 0.1296 -
+  0.02 - 0.036 - 0.072) / 18 = 0.002867, so the value's mean is 220 and its
+  variance 1,000^2 x 0.002867 = 2,866.67 (a standard deviation of 53.54).
+  With 10,000 runs the sampling error is 53.54 / 100 = 0.535 for the mean
+  and 2,866.67 x sqrt(1.4 / 10,000) = 33.9 for the variance (a triangle's
+  fourth moment is 2.4 times its variance squared). The simulated mean and
+  variance are each within three of those errors.
+- The same seed gives the same percentiles, and another seed other ones.
+- The rank correlation the draws reach is within 0.02 of the setting for
+  settings of -0.4, 0, 0.3, 0.5 and 0.8, with even and with lopsided
+  triangles; on the stored data, the worst of the 55 companies is 0.0123
+  away.
+
+Every run is also checked against the card's own DCF on its five inputs, and
+the view trace (section 14) draws the 10,000 runs again and recomputes every
+printed figure in plain Python: the percentiles, mean, standard deviation,
+share above the close, the rank correlations, each bar's count of runs and
+each point of the cumulative curve, for all 55 companies with a full
+default. The workbook's Simulation sheet holds the five ranges, the 10,000
+runs as data (Excel cannot draw the same random numbers) and the
+percentiles, mean, standard deviation and share above the close as formulas
+over them, which the workbook tests recalculate to the cent.
+
+Simulating all 55 companies with a full default DCF, 10,000 runs each, takes
+0.11 s on the machine in the README (2.0 ms for one company), because the
+10,000 DCFs are computed as columns of numbers at once rather than one by
+one.
+
 ### Reverse DCF: what the price already expects
 
 The DCF goes from assumptions to a value. An analyst reading a share price
@@ -4472,7 +4612,7 @@ segment's sales, goes to the passage search.
   2025, while its revenue was read from a tag that covers commissions and
   fees only; reading its net revenue instead (section 2) cleared them.
 
-## 14. The evaluation suite: 1,592,286 checks and 540 questions
+## 14. The evaluation suite: 1,607,178 checks and 540 questions
 
 Section 13 lists tests written for one case at a time. The evaluation suite
 (`python -m equity_desk.evaluation`) checks everything at once, and its
@@ -4484,7 +4624,7 @@ with `--freeze`.
 
 To see this for yourself, run `python -m equity_desk.evaluation --check`. It
 takes about two minutes and prints, among other lines, "Financial checks:
-1,592,242 of 1,592,286 pass" and "Questions: 540", then "No score below
+1,607,134 of 1,607,178 pass" and "Questions: 540", then "No score below
 results/eval_scores.json." Those totals are the `counts` at the top of that
 file. The automatic build runs the same command in the step called
 "Evaluation suite" in `.github/workflows/ci.yml`. If any score, or the number
@@ -4704,13 +4844,13 @@ database, and compare.
   then, the split factor from the price data's split file, the enterprise
   value and the three multiples. Four checks a month end: the inputs, P/E,
   EV/EBIT and EV/revenue, "not available" ones included.
-- **Every figure on the Company view (772,656 checks, all pass).** The
+- **Every figure on the Company view (787,548 checks, all pass).** The
   checks above test the database. This one tests the page a reader sees.
   For each of the 100 companies it draws the Company view exactly as the app
   does: the four statements with every stored year and the TTM column, the
   ratios with their industry strips (ranked on the fiscal year and on the
   TTM), the valuation snapshot, the DCF card at its default sliders with the
-  waterfall, beta panel (with the Blume switch off and on), scenarios, tornado, football field,
+  waterfall, beta panel (with the Blume switch off and on), scenarios, tornado, Monte Carlo panel, football field,
   terminal value check, credit section, 3D view and projection
   (for a bank, the residual income card and its waterfall instead), the DuPont card, the quality card, the capital allocation card, the Trends card by quarter, and the valuation history on P/E,
   EV/EBIT and EV/revenue. Then it reads every number off the page, in the

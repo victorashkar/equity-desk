@@ -1566,6 +1566,63 @@ def dcf_summary(con, rounds: int = 200) -> dict:
             "reverse_dcf": reverse_dcf_summary(rev_rows, rev_worst)}
 
 
+def simulation_summary(con, rounds: int = 5) -> dict:
+    """The Monte Carlo (valuation.simulate, 10,000 runs) for every company
+    with a full default DCF: the time to simulate all of them, best of
+    `rounds` passes (median too), the median time for one company, and per
+    company the percentiles, the share above the close and the redraws."""
+    inputs = {t: val.company_inputs(con, t) for t in config.COMPANIES}
+    ready = {}
+    for t, i in inputs.items():
+        gaps = list(i.missing_base) + [k for k, d in i.defaults.items() if d.value is None]
+        needed = [g for g in gaps if g != "sbc_rate" or i.needs_sbc_rate()]
+        a = i.assumptions()
+        if not needed and a is not None and a.discount_rate > a.terminal_growth:
+            ready[t] = (i, a)
+    passes, per_company = [], []
+    sims = {}
+    for _ in range(rounds):
+        t0 = time.perf_counter()
+        for t, (i, a) in ready.items():
+            c0 = time.perf_counter()
+            sims[t] = val.simulate(i.base, a, i.history, i.price)
+            per_company.append(time.perf_counter() - c0)
+        passes.append(time.perf_counter() - t0)
+    rows = {}
+    for t, s in sims.items():
+        p = s.percentiles
+        rows[t] = {"p10": round(p[0.10], 2), "p50": round(p[0.50], 2), "p90": round(p[0.90], 2),
+                   "base": round(s.base_value, 2),
+                   "share_above_close": None if s.price is None else round(s.share_above_close, 4),
+                   "redraws": s.redraws,
+                   "rank_corr_drawn": None if s.achieved_rank_corr is None else round(s.achieved_rank_corr, 4)}
+    corr = [r["rank_corr_drawn"] for r in rows.values() if r["rank_corr_drawn"] is not None]
+    above = [r["share_above_close"] for r in rows.values() if r["share_above_close"] is not None]
+    return {"companies": len(ready), "runs_each": val.SIM_RUNS, "seed": val.SIM_SEED,
+            "all_companies_s": {"best": round(min(passes), 3),
+                                "median": round(statistics.median(passes), 3), "passes": rounds},
+            "one_company_ms": _ms_stats(per_company),
+            "with_redraws": sum(r["redraws"] > 0 for r in rows.values()),
+            "redraws_total": sum(r["redraws"] for r in rows.values()),
+            "rank_corr_worst_gap": round(max(abs(c - val.SIM_RANK_CORRELATION) for c in corr), 4),
+            "base_inside_p10_p90": sum(r["p10"] <= r["base"] <= r["p90"] for r in rows.values()),
+            "median_share_above_close": round(statistics.median(above), 4),
+            "close_inside_p10_p90": sum(r["p10"] <= inputs[t].price <= r["p90"]
+                                        for t, r in rows.items() if inputs[t].price is not None),
+            "priced": len(above), "values": rows}
+
+
+def simulation_report(s: dict) -> str:
+    a = s["all_companies_s"]
+    return (f"Monte Carlo: {s['companies']} companies x {s['runs_each']:,} runs in {a['best']:.2f} s "
+            f"(best of {a['passes']}, median {a['median']:.2f} s); one company median "
+            f"{s['one_company_ms']['p50_ms']:.1f} ms; redraws at {s['with_redraws']} companies "
+            f"({s['redraws_total']:,} runs); rank correlation within {s['rank_corr_worst_gap']:.4f} "
+            f"of the setting; base case inside P10-P90 for {s['base_inside_p10_p90']}; close inside "
+            f"P10-P90 for {s['close_inside_p10_p90']} of {s['priced']}; median share of runs above "
+            f"the close {s['median_share_above_close']:.1%}")
+
+
 def reverse_dcf_summary(rows: dict[str, dict], worst: float) -> dict:
     """How the growth and margin each close implies compare with the company's
     own last three years, over the priced companies with every default."""
@@ -2266,10 +2323,22 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--local", action="store_true",
                     help="measure the library, assistant and explainer on the local warehouse")
     ap.add_argument("--db", type=Path, default=config.DB_PATH)
+    ap.add_argument("--simulation", type=Path, metavar="OUT",
+                    help="only time the Monte Carlo for every company with a full default DCF "
+                         "and write it here (results/simulation.json)")
     args = ap.parse_args(argv)
     raw_args = list(sys.argv[1:] if argv is None else argv)
     command = " ".join(["python -m equity_desk.bench", *raw_args])
     started = runinfo.record(command)
+    if args.simulation:
+        con = build(":memory:", config.EXTRACT_DIR, today=date(2026, 12, 22))
+        r = {"run": started, **simulation_summary(con)}
+        con.close()
+        args.simulation.parent.mkdir(parents=True, exist_ok=True)
+        args.simulation.write_text(json.dumps(r, indent=2, default=str) + "\n")
+        print(simulation_report(r))
+        print("Run: " + runinfo.describe(started))
+        return
     if args.local:
         out = args.out or config.ROOT / "results" / "benchmark_local.json"
         r = {"run": started, **run_local(args.db)}
