@@ -560,6 +560,20 @@ step adds trading, broker connections or investment advice.
   The Company view has a Capital allocation card, the screener and Compare
   a shareholder yield; Apple's and Coca-Cola's fiscal 2025 are worked by
   hand and the evaluation suite recomputes every bar.
+- After 1.0.0 (issue #153): the DCF's cost of debt against a synthetic
+  credit rating. Damodaran's coverage-to-rating table for large
+  non-financial firms (data as of January 2026) is committed as
+  data/reference/coverage_ratings.csv with its source URL and retrieval
+  date. The dbt mart `credit_metrics` gives interest coverage, net debt /
+  EBITDA and debt / capital per company and fiscal year with the rating and
+  default spread (finance filers excluded with the reason; 8 schema tests).
+  The DCF card's Credit section draws the coverage against the rating bands
+  and sets the synthetic cost of debt (Treasury + spread) beside the
+  default, with a sentence when they differ by more than a point; a switch
+  puts it in the WACC, and the waterfall, tornado, projection and workbook
+  carry it. Every band edge is tested at and either side; Coca-Cola and
+  CVS Health are worked by hand; the backtest reports the median gap with
+  the switch on and off; the view trace checks every figure of the section.
 
 ## Planned, in order
 

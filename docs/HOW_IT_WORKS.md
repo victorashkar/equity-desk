@@ -3120,6 +3120,121 @@ share, the gap and "differ" or "agree"), and an Exit sensitivity sheet holds
 the grid; the D&A share, the peers' median and the steps are inputs on the
 Inputs sheet. The printable summary prints the two implied multiples.
 
+### Is the cost of debt realistic? A synthetic credit rating
+
+**The problem.** The DCF's default cost of debt is interest expense over
+the average debt of the last two balance sheets. That is what the company
+paid last year, not what it would pay to borrow today. Most large companies
+borrow with fixed-rate bonds that run for ten or thirty years, so a company
+that sold bonds at 2% in 2021 still shows about 2% in 2025, after the
+10-year Treasury itself has gone above 4%. The WACC then treats the debt as
+cheaper and safer than a lender would.
+
+**The cross-check.** Credit analysts ask a simpler question: how easily
+does this year's profit pay this year's interest?
+
+    interest coverage = operating income (EBIT) / interest expense
+
+Coverage of 8 means the year's operating profit could pay the interest
+eight times over; coverage of 1.5 means a bad year could leave too little.
+Rating agencies weigh much more than this one ratio, but coverage explains a
+large part of the ratings they give. Aswath Damodaran (NYU Stern) publishes
+a table, each January, of the rating that companies with a given coverage
+tend to have, and the extra yield (the *default spread*) that bonds with
+that rating pay over Treasuries. The project keeps the table for large
+non-financial firms, data as of January 2026, in
+`data/reference/coverage_ratings.csv` with its web address and the date it
+was copied (2026-12-27). A coverage of 6.5 to just under 8.5 is Aa2/AA with
+a 0.55% spread; 1.25 to just under 1.5 is B3/B-, 5.09%; below 0.2 (a loss,
+for instance) is D2/D, 19%.
+
+The *synthetic* cost of debt is then what a company with that rating would
+pay today:
+
+    synthetic cost of debt = 10-year Treasury on the DCF's date + default spread
+
+**The edges.** The page prints each band as "greater than" one number and
+"up to" another (2.25 to 2.49999 for Ba1/BB+, then 2.5 for Baa2/BBB). The
+project reads it as the page's own spreadsheet does: a coverage at or above
+a band's first number and below the next band's takes that band, so 2.5
+exactly is Baa2/BBB and 2.4999999 is Ba1/BB+. The tests check every edge at
+the edge and a hair on either side, in the SQL and in Python.
+
+**Coca-Cola, fiscal 2025.** Operating income $13,762m / interest expense
+$1,654m = 8.32x, just under the 8.5 that would make it Aaa/AAA, so Aa2/AA
+and a 0.55% spread. With the 10-year Treasury at 5.02% on 21 December 2026,
+the synthetic cost of debt is 5.02% + 0.55% = 5.57%. The DCF's default is
+$1,654m / average debt ($44,522m and $45,492m, average $45,007m) = 3.67%.
+The two are 1.90 points apart, so the card says why they can differ.
+
+**CVS Health, a highly levered company.** Operating income $4,660m /
+interest expense $3,119m = 1.49x, just under 1.5, so B3/B- and a 5.09%
+spread: 5.02% + 5.09% = 10.11%, against 4.77% from interest over average
+debt. Its net debt ($64,570m debt - $8,453m cash = $56,117m) is 6.1 times
+its EBITDA ($4,660m + $4,606m depreciation = $9,266m). A year earlier its
+coverage was 2.88x (Baa2/BBB): one weak year moves the rating a long way.
+
+**Why the two can differ, and which way.** The card writes a sentence when
+they are more than one percentage point apart:
+- *Interest over average debt below the synthetic rate*: the bonds are
+  fixed-rate and were sold when rates were lower; interest on money spent
+  building plants or towers is *capitalised* (added to the cost of the
+  asset) instead of being expensed, so the income statement shows less of
+  it; or debt raised late in the year has paid only a few months' interest
+  but counts in the year-end balance.
+- *Interest over average debt above the synthetic rate*: older bonds carry
+  coupons above today's rates; the interest line holds more than bond
+  coupons (fees, interest on leases or taxes, hedging losses); floating-rate
+  debt reset higher; or debt repaid late in the year is in the interest but
+  not in the year-end balance. And a rating from coverage alone cannot see
+  everything an agency would, such as how steady the profit is.
+
+**The switch.** "Synthetic cost of debt" under the sliders puts the
+synthetic rate into the WACC in place of the cost of debt slider (off by
+default). For CVS it raises the WACC from 6.25% to 7.93% and lowers the
+value per share from $181.08 to $112.00; for Coca-Cola, whose debt weight is
+only 10%, from $58.35 to $55.37. The waterfall shows the switch as its own
+bar, the tornado's cost of debt bar says the slider does nothing while the
+switch is on, the projection charges interest at the synthetic rate, and
+the workbook carries it: the Inputs sheet holds EBIT, interest expense and
+the whole rating table, and works out the coverage, the rating and the
+spread with LOOKUP formulas, the synthetic cost of debt as RiskFree +
+spread, and `DebtCost` = IF(UseSyntheticDebt = 1, synthetic, slider), which
+the DCF and Projection sheets use.
+
+**Two more debt measures.** Beside the coverage the card shows, for every
+fiscal year:
+- *net debt / EBITDA*: debt less cash, over operating income plus
+  depreciation and amortisation; roughly how many years of operating cash
+  profit it would take to repay the debt. Not computed when EBITDA is zero
+  or negative.
+- *debt / capital*: debt over debt plus book equity; the share of the money
+  put into the business that lenders provided. Not computed when book
+  equity is zero or negative (McDonald's and others that have bought back
+  more shares than their retained profit): debt is then more than all the
+  capital and the ratio says nothing.
+
+**When there is no rating.** No interest expense tagged (Apple), interest
+of $0 (Palo Alto Networks in fiscal 2026), interest tagged as a negative
+number (Disney's InterestExpense facts are negative, -$1,906m in fiscal
+2026, so the sign cannot be trusted), or no operating income line
+(Johnson & Johnson): the card says which, and the switch changes nothing.
+Banks, brokers and insurers get no coverage at all, with the reason: for a
+bank, interest is what it pays on the deposits it lends out, its cost of
+goods rather than a sign of credit risk; for an insurer, what it owes
+policyholders is far larger than its debt and never passes through interest
+expense; and the app values all of them, and real-estate filers, by
+residual income, where there is no cost of debt to check.
+
+**Did it help in the backtest?** On the 287 past 10-Ks with a coverage
+(section 9), the median absolute gap between the DCF and the price two years
+later is 61.8% with the switch on and 61.8% with it off: the cost of debt
+moves the value of a few heavily indebted companies, not the typical case.
+The median synthetic rate was 3.28% against 3.71% from interest over
+average debt, the synthetic higher in 116 of the 287. The backtest uses the
+2026 table for every year, since earlier years' spreads are not stored, so
+it tests the method rather than what the table said on each date.
+
 ### The three statements behind the DCF
 
 The DCF values one number a year, free cash flow. That hides whether the
