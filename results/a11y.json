@@ -1,6 +1,6 @@
 {
   "run": {
-    "commit": "d528fdd2bfbec8620a531da60eb95b026f66c150",
+    "commit": "66fc403533710281e894e2ad53aee0697c2f982c",
     "uncommitted_changes": false,
     "browser": "Chrome/159.0.8154.113",
     "ticker": "KO",
@@ -27,7 +27,7 @@
     "Company dark": {
       "violations": 1,
       "serious_or_critical": 0,
-      "data_tables_open": 28,
+      "data_tables_open": 30,
       "by_rule": {
         "heading-order": "moderate"
       }
@@ -80,7 +80,7 @@
     "Screener light": {
       "violations": 1,
       "serious_or_critical": 0,
-      "data_tables_open": 1,
+      "data_tables_open": 30,
       "by_rule": {
         "heading-order": "moderate"
       }
@@ -88,7 +88,7 @@
     "Company light": {
       "violations": 1,
       "serious_or_critical": 0,
-      "data_tables_open": 28,
+      "data_tables_open": 30,
       "by_rule": {
         "heading-order": "moderate"
       }
@@ -141,11 +141,11 @@
   },
   "tab_order": {
     "Screener 375": {
-      "stops": 331,
+      "stops": 354,
       "faults": []
     },
     "Company 375": {
-      "stops": 331,
+      "stops": 354,
       "faults": []
     },
     "Compare 375": {
@@ -177,7 +177,7 @@
       "faults": []
     },
     "Company 768": {
-      "stops": 318,
+      "stops": 340,
       "faults": []
     },
     "Compare 768": {
@@ -209,7 +209,7 @@
       "faults": []
     },
     "Company 1280": {
-      "stops": 321,
+      "stops": 343,
       "faults": []
     },
     "Compare 1280": {
@@ -632,8 +632,8 @@
         "theme": "dark",
         "source": "system",
         "body_background": "rgb(15, 20, 25)",
-        "at": 19.5,
-        "first_paint": 32,
+        "at": 14.099999904632568,
+        "first_paint": 20,
         "switch_light": false,
         "theme_after_load": "dark"
       },
@@ -641,8 +641,8 @@
         "theme": "light",
         "source": "system",
         "body_background": "rgb(255, 255, 255)",
-        "at": 32.09999990463257,
-        "first_paint": 48,
+        "at": 21.5,
+        "first_paint": 44,
         "switch_light": true,
         "theme_after_load": "light"
       },
@@ -650,8 +650,8 @@
         "theme": "dark",
         "source": "saved",
         "body_background": "rgb(15, 20, 25)",
-        "at": 25.799999952316284,
-        "first_paint": 32,
+        "at": 23.600000143051147,
+        "first_paint": 44,
         "switch_light": false,
         "theme_after_load": "dark",
         "saved": "dark"
@@ -660,8 +660,8 @@
         "theme": "light",
         "source": "saved",
         "body_background": "rgb(255, 255, 255)",
-        "at": 49.10000014305115,
-        "first_paint": 68,
+        "at": 62.299999952316284,
+        "first_paint": 72,
         "switch_light": true,
         "theme_after_load": "light"
       }

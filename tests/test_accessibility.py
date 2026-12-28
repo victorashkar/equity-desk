@@ -143,17 +143,17 @@ def test_the_committed_browser_run_passed():
     assert len(r["axe"]) == 2 * len(TABS) == 16
     assert all(v["serious_or_critical"] == 0 for v in r["axe"].values())
     # The data tables were open, opened by clicking their summaries: the
-    # Company tab's 28 (price, the DuPont parts, three trends, margins, bridge, the Rates
+    # Company tab's 30 (price, the DuPont parts, three trends, margins, bridge, the Rates
     # section's curves and their 10-year marker and its month-end yields and value, the Credit
     # section's coverage against the rating bands, the beta
     # regression's monthly returns, the waterfall from the default DCF value, football field, WACC by exit multiple grid,
-    # tornado, the 3D view's two surfaces and two point sets, the
+    # tornado, the Monte Carlo's distribution and contributions, the 3D view's two surfaces and two point sets, the
     # projection's cash, debt and equity, and the valuation history's monthly
     # multiple and its latest point, the working capital cycle, and the capital
     # allocation split, its ten-year totals and its yields, and ROIC against the WACC)
     # and the Compare tab's 6.
     for theme in ("dark", "light"):
-        assert r["axe"][f"Company {theme}"]["data_tables_open"] == 28
+        assert r["axe"][f"Company {theme}"]["data_tables_open"] == 30
         assert r["axe"][f"Compare {theme}"]["data_tables_open"] == 6
         # The Watchlist tab opens on a seeded list, so its Risk card's two
         # charts (correlation heatmap, drawdown) have their tables open.

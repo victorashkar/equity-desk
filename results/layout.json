@@ -1,6 +1,6 @@
 {
   "run": {
-    "commit": "d528fdd2bfbec8620a531da60eb95b026f66c150",
+    "commit": "66fc403533710281e894e2ad53aee0697c2f982c",
     "uncommitted_changes": false,
     "browser": "Chrome/159.0.8154.113",
     "tickers": [
@@ -20,43 +20,43 @@
   },
   "pages": {
     "KO 375 dark": {
-      "texts_checked": 1945,
-      "charts": 23,
+      "texts_checked": 2032,
+      "charts": 25,
       "widest_chart_px": 351,
       "scroll_width": 375,
       "faults": []
     },
     "KO 375 light": {
-      "texts_checked": 1945,
-      "charts": 23,
+      "texts_checked": 2032,
+      "charts": 25,
       "widest_chart_px": 351,
       "scroll_width": 375,
       "faults": []
     },
     "KO 768 dark": {
-      "texts_checked": 1998,
-      "charts": 23,
+      "texts_checked": 2094,
+      "charts": 25,
       "widest_chart_px": 744,
       "scroll_width": 768,
       "faults": []
     },
     "KO 768 light": {
-      "texts_checked": 1998,
-      "charts": 23,
+      "texts_checked": 2094,
+      "charts": 25,
       "widest_chart_px": 744,
       "scroll_width": 768,
       "faults": []
     },
     "KO 1280 dark": {
-      "texts_checked": 1995,
-      "charts": 23,
+      "texts_checked": 2091,
+      "charts": 25,
       "widest_chart_px": 1222,
       "scroll_width": 1280,
       "faults": []
     },
     "KO 1280 light": {
-      "texts_checked": 1995,
-      "charts": 23,
+      "texts_checked": 2091,
+      "charts": 25,
       "widest_chart_px": 1222,
       "scroll_width": 1280,
       "faults": []
@@ -224,7 +224,7 @@
         {
           "link": "Peers",
           "target": "peers",
-          "top": 71,
+          "top": 65,
           "menu_bottom": 38,
           "focused": true,
           "current": "true"
@@ -309,7 +309,7 @@
         {
           "link": "Trends",
           "target": "trends-card",
-          "top": 76,
+          "top": 69,
           "menu_bottom": 38,
           "focused": true,
           "current": "true"
@@ -410,7 +410,7 @@
         {
           "link": "Trends",
           "target": "trends-card",
-          "top": 50,
+          "top": 75,
           "menu_bottom": 38,
           "focused": true,
           "current": "true"
@@ -519,7 +519,7 @@
         {
           "link": "Valuation history",
           "target": "history-card",
-          "top": 51,
+          "top": 50,
           "menu_bottom": 38,
           "focused": true,
           "current": "true"
@@ -620,7 +620,7 @@
         {
           "link": "Peers",
           "target": "peers",
-          "top": 52,
+          "top": 51,
           "menu_bottom": 38,
           "focused": true,
           "current": "true"
@@ -721,7 +721,7 @@
         {
           "link": "Residual income",
           "target": "ri-card",
-          "top": 53,
+          "top": 56,
           "menu_bottom": 38,
           "focused": true,
           "current": "true"
@@ -798,7 +798,7 @@
         {
           "link": "Valuation history",
           "target": "history-card",
-          "top": 50,
+          "top": 51,
           "menu_bottom": 38,
           "focused": true,
           "current": "true"
@@ -806,7 +806,7 @@
         {
           "link": "Peers",
           "target": "peers",
-          "top": 65,
+          "top": 71,
           "menu_bottom": 38,
           "focused": true,
           "current": "true"
@@ -1000,7 +1000,7 @@
         {
           "link": "Residual income",
           "target": "ri-card",
-          "top": 54,
+          "top": 52,
           "menu_bottom": 38,
           "focused": true,
           "current": "true"
@@ -1027,14 +1027,14 @@
     "KO 375": {
       "no-preference": {
         "target": "projection-card",
-        "scroll_after_50ms": 150,
-        "scroll_settled": 31875,
+        "scroll_after_50ms": 87,
+        "scroll_settled": 34156,
         "view_animation": "ed-fade-in"
       },
       "reduce": {
         "target": "projection-card",
-        "scroll_after_50ms": 31875,
-        "scroll_settled": 31875,
+        "scroll_after_50ms": 34156,
+        "scroll_settled": 34156,
         "view_animation": "none"
       },
       "faults": []
@@ -1042,7 +1042,7 @@
     "JPM 375": {
       "no-preference": {
         "target": "ri-card",
-        "scroll_after_50ms": 37,
+        "scroll_after_50ms": 16,
         "scroll_settled": 14361,
         "view_animation": "ed-fade-in"
       },
@@ -1072,15 +1072,15 @@
   },
   "resize": {
     "KO 1280 -> 375": {
-      "texts_checked": 1945,
-      "charts": 23,
+      "texts_checked": 2032,
+      "charts": 25,
       "widest_chart_px": 351,
       "scroll_width": 375,
       "faults": []
     },
     "KO 375 -> 1280": {
-      "texts_checked": 1947,
-      "charts": 23,
+      "texts_checked": 2034,
+      "charts": 25,
       "widest_chart_px": 1222,
       "scroll_width": 1280,
       "faults": []
