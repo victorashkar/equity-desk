@@ -301,10 +301,11 @@ def _company_callbacks(app: Dash, db, companies: list[dict], cov: queries.Covera
 
     @app.callback(Output({"type": "dcf", "key": ALL}, "value"),
                   Output({"type": "dcf-how", "key": ALL}, "children"),
-                  Input("ticker", "value"), Input("dcf-blume", "value"),
+                  Input("ticker", "value"), Input("dcf-blume", "value"), Input("dcf-total-return", "value"),
                   State({"type": "dcf", "key": ALL}, "value"), State({"type": "dcf-how", "key": ALL}, "children"))
-    def _dcf_defaults(ticker, blume, values, hows):  # the Blume switch moves only the beta slider
-        return dcf_defaults(val.company_inputs(db.cursor(), ticker), blume, ctx.triggered_id == "dcf-blume", values, hows)
+    def _dcf_defaults(ticker, blume, total, values, hows):  # the beta switches move only the beta slider
+        return dcf_defaults(val.company_inputs(db.cursor(), ticker), blume,
+                            ctx.triggered_id in ("dcf-blume", "dcf-total-return"), values, hows, total)
 
     @app.callback(Output("dcf-result", "children"), Output("dcf-live", "children"),
                   Input("ticker", "value"), *DCF_IN)

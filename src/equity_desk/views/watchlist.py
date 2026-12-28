@@ -49,8 +49,21 @@ def _change_cell(ch: wl.Change | None, asset_class: str) -> html.Td:
                          f"on {ch.base_date}")
 
 
-WATCHLIST_HEADERS = ["Symbol", "Class", "Last close", "1 day", "1 month", "1 year",
-                     "Last 12 months", ""]
+def _total_cell(tc: wl.TotalChange | None) -> html.Td:
+    if tc is None:
+        return html.Td(queries.NOT_AVAILABLE, className="text-end na-value",
+                       title="The stored history does not reach back this far.")
+    tone = "text-success" if tc.pct > 0 else "text-danger" if tc.pct < 0 else ""
+    paid = (f"${tc.dividends:,.2f} a share of dividends went ex, each reinvested at its "
+            "ex-date close" if tc.dividends > 0 else "no dividend went ex, so it equals the price change")
+    return html.Td(_signed_pct(tc.pct), className=f"text-end {tone}",
+                   title=f"Total return since {tc.base_date}: {paid}")
+
+
+WATCHLIST_HEADERS = ["Symbol", "Class", "Last close", "1 day", "1 month", "1 month total",
+                     "1 year", "1 year total", "Last 12 months", ""]
+# Columns right-aligned: the close and the changes.
+NUMBER_COLUMNS = range(2, 8)
 
 
 def watchlist_table(con, store: wl.WatchlistStore, name: str | None,
@@ -69,7 +82,7 @@ def watchlist_table(con, store: wl.WatchlistStore, name: str | None,
         remove = html.Td(dbc.Button("Remove", id={"type": "wl-remove", "symbol": s}, size="sm",
                                     color="secondary", outline=True, className="py-0"))
         if q is None:
-            rows.append(html.Tr([html.Td(s), html.Td("not stored", colSpan=6,
+            rows.append(html.Tr([html.Td(s), html.Td("not stored", colSpan=8,
                                                      className="na-value"), remove]))
             continue
         label = html.Span(s, title=names.get(s, s), className="fw-semibold")
@@ -79,12 +92,14 @@ def watchlist_table(con, store: wl.WatchlistStore, name: str | None,
             html.Td([_close_text(q.last_close, q.asset_class),
                      html.Div(str(q.last_date), className="small text-muted")],
                     className="text-end"),
-            *[_change_cell(q.changes[k], q.asset_class) for k, _ in wl.PERIODS],
+            *[cell for k, _ in wl.PERIODS for cell in (
+                [_change_cell(q.changes[k], q.asset_class)]
+                + ([_total_cell((q.total or {}).get(k))] if k in wl.TOTAL_PERIODS else []))],
             html.Td(dcc.Graph(figure=sparkline(q, theme), config={"displayModeBar": False},
                               style={"height": "36px", "width": "150px"})),
             remove,
         ]))
-    header = html.Thead(html.Tr([html.Th(h, className="text-end" if 2 <= i <= 5 else None)
+    header = html.Thead(html.Tr([html.Th(h, className="text-end" if i in NUMBER_COLUMNS else None)
                                  for i, h in enumerate(WATCHLIST_HEADERS)]))
     return dbc.Table([header, html.Tbody(rows)],
                      **{**FIN_TABLE, "className": "fin-table watchlist align-middle"}, id="wl-entries")
@@ -139,6 +154,7 @@ def watchlist_controls(symbol_options: list[dict]) -> html.Div:
         html.P(["Changes compare the last stored close with the previous close (1 day), the "
                 "close one calendar month and one year earlier, or the last close before that "
                 "date when markets were shut. Prices are split-adjusted, not dividend-adjusted. "
-                "Hover a change for the close it compares with."],
+                "The total columns add the dividends paid over the same dates, each reinvested "
+                "at its ex-date close. Hover a change for the close it compares with."],
                className="small text-muted mt-3"),
     ])

@@ -1534,6 +1534,10 @@ class Inputs:
     risk_free_date: str | None
     defaults: dict[str, Default] = field(default_factory=dict)
     beta_fit: Beta | None = None     # the regression behind the beta default, if one ran
+    # The same regression on monthly total returns (dividends reinvested,
+    # mart.total_return_index), for the DCF card's total return switch; the
+    # default stays on price returns so the DCF does not move silently.
+    beta_fit_total: Beta | None = None
     # Splits after the cover-page date (prices.split_factor): the share count
     # above is the cover-page count times this, on the basis of the stored close.
     shares_split_factor: float = 1.0
@@ -1932,6 +1936,29 @@ def _beta_default(m: Market, spec: Spec) -> Default:
                    f"{b.variance:.6f} = {b.value:.2f}{note}")
 
 
+def switched_beta_default(inputs: "Inputs", adjusted: bool = False, total: bool = False) -> Default:
+    """The beta slider's default under the DCF card's two beta switches: the
+    regression on monthly price returns (the default) or, with `total`, on
+    monthly total returns with dividends reinvested at the ex-date close
+    (both the stock's and SPY's, from mart.total_return_index); with
+    `adjusted`, Blume-adjusted (blume_default)."""
+    if not total:
+        return blume_default(inputs) if adjusted else inputs.defaults["beta"]
+    spec = SPECS_BY_KEY["beta"]
+    raw = _beta_default(Market(ticker=inputs.ticker, beta=inputs.beta_fit_total), spec)
+    raw = Default(raw.value, "total returns (dividends reinvested): " + raw.how)
+    b = inputs.beta_fit_total
+    if not adjusted or b is None or b.value is None:
+        return raw
+    v = blume(b.value)
+    note = "" if _clip(v, spec) == v else f", {v:.2f} kept within the slider range"
+    return Default(_clip(v, spec),
+                   f"Blume-adjusted: {BLUME_WEIGHT:g} x regression beta on total returns "
+                   f"{b.value:.2f} + {BLUME_PRIOR:g} = {v:.2f}{note} (the regression: "
+                   f"{len(b.months)} monthly total returns of {inputs.ticker} on {MARKET_SYMBOL}, "
+                   f"{b.months[0]} to {b.months[-1]})")
+
+
 def blume_default(inputs: "Inputs") -> Default:
     """The beta default with the DCF card's Blume switch on: 0.67 x the
     regression beta + 0.33, within the slider's range. Without a regression
@@ -2242,6 +2269,11 @@ def company_inputs(con, ticker: str) -> Inputs:
     price_date = str(price[1]) if price and price[1] is not None else None
     stock = stored_closes(con, ticker) if price_value is not None else []
     beta = estimate_beta(stock, stored_closes(con, MARKET_SYMBOL)) if stock else None
+    # The month-end value of the total return index stands in for the close,
+    # so the same regression gives the beta on total returns.
+    from .dividends import stored_index
+    stock_tr = stored_index(con, ticker) if stock else []
+    beta_total = estimate_beta(stock_tr, stored_index(con, MARKET_SYMBOL)) if stock_tr else None
     diluted = diluted_shares(con, ticker, last.get("fiscal_year"))
     market = Market(ticker=ticker, risk_free=rf[0] if rf else None, price=price_value,
                     price_date=price_date, shares=shares[0] if shares else None, beta=beta)
@@ -2251,6 +2283,7 @@ def company_inputs(con, ticker: str) -> Inputs:
                   price=price_value, price_date=price_date,
                   risk_free=rf[0] if rf else None, risk_free_date=rf[1] if rf else None,
                   defaults=defaults_from_filings(rows, market), beta_fit=beta,
+                  beta_fit_total=beta_total,
                   shares_split_factor=factor, history=filed_history(rows),
                   shares=shares[0] if shares else None, book_equity=last.get("equity"),
                   ri_defaults=ri_defaults_from_filings(rows, market), bridge=lines,

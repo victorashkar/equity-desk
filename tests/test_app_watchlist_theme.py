@@ -133,19 +133,26 @@ def test_table_shows_close_changes_and_sparkline(wh, store):
     assert btc.children[1].children == "Crypto"
     assert apple.children[2].children[0] == "$342.01"
     assert btc.children[2].children[0] == "45,047.52 USDT"
-    assert [c.children for c in apple.children[3:6]] == ["+1.26%", "-0.16%", "+24.97%"]
-    assert [c.children for c in spy.children[3:6]] == ["+0.56%", "+6.04%", "+7.48%"]
-    assert [c.children for c in btc.children[3:6]] == ["-3.00%", "-25.19%", "-49.19%"]
+    # Columns: 1 day, 1 month, 1 month total, 1 year, 1 year total.
+    assert [c.children for c in apple.children[3:8]] == [
+        "+1.26%", "-0.16%", "-0.16%", "+24.97%", "+25.41%"]
+    assert [c.children for c in spy.children[3:8]] == [
+        "+0.56%", "+6.04%", "+6.38%", "+7.48%", "+8.67%"]
+    # Bitcoin pays nothing: each total equals its price change.
+    assert [c.children for c in btc.children[3:8]] == [
+        "-3.00%", "-25.19%", "-25.19%", "-49.19%", "-49.19%"]
     assert apple.children[3].title == "Against the close of $337.76 on 2026-12-18"
-    assert "text-success" in apple.children[5].className
-    assert "text-danger" in btc.children[5].className
+    assert "went ex, each reinvested" in apple.children[7].title
+    assert "no dividend went ex" in btc.children[7].title
+    assert "text-success" in apple.children[6].className
+    assert "text-danger" in btc.children[6].className
     # Sparkline: one year of closes, green when up, red when down.
-    spark = apple.children[6].children.figure
+    spark = apple.children[8].children.figure
     assert spark.data[0].line.color == colour("dark", "positive") == "#26a69a"
     assert spark.data[0].x[0] == date(2025, 12, 22)
-    assert btc.children[6].children.figure.data[0].line.color == colour("dark", "negative")
+    assert btc.children[8].children.figure.data[0].line.color == colour("dark", "negative")
     # Each row has its own Remove button.
-    assert apple.children[7].children.id == {"type": "wl-remove", "symbol": "AAPL"}
+    assert apple.children[9].children.id == {"type": "wl-remove", "symbol": "AAPL"}
 
 
 def test_table_says_what_to_do_when_empty(wh, store):

@@ -52,14 +52,17 @@ def dcf_sliders() -> html.Div:
     return html.Div(rows, className="dcf-sliders")
 
 
-def slider_state(inputs: val.Inputs, blume: bool = False) -> tuple[list, list]:
+def slider_state(inputs: val.Inputs, blume: bool = False, total: bool = False) -> tuple[list, list]:
     """Slider values (percent, or a plain number for beta; None where no
     default exists) and the 'Default: ...' line under each, in the order of
     val.SPECS. With the Blume switch on, beta starts at the Blume-adjusted
-    regression beta (valuation.blume_default)."""
+    regression beta (valuation.blume_default); with the total return switch
+    on, at the regression on monthly total returns
+    (valuation.switched_beta_default)."""
     values, hows = [], []
     for s in val.SPECS:
-        d = val.blume_default(inputs) if blume and s.key == "beta" else inputs.defaults[s.key]
+        d = (val.switched_beta_default(inputs, blume, total) if s.key == "beta"
+             else inputs.defaults[s.key])
         values.append(None if d.value is None else round(d.value * s.scale, 4))
         shown = pct(d.value) if s.unit == "%" else (None if d.value is None else f"{d.value:.2f}")
         hows.append(f"Default {shown}: {d.how}" if d.value is not None else d.how)
@@ -67,11 +70,12 @@ def slider_state(inputs: val.Inputs, blume: bool = False) -> tuple[list, list]:
 
 
 def dcf_defaults(inputs: val.Inputs, blume, blume_moved: bool, values: list | None,
-                 hows: list | None) -> tuple[list, list]:
-    """What the sliders show after a company change or the Blume switch: a
-    new company resets every slider to its defaults; the switch moves only
-    the beta slider, to the adjusted or the raw default, and keeps the rest."""
-    new_values, new_hows = slider_state(inputs, bool(blume))
+                 hows: list | None, total=False) -> tuple[list, list]:
+    """What the sliders show after a company change or a beta switch (Blume,
+    total return): a new company resets every slider to its defaults; a
+    switch moves only the beta slider, to the default the two switches give,
+    and keeps the rest."""
+    new_values, new_hows = slider_state(inputs, bool(blume), bool(total))
     if blume_moved and values and len(values) == len(new_values):
         k = [s.key for s in val.SPECS].index("beta")
         values, hows = list(values), list(hows)
@@ -447,11 +451,14 @@ def overrides_from_sliders(values: list, mid_year: bool = False,
     out = {s.key: (None if v is None or v == d else v / s.scale)
            for s, v, d in zip(val.SPECS, values, shown)}
     if inputs is not None and out.get("beta") is not None:
-        # The beta slider at the Blume-adjusted default (as the switch sets it,
-        # rounded) is that default to full precision.
-        b = val.blume_default(inputs)
-        if b.value is not None and out["beta"] == round(b.value, 4):
-            out["beta"] = b.value
+        # The beta slider at a switched default (Blume-adjusted, on total
+        # returns or both, as the switches set it, rounded) is that default
+        # to full precision.
+        for blume, total in ((True, False), (False, True), (True, True)):
+            b = val.switched_beta_default(inputs, blume, total)
+            if b.value is not None and out["beta"] == round(b.value, 4):
+                out["beta"] = b.value
+                break
     out[val.MID_YEAR] = bool(mid_year)
     out[val.COUNT_SBC] = count_sbc is not False
     out[val.SYNTHETIC_DEBT] = bool(synthetic)
@@ -538,6 +545,11 @@ def dcf_card() -> dbc.Card:
                     label="Blume-adjusted beta: start the beta slider at 0.67 x the regression "
                           "beta + 0.33, since betas drift toward 1 over time (off by default: "
                           "the raw regression beta)"),
+                dbc.Switch(
+                    id="dcf-total-return", value=False, className="small",
+                    label="Beta on total returns: start the beta slider at the regression on "
+                          "monthly returns with dividends reinvested, the stock's and SPY's (off "
+                          "by default: price returns, so the value does not move unasked)"),
                 download_button("dcf", "DCF"),
             ], lg=4),
             dbc.Col([live_region("dcf-live"), html.Div(id="dcf-result")], lg=8),

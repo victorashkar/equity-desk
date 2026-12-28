@@ -31,6 +31,17 @@ For each case the backtest reports:
 
   gap = DCF value per share / later price - 1      (negative: DCF below price)
 
+and, since an owner over the two years also received the dividends, the gap
+against the later price plus the cash dividends per share going ex after the
+filing date up to the later close's date (raw.dividends, on the closes'
+split basis), not reinvested:
+
+  gap with dividends = DCF value per share / (later price + dividends) - 1
+
+A DCF values the cash flows to owners, dividends included, so the price
+alone understates what the value is compared with by the dividends paid out
+in between (issue 161). Both gaps are reported on the same cases.
+
 and the market-implied terminal growth: the terminal growth rate that, at the
 same WACC and the same five forecast years, makes the DCF equal to the later
 price. Because only the terminal value depends on terminal growth, it has a
@@ -208,6 +219,8 @@ class Case:
     later_date: str
     later_price: float
     gap: float
+    dividends: float             # cash per share going ex after the filing date up to later_date
+    dividend_gap: float          # DCF value / (later price + dividends) - 1
     implied_terminal_growth: float | None
     grid_growth_low: float
     grid_growth_high: float
@@ -240,10 +253,12 @@ def _price_on_or_before(closes: list[tuple[str, float]], d: date) -> tuple[float
 def run_company(company_facts: dict, ticker: str, closes: list[tuple[str, float]],
                 yields: list[tuple[str, float]], splits: list[dict],
                 market_closes: list[tuple[str, float]] | None = None,
-                financial: bool = False) -> tuple[list[Case], list[dict]]:
+                financial: bool = False, dividends: list[tuple[str, float]] | None = None
+                ) -> tuple[list[Case], list[dict]]:
     """Every backtest case for one company, and the skipped fiscal years with reasons.
     closes, yields and market_closes (SPY, for the beta) are (ISO date, value)
-    pairs in date order."""
+    pairs in date order; dividends are (ex-date, cash per share on the closes'
+    basis) pairs."""
     cases, skipped = [], []
     today = {r["fiscal_year"]: r for r in wide_rows(company_facts, ticker)}
     for fy, (filed, accn) in filing_dates(company_facts).items():
@@ -310,6 +325,7 @@ def run_company(company_facts: dict, ticker: str, closes: list[tuple[str, float]
         grid = val.sensitivity(base, a)
         cells = [v for row in grid.values for v in row if v is not None]
         g_star = implied_terminal_growth(res, base, later[0])
+        received = sum(a_ for d, a_ in (dividends or []) if filed < d <= later[1])
         lo, hi = min(grid.growths), max(grid.growths)
         restated = [f"FY{r['fiscal_year']} {k}" for r in rows if r["fiscal_year"] > fy - val.HISTORY_YEARS
                     for k in DCF_LINES if r.get(k) != today.get(r["fiscal_year"], {}).get(k)]
@@ -323,6 +339,7 @@ def run_company(company_facts: dict, ticker: str, closes: list[tuple[str, float]
             no_sbc_gap=no_sbc.per_share / later[0] - 1 if no_sbc else None,
             later_date=later[1], later_price=later[0],
             gap=res.per_share / later[0] - 1, implied_terminal_growth=g_star,
+            dividends=received, dividend_gap=res.per_share / (later[0] + received) - 1,
             grid_growth_low=lo, grid_growth_high=hi,
             inside_grid=g_star is not None and lo - 1e-12 <= g_star <= hi + 1e-12,
             price_in_grid_values=min(cells) <= later[0] <= max(cells),
@@ -395,6 +412,26 @@ def _by_beta(cases: list[Case]) -> dict[str, dict]:
     return out
 
 
+def _with_dividends(cases: list[Case]) -> dict:
+    """The median gap with and without the dividends received, on the same
+    cases: all of them, and the ones that received a dividend."""
+    paying = [c for c in cases if c.dividends > 0]
+    med = statistics.median
+    return {
+        "median_abs_gap_with_dividends": med(abs(c.dividend_gap) for c in cases) if cases else None,
+        "median_gap_with_dividends": med(c.dividend_gap for c in cases) if cases else None,
+        "dcf_below_later_value_with_dividends": sum(c.dividend_gap < 0 for c in cases),
+        "cases_paying": len(paying),
+        "median_abs_gap_paying": med(abs(c.gap) for c in paying) if paying else None,
+        "median_abs_gap_paying_with_dividends": (med(abs(c.dividend_gap) for c in paying)
+                                                 if paying else None),
+        "median_gap_paying": med(c.gap for c in paying) if paying else None,
+        "median_gap_paying_with_dividends": med(c.dividend_gap for c in paying) if paying else None,
+        "median_dividends_to_later_price": (med(c.dividends / c.later_price for c in paying)
+                                            if paying else None),
+    }
+
+
 def summarise(cases: list[Case], skipped: list[dict]) -> dict:
     n = len(cases)
     abs_gaps = [abs(c.gap) for c in cases]
@@ -430,6 +467,7 @@ def summarise(cases: list[Case], skipped: list[dict]) -> dict:
                                        for c in rated),
         "cases_sbc_in_margin": sum(c.sbc_in_margin for c in cases),
         "dcf_below_later_price": sum(c.gap < 0 for c in cases),
+        **_with_dividends(cases),
         "inside_grid": sum(c.inside_grid for c in cases),
         "share_inside_grid": sum(c.inside_grid for c in cases) / n if n else None,
         "price_in_grid_values": sum(c.price_in_grid_values for c in cases),
@@ -458,8 +496,11 @@ def run(con, extract_dir: Path = config.EXTRACT_DIR) -> dict:
         closes = val.stored_closes(con, t)
         # A multi-class company's cover counts are its classes summed (share_classes.py).
         facts = share_classes.load_facts(extract_dir, t)
+        divs = [(str(d), a) for d, a in con.execute(
+            "SELECT ex_date, amount FROM raw.dividends WHERE symbol = ? ORDER BY ex_date", [t]).fetchall()]
         c, s = run_company(facts, t, closes, yields, load_splits(t, extract_dir), market,
-                           financial=str(sic.get(t) or "").startswith(val.FINANCE_SIC_PREFIXES))
+                           financial=str(sic.get(t) or "").startswith(val.FINANCE_SIC_PREFIXES),
+                           dividends=divs)
         cases += c
         skipped += s
     return summarise(cases, skipped)
@@ -473,6 +514,14 @@ def report(b: dict) -> str:
         lines += [
             f"  median absolute gap {b['median_abs_gap']:.1%} (median gap {b['median_gap']:+.1%}); "
             f"DCF below the later price in {b['dcf_below_later_price']} of {b['cases']}",
+            f"  with the dividends received over the {b['horizon_years']} years added to the later "
+            f"price: median absolute gap {b['median_abs_gap_with_dividends']:.1%} (median gap "
+            f"{b['median_gap_with_dividends']:+.1%}); DCF below in "
+            f"{b['dcf_below_later_value_with_dividends']} of {b['cases']}; on the "
+            f"{b['cases_paying']} cases that received a dividend {b['median_abs_gap_paying']:.1%} "
+            f"without and {b['median_abs_gap_paying_with_dividends']:.1%} with (median gap "
+            f"{b['median_gap_paying']:+.1%} and {b['median_gap_paying_with_dividends']:+.1%}), "
+            f"dividends a median {b['median_dividends_to_later_price']:.1%} of the later price",
             f"  stock-based compensation counted once: inside the operating margin for "
             f"{b['cases_sbc_in_margin']} of {b['cases']} cases (reinvestment from capex and "
             f"depreciation), a separate line for the rest",
@@ -522,7 +571,8 @@ def report(b: dict) -> str:
         g = c["implied_terminal_growth"]
         lines.append(f"  {c['ticker']} FY{c['fiscal_year']} filed {c['filed']}: WACC {c['wacc']:.2%}, DCF "
                      f"${c['dcf_per_share']:,.2f} vs ${c['later_price']:,.2f} on {c['later_date']} "
-                     f"({c['gap']:+.1%}), implied terminal growth "
+                     f"({c['gap']:+.1%}; with ${c['dividends']:,.2f} of dividends "
+                     f"{c['dividend_gap']:+.1%}), implied terminal growth "
                      f"{'none' if g is None else f'{g:.2%}'}")
     for s in b["skipped_list"]:
         lines.append(f"  skipped {s['ticker']} FY{s['fiscal_year']}: {s['reasons'][0]}")
