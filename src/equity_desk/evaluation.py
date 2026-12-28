@@ -53,6 +53,15 @@ tables, and compares them with what the warehouse holds.
              lines by its rule) and the fiscal year ends of the stored facts;
              the market value at the nearest month end is
              mart.multiples_history's, which that family recomputes from raw.
+  economic_profit
+             Every row of mart.economic_profit: NOPAT, average invested
+             capital and ROIC from the values traced to the raw 10-K rows;
+             the 10-year yield and its date, beta (60 monthly returns on
+             SPY), close and its date, market value, cost of debt, tax rate,
+             debt weight and WACC from the raw Treasury, price, split and
+             cover-page files cut at the fiscal year end (nothing dated
+             after it), by the DCF's default rules written again here; and
+             economic profit = (ROIC - WACC) x average invested capital.
   identity   Accounting identities on the values one 10-K reports for one
              period, only where every line is tagged (never on derived values):
                assets = liabilities and equity                 (exact to $1)
@@ -210,6 +219,7 @@ from pathlib import Path
 from . import assistant as asst
 from . import config
 from . import multiples_history as mh
+from . import share_classes
 from .bench import (PCT_TOL, TTM_USD, USD_TOL, add_average_balances, add_printed_loans,
                     DUPONT_PARTS, PIOTROSKI, QUALITY_FIGURES, calendar_comparisons, cover_counts,
                     WORKING_CAPITAL_DAYS, WORKING_CAPITAL_FIGURES,
@@ -1692,6 +1702,209 @@ def capital_allocation_checks(con, values: dict[str, dict[int, dict[str, float]]
     return fam
 
 
+# Columns of mart.economic_profit the economic_profit family recomputes.
+ECONOMIC_PROFIT_MEASURES = ("nopat", "average_invested_capital", "roic", "risk_free",
+                            "risk_free_date", "beta", "close", "close_date", "market_equity",
+                            "cost_of_debt", "tax_rate", "debt_weight", "wacc", "economic_profit")
+
+
+def _raw_closes(path: Path) -> list[tuple[str, float]]:
+    if not path.exists():
+        return []
+    with path.open() as fh:
+        return sorted((r["date"], float(r["close"])) for r in csv.DictReader(fh) if r["close"])
+
+
+def _raw_ten_year_series(extract_dir: Path) -> list[tuple[str, float]]:
+    out = []
+    for p in sorted((extract_dir / "treasury").glob("*.csv")):
+        with p.open() as fh:
+            for rec in csv.DictReader(fh):
+                if rec.get("10 Yr"):
+                    out.append((datetime.strptime(rec["Date"], "%m/%d/%Y").date().isoformat(),
+                                float(rec["10 Yr"]) / 100))
+    return sorted(out)
+
+
+def _last_on_or_before(series: list[tuple[str, float]], day: str) -> tuple[str, float] | None:
+    best = None
+    for d, v in series:
+        if d > day:
+            break
+        best = (d, v)
+    return best
+
+
+def raw_beta_at(stock: list[tuple[str, float]], market: list[tuple[str, float]], day: str,
+                months: int = 60) -> float | None:
+    """The beta from the raw closes dated on or before `day` (written again
+    here): the last close of each calendar month, returns over consecutive
+    months both cover, the last `months`, sample covariance / sample variance;
+    None when fewer are stored."""
+    def ends(rows):
+        out = {}
+        for d, c in rows:
+            if d <= day:
+                out[d[:7]] = c
+        return out
+    s, m = ends(stock), ends(market)
+    keys = sorted(set(s) & set(m))
+    rets = []
+    for a, b in zip(keys, keys[1:]):
+        ya, ma = int(a[:4]), int(a[5:])
+        if (int(b[:4]), int(b[5:])) == ((ya + 1, 1) if ma == 12 else (ya, ma + 1)):
+            rets.append((s[b] / s[a] - 1, m[b] / m[a] - 1))
+    rets = rets[-months:]
+    if len(rets) < months:
+        return None
+    n = len(rets)
+    xs, ys = [r[0] for r in rets], [r[1] for r in rets]
+    mx, my = sum(xs) / n, sum(ys) / n
+    var = sum((y - my) ** 2 for y in ys) / (n - 1)
+    if var <= 0:
+        return None
+    return sum((x - mx) * (y - my) for x, y in rets) / (n - 1) / var
+
+
+def raw_economic_profit(ticker: str, years: dict[int, dict[str, float]], ends: dict[int, date],
+                        sic: int | None, treasury: list[tuple[str, float]],
+                        extract_dir: Path) -> dict[int, dict]:
+    """Every fiscal year's ROIC, WACC and economic profit from the raw 10-K
+    values, raw Treasury and price files and raw cover-page counts, by the
+    rules in the mart's header, written again here."""
+    if sic is not None and 6000 <= sic <= 6799:
+        return {y: {k: None for k in ECONOMIC_PROFIT_MEASURES} for y in ends}
+    stock = _raw_closes(extract_dir / "prices" / f"{ticker}.csv")
+    market = _raw_closes(extract_dir / "prices" / "SPY.csv")
+    cover = share_classes.cover_rows(extract_dir, ticker)
+    split_file = extract_dir / "prices" / f"{ticker}_splits.json"
+    splits = [(sp["date"], sp["numerator"] / sp["denominator"])
+              for sp in (json.loads(split_file.read_text()) if split_file.exists() else [])]
+    clip = lambda x, lo, hi: min(max(x, lo), hi)   # noqa: E731
+    out = {}
+    for y, end in ends.items():
+        day = end.isoformat()
+        v, prev = years.get(y, {}), years.get(y - 1) if (y - 1) in ends else None
+        g = v.get
+        row: dict = {k: None for k in ECONOMIC_PROFIT_MEASURES}
+
+        def capital(d):
+            if d is None or any(d.get(k) is None for k in ("equity", "long_term_debt",
+                                                           "short_term_debt", "cash")):
+                return None
+            return d["equity"] + d["long_term_debt"] + d["short_term_debt"] - d["cash"]
+
+        def debt(d):
+            if d is None or d.get("long_term_debt") is None or d.get("short_term_debt") is None:
+                return None
+            return d["long_term_debt"] + d["short_term_debt"]
+
+        oi, tax, pre = g("operating_income"), g("income_tax"), g("pretax_income")
+        eff = tax / pre if tax is not None and pre is not None and pre > 0 else None
+        nopat = oi * (1 - eff) if oi is not None and eff is not None else None
+        ic, ic0 = capital(v), capital(prev)
+        avg = (ic + ic0) / 2 if ic is not None and ic0 is not None else None
+        roic = nopat / avg if nopat is not None and avg is not None and avg > 0 else None
+        row.update(nopat=nopat if roic is not None else None,
+                   average_invested_capital=avg if roic is not None else None, roic=roic)
+        rf = _last_on_or_before(treasury, day)
+        close = _last_on_or_before(stock, day)
+        b = raw_beta_at(stock, market, day) if stock else None
+        beta = 1.0 if b is None else clip(b, 0.0, 2.5)
+        t = STATUTORY_TAX if eff is None else clip(eff, 0.0, 0.40)
+        d1, d0 = debt(v), debt(prev)
+        avg_debt = d1 if d0 is None else (None if d1 is None else (d1 + d0) / 2)
+        interest = g("interest_expense")
+        kd = None
+        if rf is not None:
+            if interest is None or (d1 is not None and avg_debt <= 0):
+                kd = clip(rf[1] + DEBT_SPREAD, 0.0, 0.15)
+            elif d1 is not None:
+                kd = clip(interest / avg_debt, 0.0, 0.15)
+        sh = mh.raw_shares_on(cover, day)
+        mkt = None
+        if close is not None and sh is not None:
+            factor = 1.0
+            for sd, ratio in splits:
+                if sd > sh["end"]:
+                    factor *= ratio
+            mkt = close[1] * float(sh["val"]) * factor
+        e = mkt if mkt is not None else (g("equity") if (g("equity") or 0) > 0 else None)
+        w = clip(d1 / (d1 + e), 0.0, 0.90) if d1 is not None and e is not None else None
+        wacc = None
+        if rf is not None and w is not None and kd is not None:
+            ke = rf[1] + beta * 0.05
+            wacc = (1 - w) * ke + w * kd * (1 - t)
+        row.update(risk_free=rf[1] if rf else None, risk_free_date=rf[0] if rf else None,
+                   beta=beta, close=close[1] if close else None,
+                   close_date=close[0] if close else None, market_equity=mkt,
+                   cost_of_debt=kd if wacc is not None else None, tax_rate=t,
+                   debt_weight=w if wacc is not None else None, wacc=wacc,
+                   economic_profit=(roic - wacc) * avg if roic is not None and wacc is not None
+                   else None)
+        out[y] = row
+    return out
+
+
+def economic_profit_checks(con, values: dict[str, dict[int, dict[str, float]]], facts: list[dict],
+                           extract_dir: Path = config.EXTRACT_DIR) -> Family:
+    """Every row of mart.economic_profit against raw_economic_profit: NOPAT,
+    average invested capital and ROIC from the raw 10-K values; the yield and
+    its date, beta, close and its date, market value, cost of debt, tax rate,
+    debt weight and WACC from the raw Treasury, price, split and cover-page
+    files cut at the fiscal year end; and economic profit. Missing must be
+    missing in both; a company-year on one side only fails."""
+    fam = Family("economic_profit", "measure")
+    sic = {t: (int(s) if s and str(s).isdigit() else None)
+           for t, s in con.execute("SELECT ticker, sic FROM raw.companies").fetchall()}
+    ends: dict[str, dict[int, date]] = {}
+    for f in facts:
+        end = f["period_end"] if isinstance(f["period_end"], date) else \
+            date.fromisoformat(str(f["period_end"]))
+        by_year = ends.setdefault(f["ticker"], {})
+        by_year[f["fiscal_year"]] = max(by_year.get(f["fiscal_year"], end), end)
+    treasury = _raw_ten_year_series(extract_dir)
+    expected = {t: raw_economic_profit(t, values.get(t, {}), by_year, sic.get(t), treasury,
+                                       extract_dir)
+                for t, by_year in ends.items()}
+    cur = con.execute(f"SELECT ticker, fiscal_year, {', '.join(ECONOMIC_PROFIT_MEASURES)}, "
+                      "roic_reason, wacc_reason FROM mart.economic_profit ORDER BY ALL")
+    seen = set()
+    for ticker, year, *got in cur.fetchall():
+        seen.add((ticker, year))
+        exp = expected.get(ticker, {}).get(year)
+        if exp is None:
+            fam.add(False, ticker=ticker, fiscal_year=year, measure="row",
+                    problem="a row in SQL with no year in raw")
+            continue
+        *got, roic_reason, wacc_reason = got
+        sql = dict(zip(ECONOMIC_PROFIT_MEASURES, got))
+        # The mart keeps the inputs of a year whose ROIC or WACC is missing;
+        # only the figures it prints are compared there.
+        if roic_reason is not None:
+            sql.update(nopat=None, average_invested_capital=None)
+        if wacc_reason is not None:
+            sql.update(cost_of_debt=None, debt_weight=None)
+        if sic.get(ticker) is not None and 6000 <= sic[ticker] <= 6799:
+            sql = {k: None for k in sql} | {"roic": sql["roic"], "wacc": sql["wacc"],
+                                             "economic_profit": sql["economic_profit"]}
+        for name in ECONOMIC_PROFIT_MEASURES:
+            a, b = sql[name], exp[name]
+            if name.endswith("_date"):
+                ok = (a is None and b is None) or (a is not None and str(a) == b)
+            else:
+                tol = USD_TOL if name in ("nopat", "average_invested_capital", "market_equity",
+                                          "economic_profit") else 1e-12
+                ok = _close_enough(a, b, tol)
+            fam.add(ok, ticker=ticker, fiscal_year=year, measure=name, sql=a if not
+                    isinstance(a, date) else str(a), raw=b)
+    for t, by_year in expected.items():
+        for y in sorted(set(by_year) - {yy for tt, yy in seen if tt == t}):
+            fam.add(False, ticker=t, fiscal_year=y, measure="row",
+                    problem="a year in raw with no row in SQL")
+    return fam
+
+
 def ttm_valuation_checks(con, fam: Family, values, extract_dir: Path,
                          raw_facts: dict[str, RawFacts] | None = None,
                          annual_values: dict | None = None) -> None:
@@ -1997,6 +2210,7 @@ def run_checks(con, extract_dir: Path = config.EXTRACT_DIR) -> dict[str, Family]
             "quality": quality_checks(con, values),
             "working_capital": working_capital_checks(con, values),
             "capital_allocation": capital_allocation_checks(con, values, facts),
+            "economic_profit": economic_profit_checks(con, values, facts, extract_dir),
             "price": price_checks(con, extract_dir),
             "cover_classes": cover_class_checks(con, extract_dir),
             "multiples_history": multiples_history_checks(con, extract_dir),
@@ -2316,6 +2530,7 @@ GATED = ("faithfulness", "answer_accuracy", "refusal_accuracy", "unanswerable_ac
          "check_pass_rate_quarter", "check_pass_rate_ttm_ratio", "check_pass_rate_ttm_growth",
          "check_pass_rate_calendar", "check_pass_rate_dupont", "check_pass_rate_quality",
          "check_pass_rate_working_capital", "check_pass_rate_capital_allocation",
+         "check_pass_rate_economic_profit",
          "check_pass_rate_price", "check_pass_rate_multiples_history",
          "check_pass_rate_company_view")
 GATED_COUNTS = ("questions", "checks", "company_view_figures")

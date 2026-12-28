@@ -1504,3 +1504,114 @@ models:
         data_tests:
           - accepted_range:
               arguments: {min_value: 0, max_value: 0.2}
+
+  - name: economic_profit
+    description: >
+      Return on average invested capital against the WACC the DCF would have
+      used at each fiscal year end (from the Treasury yield, beta regression,
+      close and cover-page count dated on or before it), and economic profit
+      = (ROIC - WACC) x average invested capital; NULL with the reason when an
+      input is missing, none for finance, insurance and real-estate filers.
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [ticker, fiscal_year]
+      - keys_exist_in:
+          name: economic_profit_rows_are_fiscal_years
+          arguments:
+            columns: [ticker, fiscal_year]
+            to: ref('fundamentals_wide')
+      - expression_is_true:
+          name: economic_profit_has_every_fiscal_year
+          arguments:
+            expression: >
+              (select count(*) from {{ ref('fundamentals_wide') }})
+              = (select count(*) from {{ ref('economic_profit') }})
+      # No look-ahead: every market input of the WACC is dated on or before
+      # the fiscal year end it is the WACC of.
+      - expression_is_true:
+          name: economic_profit_wacc_inputs_dated_by_the_year_end
+          arguments:
+            expression: >
+              (risk_free_date is null or risk_free_date <= period_end)
+              and (close_date is null or close_date <= period_end)
+              and (shares_filed is null or shares_filed <= period_end)
+              and (shares_as_of is null or shares_as_of <= period_end)
+              and (beta_last_close is null or beta_last_close <= period_end)
+      # The beta is a 60-month regression or the DCF's fallback of 1.
+      - expression_is_true:
+          name: economic_profit_beta_is_regression_or_fallback
+          arguments:
+            expression: >
+              (beta_source = 'regression' and beta_months = 60 and beta_regression is not null
+               and beta = least(greatest(beta_regression, 0), 2.5))
+              or (beta_source = 'fallback' and beta = 1 and beta_regression is null
+                  and coalesce(beta_months, 0) < 60)
+      - expression_is_true:
+          name: economic_profit_null_exactly_when_it_has_a_reason
+          arguments:
+            expression: >
+              (roic is null) = (roic_reason is not null)
+              and (wacc is null) = (wacc_reason is not null)
+              and (economic_profit is null) = (economic_profit_reason is not null)
+      - expression_is_true:
+          name: economic_profit_follows_its_formulas
+          arguments:
+            expression: >
+              (roic is null or abs(roic - nopat / ((invested_capital + invested_capital_prev) / 2)) < 1e-12)
+              and (roic is null or abs(nopat - operating_income * (1 - income_tax / pretax_income))
+                   <= 1e-6 * abs(operating_income))
+              and (cost_of_equity is null or abs(cost_of_equity - (risk_free + beta * equity_risk_premium)) < 1e-12)
+              and (wacc is null or abs(wacc - ((1 - debt_weight) * cost_of_equity
+                   + debt_weight * cost_of_debt * (1 - tax_rate))) < 1e-12)
+              and (economic_profit is null
+                   or abs(economic_profit - (nopat - wacc * average_invested_capital))
+                      <= 1e-6 * abs(average_invested_capital))
+      # Invested capital is the base of mart.ratios' ROIC (on the year-end
+      # balance): NOPAT / invested capital this year end is that ROIC.
+      - expression_is_true:
+          name: economic_profit_capital_matches_ratios_roic
+          arguments:
+            expression: >
+              roic is null or invested_capital = 0 or exists (
+                select 1 from {{ ref('ratios') }} r
+                where r.ticker = economic_profit.ticker and r.fiscal_year = economic_profit.fiscal_year
+                  and r.ratio = 'roic'
+                  and abs(r.value - nopat / invested_capital) < 1e-9)
+      - expression_is_true:
+          name: economic_profit_none_for_finance_filers
+          arguments:
+            expression: >
+              not coalesce(sic between 6000 and 6799, false)
+              or (roic is null and wacc is null and economic_profit is null
+                  and excluded_reason like 'SIC %')
+    columns:
+      - name: ticker
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_companies')
+                field: ticker
+      - name: fiscal_year
+        data_tests:
+          - not_null
+      - name: period_end
+        data_tests:
+          - not_null
+      - name: debt_weight
+        data_tests:
+          - accepted_range:
+              arguments: {min_value: 0, max_value: 0.9}
+      - name: cost_of_debt
+        data_tests:
+          - accepted_range:
+              arguments: {min_value: 0, max_value: 0.15}
+      - name: tax_rate
+        data_tests:
+          - accepted_range:
+              arguments: {min_value: 0, max_value: 0.4}
+      - name: wacc
+        data_tests:
+          - accepted_range:
+              arguments: {min_value: 0, max_value: 0.25}

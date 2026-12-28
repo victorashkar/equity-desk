@@ -318,16 +318,22 @@ def test_schema_tests_pass_on_the_extract(tmp_path):
     coverage, the coverage inside its band, the three measures by their
     formulas, no lower coverage with a narrower spread, none for finance
     filers, debt / capital from 0 to 1, spreads from 0 to 20%, and the
-    table's positions and ratings unique."""
+    table's positions and ratings unique. 17 on economic_profit (issue #154)
+    make 348: one row per company and fiscal year and every fiscal year, no
+    WACC input dated after the year end, the beta a 60-month regression or
+    1, each figure NULL exactly when it has a reason, ROIC, cost of equity,
+    WACC and economic profit by their formulas, invested capital the base
+    of mart.ratios' ROIC, none for finance filers, and the debt weight, cost
+    of debt, tax rate and WACC within their ranges."""
     db = _computed_warehouse(tmp_path)
     out = pipeline.schema_tests(db, "2026-12-22", tmp_path / "dbt")
     assert out["ran"] is True
-    assert (out["tests"], out["pass"], out["warn"], out["fail"], out["error"]) == (331, 329, 2, 0, 0)
+    assert (out["tests"], out["pass"], out["warn"], out["fail"], out["error"]) == (348, 346, 2, 0, 0)
     assert out["failed"] == []
     assert out["warned"] == ["buybacks_negative_for_review (1 rows)",
                             "net_margin_above_1_for_review (1 rows)"]
     assert pipeline.format_schema_tests(out).startswith(
-        "dbt schema tests: 331 run, 329 pass, 2 warn, 0 fail, 0 error")
+        "dbt schema tests: 348 run, 346 pass, 2 warn, 0 fail, 0 error")
 
 
 @needs_dbt
