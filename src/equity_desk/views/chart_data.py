@@ -180,6 +180,25 @@ CHARTS: dict[str, ChartSpec] = {
         "of revenue (inventory and payables), x 365 (SEC EDGAR XBRL); payables are drawn below "
         "zero. The formula and tags, or why a value is not available, are in each Note column.",
         "Fiscal year", "days", 1, extras=((2, "Note"),)),
+    "ca-chart": ChartSpec(
+        "Where operating cash flow went by fiscal year", "mart.capital_allocation: capex, "
+        "acquisitions, dividends, buybacks, net debt issued (sign turned) and the change in cash "
+        "as each 10-K's cash flow statement tags them (SEC EDGAR XBRL), an untagged line counted "
+        "as 0, and Other = operating cash flow less those six. The tag and accession of each "
+        "value, or why a year has no split, are in each Note column.",
+        "Fiscal year", "US$ millions", 0, extras=((2, "Note"),)),
+    "ca-totals": ChartSpec(
+        "Ten-year totals as a share of operating cash flow", "mart.capital_allocation: each "
+        "part summed over the last ten fiscal years with a split, over the operating cash flow "
+        "of the same years (SEC EDGAR XBRL).", "Part", "% of operating cash flow", 1,
+        extras=((2, "Ten-year total"), (3, "Note"))),
+    "ca-yield": ChartSpec(
+        "Dividend, buyback, issuance and shareholder yield by fiscal year", "mart.capital_allocation: "
+        "dividends, buybacks and cash from shares issued (SEC EDGAR XBRL) over the market value "
+        "of equity at the month end nearest the fiscal year end (mart.multiples_history: Yahoo "
+        "Finance close x the cover-page share count filed by then); issuance is drawn below "
+        "zero. The formula and sources, or why a yield is not available, are in each Note column.",
+        "Fiscal year", "%", 2, extras=((2, "Note"),)),
     "scr-scatter": ChartSpec(
         "Screener scatter by SIC division", "The screener's rows for the filters set: the ratio "
         "marts (latest fiscal year or TTM, SEC EDGAR XBRL) and mart.valuation_snapshot (the "

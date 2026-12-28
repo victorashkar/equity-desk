@@ -8,7 +8,8 @@ figure in the Compare tab is the same figure as in each company's own view:
   mart.ttm marks as latest), and on one calendar year for all of them
   (mart.ratios_calendar at queries.calendar_year: the four fiscal quarters
   whose last one ends within 46 days of 31 December), with the formula text,
-  and the best and worst company marked. A missing figure reads "not available" and is never ranked.
+  and the best and worst company marked; and the shareholder yield of the
+  latest fiscal year (mart.capital_allocation). A missing figure reads "not available" and is never ranked.
   A ratio whose denominator is zero or negative (debt to equity and return on
   equity on negative equity, ROIC on negative invested capital) is shown but
   not ranked, with the reason: a lower debt to equity is not "better" when
@@ -50,7 +51,13 @@ RATIOS: tuple[tuple[str, str], ...] = (
     ("debt_to_equity", "lower"),
     ("current_ratio", "higher"),
     ("interest_cover", "higher"),
+    ("shareholder_yield", "higher"),
 )
+# Shown in the Compare tab only (mart.capital_allocation, issue 152): a
+# fiscal-year measure with no TTM or calendar version.
+YIELD_LABELS = {"shareholder_yield": ("Shareholder yield", "pct")}
+YIELD_FORMULA = ("(dividends paid + buybacks - cash from shares issued) / market value of equity "
+                 "at the month end nearest the fiscal year end")
 BETTER = dict(RATIOS)
 EQUITY_RATIOS = ("roe", "debt_to_equity")
 MARGINS = ("gross_margin", "operating_margin", "net_margin")
@@ -173,7 +180,11 @@ def _fy_figures(con, ticker: str) -> tuple[str, dict[str, tuple[float | None, st
     eq, ltd, std, cash = con.execute(
         "SELECT equity, long_term_debt, short_term_debt, cash FROM mart.fundamentals_wide "
         "WHERE ticker = ? AND fiscal_year = ?", [ticker, fy]).fetchone()
-    return f"FY{fy}", {r: (v, f) for r, v, f in rows}, eq, _capital(eq, ltd, std, cash)
+    got = {r: (v, f) for r, v, f in rows}
+    sy = con.execute("SELECT shareholder_yield FROM mart.capital_allocation WHERE ticker = ? "
+                     "AND fiscal_year = ?", [ticker, fy]).fetchone()
+    got["shareholder_yield"] = (sy[0] if sy else None, YIELD_FORMULA)
+    return f"FY{fy}", got, eq, _capital(eq, ltd, std, cash)
 
 
 def _ttm_figures(con, ticker: str) -> tuple[str, dict[str, tuple[float | None, str]], float | None,
@@ -219,7 +230,7 @@ def ratio_rows(con, tickers: list[str]) -> list[Row]:
     versions = {p: {r for _, got, _, _ in figures[p].values() for r in got} for p in ("ttm", "cal")}
     out = []
     for ratio, better in RATIOS:
-        label, kind = RATIO_LABELS[ratio]
+        label, kind = RATIO_LABELS.get(ratio) or YIELD_LABELS[ratio]
         for period in ("fy", "ttm", "cal"):
             if period != "fy" and ratio not in versions[period]:
                 continue

@@ -24,6 +24,7 @@ from .dcf import dcf_card
 from .dupont import dupont_card
 from .quality import quality_card
 from .working_capital import working_capital_card
+from .capital_allocation import capital_allocation_card
 from .history import history_card
 from .projection import projection_card
 from .learn import EXPLAIN_HINT, explain_result
@@ -358,7 +359,8 @@ def price_figure(rows: list[tuple], symbol: str, dark: bool = True,
 # hides the links of whichever is not shown.
 SECTIONS = [("statements-section", "Statements"), ("price-section", "Price"),
             ("dupont-card", "DuPont"), ("quality-card", "Quality"),
-            ("wc-card", "Working capital"), ("trends-card", "Trends"),
+            ("wc-card", "Working capital"), ("ca-card", "Capital allocation"),
+            ("trends-card", "Trends"),
             ("history-card", "Valuation history"), ("peers", "Peers"), ("dcf-card", "DCF"),
             ("projection-card", "Projection"), ("ri-card", "Residual income")]
 def section_menu() -> html.Nav:
@@ -376,7 +378,7 @@ def section_menu() -> html.Nav:
 def company_view(companies: list[dict], symbol_options: list[dict]) -> html.Div:
     """The Company tab: statements and ratios on the left, the price chart and
     valuation snapshot on the right, then the DuPont parts of ROE, the earnings quality and
-    distress scores, the working capital cycle, the trends and bridge, the
+    distress scores, the working capital cycle, the capital allocation, the trends and bridge, the
     valuation history, the nearest peers and the DCF card, under a sticky menu
     of jump links to each of them."""
     return html.Div(id="company-view", className="ed-view", children=[
@@ -436,6 +438,7 @@ def company_view(companies: list[dict], symbol_options: list[dict]) -> html.Div:
             dupont_card(),
             quality_card(),
             working_capital_card(),
+            capital_allocation_card(),
             # The Trends, DCF and residual income cards take both columns
             # (.ed-wide): their charts and tables need the width.
             html.Div(trends_card(), className="ed-wide"),

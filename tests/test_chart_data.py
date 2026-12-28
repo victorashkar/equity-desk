@@ -283,6 +283,13 @@ def figures(wh) -> dict:
     from equity_desk.views.working_capital import working_capital_panel
     for ticker in ("WMT", "JPM"):
         out[f"wc-chart {ticker}"] = working_capital_panel(wh, ticker, ticker != "JPM")[0]
+    # Capital allocation: Coca-Cola (sources below zero, an untagged line)
+    # and JPMorgan (a bank: no split, yields only).
+    from equity_desk.views.capital_allocation import capital_allocation_panel
+    for ticker in ("KO", "JPM"):
+        split, totals, yields = capital_allocation_panel(wh, ticker, ticker != "JPM")[:3]
+        out[f"ca-chart {ticker}"], out[f"ca-totals {ticker}"], out[f"ca-yield {ticker}"] = \
+            split, totals, yields
     # The Screener's scatter on its defaults (ROIC against EV/EBIT) with no
     # filter: every division with its points and median lines.
     n = len(scr.METRICS)

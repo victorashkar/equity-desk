@@ -47,6 +47,12 @@ read back and matched to the record it came from:
                and sentence to the company's mart.working_capital rows; each
                value's title to the same row and the accessions of the 10-K
                facts behind it
+  capital      the Capital allocation card's stacked bars, operating cash flow
+  allocation   diamonds and yield points by fiscal year to the company's
+               mart.capital_allocation rows, the ten-year shares to sums of
+               the same rows, every hover and both sentences to those rows,
+               the 10-K accessions behind them and the market value's close,
+               date and shares
   dupont       each chart point and table cell by position to its
                mart.ratios_dupont row; the line naming the part that moved
                ROE most to the log changes recomputed here
@@ -107,6 +113,7 @@ from . import queries
 from . import surface as sf
 from . import valuation as val
 from . import working_capital as wc
+from . import capital_allocation as ca
 
 NA = queries.NOT_AVAILABLE
 
@@ -861,6 +868,127 @@ def check_working_capital(card: Card, src: Sources, fig, summary: str) -> None:
     card.ledger.add(drawn == set(names), src.ticker, card.card, "wc traces", str(sorted(drawn)),
                     "trace", "DSO, DIO, DPO and the cycle")
     card.prose(summary, _wc_pool(rows[-1] if rows else None, src), "wc summary")
+
+
+def _ca_pool(r: dict | None, src: Sources) -> Pool:
+    """A mart.capital_allocation row's own figures for the text around them:
+    its bars, lines, yields and market value (close, date, shares), the sums
+    the sentence prints (capex + acquisitions, dividends + buybacks, the six
+    named lines, and their shares of operating cash flow), its fiscal year,
+    the SIC code a reason names, the 31 days of the month-end rule and the
+    accessions of the 10-K facts and the cover page behind it."""
+    p = Pool()
+    p.add("number", 31, "the month-end rule's 31 days")
+    if r is None:
+        return p
+    for k in ("operating_cash_flow", "capex", "acquisitions", "dividends_paid", "buybacks",
+              "net_debt_issued", "cash_change", "shares_issued", "market_cap", "close",
+              *(b.key for b in ca.BARS)):
+        p.add("usd", r[k], f"mart.capital_allocation.{k}")
+    for y in ca.YIELDS:
+        p.add("pct", r[y.key], f"mart.capital_allocation.{y.key}")
+    p.add("number", r["sic"], "mart.capital_allocation.sic")
+    if r["untagged"]:
+        p.add("usd", 0.0, f"an untagged line counted as $0 ({r['untagged']})")
+    p.add("fy", r["fiscal_year"], "mart.capital_allocation.fiscal_year")
+    if r["month_end"] is not None:
+        p.add("date", r["month_end"].isoformat(), "mart.capital_allocation.month_end")
+    if r["shares"] is not None:
+        p.add("shares", r["shares"] * r["split_factor"], "mart.capital_allocation shares x split_factor")
+        p.add("accession", r["shares_accession"], "mart.capital_allocation.shares_accession")
+    if r["split_reason"] is None:
+        named = sum(r[b.key] for b in ca.BARS if b.concept)
+        p.add("usd", named, "sum of the six named bars")
+        ocf = r["operating_cash_flow"]
+        for label, v in (("capex + acquisitions", r["to_capex"] + r["to_acquisitions"]),
+                         ("dividends + buybacks", r["to_dividends"] + r["to_buybacks"])):
+            p.add("usd", v, label)
+            if ocf:
+                p.add("pct", v / ocf, f"{label} / operating cash flow")
+    for (concept, y), (_, acc) in ca.sources(src.con, src.ticker).items():
+        if y == r["fiscal_year"]:
+            p.add("accession", acc, f"staging.fundamentals {concept} FY{y}")
+    return p
+
+
+def _ca_totals_pool(totals: dict, last: dict | None, src: Sources) -> Pool:
+    """The ten-year totals: each sum, its share, the span and the reason."""
+    p = _ca_pool(last, src) if last and last["split_reason"] else Pool()
+    p.add("usd", totals["operating_cash_flow"], "ten-year operating cash flow")
+    for b in ca.BARS:
+        p.add("usd", totals["totals"][b.key], f"ten-year total of {b.key}")
+        p.add("pct", totals["shares"][b.key], f"ten-year share of {b.key}")
+    for y in totals["years"]:
+        p.add("fy", y, "a fiscal year of the ten-year span")
+    p.add("number", len(totals["years"]), "years in the span")
+    return p
+
+
+def check_capital_allocation(card: Card, src: Sources, split_fig, totals_fig, yield_fig,
+                             summary: str, totals_text: str) -> None:
+    """The Capital allocation card against mart.capital_allocation: every bar
+    and operating cash flow diamond by fiscal year (US$ millions), every
+    ten-year share against the sums of the same rows recomputed here, every
+    yield point (issuance below zero), every hover and both sentences."""
+    from .views import capital_allocation as cav
+    rows = ca.rows(src.con, src.ticker)
+    periods = [f"FY{r['fiscal_year']}" for r in rows]
+    # The stacked bars and the diamonds.
+    names = {b.label: (b.key, 1e-6, 1) for b in ca.BARS}
+    names[cav.OCF_TRACE] = ("operating_cash_flow", 1e-6, 1)
+    drawn = set()
+    for tr in split_fig.data:
+        key, scale, sign = names.get(tr.name, (None, 1, 1))
+        card.ledger.add(key is not None, src.ticker, card.card, "ca trace", str(tr.name), "trace",
+                        "a column of mart.capital_allocation" if key else f"unknown trace {tr.name!r}")
+        if key is None:
+            continue
+        drawn.add(tr.name)
+        card.ledger.add(list(tr.x) == periods, src.ticker, card.card, f"ca {key} periods",
+                        str(list(tr.x)), "fy", "the company's fiscal years")
+        for r, x, y, cd in zip(rows, tr.x, tr.y, tr.customdata):
+            v = r[key]
+            if key == "operating_cash_flow" and r["split_reason"] is not None:
+                v = None
+            card.value(y, None if v is None else v * scale, 1e-9,
+                       f"mart.capital_allocation {x} {key}", f"ca {key} {x}")
+            card.prose(" ".join(str(c) for c in cd), _ca_pool(r, src), f"ca {key} {x} hover")
+    card.ledger.add(drawn == set(names), src.ticker, card.card, "ca traces", str(sorted(drawn)),
+                    "trace", "the seven parts and operating cash flow")
+    # The ten-year shares, summed again here from the rows.
+    split = [r for r in rows if r["split_reason"] is None][-ca.TOTAL_YEARS:]
+    ocf = sum(r["operating_cash_flow"] for r in split)
+    totals = ca.ten_year(rows)
+    tr = totals_fig.data[0]
+    card.ledger.add(list(tr.x) == [b.label for b in ca.BARS], src.ticker, card.card,
+                    "ca totals bars", str(list(tr.x)), "trace", "the seven parts in order")
+    for b, y, cd in zip(ca.BARS, tr.y, tr.customdata):
+        want = (sum(r[b.key] for r in split) / ocf * 100) if split and ocf > 0 else None
+        card.value(y, want, 1e-9, f"sum of {b.key} / sum of operating cash flow over "
+                   f"{len(split)} fiscal years", f"ca totals {b.key}")
+        card.prose(" ".join(str(c) for c in cd), _ca_totals_pool(totals, rows[-1] if rows else None,
+                                                                   src), f"ca totals {b.key} hover")
+    card.prose(totals_text, _ca_totals_pool(totals, rows[-1] if rows else None, src),
+               "ca totals sentence")
+    # The yields.
+    ynames = {name: (key, sign) for key, name, _, sign in cav.YIELD_TRACES}
+    seen = set()
+    for tr in yield_fig.data:
+        key, sign = ynames.get(tr.name, (None, 1))
+        card.ledger.add(key is not None, src.ticker, card.card, "ca yield trace", str(tr.name),
+                        "trace", "a yield of mart.capital_allocation" if key
+                        else f"unknown trace {tr.name!r}")
+        if key is None:
+            continue
+        seen.add(tr.name)
+        for r, x, y, cd in zip(rows, tr.x, tr.y, tr.customdata):
+            v = r[key]
+            card.value(y, None if v is None else sign * v * 100, 1e-9,
+                       f"mart.capital_allocation {x} {key}", f"ca {key} {x}")
+            card.prose(" ".join(str(c) for c in cd), _ca_pool(r, src), f"ca {key} {x} hover")
+    card.ledger.add(seen == set(ynames), src.ticker, card.card, "ca yield traces", str(sorted(seen)),
+                    "trace", "the four yields")
+    card.prose(summary, _ca_pool(rows[-1] if rows else None, src), "ca summary")
 
 
 def check_strip(card: Card, src: Sources, cell, ratio: str, kind: str, basis: str, own) -> None:
@@ -2210,6 +2338,9 @@ def check_company(ledger: Ledger, ctx: Context, ticker: str) -> None:
     from .views import working_capital as wcv
     check_working_capital(Card(ledger, ticker, "working capital"), src,
                           *wcv.working_capital_panel(con, ticker, True))
+    from .views import capital_allocation as cav
+    check_capital_allocation(Card(ledger, ticker, "capital allocation"), src,
+                             *cav.capital_allocation_panel(con, ticker, True))
     for multiple, _ in mh.MULTIPLES:
         fig, text = hv.history_panel(con, ticker, multiple, True)
         check_history(Card(ledger, ticker, "valuation history"), src, multiple, fig, text)

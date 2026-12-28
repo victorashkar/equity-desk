@@ -86,6 +86,16 @@
   --ed-chart-operating: #e76624;
   --ed-chart-net: #00a888;
   --ed-chart-nim: #a98be0;       /* Trends: a bank's net interest margin line */
+  /* Capital allocation: capex, acquisitions, dividends, buybacks, debt, cash
+     in this stacking order; checked as a categorical set (lightness band,
+     chroma, colour-blind and normal-vision separation of neighbours,
+     3:1 against the raised surface). The residual is --ed-na, hatched. */
+  --ed-chart-alloc-1: #4f9ee8;
+  --ed-chart-alloc-2: #c98800;
+  --ed-chart-alloc-3: #a98be0;
+  --ed-chart-alloc-4: #00a888;
+  --ed-chart-alloc-5: #e8743b;
+  --ed-chart-alloc-6: #cf5fa8;
   --ed-div-neg: #e5534b;        /* diverging scale (Trends quarter growth): decline */
   --ed-div-mid: #3d4249;        /* no change: a neutral grey, no hue */
   --ed-div-pos: #4c9cf0;        /* growth */
@@ -137,6 +147,12 @@
   --ed-chart-operating: #e0640f;
   --ed-chart-net: #00866b;
   --ed-chart-nim: #6f4bb8;
+  --ed-chart-alloc-1: #0b5cba;
+  --ed-chart-alloc-2: #c27c00;
+  --ed-chart-alloc-3: #6f4bb8;
+  --ed-chart-alloc-4: #00866b;
+  --ed-chart-alloc-5: #e0640f;
+  --ed-chart-alloc-6: #c2417f;
   --ed-div-neg: #c62828;
   --ed-div-mid: #eeeeee;
   --ed-div-pos: #0b5cba;
