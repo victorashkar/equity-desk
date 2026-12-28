@@ -25,8 +25,9 @@ def test_validate_passes_on_the_committed_extract():
     # 10-Ks) + 15 files of per-class cover-page counts (the companies with
     # more than one class of common stock) + 10 Treasury years (2017-2026) +
     # 104 price files (100 companies, SPY, QQQ, two crypto pairs) + 25 split
-    # files (one per stock with a split event in its ten years) = 373.
-    assert out["manifest_files"] == 1 + 200 + 13 + 5 + 15 + 10 + 104 + 25
+    # files (one per stock with a split event in its ten years) + 85 dividend
+    # files (one per stock or ETF with a cash dividend in its ten years) = 458.
+    assert out["manifest_files"] == 1 + 200 + 13 + 5 + 15 + 10 + 104 + 25 + 85
     assert out["companies"] == 100
     assert out["treasury_files"] == 10
     assert out["price_symbols"] == 104
@@ -324,16 +325,22 @@ def test_schema_tests_pass_on_the_extract(tmp_path):
     1, each figure NULL exactly when it has a reason, ROIC, cost of equity,
     WACC and economic profit by their formulas, invested capital the base
     of mart.ratios' ROIC, none for finance filers, and the debt weight, cost
-    of debt, tax rate and WACC within their ranges."""
+    of debt, tax rate and WACC within their ranges. 9 on stg_dividends and
+    12 on total_return_index (issue #161) make 369: one dividend per symbol
+    and ex-date, every ex-date a stored trading day and a row of the index,
+    every amount positive, one index row per stored close, the total return
+    equal to the price return plus dividend / previous close and to the
+    price return on a day without one, and the index never below the price
+    index."""
     db = _computed_warehouse(tmp_path)
     out = pipeline.schema_tests(db, "2026-12-22", tmp_path / "dbt")
     assert out["ran"] is True
-    assert (out["tests"], out["pass"], out["warn"], out["fail"], out["error"]) == (348, 346, 2, 0, 0)
+    assert (out["tests"], out["pass"], out["warn"], out["fail"], out["error"]) == (369, 367, 2, 0, 0)
     assert out["failed"] == []
     assert out["warned"] == ["buybacks_negative_for_review (1 rows)",
                             "net_margin_above_1_for_review (1 rows)"]
     assert pipeline.format_schema_tests(out).startswith(
-        "dbt schema tests: 348 run, 346 pass, 2 warn, 0 fail, 0 error")
+        "dbt schema tests: 369 run, 367 pass, 2 warn, 0 fail, 0 error")
 
 
 @needs_dbt

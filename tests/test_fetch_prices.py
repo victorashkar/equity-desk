@@ -16,7 +16,7 @@ from equity_desk.fetch import YAHOO, YAHOO_PER_SECOND, yahoo_rows
 from equity_desk.ingest import FetchError, PoliteClient
 
 
-def toy_chart(closes, start=1704205800, splits=None, regular=None):
+def toy_chart(closes, start=1704205800, splits=None, regular=None, dividends=None):
     """Made-up chart response: one row a day from 2024-01-02 14:30 UTC."""
     ts = [start + 86400 * i for i in range(len(closes))]
     meta = {"currentTradingPeriod": {"regular": regular}} if regular else {}
@@ -25,7 +25,7 @@ def toy_chart(closes, start=1704205800, splits=None, regular=None):
         "indicators": {"quote": [{"open": closes, "high": closes, "low": closes, "close": closes,
                                   "volume": [100] * len(closes)}],
                        "adjclose": [{"adjclose": closes}]},
-        "events": {"splits": splits or {}},
+        "events": {"splits": splits or {}, **({"dividends": dividends} if dividends else {})},
     }]}}
 
 
@@ -65,6 +65,9 @@ def test_fetch_keeps_the_rate_then_runs_offline_from_the_cache(tmp_path):
     bodies = {YAHOO.format(symbol=s): toy_chart([10.0 + i, 11.0 + i]) for i, s in enumerate(SYMBOLS)}
     bodies[YAHOO.format(symbol="CCC")] = toy_chart(
         [30.0, 10.1], splits={"1": {"date": 1704292200, "numerator": 3, "denominator": 1}})
+    # BBB pays $0.25 going ex on its second day, 2024-01-03.
+    bodies[YAHOO.format(symbol="BBB")] = toy_chart(
+        [11.0, 12.0], dividends={"1704292200": {"date": 1704292200, "amount": 0.25}})
     clock, session = FakeClock(), Session(bodies)
     online = PoliteClient(tmp_path / "raw" / "other", "test", max_per_second=YAHOO_PER_SECOND,
                           session=session, clock=clock, sleep=clock.sleep)
@@ -80,7 +83,11 @@ def test_fetch_keeps_the_rate_then_runs_offline_from_the_cache(tmp_path):
     # split whose close is not adjusted, not as a jump, and its split file written.
     assert stats["issues"] == {"gap": 0, "jump": 0, "split": 1}
     assert stats["splits"] == ["CCC 3-for-1 on 2024-01-03"]
-    assert {e["file"] for e in entries} == {f"prices/{s}.csv" for s in SYMBOLS} | {"prices/CCC_splits.json"}
+    assert {e["file"] for e in entries} == ({f"prices/{s}.csv" for s in SYMBOLS}
+                                            | {"prices/CCC_splits.json", "prices/BBB_dividends.json"})
+    assert json.loads((first / "prices" / "BBB_dividends.json").read_text()) == [
+        {"amount": 0.25, "date": "2024-01-03"}]
+    assert (stats["dividends"], stats["symbols_paying"]) == (1, 1)
     assert all(e["url"] == YAHOO.format(symbol=e["file"][7:10]) and e["retrieved_at"] for e in entries)
 
     # Offline: the session refuses every request, so all must come from the cache.
@@ -186,7 +193,8 @@ def test_every_company_has_ten_years_with_its_source():
     for symbol in config.PRICE_STOCKS + config.ETFS:
         info = manifest[f"prices/{symbol}.csv"]
         assert info["url"] == YAHOO.format(symbol=symbol)
-        assert info["retrieved_at"].startswith("2026-12-24")
+        # Fetched again on 2026-12-28 with the dividend events (events=div|split).
+        assert info["retrieved_at"].startswith("2026-12-28")
         dates = sorted(_rows(symbol))
         # Every series starts on 2016-12-27, ten years before the fetch,
         # except the nine companies that listed later (Constellation Energy
@@ -281,3 +289,6 @@ def test_committed_files_are_the_cached_yahoo_responses():
         assert [float(r["close"]) for r in stored] == [r["close"] for r in rows], symbol
         split_file = config.EXTRACT_DIR / "prices" / f"{symbol}_splits.json"
         assert (json.loads(split_file.read_text()) if split_file.exists() else []) == splits, symbol
+        divs = [d for d in fetch.yahoo_dividends(got.json()) if d["date"] <= info["until"]]
+        div_file = config.EXTRACT_DIR / "prices" / f"{symbol}_dividends.json"
+        assert (json.loads(div_file.read_text()) if div_file.exists() else []) == divs, symbol

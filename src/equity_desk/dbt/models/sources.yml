@@ -15,6 +15,11 @@ sources:
         description: Daily prices for stocks, ETFs and crypto pairs.
       - name: stock_splits
         description: Split events in the stored price responses (ratio = new shares per old share).
+      - name: dividends
+        description: >
+          Cash dividends in the same responses (events=div|split): ex-date and
+          amount per share on the stored closes' split basis, with the source
+          URL and retrieval time.
       - name: shares_outstanding
         description: >
           Latest cover-page share count (dei:EntityCommonStockSharesOutstanding),

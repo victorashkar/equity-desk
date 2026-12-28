@@ -184,6 +184,45 @@ models:
               config:
                 where: "close is not null"
 
+  - name: stg_dividends
+    description: >
+      Cash dividends per share from the price responses (events=div|split),
+      one row per symbol and ex-date, on the closes' split basis.
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [symbol, ex_date]
+      # Every ex-date is a day with a stored close of the same symbol, so the
+      # total return index reinvests every dividend (issue #161).
+      - keys_exist_in:
+          name: dividend_ex_date_is_a_stored_trading_day
+          arguments:
+            columns: [symbol, ex_date]
+            to: ref('stg_prices')
+            to_columns: [symbol, date]
+      # and lands on one row of the total return index.
+      - keys_exist_in:
+          name: every_dividend_is_reinvested_on_its_ex_date
+          arguments:
+            columns: [symbol, ex_date]
+            to: ref('total_return_index')
+            to_columns: [symbol, date]
+      - expression_is_true:
+          name: dividend_amount_is_positive
+          arguments:
+            expression: "amount > 0"
+    columns:
+      - name: symbol
+        data_tests: [not_null]
+      - name: ex_date
+        data_tests: [not_null]
+      - name: amount
+        data_tests: [not_null]
+      - name: source_url
+        data_tests: [not_null]
+      - name: retrieved_at
+        data_tests: [not_null]
+
   - name: stg_shares_outstanding
     description: Latest cover-page share count per company.
     columns:

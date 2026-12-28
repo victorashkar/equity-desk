@@ -37,8 +37,9 @@ from . import point_in_time
 from . import share_classes
 from .concepts import CONCEPTS
 from .fetch import SEC_FACTS, SEC_SUBMISSIONS
+from .dividends import on_close_basis
 from .library import passage_files, read_passage_file
-from .prices import check_series, load_prices, load_splits
+from .prices import check_series, load_dividends, load_prices, load_splits
 from .transform import run_models
 from .quarterly import normalise_quarters
 from .xbrl_instance import load_annual_facts, load_company_facts
@@ -198,6 +199,26 @@ def _load_prices(con, extract_dir: Path, manifest: dict) -> None:
     con.execute("CREATE OR REPLACE TABLE raw.stock_splits AS "
                 "SELECT symbol, CAST(date AS DATE) AS date, CAST(ratio AS DOUBLE) AS ratio, "
                 "source_url, retrieved_at FROM splits_df")
+    # Each cash dividend of the same responses (events=div|split), one row per
+    # ex-date, the amount per share on the closes' split basis. The total
+    # return index (mart.total_return_index) reinvests them at the ex-date close.
+    # amount_as_sent keeps Yahoo's figure where dividends.NOT_RESTATED puts it
+    # on the closes' basis (AT&T before 2022-04-11).
+    dividends = [{"symbol": symbol, "ex_date": d["date"], "amount": d["amount"],
+                  "amount_as_sent": d["amount_as_sent"], "restated_by": d["restated_by"],
+                  "source_url": manifest[f"prices/{symbol}_dividends.json"]["url"],
+                  "retrieved_at": manifest[f"prices/{symbol}_dividends.json"]["retrieved_at"]}
+                 for symbol in symbols if f"prices/{symbol}_dividends.json" in manifest
+                 for d in on_close_basis(symbol, load_dividends(symbol, extract_dir),
+                                         load_splits(symbol, extract_dir))]
+    cols = ["symbol", "ex_date", "amount", "amount_as_sent", "restated_by", "source_url",
+            "retrieved_at"]
+    con.register("dividends_df", pd.DataFrame(dividends, columns=cols))
+    con.execute("CREATE OR REPLACE TABLE raw.dividends AS "
+                "SELECT symbol, CAST(ex_date AS DATE) AS ex_date, CAST(amount AS DOUBLE) AS amount, "
+                "CAST(amount_as_sent AS DOUBLE) AS amount_as_sent, "
+                "CAST(restated_by AS DOUBLE) AS restated_by, source_url, retrieved_at "
+                "FROM dividends_df")
     issues_df = pd.DataFrame(issues, columns=["symbol", "date", "kind", "detail"])
     con.register("issues_df", issues_df)
     con.execute("CREATE OR REPLACE TABLE raw.price_issues AS SELECT * FROM issues_df")

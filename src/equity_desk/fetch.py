@@ -60,7 +60,10 @@ TREASURY = (
     "daily-treasury-rates.csv/{year}/all?type=daily_treasury_yield_curve"
     "&field_tdr_date_value={year}&page&_format=csv"
 )
-YAHOO = "https://query1.finance.yahoo.com/v8/finance/chart/{symbol}?range=10y&interval=1d&events=split"
+YAHOO = "https://query1.finance.yahoo.com/v8/finance/chart/{symbol}?range=10y&interval=1d&events=div|split"
+# events=div|split: the same request carries the split and the cash dividend
+# events, so the dividends cost no extra request and share the cache and the
+# retrieval date of the closes they belong to.
 # Yahoo publishes no rate limit for its chart endpoint. The fetch keeps to at
 # most 2 requests per second (one every 0.5 s), the same pace as the Treasury
 # and Binance downloads, so the 100 companies and two funds take about a minute.
@@ -191,6 +194,20 @@ def yahoo_rows(raw: dict, retrieved_at: str | None = None) -> tuple[list[dict], 
         for s in result.get("events", {}).get("splits", {}).values()
     ]
     return rows, sorted(splits, key=lambda s: s["date"])
+
+
+def yahoo_dividends(raw: dict) -> list[dict]:
+    """Cash dividend events of a Yahoo chart response, oldest first: the
+    ex-date (UTC date of the event's timestamp, the session's open) and the
+    amount per share. Yahoo states each amount on the basis of the closes it
+    sends, that is restated for every later split, as the closes are (Apple's
+    $0.77 of May 2020 comes as $0.1925 after the 4-for-1 split of August
+    2020). An event without a positive amount is left out."""
+    events = raw["chart"]["result"][0].get("events", {}).get("dividends", {})
+    out = [{"date": datetime.fromtimestamp(d["date"], tz=timezone.utc).strftime("%Y-%m-%d"),
+            "amount": d["amount"]}
+           for d in events.values() if d.get("amount") is not None and d["amount"] > 0]
+    return sorted(out, key=lambda d: d["date"])
 
 
 def binance_rows(raw: list, now_ms: int | None = None) -> list[dict]:
@@ -598,7 +615,8 @@ def _last_date(path: Path) -> str | None:
 def _fetch_yahoo(client: PoliteClient, extract_dir: Path, symbols: list[str],
                  use_cache: bool, hold_end: bool = False) -> tuple[list[dict], dict]:
     """Ten years of daily prices per symbol to prices/{symbol}.csv, split events
-    to prices/{symbol}_splits.json, and the gap, jump and split checks of
+    to prices/{symbol}_splits.json, cash dividends to
+    prices/{symbol}_dividends.json (yahoo_dividends), and the gap, jump and split checks of
     prices.py counted on each series (they flag, they never change a row).
 
     With hold_end, each series ends where the one it replaces ended: rows dated
@@ -606,7 +624,8 @@ def _fetch_yahoo(client: PoliteClient, extract_dir: Path, symbols: list[str],
     the stored file) are left out, and the entry records "until". A longer
     history then adds earlier rows without moving the latest close that the
     valuation and its documented figures use; split events after "until" are
-    left out too, as the closes kept are on the basis of the response."""
+    left out too, as the closes kept are on the basis of the response, and so
+    are dividends with an ex-date after "until"."""
     import pandas as pd
 
     from .prices import asset_class, check_series
@@ -616,7 +635,7 @@ def _fetch_yahoo(client: PoliteClient, extract_dir: Path, symbols: list[str],
               if manifest_path.exists() else {})
     entries: list[dict] = []
     issues: dict[str, int] = {"gap": 0, "jump": 0, "split": 0}
-    split_list, cached, rows_written = [], 0, 0
+    split_list, cached, rows_written, dividends_written, paying = [], 0, 0, 0, 0
     first = last = None
     started = time.perf_counter()
     for symbol in symbols:
@@ -624,6 +643,7 @@ def _fetch_yahoo(client: PoliteClient, extract_dir: Path, symbols: list[str],
         got = client.get(url, use_cache)
         cached += got.from_cache
         rows, splits = yahoo_rows(got.json(), got.retrieved_at)
+        dividends = yahoo_dividends(got.json())
         p = extract_dir / "prices" / f"{symbol}.csv"
         until = None
         if hold_end:
@@ -631,6 +651,7 @@ def _fetch_yahoo(client: PoliteClient, extract_dir: Path, symbols: list[str],
             if until:
                 rows = [r for r in rows if r["date"] <= until]
                 splits = [s for s in splits if s["date"] <= until]
+                dividends = [d for d in dividends if d["date"] <= until]
         if not rows:
             raise FetchError(f"GET {url}: the response has no daily rows")
         _write_csv(p, rows)
@@ -649,6 +670,17 @@ def _fetch_yahoo(client: PoliteClient, extract_dir: Path, symbols: list[str],
                            for s in splits]
         elif sp.exists():
             sp.unlink()
+        dp = extract_dir / "prices" / f"{symbol}_dividends.json"
+        if dividends:
+            _write_json(dp, dividends)
+            dentry = _entry(extract_dir, dp, url, got.retrieved_at, "yahoo")
+            if until:
+                dentry["until"] = until
+            entries.append(dentry)
+            dividends_written += len(dividends)
+            paying += 1
+        elif dp.exists():
+            dp.unlink()
         df = pd.DataFrame(rows)
         df["date"] = pd.to_datetime(df["date"])
         df.insert(0, "symbol", symbol)
@@ -670,6 +702,8 @@ def _fetch_yahoo(client: PoliteClient, extract_dir: Path, symbols: list[str],
         "last_date": last,
         "issues": issues,
         "splits": split_list,
+        "dividends": dividends_written,
+        "symbols_paying": paying,
     }
     return entries, stats
 
@@ -841,6 +875,7 @@ def main(argv: list[str] | None = None) -> None:
               f"second (limit {y['max_requests_per_second']})")
         print(f"  checks: {y['issues']['gap']} gaps, {y['issues']['jump']} jumps, "
               f"{y['issues']['split']} splits ({'; '.join(y['splits']) or 'none'})")
+        print(f"  dividends: {y['dividends']} cash dividends of {y['symbols_paying']} symbols")
         return
     if args.instances:
         fetch_instances(refresh=args.refresh, offline=args.offline)

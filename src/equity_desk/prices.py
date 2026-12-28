@@ -59,6 +59,13 @@ def load_splits(symbol: str, extract_dir: Path = config.EXTRACT_DIR) -> list[dic
     return json.loads(p.read_text()) if p.exists() else []
 
 
+def load_dividends(symbol: str, extract_dir: Path = config.EXTRACT_DIR) -> list[dict]:
+    """Cash dividends of one symbol from prices/{symbol}_dividends.json: ex-date
+    and amount per share on the basis of the stored closes (fetch.yahoo_dividends)."""
+    p = extract_dir / "prices" / f"{symbol}_dividends.json"
+    return json.loads(p.read_text()) if p.exists() else []
+
+
 def split_factor(splits: list[dict], after: str) -> float:
     """Product of the split ratios dated after `after` (a 3-for-1 split gives 3).
 

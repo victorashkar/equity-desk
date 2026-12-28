@@ -113,8 +113,8 @@ def test_freshness_ages_every_table_against_the_refresh_limits(wh):
     from equity_desk.bench import freshness
 
     # A table's age runs from its oldest file. Every table of the committed
-    # extract has files retrieved on 2026-12-22 (95 of the price files are from
-    # 2026-12-24). Eight days later, 30 December, prices and yields (limit 4
+    # extract has files retrieved on 2026-12-22 (the Yahoo price files are from
+    # 2026-12-28, the crypto files from 2026-12-22). Eight days later, 30 December, prices and yields (limit 4
     # days) are stale, while the SEC tables (limit 8 days) are exactly at their
     # limit and not stale.
     f = freshness(wh, date(2026, 12, 30))
