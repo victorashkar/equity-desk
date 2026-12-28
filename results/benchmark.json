@@ -1,7 +1,7 @@
 {
   "run": {
     "command": "python -m equity_desk.bench",
-    "started_at": "2026-12-27T17:11:26-08:00",
+    "started_at": "2026-12-27T20:38:39-08:00",
     "machine": {
       "os": "macOS 26.5.1",
       "arch": "arm64",
@@ -17,7 +17,7 @@
       "scikit-learn": "1.9.1",
       "networkx": "3.6.1"
     },
-    "commit": "27fbbf47eae1",
+    "commit": "cbb4c28e4aa6",
     "uncommitted_code_or_data": false
   },
   "extract_retrieved": "2026-12-24",
@@ -6183,8 +6183,8 @@
     "companies": 100,
     "complete_defaults": 55,
     "attribution_all_moved": {
-      "p50_ms": 76.14,
-      "p95_ms": 77.3,
+      "p50_ms": 80.27,
+      "p95_ms": 81.43,
       "n": 55,
       "available": 55,
       "max_sum_error": 9.094947017729282e-13
@@ -6821,8 +6821,8 @@
       "sbc_rate": 2
     },
     "slider_recompute": {
-      "p50_ms": 20.45,
-      "p95_ms": 23.18,
+      "p50_ms": 22.21,
+      "p95_ms": 25.16,
       "n": 200
     },
     "reverse_dcf": {
@@ -8422,8 +8422,8 @@
     "rows": 11753,
     "companies": 100,
     "basis": {
-      "FY": 5615,
       "none": 381,
+      "FY": 5615,
       "TTM": 5757
     },
     "first_ttm": "2021-11-30",
@@ -8537,6 +8537,14 @@
     "median_gap_no_sbc": -0.22862061111716603,
     "no_sbc_below_later_price": 222,
     "median_sbc_rate": 0.009912965279421475,
+    "cases_synthetic": 287,
+    "median_abs_gap_rated_off": 0.617985472692706,
+    "median_abs_gap_synthetic": 0.6179050590269568,
+    "median_gap_rated_off": -0.3699428722826711,
+    "median_gap_synthetic": -0.37122104978480863,
+    "median_cost_of_debt_rated": 0.03705798849409228,
+    "median_synthetic_cost_of_debt": 0.032799999999999996,
+    "synthetic_above_default": 116,
     "cases_sbc_in_margin": 281,
     "dcf_below_later_price": 236,
     "inside_grid": 90,
@@ -8704,6 +8712,10 @@
           "sbc_rate": 0.02034288437374262
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.027399999999999997,
+        "synthetic_per_share": 53.982455620106315,
+        "synthetic_gap": -0.15593066883638174,
         "restated": [
           "FY2016 depreciation",
           "FY2016 operating_cash_flow",
@@ -8752,6 +8764,10 @@
           "sbc_rate": 0.020254254941813002
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.036000000000000004,
+        "synthetic_per_share": 97.13568347804292,
+        "synthetic_gap": -0.1839394734587032,
         "restated": []
       },
       {
@@ -8795,6 +8811,10 @@
           "sbc_rate": 0.02152044428962534
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.0209,
+        "synthetic_per_share": 100.98187006381565,
+        "synthetic_gap": -0.32588873159818876,
         "restated": []
       },
       {
@@ -8838,6 +8858,10 @@
           "sbc_rate": 0.02278816020312789
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.0128,
+        "synthetic_per_share": 133.08692974889453,
+        "synthetic_gap": -0.1454544429514859,
         "restated": []
       },
       {
@@ -8881,6 +8905,10 @@
           "sbc_rate": 0.023101456292351188
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.0195,
+        "synthetic_per_share": 197.85887288814857,
+        "synthetic_gap": 0.1761911274067791,
         "restated": []
       },
       {
@@ -8924,6 +8952,10 @@
           "sbc_rate": 0.022976630004059303
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.04419999999999999,
+        "synthetic_per_share": 132.35860436369074,
+        "synthetic_gap": -0.4329108490791421,
         "restated": []
       },
       {
@@ -8967,6 +8999,10 @@
           "sbc_rate": 0.024292698284984652
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.04970000000000001,
+        "synthetic_per_share": 111.97715645470296,
+        "synthetic_gap": -0.5838053836268216,
         "restated": []
       },
       {
@@ -9010,6 +9046,10 @@
           "sbc_rate": 0.02700470971584258
         },
         "sbc_in_margin": true,
+        "synthetic_rating": null,
+        "synthetic_cost_of_debt": null,
+        "synthetic_per_share": null,
+        "synthetic_gap": null,
         "restated": []
       },
       {
@@ -9053,6 +9093,10 @@
           "sbc_rate": 0.01333234300144836
         },
         "sbc_in_margin": false,
+        "synthetic_rating": "Aa2/AA",
+        "synthetic_cost_of_debt": 0.0342,
+        "synthetic_per_share": 112.64907526488554,
+        "synthetic_gap": 0.1977572738928275,
         "restated": [
           "FY2016 operating_income",
           "FY2017 operating_income"
@@ -9099,6 +9143,10 @@
           "sbc_rate": 0.013151361899153648
         },
         "sbc_in_margin": false,
+        "synthetic_rating": "A2/A",
+        "synthetic_cost_of_debt": 0.0347,
+        "synthetic_per_share": 254.48072063176028,
+        "synthetic_gap": 1.3619892860359548,
         "restated": []
       },
       {
@@ -9142,6 +9190,10 @@
           "sbc_rate": 0.012903910436674272
         },
         "sbc_in_margin": false,
+        "synthetic_rating": "Aa2/AA",
+        "synthetic_cost_of_debt": 0.0201,
+        "synthetic_per_share": 324.2102746870666,
+        "synthetic_gap": 1.250991303442746,
         "restated": []
       },
       {
@@ -9185,6 +9237,10 @@
           "sbc_rate": 0.014344097368162185
         },
         "sbc_in_margin": false,
+        "synthetic_rating": "A2/A",
+        "synthetic_cost_of_debt": 0.0212,
+        "synthetic_per_share": 490.13547934817757,
+        "synthetic_gap": 2.239280201285946,
         "restated": []
       },
       {
@@ -9228,6 +9284,10 @@
           "sbc_rate": 0.013861473973696466
         },
         "sbc_in_margin": false,
+        "synthetic_rating": "Aa2/AA",
+        "synthetic_cost_of_debt": 0.0247,
+        "synthetic_per_share": 696.6207895165047,
+        "synthetic_gap": 2.9248451628637464,
         "restated": []
       },
       {
@@ -9271,6 +9331,10 @@
           "sbc_rate": 0.013220455468432726
         },
         "sbc_in_margin": false,
+        "synthetic_rating": "Aa2/AA",
+        "synthetic_cost_of_debt": 0.043699999999999996,
+        "synthetic_per_share": 444.3953232745663,
+        "synthetic_gap": 1.3041184970453927,
         "restated": []
       },
       {
@@ -9314,6 +9378,10 @@
           "sbc_rate": 0.012517129484068839
         },
         "sbc_in_margin": false,
+        "synthetic_rating": "A1/A+",
+        "synthetic_cost_of_debt": 0.049699999999999994,
+        "synthetic_per_share": 168.07428656706796,
+        "synthetic_gap": -0.2523718322479781,
         "restated": []
       },
       {
@@ -9357,6 +9425,10 @@
           "sbc_rate": 0.019941422072661558
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "A3/A-",
+        "synthetic_cost_of_debt": 0.0352,
+        "synthetic_per_share": 3.1116546459614067,
+        "synthetic_gap": -0.9659816923096627,
         "restated": []
       },
       {
@@ -9400,6 +9472,10 @@
           "sbc_rate": 0.023349043826859525
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Aa2/AA",
+        "synthetic_cost_of_debt": 0.0216,
+        "synthetic_per_share": 15.57182394369997,
+        "synthetic_gap": -0.8740143678322104,
         "restated": []
       },
       {
@@ -9443,6 +9519,10 @@
           "sbc_rate": 0.025813896987366376
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.0222,
+        "synthetic_per_share": 55.95467212873256,
+        "synthetic_gap": -0.6850463189500297,
         "restated": []
       },
       {
@@ -9486,6 +9566,10 @@
           "sbc_rate": 0.034820675529137715
         },
         "sbc_in_margin": false,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.0432,
+        "synthetic_per_share": 30.793332839101563,
+        "synthetic_gap": -0.6905503750573224,
         "restated": []
       },
       {
@@ -9529,6 +9613,10 @@
           "sbc_rate": 0.04534800287012676
         },
         "sbc_in_margin": false,
+        "synthetic_rating": "A3/A-",
+        "synthetic_cost_of_debt": 0.0488,
+        "synthetic_per_share": 16.053596135034734,
+        "synthetic_gap": -0.9321860498256782,
         "restated": [
           "FY2023 short_term_debt"
         ]
@@ -9574,6 +9662,10 @@
           "sbc_rate": 0.013961605584642234
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Aa2/AA",
+        "synthetic_cost_of_debt": 0.033800000000000004,
+        "synthetic_per_share": 129.1197920237306,
+        "synthetic_gap": -0.4210913024101205,
         "restated": []
       },
       {
@@ -9617,6 +9709,10 @@
           "sbc_rate": 0.013666345725494704
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Aa2/AA",
+        "synthetic_cost_of_debt": 0.0326,
+        "synthetic_per_share": 362.73633067225796,
+        "synthetic_gap": 0.5291780296174688,
         "restated": []
       },
       {
@@ -9660,6 +9756,10 @@
           "sbc_rate": 0.013550987735498442
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Aa2/AA",
+        "synthetic_cost_of_debt": 0.021700000000000004,
+        "synthetic_per_share": 370.49270012698025,
+        "synthetic_gap": 0.6235438434778391,
         "restated": []
       },
       {
@@ -9703,6 +9803,10 @@
           "sbc_rate": 0.01308369983317938
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Aa2/AA",
+        "synthetic_cost_of_debt": 0.0173,
+        "synthetic_per_share": 556.9012754929774,
+        "synthetic_gap": 1.3204219812207394,
         "restated": []
       },
       {
@@ -9746,6 +9850,10 @@
           "sbc_rate": 0.013094362335317328
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "A1/A+",
+        "synthetic_cost_of_debt": 0.027299999999999998,
+        "synthetic_per_share": 762.5219589908537,
+        "synthetic_gap": 1.6877755593270831,
         "restated": []
       },
       {
@@ -9789,6 +9897,10 @@
           "sbc_rate": 0.01379203870004889
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Aa2/AA",
+        "synthetic_cost_of_debt": 0.042199999999999994,
+        "synthetic_per_share": 399.4128643654796,
+        "synthetic_gap": 0.36067606710706857,
         "restated": []
       },
       {
@@ -9832,6 +9944,10 @@
           "sbc_rate": 0.014572876807633056
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Baa2/BBB",
+        "synthetic_cost_of_debt": 0.053799999999999994,
+        "synthetic_per_share": 278.5810906223379,
+        "synthetic_gap": -0.2454262337004881,
         "restated": []
       },
       {
@@ -9875,6 +9991,10 @@
           "sbc_rate": 0.01593625498007968
         },
         "sbc_in_margin": true,
+        "synthetic_rating": null,
+        "synthetic_cost_of_debt": null,
+        "synthetic_per_share": null,
+        "synthetic_gap": null,
         "restated": []
       },
       {
@@ -9918,6 +10038,10 @@
           "sbc_rate": 0.01688813808151958
         },
         "sbc_in_margin": true,
+        "synthetic_rating": null,
+        "synthetic_cost_of_debt": null,
+        "synthetic_per_share": null,
+        "synthetic_gap": null,
         "restated": []
       },
       {
@@ -9961,6 +10085,10 @@
           "sbc_rate": 0.016481970826819403
         },
         "sbc_in_margin": true,
+        "synthetic_rating": null,
+        "synthetic_cost_of_debt": null,
+        "synthetic_per_share": null,
+        "synthetic_gap": null,
         "restated": []
       },
       {
@@ -10004,6 +10132,10 @@
           "sbc_rate": 0.016030769364189422
         },
         "sbc_in_margin": true,
+        "synthetic_rating": null,
+        "synthetic_cost_of_debt": null,
+        "synthetic_per_share": null,
+        "synthetic_gap": null,
         "restated": []
       },
       {
@@ -10047,6 +10179,10 @@
           "sbc_rate": 0.014079996156725531
         },
         "sbc_in_margin": true,
+        "synthetic_rating": null,
+        "synthetic_cost_of_debt": null,
+        "synthetic_per_share": null,
+        "synthetic_gap": null,
         "restated": []
       },
       {
@@ -10090,6 +10226,10 @@
           "sbc_rate": 0.014571586118572013
         },
         "sbc_in_margin": true,
+        "synthetic_rating": null,
+        "synthetic_cost_of_debt": null,
+        "synthetic_per_share": null,
+        "synthetic_gap": null,
         "restated": [
           "FY2022 revenue",
           "FY2022 operating_income",
@@ -10140,6 +10280,10 @@
           "sbc_rate": 0.01552277635027329
         },
         "sbc_in_margin": true,
+        "synthetic_rating": null,
+        "synthetic_cost_of_debt": null,
+        "synthetic_per_share": null,
+        "synthetic_gap": null,
         "restated": [
           "FY2022 revenue",
           "FY2022 operating_income",
@@ -10197,6 +10341,10 @@
           "sbc_rate": 0.02290881399891032
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "A2/A",
+        "synthetic_cost_of_debt": 0.036199999999999996,
+        "synthetic_per_share": 25.210833113282035,
+        "synthetic_gap": -0.7489860820423448,
         "restated": [
           "FY2016 operating_cash_flow",
           "FY2017 capex",
@@ -10244,6 +10392,10 @@
           "sbc_rate": 0.02306032117642755
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.031000000000000003,
+        "synthetic_per_share": 49.33860969259139,
+        "synthetic_gap": -0.7048137502909984,
         "restated": []
       },
       {
@@ -10287,6 +10439,10 @@
           "sbc_rate": 0.02386459802538787
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.0191,
+        "synthetic_per_share": 82.3891995268887,
+        "synthetic_gap": -0.4491724894264507,
         "restated": [
           "FY2019 short_term_debt"
         ]
@@ -10332,6 +10488,10 @@
           "sbc_rate": 0.023891767735107112
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.0155,
+        "synthetic_per_share": 129.73372885382315,
+        "synthetic_gap": 0.2547995900927753,
         "restated": [
           "FY2020 depreciation"
         ]
@@ -10377,6 +10537,10 @@
           "sbc_rate": 0.025368529612603923
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.023299999999999998,
+        "synthetic_per_share": 50.79996683946296,
+        "synthetic_gap": -0.7043247333605355,
         "restated": [
           "FY2020 depreciation",
           "FY2021 depreciation"
@@ -10423,6 +10587,10 @@
           "sbc_rate": 0.030357647337081135
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "A2/A",
+        "synthetic_cost_of_debt": 0.0431,
+        "synthetic_per_share": 13.698893211623252,
+        "synthetic_gap": -0.9423010137424259,
         "restated": []
       },
       {
@@ -10466,6 +10634,10 @@
           "sbc_rate": 0.0361871948363585
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.044300000000000006,
+        "synthetic_per_share": 27.705920189860173,
+        "synthetic_gap": -0.8859650995050832,
         "restated": [
           "FY2023 short_term_debt"
         ]
@@ -10511,6 +10683,10 @@
           "sbc_rate": 0.02969462495756976
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "D2/D",
+        "synthetic_cost_of_debt": 0.21,
+        "synthetic_per_share": 5.097214825657786,
+        "synthetic_gap": -0.9150888734081448,
         "restated": []
       },
       {
@@ -10554,6 +10730,10 @@
           "sbc_rate": 0.03928492749738751
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "B3/B-",
+        "synthetic_cost_of_debt": 0.0709,
+        "synthetic_per_share": 9.589759501758506,
+        "synthetic_gap": -0.840250546447357,
         "restated": []
       },
       {
@@ -10597,6 +10777,10 @@
           "sbc_rate": 0.05483110067795381
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "D2/D",
+        "synthetic_cost_of_debt": 0.22920000000000001,
+        "synthetic_per_share": -7.303465037161449,
+        "synthetic_gap": -1.022421149555222,
         "restated": []
       },
       {
@@ -10640,6 +10824,10 @@
           "sbc_rate": 0.0773503586821869
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Ba1/BB+",
+        "synthetic_cost_of_debt": 0.056600000000000004,
+        "synthetic_per_share": 17.48184736818844,
+        "synthetic_gap": -0.9607087684445508,
         "restated": [
           "FY2023 revenue",
           "FY2023 operating_income",
@@ -10688,6 +10876,10 @@
           "sbc_rate": 0.05182018396165306
         },
         "sbc_in_margin": false,
+        "synthetic_rating": "A2/A",
+        "synthetic_cost_of_debt": 0.0357,
+        "synthetic_per_share": 0.3594695617994915,
+        "synthetic_gap": -0.9916184117303927,
         "restated": [
           "FY2017 operating_income"
         ]
@@ -10733,6 +10925,10 @@
           "sbc_rate": 0.05465547908127755
         },
         "sbc_in_margin": false,
+        "synthetic_rating": "Aa2/AA",
+        "synthetic_cost_of_debt": 0.0334,
+        "synthetic_per_share": 9.748116088563828,
+        "synthetic_gap": -0.7727076110431539,
         "restated": [
           "FY2017 operating_income"
         ]
@@ -10778,6 +10974,10 @@
           "sbc_rate": 0.07093858974149081
         },
         "sbc_in_margin": false,
+        "synthetic_rating": "Ba1/BB+",
+        "synthetic_cost_of_debt": 0.033,
+        "synthetic_per_share": 28.46536862552977,
+        "synthetic_gap": -0.558696969865359,
         "restated": []
       },
       {
@@ -10821,6 +11021,10 @@
           "sbc_rate": 0.08002019811979268
         },
         "sbc_in_margin": false,
+        "synthetic_rating": "Ba1/BB+",
+        "synthetic_cost_of_debt": 0.0233,
+        "synthetic_per_share": 25.29499758189805,
+        "synthetic_gap": -0.5449803428177704,
         "restated": []
       },
       {
@@ -10864,6 +11068,10 @@
           "sbc_rate": 0.07932643538243052
         },
         "sbc_in_margin": false,
+        "synthetic_rating": "A2/A",
+        "synthetic_cost_of_debt": 0.0219,
+        "synthetic_per_share": 34.746169974199816,
+        "synthetic_gap": -0.6924410016946342,
         "restated": [
           "FY2021 short_term_debt"
         ]
@@ -10909,6 +11117,10 @@
           "sbc_rate": 0.06166238866348872
         },
         "sbc_in_margin": false,
+        "synthetic_rating": "Aa2/AA",
+        "synthetic_cost_of_debt": 0.040299999999999996,
+        "synthetic_per_share": 46.95702545152556,
+        "synthetic_gap": -0.8121718981938978,
         "restated": []
       },
       {
@@ -10952,6 +11164,10 @@
           "sbc_rate": 0.056057716228543
         },
         "sbc_in_margin": false,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.0432,
+        "synthetic_per_share": 52.732849814182586,
+        "synthetic_gap": -0.853491370857545,
         "restated": []
       },
       {
@@ -10995,6 +11211,10 @@
           "sbc_rate": 0.07831934724203124
         },
         "sbc_in_margin": false,
+        "synthetic_rating": "A3/A-",
+        "synthetic_cost_of_debt": 0.054099999999999995,
+        "synthetic_per_share": 43.25158047636945,
+        "synthetic_gap": -0.8893962873634768,
         "restated": []
       },
       {
@@ -11038,6 +11258,10 @@
           "sbc_rate": 0.02044338245055091
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Aa2/AA",
+        "synthetic_cost_of_debt": 0.025400000000000002,
+        "synthetic_per_share": 24.801739487664086,
+        "synthetic_gap": -0.8231458794420563,
         "restated": []
       },
       {
@@ -11081,6 +11305,10 @@
           "sbc_rate": 0.0289002410745035
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.042800000000000005,
+        "synthetic_per_share": 45.889461965917924,
+        "synthetic_gap": -0.7701223535759962,
         "restated": []
       },
       {
@@ -11124,6 +11352,10 @@
           "sbc_rate": 0.026389816445065065
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Aa2/AA",
+        "synthetic_cost_of_debt": 0.048799999999999996,
+        "synthetic_per_share": 172.2130514434993,
+        "synthetic_gap": 0.05605793729998432,
         "restated": []
       },
       {
@@ -11167,6 +11399,10 @@
           "sbc_rate": 0.004476611327773012
         },
         "sbc_in_margin": true,
+        "synthetic_rating": null,
+        "synthetic_cost_of_debt": null,
+        "synthetic_per_share": null,
+        "synthetic_gap": null,
         "restated": []
       },
       {
@@ -11210,6 +11446,10 @@
           "sbc_rate": 0.003948462177888612
         },
         "sbc_in_margin": true,
+        "synthetic_rating": null,
+        "synthetic_cost_of_debt": null,
+        "synthetic_per_share": null,
+        "synthetic_gap": null,
         "restated": []
       },
       {
@@ -11253,6 +11493,10 @@
           "sbc_rate": 0.004019431689625341
         },
         "sbc_in_margin": true,
+        "synthetic_rating": null,
+        "synthetic_cost_of_debt": null,
+        "synthetic_per_share": null,
+        "synthetic_gap": null,
         "restated": [
           "FY2020 cash"
         ]
@@ -11298,6 +11542,10 @@
           "sbc_rate": 0.004142807417468042
         },
         "sbc_in_margin": true,
+        "synthetic_rating": null,
+        "synthetic_cost_of_debt": null,
+        "synthetic_per_share": null,
+        "synthetic_gap": null,
         "restated": []
       },
       {
@@ -11341,6 +11589,10 @@
           "sbc_rate": 0.003910717337294441
         },
         "sbc_in_margin": true,
+        "synthetic_rating": null,
+        "synthetic_cost_of_debt": null,
+        "synthetic_per_share": null,
+        "synthetic_gap": null,
         "restated": []
       },
       {
@@ -11384,6 +11636,10 @@
           "sbc_rate": 0.0033867168569464323
         },
         "sbc_in_margin": true,
+        "synthetic_rating": null,
+        "synthetic_cost_of_debt": null,
+        "synthetic_per_share": null,
+        "synthetic_gap": null,
         "restated": []
       },
       {
@@ -11427,6 +11683,10 @@
           "sbc_rate": 0.001986470525072479
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "D2/D",
+        "synthetic_cost_of_debt": 0.2286,
+        "synthetic_per_share": -33.23006278899492,
+        "synthetic_gap": -1.1047275892449036,
         "restated": []
       },
       {
@@ -11470,6 +11730,10 @@
           "sbc_rate": 0.0030798158594307202
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "B1/B+",
+        "synthetic_cost_of_debt": 0.06609999999999999,
+        "synthetic_per_share": -21.54742871962355,
+        "synthetic_gap": -1.0679086969700193,
         "restated": []
       },
       {
@@ -11513,6 +11777,10 @@
           "sbc_rate": 0.00494152767110583
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "A3/A-",
+        "synthetic_cost_of_debt": 0.052,
+        "synthetic_per_share": -5.755067140277612,
+        "synthetic_gap": -1.0174459411152308,
         "restated": []
       },
       {
@@ -11556,6 +11824,10 @@
           "sbc_rate": 0.00843393217687611
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "A1/A+",
+        "synthetic_cost_of_debt": 0.0342,
+        "synthetic_per_share": 87.61274494788324,
+        "synthetic_gap": 1.1644545951179714,
         "restated": [
           "FY2016 revenue",
           "FY2016 operating_income",
@@ -11612,6 +11884,10 @@
           "sbc_rate": 0.008518011925985123
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "A2/A",
+        "synthetic_cost_of_debt": 0.0341,
+        "synthetic_per_share": 130.4908522667103,
+        "synthetic_gap": 1.808830826988582,
         "restated": []
       },
       {
@@ -11655,6 +11931,10 @@
           "sbc_rate": 0.009005886064101942
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "A2/A",
+        "synthetic_cost_of_debt": 0.023500000000000004,
+        "synthetic_per_share": 192.42130986909027,
+        "synthetic_gap": 3.1293953318092536,
         "restated": []
       },
       {
@@ -11698,6 +11978,10 @@
           "sbc_rate": 0.009901860833254618
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "A3/A-",
+        "synthetic_cost_of_debt": 0.0204,
+        "synthetic_per_share": 151.3231998367827,
+        "synthetic_gap": 3.039575816763956,
         "restated": []
       },
       {
@@ -11741,6 +12025,10 @@
           "sbc_rate": 0.01072999869257596
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "A2/A",
+        "synthetic_cost_of_debt": 0.0256,
+        "synthetic_per_share": 140.87068539070563,
+        "synthetic_gap": 2.3335332773352406,
         "restated": []
       },
       {
@@ -11784,6 +12072,10 @@
           "sbc_rate": 0.011260311211098613
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "A3/A-",
+        "synthetic_cost_of_debt": 0.044199999999999996,
+        "synthetic_per_share": 50.61722839404171,
+        "synthetic_gap": 0.6272547167723423,
         "restated": []
       },
       {
@@ -11827,6 +12119,10 @@
           "sbc_rate": 0.010829641831578479
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "A1/A+",
+        "synthetic_cost_of_debt": 0.046900000000000004,
+        "synthetic_per_share": 67.3537106533725,
+        "synthetic_gap": 1.2639902740629414,
         "restated": []
       },
       {
@@ -11870,6 +12166,10 @@
           "sbc_rate": 0.003927441229656419
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.027399999999999997,
+        "synthetic_per_share": 104.84286802149317,
+        "synthetic_gap": -0.6538239678649174,
         "restated": []
       },
       {
@@ -11913,6 +12213,10 @@
           "sbc_rate": 0.003896537552655913
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.0348,
+        "synthetic_per_share": 112.21929008578977,
+        "synthetic_gap": -0.6972854989817876,
         "restated": []
       },
       {
@@ -11956,6 +12260,10 @@
           "sbc_rate": 0.0039049949917789577
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.0216,
+        "synthetic_per_share": 183.26034251156452,
+        "synthetic_gap": -0.5924831275583871,
         "restated": []
       },
       {
@@ -11999,6 +12307,10 @@
           "sbc_rate": 0.0038131181676210307
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.012100000000000001,
+        "synthetic_per_share": 284.46708576016624,
+        "synthetic_gap": -0.3923590954418199,
         "restated": []
       },
       {
@@ -12042,6 +12354,10 @@
           "sbc_rate": 0.00364576158387871
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.0193,
+        "synthetic_per_share": 325.00010514700244,
+        "synthetic_gap": -0.4170715691191127,
         "restated": [
           "FY2021 short_term_debt"
         ]
@@ -12087,6 +12403,10 @@
           "sbc_rate": 0.003405444641173318
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.0416,
+        "synthetic_per_share": 365.28440721120006,
+        "synthetic_gap": -0.5863658963545952,
         "restated": []
       },
       {
@@ -12130,6 +12450,10 @@
           "sbc_rate": 0.0032517856256943684
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.0498,
+        "synthetic_per_share": 298.0695849779174,
+        "synthetic_gap": -0.679498519534177,
         "restated": []
       },
       {
@@ -12173,6 +12497,10 @@
           "sbc_rate": 0.0032002343522219935
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.0446,
+        "synthetic_per_share": 280.93793638259893,
+        "synthetic_gap": -0.703313963742537,
         "restated": []
       },
       {
@@ -12216,6 +12544,10 @@
           "sbc_rate": 0.09623149995976903
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "A3/A-",
+        "synthetic_cost_of_debt": 0.0351,
+        "synthetic_per_share": 46.348872406788004,
+        "synthetic_gap": -0.7768685146619936,
         "restated": [
           "FY2018 depreciation",
           "FY2019 depreciation"
@@ -12262,6 +12594,10 @@
           "sbc_rate": 0.09934017595307917
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Baa2/BBB",
+        "synthetic_cost_of_debt": 0.0203,
+        "synthetic_per_share": 33.02106053277981,
+        "synthetic_gap": -0.8373426854525239,
         "restated": []
       },
       {
@@ -12305,6 +12641,10 @@
           "sbc_rate": 0.10183607065385807
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "A3/A-",
+        "synthetic_cost_of_debt": 0.0252,
+        "synthetic_per_share": 44.702845766652715,
+        "synthetic_gap": -0.7581669229612078,
         "restated": []
       },
       {
@@ -12348,6 +12688,10 @@
           "sbc_rate": 0.10416088337805743
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Baa2/BBB",
+        "synthetic_cost_of_debt": 0.031100000000000003,
+        "synthetic_per_share": 30.0174300367832,
+        "synthetic_gap": -0.9019038234092053,
         "restated": []
       },
       {
@@ -12391,6 +12735,10 @@
           "sbc_rate": 0.1042783453019116
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "A3/A-",
+        "synthetic_cost_of_debt": 0.0487,
+        "synthetic_per_share": 25.541876403160476,
+        "synthetic_gap": -0.9097109297586812,
         "restated": []
       },
       {
@@ -12434,6 +12782,10 @@
           "sbc_rate": 0.09541428895049676
         },
         "sbc_in_margin": true,
+        "synthetic_rating": null,
+        "synthetic_cost_of_debt": null,
+        "synthetic_per_share": null,
+        "synthetic_gap": null,
         "restated": []
       },
       {
@@ -12477,6 +12829,10 @@
           "sbc_rate": 0.030683173610825485
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.024499999999999997,
+        "synthetic_per_share": 36.62789014658881,
+        "synthetic_gap": -0.2500432016348385,
         "restated": []
       },
       {
@@ -12520,6 +12876,10 @@
           "sbc_rate": 0.031108867391630622
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.032799999999999996,
+        "synthetic_per_share": 29.02061493457729,
+        "synthetic_gap": -0.28905891348507373,
         "restated": []
       },
       {
@@ -12563,6 +12923,10 @@
           "sbc_rate": 0.031305489851848375
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.019700000000000002,
+        "synthetic_per_share": 68.61531485004922,
+        "synthetic_gap": 0.15475121111514367,
         "restated": []
       },
       {
@@ -12606,6 +12970,10 @@
           "sbc_rate": 0.03132161955691368
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.0103,
+        "synthetic_per_share": 86.20533520878325,
+        "synthetic_gap": 0.9332885156713802,
         "restated": []
       },
       {
@@ -12649,6 +13017,10 @@
           "sbc_rate": 0.03244538911291658
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.017,
+        "synthetic_per_share": 67.62690512952237,
+        "synthetic_gap": 0.1933458146215603,
         "restated": []
       },
       {
@@ -12692,6 +13064,10 @@
           "sbc_rate": 0.034617324590512095
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.0369,
+        "synthetic_per_share": 49.76363990574511,
+        "synthetic_gap": 0.026054431046290905,
         "restated": []
       },
       {
@@ -12735,6 +13111,10 @@
           "sbc_rate": 0.037885245591104545
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.04669999999999999,
+        "synthetic_per_share": 58.9475444263056,
+        "synthetic_gap": -0.1188708059520307,
         "restated": []
       },
       {
@@ -12778,6 +13158,10 @@
           "sbc_rate": 0.045042437083482184
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.0413,
+        "synthetic_per_share": 59.84382153270977,
+        "synthetic_gap": -0.45197964097861554,
         "restated": []
       },
       {
@@ -12821,6 +13205,10 @@
           "sbc_rate": 0.005605730302086578
         },
         "sbc_in_margin": false,
+        "synthetic_rating": "Aa2/AA",
+        "synthetic_cost_of_debt": 0.0339,
+        "synthetic_per_share": 2.907612304310883,
+        "synthetic_gap": -0.8879820621686985,
         "restated": [
           "FY2016 operating_income",
           "FY2017 operating_income"
@@ -12867,6 +13255,10 @@
           "sbc_rate": 0.005096898666743456
         },
         "sbc_in_margin": false,
+        "synthetic_rating": null,
+        "synthetic_cost_of_debt": null,
+        "synthetic_per_share": null,
+        "synthetic_gap": null,
         "restated": []
       },
       {
@@ -12910,6 +13302,10 @@
           "sbc_rate": 0.006012080348363535
         },
         "sbc_in_margin": false,
+        "synthetic_rating": null,
+        "synthetic_cost_of_debt": null,
+        "synthetic_per_share": null,
+        "synthetic_gap": null,
         "restated": []
       },
       {
@@ -12953,6 +13349,10 @@
           "sbc_rate": 0.004429105550762151
         },
         "sbc_in_margin": false,
+        "synthetic_rating": null,
+        "synthetic_cost_of_debt": null,
+        "synthetic_per_share": null,
+        "synthetic_gap": null,
         "restated": [
           "FY2020 depreciation"
         ]
@@ -12998,6 +13398,10 @@
           "sbc_rate": 0.0059928086296444265
         },
         "sbc_in_margin": false,
+        "synthetic_rating": null,
+        "synthetic_cost_of_debt": null,
+        "synthetic_per_share": null,
+        "synthetic_gap": null,
         "restated": [
           "FY2020 depreciation",
           "FY2021 depreciation"
@@ -13044,6 +13448,10 @@
           "sbc_rate": 0.00553243058116866
         },
         "sbc_in_margin": true,
+        "synthetic_rating": null,
+        "synthetic_cost_of_debt": null,
+        "synthetic_per_share": null,
+        "synthetic_gap": null,
         "restated": [
           "FY2022 operating_income",
           "FY2022 income_tax",
@@ -13094,6 +13502,10 @@
           "sbc_rate": 0.00573372668443091
         },
         "sbc_in_margin": true,
+        "synthetic_rating": null,
+        "synthetic_cost_of_debt": null,
+        "synthetic_per_share": null,
+        "synthetic_gap": null,
         "restated": [
           "FY2022 operating_income",
           "FY2022 income_tax",
@@ -13150,6 +13562,10 @@
           "sbc_rate": 0.0012586567151819945
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.033100000000000004,
+        "synthetic_per_share": 195.3207485849848,
+        "synthetic_gap": 1.7367344972442065,
         "restated": [
           "FY2016 revenue",
           "FY2016 operating_income",
@@ -13198,6 +13614,10 @@
           "sbc_rate": 0.0013215756198028052
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "B2/B",
+        "synthetic_cost_of_debt": 0.059399999999999994,
+        "synthetic_per_share": 88.64626455563679,
+        "synthetic_gap": 0.301134127833677,
         "restated": []
       },
       {
@@ -13241,6 +13661,10 @@
           "sbc_rate": 0.0015201032475504644
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "A3/A-",
+        "synthetic_cost_of_debt": 0.024399999999999998,
+        "synthetic_per_share": 424.46644485019,
+        "synthetic_gap": 3.156138806084071,
         "restated": []
       },
       {
@@ -13284,6 +13708,10 @@
           "sbc_rate": 0.0015734778025750596
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "A2/A",
+        "synthetic_cost_of_debt": 0.020800000000000003,
+        "synthetic_per_share": 538.1625261488781,
+        "synthetic_gap": 5.117568701615811,
         "restated": []
       },
       {
@@ -13327,6 +13755,10 @@
           "sbc_rate": 0.0016352879733559362
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "A2/A",
+        "synthetic_cost_of_debt": 0.027200000000000002,
+        "synthetic_per_share": 603.30414481022,
+        "synthetic_gap": 6.904928553755409,
         "restated": [
           "FY2021 operating_income",
           "FY2021 income_tax",
@@ -13375,6 +13807,10 @@
           "sbc_rate": 0.0015068766104673016
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "A3/A-",
+        "synthetic_cost_of_debt": 0.0452,
+        "synthetic_per_share": 287.50856551017137,
+        "synthetic_gap": 4.323247073598682,
         "restated": [
           "FY2021 operating_income",
           "FY2021 income_tax",
@@ -13427,6 +13863,10 @@
           "sbc_rate": 0.0015621882565403135
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "A2/A",
+        "synthetic_cost_of_debt": 0.0487,
+        "synthetic_per_share": 354.39192848543297,
+        "synthetic_gap": 3.5231899857979982,
         "restated": []
       },
       {
@@ -13470,6 +13910,10 @@
           "sbc_rate": 0.006607256635623325
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.0213,
+        "synthetic_per_share": 223.9485037074006,
+        "synthetic_gap": 0.45421106303506886,
         "restated": []
       },
       {
@@ -13513,6 +13957,10 @@
           "sbc_rate": 0.007972151774998507
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.0213,
+        "synthetic_per_share": 347.2867142368868,
+        "synthetic_gap": 1.2551085340057582,
         "restated": [
           "FY2019 revenue",
           "FY2019 operating_income",
@@ -13562,6 +14010,10 @@
           "sbc_rate": 0.00837837976845018
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "A2/A",
+        "synthetic_cost_of_debt": 0.0166,
+        "synthetic_per_share": 212.79438387890207,
+        "synthetic_gap": 1.1522643670226707,
         "restated": []
       },
       {
@@ -13605,6 +14057,10 @@
           "sbc_rate": 0.009070563649567962
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "A2/A",
+        "synthetic_cost_of_debt": 0.0242,
+        "synthetic_per_share": 153.2598622394387,
+        "synthetic_gap": 0.5954597765417879,
         "restated": []
       },
       {
@@ -13648,6 +14104,10 @@
           "sbc_rate": 0.009752793140566422
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Aa2/AA",
+        "synthetic_cost_of_debt": 0.043,
+        "synthetic_per_share": 55.549318058553645,
+        "synthetic_gap": -0.5271191156779904,
         "restated": []
       },
       {
@@ -13691,6 +14151,10 @@
           "sbc_rate": 0.011378943933600515
         },
         "sbc_in_margin": true,
+        "synthetic_rating": null,
+        "synthetic_cost_of_debt": null,
+        "synthetic_per_share": null,
+        "synthetic_gap": null,
         "restated": []
       },
       {
@@ -13734,6 +14198,10 @@
           "sbc_rate": 0.01325571048859043
         },
         "sbc_in_margin": true,
+        "synthetic_rating": null,
+        "synthetic_cost_of_debt": null,
+        "synthetic_per_share": null,
+        "synthetic_gap": null,
         "restated": []
       },
       {
@@ -13777,6 +14245,10 @@
           "sbc_rate": 0.003471572601600665
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Baa2/BBB",
+        "synthetic_cost_of_debt": 0.0263,
+        "synthetic_per_share": -55.68508158673555,
+        "synthetic_gap": -1.5579108601224587,
         "restated": []
       },
       {
@@ -13820,6 +14292,10 @@
           "sbc_rate": 0.0035063211566668997
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Ba2/BB",
+        "synthetic_cost_of_debt": 0.0338,
+        "synthetic_per_share": -63.519449305743464,
+        "synthetic_gap": -1.6553802157014081,
         "restated": [
           "FY2020 revenue",
           "FY2020 operating_income",
@@ -13868,6 +14344,10 @@
           "sbc_rate": 0.0035984613475617323
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Ba1/BB+",
+        "synthetic_cost_of_debt": 0.0334,
+        "synthetic_per_share": -22.76531334127101,
+        "synthetic_gap": -1.2455010516245042,
         "restated": [
           "FY2020 revenue",
           "FY2020 operating_income",
@@ -13921,6 +14401,10 @@
           "sbc_rate": 0.003559557149213495
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Ba1/BB+",
+        "synthetic_cost_of_debt": 0.053,
+        "synthetic_per_share": -62.83388360466244,
+        "synthetic_gap": -1.5421855547121084,
         "restated": [
           "FY2022 long_term_debt",
           "FY2022 short_term_debt"
@@ -13967,6 +14451,10 @@
           "sbc_rate": 0.0034826174619661514
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Ba1/BB+",
+        "synthetic_cost_of_debt": 0.0564,
+        "synthetic_per_share": -77.1296407163526,
+        "synthetic_gap": -1.6035655384910545,
         "restated": []
       },
       {
@@ -14010,6 +14498,10 @@
           "sbc_rate": 0.07150705772969318
         },
         "sbc_in_margin": false,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.0319,
+        "synthetic_per_share": 28.184712951671674,
+        "synthetic_gap": -0.6180855582652565,
         "restated": [
           "FY2017 operating_income"
         ]
@@ -14055,6 +14547,10 @@
           "sbc_rate": 0.07023311416616856
         },
         "sbc_in_margin": false,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.0311,
+        "synthetic_per_share": 66.56879167418822,
+        "synthetic_gap": -0.3626212465860923,
         "restated": [
           "FY2017 operating_income",
           "FY2018 operating_income"
@@ -14101,6 +14597,10 @@
           "sbc_rate": 0.0679460162966906
         },
         "sbc_in_margin": false,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.0201,
+        "synthetic_per_share": 85.93752021774213,
+        "synthetic_gap": -0.4002671403557774,
         "restated": []
       },
       {
@@ -14144,6 +14644,10 @@
           "sbc_rate": 0.06886490732601418
         },
         "sbc_in_margin": false,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.0155,
+        "synthetic_per_share": 92.12690902481643,
+        "synthetic_gap": -0.12075863620815896,
         "restated": []
       },
       {
@@ -14187,6 +14691,10 @@
           "sbc_rate": 0.06504922585756975
         },
         "sbc_in_margin": false,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.0218,
+        "synthetic_per_share": 162.0173469083689,
+        "synthetic_gap": 0.13792204910878558,
         "restated": []
       },
       {
@@ -14230,6 +14738,10 @@
           "sbc_rate": 0.066015214384509
         },
         "sbc_in_margin": false,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.0393,
+        "synthetic_per_share": 126.5118918571556,
+        "synthetic_gap": -0.3713069892996972,
         "restated": []
       },
       {
@@ -14273,6 +14785,10 @@
           "sbc_rate": 0.06746105226409331
         },
         "sbc_in_margin": false,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.04390000000000001,
+        "synthetic_per_share": 131.09614322237437,
+        "synthetic_gap": -0.612141588099484,
         "restated": [
           "FY2023 long_term_debt"
         ]
@@ -14318,6 +14834,10 @@
           "sbc_rate": 0.00279061131317103
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.0281,
+        "synthetic_per_share": 182.3736500838264,
+        "synthetic_gap": -0.03378198631085361,
         "restated": []
       },
       {
@@ -14361,6 +14881,10 @@
           "sbc_rate": 0.0027603884260856706
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.0323,
+        "synthetic_per_share": 182.48183484220664,
+        "synthetic_gap": 0.19935486140314018,
         "restated": []
       },
       {
@@ -14404,6 +14928,10 @@
           "sbc_rate": 0.002706600549222593
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.0279,
+        "synthetic_per_share": 289.05082240806655,
+        "synthetic_gap": -0.04858028132428627,
         "restated": [
           "FY2019 operating_cash_flow"
         ]
@@ -14449,6 +14977,10 @@
           "sbc_rate": 0.0025240188894316887
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.0128,
+        "synthetic_per_share": 449.042060884838,
+        "synthetic_gap": 0.44535236085655616,
         "restated": [
           "FY2019 operating_cash_flow",
           "FY2020 operating_cash_flow"
@@ -14495,6 +15027,10 @@
           "sbc_rate": 0.002404874792461873
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.020200000000000003,
+        "synthetic_per_share": 474.52102181976977,
+        "synthetic_gap": 0.6766343023101702,
         "restated": []
       },
       {
@@ -14538,6 +15074,10 @@
           "sbc_rate": 0.0024396938184257874
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.0272,
+        "synthetic_per_share": 512.4395049397306,
+        "synthetic_gap": 0.3130047825728186,
         "restated": []
       },
       {
@@ -14581,6 +15121,10 @@
           "sbc_rate": 0.002439467174983548
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.039099999999999996,
+        "synthetic_per_share": 511.8903750055168,
+        "synthetic_gap": 0.4570902580708378,
         "restated": [
           "FY2023 depreciation"
         ]
@@ -14626,6 +15170,10 @@
           "sbc_rate": 0.0024824978481405116
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.04590000000000001,
+        "synthetic_per_share": 286.91288259282663,
+        "synthetic_gap": -0.153724202501613,
         "restated": [
           "FY2023 depreciation",
           "FY2024 depreciation"
@@ -14672,6 +15220,10 @@
           "sbc_rate": 0.0219640434192673
         },
         "sbc_in_margin": true,
+        "synthetic_rating": null,
+        "synthetic_cost_of_debt": null,
+        "synthetic_per_share": null,
+        "synthetic_gap": null,
         "restated": [
           "FY2016 revenue",
           "FY2016 operating_income",
@@ -14723,6 +15275,10 @@
           "sbc_rate": 0.02150359314538419
         },
         "sbc_in_margin": true,
+        "synthetic_rating": null,
+        "synthetic_cost_of_debt": null,
+        "synthetic_per_share": null,
+        "synthetic_gap": null,
         "restated": [
           "FY2018 cash"
         ]
@@ -14768,6 +15324,10 @@
           "sbc_rate": 0.021643630129647488
         },
         "sbc_in_margin": true,
+        "synthetic_rating": null,
+        "synthetic_cost_of_debt": null,
+        "synthetic_per_share": null,
+        "synthetic_gap": null,
         "restated": [
           "FY2018 cash",
           "FY2019 cash"
@@ -14814,6 +15374,10 @@
           "sbc_rate": 0.01936678217116818
         },
         "sbc_in_margin": true,
+        "synthetic_rating": null,
+        "synthetic_cost_of_debt": null,
+        "synthetic_per_share": null,
+        "synthetic_gap": null,
         "restated": [
           "FY2018 cash",
           "FY2019 cash",
@@ -14861,6 +15425,10 @@
           "sbc_rate": 0.019449893568178972
         },
         "sbc_in_margin": true,
+        "synthetic_rating": null,
+        "synthetic_cost_of_debt": null,
+        "synthetic_per_share": null,
+        "synthetic_gap": null,
         "restated": []
       },
       {
@@ -14904,6 +15472,10 @@
           "sbc_rate": 0.01782017154687962
         },
         "sbc_in_margin": true,
+        "synthetic_rating": null,
+        "synthetic_cost_of_debt": null,
+        "synthetic_per_share": null,
+        "synthetic_gap": null,
         "restated": [
           "FY2022 cash"
         ]
@@ -14949,6 +15521,10 @@
           "sbc_rate": 0.020900825582610513
         },
         "sbc_in_margin": true,
+        "synthetic_rating": null,
+        "synthetic_cost_of_debt": null,
+        "synthetic_per_share": null,
+        "synthetic_gap": null,
         "restated": []
       },
       {
@@ -14992,6 +15568,10 @@
           "sbc_rate": 0.022939385008350525
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.0327,
+        "synthetic_per_share": -1.5662921223739732,
+        "synthetic_gap": -1.0232836658322535,
         "restated": [
           "FY2016 operating_income",
           "FY2017 operating_income"
@@ -15038,6 +15618,10 @@
           "sbc_rate": 0.02252896433086696
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.031000000000000003,
+        "synthetic_per_share": 5.72399114696281,
+        "synthetic_gap": -0.899029964973998,
         "restated": []
       },
       {
@@ -15081,6 +15665,10 @@
           "sbc_rate": 0.02242015040812554
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.021,
+        "synthetic_per_share": 11.111431747888012,
+        "synthetic_gap": -0.7860717743228008,
         "restated": []
       },
       {
@@ -15124,6 +15712,10 @@
           "sbc_rate": 0.023133043320645277
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.015000000000000001,
+        "synthetic_per_share": 39.233863931747976,
+        "synthetic_gap": 0.3427058471495863,
         "restated": [
           "FY2020 operating_cash_flow"
         ]
@@ -15169,6 +15761,10 @@
           "sbc_rate": 0.024447687628902016
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.0221,
+        "synthetic_per_share": 44.48549543015121,
+        "synthetic_gap": 0.019140753151565493,
         "restated": [
           "FY2020 operating_cash_flow",
           "FY2021 operating_cash_flow"
@@ -15215,6 +15811,10 @@
           "sbc_rate": 0.03190797699424856
         },
         "sbc_in_margin": false,
+        "synthetic_rating": "A2/A",
+        "synthetic_cost_of_debt": 0.043000000000000003,
+        "synthetic_per_share": 20.757850624890093,
+        "synthetic_gap": 0.02305814136285811,
         "restated": []
       },
       {
@@ -15258,6 +15858,10 @@
           "sbc_rate": 0.04275467891964586
         },
         "sbc_in_margin": false,
+        "synthetic_rating": "D2/D",
+        "synthetic_cost_of_debt": 0.2315,
+        "synthetic_per_share": -9.319466603986854,
+        "synthetic_gap": -1.2193331662942672,
         "restated": []
       },
       {
@@ -15301,6 +15905,10 @@
           "sbc_rate": 0.006172919389696272
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.032799999999999996,
+        "synthetic_per_share": 4.925182286034071,
+        "synthetic_gap": -0.918091099309065,
         "restated": [
           "FY2016 operating_income",
           "FY2016 operating_cash_flow",
@@ -15354,6 +15962,10 @@
           "sbc_rate": 0.00643275389676438
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.0309,
+        "synthetic_per_share": 9.170025230499325,
+        "synthetic_gap": -0.8170020930192323,
         "restated": [
           "FY2017 revenue",
           "FY2017 operating_income",
@@ -15414,6 +16026,10 @@
           "sbc_rate": 0.005984523743250014
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.0178,
+        "synthetic_per_share": 30.102365227708283,
+        "synthetic_gap": -0.5025224580613482,
         "restated": [
           "FY2019 short_term_debt"
         ]
@@ -15459,6 +16075,10 @@
           "sbc_rate": 0.00527825588066552
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "A1/A+",
+        "synthetic_cost_of_debt": 0.0224,
+        "synthetic_per_share": 30.025843324759006,
+        "synthetic_gap": -0.4982312291411235,
         "restated": []
       },
       {
@@ -15502,6 +16122,10 @@
           "sbc_rate": 0.00609537797769312
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "A1/A+",
+        "synthetic_cost_of_debt": 0.0264,
+        "synthetic_per_share": 83.86688547982388,
+        "synthetic_gap": 0.37149441352558443,
         "restated": []
       },
       {
@@ -15545,6 +16169,10 @@
           "sbc_rate": 0.007142047386917583
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.0435,
+        "synthetic_per_share": 59.34243816325606,
+        "synthetic_gap": -0.1682909680120066,
         "restated": []
       },
       {
@@ -15588,6 +16216,10 @@
           "sbc_rate": 0.007432522584037735
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Aa2/AA",
+        "synthetic_cost_of_debt": 0.04819999999999999,
+        "synthetic_per_share": 69.81096097251931,
+        "synthetic_gap": -0.12561417616964132,
         "restated": []
       },
       {
@@ -15631,6 +16263,10 @@
           "sbc_rate": 0.0016681306460581348
         },
         "sbc_in_margin": true,
+        "synthetic_rating": null,
+        "synthetic_cost_of_debt": null,
+        "synthetic_per_share": null,
+        "synthetic_gap": null,
         "restated": []
       },
       {
@@ -15674,6 +16310,10 @@
           "sbc_rate": 0.0015878781588915987
         },
         "sbc_in_margin": true,
+        "synthetic_rating": null,
+        "synthetic_cost_of_debt": null,
+        "synthetic_per_share": null,
+        "synthetic_gap": null,
         "restated": []
       },
       {
@@ -15717,6 +16357,10 @@
           "sbc_rate": 0.001283271121520408
         },
         "sbc_in_margin": true,
+        "synthetic_rating": null,
+        "synthetic_cost_of_debt": null,
+        "synthetic_per_share": null,
+        "synthetic_gap": null,
         "restated": []
       },
       {
@@ -15760,6 +16404,10 @@
           "sbc_rate": 0.0012778437918482054
         },
         "sbc_in_margin": true,
+        "synthetic_rating": null,
+        "synthetic_cost_of_debt": null,
+        "synthetic_per_share": null,
+        "synthetic_gap": null,
         "restated": []
       },
       {
@@ -15803,6 +16451,10 @@
           "sbc_rate": 0.0014031082924987341
         },
         "sbc_in_margin": true,
+        "synthetic_rating": null,
+        "synthetic_cost_of_debt": null,
+        "synthetic_per_share": null,
+        "synthetic_gap": null,
         "restated": []
       },
       {
@@ -15846,6 +16498,10 @@
           "sbc_rate": 0.001872129304831489
         },
         "sbc_in_margin": true,
+        "synthetic_rating": null,
+        "synthetic_cost_of_debt": null,
+        "synthetic_per_share": null,
+        "synthetic_gap": null,
         "restated": []
       },
       {
@@ -15889,6 +16545,10 @@
           "sbc_rate": 0.0021491237372130672
         },
         "sbc_in_margin": true,
+        "synthetic_rating": null,
+        "synthetic_cost_of_debt": null,
+        "synthetic_per_share": null,
+        "synthetic_gap": null,
         "restated": []
       },
       {
@@ -15932,6 +16592,10 @@
           "sbc_rate": 0.002370515506675343
         },
         "sbc_in_margin": true,
+        "synthetic_rating": null,
+        "synthetic_cost_of_debt": null,
+        "synthetic_per_share": null,
+        "synthetic_gap": null,
         "restated": []
       },
       {
@@ -15975,6 +16639,10 @@
           "sbc_rate": 0.013630536587918268
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.0311,
+        "synthetic_per_share": 255.13953445894344,
+        "synthetic_gap": -0.2517902215280251,
         "restated": []
       },
       {
@@ -16018,6 +16686,10 @@
           "sbc_rate": 0.014031130160162419
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.0199,
+        "synthetic_per_share": 347.4857280916608,
+        "synthetic_gap": -0.0712910928730297,
         "restated": []
       },
       {
@@ -16061,6 +16733,10 @@
           "sbc_rate": 0.014851275088046845
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.016,
+        "synthetic_per_share": 239.63022959044082,
+        "synthetic_gap": -0.34675397769524063,
         "restated": []
       },
       {
@@ -16104,6 +16780,10 @@
           "sbc_rate": 0.01521500744105898
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.0232,
+        "synthetic_per_share": 247.76105059567791,
+        "synthetic_gap": -0.45889523902864326,
         "restated": []
       },
       {
@@ -16147,6 +16827,10 @@
           "sbc_rate": 0.014568785225621212
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.0417,
+        "synthetic_per_share": 222.35612978955194,
+        "synthetic_gap": -0.6062820916059025,
         "restated": []
       },
       {
@@ -16190,6 +16874,10 @@
           "sbc_rate": 0.015524245307238104
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.0471,
+        "synthetic_per_share": 334.0691193637035,
+        "synthetic_gap": -0.35552679835591305,
         "restated": []
       },
       {
@@ -16233,6 +16921,10 @@
           "sbc_rate": 0.009833358354601411
         },
         "sbc_in_margin": false,
+        "synthetic_rating": "Aa2/AA",
+        "synthetic_cost_of_debt": 0.034499999999999996,
+        "synthetic_per_share": 145.30168168640816,
+        "synthetic_gap": 0.0027721725800122776,
         "restated": [
           "FY2016 revenue",
           "FY2016 operating_income",
@@ -16287,6 +16979,10 @@
           "sbc_rate": 0.010191285303000865
         },
         "sbc_in_margin": false,
+        "synthetic_rating": "Aa2/AA",
+        "synthetic_cost_of_debt": 0.0331,
+        "synthetic_per_share": 83.99849664034572,
+        "synthetic_gap": -0.43423926753068076,
         "restated": []
       },
       {
@@ -16330,6 +17026,10 @@
           "sbc_rate": 0.00887716702582741
         },
         "sbc_in_margin": false,
+        "synthetic_rating": "A2/A",
+        "synthetic_cost_of_debt": 0.020800000000000003,
+        "synthetic_per_share": 231.95933896908116,
+        "synthetic_gap": 0.33027094950131786,
         "restated": []
       },
       {
@@ -16373,6 +17073,10 @@
           "sbc_rate": 0.010936693371063651
         },
         "sbc_in_margin": false,
+        "synthetic_rating": "D2/D",
+        "synthetic_cost_of_debt": 0.2029,
+        "synthetic_per_share": -14.975819946214449,
+        "synthetic_gap": -1.0868062808679457,
         "restated": []
       },
       {
@@ -16416,6 +17120,10 @@
           "sbc_rate": 0.012555066079295154
         },
         "sbc_in_margin": false,
+        "synthetic_rating": "A3/A-",
+        "synthetic_cost_of_debt": 0.029399999999999996,
+        "synthetic_per_share": -13.550336317424179,
+        "synthetic_gap": -1.056344696278072,
         "restated": []
       },
       {
@@ -16459,6 +17167,10 @@
           "sbc_rate": 0.012720957500940244
         },
         "sbc_in_margin": false,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.0417,
+        "synthetic_per_share": 8.168222248454317,
+        "synthetic_gap": -0.9711899599147472,
         "restated": []
       },
       {
@@ -16502,6 +17214,10 @@
           "sbc_rate": 0.009924069725588331
         },
         "sbc_in_margin": false,
+        "synthetic_rating": "Aa2/AA",
+        "synthetic_cost_of_debt": 0.0486,
+        "synthetic_per_share": 178.48704815616904,
+        "synthetic_gap": -0.4956425986376525,
         "restated": []
       },
       {
@@ -16545,6 +17261,10 @@
           "sbc_rate": 0.005290303589999046
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "A1/A+",
+        "synthetic_cost_of_debt": 0.0207,
+        "synthetic_per_share": -30.152117856745367,
+        "synthetic_gap": -1.113022407956789,
         "restated": []
       },
       {
@@ -16588,6 +17308,10 @@
           "sbc_rate": 0.005348373150915979
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.0236,
+        "synthetic_per_share": 3.4085958559481924,
+        "synthetic_gap": -0.9885521549758247,
         "restated": []
       },
       {
@@ -16631,6 +17355,10 @@
           "sbc_rate": 0.006691312281638739
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.047299999999999995,
+        "synthetic_per_share": 84.61422016925816,
+        "synthetic_gap": -0.7429935991686617,
         "restated": [
           "FY2022 revenue",
           "FY2022 pretax_income",
@@ -16689,6 +17417,10 @@
           "sbc_rate": 0.0006111700310977692
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.0265,
+        "synthetic_per_share": 560.0638855126256,
+        "synthetic_gap": 3.320480324126593,
         "restated": [
           "FY2017 operating_income"
         ]
@@ -16734,6 +17466,10 @@
           "sbc_rate": 0.0005135720188566247
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Baa2/BBB",
+        "synthetic_cost_of_debt": 0.0409,
+        "synthetic_per_share": 457.16085085450175,
+        "synthetic_gap": 2.0595693779731,
         "restated": [
           "FY2017 operating_income"
         ]
@@ -16779,6 +17515,10 @@
           "sbc_rate": 0.00044912420779480016
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "A3/A-",
+        "synthetic_cost_of_debt": 0.032600000000000004,
+        "synthetic_per_share": 272.26013795560783,
+        "synthetic_gap": 0.39620583566978373,
         "restated": [
           "FY2019 depreciation"
         ]
@@ -16824,6 +17564,10 @@
           "sbc_rate": 0.00043290241951150863
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.0106,
+        "synthetic_per_share": 494.5069557224952,
+        "synthetic_gap": 0.5316452275249477,
         "restated": [
           "FY2019 depreciation",
           "FY2020 depreciation"
@@ -16870,6 +17614,10 @@
           "sbc_rate": 0.000533939537564475
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "D2/D",
+        "synthetic_cost_of_debt": 0.2069,
+        "synthetic_per_share": -47.06813716625519,
+        "synthetic_gap": -1.1206968151881431,
         "restated": []
       },
       {
@@ -16913,6 +17661,10 @@
           "sbc_rate": 0.0005877980756772975
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.0345,
+        "synthetic_per_share": -15.103966689427887,
+        "synthetic_gap": -1.0272084717219372,
         "restated": []
       },
       {
@@ -16956,6 +17708,10 @@
           "sbc_rate": 0.000608546613515127
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.0393,
+        "synthetic_per_share": 125.42394540215737,
+        "synthetic_gap": -0.8191331274651288,
         "restated": []
       },
       {
@@ -16999,6 +17755,10 @@
           "sbc_rate": 0.0005943777747437702
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.04880000000000001,
+        "synthetic_per_share": 824.659767650253,
+        "synthetic_gap": 0.12032460373515552,
         "restated": []
       },
       {
@@ -17042,6 +17802,10 @@
           "sbc_rate": 0.010691003911342895
         },
         "sbc_in_margin": true,
+        "synthetic_rating": null,
+        "synthetic_cost_of_debt": null,
+        "synthetic_per_share": null,
+        "synthetic_gap": null,
         "restated": []
       },
       {
@@ -17085,6 +17849,10 @@
           "sbc_rate": 0.013018892736597554
         },
         "sbc_in_margin": true,
+        "synthetic_rating": null,
+        "synthetic_cost_of_debt": null,
+        "synthetic_per_share": null,
+        "synthetic_gap": null,
         "restated": []
       },
       {
@@ -17128,6 +17896,10 @@
           "sbc_rate": 0.0150534551263671
         },
         "sbc_in_margin": true,
+        "synthetic_rating": null,
+        "synthetic_cost_of_debt": null,
+        "synthetic_per_share": null,
+        "synthetic_gap": null,
         "restated": []
       },
       {
@@ -17171,6 +17943,10 @@
           "sbc_rate": 0.016574791418355186
         },
         "sbc_in_margin": true,
+        "synthetic_rating": null,
+        "synthetic_cost_of_debt": null,
+        "synthetic_per_share": null,
+        "synthetic_gap": null,
         "restated": []
       },
       {
@@ -17214,6 +17990,10 @@
           "sbc_rate": 0.017398379613600166
         },
         "sbc_in_margin": true,
+        "synthetic_rating": null,
+        "synthetic_cost_of_debt": null,
+        "synthetic_per_share": null,
+        "synthetic_gap": null,
         "restated": [
           "FY2022 depreciation"
         ]
@@ -17259,6 +18039,10 @@
           "sbc_rate": 0.017036475124849865
         },
         "sbc_in_margin": true,
+        "synthetic_rating": null,
+        "synthetic_cost_of_debt": null,
+        "synthetic_per_share": null,
+        "synthetic_gap": null,
         "restated": [
           "FY2022 depreciation",
           "FY2023 depreciation"
@@ -17305,6 +18089,10 @@
           "sbc_rate": 0.033856335938837225
         },
         "sbc_in_margin": false,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.0267,
+        "synthetic_per_share": 52.10259484205789,
+        "synthetic_gap": -0.6194112697955649,
         "restated": [
           "FY2016 revenue",
           "FY2016 operating_income",
@@ -17357,6 +18145,10 @@
           "sbc_rate": 0.03312477984467518
         },
         "sbc_in_margin": false,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.0335,
+        "synthetic_per_share": 64.67942471364128,
+        "synthetic_gap": -0.7013049472659084,
         "restated": []
       },
       {
@@ -17400,6 +18192,10 @@
           "sbc_rate": 0.035633793505502234
         },
         "sbc_in_margin": false,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.023,
+        "synthetic_per_share": 162.05402814568384,
+        "synthetic_gap": -0.43120976426692015,
         "restated": []
       },
       {
@@ -17443,6 +18239,10 @@
           "sbc_rate": 0.03660427511352309
         },
         "sbc_in_margin": false,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.009500000000000001,
+        "synthetic_per_share": 292.44048076108044,
+        "synthetic_gap": 0.0416773204164369,
         "restated": []
       },
       {
@@ -17486,6 +18286,10 @@
           "sbc_rate": 0.036752825291912504
         },
         "sbc_in_margin": false,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.016800000000000002,
+        "synthetic_per_share": 315.2435263178638,
+        "synthetic_gap": -0.06834668892941964,
         "restated": []
       },
       {
@@ -17529,6 +18333,10 @@
           "sbc_rate": 0.037122108945703836
         },
         "sbc_in_margin": false,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.0308,
+        "synthetic_per_share": 317.3801412332742,
+        "synthetic_gap": -0.2536972995217144,
         "restated": []
       },
       {
@@ -17572,6 +18380,10 @@
           "sbc_rate": 0.040173067046187526
         },
         "sbc_in_margin": false,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.0441,
+        "synthetic_per_share": 217.3454161057338,
+        "synthetic_gap": -0.5769103057964038,
         "restated": []
       },
       {
@@ -17615,6 +18427,10 @@
           "sbc_rate": 0.04249458650678232
         },
         "sbc_in_margin": false,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.0455,
+        "synthetic_per_share": 231.0429412749083,
+        "synthetic_gap": -0.48782323620299395,
         "restated": []
       },
       {
@@ -17658,6 +18474,10 @@
           "sbc_rate": 0.012407933742856269
         },
         "sbc_in_margin": false,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.0286,
+        "synthetic_per_share": 101.7345922628299,
+        "synthetic_gap": 1.1181468842069213,
         "restated": [
           "FY2016 depreciation",
           "FY2017 depreciation"
@@ -17704,6 +18524,10 @@
           "sbc_rate": 0.009570287742426162
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.03560000000000001,
+        "synthetic_per_share": 318.0139361872938,
+        "synthetic_gap": 5.1227174546701315,
         "restated": []
       },
       {
@@ -17747,6 +18571,10 @@
           "sbc_rate": 0.008850632091636423
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.0216,
+        "synthetic_per_share": 305.8820177647726,
+        "synthetic_gap": 3.5195333390295582,
         "restated": []
       },
       {
@@ -17790,6 +18618,10 @@
           "sbc_rate": 0.010221714164185453
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.011800000000000001,
+        "synthetic_per_share": 111.832766716501,
+        "synthetic_gap": 1.108858557246676,
         "restated": []
       },
       {
@@ -17833,6 +18665,10 @@
           "sbc_rate": 0.01308135527803049
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.0201,
+        "synthetic_per_share": 33.630308368156314,
+        "synthetic_gap": -0.5192923269259958,
         "restated": []
       },
       {
@@ -17876,6 +18712,10 @@
           "sbc_rate": 0.015269468572429848
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.04290000000000001,
+        "synthetic_per_share": 39.12314126688334,
+        "synthetic_gap": -0.6198315044731831,
         "restated": []
       },
       {
@@ -17919,6 +18759,10 @@
           "sbc_rate": 0.020107292947583205
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "D2/D",
+        "synthetic_cost_of_debt": 0.2378,
+        "synthetic_per_share": 1.2357206329650487,
+        "synthetic_gap": -0.9935289034901604,
         "restated": []
       },
       {
@@ -17962,6 +18806,10 @@
           "sbc_rate": 0.027209455390777074
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Ba1/BB+",
+        "synthetic_cost_of_debt": 0.0536,
+        "synthetic_per_share": -0.02558098311281001,
+        "synthetic_gap": -1.000023798698252,
         "restated": []
       },
       {
@@ -18005,6 +18853,10 @@
           "sbc_rate": 0.018724726747130663
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "A1/A+",
+        "synthetic_cost_of_debt": 0.0177,
+        "synthetic_per_share": 55.24334666441242,
+        "synthetic_gap": 0.5312622218711915,
         "restated": []
       },
       {
@@ -18048,6 +18900,10 @@
           "sbc_rate": 0.01634963696293886
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Aa2/AA",
+        "synthetic_cost_of_debt": 0.023600000000000003,
+        "synthetic_per_share": 59.696708121780304,
+        "synthetic_gap": 0.046539537768791606,
         "restated": []
       },
       {
@@ -18091,6 +18947,10 @@
           "sbc_rate": 0.01614947146575491
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Aa2/AA",
+        "synthetic_cost_of_debt": 0.0404,
+        "synthetic_per_share": 29.949763366405094,
+        "synthetic_gap": -0.6936367746841489,
         "restated": []
       },
       {
@@ -18134,6 +18994,10 @@
           "sbc_rate": 0.013868748860374359
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.0455,
+        "synthetic_per_share": 24.673708862704697,
+        "synthetic_gap": -0.712092068362544,
         "restated": []
       },
       {
@@ -18177,6 +19041,10 @@
           "sbc_rate": 0.07196237261562581
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.047200000000000006,
+        "synthetic_per_share": 19.46792975018093,
+        "synthetic_gap": -0.8974400537403359,
         "restated": []
       },
       {
@@ -18220,6 +19088,10 @@
           "sbc_rate": 0.049513472747096
         },
         "sbc_in_margin": false,
+        "synthetic_rating": "A3/A-",
+        "synthetic_cost_of_debt": 0.041999999999999996,
+        "synthetic_per_share": 75.6933281304976,
+        "synthetic_gap": -0.46506481886574136,
         "restated": []
       },
       {
@@ -18263,6 +19135,10 @@
           "sbc_rate": 0.005262471520516735
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.0266,
+        "synthetic_per_share": 62.690013702138124,
+        "synthetic_gap": -0.4573232728197034,
         "restated": [
           "FY2016 cash",
           "FY2017 operating_income"
@@ -18309,6 +19185,10 @@
           "sbc_rate": 0.005482050215782828
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.0338,
+        "synthetic_per_share": 59.3445312483078,
+        "synthetic_gap": -0.5556381138732838,
         "restated": [
           "FY2016 cash",
           "FY2017 operating_income",
@@ -18356,6 +19236,10 @@
           "sbc_rate": 0.006318458316213534
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.0213,
+        "synthetic_per_share": 49.65335791256049,
+        "synthetic_gap": -0.648869552176774,
         "restated": []
       },
       {
@@ -18399,6 +19283,10 @@
           "sbc_rate": 0.0071447344086126175
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.009500000000000001,
+        "synthetic_per_share": 115.44536082177586,
+        "synthetic_gap": -0.20228468872303562,
         "restated": []
       },
       {
@@ -18442,6 +19330,10 @@
           "sbc_rate": 0.006640079274830241
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.041800000000000004,
+        "synthetic_per_share": 217.69500513483862,
+        "synthetic_gap": 0.48293597145284184,
         "restated": []
       },
       {
@@ -18485,6 +19377,10 @@
           "sbc_rate": null
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.0323,
+        "synthetic_per_share": 86.93031268685743,
+        "synthetic_gap": -0.021275467399904824,
         "restated": [
           "FY2016 revenue",
           "FY2016 operating_income",
@@ -18533,6 +19429,10 @@
           "sbc_rate": null
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.0305,
+        "synthetic_per_share": 124.82232853654673,
+        "synthetic_gap": 0.48104331210798446,
         "restated": []
       },
       {
@@ -18576,6 +19476,10 @@
           "sbc_rate": null
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.0199,
+        "synthetic_per_share": 167.54210358135876,
+        "synthetic_gap": 0.6175140048233458,
         "restated": []
       },
       {
@@ -18619,6 +19523,10 @@
           "sbc_rate": null
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.0158,
+        "synthetic_per_share": 166.2506822212925,
+        "synthetic_gap": 0.6295891755706249,
         "restated": []
       },
       {
@@ -18662,6 +19570,10 @@
           "sbc_rate": null
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.0232,
+        "synthetic_per_share": 208.8595135975725,
+        "synthetic_gap": 1.343576157548792,
         "restated": []
       },
       {
@@ -18705,6 +19617,10 @@
           "sbc_rate": null
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.041400000000000006,
+        "synthetic_per_share": 144.3139786847475,
+        "synthetic_gap": -0.015392157513377414,
         "restated": [
           "FY2022 depreciation"
         ]
@@ -18750,6 +19666,10 @@
           "sbc_rate": null
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Aa2/AA",
+        "synthetic_cost_of_debt": 0.047,
+        "synthetic_per_share": 184.9297931233901,
+        "synthetic_gap": 0.011595621646004028,
         "restated": []
       },
       {
@@ -18793,6 +19713,10 @@
           "sbc_rate": 0.005011626336816639
         },
         "sbc_in_margin": false,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.0313,
+        "synthetic_per_share": 17.016906386349604,
+        "synthetic_gap": -0.7970553763146271,
         "restated": []
       },
       {
@@ -18836,6 +19760,10 @@
           "sbc_rate": 0.004609000034015211
         },
         "sbc_in_margin": false,
+        "synthetic_rating": "Aa2/AA",
+        "synthetic_cost_of_debt": 0.0168,
+        "synthetic_per_share": 45.802564860838125,
+        "synthetic_gap": -0.5795615583405812,
         "restated": []
       },
       {
@@ -18879,6 +19807,10 @@
           "sbc_rate": 0.005687426477939845
         },
         "sbc_in_margin": false,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.0185,
+        "synthetic_per_share": 81.1187477232218,
+        "synthetic_gap": -0.49189633057036963,
         "restated": []
       },
       {
@@ -18922,6 +19854,10 @@
           "sbc_rate": 0.006389661308523771
         },
         "sbc_in_margin": false,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.0237,
+        "synthetic_per_share": 56.134182595675206,
+        "synthetic_gap": -0.7605094810279934,
         "restated": []
       },
       {
@@ -18965,6 +19901,10 @@
           "sbc_rate": 0.006920073370714172
         },
         "sbc_in_margin": false,
+        "synthetic_rating": "Aa2/AA",
+        "synthetic_cost_of_debt": 0.0443,
+        "synthetic_per_share": 71.83639914529216,
+        "synthetic_gap": -0.7333070869768094,
         "restated": []
       },
       {
@@ -19008,6 +19948,10 @@
           "sbc_rate": 0.006294545570055097
         },
         "sbc_in_margin": false,
+        "synthetic_rating": "A1/A+",
+        "synthetic_cost_of_debt": 0.0503,
+        "synthetic_per_share": 154.2056533839822,
+        "synthetic_gap": -0.7209755349087775,
         "restated": []
       },
       {
@@ -19051,6 +19995,10 @@
           "sbc_rate": 0.002938136845431795
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.0323,
+        "synthetic_per_share": 100.93232835981688,
+        "synthetic_gap": 0.022645323677459528,
         "restated": [
           "FY2016 operating_income",
           "FY2017 operating_income"
@@ -19097,6 +20045,10 @@
           "sbc_rate": 0.003241058491573248
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Aa2/AA",
+        "synthetic_cost_of_debt": 0.032,
+        "synthetic_per_share": 161.04254196592677,
+        "synthetic_gap": 1.226497136583558,
         "restated": [
           "FY2018 revenue",
           "FY2018 operating_income",
@@ -19149,6 +20101,10 @@
           "sbc_rate": 0.003928529284506156
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "A1/A+",
+        "synthetic_cost_of_debt": 0.0235,
+        "synthetic_per_share": 222.46920687283213,
+        "synthetic_gap": 1.3918847625332225,
         "restated": [
           "FY2018 revenue",
           "FY2018 operating_income",
@@ -19211,6 +20167,10 @@
           "sbc_rate": 0.005613413643449432
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "D2/D",
+        "synthetic_cost_of_debt": 0.2019,
+        "synthetic_per_share": 1.5648470787002011,
+        "synthetic_gap": -0.9839749405606973,
         "restated": []
       },
       {
@@ -19254,6 +20214,10 @@
           "sbc_rate": 0.006252855871672158
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "A3/A-",
+        "synthetic_cost_of_debt": 0.0281,
+        "synthetic_per_share": 59.783773359685135,
+        "synthetic_gap": -0.3394788205871211,
         "restated": [
           "FY2021 operating_income",
           "FY2021 income_tax",
@@ -19301,6 +20265,10 @@
           "sbc_rate": 0.006338773404804067
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "A3/A-",
+        "synthetic_cost_of_debt": 0.045599999999999995,
+        "synthetic_per_share": 39.431094037813196,
+        "synthetic_gap": -0.6918241893060482,
         "restated": [
           "FY2021 operating_income",
           "FY2021 income_tax",
@@ -19351,6 +20319,10 @@
           "sbc_rate": 0.006422732580770728
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Ba1/BB+",
+        "synthetic_cost_of_debt": 0.0555,
+        "synthetic_per_share": 49.76157998766269,
+        "synthetic_gap": -0.7460755234081937,
         "restated": []
       },
       {
@@ -19394,6 +20366,10 @@
           "sbc_rate": 0.009017749475432869
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.0275,
+        "synthetic_per_share": 42.00713172065179,
+        "synthetic_gap": -0.5011621876576244,
         "restated": [
           "FY2016 operating_cash_flow",
           "FY2017 operating_cash_flow"
@@ -19440,6 +20416,10 @@
           "sbc_rate": 0.009417995913606987
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.0348,
+        "synthetic_per_share": 66.2548157843067,
+        "synthetic_gap": -0.32240932080748863,
         "restated": []
       },
       {
@@ -19483,6 +20463,10 @@
           "sbc_rate": 0.009974882802258781
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.0224,
+        "synthetic_per_share": 78.04248708454297,
+        "synthetic_gap": -0.30238236195156076,
         "restated": []
       },
       {
@@ -19526,6 +20510,10 @@
           "sbc_rate": 0.010795212057886631
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "A3/A-",
+        "synthetic_cost_of_debt": 0.0177,
+        "synthetic_per_share": 53.40049234423655,
+        "synthetic_gap": -0.45162770743082736,
         "restated": []
       },
       {
@@ -19569,6 +20557,10 @@
           "sbc_rate": 0.011072588231723971
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.0194,
+        "synthetic_per_share": 78.92172479819371,
+        "synthetic_gap": -0.2524227997884232,
         "restated": []
       },
       {
@@ -19612,6 +20604,10 @@
           "sbc_rate": 0.009892854911474746
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.0422,
+        "synthetic_per_share": 59.10459119917867,
+        "synthetic_gap": -0.4113088615447482,
         "restated": []
       },
       {
@@ -19655,6 +20651,10 @@
           "sbc_rate": 0.009182157853350671
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.0484,
+        "synthetic_per_share": 90.71979263245669,
+        "synthetic_gap": 0.08399796852643404,
         "restated": []
       },
       {
@@ -19698,6 +20698,10 @@
           "sbc_rate": 0.008452895104600386
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.048100000000000004,
+        "synthetic_per_share": 54.68665667187103,
+        "synthetic_gap": -0.4697308433210631,
         "restated": []
       },
       {
@@ -19741,6 +20745,10 @@
           "sbc_rate": null
         },
         "sbc_in_margin": true,
+        "synthetic_rating": null,
+        "synthetic_cost_of_debt": null,
+        "synthetic_per_share": null,
+        "synthetic_gap": null,
         "restated": []
       },
       {
@@ -19784,6 +20792,10 @@
           "sbc_rate": null
         },
         "sbc_in_margin": true,
+        "synthetic_rating": null,
+        "synthetic_cost_of_debt": null,
+        "synthetic_per_share": null,
+        "synthetic_gap": null,
         "restated": []
       },
       {
@@ -19827,6 +20839,10 @@
           "sbc_rate": 0.03999621557396222
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.0275,
+        "synthetic_per_share": 59.921114061806264,
+        "synthetic_gap": -0.5616597264117438,
         "restated": [
           "FY2017 operating_cash_flow"
         ]
@@ -19872,6 +20888,10 @@
           "sbc_rate": 0.04183470460677731
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.032600000000000004,
+        "synthetic_per_share": 95.63454021080831,
+        "synthetic_gap": -0.6179050590269568,
         "restated": [
           "FY2017 operating_cash_flow",
           "FY2018 operating_cash_flow"
@@ -19918,6 +20938,10 @@
           "sbc_rate": 0.04380831122608137
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.0232,
+        "synthetic_per_share": 112.58766132478357,
+        "synthetic_gap": -0.6747055384420007,
         "restated": []
       },
       {
@@ -19961,6 +20985,10 @@
           "sbc_rate": 0.05346859796756832
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.0132,
+        "synthetic_per_share": 168.85309816281,
+        "synthetic_gap": -0.478558784683897,
         "restated": []
       },
       {
@@ -20004,6 +21032,10 @@
           "sbc_rate": 0.06656407264318186
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.0182,
+        "synthetic_per_share": 153.94446995087347,
+        "synthetic_gap": -0.7290139543498104,
         "restated": []
       },
       {
@@ -20047,6 +21079,10 @@
           "sbc_rate": 0.08117213023251224
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.0401,
+        "synthetic_per_share": 155.9196912032141,
+        "synthetic_gap": -0.695308682594776,
         "restated": [
           "FY2022 operating_income",
           "FY2022 income_tax",
@@ -20094,6 +21130,10 @@
           "sbc_rate": 0.00015078407720144752
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "B2/B",
+        "synthetic_cost_of_debt": 0.0615,
+        "synthetic_per_share": -35.04775230942344,
+        "synthetic_gap": -1.508012079934111,
         "restated": [
           "FY2016 operating_income",
           "FY2017 operating_income",
@@ -20141,6 +21181,10 @@
           "sbc_rate": 0.00015078407720144752
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Ba1/BB+",
+        "synthetic_cost_of_debt": 0.0403,
+        "synthetic_per_share": -33.879412629782074,
+        "synthetic_gap": -1.5712259626592917,
         "restated": []
       },
       {
@@ -20184,6 +21228,10 @@
           "sbc_rate": null
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "A2/A",
+        "synthetic_cost_of_debt": 0.023,
+        "synthetic_per_share": -28.06822424676328,
+        "synthetic_gap": -1.4401477817983317,
         "restated": []
       },
       {
@@ -20227,6 +21275,10 @@
           "sbc_rate": null
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Baa2/BBB",
+        "synthetic_cost_of_debt": 0.024,
+        "synthetic_per_share": -32.82225756850128,
+        "synthetic_gap": -1.4926048164712715,
         "restated": [
           "FY2020 capex"
         ]
@@ -20272,6 +21324,10 @@
           "sbc_rate": null
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Ba2/BB",
+        "synthetic_cost_of_debt": 0.038099999999999995,
+        "synthetic_per_share": -4.3594349032474575,
+        "synthetic_gap": -1.0655751306124563,
         "restated": [
           "FY2020 capex",
           "FY2021 capex"
@@ -20318,6 +21374,10 @@
           "sbc_rate": null
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Baa2/BBB",
+        "synthetic_cost_of_debt": 0.049699999999999994,
+        "synthetic_per_share": -31.27691697559697,
+        "synthetic_gap": -1.3654699264594712,
         "restated": []
       },
       {
@@ -20361,6 +21421,10 @@
           "sbc_rate": null
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Ba1/BB+",
+        "synthetic_cost_of_debt": 0.0562,
+        "synthetic_per_share": -44.989025930063725,
+        "synthetic_gap": -1.473818087162104,
         "restated": []
       },
       {
@@ -20404,6 +21468,10 @@
           "sbc_rate": 0.014926646195837598
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.0323,
+        "synthetic_per_share": 191.70021042827256,
+        "synthetic_gap": -0.314244238603514,
         "restated": [
           "FY2016 operating_income",
           "FY2017 operating_income",
@@ -20451,6 +21519,10 @@
           "sbc_rate": 0.014959403848292738
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.0311,
+        "synthetic_per_share": 189.0933435656249,
+        "synthetic_gap": -0.41118966888162467,
         "restated": []
       },
       {
@@ -20494,6 +21566,10 @@
           "sbc_rate": 0.015824665676077265
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.041400000000000006,
+        "synthetic_per_share": 346.36436592543845,
+        "synthetic_gap": -0.28952624957246587,
         "restated": []
       },
       {
@@ -20537,6 +21613,10 @@
           "sbc_rate": 0.015856137607505864
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.045700000000000005,
+        "synthetic_per_share": 316.79031397503013,
+        "synthetic_gap": -0.2461618505078108,
         "restated": []
       },
       {
@@ -20580,6 +21660,10 @@
           "sbc_rate": 0.003493333991095544
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "A3/A-",
+        "synthetic_cost_of_debt": 0.0377,
+        "synthetic_per_share": 49.31353815569965,
+        "synthetic_gap": 0.6910418618406899,
         "restated": [
           "FY2016 operating_income",
           "FY2016 operating_cash_flow",
@@ -20628,6 +21712,10 @@
           "sbc_rate": 0.0032236693274730957
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "A3/A-",
+        "synthetic_cost_of_debt": 0.0354,
+        "synthetic_per_share": 62.84878871054893,
+        "synthetic_gap": 1.8693724212117835,
         "restated": [
           "FY2018 capex"
         ]
@@ -20673,6 +21761,10 @@
           "sbc_rate": 0.0034380823227543682
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "A3/A-",
+        "synthetic_cost_of_debt": 0.0241,
+        "synthetic_per_share": 86.54987326019484,
+        "synthetic_gap": 3.800671413042024,
         "restated": [
           "FY2018 capex",
           "FY2019 capex",
@@ -20720,6 +21812,10 @@
           "sbc_rate": 0.003666158114525433
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Caa/CCC",
+        "synthetic_cost_of_debt": 0.10389999999999999,
+        "synthetic_per_share": 18.551781371351954,
+        "synthetic_gap": -0.0357701875235632,
         "restated": [
           "FY2019 cash",
           "FY2020 revenue",
@@ -20772,6 +21868,10 @@
           "sbc_rate": 0.004012901074514629
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "A3/A-",
+        "synthetic_cost_of_debt": 0.029199999999999997,
+        "synthetic_per_share": 100.38511644423227,
+        "synthetic_gap": 4.915446111140057,
         "restated": [
           "FY2019 cash",
           "FY2020 revenue",
@@ -20833,6 +21933,10 @@
           "sbc_rate": 0.003486422558435911
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "D2/D",
+        "synthetic_cost_of_debt": 0.2272,
+        "synthetic_per_share": -13.33394223225684,
+        "synthetic_gap": -1.520247470498084,
         "restated": []
       },
       {
@@ -20876,6 +21980,10 @@
           "sbc_rate": 0.0038281368055205762
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "A3/A-",
+        "synthetic_cost_of_debt": 0.0515,
+        "synthetic_per_share": 18.550660187350836,
+        "synthetic_gap": -0.34955610485269106,
         "restated": []
       },
       {
@@ -20919,6 +22027,10 @@
           "sbc_rate": 0.0025440127193811354
         },
         "sbc_in_margin": true,
+        "synthetic_rating": null,
+        "synthetic_cost_of_debt": null,
+        "synthetic_per_share": null,
+        "synthetic_gap": null,
         "restated": [
           "FY2021 revenue",
           "FY2021 income_tax",
@@ -20969,6 +22081,10 @@
           "sbc_rate": 0.007450500102061645
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "A2/A",
+        "synthetic_cost_of_debt": 0.0365,
+        "synthetic_per_share": 192.37161262543484,
+        "synthetic_gap": -0.3384744817720168,
         "restated": [
           "FY2016 operating_income",
           "FY2017 operating_income"
@@ -21015,6 +22131,10 @@
           "sbc_rate": 0.007442958300550748
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "A1/A+",
+        "synthetic_cost_of_debt": 0.0339,
+        "synthetic_per_share": 272.31348277213954,
+        "synthetic_gap": -0.3949664706355114,
         "restated": []
       },
       {
@@ -21058,6 +22178,10 @@
           "sbc_rate": 0.007356886667231495
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Aa2/AA",
+        "synthetic_cost_of_debt": 0.0188,
+        "synthetic_per_share": 388.85167987530866,
+        "synthetic_gap": -0.29277837188039657,
         "restated": []
       },
       {
@@ -21101,6 +22225,10 @@
           "sbc_rate": 0.0067950997345283615
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.0194,
+        "synthetic_per_share": 676.9958104433097,
+        "synthetic_gap": 0.2472518613989685,
         "restated": []
       },
       {
@@ -21144,6 +22272,10 @@
           "sbc_rate": 0.006259603386579493
         },
         "sbc_in_margin": false,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.0236,
+        "synthetic_per_share": 1056.510857853449,
+        "synthetic_gap": 0.8708909294062539,
         "restated": []
       },
       {
@@ -21187,6 +22319,10 @@
           "sbc_rate": 0.006300281922574435
         },
         "sbc_in_margin": false,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.042800000000000005,
+        "synthetic_per_share": 881.3723038177259,
+        "synthetic_gap": 0.6550038945083281,
         "restated": []
       },
       {
@@ -21230,6 +22366,10 @@
           "sbc_rate": 0.006418181961364907
         },
         "sbc_in_margin": false,
+        "synthetic_rating": "A2/A",
+        "synthetic_cost_of_debt": 0.0511,
+        "synthetic_per_share": 424.6494994962088,
+        "synthetic_gap": -0.16886950152938685,
         "restated": []
       },
       {
@@ -21273,6 +22413,10 @@
           "sbc_rate": 0.006927548851384229
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "A2/A",
+        "synthetic_cost_of_debt": 0.0363,
+        "synthetic_per_share": 148.5201704196858,
+        "synthetic_gap": 0.7382978250912291,
         "restated": [
           "FY2016 operating_cash_flow",
           "FY2017 operating_cash_flow"
@@ -21319,6 +22463,10 @@
           "sbc_rate": 0.007948667259727852
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "A1/A+",
+        "synthetic_cost_of_debt": 0.0335,
+        "synthetic_per_share": 117.14215896919502,
+        "synthetic_gap": -0.06495721495366635,
         "restated": []
       },
       {
@@ -21362,6 +22510,10 @@
           "sbc_rate": 0.009502606429192007
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Aa2/AA",
+        "synthetic_cost_of_debt": 0.022000000000000002,
+        "synthetic_per_share": 163.36675611676424,
+        "synthetic_gap": 0.3508082753339876,
         "restated": []
       },
       {
@@ -21405,6 +22557,10 @@
           "sbc_rate": 0.010293226125522479
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Baa2/BBB",
+        "synthetic_cost_of_debt": 0.024800000000000003,
+        "synthetic_per_share": 374.8019030037596,
+        "synthetic_gap": 1.5896629176258776,
         "restated": []
       },
       {
@@ -21448,6 +22604,10 @@
           "sbc_rate": 0.008934800245978307
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Ba2/BB",
+        "synthetic_cost_of_debt": 0.037599999999999995,
+        "synthetic_per_share": 813.5857687850686,
+        "synthetic_gap": 4.016251042224317,
         "restated": []
       },
       {
@@ -21491,6 +22651,10 @@
           "sbc_rate": 0.008018905149811913
         },
         "sbc_in_margin": true,
+        "synthetic_rating": null,
+        "synthetic_cost_of_debt": null,
+        "synthetic_per_share": null,
+        "synthetic_gap": null,
         "restated": [
           "FY2022 long_term_debt"
         ]
@@ -21536,6 +22700,10 @@
           "sbc_rate": 0.007563578974761487
         },
         "sbc_in_margin": true,
+        "synthetic_rating": null,
+        "synthetic_cost_of_debt": null,
+        "synthetic_per_share": null,
+        "synthetic_gap": null,
         "restated": []
       },
       {
@@ -21579,6 +22747,10 @@
           "sbc_rate": 0.043583628746374475
         },
         "sbc_in_margin": false,
+        "synthetic_rating": "Baa2/BBB",
+        "synthetic_cost_of_debt": 0.023,
+        "synthetic_per_share": -20.105549805224307,
+        "synthetic_gap": -1.099883503779765,
         "restated": []
       },
       {
@@ -21622,6 +22794,10 @@
           "sbc_rate": 0.0432338521153024
         },
         "sbc_in_margin": false,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.0232,
+        "synthetic_per_share": 14.832974538538531,
+        "synthetic_gap": -0.9209245420953884,
         "restated": []
       },
       {
@@ -21665,6 +22841,10 @@
           "sbc_rate": 0.032459942093621304
         },
         "sbc_in_margin": false,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.0392,
+        "synthetic_per_share": 39.6194102247393,
+        "synthetic_gap": -0.9020775837195544,
         "restated": []
       },
       {
@@ -21708,6 +22888,10 @@
           "sbc_rate": 0.023670806436321953
         },
         "sbc_in_margin": false,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.044800000000000006,
+        "synthetic_per_share": 30.55172644695966,
+        "synthetic_gap": -0.9266570803101125,
         "restated": [
           "FY2023 capex"
         ]
@@ -21753,6 +22937,10 @@
           "sbc_rate": 0.01743673008365395
         },
         "sbc_in_margin": false,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.0332,
+        "synthetic_per_share": 97.53730013495228,
+        "synthetic_gap": -0.2410730089288332,
         "restated": []
       },
       {
@@ -21796,6 +22984,10 @@
           "sbc_rate": 0.016456987419245155
         },
         "sbc_in_margin": false,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.0305,
+        "synthetic_per_share": 126.4412603652093,
+        "synthetic_gap": -0.2695056731159545,
         "restated": []
       },
       {
@@ -21839,6 +23031,10 @@
           "sbc_rate": 0.015312001418188264
         },
         "sbc_in_margin": false,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.019200000000000002,
+        "synthetic_per_share": 142.20277339459147,
+        "synthetic_gap": -0.1471586379405424,
         "restated": []
       },
       {
@@ -21882,6 +23078,10 @@
           "sbc_rate": 0.01508021869678229
         },
         "sbc_in_margin": false,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.015899999999999997,
+        "synthetic_per_share": 142.71579644565097,
+        "synthetic_gap": -0.217094729815278,
         "restated": []
       },
       {
@@ -21925,6 +23125,10 @@
           "sbc_rate": 0.014219716877172162
         },
         "sbc_in_margin": false,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.023299999999999998,
+        "synthetic_per_share": 213.25725332687279,
+        "synthetic_gap": 0.33955563702809144,
         "restated": []
       },
       {
@@ -21968,6 +23172,10 @@
           "sbc_rate": 0.01406318020933886
         },
         "sbc_in_margin": false,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.0393,
+        "synthetic_per_share": 181.8695519156075,
+        "synthetic_gap": 0.0051373353689561085,
         "restated": []
       },
       {
@@ -22011,6 +23219,10 @@
           "sbc_rate": 0.01576282406827575
         },
         "sbc_in_margin": false,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.044300000000000006,
+        "synthetic_per_share": 83.33939837690713,
+        "synthetic_gap": -0.6296191262100794,
         "restated": []
       },
       {
@@ -22054,6 +23266,10 @@
           "sbc_rate": 0.056527311142669116
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "B1/B+",
+        "synthetic_cost_of_debt": 0.0699,
+        "synthetic_per_share": -29.98479866665617,
+        "synthetic_gap": -1.428415481952427,
         "restated": []
       },
       {
@@ -22097,6 +23313,10 @@
           "sbc_rate": 0.0028031160702488866
         },
         "sbc_in_margin": true,
+        "synthetic_rating": null,
+        "synthetic_cost_of_debt": null,
+        "synthetic_per_share": null,
+        "synthetic_gap": null,
         "restated": []
       },
       {
@@ -22140,6 +23360,10 @@
           "sbc_rate": 0.0028093282765424355
         },
         "sbc_in_margin": true,
+        "synthetic_rating": null,
+        "synthetic_cost_of_debt": null,
+        "synthetic_per_share": null,
+        "synthetic_gap": null,
         "restated": []
       },
       {
@@ -22183,6 +23407,10 @@
           "sbc_rate": 0.0028854727201853155
         },
         "sbc_in_margin": true,
+        "synthetic_rating": null,
+        "synthetic_cost_of_debt": null,
+        "synthetic_per_share": null,
+        "synthetic_gap": null,
         "restated": []
       },
       {
@@ -22226,6 +23454,10 @@
           "sbc_rate": 0.00277585201704103
         },
         "sbc_in_margin": true,
+        "synthetic_rating": null,
+        "synthetic_cost_of_debt": null,
+        "synthetic_per_share": null,
+        "synthetic_gap": null,
         "restated": []
       },
       {
@@ -22269,6 +23501,10 @@
           "sbc_rate": 0.0027653060835463017
         },
         "sbc_in_margin": true,
+        "synthetic_rating": null,
+        "synthetic_cost_of_debt": null,
+        "synthetic_per_share": null,
+        "synthetic_gap": null,
         "restated": []
       },
       {
@@ -22312,6 +23548,10 @@
           "sbc_rate": 0.002766716538151686
         },
         "sbc_in_margin": true,
+        "synthetic_rating": null,
+        "synthetic_cost_of_debt": null,
+        "synthetic_per_share": null,
+        "synthetic_gap": null,
         "restated": []
       },
       {
@@ -22355,6 +23595,10 @@
           "sbc_rate": 0.002831049206767265
         },
         "sbc_in_margin": true,
+        "synthetic_rating": null,
+        "synthetic_cost_of_debt": null,
+        "synthetic_per_share": null,
+        "synthetic_gap": null,
         "restated": []
       },
       {
@@ -22398,6 +23642,10 @@
           "sbc_rate": 0.004492362982929021
         },
         "sbc_in_margin": false,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.0323,
+        "synthetic_per_share": 111.25566773420026,
+        "synthetic_gap": -0.3947904769296169,
         "restated": [
           "FY2016 operating_income",
           "FY2017 operating_income"
@@ -22444,6 +23692,10 @@
           "sbc_rate": 0.004389733335416243
         },
         "sbc_in_margin": false,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.0303,
+        "synthetic_per_share": 126.5757416773948,
+        "synthetic_gap": -0.37989543060332576,
         "restated": []
       },
       {
@@ -22487,6 +23739,10 @@
           "sbc_rate": 0.0044390392216479176
         },
         "sbc_in_margin": false,
+        "synthetic_rating": "Aa2/AA",
+        "synthetic_cost_of_debt": 0.021400000000000002,
+        "synthetic_per_share": 132.7469474146441,
+        "synthetic_gap": -0.44952539591758467,
         "restated": []
       },
       {
@@ -22530,6 +23786,10 @@
           "sbc_rate": 0.004089085886410813
         },
         "sbc_in_margin": false,
+        "synthetic_rating": "Aa2/AA",
+        "synthetic_cost_of_debt": 0.0174,
+        "synthetic_per_share": 160.67224625010718,
+        "synthetic_gap": -0.23594915887658452,
         "restated": []
       },
       {
@@ -22573,6 +23833,10 @@
           "sbc_rate": 0.004028868268696963
         },
         "sbc_in_margin": false,
+        "synthetic_rating": "Aa2/AA",
+        "synthetic_cost_of_debt": 0.0248,
+        "synthetic_per_share": 132.85386523431845,
+        "synthetic_gap": -0.4650108152268192,
         "restated": []
       },
       {
@@ -22616,6 +23880,10 @@
           "sbc_rate": 0.003926780643992026
         },
         "sbc_in_margin": false,
+        "synthetic_rating": "Aa2/AA",
+        "synthetic_cost_of_debt": 0.0429,
+        "synthetic_per_share": 163.74937374174894,
+        "synthetic_gap": -0.32980242903212653,
         "restated": []
       },
       {
@@ -22659,6 +23927,10 @@
           "sbc_rate": 0.004152659679651968
         },
         "sbc_in_margin": false,
+        "synthetic_rating": "Aa2/AA",
+        "synthetic_cost_of_debt": 0.0472,
+        "synthetic_per_share": 140.69218448216384,
+        "synthetic_gap": -0.446834212047191,
         "restated": []
       },
       {
@@ -22702,6 +23974,10 @@
           "sbc_rate": 0.009268169556232154
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.0334,
+        "synthetic_per_share": 70.07037634501279,
+        "synthetic_gap": -0.3193085808901447,
         "restated": [
           "FY2016 operating_income",
           "FY2016 income_tax",
@@ -22751,6 +24027,10 @@
           "sbc_rate": 0.009106972950931085
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.0309,
+        "synthetic_per_share": 100.94416844600846,
+        "synthetic_gap": -0.37122104978480863,
         "restated": []
       },
       {
@@ -22794,6 +24074,10 @@
           "sbc_rate": 0.01006953787760767
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.019200000000000002,
+        "synthetic_per_share": 80.11558022187295,
+        "synthetic_gap": -0.6173310088445245,
         "restated": []
       },
       {
@@ -22837,6 +24121,10 @@
           "sbc_rate": 0.01016987375478678
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.0177,
+        "synthetic_per_share": 92.05362901417044,
+        "synthetic_gap": -0.4787745388367609,
         "restated": []
       },
       {
@@ -22880,6 +24168,10 @@
           "sbc_rate": 0.010112925717455246
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.0234,
+        "synthetic_per_share": 193.29358000749863,
+        "synthetic_gap": 0.2909476091833425,
         "restated": []
       },
       {
@@ -22923,6 +24215,10 @@
           "sbc_rate": 0.011486148951472616
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.0435,
+        "synthetic_per_share": 185.98197439598505,
+        "synthetic_gap": 0.5987447044493772,
         "restated": []
       },
       {
@@ -22966,6 +24262,10 @@
           "sbc_rate": 0.009238243416971893
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.04669999999999999,
+        "synthetic_per_share": 121.6342249253905,
+        "synthetic_gap": 0.04201337640213132,
         "restated": [
           "FY2023 depreciation"
         ]
@@ -23011,6 +24311,10 @@
           "sbc_rate": 0.013636363636363636
         },
         "sbc_in_margin": true,
+        "synthetic_rating": null,
+        "synthetic_cost_of_debt": null,
+        "synthetic_per_share": null,
+        "synthetic_gap": null,
         "restated": [
           "FY2017 operating_cash_flow"
         ]
@@ -23056,6 +24360,10 @@
           "sbc_rate": 0.014486854520897704
         },
         "sbc_in_margin": true,
+        "synthetic_rating": null,
+        "synthetic_cost_of_debt": null,
+        "synthetic_per_share": null,
+        "synthetic_gap": null,
         "restated": [
           "FY2017 operating_cash_flow",
           "FY2018 operating_cash_flow"
@@ -23102,6 +24410,10 @@
           "sbc_rate": 0.017575498227167134
         },
         "sbc_in_margin": true,
+        "synthetic_rating": null,
+        "synthetic_cost_of_debt": null,
+        "synthetic_per_share": null,
+        "synthetic_gap": null,
         "restated": []
       },
       {
@@ -23145,6 +24457,10 @@
           "sbc_rate": 0.019803272980501392
         },
         "sbc_in_margin": true,
+        "synthetic_rating": null,
+        "synthetic_cost_of_debt": null,
+        "synthetic_per_share": null,
+        "synthetic_gap": null,
         "restated": []
       },
       {
@@ -23188,6 +24504,10 @@
           "sbc_rate": 0.020727867022760794
         },
         "sbc_in_margin": true,
+        "synthetic_rating": null,
+        "synthetic_cost_of_debt": null,
+        "synthetic_per_share": null,
+        "synthetic_gap": null,
         "restated": []
       },
       {
@@ -23231,6 +24551,10 @@
           "sbc_rate": 0.02218013663614816
         },
         "sbc_in_margin": true,
+        "synthetic_rating": null,
+        "synthetic_cost_of_debt": null,
+        "synthetic_per_share": null,
+        "synthetic_gap": null,
         "restated": []
       },
       {
@@ -23274,6 +24598,10 @@
           "sbc_rate": 0.02264810142099725
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.0484,
+        "synthetic_per_share": 247.4151634014491,
+        "synthetic_gap": -0.41888585652361354,
         "restated": []
       },
       {
@@ -23317,6 +24645,10 @@
           "sbc_rate": 0.0031751071598666455
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "A1/A+",
+        "synthetic_cost_of_debt": 0.0358,
+        "synthetic_per_share": 129.72057643169754,
+        "synthetic_gap": 1.2288758544879763,
         "restated": [
           "FY2016 operating_income",
           "FY2016 operating_cash_flow",
@@ -23365,6 +24697,10 @@
           "sbc_rate": 0.0031751071598666455
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "A2/A",
+        "synthetic_cost_of_debt": 0.0344,
+        "synthetic_per_share": 135.424595062492,
+        "synthetic_gap": 1.498608729819277,
         "restated": []
       },
       {
@@ -23408,6 +24744,10 @@
           "sbc_rate": null
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "A1/A+",
+        "synthetic_cost_of_debt": 0.0216,
+        "synthetic_per_share": 196.45227971399575,
+        "synthetic_gap": 2.6494942045619965,
         "restated": []
       },
       {
@@ -23451,6 +24791,10 @@
           "sbc_rate": null
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Aa2/AA",
+        "synthetic_cost_of_debt": 0.020900000000000002,
+        "synthetic_per_share": 176.84594213113917,
+        "synthetic_gap": 3.5649441009042864,
         "restated": []
       },
       {
@@ -23494,6 +24838,10 @@
           "sbc_rate": 0.006798604684274222
         },
         "sbc_in_margin": true,
+        "synthetic_rating": null,
+        "synthetic_cost_of_debt": null,
+        "synthetic_per_share": null,
+        "synthetic_gap": null,
         "restated": [
           "FY2016 operating_cash_flow"
         ]
@@ -23539,6 +24887,10 @@
           "sbc_rate": 0.006510416666666667
         },
         "sbc_in_margin": true,
+        "synthetic_rating": null,
+        "synthetic_cost_of_debt": null,
+        "synthetic_per_share": null,
+        "synthetic_gap": null,
         "restated": []
       },
       {
@@ -23582,6 +24934,10 @@
           "sbc_rate": 0.00615329736478352
         },
         "sbc_in_margin": true,
+        "synthetic_rating": null,
+        "synthetic_cost_of_debt": null,
+        "synthetic_per_share": null,
+        "synthetic_gap": null,
         "restated": []
       },
       {
@@ -23625,6 +24981,10 @@
           "sbc_rate": 0.005900805054072433
         },
         "sbc_in_margin": true,
+        "synthetic_rating": null,
+        "synthetic_cost_of_debt": null,
+        "synthetic_per_share": null,
+        "synthetic_gap": null,
         "restated": []
       },
       {
@@ -23668,6 +25028,10 @@
           "sbc_rate": 0.0059254382355361694
         },
         "sbc_in_margin": true,
+        "synthetic_rating": null,
+        "synthetic_cost_of_debt": null,
+        "synthetic_per_share": null,
+        "synthetic_gap": null,
         "restated": []
       },
       {
@@ -23711,6 +25075,10 @@
           "sbc_rate": 0.005411849300811777
         },
         "sbc_in_margin": true,
+        "synthetic_rating": null,
+        "synthetic_cost_of_debt": null,
+        "synthetic_per_share": null,
+        "synthetic_gap": null,
         "restated": []
       },
       {
@@ -23754,6 +25122,10 @@
           "sbc_rate": 0.004909137886486952
         },
         "sbc_in_margin": true,
+        "synthetic_rating": null,
+        "synthetic_cost_of_debt": null,
+        "synthetic_per_share": null,
+        "synthetic_gap": null,
         "restated": []
       },
       {
@@ -23797,6 +25169,10 @@
           "sbc_rate": 0.009723116548615582
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Caa/CCC",
+        "synthetic_cost_of_debt": 0.1177,
+        "synthetic_per_share": -16.910961633808938,
+        "synthetic_gap": -1.7858253380151787,
         "restated": [
           "FY2016 operating_income",
           "FY2016 operating_cash_flow",
@@ -23845,6 +25221,10 @@
           "sbc_rate": 0.008506772381896267
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Ca2/CC",
+        "synthetic_cost_of_debt": 0.153,
+        "synthetic_per_share": -13.81648891828274,
+        "synthetic_gap": -1.6102689616060668,
         "restated": []
       },
       {
@@ -23888,6 +25268,10 @@
           "sbc_rate": 0.007625010032907938
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "B2/B",
+        "synthetic_cost_of_debt": 0.045899999999999996,
+        "synthetic_per_share": -2.72970833304587,
+        "synthetic_gap": -1.0911117628992384,
         "restated": []
       },
       {
@@ -23931,6 +25315,10 @@
           "sbc_rate": 0.00666504104689913
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "B1/B+",
+        "synthetic_cost_of_debt": 0.0413,
+        "synthetic_per_share": -2.063861510507328,
+        "synthetic_gap": -1.0661918374056185,
         "restated": []
       },
       {
@@ -23974,6 +25362,10 @@
           "sbc_rate": 0.007157117565073266
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Ba2/BB",
+        "synthetic_cost_of_debt": 0.036699999999999997,
+        "synthetic_per_share": 37.415141117594516,
+        "synthetic_gap": 0.06112146621246928,
         "restated": []
       },
       {
@@ -24017,6 +25409,10 @@
           "sbc_rate": 0.00702807819589915
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Baa2/BBB",
+        "synthetic_cost_of_debt": 0.0503,
+        "synthetic_per_share": 33.890842462932355,
+        "synthetic_gap": -0.3976032087800325,
         "restated": []
       },
       {
@@ -24060,6 +25456,10 @@
           "sbc_rate": 0.007107911012646543
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "A3/A-",
+        "synthetic_cost_of_debt": 0.0521,
+        "synthetic_per_share": 43.77657263778634,
+        "synthetic_gap": -0.4001566096992065,
         "restated": []
       },
       {
@@ -24103,6 +25503,10 @@
           "sbc_rate": 0.0010785090542074767
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.028,
+        "synthetic_per_share": 35.38684928947911,
+        "synthetic_gap": 0.08849126780915295,
         "restated": [
           "FY2016 operating_cash_flow",
           "FY2017 operating_cash_flow"
@@ -24149,6 +25553,10 @@
           "sbc_rate": 0.0011373341160734595
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.0314,
+        "synthetic_per_share": 36.755615248400225,
+        "synthetic_gap": -0.04273944432555976,
         "restated": []
       },
       {
@@ -24192,6 +25600,10 @@
           "sbc_rate": 0.001329449607862345
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.0279,
+        "synthetic_per_share": 36.09720338272517,
+        "synthetic_gap": -0.19861159323385869,
         "restated": []
       },
       {
@@ -24235,6 +25647,10 @@
           "sbc_rate": 0.0014642116263472306
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.0132,
+        "synthetic_per_share": 67.23851884773521,
+        "synthetic_gap": 0.38693315764486025,
         "restated": []
       },
       {
@@ -24278,6 +25694,10 @@
           "sbc_rate": 0.0017502128298863238
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.0214,
+        "synthetic_per_share": 50.88185906828441,
+        "synthetic_gap": 0.09501847585356993,
         "restated": []
       },
       {
@@ -24321,6 +25741,10 @@
           "sbc_rate": 0.001924065249122968
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.025400000000000002,
+        "synthetic_per_share": 109.02924417616155,
+        "synthetic_gap": 0.7914762254803029,
         "restated": []
       },
       {
@@ -24364,6 +25788,10 @@
           "sbc_rate": 0.0022430090970941845
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.0379,
+        "synthetic_per_share": 62.92745892075136,
+        "synthetic_gap": -0.280500119146202,
         "restated": []
       },
       {
@@ -24407,6 +25835,10 @@
           "sbc_rate": 0.002638404338466778
         },
         "sbc_in_margin": true,
+        "synthetic_rating": "Aaa/AAA",
+        "synthetic_cost_of_debt": 0.0471,
+        "synthetic_per_share": 44.01963916626785,
+        "synthetic_gap": -0.6520736616010634,
         "restated": []
       }
     ],
@@ -29130,8 +30562,8 @@
       "documents": 10,
       "passages": 3708,
       "vocabulary": 109785,
-      "load_s": 0.009,
-      "index_build_s": 0.299,
+      "load_s": 0.011,
+      "index_build_s": 0.37,
       "retrieval": {
         "queries": 22,
         "k": 5,
@@ -29196,9 +30628,9 @@
       },
       "latency": {
         "searches": 440,
-        "median_ms": 0.91,
-        "p95_ms": 1.08,
-        "max_ms": 1.34
+        "median_ms": 0.95,
+        "p95_ms": 1.2,
+        "max_ms": 1.55
       }
     },
     "universe": {
@@ -29283,11 +30715,11 @@
       "p-msft-copilot"
     ],
     "latency_ms": {
-      "median": 1.34,
-      "p95": 3.25,
-      "max": 8.47
+      "median": 1.39,
+      "p95": 3.3,
+      "max": 8.57
     },
-    "setup_s": 0.324
+    "setup_s": 0.36
   },
   "peers": {
     "companies": 100,
@@ -29447,8 +30879,8 @@
         "in_group": 59
       }
     },
-    "fit_ms": 49.5,
-    "graph_build_ms": 4.0
+    "fit_ms": 25.5,
+    "graph_build_ms": 3.8
   },
   "freshness": {
     "as_of": "2026-12-27",
@@ -29673,18 +31105,18 @@
   },
   "speed": {
     "warehouse_build": {
-      "p50_ms": 10014.76,
-      "p95_ms": 10154.96,
+      "p50_ms": 10830.13,
+      "p95_ms": 10941.23,
       "n": 5
     },
     "company_view_queries": {
-      "p50_ms": 9.2,
-      "p95_ms": 10.11,
+      "p50_ms": 9.8,
+      "p95_ms": 11.3,
       "n": 100
     },
     "screener_refresh": {
-      "p50_ms": 5.58,
-      "p95_ms": 6.11,
+      "p50_ms": 5.94,
+      "p95_ms": 6.68,
       "n": 200,
       "universe": 100,
       "result_sizes": {
