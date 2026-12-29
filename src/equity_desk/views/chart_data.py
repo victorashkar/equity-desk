@@ -16,6 +16,9 @@ How a trace becomes rows:
 - a horizontal bar (football field, tornado, waterfall) is a row per bar: the
   bar's label, where it starts (`base`), its length (`x`) and the hover
   fields the chart names (input, basis, XBRL tag and accession);
+- a Sankey (the income flow) is two tables: one row per link (from, to, the
+  amount) and one row per node (its amount as filed or derived, and the
+  source the hover gives: XBRL tag and accession, or the formula);
 - a 3D surface or a heatmap (the DCF card's WACC by exit multiple grid) is
   a grid: one row per y value, one column per x value;
 - a trace drawn only for layout (hoverinfo 'skip': the football field's
@@ -101,6 +104,8 @@ CHARTS: dict[str, ChartSpec] = {
     "bridge": ChartSpec("Revenue to free cash flow bridge", SEC_SOURCE, "Line", "US$ millions", 0,
                         base_label="Bar starts at", length_label="Amount",
                         extras=((0, "Line as filed"), (2, "Source"))),
+    "income-flow": ChartSpec("Income flow from revenue to net income", SEC_SOURCE, "Line",
+                             "US$ millions", 0),
     "dcf-football": ChartSpec(
         "Football field: value per share by method", "The DCF across its 25-cell sensitivity "
         "grid; the five nearest peers' EV/Revenue, EV/EBIT, EV/EBITDA and P/E from their latest "
@@ -390,6 +395,24 @@ def _heatmap(spec: ChartSpec, layout: dict, i: int, t: dict) -> str:
     return _table(f"{spec.title}: {_name(t, i)}, {spec.unit}", heads, rows)
 
 
+def _sankey(spec: ChartSpec, t: dict) -> list[str]:
+    """A Sankey: its links (from, to, amount) and its nodes (amount as
+    filed or derived, and where it came from), each from the trace itself."""
+    node, link = t.get("node") or {}, t.get("link") or {}
+    nodes = node.get("customdata") or []
+    names = [c[0] for c in nodes]
+    heads = ["From", "To", f"Amount ({spec.unit})"]
+    rows = ["<tr>" + _row_head(names[s])
+            + _text(names[d]) + _num(v, spec.decimals) + "</tr>"
+            for s, d, v in zip(link.get("source") or [], link.get("target") or [],
+                               link.get("value") or [])]
+    links = _table(f"{spec.title}: links", heads, rows)
+    heads = [spec.category, f"Amount drawn ({spec.unit})", "As filed or derived", "Source"]
+    rows = ["<tr>" + _row_head(c[0]) + _num(c[1], spec.decimals) + _text(c[3]) + _text(c[2])
+            + "</tr>" for c in nodes]
+    return [links, _table(f"{spec.title}: nodes", heads, rows)]
+
+
 def _axis_title(scene: dict, axis: str) -> str:
     title = (scene.get(axis) or {}).get("title")
     return (title.get("text") if isinstance(title, dict) else title) or axis[0]
@@ -426,7 +449,9 @@ def figure_tables(figure: dict | None, spec: ChartSpec) -> list[str]:
     out, wide_groups, bars = [], [], []
     for i, t in traces:
         kind = t.get("type", "scatter")
-        if kind == "surface":
+        if kind == "sankey":
+            out.extend(_sankey(spec, t))
+        elif kind == "surface":
             out.append(_surface(spec, scene, i, t))
         elif kind == "heatmap":
             out.append(_heatmap(spec, figure.get("layout") or {}, i, t))

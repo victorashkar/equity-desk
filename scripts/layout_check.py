@@ -12,8 +12,9 @@ fails (exit code 1) on:
    wide table scrolls inside its own box; that box itself must fit), or the
    page scrolling sideways at all;
 2. a chart wider than its card: every shown Plotly chart's drawing must lie
-   inside the card (or the section) that holds it (a chart inside a table
-   that scrolls sideways, such as a watchlist sparkline, is left to rule 1);
+   inside the card (or the section) that holds it (a chart inside a box
+   that scrolls sideways, a watchlist sparkline or the Trends card's income
+   flow, is left to rule 1);
 3. small text: any shown text, the charts' SVG text included, under the
    --ed-text-xs token (12 px);
 4. the section menu: Enter on each of its shown links must move the keyboard
@@ -119,9 +120,11 @@ MEASURE_JS = r"""((view) => {
   for (const gd of document.querySelectorAll('#' + view + ' .js-plotly-plot')) {
     if (!seen(gd)) continue;
     const svg = gd.querySelector('.main-svg');
-    // A chart in a table that scrolls sideways (the watchlist's sparklines)
-    // is clipped by that box, which rule 1 checks; it is not measured here.
-    if (gd.closest('.table-responsive')) continue;
+    // A chart in a table that scrolls sideways (the watchlist's sparklines),
+    // or in the income flow's box that scrolls sideways so the Sankey keeps
+    // its labels, is clipped by that box, which rule 1 checks; it is not
+    // measured here.
+    if (gd.closest('.table-responsive, .income-flow-scroll')) continue;
     const box = gd.closest('.card, .ed-section');
     if (!svg || !box) continue;
     const s = svg.getBoundingClientRect(), b = box.getBoundingClientRect();

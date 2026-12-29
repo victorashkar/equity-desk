@@ -1005,6 +1005,107 @@ for Apple and Coca-Cola, finds each hand-typed figure in the filing text, and
 checks for every company and year that the steps add up to the last bar
 within $1.
 
+### The income flow: where each revenue dollar went
+
+The waterfall answers "how do we get from revenue to free cash flow?" one
+step at a time. An earnings release usually answers a simpler question with
+a different picture: of the money that came in, where did it go? Under the
+waterfall, for the year its control picks (or the TTM), the Trends card draws
+the income statement as a flow (a Sankey diagram): each box is a figure, and
+the width of each band between two boxes is the money that moves from one to
+the other.
+
+**How it is read.** Left to right. Revenue splits into cost of revenue and
+gross profit; gross profit into R&D, SG&A, other operating costs and
+operating income; operating income into interest expense, income tax, other
+expense and net income. Blue boxes are totals as stored, red boxes are what
+a total paid for, green boxes flow in. The two ends are the stored figures:
+everything that leaves revenue arrives somewhere, and everything that
+arrives in net income came from somewhere.
+
+**Stored figures, and one derived box per step.** Every box is the figure
+the 10-K tags, with its XBRL tag and accession in the hover, except one box
+per step called "other", which is worked out as the difference so the bands
+add up: gross profit minus R&D minus SG&A minus operating income is the
+other operating costs. Its label says "derived" and its hover gives the
+subtraction with each figure. A line the company does not tag is never drawn
+as zero: it is folded into that step's "other" box, and the box's formula and
+the sentence under the chart name it ("R&D is not tagged ..., so it is folded
+into the 'other' node between gross profit and operating income"). A total
+that is not tagged (gross profit at Amazon, operating income at J&J) is
+skipped: the lines on both sides of it then flow straight from the total
+before to the total after.
+
+**A step that adds money.** Most steps take money away. When one adds it,
+an other-income gain, a tax benefit, a bank releasing credit loss reserves,
+that figure is negative on the statement and has nowhere to "go"; it is
+drawn as an inflow instead, a green box of its own that flows into the step.
+Inside a step the money is matched in order (the north-west corner rule):
+the total coming in pays the first cost, then the next, and what is left
+goes on to the next total; an inflow covers what remains. Carvana's fiscal
+2025 shows why the order matters: operating income of $1,881m pays the
+$505m of interest and $1,376m of the other expense, and its $2,785m income
+tax benefit pays the other $1,378m of it and the $1,407m of net income.
+
+**Banks.** A bank has no cost of goods. Its revenue is drawn as net interest
+income (the stored figure) plus noninterest income (revenue minus net
+interest income, derived), and revenue splits into the provision for credit
+losses, noninterest expense and the rest (derived) and income before tax,
+which splits into income tax and net income. JPMorgan 2025 in $m: 95,443 +
+87,004 = 182,447 of revenue; 14,212 of provision; 95,640 of expense and
+other; 72,595 before tax; 15,547 of tax; 57,048 of net income.
+
+**Worked example, Coca-Cola FY2025** ($m, 10-K 0001628280-26-010047):
+
+| Box | Figure | Where it comes from |
+|---|---|---|
+| Revenue | 47,941 | `Revenues` |
+| Cost of revenue | 18,397 | `CostOfGoodsAndServicesSold` |
+| Gross profit | 29,544 | `GrossProfit`; 18,397 + 29,544 = 47,941 |
+| SG&A | 14,521 | `SellingGeneralAndAdministrativeExpense` |
+| Other operating costs (derived) | 1,261 | 29,544 - 14,521 - 13,762; R&D is not tagged and is named as folded in here |
+| Operating income | 13,762 | `OperatingIncomeLoss` |
+| Interest expense | 1,654 | `InterestExpense` |
+| Income tax | 2,861 | `IncomeTaxExpenseBenefit` |
+| Other income, net (derived, an inflow) | 3,860 | 13,762 - 1,654 - 2,861 - 13,107 = -3,860: interest income, equity income and other income, less noncontrolling interests |
+| Net income | 13,107 | `NetIncomeLoss`; 13,762 - 1,654 - 2,861 = 9,247 from operating income, plus 3,860 |
+
+The sentence under the chart reads: revenue $47,941m less costs $38,694m plus
+inflows $3,860m leaves net income $13,107m (27.3% of revenue). What the table
+of figures hides and the picture shows: more than a quarter of Coca-Cola's
+net income in 2025 did not come through operating income at all.
+
+**When there is no chart.** Two cases give the reason instead. If cost of
+revenue and gross profit are both tagged but do not add up to revenue within
+$1m, there is no honest "other" to put between them, and the sentence gives
+the three figures. And a flow cannot split a loss: when gross profit,
+operating income, income before tax or net income is zero or below, there is
+nothing to divide. On the latest fiscal year 95 of the 100 companies are
+drawn; CrowdStrike, Intel, Cloudflare and Snowflake have an operating loss,
+and Booking tags no net income for fiscal 2025. For the TTM, R&D, SG&A,
+interest, net interest income and the provision are not read from the 10-Qs,
+so they are folded into "other" and named.
+
+**On a phone.** The diagram keeps a width of 720 px so its labels stay whole;
+on a narrower screen its box scrolls sideways (it takes keyboard focus, so the
+arrow keys scroll it too) and nothing else on the page is wider than the
+screen. "Show data" under it lists every band (from, to, amount) and every box
+(amount, as filed or derived, and its tag and accession or formula).
+
+**Motion.** The box fades in with the design system's duration and easing,
+switched off under the browser's reduced-motion setting, and the figure's own
+layout transition follows the same tokens. One motion is not under them:
+when the year changes, plotly.js moves a Sankey's bands to their new places
+over a fixed 500 ms of its own, which no setting reaches.
+
+`tests/test_income_flow.py` works Apple's and Coca-Cola's fiscal 2025 flows
+by hand, checks on every company's latest year that every box's inflows equal
+its outflows within $1m and that every "other" box is its formula worked
+again from the stored lines, removes Apple's R&D tag and finds it folded into
+"other" with the note, and checks the reasons, a bank, the inflows and the
+TTM. The view trace (section 14) reads every box, band, label and hover back
+against the raw 10-K values.
+
 ### Quarters: the derived fourth quarter and year-on-year growth
 
 A fiscal year hides its seasons. Walmart and Costco take more of their sales
@@ -4612,7 +4713,7 @@ segment's sales, goes to the passage search.
   2025, while its revenue was read from a tag that covers commissions and
   fees only; reading its net revenue instead (section 2) cleared them.
 
-## 14. The evaluation suite: 1,607,178 checks and 540 questions
+## 14. The evaluation suite: 1,614,698 checks and 540 questions
 
 Section 13 lists tests written for one case at a time. The evaluation suite
 (`python -m equity_desk.evaluation`) checks everything at once, and its
@@ -4624,7 +4725,7 @@ with `--freeze`.
 
 To see this for yourself, run `python -m equity_desk.evaluation --check`. It
 takes about two minutes and prints, among other lines, "Financial checks:
-1,607,134 of 1,607,178 pass" and "Questions: 540", then "No score below
+1,614,654 of 1,614,698 pass" and "Questions: 540", then "No score below
 results/eval_scores.json." Those totals are the `counts` at the top of that
 file. The automatic build runs the same command in the step called
 "Evaluation suite" in `.github/workflows/ci.yml`. If any score, or the number
@@ -4844,7 +4945,7 @@ database, and compare.
   then, the split factor from the price data's split file, the enterprise
   value and the three multiples. Four checks a month end: the inputs, P/E,
   EV/EBIT and EV/revenue, "not available" ones included.
-- **Every figure on the Company view (787,548 checks, all pass).** The
+- **Every figure on the Company view (795,068 checks, all pass).** The
   checks above test the database. This one tests the page a reader sees.
   For each of the 100 companies it draws the Company view exactly as the app
   does: the four statements with every stored year and the TTM column, the
@@ -4852,7 +4953,7 @@ database, and compare.
   TTM), the valuation snapshot, the DCF card at its default sliders with the
   waterfall, beta panel (with the Blume switch off and on), scenarios, tornado, Monte Carlo panel, football field,
   terminal value check, credit section, 3D view and projection
-  (for a bank, the residual income card and its waterfall instead), the DuPont card, the quality card, the capital allocation card, the Trends card by quarter, and the valuation history on P/E,
+  (for a bank, the residual income card and its waterfall instead), the DuPont card, the quality card, the capital allocation card, the Trends card by quarter, its income flow for the latest fiscal year (every box and band against the raw 10-K lines and the derived boxes worked again from them), and the valuation history on P/E,
   EV/EBIT and EV/revenue. Then it reads every number off the page, in the
   text, in the hover notes and in the charts, and asks where each one came
   from.
