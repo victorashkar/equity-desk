@@ -2587,7 +2587,7 @@ three values. Apple's beta is 1.06 with a standard error of 0.150 (0.76 to
 the median standard error is 0.20 (51 are at 0.20 or more, from 0.128 for
 Coca-Cola to 0.899 for Carvana) and the interval contains 1, average market
 risk, for 63 of them. Of the 50 of them with a full default DCF (banks and
-insurers get the residual income card instead), the 47 with a positive value have a median gap of 80% of that value between the
+insurers get the residual income card instead), the 49 with a positive value have a median gap of 79% of that value (47 and 80% under the old terminal rule) between the
 two ends of the interval. No slider on the card moves the value that much
 by a typical step, which is why the panel puts the three values next to
 the chart. Each of the three is a full DCF with only beta changed, the same
@@ -2886,10 +2886,12 @@ whose debt tag includes them, so it is left out and stated here instead.
 
 The share count is from the cover page of the latest 10-K or 10-Q, as in
 the valuation snapshot. Against the old bridge, debt minus cash only, the
-default DCF moves by more than 5% for 9 of the 55 companies with a complete
+default DCF moves by more than 5% for 12 of the 55 companies with a complete
 default (AMD, Alphabet, Amazon, Cisco, S&P Global, Tesla and Texas
-Instruments through their short-term investments; American Tower and Williams the other
-way, through minority interests).
+Instruments through their short-term investments; American Tower, Williams,
+Southern, AT&T and Disney the other way, through the claims the bridge
+deducts, such as minority interests). Under the old terminal rule, whose values were higher, the
+same claims moved 9 of the 55 by that much.
 
 **Where the defaults come from.**
 
@@ -3512,8 +3514,8 @@ The draws reached a rank
 correlation of 0.488 between growth and margin against the 0.5 set.
 
 The same is true more widely: on the defaults the close lies between the
-10th and 90th percentile for 11 of the 55 companies, and the median share of
-runs above the close is 0.1%. That is the DCF's verdict, not a new one: the
+10th and 90th percentile for 7 of the 55 companies, and the median share of
+runs above the close is 0.0% (11 and 0.1% under the old terminal rule). That is the DCF's verdict, not a new one: the
 same defaults put most of these values below their prices (README, Results).
 The simulation shows that moving the five main inputs together across their
 usual ranges is not enough to close that gap for most of them.
@@ -3637,9 +3639,9 @@ interval into the DCF: the close must lie between the two values.
 
 **What it says across the companies.** On the defaults the close implies a
 growth rate inside the range for 52 of the 55 priced companies with a full
-default (median 23.4% a year); for 41 of those 52 that is faster than the
-company grew over its own last three years. A margin is implied for 46, and
-for 37 of them it is above the company's own three-year margin. Read this as
+default (median 22.7% a year); for 43 of those 52 that is faster than the
+company grew over its own last three years. A margin is implied for 48, and
+for 40 of them it is above the company's own three-year margin. Read this as
 the section above does: the defaults are mechanical (a beta from five years
 of returns, a 5% premium, five years then 2.5% for ever), and a market that
 discounts at a lower rate or expects growth to last longer than five years
@@ -4275,15 +4277,20 @@ compensation as known that day: (6,829 + 7,906 + 9,038) / 1,034,660 = 2.30%
 of revenue over FY2020 to FY2022, already inside the operating margin (Apple
 tagged depreciation), so no separate line. With debt $120,069m
 and cash $23,646m plus current marketable securities $24,658m (the bridge,
-section 8), the DCF gave $133.91 per share ($147.19 with stock pay added
-back, $150.95 before the WACC; $120.63 under the double count). Apple closed
-at $233.40 on 28 October 2024: a gap of -42.6% (-36.9% with stock pay added
-back, -35.3% before the WACC). With
+section 8), the DCF gave $116.56 per share with RONIC at the 9.80% WACC
+($131.05 with stock pay added back, $128.01 before the WACC). Apple closed
+at $233.40 on 28 October 2024: a gap of -50.1% (-43.9% with stock pay added
+back, -45.2% before the WACC). Under the terminal rule before issue 173,
+which kept the year-5 reinvestment rate (0% for Apple) for ever, the same
+case gave $133.91 and -42.6% ($147.19 with stock pay added back, $150.95
+before the WACC; $120.63 under the double count). With
 only five years of prices stored (and debt and cash as the whole bridge),
 this case had beta 1, a WACC of 8.70% and $158.47 (-32.1%): the regressed
 beta moved it further from the later price.
 
-For the implied growth: at $233.40 the shares are worth $3,712,955m. Add debt,
+For the implied growth the backtest uses the old rule's terminal cash flow:
+with RONIC equal to the WACC, terminal growth does not move the value, so no
+growth would ever reach a price. At $233.40 the shares are worth $3,712,955m. Add debt,
 subtract cash and marketable securities and subtract the $544,593m that years
 1 to 5 are worth today, then undo five years of discounting (divide by
 0.6265): the price needs a terminal value of $5,171,887m at the end of year
@@ -4300,21 +4307,36 @@ is outside the grid, and even the grid's most generous cell (8.80% and 3.5%)
 stays below the price.
 
 **What came out** (from `python -m equity_desk.bench`; `python -m equity_desk.backtest`
-prints all 356 cases and every skipped one), with the same cases before the
-WACC (Treasury + 5%, no debt, no working capital, stock pay still counted
-once) for comparison:
+prints all 356 cases and every skipped one), with the same cases under the
+old terminal rule and before the WACC (Treasury + 5%, no debt, no working
+capital, stock pay still counted once, RONIC at that rate) for comparison:
 
-| Filed in | Cases | 10-year yield | WACC | Median gap, either way | Before the WACC | Implied growth inside the grid |
-|---|---|---|---|---|---|---|
-| 2017 | 13 | 2.05% to 2.46% | 6.19% to 7.30% | 44.3% | 53.7% | 4 |
-| 2018 | 41 | 2.72% to 3.20% | 5.27% to 7.86% | 43.0% | 48.6% | 9 |
-| 2019 | 47 | 1.57% to 2.76% | 5.45% to 7.71% | 45.2% | 47.4% | 8 |
-| 2020 | 48 | 0.55% to 1.70% | 4.65% to 6.64% | 47.9% | 49.3% | 18 |
-| 2021 | 49 | 1.07% to 1.74% | 5.01% to 7.03% | 51.1% | 44.6% | 15 |
-| 2022 | 53 | 1.78% to 4.02% | 3.53% to 11.96% | 68.6% | 53.2% | 11 |
-| 2023 | 51 | 3.39% to 4.78% | 4.55% to 13.87% | 62.4% | 60.2% | 10 |
-| 2024 | 54 | 3.73% to 4.52% | 4.98% to 15.80% | 49.9% | 65.6% | 15 |
-| All | 356 | | | 50.8% | 53.0% | 90 (25%) |
+| Filed in | Cases | 10-year yield | WACC | Median gap, either way | Old terminal rule | Before the WACC | Implied growth inside the grid |
+|---|---|---|---|---|---|---|---|
+| 2017 | 13 | 2.05% to 2.46% | 6.19% to 7.30% | 58.4% | 44.3% | 61.3% | 4 |
+| 2018 | 41 | 2.72% to 3.20% | 5.27% to 7.86% | 50.0% | 43.0% | 53.2% | 9 |
+| 2019 | 47 | 1.57% to 2.76% | 5.45% to 7.71% | 51.0% | 45.2% | 52.6% | 8 |
+| 2020 | 48 | 0.55% to 1.70% | 4.65% to 6.64% | 45.8% | 47.9% | 48.5% | 18 |
+| 2021 | 49 | 1.07% to 1.74% | 5.01% to 7.03% | 53.8% | 51.1% | 52.9% | 15 |
+| 2022 | 53 | 1.78% to 4.02% | 3.53% to 11.96% | 54.6% | 68.6% | 58.9% | 11 |
+| 2023 | 51 | 3.39% to 4.78% | 4.55% to 13.87% | 58.8% | 62.4% | 68.5% | 10 |
+| 2024 | 54 | 3.73% to 4.52% | 4.98% to 15.80% | 59.5% | 49.9% | 70.8% | 15 |
+| All | 356 | | | 53.6% | 50.8% | 57.4% | 90 (25%) |
+
+**The terminal rule (issue 173).** With RONIC at the WACC the median
+absolute gap is 53.6% (median gap -45.4%) against 50.8% (-29.7%) under the
+old rule, and the DCF is below the later price in 289 of 356 cases against
+236: the old rule's value is higher in 292 of the 356. That is the expected
+direction. The old rule let growth after year five add value at whatever
+return the year-5 reinvestment rate implied, often far above the cost of
+capital; at RONIC = WACC that growth adds nothing, so the values fall, and
+since these defaults already sat below the later prices, the gap widens.
+The later prices say the market expected these large companies to keep
+earning more than their cost of capital on new money (a RONIC above the
+WACC), which the slider lets you set; the default stays at the WACC because
+that is the neutral assumption, not because the backtest favours it. The
+paragraphs below describe the measurements under the old rule where they
+say so.
 
 **Before and after the ten years of prices.** With five years stored (closes
 from December 2021) the backtest had 217 cases, all filed from December
@@ -4329,36 +4351,39 @@ was $791.49 against $168.22 two years later). Those 78 filings had a median
 gap of 88.4% against 47.1% before the WACC.
 
 Now every case uses market weights and the WACC narrows the median gap,
-53.0% to 50.8%. The split by beta:
+57.4% to 53.6% (53.0% to 50.8% under the old terminal rule). The split by
+beta:
 
-| Beta | Cases | Filed | Beta range (median) | Median gap | Before the WACC | Inside the grid |
-|---|---|---|---|---|---|---|
-| Regressed on the 60 monthly returns before the filing | 152 | 2021-12-13 to 2024-12-20 | 0.35 to 2.36 (0.97) | 57.9% | 58.3% | 36 |
-| 1, fewer than 60 returns stored before the filing | 204 | 2017-03-23 to 2024-02-27 | 1 | 50.1% | 48.1% | 54 |
+| Beta | Cases | Filed | Beta range (median) | Median gap | Old terminal rule | Before the WACC | Inside the grid |
+|---|---|---|---|---|---|---|---|
+| Regressed on the 60 monthly returns before the filing | 152 | 2021-12-13 to 2024-12-20 | 0.35 to 2.36 (0.97) | 56.3% | 57.9% | 65.4% | 36 |
+| 1, fewer than 60 returns stored before the filing | 204 | 2017-03-23 to 2024-02-27 | 1 | 52.0% | 50.1% | 52.6% | 54 |
 
 So the improvement comes mostly from the market weights, not the betas: on
-the cases with a regressed beta the WACC moves the median gap only a little
-from where Treasury + 5% had it (57.9% against 58.3%), and for single
-companies it can go either way (Apple FY2022 above moved from -35.3% to
--42.6%). A beta
+the cases with a regressed beta the old rule's WACC moved the median gap
+only a little from where Treasury + 5% had it (57.9% against 58.3%), and
+for single companies it can go either way (Apple FY2022 above moved from
+-45.2% to -50.1%, or -35.3% to -42.6% under the old rule). A beta
 measured on five past years says how a share moved with the market then; it
 does not make a two-year-later price easier to hit.
 
-The default DCF was below the later price in 236 of 356 cases (270 before
-the WACC). For the 2022 to 2024 filings the regressed betas spread the WACC
+The default DCF was below the later price in 289 of 356 cases (307 before
+the WACC; 236 and 270 under the old terminal rule). For the 2022 to 2024 filings the regressed betas spread the WACC
 from 3.5% to 15.8%, and the later prices were mostly higher: the market was
 discounting these companies at a lower rate, or expecting more growth than
 the last three years showed, than the defaults assume. The market-implied
 terminal growth lies inside the grid's 1.5% to 3.5% in 90 of 356 cases
-(25%), and the later price lies somewhere among the grid's 25 values in 178.
+(25%; read on the old rule's terminal cash flow), and the later price lies
+somewhere among the grid's 25 values in 121 (178 under the old rule, whose
+grid spreads further because growth moves its values).
 
 **Stock pay in the backtest.** Stock pay is counted once, as on the card:
 inside the operating margin for 281 of the 356 cases, a separate line for
 the 75 whose filings then tagged no depreciation. Each case that tags stock
 pay (340) also keeps the value with it added back (the switch off) on the
 same inputs. The median stock pay is 0.99% of revenue; adding it back
-narrows the median gap on those cases to 47.2% and leaves the DCF below the
-later price in 222 of 340. Before the share classes were summed, under the
+narrows the median gap on those cases to 48.0% and leaves the DCF below the
+later price in 259 of 340 (47.2% and 222 under the old terminal rule). Before the share classes were summed, under the
 double count the backtest had 302 cases and a median gap of 53.5% (214 below
 the later price); before stock pay was counted at all, 318 cases and 50.3%.
 A smaller gap is not a reason to leave
@@ -4385,14 +4410,16 @@ not reinvested:
     gap with dividends = DCF value / (later price + dividends received) - 1
 
 Coca-Cola's fiscal 2023 10-K, filed on 20 February 2024: the default DCF gave
-$72.10 against $79.84 two years later, a gap of -9.7%. In those two years
+$52.06 against $79.84 two years later, a gap of -34.8% ($72.10 and -9.7%
+under the old terminal rule). In those two years
 eight dividends went ex, four of $0.485 and four of $0.51, $3.98 in all, so
-the owner had $79.84 + $3.98 = $83.82, and the gap is 72.10 / 83.82 - 1 =
--14.0%. Over all 356 cases the median absolute gap is 50.8% against the price
-alone and 50.6% against price plus dividends; on the 306 cases that received
-a dividend, 48.0% and 46.0%, the dividends a median 3.7% of the later price.
-Most defaults sit below the later price (236 of 356), and adding the dividends
-puts the bar higher still (244 below), so for those the gap widens; for the
+the owner had $79.84 + $3.98 = $83.82, and the gap is 52.06 / 83.82 - 1 =
+-37.9%. Over all 356 cases the median absolute gap is 53.6% against the price
+alone and 53.5% against price plus dividends; on the 306 cases that received
+a dividend, 51.1% and 51.0%, the dividends a median 3.7% of the later price
+(50.8%, 50.6%, 48.0% and 46.0% under the old rule).
+Most defaults sit below the later price (289 of 356), and adding the dividends
+puts the bar higher still (293 below), so for those the gap widens; for the
 values above the price it narrows. The total is about the same, but the
 comparison is now with what an owner actually had.
 
@@ -5022,7 +5049,7 @@ segment's sales, goes to the passage search.
   2025, while its revenue was read from a tag that covers commissions and
   fees only; reading its net revenue instead (section 2) cleared them.
 
-## 14. The evaluation suite: 1,797,231 checks and 540 questions
+## 14. The evaluation suite: 1,798,487 checks and 540 questions
 
 Section 13 lists tests written for one case at a time. The evaluation suite
 (`python -m equity_desk.evaluation`) checks everything at once, and its
@@ -5034,7 +5061,7 @@ with `--freeze`.
 
 To see this for yourself, run `python -m equity_desk.evaluation --check`. It
 takes about two minutes and prints, among other lines, "Financial checks:
-1,797,187 of 1,797,231 pass" and "Questions: 540", then "No score below
+1,798,443 of 1,798,487 pass" and "Questions: 540", then "No score below
 results/eval_scores.json." Those totals are the `counts` at the top of that
 file. The automatic build runs the same command in the step called
 "Evaluation suite" in `.github/workflows/ci.yml`. If any score, or the number
@@ -5264,7 +5291,7 @@ database, and compare.
   then, the split factor from the price data's split file, the enterprise
   value and the three multiples. Four checks a month end: the inputs, P/E,
   EV/EBIT and EV/revenue, "not available" ones included.
-- **Every figure on the Company view (878,425 checks, all pass).** The
+- **Every figure on the Company view (879,681 checks, all pass).** The
   checks above test the database. This one tests the page a reader sees.
   For each of the 100 companies it draws the Company view exactly as the app
   does: the four statements with every stored year and the TTM column, the
@@ -5730,7 +5757,7 @@ Two kinds of number come out of these runs, and they deserve different
 trust:
 
 - **Counts and scores** (15,984 of 15,984 ratios agree, 83.3% coverage, a
-  median gap of 50.8% in the backtest, 356 of 356 faithful answers, 20.2% of
+  median gap of 53.6% in the backtest, 356 of 356 faithful answers, 20.2% of
   peers in the same industry) depend only on the data and the code. Anyone
   who runs the command on the same commit gets the same number, and the
   automated tests on GitHub recompute most of them on every change.

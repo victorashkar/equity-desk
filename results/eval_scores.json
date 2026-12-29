@@ -1,7 +1,7 @@
 {
   "run": {
     "command": "python -m equity_desk.evaluation --freeze",
-    "started_at": "2026-12-29T00:13:46-08:00",
+    "started_at": "2026-12-29T05:50:51-08:00",
     "machine": {
       "os": "macOS 26.5.1",
       "arch": "arm64",
@@ -17,7 +17,7 @@
       "scikit-learn": "1.9.1",
       "networkx": "3.6.1"
     },
-    "commit": "040cbdf106ef",
+    "commit": "c4ab2d701dcb",
     "uncommitted_code_or_data": false
   },
   "extract_retrieved": "2026-12-22",
@@ -52,9 +52,9 @@
   },
   "counts": {
     "questions": 540,
-    "checks": 1797231,
-    "checks_passed": 1797187,
-    "company_view_figures": 878425
+    "checks": 1798487,
+    "checks_passed": 1798443,
+    "company_view_figures": 879681
   },
   "checks": {
     "fact": {
@@ -2139,8 +2139,8 @@
       "failures": []
     },
     "company_view": {
-      "checked": 878425,
-      "passed": 878425,
+      "checked": 879681,
+      "passed": 879681,
       "pass_rate": 1.0,
       "by_card": {
         "beta": {
@@ -2156,12 +2156,12 @@
           "passed": 11536
         },
         "dcf": {
-          "checked": 12333,
-          "passed": 12333
+          "checked": 12941,
+          "passed": 12941
         },
         "dcf 3d view": {
-          "checked": 33123,
-          "passed": 33123
+          "checked": 32929,
+          "passed": 32929
         },
         "dupont": {
           "checked": 33495,
@@ -2208,8 +2208,8 @@
           "passed": 2837
         },
         "scenarios": {
-          "checked": 6477,
-          "passed": 6477
+          "checked": 7395,
+          "passed": 7395
         },
         "segments": {
           "checked": 75560,
@@ -2228,8 +2228,8 @@
           "passed": 145592
         },
         "terminal value": {
-          "checked": 5232,
-          "passed": 5232
+          "checked": 5156,
+          "passed": 5156
         },
         "valuation history": {
           "checked": 114123,
