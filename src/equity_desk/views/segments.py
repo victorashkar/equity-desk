@@ -165,10 +165,13 @@ def segment_figure(parts: list[dict], years_: list[dict], dark: bool = True) -> 
     fig.update_layout(template=theme.plotly_template(theme.figure_theme(dark), GROUND),
                       height=HEIGHT, hovermode="closest", margin=dict(l=8, r=8, t=10, b=8),
                       barmode="relative", bargap=0.25,
-                      legend=dict(orientation="h", y=-0.15, font_size=theme.px(t["text-xs"])),
+                      legend=dict(orientation="h", yanchor="bottom", y=1.02, x=0, font_size=theme.px(t["text-xs"])),
                       hoverlabel=dict(align="left", font_size=theme.px(t["text-xs"])))
-    fig.update_xaxes(type="category", automargin=True, tickfont_size=theme.px(t["text-xs"]))
-    fig.update_yaxes(tickprefix="$", ticksuffix="m", separatethousands=True, zeroline=True,
+    # Short year ticks ("FY17") for a 375 px phone; the hover and the table
+    # keep the full "FY2017". The legend sits above the bars, clear of them.
+    fig.update_xaxes(type="category", automargin=True, tickfont_size=theme.px(t["text-xs"]),
+                     tickvals=periods, ticktext=[f"FY{p[-2:]}" for p in periods])
+    fig.update_yaxes(tickprefix="$", ticksuffix="m", tickformat=",.0f", zeroline=True,
                      zerolinecolor=t["border-strong"], automargin=True,
                      tickfont_size=theme.px(t["text-xs"]))
     return fig
