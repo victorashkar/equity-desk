@@ -12,7 +12,8 @@
    (python_quality), and every Beneish M-score index and score of the same
    mart, and every DSO, DIO, DPO and cash conversion cycle of
    mart.working_capital (python_working_capital), and every bar and shareholder
-   yield of mart.capital_allocation (python_capital_allocation). Percentages and multiples must agree within
+   yield of mart.capital_allocation (python_capital_allocation), and the
+   coefficients of every regression of mart.warranted_fits (ols). Percentages and multiples must agree within
    0.01 percentage points / 0.0001; dollar amounts within one dollar. A ratio
    that is NULL in SQL must also be uncomputable in Python (missing stays missing).
 2. XBRL concept coverage: share of the 25 core dictionary concepts found for
@@ -43,6 +44,9 @@
    income model gets a value from its defaults, the reason for each that does
    not, a check that its sensitivity grid centre equals the base case, and
    each value per share and implied price-to-book against the close.
+   Warranted multiples: n, R-squared, coefficients and standard errors of
+   every regression, who is left out and why, and the fit without the
+   companies whose own ROIC, growth or payout is extreme.
 7. Filing library (library.py, search.py): how often the section split
    found the key items across every fetched filing (from the committed
    library_summary.json), hit rate and mean reciprocal rank of the TF-IDF
@@ -89,6 +93,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import statistics
 import sys
 import time
@@ -1152,6 +1157,162 @@ def capital_allocation_report(c: dict, rec: dict) -> str:
         f"{rec['checked']:,} values ({rec['both_missing']:,} missing in both)"])
 
 
+# ---------------------------------------------------------- warranted multiples
+
+WARRANTED_INPUTS = {"ev_ebit": ("roic", "revenue_growth"), "pe": ("revenue_growth", "payout")}
+WARRANTED_FENCE = 8        # interquartile ranges beyond the quartiles
+
+
+def _quantile(xs: list[float], q: float) -> float:
+    """Linear interpolation between order statistics (PERCENTILE.INC)."""
+    ys = sorted(xs)
+    h = (len(ys) - 1) * q
+    i = int(h)
+    return ys[i] + (h - i) * (ys[min(i + 1, len(ys) - 1)] - ys[i])
+
+
+def ols(y: list[float], columns: list[list[float]]) -> dict | None:
+    """Least squares by the normal equations in deviations from the mean, in
+    plain Python with exact sums (math.fsum) and one or two columns: written
+    apart from multiples.least_squares (numpy) and warranted_fits (DuckDB)."""
+    n, k = len(y), len(columns)
+    if n < k + 2:
+        return None
+    my, means = math.fsum(y) / n, [math.fsum(c) / n for c in columns]
+    dy = [v - my for v in y]
+    dx = [[v - m for v in c] for c, m in zip(columns, means)]
+
+    def dot(a, b):
+        return math.fsum(p * q for p, q in zip(a, b))
+
+    if k == 1:
+        s11 = dot(dx[0], dx[0])
+        if s11 == 0:
+            return None
+        slopes, inverse = [dot(dx[0], dy) / s11], [[1 / s11]]
+    else:
+        s11, s22, s12 = dot(dx[0], dx[0]), dot(dx[1], dx[1]), dot(dx[0], dx[1])
+        det = s11 * s22 - s12 * s12
+        if det == 0:
+            return None
+        inverse = [[s22 / det, -s12 / det], [-s12 / det, s11 / det]]
+        s1y, s2y = dot(dx[0], dy), dot(dx[1], dy)
+        slopes = [inverse[0][0] * s1y + inverse[0][1] * s2y, inverse[1][0] * s1y + inverse[1][1] * s2y]
+    residuals = [d - sum(b * c[i] for b, c in zip(slopes, dx)) for i, d in enumerate(dy)]
+    sse, sst = dot(residuals, residuals), dot(dy, dy)
+    s2 = sse / (n - k - 1)
+    spread = sum(means[i] * inverse[i][j] * means[j] for i in range(k) for j in range(k))
+    return {"n": n, "intercept": my - sum(b * m for b, m in zip(slopes, means)), "slopes": slopes,
+            "intercept_se": math.sqrt(s2 * (1 / n + spread)),
+            "slope_ses": [math.sqrt(s2 * inverse[i][i]) for i in range(k)],
+            "r_squared": 1 - sse / sst, "residual_se": math.sqrt(s2)}
+
+
+def python_warranted(companies: dict[str, dict]) -> dict:
+    """The warranted multiples of one basis and multiple, from plain figures.
+
+    `companies` maps a ticker to: finance (bool), multiple (None when a line
+    is missing), positive (whether the figure it divides by and the enterprise
+    value are above zero), capital_ok (False when ROIC would be on invested
+    capital at or below zero), x1, x2, figure, claims (None for P/E), shares
+    (None when the value is per share already) and basis_per_share.
+    Returns {"fences", "fits": {"1", "2", "both"}, "rows": {ticker: {...}}}."""
+    usable = {t: c for t, c in companies.items()
+              if not c["finance"] and c["multiple"] is not None and c["positive"]}
+    values = [c["multiple"] for c in usable.values()]
+    fences = None
+    if values:
+        q1, q3 = _quantile(values, 0.25), _quantile(values, 0.75)
+        fences = (q1 - WARRANTED_FENCE * (q3 - q1), q3 + WARRANTED_FENCE * (q3 - q1))
+    sample = {t: c for t, c in sorted(usable.items()) if fences[0] <= c["multiple"] <= fences[1]
+              and c["capital_ok"] and c["x1"] is not None and c["x2"] is not None}
+    y = [c["multiple"] for c in sample.values()]
+    x1, x2 = [c["x1"] for c in sample.values()], [c["x2"] for c in sample.values()]
+    fits = {"1": ols(y, [x1]), "2": ols(y, [x2]), "both": ols(y, [x1, x2])}
+    rows = {}
+    for t, c in companies.items():
+        f, b = fits["both"], None
+        row = {"included": t in sample, "fitted_multiple": None, "residual": None, "value_per_share": None}
+        if t in sample and f is not None:
+            b = f["intercept"] + f["slopes"][0] * c["x1"] + f["slopes"][1] * c["x2"]
+            row["fitted_multiple"], row["residual"] = b, c["multiple"] - b
+            if b > 0:
+                equity = b * c["figure"] - (c["claims"] or 0.0)
+                row["value_per_share"] = equity if c["basis_per_share"] else equity / c["shares"]
+        rows[t] = row
+    return {"fences": fences, "fits": fits, "rows": rows}
+
+
+def warranted_summary(con) -> dict:
+    """R-squared, n and coefficients of every regression of mart.warranted_fits
+    against the plain-Python normal equations, who is left out and why, and
+    what the two-variable fits become when companies whose own ROIC, growth or
+    payout lies beyond the same eight interquartile ranges are dropped too
+    (the mart drops on the multiple only)."""
+    out: dict = {"fits": {}, "left_out": {}, "without_extreme_figures": {}}
+    worst = 0.0
+    samples: dict[tuple[str, str], list[tuple]] = {}
+    for basis, multiple, *r in con.execute(
+            "SELECT basis, multiple, ticker, actual_multiple, input_1, input_2 "
+            "FROM mart.warranted_sample WHERE included ORDER BY ALL").fetchall():
+        samples.setdefault((basis, multiple), []).append(tuple(r))
+    for (basis, multiple, model, engine, n, r2, s, a, ea, n1, b1, e1, n2, b2, e2) in con.execute(
+            "SELECT basis, multiple, model, engine, n, r_squared, residual_se, intercept, intercept_se, "
+            "input_1_name, slope_1, slope_1_se, input_2_name, slope_2, slope_2_se "
+            "FROM mart.warranted_fits ORDER BY basis, multiple, engine, model").fetchall():
+        rows = samples[(basis, multiple)]
+        y = [r[1] for r in rows]
+        by_name = dict(zip(WARRANTED_INPUTS[multiple], ([r[2] for r in rows], [r[3] for r in rows])))
+        names = [n1] if n2 is None else [n1, n2]
+        py = ols(y, [by_name[k] for k in names])
+        stored = [a, b1] + ([] if n2 is None else [b2])
+        worst = max([worst] + [abs(p - q) for p, q in zip(stored, [py["intercept"], *py["slopes"]])])
+        slopes = {n1: round(b1, 4)} | ({} if n2 is None else {n2: round(b2, 4)})
+        errors = {n1: round(e1, 4)} | ({} if n2 is None else {n2: round(e2, 4)})
+        out["fits"].setdefault(basis, {}).setdefault(multiple, {})[model] = {
+            "engine": engine, "n": n, "r_squared": round(r2, 4), "residual_se": round(s, 2),
+            "intercept": round(a, 4), "intercept_se": round(ea, 4), "slopes": slopes,
+            "slope_ses": errors}
+    out["coefficients_within_1e-9"] = worst < 1e-9
+    for (basis, multiple), rows in samples.items():
+        kept, dropped = rows, []
+        for i in (2, 3):
+            q1, q3 = (_quantile([r[i] for r in rows], q) for q in (0.25, 0.75))
+            low, high = q1 - WARRANTED_FENCE * (q3 - q1), q3 + WARRANTED_FENCE * (q3 - q1)
+            dropped += [r[0] for r in rows if not low <= r[i] <= high]
+        kept = [r for r in rows if r[0] not in dropped]
+        f = ols([r[1] for r in kept], [[r[2] for r in kept], [r[3] for r in kept]])
+        out["without_extreme_figures"].setdefault(basis, {})[multiple] = {
+            "dropped": sorted(set(dropped)), "n": f["n"], "r_squared": round(f["r_squared"], 4),
+            "slopes": dict(zip(WARRANTED_INPUTS[multiple], (round(b, 4) for b in f["slopes"]))),
+            "slope_ses": dict(zip(WARRANTED_INPUTS[multiple], (round(e, 4) for e in f["slope_ses"])))}
+    for basis, multiple, reason, tickers in con.execute(
+            "SELECT basis, multiple, excluded_reason, list(ticker ORDER BY ticker) "
+            "FROM mart.warranted_multiples WHERE NOT included GROUP BY ALL "
+            "ORDER BY basis, multiple, count(*) DESC, excluded_reason").fetchall():
+        out["left_out"].setdefault(basis, {}).setdefault(multiple, {})[reason] = tickers
+    return out
+
+
+def warranted_report(w: dict) -> str:
+    lines = ["Warranted multiples (least squares across the non-finance companies; coefficients "
+             + ("agree" if w["coefficients_within_1e-9"] else "DO NOT AGREE")
+             + " with a plain-Python fit within 1e-9):"]
+    labels = {"ev_ebit": "EV/EBIT", "pe": "P/E"}
+    for basis, by_multiple in w["fits"].items():
+        for multiple, models in by_multiple.items():
+            for model, f in models.items():
+                slopes = ", ".join(f"{k} {b:+.2f} (se {f['slope_ses'][k]:.2f})"
+                                   for k, b in f["slopes"].items())
+                lines.append(f"  {basis} {labels[multiple]} on {model}: n {f['n']}, R-squared "
+                             f"{f['r_squared']:.4f}, intercept {f['intercept']:.2f}, {slopes}")
+            e = w["without_extreme_figures"][basis][multiple]
+            lines.append(f"  {basis} {labels[multiple]} without {', '.join(e['dropped']) or 'nobody'} "
+                         f"(own figure beyond eight interquartile ranges): n {e['n']}, R-squared "
+                         f"{e['r_squared']:.4f}")
+    return "\n".join(lines)
+
+
 def shown_calendar_year(calendars: dict[str, dict[int, dict]], companies: int) -> int | None:
     """The screener's calendar year, recomputed: the latest year at least
     half the companies have calendar-year revenue for."""
@@ -1525,7 +1686,7 @@ SCREENS: list[tuple[str, list[scr.Filter], str, bool]] = [
     ("all eleven fiscal-year metrics bounded, by EV/EBIT",
      [scr.Filter(m.key, -1e9, 1e9) for m in scr.METRICS
       if m.key not in scr.NO_FY_VERSION and m.source not in ("quality", "working_capital",
-                                                               "capital_allocation")],
+                                                               "capital_allocation", "warranted")],
      "ev_ebit", False),
 ]
 
@@ -2121,6 +2282,7 @@ def run(extract_dir: Path = config.EXTRACT_DIR, as_of: date | None = None) -> di
         "stock_based_compensation": sbc_effect(con),
         "market": market_coverage(con),
         "multiples_history": multiples_history_summary(con),
+        "warranted_multiples": warranted_summary(con),
         "valuation_backtest": backtest.run(con, extract_dir),
         "dividends": dividends.summary(con),
         "library": library_summary(con, extract_dir),
@@ -2309,6 +2471,8 @@ def report(r: dict) -> str:
     lines.append(market_report(r["market"]))
     if "multiples_history" in r:
         lines.append(multiples_history_report(r["multiples_history"]))
+    if "warranted_multiples" in r:
+        lines.append(warranted_report(r["warranted_multiples"]))
     lines.append(backtest.report(r["valuation_backtest"]))
     if "dividends" in r:
         lines.append(dividends.report(r["dividends"]))

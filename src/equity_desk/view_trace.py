@@ -41,7 +41,8 @@ read back and matched to the record it came from:
   terminal     the terminal value cross-check's table by position and its
                WACC by exit multiple grid to valuation.terminal_check and
                exit_sensitivity; the exit multiple to multiples.exit_multiple
-  football     the bars to multiples.value, the DCF grid and the 52-week
+  football     the bars to multiples.value, mart.warranted_multiples (with its
+               table by position), the DCF grid and the 52-week
                range recomputed from the raw price file; the bridge table to
                the peers' points; each peer's close to its raw price file
   projection   the statements and chart to projection.project, the
@@ -1814,6 +1815,69 @@ def check_simulation(card: Card, src: Sources, inputs: val.Inputs, ov: dict, box
     card.prose(note, np_, "simulation note")
 
 
+def check_warranted(card: Card, src: Sources, detail, pool: Pool) -> list[float]:
+    """The warranted multiples table under the football field: the fit, the
+    company's figures, the multiples, the residual and the value per share by
+    position against mart.warranted_multiples and mart.warranted_fits read
+    here, or the reason exactly where the mart leaves the company out. Adds
+    the figures to `pool` for the row's hover and returns the values per share
+    the chart's row must span."""
+    rows = {r[0]: r[1:] for r in src.con.execute(
+        "SELECT w.multiple, w.input_1, w.input_2, w.actual_multiple, w.fitted_multiple, w.residual, "
+        "w.value_per_share, w.excluded_reason, w.fence_high, f.n, f.r_squared, f.residual_se, "
+        "f.intercept, f.slope_1, f.slope_2 FROM mart.warranted_multiples w "
+        "LEFT JOIN mart.warranted_fits f ON f.basis = w.basis AND f.multiple = w.multiple "
+        "AND f.engine = 'numpy' WHERE w.ticker = ? AND w.basis = 'fy'", [src.ticker]).fetchall()}
+    pool.add("number", 6000, "SIC code, the first of the finance filers")
+    pool.add("number", 6799, "SIC code, the last of the finance filers")
+    pool.add("pct", 0.10, "the example of a ratio as a fraction")
+    pool.add("number", 0.10, "the example of a ratio as a fraction")
+    table = next((c for c in walk(detail) if getattr(c, "id", None) == "warranted-table"), None)
+    if table is None:            # a company without peers has no football field
+        return []
+    _, body = rows_of(table)
+    card.ledger.add(len(body) == len(rows) == 2, src.ticker, card.card, "warranted rows",
+                    str(len(body)), "count", "EV/EBIT and P/E in mart.warranted_multiples")
+    values = []
+    for cells, key in zip(body, ("ev_ebit", "pe")):
+        x1, x2, actual, fitted, residual, value, reason, fence, n, r2, se, a, b1, b2 = rows[key]
+        where = f"warranted {key}"
+        for kind, v, name in (("number", n, "n"), ("number", r2, "r_squared"), ("x", se, "residual_se"),
+                              ("number", a, "intercept"), ("number", None if b1 is None else abs(b1), "slope_1"),
+                              ("number", None if b2 is None else abs(b2), "slope_2")):
+            pool.add(kind, v, f"mart.warranted_fits.{name} ({key})")
+        for kind, v, name in (("x", actual, "actual_multiple"), ("x", fitted, "fitted_multiple"),
+                              ("x", fence, "fence_high"), ("usd", value, "value_per_share")):
+            pool.add(kind, v, f"mart.warranted_multiples.{name} ({key})")
+        fit = tokens(text_of(cells[1]))
+        for t, v, name in zip(fit, (a, abs(b1), abs(b2), n, r2, se),
+                              ("intercept", "slope_1", "slope_2", "n", "r_squared", "residual_se")):
+            card.ledger.add(close_to(t.value, v, t.tol), src.ticker, card.card, f"{where} {name}",
+                            t.text, t.kind, f"mart.warranted_fits.{name} is {v!r}")
+        signs = [b < 0 for b in (b1, b2)]
+        card.ledger.add(len(fit) == 6 and [s == "-" for s in re.findall(r" ([+-]) [0-9.]+ x ",
+                                                                      text_of(cells[1]))] == signs,
+                        src.ticker, card.card, f"{where} signs", text_of(cells[1]), "sign",
+                        "the signs of the two slopes in mart.warranted_fits")
+        if reason is not None:
+            text = text_of(cells[2])
+            card.ledger.add(text.startswith(f"{NA}: {reason}"), src.ticker, card.card, f"{where} reason",
+                            text, "not available", f"mart.warranted_multiples gives {reason!r}")
+            continue
+        for t, v in zip(tokens(text_of(cells[2])), (x1, x2)):
+            card.ledger.add(close_to(t.value, v, t.tol), src.ticker, card.card, f"{where} figures",
+                            t.text, t.kind, f"mart.warranted_multiples input is {v!r}")
+        for cell, v, name in zip(cells[3:], (fitted, actual, residual, value),
+                                 ("fitted_multiple", "actual_multiple", "residual", "value_per_share")):
+            card.cell(text_of(cell), v, f"mart.warranted_multiples.{name}", f"{where} {name}")
+        pool.add("x", residual, f"mart.warranted_multiples.residual ({key})")
+        pool.add("pct", x1, f"mart.warranted_multiples.input_1 ({key})")
+        pool.add("pct", x2, f"mart.warranted_multiples.input_2 ({key})")
+        if value is not None:
+            values.append(value)
+    return values
+
+
 def check_football(card: Card, src: Sources, inputs: val.Inputs, ov: dict, peers: list[str],
                    fig, detail, pool: Pool) -> None:
     con = src.con
@@ -1837,6 +1901,7 @@ def check_football(card: Card, src: Sources, inputs: val.Inputs, ov: dict, peers
                                  [f.ticker]).fetchall():
             p.add("accession", a[0], f"an accession of {f.ticker}")
     p.add("date", v.as_of, "multiples.value as of")
+    warranted = check_warranted(card, src, detail, p)
     a = inputs.assumptions(ov)
     want: dict[str, tuple] = {}
     if inputs.base is not None and a is not None and a.discount_rate > a.terminal_growth:
@@ -1847,6 +1912,9 @@ def check_football(card: Card, src: Sources, inputs: val.Inputs, ov: dict, peers
     for b in v.bars:
         if b.plotted:
             want[b.method.label] = (b.low.per_share, b.high.per_share, f"multiples.value {b.method.key}")
+    if warranted:
+        want[mu.WARRANTED_LABEL] = (min(warranted), max(warranted),
+                                    "mart.warranted_multiples.value_per_share, fiscal year")
     rng = raw_range(src.extract_dir, inputs.ticker)
     if rng is not None:
         want["52-week traded range"] = (rng[0], rng[1], "raw Yahoo price file, 52-week low and high")
@@ -1862,7 +1930,7 @@ def check_football(card: Card, src: Sources, inputs: val.Inputs, ov: dict, peers
                     card.value(base, w and w[0], 1e-6, w[2] if w else "no source", f"football {y} low", "usd")
                     card.value(base + x, w and w[1], 1e-6, w[2] if w else "no source", f"football {y} high", "usd")
                     seen.add(y)
-            elif trace.name and "one peer" in trace.name:
+            elif trace.name and trace.name.endswith((", one peer", ", one multiple")):
                 for y, x in zip(trace.y, trace.x):
                     w = want.get(y)
                     card.value(x, w and w[0], 1e-6, w[2] if w else "no source", f"football {y} point", "usd")
