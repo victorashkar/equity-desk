@@ -109,8 +109,9 @@ CHARTS: dict[str, ChartSpec] = {
     "dcf-football": ChartSpec(
         "Football field: value per share by method", "The DCF across its 25-cell sensitivity "
         "grid; the five nearest peers' EV/Revenue, EV/EBIT, EV/EBITDA and P/E from their latest "
-        "10-K and close, bridged to a value per share; the 52-week range from the stored daily "
-        "highs and lows.", "Method", "US$ per share", base_label="Low",
+        "10-K and close, bridged to a value per share; the warranted EV/EBIT and P/E of "
+        "mart.warranted_multiples through the same bridge; the 52-week range from the stored "
+        "daily highs and lows.", "Method", "US$ per share", base_label="Low",
         length_label="High minus low", extras=((1, "High"), (2, "Basis"))),
     "dcf-tornado": ChartSpec(
         "Tornado: effect of each assumption on value per share", "The DCF recomputed with one "
@@ -240,7 +241,8 @@ CHARTS: dict[str, ChartSpec] = {
     "scr-scatter": ChartSpec(
         "Screener scatter by SIC division", "The screener's rows for the filters set: the ratio "
         "marts (latest fiscal year or TTM, SEC EDGAR XBRL) and mart.valuation_snapshot (the "
-        "latest stored close); the division medians are of the plotted companies. Percent "
+        "latest stored close); the division medians are of the plotted companies, the regression "
+        "line and its 95% band from mart.warranted_fits. Percent "
         "metrics are in percent, multiples in times.", "Ticker", "", points=True,
         extras=((1, "Company or median"), (4, "Horizontal formula"), (5, "Vertical formula"))),
     "wl-corr": ChartSpec(

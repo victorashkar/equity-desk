@@ -141,6 +141,14 @@ tables, and compares them with what the warehouse holds.
              Four checks a row: the inputs (month end, close, basis, period
              end, the figures, debt, cash, other claims, shares, split
              factor, market cap and enterprise value) and each multiple.
+  warranted  Every row of mart.warranted_multiples and mart.warranted_fits
+             recomputed from the raw 10-K and 10-Q facts and the raw price,
+             dividend and split files: each multiple, ROIC, revenue growth
+             and payout, the eight-IQR fences, who is left out with the
+             reason, n, R-squared, the coefficients and standard errors of
+             every regression by normal equations in plain Python
+             (bench.ols), and each fitted multiple, residual and value per
+             share.
   cover_classes
              Every cover-page count of the companies with more than one
              class of common stock (share_classes.py), traced to the rows of
@@ -240,9 +248,10 @@ from . import multiples_history as mh
 from . import share_classes
 from .bench import (PCT_TOL, TTM_USD, USD_TOL, add_average_balances, add_printed_loans,
                     DUPONT_PARTS, PIOTROSKI, QUALITY_FIGURES, calendar_comparisons, cover_counts,
-                    WORKING_CAPITAL_DAYS, WORKING_CAPITAL_FIGURES,
+                    WARRANTED_INPUTS, WORKING_CAPITAL_DAYS, WORKING_CAPITAL_FIGURES,
                     CAPITAL_ALLOCATION_BARS, CAPITAL_ALLOCATION_YIELDS, python_capital_allocation,
-                    python_calendar, python_dupont, python_quality, python_working_capital,
+                    python_calendar, python_dupont, python_quality, python_warranted,
+                    python_working_capital,
                     python_ratios, python_ttm_growth, python_ttm_ratios, shown_calendar_year)
 from .concepts import (BRIDGE_CONCEPTS, CAPITAL_ALLOCATION_CONCEPTS, CONCEPTS, DCF_CONCEPTS, QUALITY_CONCEPTS, WORKING_CAPITAL_CONCEPTS, CONCEPTS_BY_KEY, CORE_CONCEPTS, PROVISION_PARTS,
                        TEMPORARY_EQUITY, TOTAL_EQUITY_WITH_NCI, TOTAL_PROVISION)
@@ -2205,6 +2214,190 @@ def multiples_history_checks(con, extract_dir: Path = config.EXTRACT_DIR) -> Fam
     return fam
 
 
+# ============================================================ warranted multiples
+WARRANTED_TOL = 1e-9        # relative for values, absolute for coefficients and residuals
+WARRANTED_REASONS = {"ev_ebit": ("operating income not available", "operating income not positive"),
+                     "pe_fy": ("diluted EPS not available", "loss: earnings not positive"),
+                     "pe_ttm": ("net income not available", "loss: earnings not positive")}
+
+
+def raw_ex_dividends(ticker: str, extract_dir: Path) -> list[tuple[str, float]]:
+    """(ex-date, cash per share on the closes' split basis) from the raw
+    dividend file of the price response; empty for a company that paid none."""
+    from .dividends import on_close_basis
+    path = extract_dir / "prices" / f"{ticker}_dividends.json"
+    if not path.exists():
+        return []
+    split_file = extract_dir / "prices" / f"{ticker}_splits.json"
+    splits = json.loads(split_file.read_text()) if split_file.exists() else []
+    return [(d["date"], d["amount"]) for d in on_close_basis(ticker, json.loads(path.read_text()), splits)]
+
+
+def raw_warranted_inputs(ticker: str, extract_dir: Path, raw: RawFacts, facts: list[dict],
+                         years: dict[int, dict[str, float]], quarters: list[dict],
+                         q_values: dict[tuple[int, int], dict[str, float]],
+                         splits: list[tuple[str, float]], finance: bool) -> dict[tuple[str, str], dict]:
+    """The regression figures of one company from the raw files, by (basis,
+    multiple), in the shape bench.python_warranted takes, with the reason a
+    figure of its own leaves it out (None when only the eight-IQR cut can)."""
+    price_file = extract_dir / "prices" / f"{ticker}.csv"
+    close = _close(price_file)[0] if price_file.exists() else None
+    cov = raw_cover_shares(raw, splits)
+    shares = cov[0] * cov[2] if cov else None
+    cap = close * shares if close is not None and shares is not None else None
+    dividends = raw_ex_dividends(ticker, extract_dir)
+
+    def total(*xs):
+        return None if None in xs else sum(xs)
+
+    fy = max(years)
+    last, before = years[fy], years.get(fy - 1, {})
+    ends = {f["fiscal_year"]: str(f["period_end"])[:10] for f in facts
+            if f["ticker"] == ticker and f["concept"] in ("total_assets", "equity", "net_income")}
+    other = raw_other_claims(last)
+    ni = last.get("net_income")
+    payout = None
+    if ni is not None and ni > 0:
+        if last.get("dividends_paid") is not None:
+            payout = last["dividends_paid"] / ni
+        else:
+            start = ends.get(fy - 1) or (date.fromisoformat(ends[fy]) - timedelta(days=365)).isoformat()
+            payout = None if any(start < d <= ends[fy] for d, _ in dividends) else 0.0
+    eps = last.get("eps_diluted")
+    if eps is not None:
+        eps /= split_since(splits, raw_eps_filed(facts, raw, ticker, fy))
+    net_debt = total(last.get("long_term_debt"), last.get("short_term_debt"),
+                     None if last.get("cash") is None else -last["cash"])
+    ratios = python_ratios({fy: last, fy - 1: before})
+
+    q = max(quarters, key=lambda r: r["period_end"]) if quarters else None
+    key = (q["fiscal_year"], q["fiscal_quarter"]) if q else (0, 0)
+    ttm = python_ttm_ratios([(r["fiscal_year"], r["fiscal_quarter"], r["period_start"], r["period_end"])
+                             for r in quarters], q_values)
+    bal = q_values.get(key, {})
+    q_debt = total(bal.get("long_term_debt"), bal.get("short_term_debt"),
+                   None if bal.get("cash") is None else -bal["cash"])
+    ttm_ni = ttm.get((*key, "net_income"))
+    ttm_payout = None
+    if ttm_ni is not None and ttm_ni > 0 and shares is not None:
+        start = sorted(quarters, key=lambda r: r["period_end"])[-4]["period_start"]
+        ttm_payout = sum(a for d, a in dividends if start <= d <= q["period_end"]) * shares / ttm_ni
+
+    def ev_ebit(ebit, debt, equity, roic, growth):
+        claims = total(debt, other)
+        ev = total(cap, claims)
+        capital = total(equity, debt)
+        return {"figure": ebit, "claims": claims, "ev": ev, "shares": shares, "basis_per_share": False,
+                "multiple": ev / ebit if ev is not None and ebit else None,
+                "positive": ebit is not None and ebit > 0 and ev is not None and ev > 0,
+                "capital_ok": capital is None or capital > 0, "x1": roic, "x2": growth}
+
+    def pe(earnings, value, per_share, growth, pay):
+        return {"figure": earnings, "claims": None, "ev": None, "shares": shares,
+                "basis_per_share": per_share,
+                "multiple": value / earnings if value is not None and earnings else None,
+                "positive": earnings is not None and earnings > 0, "capital_ok": True,
+                "x1": growth, "x2": pay}
+
+    out = {("fy", "ev_ebit"): ev_ebit(last.get("operating_income"), net_debt, last.get("equity"),
+                                      ratios[(fy, "roic")], ratios[(fy, "revenue_growth")]),
+           ("fy", "pe"): pe(eps, close, True, ratios[(fy, "revenue_growth")], payout),
+           ("ttm", "ev_ebit"): ev_ebit(ttm.get((*key, "operating_income")), q_debt, bal.get("equity"),
+                                       ttm.get((*key, "roic")), ttm.get((*key, "revenue_growth"))),
+           ("ttm", "pe"): pe(ttm_ni, cap, False, ttm.get((*key, "revenue_growth")), ttm_payout)}
+    for (basis, multiple), c in out.items():
+        missing, loss = WARRANTED_REASONS[multiple if multiple == "ev_ebit" else f"pe_{basis}"]
+        first, second = (("ROIC not available", "revenue growth not available") if multiple == "ev_ebit"
+                         else ("revenue growth not available", "payout not available"))
+        # In the order the mart applies them; the eight-IQR cut sits between
+        # the two halves and is decided by python_warranted.
+        c["finance"] = finance
+        c["reason"] = ("finance company (SIC 6000 to 6799)" if finance else
+                       "no stored close" if close is None else
+                       missing if c["figure"] is None else
+                       loss if c["figure"] <= 0 else
+                       "no cover-page share count" if c["multiple"] is None and shares is None else
+                       "debt or cash not available" if c["multiple"] is None else
+                       "enterprise value not positive" if not c["positive"] else None)
+        c["input_reason"] = ("ROIC on invested capital that is not positive" if not c["capital_ok"] else
+                             first if c["x1"] is None else second if c["x2"] is None else None)
+    return out
+
+
+def warranted_checks(con, values, q_values, facts: list[dict], raw: dict[str, RawFacts],
+                     extract_dir: Path = config.EXTRACT_DIR) -> Family:
+    """mart.warranted_multiples and mart.warranted_fits, every value recomputed
+    from the raw 10-K, 10-Q, price, dividend and split files: the multiple and
+    its two explanatory figures, the eight-IQR fences, who is left out and
+    why, the coefficients, standard errors, R-squared and n of each fit
+    (bench.ols, normal equations in plain Python), the fitted multiple, the
+    residual and the value per share."""
+    fam = Family("warranted", "measure")
+    splits, cal, finance = raw_splits(extract_dir), _calendar(con), finance_filers(extract_dir)
+    by_company = {t: raw_warranted_inputs(t, extract_dir, raw[t], facts, values[t], cal.get(t, []),
+                                          q_values.get(t, {}), splits.get(t, []), t in finance)
+                  for t in config.COMPANIES if values.get(t)}
+
+    def close_enough(app, want, floor: float = 0.0) -> bool:
+        if app is None or want is None:
+            return app is None and want is None
+        return abs(app - want) <= WARRANTED_TOL * max(floor, abs(want))
+
+    stored: dict[tuple[str, str], dict[str, tuple]] = {}
+    for basis, multiple, t, *r in con.execute(
+            "SELECT basis, multiple, ticker, actual_multiple, input_1, input_2, included, excluded_reason, "
+            "fence_low, fence_high, fitted_multiple, residual, value_per_share "
+            "FROM mart.warranted_multiples ORDER BY ALL").fetchall():
+        stored.setdefault((basis, multiple), {})[t] = tuple(r)
+    fits = {(b, m, model): r for b, m, model, *r in con.execute(
+        "SELECT basis, multiple, model, n, r_squared, residual_se, intercept, intercept_se, slope_1, "
+        "slope_1_se, slope_2, slope_2_se FROM mart.warranted_fits ORDER BY ALL").fetchall()}
+    for (basis, multiple), names in ((k, WARRANTED_INPUTS[k[1]]) for k in
+                                     (("fy", "ev_ebit"), ("fy", "pe"), ("ttm", "ev_ebit"), ("ttm", "pe"))):
+        companies = {t: c[(basis, multiple)] for t, c in by_company.items()}
+        want = python_warranted(companies)
+        got_rows = stored.pop((basis, multiple), {})
+        for t in sorted(set(got_rows) | set(companies)):
+            where = {"ticker": t, "basis": basis, "multiple": multiple}
+            if t not in got_rows or t not in companies:
+                fam.add(False, measure="row", **where, problem="a row on one side only")
+                continue
+            c, w, g = companies[t], want["rows"][t], got_rows[t]
+            low, high = want["fences"]
+            reason = c["reason"] or (
+                "multiple beyond eight interquartile ranges" if not low <= c["multiple"] <= high
+                else c["input_reason"])
+            x1 = c["x1"] if c["capital_ok"] else None
+            for name, app, exp in (("actual_multiple", g[0], c["multiple"]), (names[0], g[1], x1),
+                                   (names[1], g[2], c["x2"]), ("fence_low", g[5], low),
+                                   ("fence_high", g[6], high),
+                                   ("fitted_multiple", g[7], w["fitted_multiple"]),
+                                   ("residual", g[8], w["residual"]),
+                                   ("value_per_share", g[9], w["value_per_share"])):
+                # Relative, and absolute near zero (a residual or a payout of 0).
+                fam.add(close_enough(app, exp, 1.0), measure=name, **where, app=app, raw=exp)
+            fam.add(g[3] == w["included"], measure="included", **where, app=g[3], raw=w["included"])
+            fam.add(g[4] == reason, measure="excluded_reason", **where, app=g[4], raw=reason)
+        for model, k in ((names[0], "1"), (names[1], "2"), (" + ".join(names), "both")):
+            f, g = want["fits"][k], fits.pop((basis, multiple, model), None)
+            where = {"ticker": "all", "basis": basis, "multiple": multiple, "model": model}
+            if f is None or g is None:
+                fam.add(f is None and g is None, measure="fit", **where, app=g, raw=f)
+                continue
+            exp = [f["n"], f["r_squared"], f["residual_se"], f["intercept"], f["intercept_se"]]
+            for b, e in zip(f["slopes"], f["slope_ses"]):
+                exp += [b, e]
+            exp += [None] * (9 - len(exp))
+            for name, app, e in zip(("n", "r_squared", "residual_se", "intercept", "intercept_se",
+                                     "slope_1", "slope_1_se", "slope_2", "slope_2_se"), g, exp):
+                fam.add(close_enough(app, e, 1.0), measure=f"fit {name}", **where, app=app, raw=e)
+    for basis, multiple in stored:
+        fam.add(False, measure="row", basis=basis, multiple=multiple, problem="an unknown regression")
+    for k in fits:
+        fam.add(False, measure="fit", model=str(k), problem="a stored fit nothing recomputes")
+    return fam
+
+
 def cover_class_checks(con, extract_dir: Path = config.EXTRACT_DIR) -> Family:
     """Every multi-class cover-page count traced to its instance rows (see
     the module notes, cover_classes)."""
@@ -2569,6 +2762,7 @@ def run_checks(con, extract_dir: Path = config.EXTRACT_DIR) -> dict[str, Family]
             "cover_classes": cover_class_checks(con, extract_dir),
             "segments": segment_checks(con, values, extract_dir),
             "multiples_history": multiples_history_checks(con, extract_dir),
+            "warranted": warranted_checks(con, values, q_values, facts, raw, extract_dir),
             "company_view": company_view_checks(con, extract_dir, raw, facts)}
 
 

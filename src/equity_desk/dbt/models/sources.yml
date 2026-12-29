@@ -125,3 +125,9 @@ sources:
                     values: [1, 2, 3, 4]
       - name: concepts
         description: The concept dictionary (25 core concepts and 2 bank lines) with tags, statement and plain-English meaning.
+      - name: two_variable_fits
+        description: >
+          The two-variable least squares fits of the warranted multiples, one
+          row per basis and multiple, computed in numpy from
+          mart.warranted_sample (multiples.write_two_variable_fits) between
+          that model and warranted_fits when the Python build runs the models.

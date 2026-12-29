@@ -1790,3 +1790,174 @@ models:
               arguments:
                 min_value: 0
                 max_value: 60
+
+  - name: warranted_sample
+    description: >
+      What the warranted-multiple regressions are fitted on: per company, basis
+      (fy, ttm) and multiple (ev_ebit, pe) the multiple, its two explanatory
+      figures, and included or the reason the company is left out (finance
+      company, a missing or negative multiple, one more than eight
+      interquartile ranges beyond the quartiles, a missing figure).
+    data_tests:
+      - unique_combination:
+          name: warranted_sample_one_row_per_company_basis_and_multiple
+          arguments:
+            columns: [ticker, basis, multiple]
+      - expression_is_true:
+          name: warranted_sample_left_out_exactly_when_there_is_a_reason
+          arguments:
+            expression: included = (excluded_reason is null)
+      - expression_is_true:
+          name: warranted_sample_included_rows_are_positive_and_inside_the_fences
+          arguments:
+            expression: >
+              not included or (actual_multiple > 0 and actual_multiple between fence_low and fence_high
+                and input_1 is not null and input_2 is not null)
+      - expression_is_true:
+          name: warranted_sample_every_company_has_its_four_rows
+          arguments:
+            expression: >
+              (select count(*) from {{ ref('warranted_sample') }})
+                = 4 * (select count(*) from {{ ref('stg_companies') }})
+    columns:
+      - name: ticker
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_companies')
+                field: ticker
+
+  - name: warranted_fits
+    description: >
+      The regressions on warranted_sample's included rows, one per basis,
+      multiple and model, with n, R-squared, the coefficients and their
+      standard errors: one explanatory figure by DuckDB's regr_* aggregates,
+      two by numpy least squares (staging.two_variable_fits).
+    data_tests:
+      - unique_combination:
+          name: warranted_fits_one_row_per_basis_multiple_and_model
+          arguments:
+            columns: [basis, multiple, model]
+      - expression_is_true:
+          name: warranted_fits_numpy_equals_duckdb_normal_equations_within_1e_9
+          arguments:
+            expression: >
+              engine = 'duckdb' or exists (
+                select 1 from (
+                  select count(*) as rows_used, avg(actual_multiple) as my, avg(input_1) as m1, avg(input_2) as m2,
+                         regr_sxx(actual_multiple, input_1) as s11, regr_sxx(actual_multiple, input_2) as s22,
+                         regr_sxy(input_1, input_2) as s12, regr_sxy(actual_multiple, input_1) as s1y,
+                         regr_sxy(actual_multiple, input_2) as s2y
+                  from {{ ref('warranted_sample') }} s
+                  where s.included and s.basis = warranted_fits.basis and s.multiple = warranted_fits.multiple)
+                where rows_used = n
+                  and abs(slope_1 - (s22 * s1y - s12 * s2y) / (s11 * s22 - s12 * s12)) < 1e-9
+                  and abs(slope_2 - (s11 * s2y - s12 * s1y) / (s11 * s22 - s12 * s12)) < 1e-9
+                  and abs(intercept - (my - slope_1 * m1 - slope_2 * m2)) < 1e-9)
+      - expression_is_true:
+          name: warranted_fits_second_figure_never_lowers_r_squared
+          arguments:
+            expression: >
+              engine = 'duckdb' or r_squared >= (select max(o.r_squared) - 1e-12
+                from {{ ref('warranted_fits') }} o where o.engine = 'duckdb'
+                and o.basis = warranted_fits.basis and o.multiple = warranted_fits.multiple)
+    columns:
+      - name: engine
+        data_tests:
+          - not_null
+          - accepted_values:
+              name: warranted_fits_engine_vocabulary
+              arguments:
+                values: [duckdb, numpy]
+      - name: r_squared
+        data_tests:
+          - not_null
+          - accepted_range:
+              arguments: {min_value: 0, max_value: 1}
+
+  - name: warranted_multiples
+    description: >
+      Each company's warranted EV/EBIT and P/E: the two-variable regression's
+      fitted multiple for its own ROIC, growth and payout, the actual multiple,
+      the residual (actual less fitted) and the value per share at the fitted
+      multiple through the bridge from enterprise to equity value; or the
+      reason the company was left out.
+    data_tests:
+      - unique_combination:
+          name: warranted_multiples_one_row_per_company_basis_and_multiple
+          arguments:
+            columns: [ticker, basis, multiple]
+      - expression_is_true:
+          name: warranted_residual_is_actual_less_fitted_within_1e_9
+          arguments:
+            expression: >
+              (included and fitted_multiple is not null
+                and abs(residual - (actual_multiple - fitted_multiple)) <= 1e-9)
+              or (fitted_multiple is null and residual is null)
+      - expression_is_true:
+          name: warranted_excluded_companies_have_a_reason_and_no_fitted_multiple
+          arguments:
+            expression: >
+              included = (excluded_reason is null)
+              and (included or (fitted_multiple is null and value_per_share is null))
+      - expression_is_true:
+          name: warranted_residuals_of_a_fit_average_zero
+          arguments:
+            expression: >
+              abs((select avg(r.residual) from {{ ref('warranted_multiples') }} r
+                   where r.basis = warranted_multiples.basis
+                   and r.multiple = warranted_multiples.multiple)) < 1e-9
+      - expression_is_true:
+          name: warranted_value_per_share_is_the_bridge_at_the_fitted_multiple
+          arguments:
+            expression: >
+              (value_per_share is null) = (value_reason is not null)
+              and (value_per_share is null or abs(value_per_share - case
+                when multiple = 'ev_ebit' then (fitted_multiple * company_figure - net_claims) / shares
+                when basis = 'fy' then fitted_multiple * company_figure
+                else fitted_multiple * company_figure / shares end) <= 1e-9 * abs(value_per_share))
+      - expression_is_true:
+          name: warranted_bridge_at_the_actual_multiple_is_the_close
+          arguments:
+            expression: >
+              not included or abs(price - case
+                when multiple = 'ev_ebit' then (actual_multiple * company_figure - net_claims) / shares
+                when basis = 'fy' then actual_multiple * company_figure
+                else actual_multiple * company_figure / shares end) <= 1e-9 * price
+    columns:
+      - name: basis
+        data_tests:
+          - not_null
+          - accepted_values:
+              name: warranted_multiples_basis_vocabulary
+              arguments:
+                values: [fy, ttm]
+      - name: multiple
+        data_tests:
+          - not_null
+          - accepted_values:
+              name: warranted_multiples_multiple_vocabulary
+              arguments:
+                values: [ev_ebit, pe]
+      - name: excluded_reason
+        data_tests:
+          - accepted_values:
+              name: warranted_multiples_excluded_reason_vocabulary
+              arguments:
+                values:
+                  - finance company (SIC 6000 to 6799)
+                  - no stored close
+                  - operating income not available
+                  - diluted EPS not available
+                  - net income not available
+                  - operating income not positive
+                  - "loss: earnings not positive"
+                  - no cover-page share count
+                  - debt or cash not available
+                  - enterprise value not positive
+                  - multiple beyond eight interquartile ranges
+                  - ROIC on invested capital that is not positive
+                  - ROIC not available
+                  - revenue growth not available
+                  - payout not available

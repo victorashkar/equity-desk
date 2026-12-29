@@ -1,11 +1,13 @@
 """The football field of the DCF card: one horizontal bar of value per share
 per method (the DCF across its sensitivity grid, the four peer multiples of
-multiples.py and the 52-week traded range), the base DCF and the latest close
+multiples.py, the warranted multiples of the cross-sectional regression and the
+52-week traded range), the base DCF and the latest close
 as vertical lines, and under it the table that bridges every bar from
-enterprise value to a value per share.
+enterprise value to a value per share, and the table of the warranted
+multiples (mart.warranted_multiples).
 
 Colours come from the design tokens (theme.py): the DCF in the accent blue,
-the peer multiples in chart-1 amber and the traded range in the neutral band
+the peer multiples in chart-1 amber, the warranted ones in chart-2 purple and the traded range in the neutral band
 grey; every row is also named on the axis, so the colour is never the only
 cue. Medians and the base case are drawn as a tick in the text colour."""
 
@@ -21,8 +23,10 @@ from ..queries import fmt
 from . import theme
 from .common import FIN_TABLE, none_figure, per_share
 
-KIND_COLOUR = {"dcf": "accent", "multiple": "chart-1", "traded": "chart-band"}
-KIND_NAME = {"dcf": "DCF", "multiple": "Peer multiples", "traded": "Traded price"}
+KIND_COLOUR = {"dcf": "accent", "multiple": "chart-1", "warranted": "chart-2",
+               "traded": "chart-band"}
+KIND_NAME = {"dcf": "DCF", "multiple": "Peer multiples", "warranted": "Warranted multiples",
+             "traded": "Traded price"}
 
 
 def football_figure(rows: list[mu.Range], base: float | None, close: float | None,
@@ -37,7 +41,7 @@ def football_figure(rows: list[mu.Range], base: float | None, close: float | Non
     drawn = [x for r in rows if r.low is not None for x in (r.low, r.high)]
     fig.add_trace(go.Scatter(y=labels, x=[min(drawn) if drawn else 0] * len(labels), mode="markers",
                              marker=dict(opacity=0), showlegend=False, hoverinfo="skip"))
-    for kind in ("dcf", "multiple", "traded"):
+    for kind in KIND_NAME:
         rs = [r for r in rows if r.kind == kind and r.low is not None]
         if not rs:
             continue
@@ -48,18 +52,19 @@ def football_figure(rows: list[mu.Range], base: float | None, close: float | Non
             width=0.55, customdata=[[r.low, r.high, r.detail] for r in rs],
             hovertemplate="<b>%{y}</b><br>$%{customdata[0]:,.2f} to $%{customdata[1]:,.2f}"
                           "<br>%{customdata[2]}<extra></extra>"))
-    # A range of one peer has no width: a diamond in the bar's colour marks it.
+    # A range of one peer, or of one warranted multiple, has no width: a diamond in the bar's colour marks it.
     points = [r for r in rows if r.low is not None and r.low == r.high]
-    for kind in ("dcf", "multiple", "traded"):
+    for kind in KIND_NAME:
+        one = "one multiple" if kind == "warranted" else "one peer"
         ps = [r for r in points if r.kind == kind]
         if ps:
             fig.add_trace(go.Scatter(
                 y=[r.label for r in ps], x=[r.low for r in ps], mode="markers", showlegend=False,
-                name=f"{KIND_NAME[kind]}, one peer",       # named in the data table
+                name=f"{KIND_NAME[kind]}, {one}",       # named in the data table
                 marker=dict(symbol="diamond", size=13, color=t[KIND_COLOUR[kind]],
                             line=dict(width=2, color=t["raised"])),
                 customdata=[[r.low, r.high, r.detail] for r in ps],
-                hovertemplate="<b>%{y}</b><br>$%{x:,.2f} (one peer)<br>%{customdata[2]}"
+                hovertemplate="<b>%{y}</b><br>$%{x:,.2f} (" + one + ")<br>%{customdata[2]}"
                               "<extra></extra>"))
     mids = [r for r in rows if r.mid is not None and r.low is not None and r.low != r.high]
     if mids:
@@ -139,6 +144,53 @@ def bridge_table(v: mu.Valuation) -> dbc.Table:
     return dbc.Table([head, html.Tbody(body)], **{**FIN_TABLE, "hover": False}, id="mult-bridge")
 
 
+def _input(name: str, value: float | None) -> str:
+    return f"{mu.INPUT_LABELS[name]} {fmt(value, 'pct')}"
+
+
+def warranted_table(rows: list[mu.Warranted]) -> html.Div:
+    """The warranted EV/EBIT and P/E of the latest fiscal year: the regression
+    and what it leaves unexplained, this company's figures in it, the fitted
+    and actual multiple, the residual and the value per share, or the reason
+    the company is left out."""
+    head = html.Thead(html.Tr([html.Th(h, scope="col", className="text-end" if i > 2 else "")
+                               for i, h in enumerate(
+        ["Warranted", "Regression", "This company", "Warranted multiple", "Actual", "Residual",
+         "Per share"])]))
+    body = []
+    for w in rows:
+        if w.intercept is None:
+            fit = "too few companies to fit"
+        else:
+            slopes = "".join(f" {'-' if b < 0 else '+'} {abs(b):.2f} x {mu.INPUT_LABELS[n]}" for n, b in
+                             ((w.input_1_name, w.slope_1), (w.input_2_name, w.slope_2)))
+            fit = (f"{w.intercept:.2f}{slopes}; n = {w.n}, R-squared {w.r_squared:.3f}, "
+                   f"standard error {w.residual_se:.1f}x")
+        label = html.Th(w.label, scope="row")
+        if not w.included:
+            why = f"{mu.NOT_AVAILABLE}: {w.excluded_reason}"
+            if w.fence_high is not None and "interquartile" in w.excluded_reason:
+                why += f" ({w.actual_multiple:,.1f}x, the cut is at {w.fence_high:,.1f}x)"
+            body.append(html.Tr([label, html.Td(fit), html.Td(why, colSpan=5, className="text-muted")],
+                                className="mult-nm"))
+            continue
+        own = f"{_input(w.input_1_name, w.input_1)}, {_input(w.input_2_name, w.input_2)}"
+        cells = [f"{w.fitted_multiple:,.2f}x", f"{w.actual_multiple:,.2f}x", f"{w.residual:,.2f}x",
+                 per_share(w.value_per_share) if w.value_per_share is not None
+                 else f"{mu.NOT_AVAILABLE}: {w.value_reason}"]
+        body.append(html.Tr([label, html.Td(fit), html.Td(own)]
+                            + [html.Td(c, className="text-end") for c in cells]))
+    note = ("Warranted multiples come from least squares across the non-finance companies on the "
+            "latest fiscal year: EV/EBIT on ROIC and revenue growth, P/E on revenue growth and "
+            "payout, each entered as a fraction (a ratio of 10% as 0.10). The residual is actual "
+            "less warranted. R-squared is the share of the differences between companies the "
+            "regression accounts for: when it is near zero the warranted multiple is close to the "
+            "average company's, and the residual says little about this one.")
+    return html.Div([dbc.Table([head, html.Tbody(body)], **{**FIN_TABLE, "hover": False},
+                               id="warranted-table"),
+                     html.P(note, className="small text-muted mb-0", id="warranted-note")])
+
+
 def _peer_line(v: mu.Valuation) -> str:
     names = ", ".join(p.ticker + (f" (close ${p.price:,.2f})" if p.price is not None else
                                   " (no stored close)") for p in v.peers)
@@ -157,7 +209,9 @@ def football(con, inputs: val.Inputs, overrides: dict[str, float | None], peer_t
     if inputs.base is not None and a is not None and a.discount_rate > a.terminal_growth:
         base = val.dcf(inputs.base, a).per_share
         dcf_row = mu.dcf_range(val.sensitivity(inputs.base, a).values, base)
-    rows = mu.football_field(v.bars, dcf_row, mu.traded_range(con, inputs.ticker))
+    w = mu.warranted(con, inputs.ticker)
+    rows = mu.football_field(v.bars, dcf_row, mu.traded_range(con, inputs.ticker),
+                             mu.warranted_range(w))
     if dcf_row is None:
         rows.insert(0, mu.Range("DCF (sensitivity grid)", "dcf", None, None,
                                 reason="not available: the DCF above cannot run",
@@ -171,4 +225,4 @@ def football(con, inputs: val.Inputs, overrides: dict[str, float | None], peer_t
     if inputs.price is None:
         notes.append(html.P("No stored price for this company, so no close line and no 52-week "
                             "range.", className="small mb-2"))
-    return fig, notes + [bridge_table(v)]
+    return fig, notes + [bridge_table(v), warranted_table(w)]

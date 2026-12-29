@@ -56,6 +56,13 @@ fiscal-year measure like the two above, 'not available' on the TTM and the
 calendar year; a negative yield (more shares issued than bought back and paid
 out) passes a filter like any other value.
 
+Residuals of the warranted multiples (mart.warranted_multiples, issue 174):
+the company's EV/EBIT or P/E less the one a regression across the non-finance
+companies gives its ROIC, revenue growth and payout, in turns of the multiple.
+Above zero the company trades on more than the regression gives. Both exist on
+the latest fiscal year and the TTM, not on the calendar year; a finance filer,
+and a company left out of the regression, has none.
+
 A value the filings do not give is None and is shown as "not available".
 
 Filter rules, kept deliberately simple so they can be checked by hand:
@@ -94,7 +101,8 @@ class Metric:
                      # M-score) or "days"
     group: str
     source: str      # mart.ratios, mart.valuation_snapshot, mart.quality_scores,
-                     # mart.working_capital or mart.capital_allocation
+                     # mart.working_capital, mart.capital_allocation or
+                     # mart.warranted_multiples
 
 
 METRICS: list[Metric] = [
@@ -111,6 +119,8 @@ METRICS: list[Metric] = [
     Metric("pe", "P/E", "x", "Valuation", "valuation"),
     Metric("ev_ebit", "EV/EBIT", "x", "Valuation", "valuation"),
     Metric("fcf_yield", "FCF yield", "pct", "Valuation", "valuation"),
+    Metric("ev_ebit_residual", "EV/EBIT less warranted", "x", "Valuation", "warranted"),
+    Metric("pe_residual", "P/E less warranted", "x", "Valuation", "warranted"),
     Metric("f_score", "Piotroski F-score", "score", "Quality", "quality"),
     Metric("z_score", "Altman Z-score", "z", "Quality", "quality"),
     Metric("cash_flow_accrual_ratio", "Accrual ratio (cash flow)", "pct", "Quality", "quality"),
@@ -131,6 +141,7 @@ _QUALITY_EXTRAS = ("f_signals", "z_zone", "z_model", "m_flag")
 _QUALITY_COLS = ", ".join(f"q.{k}" for k in _QUALITY_KEYS + list(_QUALITY_EXTRAS))
 _WC_KEYS = [m.key for m in METRICS if m.source == "working_capital"]
 _CA_KEYS = [m.key for m in METRICS if m.source == "capital_allocation"]
+_RESIDUAL_KEYS = [m.key for m in METRICS if m.source == "warranted"]
 _NO_QUALITY = ", ".join([f"NULL::DOUBLE AS {k}" for k in _QUALITY_KEYS + _WC_KEYS + _CA_KEYS]
                         + [f"NULL::INTEGER AS f_signals", "NULL::VARCHAR AS z_zone",
                            "NULL::VARCHAR AS z_model", "NULL::BOOLEAN AS m_flag"])
@@ -139,6 +150,14 @@ PERIODS = {"fy": "Latest fiscal year", "ttm": "Trailing twelve months", "cal": "
 NO_TTM_VERSION = ("revenue_cagr_3y",)
 NO_CALENDAR_VERSION = ("revenue_cagr_3y",)
 NO_FY_VERSION = ("operating_income_growth", "net_income_growth")
+
+
+def _residual_cols(basis: str) -> str:
+    """The residual columns on one basis, as scalar subqueries (one row per
+    company, basis and multiple)."""
+    return ", ".join(f"(SELECT residual FROM mart.warranted_multiples wm WHERE wm.ticker = c.ticker "
+                     f"AND wm.basis = '{basis}' AND wm.multiple = '{k.removesuffix('_residual')}') AS {k}"
+                     for k in _RESIDUAL_KEYS)
 
 
 def _cols(keys, missing) -> str:
@@ -161,6 +180,7 @@ r AS (
 SELECT c.ticker, c.name, c.sic, c.sic_description AS industry, l.fiscal_year,
        {_cols(_RATIO_KEYS, NO_FY_VERSION)},
        {", ".join(f"v.{k}" for k in _VALUATION_KEYS)},
+       {_residual_cols("fy")},
        {_QUALITY_COLS},
        {", ".join(f"w.{k}" for k in _WC_KEYS)},
        {", ".join(f"a.{k}" for k in _CA_KEYS)}
@@ -192,6 +212,7 @@ SELECT c.ticker, c.name, c.sic, c.sic_description AS industry, NULL::INTEGER AS 
        l.period_end AS ttm_end,
        {_cols(_RATIO_KEYS, NO_TTM_VERSION)},
        {", ".join(f"v.{k}_ttm AS {k}" for k in _VALUATION_KEYS)},
+       {_residual_cols("ttm")},
        {_NO_QUALITY}
 FROM raw.companies c
 LEFT JOIN latest l ON l.ticker = c.ticker
@@ -220,7 +241,7 @@ SELECT c.ticker, c.name, c.sic, c.sic_description AS industry, NULL::INTEGER AS 
        y.calendar_year, y.first_fiscal_year, y.first_fiscal_quarter, y.last_fy, y.last_fq,
        y.contiguous AS calendar_contiguous, y.refusal_reason AS calendar_refusal,
        {_cols(_RATIO_KEYS, NO_CALENDAR_VERSION)},
-       {", ".join(f"NULL::DOUBLE AS {k}" for k in _VALUATION_KEYS)},
+       {", ".join(f"NULL::DOUBLE AS {k}" for k in _VALUATION_KEYS + _RESIDUAL_KEYS)},
        {_NO_QUALITY}
 FROM raw.companies c
 LEFT JOIN y ON y.ticker = c.ticker

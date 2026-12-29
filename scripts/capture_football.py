@@ -36,7 +36,8 @@ HOVER = f"Plotly.Fx.hover({PLOT}, [{{curveNumber: 2, pointNumber: 1}}])"
 def section_clip(page: Page) -> dict:
     """From the football field's heading to the end of its bridge table."""
     r = page.js("(() => { const g = document.getElementById('dcf-football');"
-                " const h = g.parentElement.querySelector('h6');"
+                " const h = [...document.querySelectorAll('h6')].filter(e =>"
+                " e.compareDocumentPosition(g) & Node.DOCUMENT_POSITION_FOLLOWING).pop();"
                 " const d = document.getElementById('dcf-football-detail');"
                 " const a = h.getBoundingClientRect(), b = d.getBoundingClientRect();"
                 " return {x: a.x - 8, y: a.y + window.scrollY - 8, width: Math.max(a.width, b.width) + 16,"
@@ -77,7 +78,7 @@ def main() -> int:
             page.wait(f"document.documentElement.getAttribute('data-bs-theme') === '{theme}'",
                       f"the {theme} theme", 30)
             time.sleep(3)
-            page.js("document.getElementById('dcf-football').scrollIntoView()")
+            page.js("document.getElementById('dcf-football').scrollIntoView({block: 'center'})")
             time.sleep(1)
             page.js(HOVER)
             time.sleep(1)

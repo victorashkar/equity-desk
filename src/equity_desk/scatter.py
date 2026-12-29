@@ -25,6 +25,15 @@ they can be checked by hand:
 - The division is the SEC's SIC division of the company's 4-digit code
   (universe.SIC_DIVISIONS), the same grouping the percentile column uses.
 
+- The regression line (mart.warranted_fits, issue 174) is drawn when one axis is
+  EV/EBIT or P/E and the other a figure that multiple is regressed on alone:
+  EV/EBIT against ROIC or revenue growth, P/E against revenue growth, on the
+  latest fiscal year or the TTM. It is fitted on every non-finance company in
+  the regression's sample, whatever the filters show, and drawn over the
+  plotted part of the figure's range. The band is where the line itself could
+  lie at 95% confidence, as on the beta chart:
+  fitted +- t(0.975, n - 2) x s x sqrt(1/n + (x - mean)^2 / Sxx).
+
 Each point carries the formula of both values: the ratio marts store one per
 company and period (gross margin says when gross profit is not tagged); the
 multiples' formulas are those of mart.valuation_snapshot.
@@ -32,6 +41,7 @@ multiples' formulas are those of mart.valuation_snapshot.
 
 from __future__ import annotations
 
+import math
 import statistics
 from collections import Counter
 from dataclasses import dataclass, field
@@ -39,6 +49,7 @@ from dataclasses import dataclass, field
 from . import screener as scr
 from .queries import calendar_year, fmt
 from .universe import DIVISION_NAMES, sic_division
+from .valuation import t_critical
 
 DEFAULT_X = "ev_ebit"
 DEFAULT_Y = "roic"
@@ -123,6 +134,46 @@ def short_name(code: str) -> str:
     return SHORT_NAMES.get(code, "No SIC division")
 
 
+LINE_POINTS = 25
+
+
+@dataclass(frozen=True)
+class FitLine:
+    """A one-variable row of mart.warranted_fits."""
+    multiple: str                 # the metric regressed: ev_ebit or pe
+    figure: str                   # the metric it is regressed on: roic or revenue_growth
+    n: int
+    r_squared: float
+    residual_se: float
+    intercept: float
+    slope: float
+    slope_se: float
+    low: float                    # the figure's range and mean in the sample
+    high: float
+    mean: float
+
+    def fitted(self, value: float) -> float:
+        return self.intercept + self.slope * value
+
+    def band(self, value: float) -> tuple[float, float]:
+        """The 95% confidence interval of the line at one value of the figure."""
+        # slope_se = s / sqrt(Sxx), so (x - mean)^2 / Sxx x s^2 = ((x - mean) x slope_se)^2
+        half = t_critical(self.n - 2) * math.hypot(self.residual_se / math.sqrt(self.n),
+                                                   (value - self.mean) * self.slope_se)
+        return self.fitted(value) - half, self.fitted(value) + half
+
+
+def fit_line(con, period: str, x: str, y: str) -> FitLine | None:
+    """The stored fit for the two axes, whichever holds the multiple; None
+    when the multiple is not regressed on the other axis alone."""
+    row = con.execute(
+        "SELECT multiple, model, n, r_squared, residual_se, intercept, slope_1, slope_1_se, "
+        "input_1_min, input_1_max, input_1_mean FROM mart.warranted_fits WHERE engine = 'duckdb' "
+        "AND basis = ? AND ((multiple = ? AND model = ?) OR (multiple = ? AND model = ?))",
+        [period, x, y, y, x]).fetchone()
+    return FitLine(*row) if row else None
+
+
 @dataclass(frozen=True)
 class Point:
     ticker: str
@@ -165,6 +216,7 @@ class Plot:
     log_y: bool
     groups: list[Group]
     not_plotted: list[tuple[str, str]]          # (ticker, reason)
+    fit: FitLine | None = None
 
     @property
     def points(self) -> list[Point]:
@@ -177,6 +229,30 @@ class Plot:
     @property
     def y_range(self) -> tuple[float, float] | None:
         return None if self.log_y else axis_range([p.y for p in self.points])
+
+    def line(self) -> list[tuple[float, float, float, float]]:
+        """The regression line as (figure, fitted, band low, band high) at evenly
+        spaced values of the figure, over the part of the sample's range that
+        the plotted companies cover; empty without a fit. A log axis cannot
+        draw a band edge at or below zero, so those values are left out."""
+        if self.fit is None:
+            return []
+        on_x = self.fit.figure == self.x
+        values = [p.x if on_x else p.y for p in self.points]
+        cut = self.x_range if on_x else self.y_range
+        if not values:
+            return []
+        lo, hi = cut or (min(values), max(values))
+        lo, hi = max(lo, self.fit.low), min(hi, self.fit.high)
+        if lo >= hi:
+            return []
+        out = []
+        for i in range(LINE_POINTS):
+            v = lo + (hi - lo) * i / (LINE_POINTS - 1)
+            row = (v, self.fit.fitted(v), *self.fit.band(v))
+            if not (self.log_y if on_x else self.log_x) or row[2] > 0:
+                out.append(row)
+        return out
 
     def beyond(self) -> list[tuple[Point, str]]:
         """The plotted companies past an axis cut, with the metric that is."""
@@ -231,7 +307,8 @@ def _reason(row: dict, x: str, y: str, log_x: bool, log_y: bool) -> str | None:
 
 
 def plot_data(rows: list[dict], x: str, y: str, period: str = "fy",
-              formula_table: dict | None = None, log: bool = False) -> Plot:
+              formula_table: dict | None = None, log: bool = False,
+              fit: FitLine | None = None) -> Plot:
     """The screener's filtered rows split into plotted points by division and
     the companies not plotted with their reason. `log` puts each axis whose
     metric is a multiple on a log scale."""
@@ -250,7 +327,22 @@ def plot_data(rows: list[dict], x: str, y: str, period: str = "fy",
         groups.setdefault(d, Group(d)).points.append(Point(
             r["ticker"], r["name"], d, r[x], r[y],
             formula_for(table, period, r["ticker"], x), formula_for(table, period, r["ticker"], y)))
-    return Plot(x, y, period, log_x, log_y, [groups[k] for k in sorted(groups)], not_plotted)
+    return Plot(x, y, period, log_x, log_y, [groups[k] for k in sorted(groups)], not_plotted, fit)
+
+
+def fit_text(plot: Plot) -> str:
+    """The regression line in words, or nothing when the axes have none."""
+    f = plot.fit
+    if f is None or not plot.line():
+        return ""
+    multiple, figure = scr.BY_KEY[f.multiple].label, scr.BY_KEY[f.figure].label
+    per_point = f.slope / 100
+    explained = f"{f.r_squared:.1%}"
+    return (f" Regression line over {f.n} non-finance companies, whatever the filters: {multiple} = "
+            f"{f.intercept:.1f}x {'-' if per_point < 0 else '+'} {abs(per_point):.3f}x for each "
+            f"percentage point of {figure}, R-squared {f.r_squared:.3f} ({figure} alone accounts "
+            f"for {explained} of the differences in {multiple}); the band is the line's 95% "
+            "confidence interval.")
 
 
 def beyond_text(plot: Plot) -> str:
