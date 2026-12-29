@@ -1043,6 +1043,21 @@ step adds trading, broker connections or investment advice.
   missing denominator and a score either side of -1.78, the `quality` family
   recomputes all 37,962 values from the raw files, and the view trace
   checks every index, coefficient, term and highlight.
+- After 1.0.0 (issue #173): the terminal value pays for its growth.
+  `valuation.dcf` builds the first terminal year's free cash flow as
+  NOPAT x (1 - g_T / RONIC), with a RONIC slider that defaults to the WACC
+  at the default sliders (growth then adds no value) and a switch for the
+  rule before it (the year-5 reinvestment rate kept for ever). An optional
+  fade forecasts years 6 to 10 with growth and margin moving in straight
+  lines to terminal growth and a terminal margin slider. The grid, tornado,
+  waterfall, Monte Carlo, projection (ten years with the fade), exit
+  multiple check, 3D view, backtest and workbook carry both; the closed-form
+  implied growth becomes g = (TV x r - P) / (TV + Q), none at RONIC = WACC.
+  `tests/test_ronic.py` works a toy company by hand (RONIC = WACC $20.25,
+  RONIC 20% $22.3125, a five-year fade $15.82), checks that g_T moves
+  nothing at RONIC = WACC to 1e-9 and that the recalculated workbook equals
+  Python to 1e-9; the backtest's median absolute gap is 53.6% with the new
+  rule against 50.8% with the old.
 
 ## Design changes
 
