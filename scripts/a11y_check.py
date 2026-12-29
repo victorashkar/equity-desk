@@ -69,7 +69,8 @@ TABS = [
     ("Screener", "document.querySelectorAll('#scr-table tbody tr').length > 1"),
     ("Company", "document.querySelector('#chart .main-svg') !== null"
                 " && document.querySelector('#dcf-tornado .main-svg') !== null"
-                " && document.querySelector('#dcf-result dl') !== null"),
+                " && document.querySelector('#dcf-result dl') !== null"
+                " && document.querySelector('#income-flow .sankey') !== null"),
     ("Compare", "document.querySelectorAll('#cmp-index .point').length > 0"),
     ("Revisions", "document.querySelectorAll('#rev-table tbody tr').length > 1"),
     # A list of stocks, ETFs and crypto is written before the app starts, so

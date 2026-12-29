@@ -990,6 +990,27 @@ step adds trading, broker connections or investment advice.
   standard errors, the same seed gives the same percentiles, the copula's
   rank correlation is within 0.02 of five settings; the view trace
   recomputes every printed figure; 55 companies take 0.11 s.
+- After 1.0.0 (issue #164): the income statement as a flow. `income_flow.py`
+  builds a Sankey for a fiscal year or the TTM from the stored lines:
+  revenue into cost of revenue and gross profit, gross profit into R&D, SG&A,
+  other operating costs and operating income, operating income into
+  interest, income tax, other income and net income; a bank's revenue as net
+  interest income plus noninterest income with the provision as its own
+  flow. Every node is the stored figure with its tag and accession except
+  one derived 'other' node per step, marked derived with its formula; an
+  untagged line is folded into it and named, a negative step (a gain, a tax
+  benefit, a reserve release) is an inflow on the positive token, links are
+  laid by the north-west corner rule, and the reason replaces the chart when
+  cost of revenue and gross profit miss revenue by more than $1m or a total
+  is a loss (5 of the 100 latest years: four operating losses and Booking's
+  untagged net income). `views/income_flow.py` draws it in the Trends card
+  under the waterfall, on the waterfall's year control, with a 'Show data'
+  table of links and nodes, the motion tokens and a box that scrolls
+  sideways at 375 px with the labels kept. `tests/test_income_flow.py` works
+  Apple's and Coca-Cola's fiscal 2025 by hand, balances every node on all
+  100 latest years and folds a removed R&D tag; the view trace checks every
+  node, link, label and hover (7,520 figures); axe-core runs on the card in
+  both themes; screenshots at 375 and 1280 px.
 
 ## Design changes
 
