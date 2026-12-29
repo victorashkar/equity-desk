@@ -172,6 +172,14 @@ def test_simulation_runs_follow_ronic_and_the_fade():
         arr = val.dcf_values(BASE, a, [g], [m], [rho], [w], [gt])
         moved = replace(a, revenue_growth=g, operating_margin=m, reinvestment_rate=rho)
         assert arr[0] == pytest.approx(val.dcf(BASE, moved, w, gt).per_share, rel=1e-12)
+    # Exact over many WACCs, not only 10%: numpy's own power would miss the
+    # last digit of some of these on some processors.
+    a = toy(fade=True, terminal_margin=0.25, mid_year=True)
+    rates = [0.05 + i / 20000 for i in range(2001)]
+    n = len(rates)
+    many = val.dcf_values(BASE, a, [a.revenue_growth] * n, [a.operating_margin] * n,
+                          [a.reinvestment_rate] * n, rates, [a.terminal_growth] * n)
+    assert many.tolist() == [val.dcf(BASE, a, w).per_share for w in rates]
     sim = val.simulate(BASE, toy(fade=True, terminal_margin=0.15), runs=200)
     assert np.isfinite(sim.values).all()
 

@@ -1358,14 +1358,20 @@ def simulation_ranges(base: Base, a: Assumptions, history: History | None) -> tu
 
 def dcf_values(base: Base, a: Assumptions, growth, margin, reinvestment, rate, terminal):
     """dcf(base, a with these growth, margin and reinvestment, rate, terminal).per_share
-    for arrays of inputs, in dcf()'s order of operations (powers with an array
-    exponent, as Python's float power, so equal inputs give equal values). The
+    for arrays of inputs, in dcf()'s order of operations, so equal inputs give
+    equal values. Powers go through Python's own float power, run by run:
+    numpy's can differ from it in the last digit, depending on the processor. The
     fade runs to each run's terminal growth; RONIC follows each run's WACC when
     `a` leaves it to the discount rate (a.ronic None)."""
     import numpy as np
     g0, m0, rho = (np.asarray(v, dtype=float) for v in (growth, margin, reinvestment))
     r, g_t = np.asarray(rate, dtype=float), np.asarray(terminal, dtype=float)
     ones = np.ones_like(r)
+    py_power = np.frompyfunc(pow, 2, 1)
+
+    def discount(years):
+        return 1 / np.asarray(py_power(1 + r, years), dtype=float)
+
     shift = 0.5 if a.mid_year else 0.0
     m_end = a.end_margin
     revenue = base.revenue * ones
@@ -1386,7 +1392,7 @@ def dcf_values(base: Base, a: Assumptions, growth, margin, reinvestment, rate, t
         wc = a.working_capital_rate * (revenue - prev)
         sbc = a.sbc_share * revenue
         fcf = nopat - capital - wc - sbc
-        df = 1 / np.power(1 + r, (t - shift) * ones)
+        df = discount(t - shift)
         pv_fcf = pv_fcf + fcf * df
     if a.ronic_rule:
         ronic = r if a.ronic is None else a.ronic * ones
@@ -1398,7 +1404,7 @@ def dcf_values(base: Base, a: Assumptions, growth, margin, reinvestment, rate, t
         wc5 = a.working_capital_rate * revenue
         fcf_next = cash5 * (1 + g_t) - wc5 * g_t
     tv = fcf_next / (r - g_t)
-    tv_df = 1 / np.power(1 + r, (last - shift) * ones)
+    tv_df = discount(last - shift)
     ev = pv_fcf + tv * tv_df
     return (ev - base.net_claims) / base.shares
 
