@@ -1,6 +1,6 @@
 {
   "run": {
-    "commit": "409870006565d6b19fdbfe47fe156ae213a0b882",
+    "commit": "c8a392ebb7c2530b8f3d54316f46bbc111a88f81",
     "uncommitted_changes": false,
     "browser": "Chrome/159.0.8154.113",
     "ticker": "KO",
@@ -19,7 +19,7 @@
     "Screener dark": {
       "violations": 1,
       "serious_or_critical": 0,
-      "data_tables_open": 32,
+      "data_tables_open": 1,
       "by_rule": {
         "heading-order": "moderate"
       }
@@ -27,7 +27,7 @@
     "Company dark": {
       "violations": 1,
       "serious_or_critical": 0,
-      "data_tables_open": 32,
+      "data_tables_open": 33,
       "by_rule": {
         "heading-order": "moderate"
       }
@@ -88,7 +88,7 @@
     "Company light": {
       "violations": 1,
       "serious_or_critical": 0,
-      "data_tables_open": 32,
+      "data_tables_open": 33,
       "by_rule": {
         "heading-order": "moderate"
       }
@@ -141,11 +141,11 @@
   },
   "tab_order": {
     "Screener 375": {
-      "stops": 359,
+      "stops": 89,
       "faults": []
     },
     "Company 375": {
-      "stops": 359,
+      "stops": 373,
       "faults": []
     },
     "Compare 375": {
@@ -177,7 +177,7 @@
       "faults": []
     },
     "Company 768": {
-      "stops": 345,
+      "stops": 358,
       "faults": []
     },
     "Compare 768": {
@@ -209,7 +209,7 @@
       "faults": []
     },
     "Company 1280": {
-      "stops": 348,
+      "stops": 361,
       "faults": []
     },
     "Compare 1280": {
@@ -246,7 +246,7 @@
         "after_left": "3.5",
         "recomputed": true,
         "waterfall_bar": true,
-        "presses": 201
+        "presses": 214
       },
       {
         "label": "Operating margin (percent)",
@@ -255,7 +255,7 @@
         "after_left": "24.5",
         "recomputed": true,
         "waterfall_bar": true,
-        "presses": 202
+        "presses": 215
       },
       {
         "label": "Tax rate (percent)",
@@ -264,7 +264,7 @@
         "after_left": "17.5",
         "recomputed": true,
         "waterfall_bar": true,
-        "presses": 203
+        "presses": 216
       },
       {
         "label": "Reinvestment rate (percent)",
@@ -273,7 +273,7 @@
         "after_left": "10",
         "recomputed": true,
         "waterfall_bar": true,
-        "presses": 204
+        "presses": 217
       },
       {
         "label": "Working capital to revenue (percent)",
@@ -282,7 +282,7 @@
         "after_left": "-3.5",
         "recomputed": true,
         "waterfall_bar": true,
-        "presses": 205
+        "presses": 218
       },
       {
         "label": "Beta",
@@ -291,7 +291,7 @@
         "after_left": "0.2",
         "recomputed": true,
         "waterfall_bar": true,
-        "presses": 206
+        "presses": 219
       },
       {
         "label": "Equity risk premium (percent)",
@@ -300,7 +300,7 @@
         "after_left": "5",
         "recomputed": true,
         "waterfall_bar": true,
-        "presses": 207
+        "presses": 220
       },
       {
         "label": "Cost of debt (before tax) (percent)",
@@ -309,7 +309,7 @@
         "after_left": "3.5",
         "recomputed": true,
         "waterfall_bar": true,
-        "presses": 208
+        "presses": 221
       },
       {
         "label": "Debt weight (percent)",
@@ -318,7 +318,7 @@
         "after_left": "10",
         "recomputed": true,
         "waterfall_bar": true,
-        "presses": 209
+        "presses": 222
       },
       {
         "label": "Terminal growth (percent)",
@@ -327,7 +327,7 @@
         "after_left": "2.5",
         "recomputed": true,
         "waterfall_bar": true,
-        "presses": 210
+        "presses": 223
       },
       {
         "label": "Stock-based compensation to revenue (percent)",
@@ -336,10 +336,10 @@
         "after_left": "0.5",
         "recomputed": true,
         "waterfall_bar": true,
-        "presses": 211
+        "presses": 224
       }
     ],
-    "tab_presses": 211,
+    "tab_presses": 224,
     "after_skip_link": "Company",
     "faults": []
   },
@@ -632,8 +632,8 @@
         "theme": "dark",
         "source": "system",
         "body_background": "rgb(15, 20, 25)",
-        "at": 16.299999952316284,
-        "first_paint": 28,
+        "at": 13.5,
+        "first_paint": 32,
         "switch_light": false,
         "theme_after_load": "dark"
       },
@@ -641,8 +641,8 @@
         "theme": "light",
         "source": "system",
         "body_background": "rgb(255, 255, 255)",
-        "at": 25.399999856948853,
-        "first_paint": 28,
+        "at": 17.40000009536743,
+        "first_paint": 40,
         "switch_light": true,
         "theme_after_load": "light"
       },
@@ -650,8 +650,8 @@
         "theme": "dark",
         "source": "saved",
         "body_background": "rgb(15, 20, 25)",
-        "at": 31.90000009536743,
-        "first_paint": 44,
+        "at": 15.699999809265137,
+        "first_paint": 20,
         "switch_light": false,
         "theme_after_load": "dark",
         "saved": "dark"
@@ -660,8 +660,8 @@
         "theme": "light",
         "source": "saved",
         "body_background": "rgb(255, 255, 255)",
-        "at": 72.70000004768372,
-        "first_paint": 80,
+        "at": 48,
+        "first_paint": 64,
         "switch_light": true,
         "theme_after_load": "light"
       }
