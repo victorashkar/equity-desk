@@ -90,7 +90,8 @@ The rule, in order:
    b. A subtotal beside or above its parts is left out: a member of the
       tree whose descendants add up to it, or a member that equals the sum
       of two or more others in every year they share (UnitedHealth's "Total
-      Optum" = Optum Health + Optum Insight + Optum Rx). A member of the
+      Optum" = Optum Health + Optum Insight + Optum Rx; not searched for in
+      a list of more than MAX_PROFIT_SUBSET others, such as Newmont's mines). A member of the
       tree whose descendants do not add up to it stands for them.
    c. The reconciling items (corporate, eliminations, unallocated) are kept
       as named lines. A filing can also tag a total or a memo line with such
@@ -153,6 +154,7 @@ MEASURE_LABELS = {"operating_income": "operating income", "pretax_income": "inco
 AGGREGATES = ("ReportableSegmentAggregationBeforeOtherOperatingSegmentMember",
               "OperatingSegmentsAndCorporateNonSegmentMember")
 PROFIT_MATCH = 0.001           # a sum equals a figure within this share of it
+MAX_PROFIT_SUBSET = 12         # a longer list is not searched for subtotals
 # Rule 4b, on the axes whose tables print subtotals and memo lines beside
 # their parts. Business segments are exclusive by definition (ASC 280), so
 # segments adding up to more than revenue are intersegment sales, not a
@@ -595,7 +597,7 @@ def flat_subtotals(members: list[str], by_year: dict[str, dict[str, float]], end
     now = by_year[end]
     for m in sorted(members, key=lambda x: abs(now[x])):
         others = [o for o in members if o != m and o not in out and now[o]]
-        if not now[m] or len(others) > MAX_SUBSET:
+        if not now[m] or len(others) > MAX_PROFIT_SUBSET:
             continue
         for combo in (c for k in range(len(others), 1, -1) for c in combinations(others, k)):
             if all(_equal(sum(v[o] for o in combo), v[m]) for v in by_year.values()
@@ -607,7 +609,7 @@ def flat_subtotals(members: list[str], by_year: dict[str, dict[str, float]], end
 
 def reconciling_items(items: list[tuple], segments_sum: float, total: float | None) -> list[tuple]:
     """Rule 9c: the (key, value) reconciling items that count."""
-    if total is not None and len(items) <= MAX_SUBSET:
+    if total is not None and len(items) <= MAX_PROFIT_SUBSET:
         for k in range(len(items), -1, -1):
             for combo in combinations(items, k):
                 if _equal(segments_sum + sum(v for _, v in combo), total):

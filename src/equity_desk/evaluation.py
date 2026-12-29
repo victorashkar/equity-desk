@@ -2610,7 +2610,8 @@ def raw_profit_rows(ticker: str, doc: dict) -> list[dict]:
     segments file. Per filing and fiscal year: over each profit tag in
     priority order and each table, the segments with a figure, less every
     subtotal (a member above others in the table's tree that they add up to,
-    or equal to two or more others in each year they share), a member whose
+    or equal to two or more others in each year they share, looked for among
+    twelve others at most), a member whose
     children do not add up to it standing for them; the tag and table left
     with the most segments, two at least; then the largest set of
     reconciling items that takes the segments to the filing's own total
@@ -2656,7 +2657,7 @@ def raw_profit_rows(ticker: str, doc: dict) -> list[dict]:
                     gone: set = set()
                     for m in sorted(members, key=lambda x: abs(now[x])):     # smallest first
                         rest = [o for o in members if o != m and o not in gone and now[o] != 0]
-                        if now[m] == 0 or len(rest) > 20:
+                        if now[m] == 0 or len(rest) > 12:
                             continue
                         if any(all(_near(sum(v[o] for o in s), v[m]) for v in years
                                    if m in v and set(s) <= set(v)) for s in _subsets(rest, 2)):
@@ -2673,7 +2674,7 @@ def raw_profit_rows(ticker: str, doc: dict) -> list[dict]:
             items = [x for x in both if x["axis"] is None
                      or (not is_segment(x) and _loc(x["member"]) in left)]
             fits = None
-            if total is not None and len(items) <= 20:
+            if total is not None and len(items) <= 12:
                 fits = next((s for s in _subsets(items, 0)
                              if _near(seg_sum + sum(float(x["val"]) for x in s), total)), None)
             if fits is None:

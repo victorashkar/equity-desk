@@ -426,6 +426,17 @@ def test_a_flat_subtotal_must_add_up_in_every_shared_year():
     assert sg.flat_subtotals(list(now), {"2025": now, "2024": {**now, "T": 7.0}}, "2025") == []
 
 
+def test_a_long_list_is_not_searched_for_subtotals():
+    """Among many small segments some set adds up to another by chance:
+    Newmont's FY2024 10-K lists 19 mines, and each of them counts."""
+    mines = {f"M{i}": float(i) for i in range(1, 20)}
+    assert sg.flat_subtotals(list(mines), {"2023": mines}, "2023") == []
+    doc = sg.load(config.EXTRACT_DIR, "NEM")
+    got = [r for r in sg.rows("NEM", doc) if r["accession"] == "0001164727-24-000016"
+           and r["measure"] == "pretax_income" and r["fiscal_year"] == 2023]
+    assert {"Telfer", "Lihir", "Cadia"} <= {r["label"] for r in got if r["counted"]}
+
+
 def test_a_business_named_corporate_is_a_segment():
     assert sg.kind_of("jpm:CorporateAndInvestmentBankMember") == "segment"
     assert sg.kind_of("mcd:InternationalDevelopmentalLicensedMarketsandCorporateMember") == "segment"
