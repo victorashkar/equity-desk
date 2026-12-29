@@ -422,16 +422,18 @@ def test_check_command_prints_the_totals_and_exits_1_when_a_score_drops(tmp_path
     # 100 companies x 2 bases x 2 multiples x 10 measures + 12 fits x 9 statistics
     assert "  warranted: 4,108 of 4,108 (100.00%)" in out
     # every printed figure of the Company view of the 100 companies
-    assert "  company_view: 882,631 of 882,631 (100.00%)" in out
+    assert "  company_view: 901,242 of 901,242 (100.00%)" in out
     # 579 instance URLs + 1,461 class rows + 1,461 factors + 579 sums + 15 latest counts
     assert "  cover_classes: 4,095 of 4,095 (100.00%)" in out
     # 778 instance URLs + 27,491 fact rows x (row, counted) + 8,358 parts x
     # (part, share, growth) + 2,088 company-axis-years x (sum, revenue, gap, reason)
-    assert "  segments: 89,186 of 89,186 (100.00%)" in out
+    # + 7,042 profit fact rows x (row, counted) + 2,325 lines of segment profit x
+    # (line, margin, shares, reconciliation)
+    assert "  segments: 112,570 of 112,570 (100.00%)" in out
     assert "Questions: 540 (366 answerable)" in out
     assert "answer_accuracy fell from 100.0000% to 96.4481%" in err
-    assert "number of checks fell from 1805546 to 1805545" in err
-    assert "number of company_view_figures fell from 882632 to 882631" in err
+    assert "number of checks fell from 1847541 to 1847540" in err
+    assert "number of company_view_figures fell from 901243 to 901242" in err
     assert "No score below" not in out
 
 

@@ -1059,6 +1059,21 @@ step adds trading, broker connections or investment advice.
   lie beyond eight interquartile ranges. The fits are weak (R-squared 0.011
   and 0.023 on the fiscal year), which the README and the card say. The
   printable summary's football field keeps its rows.
+- After 1.0.0 (issue #175): segment profit. `segments.py` reads operating
+  income, income before tax and net income on the business segment axis of
+  the same 778 10-Ks, with corporate, elimination and unallocated items as
+  named lines, into `raw.segment_facts`, and leaves out subtotals and memo
+  lines by stated rules. The dbt mart `segment_profit` gives each segment's
+  margin, share of profit and share of revenue, and the segments plus
+  reconciling items against the consolidated figure with the gap and a
+  reason, under 19 schema tests (445 in all). The Segments card gains a
+  margin chart, revenue share against profit share and a reconciliation
+  table. A business whose name includes "Corporate" (JPMorgan's Corporate &
+  Investment Bank) is now a segment in the revenue split too. Microsoft's
+  and Apple's fiscal 2025 are worked by hand, a toy instance has an
+  elimination and a corporate line, the `segments` family recomputes 112,570
+  values and the view trace covers both charts. Segment assets and
+  company-defined measures (adjusted EBITDA) are still not read.
 
 ## Design changes
 
