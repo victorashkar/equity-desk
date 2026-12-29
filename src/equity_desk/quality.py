@@ -17,6 +17,13 @@ Three standard measures, each kept traceable to the 10-K figures behind it:
   than cash, from the balance sheet and from the cash flow statement, each
   over average total assets. High accruals have tended to mean lower future
   earnings.
+- Beneish M-score (Beneish 1999, "The Detection of Earnings Manipulation",
+  Financial Analysts Journal): eight indices from two years of statements,
+  weighted by the paper's probit coefficients. Seven compare this year with
+  last (1 is no change); the eighth, total accruals to total assets, is a
+  level. A score above -1.78 is flagged: the statements look like those of
+  the companies the SEC later found had manipulated earnings. It is a
+  screen with many false alarms, not a finding. Finance filers get none.
 
 This module reads the mart for the Company view's card and the screener and
 words each signal and term with its source figures.
@@ -80,6 +87,90 @@ TERMS = (
 )
 
 
+@dataclass(frozen=True)
+class Index:
+    key: str            # the index column of mart.quality_scores (m_term_<short> its weighted term)
+    short: str
+    label: str
+    coefficient: float
+
+
+# Beneish (1999), the eight-variable model, in the order of the formula.
+INDICES = (
+    Index("m_dsri", "DSRI", "days sales in receivables index", 0.920),
+    Index("m_gmi", "GMI", "gross margin index", 0.528),
+    Index("m_aqi", "AQI", "asset quality index", 0.404),
+    Index("m_sgi", "SGI", "sales growth index", 0.892),
+    Index("m_depi", "DEPI", "depreciation index", 0.115),
+    Index("m_sgai", "SGAI", "SG&A index", -0.172),
+    Index("m_tata", "TATA", "total accruals to total assets", 4.679),
+    Index("m_lvgi", "LVGI", "leverage index", -0.327),
+)
+INDEX = {i.key: i for i in INDICES}
+M_CONSTANT = -4.84
+M_CUTOFF = -1.78
+M_FORMULA = ("M = -4.84 + 0.920 DSRI + 0.528 GMI + 0.404 AQI + 0.892 SGI + 0.115 DEPI "
+             "- 0.172 SGAI + 4.679 TATA - 0.327 LVGI (Beneish 1999)")
+# The card highlights this many of the seven year-on-year indices, those
+# furthest from 1 (no change). TATA is a level whose neutral value is 0, not
+# 1, so it is not ranked with them.
+HIGHLIGHTED = 2
+
+
+def term_key(i: Index) -> str:
+    return f"m_term_{i.short.lower()}"
+
+
+def furthest_from_one(r: dict, n: int = HIGHLIGHTED) -> list[str]:
+    """The keys of the n year-on-year indices furthest from 1 (ties by the
+    formula's order); a missing index is not ranked."""
+    ranked = [(abs(r[i.key] - 1), -k, i.key) for k, i in enumerate(INDICES)
+              if i.key != "m_tata" and r[i.key] is not None]
+    return [key for _, _, key in sorted(ranked, reverse=True)[:n]]
+
+
+def m_text(r: dict) -> str:
+    """'Beneish M-score -2.35, below the -1.78 cut-off' or not available
+    with the reason."""
+    if r.get("m_score") is None:
+        return f"Beneish M-score {NOT_AVAILABLE}: {r['m_reason']}"
+    side = ("above the -1.78 cut-off, flagged" if r["m_flag"] else "below the -1.78 cut-off")
+    return f"Beneish M-score {fmt(r['m_score'], 'score')}, {side}"
+
+
+def index_inputs(r: dict, key: str) -> str:
+    """The source figures of one Beneish index, this year and last, in USD
+    millions."""
+    m = lambda k: fmt(r[k], "usd")       # noqa: E731
+    y = r["fiscal_year"]
+    if key == "m_dsri":
+        return (f"(receivables {m('receivables')} / revenue {m('revenue')}) / (FY{y - 1} "
+                f"receivables {m('receivables_prior')} / revenue {m('revenue_prior')})")
+    if key == "m_gmi":
+        return (f"FY{y - 1} gross margin {fmt(r['gross_margin_prior'], 'pct')} / FY{y} gross "
+                f"margin {fmt(r['gross_margin'], 'pct')}")
+    if key == "m_aqi":
+        return (f"(1 - (current assets {m('current_assets')} + net PP&E {m('ppe_net')}) / total "
+                f"assets {m('total_assets')}) / (1 - (FY{y - 1} {m('current_assets_prior')} + "
+                f"{m('ppe_net_prior')}) / {m('total_assets_prior')})")
+    if key == "m_sgi":
+        return f"revenue {m('revenue')} / FY{y - 1} revenue {m('revenue_prior')}"
+    if key == "m_depi":
+        return (f"FY{y - 1} depreciation {m('depreciation_prior')} / (depreciation + net PP&E "
+                f"{m('ppe_net_prior')}), over FY{y} {m('depreciation')} / "
+                f"({m('depreciation')} + {m('ppe_net')})")
+    if key == "m_sgai":
+        return (f"(SG&A {m('sga')} / revenue {m('revenue')}) / (FY{y - 1} {m('sga_prior')} / "
+                f"{m('revenue_prior')})")
+    if key == "m_tata":
+        return (f"(net income {m('net_income')} - operating cash flow "
+                f"{m('operating_cash_flow')}) / total assets {m('total_assets')}")
+    return (f"((current liabilities {m('current_liabilities')} + long-term debt "
+            f"{m('long_term_debt')}) / total assets {m('total_assets')}) / (FY{y - 1}: "
+            f"({m('current_liabilities_prior')} + {m('long_term_debt_prior')}) / "
+            f"{m('total_assets_prior')})")
+
+
 def rows(con, ticker: str) -> list[dict]:
     """Every fiscal year of one company, oldest first."""
     cur = con.execute("SELECT * FROM mart.quality_scores WHERE ticker = ? ORDER BY fiscal_year",
@@ -126,11 +217,11 @@ def zone_text(r: dict) -> str:
 
 
 def headline(r: dict) -> str:
-    """One line for the card: the score with its count, the Z with its zone
-    and the two accrual ratios."""
+    """One line for the card: the score with its count, the Z with its zone,
+    the two accrual ratios and the M-score against its cut-off."""
     acc = (f"accruals {fmt(r['cash_flow_accrual_ratio'], 'pct')} of average assets from the cash "
            f"flow statement, {fmt(r['balance_sheet_accrual_ratio'], 'pct')} from the balance sheet")
-    return f"FY{r['fiscal_year']}: {score_text(r)}; {zone_text(r)}; {acc}."
+    return f"FY{r['fiscal_year']}: {score_text(r)}; {zone_text(r)}; {acc}; {m_text(r)}."
 
 
 def term_inputs(r: dict, key: str) -> str:
@@ -218,7 +309,8 @@ def latest(con, ticker: str) -> dict | None:
 def coverage(con) -> dict:
     """How many companies get each score on their latest fiscal year (the
     README's coverage table): a score with all nine signals, with fewer,
-    none; each Z variant and the finance filers left out; each accrual ratio."""
+    none; each Z variant and the finance filers left out; each accrual ratio;
+    the M-scores computed, flagged above -1.78 and left out as finance."""
     q = """
     WITH l AS (SELECT * FROM mart.quality_scores q
                WHERE fiscal_year = (SELECT max(fiscal_year) FROM mart.quality_scores
@@ -234,8 +326,12 @@ def coverage(con) -> dict:
            count(*) FILTER (WHERE z_model IS NULL),
            count(*) FILTER (WHERE balance_sheet_accrual_ratio IS NOT NULL),
            count(*) FILTER (WHERE cash_flow_accrual_ratio IS NOT NULL),
+           count(*) FILTER (WHERE m_score IS NOT NULL),
+           count(*) FILTER (WHERE m_flag),
+           count(*) FILTER (WHERE sic IS NULL OR sic BETWEEN 6000 AND 6799),
            {zones}
     FROM l""".format(zones=", ".join(f"count(*) FILTER (WHERE z_zone = '{z}')" for z in ZONES))
     keys = ("companies", "f_all_nine", "f_fewer", "f_none", "z_original", "z_original_scored",
-            "z_double_prime", "z_double_prime_scored", "z_none", "bs_accrual", "cf_accrual") + ZONES
+            "z_double_prime", "z_double_prime_scored", "z_none", "bs_accrual", "cf_accrual",
+            "m_scored", "m_flagged", "m_excluded") + ZONES
     return dict(zip(keys, con.execute(q).fetchone()))

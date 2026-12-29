@@ -35,6 +35,12 @@ shown with the number of signals it is out of ("6 of 7"); the Z-score is
 shown with its zone and variant (Z for manufacturers, Z'' for other
 non-finance companies); a finance filer has no Z-score.
 
+Beneish M-score (mart.quality_scores, issue 166): the eight-index score of
+the latest fiscal year, shown against its -1.78 cut-off ('-2.35 below -1.78');
+a filter is a range on the score, so 'low -1.78' keeps the flagged ones and
+the cut-off itself. Like the other quality scores it is fiscal-year only,
+and a finance filer, or a company missing one of the eight indices, has none.
+
 Cash conversion cycle (mart.working_capital, issue 151): days sales
 outstanding + days inventory outstanding - days payables outstanding of the
 latest fiscal year, in days, on average balances. Like the quality scores it
@@ -84,7 +90,8 @@ class Metric:
     key: str
     label: str
     kind: str        # "pct" (stored as a fraction, entered as a percent), "x", or a plain
-                     # number: "score" (the F-score), "z" (the Z-score) or "days"
+                     # number: "score" (the F-score), "z" (the Z-score), "m" (the
+                     # M-score) or "days"
     group: str
     source: str      # mart.ratios, mart.valuation_snapshot, mart.quality_scores,
                      # mart.working_capital or mart.capital_allocation
@@ -107,6 +114,7 @@ METRICS: list[Metric] = [
     Metric("f_score", "Piotroski F-score", "score", "Quality", "quality"),
     Metric("z_score", "Altman Z-score", "z", "Quality", "quality"),
     Metric("cash_flow_accrual_ratio", "Accrual ratio (cash flow)", "pct", "Quality", "quality"),
+    Metric("m_score", "Beneish M-score", "m", "Quality", "quality"),
     Metric("cash_conversion_cycle", "Cash conversion cycle", "days", "Working capital",
            "working_capital"),
     Metric("shareholder_yield", "Shareholder yield", "pct", "Capital allocation",
@@ -117,14 +125,15 @@ BY_KEY = {m.key: m for m in METRICS}
 _RATIO_KEYS = [m.key for m in METRICS if m.source == "ratios"]
 _VALUATION_KEYS = [m.key for m in METRICS if m.source == "valuation"]
 _QUALITY_KEYS = [m.key for m in METRICS if m.source == "quality"]
-# Shown beside the quality scores: the count of signals, the zone and variant.
-_QUALITY_EXTRAS = ("f_signals", "z_zone", "z_model")
+# Shown beside the quality scores: the count of signals, the zone and variant,
+# the M-score's side of the cut-off.
+_QUALITY_EXTRAS = ("f_signals", "z_zone", "z_model", "m_flag")
 _QUALITY_COLS = ", ".join(f"q.{k}" for k in _QUALITY_KEYS + list(_QUALITY_EXTRAS))
 _WC_KEYS = [m.key for m in METRICS if m.source == "working_capital"]
 _CA_KEYS = [m.key for m in METRICS if m.source == "capital_allocation"]
 _NO_QUALITY = ", ".join([f"NULL::DOUBLE AS {k}" for k in _QUALITY_KEYS + _WC_KEYS + _CA_KEYS]
                         + [f"NULL::INTEGER AS f_signals", "NULL::VARCHAR AS z_zone",
-                           "NULL::VARCHAR AS z_model"])
+                           "NULL::VARCHAR AS z_model", "NULL::BOOLEAN AS m_flag"])
 
 PERIODS = {"fy": "Latest fiscal year", "ttm": "Trailing twelve months", "cal": "Calendar year"}
 NO_TTM_VERSION = ("revenue_cagr_3y",)
@@ -317,7 +326,8 @@ Z_VARIANT = {"original": "Z", "z_double_prime": "Z''"}
 
 def metric_text(r: dict, m: Metric) -> str:
     """A cell of the results table: the F-score with its count ('6 of 7'),
-    the Z-score with its zone and variant ('2.41 grey, Z''), anything else
+    the Z-score with its zone and variant ('2.41 grey, Z''), the M-score
+    with its side of the -1.78 cut-off ('-2.35 below -1.78'), anything else
     by queries.fmt."""
     v = r.get(m.key)
     if v is None:
@@ -326,6 +336,8 @@ def metric_text(r: dict, m: Metric) -> str:
         return f"{v:.0f} of {r['f_signals']}"
     if m.kind == "z":
         return f"{v:.2f} {r['z_zone']}, {Z_VARIANT[r['z_model']]}"
+    if m.kind == "m":
+        return f"{v:.2f} {'above' if r['m_flag'] else 'below'} -1.78"
     return fmt(v, m.kind)
 
 

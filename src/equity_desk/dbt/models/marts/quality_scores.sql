@@ -54,6 +54,43 @@
 --   cash-flow accruals     = net income - operating cash flow
 -- Sloan also takes the change in income taxes payable out of current
 -- liabilities; it is not in the concept dictionary, so it stays in.
+--
+-- Beneish M-score, the eight-variable model of Beneish (1999), "The
+-- Detection of Earnings Manipulation", Financial Analysts Journal 55(5).
+-- Seven indices compare this fiscal year (t) with the last (t-1), so 1 means
+-- no change; TATA is a level, 0 when earnings are all cash:
+--   DSRI  days sales in receivables  (receivables_t / revenue_t)
+--                                    / (receivables_t-1 / revenue_t-1)
+--   GMI   gross margin               gross margin_t-1 / gross margin_t
+--   AQI   asset quality              (1 - (current assets_t + net PP&E_t) / total assets_t)
+--                                    / (the same at t-1)
+--   SGI   sales growth               revenue_t / revenue_t-1
+--   DEPI  depreciation               (dep_t-1 / (dep_t-1 + net PP&E_t-1))
+--                                    / (dep_t / (dep_t + net PP&E_t))
+--   SGAI  SG&A                       (SG&A_t / revenue_t) / (SG&A_t-1 / revenue_t-1)
+--   LVGI  leverage                   ((current liabilities_t + long-term debt_t) / total assets_t)
+--                                    / (the same at t-1)
+--   TATA  total accruals to assets   (net income_t - operating cash flow_t) / total assets_t
+--   M = -4.84 + 0.920 DSRI + 0.528 GMI + 0.404 AQI + 0.892 SGI + 0.115 DEPI
+--       - 0.172 SGAI + 4.679 TATA - 0.327 LVGI
+-- A score above -1.78 (the paper's cut-off for the eight-variable model)
+-- is flagged as a manipulator's profile; -1.78 itself is not flagged.
+-- Choices, each stated in the README:
+--   - AQI adds net PP&E to current assets, as in the 1999 paper. Short-term
+--     investments are not added: on a classified balance sheet they are
+--     already inside current assets, and adding them would count them twice
+--     (later versions add long-term "securities", which are not a concept
+--     here).
+--   - TATA is the cash-flow form (net income less operating cash flow), not
+--     the paper's balance-sheet changes; net income stands in for income
+--     from continuing operations.
+--   - depreciation is the cash flow statement's depreciation and
+--     amortization, so DEPI includes amortization of intangibles.
+-- An index is NULL with the reason when an input is missing or a
+-- denominator is zero (total assets: not positive); the score is NULL when
+-- any index is, with the first index's reason. Finance filers (SIC 6000 to
+-- 6799) get no indices: loans, deposits and interest margins do not map to
+-- receivables, gross margin and PP&E.
 WITH base AS (
     SELECT
         f.ticker, f.fiscal_year, f.period_end,
@@ -62,7 +99,7 @@ WITH base AS (
         f.operating_cash_flow, f.depreciation,
         f.cash, f.current_assets, f.total_assets, f.current_liabilities,
         f.total_liabilities, f.long_term_debt, f.short_term_debt, f.equity,
-        f.retained_earnings,
+        f.retained_earnings, f.receivables, f.ppe_net, f.sga,
         coalesce(f.gross_profit, f.revenue - f.cost_of_revenue) / nullif(f.revenue, 0)
                                                                        AS gross_margin
     FROM {{ ref('fundamentals_wide') }} f
@@ -108,6 +145,10 @@ yr AS (
         p1.cash                                                        AS cash_prior,
         p1.short_term_debt                                             AS short_term_debt_prior,
         p1.gross_margin                                                AS gross_margin_prior,
+        p1.receivables                                                 AS receivables_prior,
+        p1.ppe_net                                                     AS ppe_net_prior,
+        p1.depreciation                                                AS depreciation_prior,
+        p1.sga                                                         AS sga_prior,
         k.shares, k.shares_as_of, k.filing_date, k.shares_accession,
         k.close, k.close_date,
         k1.shares                                                      AS shares_prior,
@@ -311,6 +352,155 @@ z AS (
                 WHEN 'z_double_prime' THEN 6.56 * z_x1 + 3.26 * z_x2 + 6.72 * z_x3 + 1.05 * z_x4
             END END                                                     AS z_score
     FROM terms
+),
+-- Beneish: why each index is missing (NULL when it can be computed).
+m_why AS (
+    SELECT
+        *,
+        CASE WHEN sic IS NULL
+                 THEN 'no SIC code on the SEC submissions file, so a finance filer cannot be ruled out'
+             WHEN sic BETWEEN 6000 AND 6799
+                 THEN 'SIC ' || sic || ' is finance, insurance or real estate (6000 to 6799): '
+                      || 'loans, deposits and interest margins do not map to the receivables, '
+                      || 'gross margin and PP&E the M-score indices compare' END
+                                                                        AS m_excluded,
+        CASE WHEN NOT has_prior THEN 'no FY' || (fiscal_year - 1) || ' 10-K stored' END
+                                                                        AS m_no_prior
+    FROM z
+),
+m_reasons AS (
+    SELECT
+        *,
+        coalesce(m_excluded,
+            CASE WHEN receivables IS NULL THEN 'receivables not tagged in FY' || fiscal_year
+                 WHEN revenue IS NULL THEN 'revenue not tagged in FY' || fiscal_year
+                 WHEN revenue = 0 THEN 'revenue is zero in FY' || fiscal_year END,
+            m_no_prior,
+            CASE WHEN receivables_prior IS NULL THEN 'receivables not tagged in FY' || (fiscal_year - 1)
+                 WHEN revenue_prior IS NULL THEN 'revenue not tagged in FY' || (fiscal_year - 1)
+                 WHEN revenue_prior = 0 THEN 'revenue is zero in FY' || (fiscal_year - 1)
+                 WHEN receivables_prior = 0
+                     THEN 'receivables are zero in FY' || (fiscal_year - 1) || ' (the denominator)' END)
+                                                                        AS m_dsri_reason,
+        coalesce(m_excluded,
+            CASE WHEN gross_margin IS NULL
+                     THEN 'gross margin not available in FY' || fiscal_year
+                          || ' (gross profit or cost of revenue not tagged, or no revenue)'
+                 WHEN gross_margin = 0
+                     THEN 'gross margin is zero in FY' || fiscal_year || ' (the denominator)' END,
+            m_no_prior,
+            CASE WHEN gross_margin_prior IS NULL
+                     THEN 'gross margin not available in FY' || (fiscal_year - 1)
+                          || ' (gross profit or cost of revenue not tagged, or no revenue)' END)
+                                                                        AS m_gmi_reason,
+        coalesce(m_excluded,
+            CASE WHEN current_assets IS NULL THEN 'current assets not tagged in FY' || fiscal_year
+                 WHEN ppe_net IS NULL THEN 'net PP&E not tagged in FY' || fiscal_year
+                 WHEN total_assets IS NULL THEN 'total assets not tagged in FY' || fiscal_year
+                 WHEN total_assets <= 0 THEN 'total assets not positive in FY' || fiscal_year END,
+            m_no_prior,
+            CASE WHEN current_assets_prior IS NULL THEN 'current assets not tagged in FY' || (fiscal_year - 1)
+                 WHEN ppe_net_prior IS NULL THEN 'net PP&E not tagged in FY' || (fiscal_year - 1)
+                 WHEN total_assets_prior IS NULL THEN 'total assets not tagged in FY' || (fiscal_year - 1)
+                 WHEN total_assets_prior <= 0 THEN 'total assets not positive in FY' || (fiscal_year - 1)
+                 WHEN current_assets_prior + ppe_net_prior = total_assets_prior
+                     THEN 'assets other than current assets and PP&E are zero in FY'
+                          || (fiscal_year - 1) || ' (the denominator)' END)
+                                                                        AS m_aqi_reason,
+        coalesce(m_excluded,
+            CASE WHEN revenue IS NULL THEN 'revenue not tagged in FY' || fiscal_year END,
+            m_no_prior,
+            CASE WHEN revenue_prior IS NULL THEN 'revenue not tagged in FY' || (fiscal_year - 1)
+                 WHEN revenue_prior = 0
+                     THEN 'revenue is zero in FY' || (fiscal_year - 1) || ' (the denominator)' END)
+                                                                        AS m_sgi_reason,
+        coalesce(m_excluded,
+            CASE WHEN depreciation IS NULL THEN 'depreciation not tagged in FY' || fiscal_year
+                 WHEN ppe_net IS NULL THEN 'net PP&E not tagged in FY' || fiscal_year
+                 WHEN depreciation = 0
+                     THEN 'depreciation is zero in FY' || fiscal_year || ' (the denominator)'
+                 WHEN depreciation + ppe_net = 0
+                     THEN 'depreciation plus net PP&E is zero in FY' || fiscal_year END,
+            m_no_prior,
+            CASE WHEN depreciation_prior IS NULL THEN 'depreciation not tagged in FY' || (fiscal_year - 1)
+                 WHEN ppe_net_prior IS NULL THEN 'net PP&E not tagged in FY' || (fiscal_year - 1)
+                 WHEN depreciation_prior + ppe_net_prior = 0
+                     THEN 'depreciation plus net PP&E is zero in FY' || (fiscal_year - 1) END)
+                                                                        AS m_depi_reason,
+        coalesce(m_excluded,
+            CASE WHEN sga IS NULL THEN 'SG&A not tagged in FY' || fiscal_year
+                 WHEN revenue IS NULL THEN 'revenue not tagged in FY' || fiscal_year
+                 WHEN revenue = 0 THEN 'revenue is zero in FY' || fiscal_year END,
+            m_no_prior,
+            CASE WHEN sga_prior IS NULL THEN 'SG&A not tagged in FY' || (fiscal_year - 1)
+                 WHEN revenue_prior IS NULL THEN 'revenue not tagged in FY' || (fiscal_year - 1)
+                 WHEN revenue_prior = 0 THEN 'revenue is zero in FY' || (fiscal_year - 1)
+                 WHEN sga_prior = 0
+                     THEN 'SG&A is zero in FY' || (fiscal_year - 1) || ' (the denominator)' END)
+                                                                        AS m_sgai_reason,
+        coalesce(m_excluded,
+            CASE WHEN net_income IS NULL THEN 'net income not tagged in FY' || fiscal_year
+                 WHEN operating_cash_flow IS NULL THEN 'operating cash flow not tagged in FY' || fiscal_year
+                 WHEN total_assets IS NULL THEN 'total assets not tagged in FY' || fiscal_year
+                 WHEN total_assets <= 0 THEN 'total assets not positive in FY' || fiscal_year END)
+                                                                        AS m_tata_reason,
+        coalesce(m_excluded,
+            CASE WHEN current_liabilities IS NULL THEN 'current liabilities not tagged in FY' || fiscal_year
+                 WHEN long_term_debt IS NULL THEN 'long-term debt not tagged in FY' || fiscal_year
+                 WHEN total_assets IS NULL THEN 'total assets not tagged in FY' || fiscal_year
+                 WHEN total_assets <= 0 THEN 'total assets not positive in FY' || fiscal_year END,
+            m_no_prior,
+            CASE WHEN current_liabilities_prior IS NULL
+                     THEN 'current liabilities not tagged in FY' || (fiscal_year - 1)
+                 WHEN long_term_debt_prior IS NULL THEN 'long-term debt not tagged in FY' || (fiscal_year - 1)
+                 WHEN total_assets_prior IS NULL THEN 'total assets not tagged in FY' || (fiscal_year - 1)
+                 WHEN total_assets_prior <= 0 THEN 'total assets not positive in FY' || (fiscal_year - 1)
+                 WHEN current_liabilities_prior + long_term_debt_prior = 0
+                     THEN 'current liabilities plus long-term debt are zero in FY'
+                          || (fiscal_year - 1) || ' (the denominator)' END)
+                                                                        AS m_lvgi_reason
+    FROM m_why
+),
+m_indices AS (
+    SELECT
+        *,
+        CASE WHEN m_dsri_reason IS NULL
+             THEN (receivables / revenue) / (receivables_prior / revenue_prior) END AS m_dsri,
+        CASE WHEN m_gmi_reason IS NULL THEN gross_margin_prior / gross_margin END     AS m_gmi,
+        CASE WHEN m_aqi_reason IS NULL
+             THEN (1 - (current_assets + ppe_net) / total_assets)
+                  / (1 - (current_assets_prior + ppe_net_prior) / total_assets_prior) END AS m_aqi,
+        CASE WHEN m_sgi_reason IS NULL THEN revenue / revenue_prior END               AS m_sgi,
+        CASE WHEN m_depi_reason IS NULL
+             THEN (depreciation_prior / (depreciation_prior + ppe_net_prior))
+                  / (depreciation / (depreciation + ppe_net)) END                     AS m_depi,
+        CASE WHEN m_sgai_reason IS NULL
+             THEN (sga / revenue) / (sga_prior / revenue_prior) END                   AS m_sgai,
+        CASE WHEN m_tata_reason IS NULL
+             THEN (net_income - operating_cash_flow) / total_assets END               AS m_tata,
+        CASE WHEN m_lvgi_reason IS NULL
+             THEN ((current_liabilities + long_term_debt) / total_assets)
+                  / ((current_liabilities_prior + long_term_debt_prior) / total_assets_prior) END
+                                                                                      AS m_lvgi
+    FROM m_reasons
+),
+m AS (
+    SELECT
+        *,
+        coalesce(m_excluded,
+                 'DSRI: ' || m_dsri_reason, 'GMI: ' || m_gmi_reason, 'AQI: ' || m_aqi_reason,
+                 'SGI: ' || m_sgi_reason, 'DEPI: ' || m_depi_reason, 'SGAI: ' || m_sgai_reason,
+                 'TATA: ' || m_tata_reason, 'LVGI: ' || m_lvgi_reason)  AS m_reason
+    FROM m_indices
+),
+m_scored AS (
+    SELECT
+        *,
+        CASE WHEN m_reason IS NULL THEN
+            -4.84 + 0.920 * m_dsri + 0.528 * m_gmi + 0.404 * m_aqi + 0.892 * m_sgi
+            + 0.115 * m_depi - 0.172 * m_sgai + 4.679 * m_tata - 0.327 * m_lvgi END
+                                                                        AS m_score
+    FROM m
 )
 SELECT
     ticker, fiscal_year, period_end, sic,
@@ -389,6 +579,22 @@ SELECT
          WHEN total_assets IS NULL OR total_assets_prior IS NULL
              THEN 'total assets not tagged in FY' || CASE WHEN total_assets IS NULL THEN fiscal_year ELSE fiscal_year - 1 END
          WHEN average_assets <= 0 THEN 'average total assets not positive' END
-                                                                        AS cash_flow_accrual_reason
-FROM z
+                                                                        AS cash_flow_accrual_reason,
+    -- Beneish
+    receivables, receivables_prior, ppe_net, ppe_net_prior, depreciation_prior, sga, sga_prior,
+    m_dsri, m_gmi, m_aqi, m_sgi, m_depi, m_sgai, m_tata, m_lvgi,
+    m_dsri_reason, m_gmi_reason, m_aqi_reason, m_sgi_reason, m_depi_reason, m_sgai_reason,
+    m_tata_reason, m_lvgi_reason,
+    CASE WHEN m_score IS NOT NULL THEN 0.920 * m_dsri END              AS m_term_dsri,
+    CASE WHEN m_score IS NOT NULL THEN 0.528 * m_gmi END               AS m_term_gmi,
+    CASE WHEN m_score IS NOT NULL THEN 0.404 * m_aqi END               AS m_term_aqi,
+    CASE WHEN m_score IS NOT NULL THEN 0.892 * m_sgi END               AS m_term_sgi,
+    CASE WHEN m_score IS NOT NULL THEN 0.115 * m_depi END              AS m_term_depi,
+    CASE WHEN m_score IS NOT NULL THEN -0.172 * m_sgai END             AS m_term_sgai,
+    CASE WHEN m_score IS NOT NULL THEN 4.679 * m_tata END              AS m_term_tata,
+    CASE WHEN m_score IS NOT NULL THEN -0.327 * m_lvgi END             AS m_term_lvgi,
+    m_score,
+    CASE WHEN m_score IS NOT NULL THEN m_score > -1.78 END             AS m_flag,
+    m_reason
+FROM m_scored
 ORDER BY ticker, fiscal_year

@@ -640,8 +640,9 @@ models:
       out of the signals available, the Altman Z-score in the variant that
       fits the company's SIC code (original Z for manufacturers, Z'' for other
       non-finance filers, none for SIC 6000 to 6799 with the reason) with its
-      terms and zone, and Sloan's balance-sheet and cash-flow accrual ratios,
-      every input stored beside them.
+      terms and zone, Sloan's balance-sheet and cash-flow accrual ratios, and
+      Beneish's eight M-score indices with the score and its -1.78 flag (none
+      for SIC 6000 to 6799, with the reason), every input stored beside them.
     data_tests:
       - unique_combination:
           arguments:
@@ -772,6 +773,59 @@ models:
               cash_flow_accrual_ratio is null
               or abs(cash_flow_accrual_ratio * (total_assets + total_assets_prior) / 2
                      - (net_income - operating_cash_flow)) < 1
+      # Beneish (1999): each index NULL exactly when it has a reason, the
+      # score NULL exactly when one index is, the score equal to the published
+      # coefficients times the indices plus the constant within 1e-9, the flag
+      # at the -1.78 cut-off and no index for a finance filer.
+      - expression_is_true:
+          name: m_index_null_exactly_when_it_has_a_reason
+          arguments:
+            expression: >
+              (m_dsri is null) = (m_dsri_reason is not null)
+              and (m_gmi is null) = (m_gmi_reason is not null)
+              and (m_aqi is null) = (m_aqi_reason is not null)
+              and (m_sgi is null) = (m_sgi_reason is not null)
+              and (m_depi is null) = (m_depi_reason is not null)
+              and (m_sgai is null) = (m_sgai_reason is not null)
+              and (m_tata is null) = (m_tata_reason is not null)
+              and (m_lvgi is null) = (m_lvgi_reason is not null)
+              and (m_score is null) = (m_reason is not null)
+              and (m_score is null) = (m_dsri is null or m_gmi is null or m_aqi is null
+                                       or m_sgi is null or m_depi is null or m_sgai is null
+                                       or m_tata is null or m_lvgi is null)
+      - expression_is_true:
+          name: m_score_is_the_coefficients_times_the_indices_plus_the_constant
+          arguments:
+            expression: >
+              m_score is null
+              or (abs(m_score - (-4.84 + 0.920 * m_dsri + 0.528 * m_gmi + 0.404 * m_aqi
+                                 + 0.892 * m_sgi + 0.115 * m_depi - 0.172 * m_sgai
+                                 + 4.679 * m_tata - 0.327 * m_lvgi)) < 1e-9
+                  and abs(m_score - (-4.84 + m_term_dsri + m_term_gmi + m_term_aqi + m_term_sgi
+                                     + m_term_depi + m_term_sgai + m_term_tata
+                                     + m_term_lvgi)) < 1e-9)
+      - expression_is_true:
+          name: m_flag_is_a_score_above_the_cut_off
+          arguments:
+            expression: >
+              (m_score is null and m_flag is null) or m_flag = (m_score > -1.78)
+      - expression_is_true:
+          name: m_score_excludes_finance_filers
+          arguments:
+            expression: >
+              not (sic is null or sic between 6000 and 6799)
+              or (m_score is null and m_dsri is null and m_gmi is null and m_aqi is null
+                  and m_sgi is null and m_depi is null and m_sgai is null and m_tata is null
+                  and m_lvgi is null and m_reason is not null)
+      - expression_is_true:
+          name: m_indices_follow_their_definitions
+          arguments:
+            expression: >
+              (m_dsri is null or abs(m_dsri * (receivables_prior / revenue_prior)
+                                     - receivables / revenue) < 1e-9)
+              and (m_sgi is null or abs(m_sgi * revenue_prior - revenue) < 1)
+              and (m_tata is null or abs(m_tata * total_assets
+                                         - (net_income - operating_cash_flow)) < 1)
     columns:
       - name: ticker
         data_tests:
