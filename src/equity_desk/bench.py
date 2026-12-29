@@ -9,7 +9,8 @@
    46-day calendar-year rule written again (python_calendar), and the DuPont
    parts of mart.ratios_dupont (python_dupont), and every Piotroski signal,
    Altman term and Sloan accrual ratio of mart.quality_scores
-   (python_quality), and every DSO, DIO, DPO and cash conversion cycle of
+   (python_quality), and every Beneish M-score index and score of the same
+   mart, and every DSO, DIO, DPO and cash conversion cycle of
    mart.working_capital (python_working_capital), and every bar and shareholder
    yield of mart.capital_allocation (python_capital_allocation). Percentages and multiples must agree within
    0.01 percentage points / 0.0001; dollar amounts within one dollar. A ratio
@@ -672,7 +673,16 @@ PIOTROSKI = ("f_roa", "f_cfo", "f_delta_roa", "f_accrual", "f_delta_lever", "f_d
              "f_eq_offer", "f_delta_margin", "f_delta_turn")
 QUALITY_FIGURES = ("roa", "cfo_to_assets", "leverage", "current_ratio", "asset_turnover",
                    "gross_margin", "market_value_equity", "z_x1", "z_x2", "z_x3", "z_x4", "z_x5",
-                   "z_score", "balance_sheet_accrual_ratio", "cash_flow_accrual_ratio")
+                   "z_score", "balance_sheet_accrual_ratio", "cash_flow_accrual_ratio",
+                   "m_dsri", "m_gmi", "m_aqi", "m_sgi", "m_depi", "m_sgai", "m_tata", "m_lvgi",
+                   "m_score")
+# Beneish (1999), the eight-variable model: the published coefficients in the
+# order of the formula, the constant and the cut-off above which a score is
+# flagged.
+BENEISH = (("m_dsri", 0.920), ("m_gmi", 0.528), ("m_aqi", 0.404), ("m_sgi", 0.892),
+           ("m_depi", 0.115), ("m_sgai", -0.172), ("m_tata", 4.679), ("m_lvgi", -0.327))
+BENEISH_CONSTANT = -4.84
+BENEISH_CUTOFF = -1.78
 # Altman's weights and cut-offs: (weights of X1 to X5, distress below, safe above)
 ALTMAN = {"original": ((1.2, 1.4, 3.3, 0.6, 1.0), 1.81, 2.99),
           "z_double_prime": ((6.56, 3.26, 6.72, 1.05, None), 1.10, 2.60)}
@@ -839,7 +849,61 @@ def python_quality(annual: dict[int, dict[str, float]], period_ends: dict[int, o
             if g("net_income") is not None and g("operating_cash_flow") is not None:
                 cf = (g("net_income") - g("operating_cash_flow")) / avg
         r["balance_sheet_accrual_ratio"], r["cash_flow_accrual_ratio"] = bs, cf
+        r.update(python_beneish(v, p1, sic))
         out[y] = r
+    return out
+
+
+def python_beneish(v: dict, p1: dict | None, sic: int | None) -> dict:
+    """Beneish's eight indices and the M-score of one fiscal year, from the
+    year's values `v` and last year's `p1` (None when that year is not
+    stored). An index is None when an input is missing or its denominator is
+    zero (total assets: not positive); the score is None when any index is;
+    a finance filer (SIC 6000 to 6799) or a company with no SIC code has
+    none."""
+    out = {k: None for k, _ in BENEISH}
+    out.update(m_score=None, m_flag=None)
+    if sic is None or 6000 <= sic <= 6799:
+        return out
+    g = v.get
+    q = (p1 or {}).get
+
+    def have(*xs):
+        return None not in xs
+
+    def gm(get):
+        gp = get("gross_profit")
+        if gp is None and have(get("revenue"), get("cost_of_revenue")):
+            gp = get("revenue") - get("cost_of_revenue")
+        return _div(gp, get("revenue"))
+
+    rev, rev1, ta, ta1 = g("revenue"), q("revenue"), g("total_assets"), q("total_assets")
+    rec, rec1 = g("receivables"), q("receivables")
+    if have(rec, rev, rec1, rev1) and p1 is not None and rev != 0 and rev1 != 0 and rec1 != 0:
+        out["m_dsri"] = (rec / rev) / (rec1 / rev1)
+    m0, m1 = gm(g), (gm(q) if p1 is not None else None)
+    if have(m0, m1) and m0 != 0:
+        out["m_gmi"] = m1 / m0
+    ca, ca1, ppe, ppe1 = g("current_assets"), q("current_assets"), g("ppe_net"), q("ppe_net")
+    if have(ca, ppe, ta, ca1, ppe1, ta1) and ta > 0 and ta1 > 0 and ca1 + ppe1 != ta1:
+        out["m_aqi"] = (1 - (ca + ppe) / ta) / (1 - (ca1 + ppe1) / ta1)
+    if have(rev, rev1) and rev1 != 0:
+        out["m_sgi"] = rev / rev1
+    dep, dep1 = g("depreciation"), q("depreciation")
+    if have(dep, ppe, dep1, ppe1) and dep != 0 and dep + ppe != 0 and dep1 + ppe1 != 0:
+        out["m_depi"] = (dep1 / (dep1 + ppe1)) / (dep / (dep + ppe))
+    sga, sga1 = g("sga"), q("sga")
+    if have(sga, rev, sga1, rev1) and rev != 0 and rev1 != 0 and sga1 != 0:
+        out["m_sgai"] = (sga / rev) / (sga1 / rev1)
+    if have(g("net_income"), g("operating_cash_flow"), ta) and ta > 0:
+        out["m_tata"] = (g("net_income") - g("operating_cash_flow")) / ta
+    cl, cl1, ltd, ltd1 = (g("current_liabilities"), q("current_liabilities"), g("long_term_debt"),
+                          q("long_term_debt"))
+    if have(cl, ltd, ta, cl1, ltd1, ta1) and ta > 0 and ta1 > 0 and cl1 + ltd1 != 0:
+        out["m_lvgi"] = ((cl + ltd) / ta) / ((cl1 + ltd1) / ta1)
+    if all(out[k] is not None for k, _ in BENEISH):
+        out["m_score"] = BENEISH_CONSTANT + sum(w * out[k] for k, w in BENEISH)
+        out["m_flag"] = out["m_score"] > BENEISH_CUTOFF
     return out
 
 

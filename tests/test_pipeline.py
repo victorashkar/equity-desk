@@ -340,16 +340,20 @@ def test_schema_tests_pass_on_the_extract(tmp_path):
     the reason vocabulary, the segments within 0.5% of revenue or a named
     reason (and a reason only then), a reconciling reason closing the gap,
     the parts summing to segments + eliminations + corporate and the gap to
-    revenue less the parts."""
+    revenue less the parts. 5 on the Beneish M-score in quality_scores
+    (issue #166) make 402: each index NULL exactly when it has a reason, the
+    score equal to the coefficients times the indices plus the constant
+    within 1e-9, the flag at -1.78, no index for a finance filer, and DSRI,
+    SGI and TATA against their definitions."""
     db = _computed_warehouse(tmp_path)
     out = pipeline.schema_tests(db, "2026-12-22", tmp_path / "dbt")
     assert out["ran"] is True
-    assert (out["tests"], out["pass"], out["warn"], out["fail"], out["error"]) == (397, 395, 2, 0, 0)
+    assert (out["tests"], out["pass"], out["warn"], out["fail"], out["error"]) == (402, 400, 2, 0, 0)
     assert out["failed"] == []
     assert out["warned"] == ["buybacks_negative_for_review (1 rows)",
                             "net_margin_above_1_for_review (1 rows)"]
     assert pipeline.format_schema_tests(out).startswith(
-        "dbt schema tests: 397 run, 395 pass, 2 warn, 0 fail, 0 error")
+        "dbt schema tests: 402 run, 400 pass, 2 warn, 0 fail, 0 error")
 
 
 @needs_dbt

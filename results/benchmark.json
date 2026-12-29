@@ -1,7 +1,7 @@
 {
   "run": {
     "command": "python -m equity_desk.bench",
-    "started_at": "2026-12-28T20:17:03-08:00",
+    "started_at": "2026-12-29T00:11:04-08:00",
     "machine": {
       "os": "macOS 26.5.1",
       "arch": "arm64",
@@ -17,7 +17,7 @@
       "scikit-learn": "1.9.1",
       "networkx": "3.6.1"
     },
-    "commit": "165518c0cdd0",
+    "commit": "040cbdf106ef",
     "uncommitted_code_or_data": false
   },
   "extract_retrieved": "2026-12-28",
@@ -6183,8 +6183,8 @@
     "companies": 100,
     "complete_defaults": 55,
     "attribution_all_moved": {
-      "p50_ms": 79.28,
-      "p95_ms": 80.04,
+      "p50_ms": 78.62,
+      "p95_ms": 79.51,
       "n": 55,
       "available": 55,
       "max_sum_error": 9.094947017729282e-13
@@ -6821,8 +6821,8 @@
       "sbc_rate": 2
     },
     "slider_recompute": {
-      "p50_ms": 19.67,
-      "p95_ms": 21.4,
+      "p50_ms": 19.63,
+      "p95_ms": 21.11,
       "n": 200
     },
     "reverse_dcf": {
@@ -32523,7 +32523,7 @@
       "passages": 3708,
       "vocabulary": 109785,
       "load_s": 0.008,
-      "index_build_s": 0.304,
+      "index_build_s": 0.279,
       "retrieval": {
         "queries": 22,
         "k": 5,
@@ -32588,9 +32588,9 @@
       },
       "latency": {
         "searches": 440,
-        "median_ms": 0.92,
-        "p95_ms": 1.09,
-        "max_ms": 1.29
+        "median_ms": 0.9,
+        "p95_ms": 1.07,
+        "max_ms": 1.27
       }
     },
     "universe": {
@@ -32675,11 +32675,11 @@
       "p-msft-copilot"
     ],
     "latency_ms": {
-      "median": 1.44,
-      "p95": 3.24,
-      "max": 8.07
+      "median": 1.32,
+      "p95": 3.41,
+      "max": 8.42
     },
-    "setup_s": 0.34
+    "setup_s": 0.321
   },
   "peers": {
     "companies": 100,
@@ -32839,17 +32839,17 @@
         "in_group": 59
       }
     },
-    "fit_ms": 26.1,
-    "graph_build_ms": 4.0
+    "fit_ms": 25.1,
+    "graph_build_ms": 3.8
   },
   "freshness": {
-    "as_of": "2026-12-28",
+    "as_of": "2026-12-29",
     "tables": [
       {
         "table": "raw.companies",
         "rows": 100,
         "retrieved_at": "2026-12-22T10:12:13Z",
-        "age_days": 6,
+        "age_days": 7,
         "max_age_days": 8,
         "stale": false
       },
@@ -32857,7 +32857,7 @@
         "table": "raw.filing_passages",
         "rows": 3708,
         "retrieved_at": "2026-12-22T18:23:22Z",
-        "age_days": 6,
+        "age_days": 7,
         "max_age_days": 8,
         "stale": false
       },
@@ -32865,7 +32865,7 @@
         "table": "raw.prices",
         "rows": 250997,
         "retrieved_at": "2026-12-22T10:12:20Z",
-        "age_days": 6,
+        "age_days": 7,
         "max_age_days": 4,
         "stale": true
       },
@@ -32873,7 +32873,7 @@
         "table": "raw.treasury_yields",
         "rows": 30959,
         "retrieved_at": "2026-12-22T10:12:15Z",
-        "age_days": 6,
+        "age_days": 7,
         "max_age_days": 4,
         "stale": true
       },
@@ -32881,7 +32881,7 @@
         "table": "raw.xbrl_facts",
         "rows": 82835,
         "retrieved_at": "2026-12-22T10:12:13Z",
-        "age_days": 6,
+        "age_days": 7,
         "max_age_days": 8,
         "stale": false
       }
@@ -33067,18 +33067,18 @@
   },
   "speed": {
     "warehouse_build": {
-      "p50_ms": 11308.74,
-      "p95_ms": 11418.75,
+      "p50_ms": 11156.04,
+      "p95_ms": 11353.97,
       "n": 5
     },
     "company_view_queries": {
-      "p50_ms": 10.4,
-      "p95_ms": 11.3,
+      "p50_ms": 9.23,
+      "p95_ms": 10.55,
       "n": 100
     },
     "screener_refresh": {
-      "p50_ms": 5.45,
-      "p95_ms": 6.03,
+      "p50_ms": 5.67,
+      "p95_ms": 6.12,
       "n": 200,
       "universe": 100,
       "result_sizes": {

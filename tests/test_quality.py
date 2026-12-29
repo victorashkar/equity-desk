@@ -1,5 +1,6 @@
 """Earnings quality and distress scores (mart.quality_scores, quality.py, the
-Company view's quality card, the screener's quality columns).
+Company view's quality card, the screener's quality columns): Piotroski,
+Altman, Sloan and Beneish.
 
 Two companies worked by hand from their 10-Ks, then hand-made fixtures run
 through the mart's own SQL for every signal's boundary.
@@ -58,6 +59,30 @@ filed 20 February 2026; FY2023 balances from the FY2024 10-K,
                    / average assets 102,682.5 = 9.49%
     cash flow:     (13,107 - 7,408) / 102,682.5 = 5.55%
 
+  Beneish (1999), from the same 10-K (FY2024 columns as restated there):
+                          FY2025    FY2024
+    receivables            3,038     3,569   (AccountsReceivableNetCurrent)
+    net PP&E               9,613    10,303
+    depreciation           1,050     1,075   (DepreciationDepletionAndAmortization)
+    SG&A                  14,521    14,582
+    current liabilities   21,281    25,249
+    long-term debt        42,119    42,375
+    DSRI = (3,038 / 47,941) / (3,569 / 47,061) = 0.06337 / 0.07584   = 0.8356
+    GMI  = 61.06% / 61.63%                                          = 0.9909
+    AQI  = (1 - (31,044 + 9,613) / 104,816) / (1 - (25,997 + 10,303) / 100,549)
+         = 0.61211 / 0.63898                                        = 0.9579
+    SGI  = 47,941 / 47,061                                          = 1.0187
+    DEPI = (1,075 / 11,378) / (1,050 / 10,663) = 0.09448 / 0.09847  = 0.9595
+    SGAI = (14,521 / 47,941) / (14,582 / 47,061) = 0.30289 / 0.30985 = 0.9775
+    TATA = (13,107 - 7,408) / 104,816                               = 0.0544
+    LVGI = ((21,281 + 42,119) / 104,816) / ((25,249 + 42,375) / 100,549)
+         = 0.60487 / 0.67255                                        = 0.8994
+    M = -4.84 + 0.920 x 0.8356 + 0.528 x 0.9909 + 0.404 x 0.9579 + 0.892 x 1.0187
+        + 0.115 x 0.9595 - 0.172 x 0.9775 + 4.679 x 0.0544 - 0.327 x 0.8994
+      = -4.84 + 0.7687 + 0.5232 + 0.3870 + 0.9087 + 0.1103 - 0.1681 + 0.2544 - 0.2941
+      = -2.35: below -1.78, not flagged. Furthest from 1: DSRI (receivables
+      fell 15% while sales rose 2%) and LVGI (current liabilities fell).
+
 Netflix (SIC 7841, a service company: Z''), fiscal 2025, from its 10-K for
 the year ended 31 December 2025 (accession 0001065280-26-000034, filed 23
 January 2026; FY2023 figures from 0001065280-25-000044). USD thousands as
@@ -111,6 +136,39 @@ filed:
     balance sheet: (-80,188 - 1,228,948) - (225,530 - (-785,588)) - 333,389
                    = -2,653,643; / 54,613,683.5 = -4.86%
     cash flow:     (10,981,201 - 10,149,273) / 54,613,683.5 = 1.52%
+
+  Beneish
+                          FY2025        FY2024
+    net PP&E               2,004,350     1,593,756
+    depreciation             333,389       328,914
+    SG&A                   5,189,714     4,619,593   (selling and marketing
+                                                      3,301,306 + general and
+                                                      administrative 1,888,408;
+                                                      2,917,554 + 1,702,039)
+    current liabilities   10,980,930    10,755,400
+    long-term debt        13,463,971    13,798,351
+    Netflix's balance sheet has no receivables line: its trade receivables sit
+    in other current assets and are tagged only in a note, as
+    TradeReceivablesHeldForSaleAmount, an element the receivables concept
+    does not read. So DSRI, and with it the score, is not available, with the
+    reason "receivables not tagged in FY2025". The other seven:
+    GMI  = 46.06% / 48.49%                                          = 0.9499
+    AQI  = (1 - (13,020,191 + 2,004,350) / 55,596,993)
+           / (1 - (13,100,379 + 1,593,756) / 53,630,374)
+         = 0.72976 / 0.72601                                        = 1.0052
+    SGI  = 45,183,036 / 39,000,966                                  = 1.1585
+    DEPI = (328,914 / 1,922,670) / (333,389 / 2,337,739)
+         = 0.17107 / 0.14261                                        = 1.1996
+    SGAI = (5,189,714 / 45,183,036) / (4,619,593 / 39,000,966)
+         = 0.11486 / 0.11845                                        = 0.9697
+    TATA = (10,981,201 - 10,149,273) / 55,596,993                   = 0.0150
+    LVGI = ((10,980,930 + 13,463,971) / 55,596,993)
+           / ((10,755,400 + 13,798,351) / 53,630,374)
+         = 0.43968 / 0.45783                                        = 0.9604
+    Furthest from 1: DEPI (net PP&E grew 26% while depreciation grew 1%) and
+    SGI (revenue up 15.9%). The seven weighted terms and the constant sum to
+    -3.17, so DSRI would have to exceed (-1.78 + 3.17) / 0.920 = 1.51 for the
+    score to cross the cut-off.
 """
 
 import json
@@ -122,6 +180,7 @@ import pytest
 from equity_desk import bench, config, quality as qs, screener as scr, transform, view_trace as vt
 from equity_desk.queries import NOT_AVAILABLE
 from equity_desk.views import quality as qv
+from test_transform import needs_dbt
 
 M = 1_000_000
 K = 1_000
@@ -146,6 +205,21 @@ KO_INPUTS = {   # (tag, period end, accession): USD millions, as typed above
     ("OperatingIncomeLoss", "2025-12-31", KO_10K): 13_762,
     ("RetainedEarningsAccumulatedDeficit", "2025-12-31", KO_10K): 80_382,
     ("StockholdersEquity", "2025-12-31", KO_10K): 32_169,
+    # Beneish
+    ("AccountsReceivableNetCurrent", "2025-12-31", KO_10K): 3_038,
+    ("AccountsReceivableNetCurrent", "2024-12-31", KO_10K): 3_569,
+    ("PropertyPlantAndEquipmentNet", "2025-12-31", KO_10K): 9_613,
+    ("PropertyPlantAndEquipmentNet", "2024-12-31", KO_10K): 10_303,
+    ("DepreciationDepletionAndAmortization", "2025-12-31", KO_10K): 1_050,
+    ("DepreciationDepletionAndAmortization", "2024-12-31", KO_10K): 1_075,
+    ("SellingGeneralAndAdministrativeExpense", "2025-12-31", KO_10K): 14_521,
+    ("SellingGeneralAndAdministrativeExpense", "2024-12-31", KO_10K): 14_582,
+    ("LiabilitiesCurrent", "2024-12-31", KO_10K): 25_249,
+    ("LongTermDebtAndCapitalLeaseObligations", "2025-12-31", KO_10K): 42_119,
+    ("LongTermDebtAndCapitalLeaseObligations", "2024-12-31", KO_10K): 42_375,
+    ("Revenues", "2024-12-31", KO_10K): 47_061,
+    ("GrossProfit", "2024-12-31", KO_10K): 28_737,
+    ("AssetsCurrent", "2024-12-31", KO_10K): 25_997,
 }
 NFLX_10K, NFLX_PRIOR = "0001065280-26-000034", "0001065280-25-000044"
 NFLX_INPUTS = {   # USD thousands, as typed above
@@ -161,6 +235,22 @@ NFLX_INPUTS = {   # USD thousands, as typed above
     ("RetainedEarningsAccumulatedDeficit", "2025-12-31", NFLX_10K): 42_282_118,
     ("Liabilities", "2025-12-31", NFLX_10K): 28_981_505,
     ("StockholdersEquity", "2025-12-31", NFLX_10K): 26_615_488,
+    # Beneish
+    ("PropertyPlantAndEquipmentNet", "2025-12-31", NFLX_10K): 2_004_350,
+    ("PropertyPlantAndEquipmentNet", "2024-12-31", NFLX_10K): 1_593_756,
+    ("DepreciationDepletionAndAmortization", "2025-12-31", NFLX_10K): 333_389,
+    ("DepreciationDepletionAndAmortization", "2024-12-31", NFLX_10K): 328_914,
+    ("SellingAndMarketingExpense", "2025-12-31", NFLX_10K): 3_301_306,
+    ("SellingAndMarketingExpense", "2024-12-31", NFLX_10K): 2_917_554,
+    ("GeneralAndAdministrativeExpense", "2025-12-31", NFLX_10K): 1_888_408,
+    ("GeneralAndAdministrativeExpense", "2024-12-31", NFLX_10K): 1_702_039,
+    ("LiabilitiesCurrent", "2024-12-31", NFLX_10K): 10_755_400,
+    ("LongTermDebtNoncurrent", "2025-12-31", NFLX_10K): 13_463_971,
+    ("LongTermDebtNoncurrent", "2024-12-31", NFLX_10K): 13_798_351,
+    ("Revenues", "2024-12-31", NFLX_10K): 39_000_966,
+    ("CostOfRevenue", "2024-12-31", NFLX_10K): 21_038_464,
+    ("Assets", "2024-12-31", NFLX_10K): 53_630_374,
+    ("AssetsCurrent", "2024-12-31", NFLX_10K): 13_100_379,
 }
 
 
@@ -207,10 +297,30 @@ def test_coca_cola_fy2025_matches_the_hand_calculation(wh):
     assert bs == 9_749 and r["balance_sheet_accruals"] == pytest.approx(bs * M, abs=1)
     assert r["balance_sheet_accrual_ratio"] == pytest.approx(9_749 / 102_682.5, rel=1e-12)
     assert r["cash_flow_accrual_ratio"] == pytest.approx((13_107 - 7_408) / 102_682.5, rel=1e-12)
+    # Beneish
+    dsri = (3_038 / 47_941) / (3_569 / 47_061)
+    gmi = (28_737 / 47_061) / (29_544 / 47_941)
+    aqi = (1 - (31_044 + 9_613) / 104_816) / (1 - (25_997 + 10_303) / 100_549)
+    sgi = 47_941 / 47_061
+    depi = (1_075 / (1_075 + 10_303)) / (1_050 / (1_050 + 9_613))
+    sgai = (14_521 / 47_941) / (14_582 / 47_061)
+    tata = (13_107 - 7_408) / 104_816
+    lvgi = ((21_281 + 42_119) / 104_816) / ((25_249 + 42_375) / 100_549)
+    want = [dsri, gmi, aqi, sgi, depi, sgai, tata, lvgi]
+    for i, w in zip(qs.INDICES, want):
+        assert r[i.key] == pytest.approx(w, rel=1e-12), i.key
+        assert r[f"{i.key}_reason"] is None
+    assert [round(r[i.key], 4) for i in qs.INDICES] == [
+        0.8356, 0.9909, 0.9579, 1.0187, 0.9595, 0.9775, 0.0544, 0.8994]
+    m = (-4.84 + 0.920 * dsri + 0.528 * gmi + 0.404 * aqi + 0.892 * sgi + 0.115 * depi
+         - 0.172 * sgai + 4.679 * tata - 0.327 * lvgi)
+    assert r["m_score"] == pytest.approx(m, rel=1e-12)
+    assert round(r["m_score"], 2) == -2.35 and r["m_flag"] is False and r["m_reason"] is None
+    assert qs.furthest_from_one(r) == ["m_dsri", "m_lvgi"]
     assert qs.headline(r) == (
         "FY2025: F-score 7 of 9; original Z (manufacturer) 5.00, safe zone (distress below 1.81, "
         "safe above 2.99); accruals 5.55% of average assets from the cash flow statement, 9.49% "
-        "from the balance sheet.")
+        "from the balance sheet; Beneish M-score -2.35, below the -1.78 cut-off.")
 
 
 # ------------------------------------------------------------------ Netflix, worked by hand
@@ -243,6 +353,31 @@ def test_netflix_fy2025_matches_the_hand_calculation(wh):
     assert r["balance_sheet_accrual_ratio"] == pytest.approx(bs / 54_613_683.5, rel=1e-12)
     assert r["cash_flow_accrual_ratio"] == pytest.approx(
         (10_981_201 - 10_149_273) / 54_613_683.5, rel=1e-12)
+    # Beneish: no receivables line, so no DSRI and no score; the other seven
+    assert r["receivables"] is None and r["m_dsri"] is None
+    assert r["m_dsri_reason"] == "receivables not tagged in FY2025"
+    assert r["m_score"] is None and r["m_flag"] is None
+    assert r["m_reason"] == "DSRI: receivables not tagged in FY2025"
+    want = {
+        "m_gmi": ((39_000_966 - 21_038_464) / 39_000_966) / ((45_183_036 - 23_275_329) / 45_183_036),
+        "m_aqi": (1 - (13_020_191 + 2_004_350) / 55_596_993)
+                 / (1 - (13_100_379 + 1_593_756) / 53_630_374),
+        "m_sgi": 45_183_036 / 39_000_966,
+        "m_depi": (328_914 / (328_914 + 1_593_756)) / (333_389 / (333_389 + 2_004_350)),
+        "m_sgai": ((3_301_306 + 1_888_408) / 45_183_036) / ((2_917_554 + 1_702_039) / 39_000_966),
+        "m_tata": (10_981_201 - 10_149_273) / 55_596_993,
+        "m_lvgi": ((10_980_930 + 13_463_971) / 55_596_993)
+                  / ((10_755_400 + 13_798_351) / 53_630_374),
+    }
+    for k, w in want.items():
+        assert r[k] == pytest.approx(w, rel=1e-12), k
+    assert {k: round(r[k], 4) for k in want} == {
+        "m_gmi": 0.9499, "m_aqi": 1.0052, "m_sgi": 1.1585, "m_depi": 1.1996, "m_sgai": 0.9697,
+        "m_tata": 0.0150, "m_lvgi": 0.9604}
+    assert qs.furthest_from_one(r) == ["m_depi", "m_sgi"]
+    # the seven terms and the constant: DSRI would need to exceed 1.51 to cross -1.78
+    rest = -4.84 + sum(i.coefficient * r[i.key] for i in qs.INDICES if i.key != "m_dsri")
+    assert round(rest, 2) == -3.17 and round((-1.78 - rest) / 0.920, 2) == 1.51
 
 
 def test_a_finance_filer_gets_no_z_score_with_the_reason(wh):
@@ -275,22 +410,25 @@ def test_every_score_is_the_sum_of_its_signals_and_every_zone_matches(wh):
 COLUMNS = ("revenue", "cost_of_revenue", "gross_profit", "operating_income", "net_income",
            "operating_cash_flow", "depreciation", "cash", "current_assets", "total_assets",
            "current_liabilities", "total_liabilities", "long_term_debt", "short_term_debt",
-           "equity", "retained_earnings")
+           "equity", "retained_earnings", "receivables", "ppe_net", "sga")
 # Three years of a made-up manufacturer on which every signal is 1: each test
 # changes FY2023 (or drops a year) to put one signal on its boundary.
 BASE = {
     2021: dict(total_assets=1000, net_income=50, operating_cash_flow=80, revenue=900,
                cost_of_revenue=540, current_assets=400, current_liabilities=200,
                long_term_debt=300, cash=100, short_term_debt=50, depreciation=30,
-               operating_income=70, retained_earnings=200, total_liabilities=600, equity=400),
+               operating_income=70, retained_earnings=200, total_liabilities=600, equity=400,
+               receivables=90, ppe_net=280, sga=180),
     2022: dict(total_assets=1100, net_income=60, operating_cash_flow=90, revenue=1000,
                cost_of_revenue=590, current_assets=450, current_liabilities=210,
                long_term_debt=290, cash=110, short_term_debt=40, depreciation=32,
-               operating_income=80, retained_earnings=240, total_liabilities=650, equity=450),
+               operating_income=80, retained_earnings=240, total_liabilities=650, equity=450,
+               receivables=110, ppe_net=320, sga=220),
     2023: dict(total_assets=1200, net_income=80, operating_cash_flow=100, revenue=1150,
                cost_of_revenue=670, current_assets=500, current_liabilities=220,
                long_term_debt=280, cash=120, short_term_debt=45, depreciation=35,
-               operating_income=95, retained_earnings=300, total_liabilities=700, equity=500),
+               operating_income=95, retained_earnings=300, total_liabilities=700, equity=500,
+               receivables=130, ppe_net=350, sga=240),
 }
 # The cover page of each year's 10-K: (filed, as_of, shares)
 COVERS = {2021: ("2022-02-15", "2022-02-10", 100), 2022: ("2023-02-15", "2023-02-10", 100),
@@ -340,7 +478,7 @@ def score(years=None, sic="3571", covers=None, closes=None, splits=()) -> dict[i
                               [(date.fromisoformat(d), c) for d, c in closes],
                               [(date.fromisoformat(d), r) for d, r in splits])
     for y, r in out.items():
-        for k in bench.PIOTROSKI + ("f_score", "f_signals", "z_model", "z_zone"):
+        for k in bench.PIOTROSKI + ("f_score", "f_signals", "z_model", "z_zone", "m_flag"):
             assert r[k] == py[y][k], (y, k)
         for k in bench.QUALITY_FIGURES:
             assert (r[k] is None) == (py[y][k] is None), (y, k)
@@ -532,6 +670,169 @@ def test_sloan_ratios_by_hand_on_the_fixture():
     assert r["balance_sheet_accrual_reason"] == "short-term debt not tagged in FY2023"
 
 
+
+# ------------------------------------------------------------------ Beneish on the fixture
+def with_year(year: int, **changes) -> dict:
+    years = {y: dict(v) for y, v in BASE.items()}
+    years[year].update(changes)
+    return years
+
+
+def test_beneish_by_hand_on_the_fixture():
+    r = score()[2023]
+    want = {
+        "m_dsri": (130 / 1150) / (110 / 1000),            # 0.11304 / 0.11 = 1.0277
+        "m_gmi": 0.41 / (480 / 1150),                      # 0.41 / 0.41739 = 0.9823
+        "m_aqi": (1 - 850 / 1200) / (1 - 770 / 1100),      # 0.29167 / 0.3 = 0.9722
+        "m_sgi": 1150 / 1000,
+        "m_depi": (32 / 352) / (35 / 385),                 # 1/11 over 1/11 = 1
+        "m_sgai": (240 / 1150) / (220 / 1000),             # 0.20870 / 0.22 = 0.9486
+        "m_tata": (80 - 100) / 1200,                       # -0.0167
+        "m_lvgi": (500 / 1200) / (500 / 1100),             # 1,100 / 1,200 = 0.9167
+    }
+    for k, w in want.items():
+        assert r[k] == pytest.approx(w, rel=1e-12), k
+    assert r["m_depi"] == pytest.approx(1, rel=1e-15)
+    # -4.84 + 0.9455 + 0.5187 + 0.3928 + 1.0258 + 0.1150 - 0.1632 - 0.0780 - 0.2998
+    m = -4.84 + sum(i.coefficient * want[i.key] for i in qs.INDICES)
+    assert r["m_score"] == pytest.approx(m, rel=1e-12) and round(m, 4) == -2.3832
+    assert r["m_flag"] is False and r["m_reason"] is None
+    for i in qs.INDICES:
+        assert r[qs.term_key(i)] == pytest.approx(i.coefficient * r[i.key], rel=1e-15)
+    # SGI 1.15 and LVGI 0.917: the two furthest from 1 (TATA is not ranked)
+    assert qs.furthest_from_one(r) == ["m_sgi", "m_lvgi"]
+
+
+def test_the_cut_off_flags_a_score_above_minus_1_78():
+    # Receivables up to 300 raise DSRI to (300 / 1,150) / 0.11 = 2.3715: the
+    # score rises by 0.920 x (2.3715 - 1.0277) = 1.2364 to -1.1468, flagged.
+    r = score(with_2023(receivables=300))[2023]
+    assert r["m_dsri"] == pytest.approx((300 / 1150) / 0.11, rel=1e-12)
+    assert round(r["m_score"], 4) == -1.1468 and r["m_flag"] is True
+    # The cut-off needs DSRI of 1.0277 + (-1.78 + 2.3832) / 0.920 = 1.6833,
+    # receivables of 212.9. 212: DSRI 1.6759, score -1.7868, not flagged
+    r = score(with_2023(receivables=212))[2023]
+    assert round(r["m_score"], 4) == -1.7868 and r["m_flag"] is False
+    assert qs.m_text(r) == "Beneish M-score -1.79, below the -1.78 cut-off"
+    # 214: DSRI 1.6917, score -1.7723, flagged
+    r = score(with_2023(receivables=214))[2023]
+    assert round(r["m_score"], 4) == -1.7723 and r["m_flag"] is True
+    assert qs.m_text(r) == "Beneish M-score -1.77, above the -1.78 cut-off, flagged"
+
+
+@pytest.mark.parametrize("year,changes,index,reason", [
+    # DSRI: last year's receivables (the denominator's numerator) zero, this year's missing
+    (2022, dict(receivables=0), "m_dsri", "receivables are zero in FY2022 (the denominator)"),
+    (2023, dict(receivables=None), "m_dsri", "receivables not tagged in FY2023"),
+    (2023, dict(revenue=0), "m_dsri", "revenue is zero in FY2023"),
+    # GMI: this year's gross margin zero (revenue all cost), last year's missing
+    (2023, dict(cost_of_revenue=1150), "m_gmi", "gross margin is zero in FY2023 (the denominator)"),
+    (2022, dict(cost_of_revenue=None), "m_gmi", "gross margin not available in FY2022 (gross "
+                                                 "profit or cost of revenue not tagged, or no revenue)"),
+    # AQI: last year's assets all current or PP&E, so 1 - 1,100 / 1,100 = 0
+    (2022, dict(ppe_net=650), "m_aqi", "assets other than current assets and PP&E are zero in "
+                                        "FY2022 (the denominator)"),
+    (2023, dict(ppe_net=None), "m_aqi", "net PP&E not tagged in FY2023"),
+    (2023, dict(total_assets=0), "m_aqi", "total assets not positive in FY2023"),
+    # SGI: last year's revenue zero or missing
+    (2022, dict(revenue=0), "m_sgi", "revenue is zero in FY2022 (the denominator)"),
+    (2022, dict(revenue=None), "m_sgi", "revenue not tagged in FY2022"),
+    # DEPI: this year's depreciation zero (the denominator's rate), last year's base zero
+    (2023, dict(depreciation=0), "m_depi", "depreciation is zero in FY2023 (the denominator)"),
+    (2022, dict(depreciation=0, ppe_net=0), "m_depi", "depreciation plus net PP&E is zero in FY2022"),
+    (2022, dict(depreciation=None), "m_depi", "depreciation not tagged in FY2022"),
+    # SGAI: last year's SG&A zero, this year's missing
+    (2022, dict(sga=0), "m_sgai", "SG&A is zero in FY2022 (the denominator)"),
+    (2023, dict(sga=None), "m_sgai", "SG&A not tagged in FY2023"),
+    # TATA: total assets zero, cash flow missing
+    (2023, dict(total_assets=0), "m_tata", "total assets not positive in FY2023"),
+    (2023, dict(operating_cash_flow=None), "m_tata", "operating cash flow not tagged in FY2023"),
+    # LVGI: last year's current liabilities and long-term debt both zero, debt missing
+    (2022, dict(current_liabilities=0, long_term_debt=0), "m_lvgi",
+     "current liabilities plus long-term debt are zero in FY2022 (the denominator)"),
+    (2023, dict(long_term_debt=None), "m_lvgi", "long-term debt not tagged in FY2023"),
+    (2022, dict(total_assets=0), "m_lvgi", "total assets not positive in FY2022"),
+])
+def test_each_index_at_a_zero_or_missing_denominator(year, changes, index, reason):
+    r = score(with_year(year, **changes))[2023]
+    assert r[index] is None and r[f"{index}_reason"] == reason
+    assert r[qs.term_key(qs.INDEX[index])] is None
+    # no score, with the first missing index's reason; never a zero in its place
+    assert r["m_score"] is None and r["m_flag"] is None
+    first = next(i for i in qs.INDICES if r[i.key] is None)
+    assert r["m_reason"] == f"{first.short}: {r[first.key + '_reason']}"
+    # the indices that do not read the changed figure are still computed
+    untouched = {"m_dsri": "m_aqi", "m_gmi": "m_tata", "m_aqi": "m_sgai", "m_sgi": "m_tata",
+                 "m_depi": "m_dsri", "m_sgai": "m_aqi", "m_tata": "m_sgai", "m_lvgi": "m_sgai"}
+    assert r[untouched[index]] is not None
+
+
+def test_a_missing_prior_year_leaves_seven_indices_missing_and_tata_computed():
+    r = score({2021: BASE[2021], 2023: BASE[2023]})[2023]
+    for i in qs.INDICES:
+        if i.key == "m_tata":
+            assert r[i.key] == pytest.approx((80 - 100) / 1200, rel=1e-15)
+        else:
+            assert r[i.key] is None and r[f"{i.key}_reason"] == "no FY2022 10-K stored"
+    assert r["m_score"] is None and r["m_reason"] == "DSRI: no FY2022 10-K stored"
+
+
+@pytest.mark.parametrize("sic,start", [
+    ("6021", "SIC 6021 is finance, insurance or real estate (6000 to 6799): loans, deposits"),
+    ("6798", "SIC 6798 is finance, insurance or real estate"),
+    ("", "no SIC code on the SEC submissions file, so a finance filer cannot be ruled out"),
+])
+def test_no_m_score_for_finance_filers_or_without_a_sic_code(sic, start):
+    r = score(sic=sic)[2023]
+    assert r["m_score"] is None and r["m_flag"] is None and r["m_reason"].startswith(start)
+    for i in qs.INDICES:
+        assert r[i.key] is None and r[f"{i.key}_reason"] == r["m_reason"]
+
+
+def test_sic_boundaries_of_the_finance_exclusion():
+    for sic, scored in (("5999", True), ("6000", False), ("6799", False), ("6800", True)):
+        assert (score(sic=sic)[2023]["m_score"] is not None) is scored, sic
+
+
+def test_every_m_score_is_its_terms_and_the_cut_off_holds(wh):
+    bad = wh.execute("""
+        SELECT count(*) FROM mart.quality_scores WHERE m_score IS NOT NULL AND (
+          abs(m_score - (-4.84 + 0.920 * m_dsri + 0.528 * m_gmi + 0.404 * m_aqi + 0.892 * m_sgi
+                         + 0.115 * m_depi - 0.172 * m_sgai + 4.679 * m_tata - 0.327 * m_lvgi)) >= 1e-9
+          OR m_flag <> (m_score > -1.78))""").fetchone()[0]
+    assert bad == 0
+    finance = wh.execute("SELECT count(*), count(m_score), count(m_dsri) FROM mart.quality_scores "
+                         "WHERE sic BETWEEN 6000 AND 6799").fetchone()
+    assert finance[0] > 0 and finance[1:] == (0, 0)
+    r = row(wh, "JPM", 2025)
+    assert r["m_reason"].startswith("SIC 6021 is finance, insurance or real estate (6000 to 6799)")
+
+
+@needs_dbt
+def test_dbt_catches_an_m_score_off_its_coefficients_and_a_wrong_flag(tmp_path):
+    # Coca-Cola's FY2025 M-score moved by 1e-6 (more than the 1e-9 the test
+    # allows) and Apple's FY2025 flag inverted: each caught by its own test.
+    import re
+    from equity_desk.transform import dbt_build
+    from equity_desk.warehouse import build
+    from conftest import FIXED_TODAY
+    db = tmp_path / "wh.duckdb"
+    con = build(db, config.EXTRACT_DIR, today=FIXED_TODAY)
+    assert con.execute("SELECT m_score IS NOT NULL FROM mart.quality_scores "
+                       "WHERE ticker='AAPL' AND fiscal_year=2025").fetchone()[0]
+    con.execute("UPDATE mart.quality_scores SET m_score = m_score + 1e-6 "
+                "WHERE ticker='KO' AND fiscal_year=2025")
+    con.execute("UPDATE mart.quality_scores SET m_flag = NOT m_flag "
+                "WHERE ticker='AAPL' AND fiscal_year=2025")
+    con.close()
+    result = dbt_build(db, as_of=FIXED_TODAY, target_dir=tmp_path, command="test")
+    assert result.returncode != 0
+    failed = dict((name, int(n)) for n, name in re.findall(r"FAIL (\d+) (\w+)", result.stdout))
+    assert failed["m_score_is_the_coefficients_times_the_indices_plus_the_constant"] == 1   # KO
+    assert failed["m_flag_is_a_score_above_the_cut_off"] == 1                                # AAPL
+    assert len(failed) == 2
+
+
 # ------------------------------------------------------------------ the screener
 def test_screener_has_the_three_quality_columns(wh):
     rows = scr.universe(wh)
@@ -563,6 +864,29 @@ def test_screener_filters_and_sorts_missing_last(wh):
     assert vals[:first_missing] == sorted(vals[:first_missing], reverse=True)
 
 
+def test_screener_has_the_m_score_column_and_filter_on_the_fiscal_year_only(wh):
+    rows = scr.universe(wh)
+    ko = next(r for r in rows if r["ticker"] == "KO")
+    assert round(ko["m_score"], 2) == -2.35 and ko["m_flag"] is False
+    assert scr.display_rows([ko])[0]["m_score"] == "-2.35 below -1.78"
+    low = next(r for r in rows if r["ticker"] == "LOW")
+    assert scr.display_rows([low])[0]["m_score"] == "7.25 above -1.78"
+    nflx = next(r for r in scr.display_rows(rows) if "NFLX" in r["ticker"])
+    assert nflx["m_score"] == NOT_AVAILABLE
+    # low -1.78: the flagged companies only (a missing score dropped on request)
+    flagged = scr.screen(wh, [scr.Filter("m_score", low=-1.78)], exclude_missing=True,
+                         sort_by="m_score", descending=True)
+    assert [r["ticker"] for r in flagged] == ["LOW", "MU", "NVDA"]
+    assert all(r["m_flag"] for r in flagged)
+    # every score the screener shows is the latest fiscal year's mart value
+    by_mart = dict(wh.execute(
+        "SELECT ticker, m_score FROM mart.quality_scores q WHERE fiscal_year = (SELECT "
+        "max(fiscal_year) FROM mart.fundamentals_wide WHERE ticker = q.ticker)").fetchall())
+    assert {r["ticker"]: r["m_score"] for r in rows} == by_mart
+    for period in ("ttm", "cal"):
+        assert all(r["m_score"] is None for r in scr.universe(wh, period))
+
+
 # ------------------------------------------------------------------ the card
 def test_quality_card_lists_each_signal_and_term_with_its_source(wh):
     headline, div = qv.quality_panel(wh, "NFLX")
@@ -575,6 +899,64 @@ def test_quality_card_lists_each_signal_and_term_with_its_source(wh):
     assert "book equity $26,615m / total liabilities $28,982m" in text
     _, jpm = qv.quality_panel(wh, "JPM")
     assert "SIC 6021 is finance, insurance or real estate" in vt.text_of(jpm)
+    assert "Beneish M-score: not available (SIC 6021" in " ".join(vt.text_of(jpm).split())
+    assert len(vt.tables(jpm)) == 3          # signals, accruals, history: no Z or M table
+
+
+def _m_rows(div):
+    table = vt.tables(div)[2]                # signals, Altman, Beneish
+    return [tr for part in vt._children(table) if type(part).__name__ == "Tbody"
+            for tr in vt._children(part)]
+
+
+def test_quality_card_lists_each_beneish_index_and_highlights_the_furthest_from_1(wh):
+    headline, div = qv.quality_panel(wh, "KO")
+    assert headline.endswith("; Beneish M-score -2.35, below the -1.78 cut-off.")
+    trs = _m_rows(div)
+    assert len(trs) == 9
+    labels = [vt.text_of(vt._children(tr)[0]) for tr in trs[:8]]
+    assert labels[0] == "DSRI days sales in receivables index furthest from 1"
+    assert labels[7] == "LVGI leverage index furthest from 1"
+    marked = [i.short for i, tr in zip(qs.INDICES, trs) if tr.className == "quality-far"]
+    assert marked == ["DSRI", "LVGI"]
+    cells = [vt.text_of(c) for c in vt._children(trs[0])]
+    assert cells[1] == ("(receivables $3,038m / revenue $47,941m) / (FY2024 receivables $3,569m "
+                        "/ revenue $47,061m)")
+    assert cells[2:] == ["0.836", "0.920", "0.769"]
+    assert [vt.text_of(c) for c in vt._children(trs[5])][2:] == ["0.978", "-0.172", "-0.168"]
+    assert vt.text_of(vt._children(trs[8])[1]) == "-2.35, below the -1.78 cut-off"
+    # Netflix: DSRI not available with its reason, the other seven printed
+    _, div = qv.quality_panel(wh, "NFLX")
+    trs = _m_rows(div)
+    dsri = [vt.text_of(c) for c in vt._children(trs[0])]
+    assert dsri[2] == "not available  (receivables not tagged in FY2025)"
+    assert dsri[4] == NOT_AVAILABLE
+    assert [i.short for i, tr in zip(qs.INDICES, trs) if tr.className == "quality-far"] == [
+        "SGI", "DEPI"]
+    assert vt.text_of(vt._children(trs[8])[1]).startswith(
+        "not available  (DSRI: receivables not tagged in FY2025)")
+    # the history table has the M-score of every year
+    history = vt.rows_of(vt.tables(div)[-1])
+    assert vt.text_of(history[0][-1]) == "M-score"
+
+
+def test_the_view_trace_catches_a_wrong_beneish_highlight_or_index(wh, monkeypatch):
+    ctx = vt.context(wh)
+    # quality.py ranking the wrong two: the trace recomputes the ranking itself
+    monkeypatch.setattr(qs, "furthest_from_one", lambda r, n=2: ["m_gmi", "m_sgi"])
+    led = vt.Ledger()
+    vt.check_quality(vt.Card(led, "KO", "quality"), ctx.sources("KO"), *qv.quality_panel(wh, "KO"))
+    assert sorted(f["where"] for f in led.failures) == [
+        "quality m_dsri highlight", "quality m_gmi highlight", "quality m_lvgi highlight",
+        "quality m_sgi highlight"]
+    monkeypatch.undo()
+    # a printed index that is not the mart's
+    headline, div = qv.quality_panel(wh, "KO")
+    cell = vt._children(_m_rows(div)[3])[2]
+    cell.children = "1.119"                   # SGI is 1.019
+    led = vt.Ledger()
+    vt.check_quality(vt.Card(led, "KO", "quality"), ctx.sources("KO"), headline, div)
+    assert [(f["where"], f["printed"]) for f in led.failures] == [("quality m_sgi", "1.119")]
 
 
 def test_the_view_trace_reads_every_card_figure_back_and_catches_a_wrong_one(wh):
@@ -643,4 +1025,42 @@ def test_how_it_works_counts_are_the_warehouse_counts(wh):
                      "LIMIT 2").fetchall()
     assert [t for (t,) in top] == ["NVDA", "KO"]
     assert wh.execute("SELECT count(*) FROM mart.quality_scores").fetchone()[0] == 999
-    assert "all 999 rows" in sec and "Twenty-two dbt schema tests" in sec
+    assert "all 999 rows" in sec and "Twenty-seven dbt schema tests" in sec
+
+
+def test_how_it_works_beneish_counts_are_the_warehouse_counts(wh):
+    from pathlib import Path
+    doc = (Path(__file__).resolve().parents[1] / "docs" / "HOW_IT_WORKS.md").read_text()
+    sec = " ".join(doc.split("**Beneish M-score (1999).**")[1].split("**How it is checked.**")[0]
+                   .split())
+    cov = qs.coverage(wh)
+    assert (cov["m_scored"], cov["m_flagged"], cov["m_excluded"]) == (27, 3, 24)
+    assert "27 of the 76 non-finance companies have a score and 3 are flagged" in sec
+    flagged = _latest(wh, "SELECT string_agg(ticker || ' ' || round(m_score, 2), ', ' ORDER BY "
+                          "m_score DESC) FROM l WHERE m_flag")[0]
+    assert flagged == "LOW 7.25, MU 0.48, NVDA -1.15"
+    assert "Lowe's (7.25), Micron (0.48) and NVIDIA (-1.15)" in sec
+    missing = _latest(wh, "SELECT count(*) - count(m_gmi), count(*) - count(m_depi), "
+                          "count(*) - count(m_sgai) FROM l WHERE NOT sic BETWEEN 6000 AND 6799")
+    assert missing == (25, 20, 19)
+    assert "(25 companies print" in sec and "then depreciation (20," in sec and "SG&A (19)" in sec
+    low, low1 = row(wh, "LOW", 2026), row(wh, "LOW", 2025)
+    assert (low["receivables"], low["receivables_prior"]) == (1_090 * M, 94 * M)
+    assert wh.execute("SELECT acquisitions FROM mart.fundamentals_wide WHERE ticker = 'LOW' "
+                      "AND fiscal_year = 2026").fetchone()[0] == 10_088 * M
+    soft = [r["total_assets"] - r["current_assets"] - r["ppe_net"] for r in (low1, low)]
+    assert soft == [5_095 * M, 14_827 * M]
+    assert (round(low["m_dsri"], 2), round(low["m_aqi"], 2)) == (11.24, 2.32)
+    assert "from $94m to $1,090m (DSRI 11.24)" in sec and "from $5,095m to $14,827m (AQI 2.32)" in sec
+    mu = row(wh, "MU", 2026)
+    assert (mu["revenue_prior"], mu["revenue"], round(mu["m_sgi"], 2)) == (37_378 * M, 133_188 * M, 3.56)
+    assert round(row(wh, "NVDA", 2026)["m_sgi"], 2) == 1.65
+    tjx, cost = row(wh, "TJX", 2020), row(wh, "COST", 2020)
+    assert tjx["m_flag"] and cost["m_flag"]
+    assert (round(tjx["m_aqi"], 2), round(cost["m_aqi"], 2)) == (9.79, 4.49)
+    leases = dict(((t, y), v) for t, y, v in wh.execute(
+        "SELECT ticker, fiscal_year, operating_lease_liability FROM mart.fundamentals_wide "
+        "WHERE ticker IN ('TJX', 'COST') AND fiscal_year IN (2019, 2020)").fetchall())
+    assert leases[("TJX", 2019)] is None and leases[("COST", 2019)] is None
+    assert round(leases[("TJX", 2020)] / M) == 9_228 and leases[("COST", 2020)] == 2_789 * M
+    assert "$9,228m and $2,789m for fiscal 2020" in sec and "AQI jumped to 9.79 and 4.49" in sec

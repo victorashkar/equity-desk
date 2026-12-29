@@ -11,7 +11,7 @@ from .. import screener as scr
 from .common import field_label
 
 
-UNIT_HINT = {"pct": "%", "x": "x", "score": "0-9", "z": "Z", "days": "days"}
+UNIT_HINT = {"pct": "%", "x": "x", "score": "0-9", "z": "Z", "m": "M", "days": "days"}
 
 
 def bound(name: str, box) -> html.Label:

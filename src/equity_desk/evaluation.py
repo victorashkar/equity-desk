@@ -1655,7 +1655,8 @@ def dupont_checks(con, values: dict[str, dict[int, dict[str, float]]],
 def quality_checks(con, values: dict[str, dict[int, dict[str, float]]]) -> Family:
     """Every Piotroski signal, the score and its count, every Altman term, the
     Z-score, its variant and zone, the market value of equity and both Sloan
-    accrual ratios of mart.quality_scores, missing ones included, against
+    accrual ratios, every Beneish index, the M-score and its flag of
+    mart.quality_scores, missing ones included, against
     bench.python_quality on the annual values traced to the raw 10-K rows,
     the cover-page counts of raw.cover_shares, the closes of raw.prices and
     the splits of raw.stock_splits; a company-year on one side only fails."""
@@ -1680,7 +1681,7 @@ def quality_checks(con, values: dict[str, dict[int, dict[str, float]]]) -> Famil
     expected = {t: python_quality(values.get(t, {}), e, sic.get(t), cover_counts(cover.get(t, [])),
                                   closes.get(t, []), splits.get(t, []))
                 for t, e in ends.items()}
-    exact = PIOTROSKI + ("f_score", "f_signals", "z_model", "z_zone")
+    exact = PIOTROSKI + ("f_score", "f_signals", "z_model", "z_zone", "m_flag")
     cols = ", ".join(exact + QUALITY_FIGURES)
     seen = set()
     for ticker, year, *got in con.execute(

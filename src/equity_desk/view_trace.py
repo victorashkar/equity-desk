@@ -2315,19 +2315,27 @@ QUALITY_USD = ("net_income", "net_income_prior", "operating_cash_flow", "revenue
                "long_term_debt", "long_term_debt_prior", "current_assets", "current_liabilities",
                "current_assets_prior", "current_liabilities_prior", "cash", "cash_prior",
                "short_term_debt", "short_term_debt_prior", "depreciation", "operating_income",
-               "retained_earnings", "total_liabilities", "equity", "market_value_equity", "close")
+               "retained_earnings", "total_liabilities", "equity", "market_value_equity", "close",
+               "receivables", "receivables_prior", "ppe_net", "ppe_net_prior", "depreciation_prior",
+               "sga", "sga_prior")
 QUALITY_PCT = ("roa", "roa_prior", "cfo_to_assets", "leverage", "leverage_prior", "gross_margin",
                "gross_margin_prior", "balance_sheet_accrual_ratio", "cash_flow_accrual_ratio")
 QUALITY_NUMBER = ("current_ratio", "current_ratio_prior", "asset_turnover", "asset_turnover_prior",
                   "z_x1", "z_x2", "z_x3", "z_x4", "z_x5", "z_term1", "z_term2", "z_term3",
                   "z_term4", "z_term5", "z_score", "shares", "shares_prior",
                   "shares_prior_adjusted", "split_factor", "split_factor_prior", "f_score",
-                  "f_signals", "sic")
+                  "f_signals", "sic", "m_dsri", "m_gmi", "m_aqi", "m_sgi", "m_depi", "m_sgai",
+                  "m_tata", "m_lvgi", "m_term_dsri", "m_term_gmi", "m_term_aqi", "m_term_sgi",
+                  "m_term_depi", "m_term_sgai", "m_term_tata", "m_term_lvgi", "m_score")
 # Figures the card prints that are not a company's: the published weights and
-# cut-offs, the years of the three papers, the rules' zero, the nine signals,
-# the 270-day and 5-day windows and the SIC range of finance filers.
-QUALITY_CONSTANTS = (0, 1, 9, 270, 5, 1968, 1995, 1996, 2000, 3999, 6000, 6799,
-                     1.2, 1.4, 3.3, 0.6, 1.0, 6.56, 3.26, 6.72, 1.05, 1.81, 2.99, 1.10, 2.60)
+# cut-offs, the years of the four papers, the rules' zero, the nine signals,
+# the 270-day and 5-day windows, the SIC range of finance filers and Beneish's
+# constant, coefficients (also unsigned, as the formula prints them after a
+# minus) and cut-off.
+QUALITY_CONSTANTS = (0, 1, 9, 270, 5, 1968, 1995, 1996, 1999, 2000, 3999, 6000, 6799,
+                     1.2, 1.4, 3.3, 0.6, 1.0, 6.56, 3.26, 6.72, 1.05, 1.81, 2.99, 1.10, 2.60,
+                     -4.84, 0.920, 0.528, 0.404, 0.892, 0.115, -0.172, 4.679, -0.327, -1.78,
+                     0.172, 0.327)
 
 
 def _quality_pool(r: dict, constants: bool = True) -> Pool:
@@ -2387,6 +2395,9 @@ def check_quality(card: Card, src: Sources, headline: str, tables_div) -> None:
                   f"quality {s.key} signal")
         if r[s.key] is None:
             card.prose(result, pool, f"quality {s.key} reason")
+    m_shown = r["m_score"] is not None or any(r[i.key] is not None for i in qs.INDICES)
+    if m_shown:
+        m_tab, rest = rest[-3], rest[:-3] + rest[-2:]
     if r["z_model"] is not None:
         weights = qs.CUTOFFS[r["z_model"]][0]
         z, accruals, history = rest
@@ -2406,6 +2417,8 @@ def check_quality(card: Card, src: Sources, headline: str, tables_div) -> None:
     else:
         accruals, history = rest
         card.prose(headline, pool, "quality z reason")
+    if m_shown:
+        _check_beneish(card, src, r, m_tab, pool)
     _, body = rows_of(accruals)
     for key, cells in zip(("balance_sheet_accrual_ratio", "cash_flow_accrual_ratio"), body):
         card.prose(text_of(cells[1]), _quality_pool(r, False), f"quality {key} source figures")
@@ -2437,6 +2450,53 @@ def check_quality(card: Card, src: Sources, headline: str, tables_div) -> None:
         card.cell(text_of(cells[5]), row["balance_sheet_accrual_ratio"],
                   "mart.quality_scores.balance_sheet_accrual_ratio",
                   f"quality history FY{y} bs accruals")
+        card.cell(text_of(cells[6]), row["m_score"], "mart.quality_scores.m_score",
+                  f"quality history FY{y} M-score")
+
+
+def _check_beneish(card: Card, src: Sources, r: dict, table, pool: Pool) -> None:
+    """The Beneish table: each index, its published coefficient and weighted
+    term by position against the mart row, its source figures and reason as
+    prose, the highlighted rows exactly the year-on-year indices furthest
+    from 1 (recomputed here from the row, not read from quality.py), and the
+    score with its side of the cut-off."""
+    from . import quality as qs
+    trs = [tr for part in _children(table) if type(part).__name__ == "Tbody"
+           for tr in _children(part)]
+    card.ledger.add(len(trs) == len(qs.INDICES) + 1, src.ticker, card.card, "quality m rows",
+                    str(len(trs)), "count", "eight indices and the score")
+    ranked = sorted(((abs(r[k] - 1), -n, k) for n, k in enumerate(
+        ("m_dsri", "m_gmi", "m_aqi", "m_sgi", "m_depi", "m_sgai", "m_tata", "m_lvgi"))
+        if k != "m_tata" and r[k] is not None), reverse=True)
+    far = {k for _, _, k in ranked[:2]}
+    for i, tr in zip(qs.INDICES, trs):
+        cells = _children(tr)
+        marked = "quality-far" in (getattr(tr, "className", None) or "")
+        worded = "furthest from 1" in text_of(cells[0])
+        card.ledger.add(marked == worded == (i.key in far), src.ticker, card.card,
+                        f"quality {i.key} highlight", text_of(cells[0]), "highlight",
+                        "the two year-on-year indices furthest from 1 in mart.quality_scores")
+        card.prose(text_of(cells[0]), pool, f"quality {i.key} label")
+        card.prose(text_of(cells[1]), _quality_pool(r, False), f"quality {i.key} source figures")
+        value = text_of(cells[2])
+        card.cell(value.split(" (")[0], r[i.key], f"mart.quality_scores.{i.key}", f"quality {i.key}")
+        if r[i.key] is None:
+            card.prose(value, pool, f"quality {i.key} reason")
+        card.cell(text_of(cells[3]), i.coefficient, "the published coefficient",
+                  f"quality {i.key} coefficient")
+        card.cell(text_of(cells[4]), r[qs.term_key(i)], f"mart.quality_scores.{qs.term_key(i)}",
+                  f"quality {i.key} weighted")
+    last = _children(trs[-1])
+    card.prose(text_of(last[0]), pool, "quality m formula")
+    total = text_of(last[1])
+    card.cell(total.split(",")[0].split(" (")[0], r["m_score"], "mart.quality_scores.m_score",
+              "quality m score")
+    if r["m_score"] is not None:
+        side = "above" if r["m_score"] > -1.78 else "below"
+        card.ledger.add(f"{side} the -1.78 cut-off" in total and bool(r["m_flag"]) == (side == "above"),
+                        src.ticker, card.card, "quality m side", total, "cut-off",
+                        "mart.quality_scores.m_score against -1.78 and m_flag")
+    card.prose(total, pool, "quality m total")
 
 
 def check_residual(card: Card, src: Sources, inputs: val.Inputs, ov: dict, panel, live: str,

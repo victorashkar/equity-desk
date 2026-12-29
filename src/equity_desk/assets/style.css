@@ -371,6 +371,11 @@ body, .ed-navbar, .card, .card-header, .nav-tabs .nav-link, .fin-table td, .fin-
 .fin-table td.proj-source { white-space: normal; min-width: 16rem; }
 /* The quality card's source-figure column wraps; the figures stay readable at 375 px. */
 .fin-table td.quality-source { white-space: normal; min-width: 16rem; }
+/* The Beneish indices furthest from 1: a tinted row and bold label, and the
+   words 'furthest from 1' so the mark does not rest on colour alone. */
+.fin-table tr.quality-far > * { background-color: var(--ed-hover); }
+.fin-table tr.quality-far > th { font-weight: 600; box-shadow: inset 3px 0 0 var(--ed-accent); }
+.quality-far-note { display: block; font-size: var(--ed-text-xs); font-weight: 400; color: var(--ed-muted); }
 
 /* ------------------------------------------------ navbar company search
    views/company_search.py and assets/company_search.js. On a wide screen the

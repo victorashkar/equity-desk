@@ -1,10 +1,11 @@
 """The Company view's earnings quality and distress card (mart.quality_scores).
 
 For the latest fiscal year: the headline (F-score with its count, the Z-score
-with its variant and zone, the two accrual ratios), then three tables that
-list each Piotroski signal, each Altman term and each Sloan ratio with the
-10-K figures behind it, and a table of the scores over every stored fiscal
-year. A missing signal or term reads 'not available' with its reason in the
+with its variant and zone, the two accrual ratios, the Beneish M-score
+against its cut-off), then four tables that list each Piotroski signal, each
+Altman term, each Beneish index (the two year-on-year indices furthest from 1
+highlighted) and each Sloan ratio with the 10-K figures behind it, and a
+table of the scores over every stored fiscal year. A missing signal or term reads 'not available' with its reason in the
 same cell, never a zero. Colours are design tokens through style.css.
 """
 
@@ -79,6 +80,41 @@ def z_table(r: dict) -> dbc.Table | html.P:
                      className="fin-table quality-table mb-2")
 
 
+def m_table(r: dict) -> dbc.Table | html.P:
+    """Each Beneish index with its source figures, value, coefficient and
+    weighted term; the year-on-year indices furthest from 1 highlighted, in
+    words as well as weight; the score against the -1.78 cut-off."""
+    if r["m_score"] is None and all(r[i.key] is None for i in qs.INDICES):
+        return html.P(["Beneish M-score: ", *_na(r["m_reason"])], className="small mb-2")
+    far = qs.furthest_from_one(r)
+    head = html.Thead(html.Tr([html.Th(c, scope="col") for c in
+                               ("Index", "Source figures", "Value", "Coefficient", "Weighted")]))
+    body = []
+    for i in qs.INDICES:
+        x, term = r[i.key], r[qs.term_key(i)]
+        label = [f"{i.short} {i.label}"]
+        if i.key in far:
+            label.append(html.Span("furthest from 1", className="quality-far-note"))
+        body.append(html.Tr([
+            html.Th(label, scope="row"),
+            html.Td(qs.index_inputs(r, i.key) if x is not None else "",
+                    className="small quality-source"),
+            html.Td(qs.fmt(x, "ratio"), className="text-end") if x is not None
+            else html.Td(_na(r[f"{i.key}_reason"]), className="small"),
+            html.Td(f"{i.coefficient:.3f}", className="text-end"),
+            html.Td(qs.fmt(term, "ratio"),
+                    className="text-end" + (" na-value" if term is None else "")),
+        ], className="quality-far" if i.key in far else None))
+    if r["m_score"] is not None:
+        total = qs.m_text(r).removeprefix("Beneish M-score ")
+    else:
+        total = _na(r["m_reason"])
+    body.append(html.Tr([html.Th(qs.M_FORMULA, scope="row", colSpan=4, className="small"),
+                         html.Td(total, className="text-end")]))
+    return dbc.Table([head, html.Tbody(body)], size="sm", responsive=True,
+                     className="fin-table quality-table mb-2")
+
+
 def accrual_table(r: dict) -> dbc.Table:
     head = html.Thead(html.Tr([html.Th(c, scope="col") for c in ("Accrual ratio", "Source figures",
                                                                    "Value")]))
@@ -102,13 +138,13 @@ def history_table(rows: list[dict]) -> dbc.Table:
     head = html.Thead(html.Tr([html.Th(c, scope="col", className="text-end" if i else "")
                                for i, c in enumerate(("Fiscal year", "F-score", "Z-score", "Zone",
                                                       "Accruals, cash flow",
-                                                      "Accruals, balance sheet"))]))
+                                                      "Accruals, balance sheet", "M-score"))]))
     body = []
     for r in reversed(rows):
         f = (f"{r['f_score']} of {r['f_signals']}" if r["f_score"] is not None else NOT_AVAILABLE)
         cells = [f, qs.fmt(r["z_score"], "score"), r["z_zone"] or NOT_AVAILABLE,
                  qs.fmt(r["cash_flow_accrual_ratio"], "pct"),
-                 qs.fmt(r["balance_sheet_accrual_ratio"], "pct")]
+                 qs.fmt(r["balance_sheet_accrual_ratio"], "pct"), qs.fmt(r["m_score"], "score")]
         body.append(html.Tr([html.Th(f"FY{r['fiscal_year']}", scope="row")]
                             + [html.Td(c, className="text-end" + (" na-value" if c == NOT_AVAILABLE
                                                                   else "")) for c in cells]))
@@ -125,6 +161,7 @@ def quality_panel(con, ticker: str) -> tuple:
     return qs.headline(r), html.Div([
         html.H6("Piotroski F-score signals", className="mt-1"), signals_table(r),
         html.H6("Altman Z-score terms"), z_table(r),
+        html.H6("Beneish M-score indices"), m_table(r),
         html.H6("Sloan accrual ratios"), accrual_table(r),
         html.H6("By fiscal year"), history_table(rows),
     ])
@@ -134,8 +171,8 @@ def quality_card() -> dbc.Card:
     """The card's frame; the callback fills it."""
     return dbc.Card(id="quality-card", className="mt-3", children=[
         dbc.CardHeader(["Earnings quality and distress ", html.Span(
-            "(Piotroski F-score, Altman Z-score and Sloan accruals for the latest fiscal year, "
-            "every figure from the 10-K)", className="small text-muted")]),
+            "(Piotroski F-score, Altman Z-score, Beneish M-score and Sloan accruals for the "
+            "latest fiscal year, every figure from the 10-K)", className="small text-muted")]),
         dbc.CardBody([
             html.P(id="quality-headline", className="small mb-2"),
             html.Div(id="quality-tables"),
@@ -144,7 +181,11 @@ def quality_card() -> dbc.Card:
                    "count says how many. The Z-score was fitted on US manufacturers of the "
                    "1950s and 1960s (Z'' later on non-manufacturers); it is a screen for "
                    "balance-sheet stress, not a forecast of default, and it is not computed "
-                   "for banks and insurers. Accruals are earnings not yet backed by cash: a "
+                   "for banks and insurers. The M-score compares this year's statements with "
+                   "last year's on eight indices; above -1.78 they resemble those of companies "
+                   "later found to have manipulated earnings, a screen with many false alarms "
+                   "that says where to look (the highlighted indices), not that anyone did. "
+                   "Accruals are earnings not yet backed by cash: a "
                    "high ratio is a question to ask, not a finding.",
                    className="small text-muted mb-0 mt-1"),
         ]),
