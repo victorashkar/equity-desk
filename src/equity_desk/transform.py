@@ -112,6 +112,17 @@ def build_order(models: dict[str, Model]) -> list[str]:
     return order
 
 
+def _two_variable_fits(con) -> None:
+    from .multiples import write_two_variable_fits
+    write_two_variable_fits(con)
+
+
+# Python that runs just before a model, once the models it refs exist: the
+# numpy least squares between warranted_sample and warranted_fits. dbt reads
+# the table it writes as a source (models/sources.yml).
+BEFORE_MODEL = {"warranted_fits": _two_variable_fits}
+
+
 def run_models(con, as_of: date) -> list[str]:
     """Create every staging view and mart table on an open DuckDB connection."""
     models = load_models()
@@ -119,6 +130,8 @@ def run_models(con, as_of: date) -> list[str]:
     order = build_order(models)
     for name in order:
         m = models[name]
+        if name in BEFORE_MODEL:
+            BEFORE_MODEL[name](con)
         kind = "VIEW" if m.materialized == "view" else "TABLE"
         con.execute(f"CREATE OR REPLACE {kind} {m.schema}.{m.name} AS\n"
                     f"{render(m, models, variables)}")

@@ -43,13 +43,22 @@ A multiple of a loss means nothing: a peer whose figure is missing, zero or
 negative is left out of the range and named with the reason, and when the
 company's own figure is missing or not positive the method is shown as 'not
 meaningful' with the reason, never plotted. Nothing is estimated or filled in.
+
+Warranted multiples (issue 174) set the peers aside and ask what the whole
+cross-section of non-finance companies pays for return on capital, growth and
+payout: the two-variable least squares fits are computed here
+(write_two_variable_fits) and read by the dbt marts warranted_fits and
+warranted_multiples; see the section near the end of this file.
 """
 
 from __future__ import annotations
 
+import math
 import statistics
 from dataclasses import dataclass, field
 from datetime import timedelta
+
+import numpy as np
 
 from . import bridge
 from .prices import split_factor, stored_splits
@@ -384,13 +393,136 @@ def traded_range(con, ticker: str, weeks: int = 52) -> tuple[float, float, str, 
     return lo, hi, str(first), str(last)
 
 
+# ---------------------------------------------------------------- warranted multiples
+#
+# A peer median gives every company the same multiple whatever its return and
+# growth. The regression prices those: across the non-finance companies
+#
+#     EV/EBIT = a + b1 x ROIC           + b2 x revenue growth
+#     P/E     = a + b1 x revenue growth + b2 x payout
+#
+# on the latest fiscal year and on the trailing twelve months. The sample and
+# the one-variable fits are SQL (warranted_sample, warranted_fits); the
+# two-variable fits are least squares in numpy, below.
+
+@dataclass(frozen=True)
+class Fit:
+    """An ordinary least squares fit: the intercept first, then one slope per
+    explanatory figure, each with its standard error."""
+    n: int
+    coefficients: tuple[float, ...]
+    standard_errors: tuple[float, ...]
+    r_squared: float
+    residual_se: float               # sqrt(sum of squared residuals / (n - k - 1))
+
+
+def least_squares(y: list[float], *xs: list[float]) -> Fit | None:
+    """y on an intercept and the columns `xs`. None when there are too few rows
+    to leave a degree of freedom, the columns are collinear, or y does not vary."""
+    n, k = len(y), len(xs)
+    if n < k + 2:
+        return None
+    target = np.asarray(y, dtype=float)
+    columns = np.asarray(xs, dtype=float).T
+    means = columns.mean(axis=0)
+    # Centred columns keep a constant one exactly zero, and the solve accurate.
+    centred = columns - means
+    spread = target - target.mean()
+    slopes, _, rank, _ = np.linalg.lstsq(centred, spread, rcond=None)
+    total = float(spread @ spread)
+    if rank < k or total == 0:
+        return None
+    residuals = spread - centred @ slopes
+    sse = float(residuals @ residuals)
+    variance = sse / (n - k - 1)
+    inverse = np.linalg.inv(centred.T @ centred)
+    intercept = float(target.mean() - means @ slopes)
+    errors = [math.sqrt(variance * (1 / n + float(means @ inverse @ means)))]
+    errors += [math.sqrt(variance * float(v)) for v in np.diag(inverse)]
+    return Fit(n, (intercept, *(float(b) for b in slopes)), tuple(errors), 1 - sse / total,
+               math.sqrt(variance))
+
+
+def write_two_variable_fits(con) -> int:
+    """Fit every regression of mart.warranted_sample on both of its explanatory
+    figures and store the results in staging.two_variable_fits, which
+    mart.warranted_fits reads. transform.run_models calls this between the
+    two models. Returns the number of fits stored."""
+    con.execute("CREATE SCHEMA IF NOT EXISTS staging")
+    con.execute("CREATE OR REPLACE TABLE staging.two_variable_fits (basis VARCHAR, multiple VARCHAR, "
+                "n INTEGER, r_squared DOUBLE, residual_se DOUBLE, intercept DOUBLE, "
+                "intercept_se DOUBLE, input_1_name VARCHAR, slope_1 DOUBLE, slope_1_se DOUBLE, "
+                "input_2_name VARCHAR, slope_2 DOUBLE, slope_2_se DOUBLE, "
+                "input_1_min DOUBLE, input_1_max DOUBLE, input_1_mean DOUBLE)")
+    samples: dict[tuple, list[tuple]] = {}
+    for basis, multiple, name_1, name_2, y, x1, x2 in con.execute(
+            "SELECT basis, multiple, input_1_name, input_2_name, actual_multiple, input_1, input_2 "
+            "FROM mart.warranted_sample WHERE included ORDER BY ALL").fetchall():
+        samples.setdefault((basis, multiple, name_1, name_2), []).append((y, x1, x2))
+    stored = 0
+    for (basis, multiple, name_1, name_2), rows in samples.items():
+        y, x1, x2 = zip(*rows)
+        fit = least_squares(y, x1, x2)
+        if fit is None:
+            continue
+        (a, b1, b2), (ea, e1, e2) = fit.coefficients, fit.standard_errors
+        con.execute("INSERT INTO staging.two_variable_fits VALUES (" + ", ".join("?" * 16) + ")",
+                    [basis, multiple, fit.n, fit.r_squared, fit.residual_se, a, ea, name_1, b1, e1,
+                     name_2, b2, e2, min(x1), max(x1), math.fsum(x1) / len(x1)])
+        stored += 1
+    return stored
+
+
+INPUT_LABELS = {"roic": "ROIC", "revenue_growth": "revenue growth", "payout": "payout"}
+
+
+@dataclass(frozen=True)
+class Warranted:
+    """One row of mart.warranted_multiples on the latest fiscal year, with the
+    coefficients of its regression."""
+    multiple: str                     # "ev_ebit" or "pe"
+    included: bool
+    excluded_reason: str | None
+    actual_multiple: float | None
+    fitted_multiple: float | None
+    residual: float | None
+    value_per_share: float | None
+    value_reason: str | None
+    input_1_name: str
+    input_1: float | None
+    input_2_name: str
+    input_2: float | None
+    fence_high: float | None
+    n: int | None
+    r_squared: float | None
+    residual_se: float | None
+    intercept: float | None
+    slope_1: float | None
+    slope_2: float | None
+
+    @property
+    def label(self) -> str:
+        return BY_KEY[self.multiple].label
+
+
+def warranted(con, ticker: str, basis: str = "fy") -> list[Warranted]:
+    """The company's EV/EBIT and P/E rows, in that order."""
+    return [Warranted(*r) for r in con.execute(
+        "SELECT w.multiple, w.included, w.excluded_reason, w.actual_multiple, w.fitted_multiple, "
+        "w.residual, w.value_per_share, w.value_reason, w.input_1_name, w.input_1, w.input_2_name, "
+        "w.input_2, w.fence_high, w.n, w.r_squared, w.residual_se, f.intercept, f.slope_1, f.slope_2 "
+        "FROM mart.warranted_multiples w LEFT JOIN mart.warranted_fits f "
+        "ON f.basis = w.basis AND f.multiple = w.multiple AND f.engine = 'numpy' "
+        "WHERE w.ticker = ? AND w.basis = ? ORDER BY w.multiple", [ticker, basis]).fetchall()]
+
+
 # ---------------------------------------------------------------- football field
 
 @dataclass(frozen=True)
 class Range:
     """One row of the football field."""
     label: str
-    kind: str                         # "dcf", "multiple", "traded"
+    kind: str                         # "dcf", "multiple", "warranted", "traded"
     low: float | None
     high: float | None
     mid: float | None = None          # base DCF or peer median
@@ -423,10 +555,35 @@ def multiple_range(bar: Bar) -> Range:
                           f"high {_x(bar.high.multiple)}")
 
 
-def football_field(bars: list[Bar], dcf: Range | None, traded: tuple | None) -> list[Range]:
-    """Rows top to bottom: DCF, the four multiples, the 52-week traded range."""
+WARRANTED_LABEL = "Warranted (regression)"
+
+
+def warranted_range(rows: list[Warranted]) -> Range:
+    """The football field's warranted row: from the lower to the higher of the
+    values per share at the warranted EV/EBIT and the warranted P/E; one point
+    when only one of them has a value, the reasons when neither has."""
+    lines = [f"{w.label}: warranted {_x(w.fitted_multiple)} against {_x(w.actual_multiple)}, "
+             f"${w.value_per_share:,.2f} a share" if w.value_per_share is not None
+             else f"{w.label}: {w.value_reason}" for w in rows]
+    values = [w.value_per_share for w in rows if w.value_per_share is not None]
+    detail = "Multiples the regression across the non-finance companies gives this company's " \
+             "own figures:<br>" + "<br>".join(lines)
+    if not values:
+        reasons = list(dict.fromkeys(w.value_reason for w in rows if w.value_reason))
+        short = reasons[0] if len(reasons) == 1 else "neither multiple has a warranted value"
+        return Range(WARRANTED_LABEL, "warranted", None, None,
+                     reason=f"{NOT_AVAILABLE}: {short or 'no regression'}", detail=detail)
+    return Range(WARRANTED_LABEL, "warranted", min(values), max(values), detail=detail)
+
+
+def football_field(bars: list[Bar], dcf: Range | None, traded: tuple | None,
+                   warranted_row: Range | None = None) -> list[Range]:
+    """Rows top to bottom: DCF, the four multiples, the warranted multiples
+    when given, the 52-week traded range."""
     rows = [dcf] if dcf is not None else []
     rows += [multiple_range(b) for b in bars]
+    if warranted_row is not None:
+        rows.append(warranted_row)
     if traded is not None:
         lo, hi, first, last = traded
         rows.append(Range("52-week traded range", "traded", lo, hi,
