@@ -78,7 +78,7 @@ def test_closing_sections_exist_in_order():
 
 def test_readme_summary_names_the_dbt_marts_and_their_tests():
     """The summary above the first heading says where the ratios are computed:
-    the dbt project, its nineteen marts (each a model file that exists), the number
+    the dbt project, its marts (each a model file that exists), the number
     of schema tests (counted from the model YAML) and the pipeline step and CI
     step that run them."""
     yaml = pytest.importorskip("yaml")   # comes with dbt-core (the dbt extra)
@@ -90,13 +90,14 @@ def test_readme_summary_names_the_dbt_marts_and_their_tests():
              "fundamentals_quarterly", "ttm", "ratios_ttm", "ttm_growth", "ratio_percentiles",
              "multiples_history", "fundamentals_calendar", "ratios_calendar", "ratios_dupont",
              "quality_scores", "working_capital", "capital_allocation", "credit_metrics",
-             "economic_profit", "total_return_index", "segment_revenue")
+             "economic_profit", "total_return_index", "segment_revenue", "warranted_sample",
+             "warranted_fits", "warranted_multiples")
     for mart in marts:
         assert f"`{mart}`" in summary
         assert (dbt_dir / "models" / "marts" / f"{mart}.sql").exists()
     assert len(list((dbt_dir / "models" / "marts").glob("*.sql"))) == len(marts)
     assert len(list((dbt_dir / "models" / "staging").glob("stg_*.sql"))) == 11
-    assert "eleven staging views and twenty-one marts" in " ".join(summary.split())
+    assert "eleven staging views and twenty-four marts" in " ".join(summary.split())
 
     def count(node: dict) -> int:
         n = len(node.get("data_tests", []))
@@ -109,7 +110,7 @@ def test_readme_summary_names_the_dbt_marts_and_their_tests():
             tests += count(model)
         for source in doc.get("sources", []):
             tests += sum(count(t) for t in source.get("tables", []))
-    assert tests == 402
+    assert tests == 426
     assert f"checked by {tests} dbt schema tests" in summary.replace("\n", " ")
     assert "`schema_tests` step" in summary
     assert "dbt build --project-dir src/equity_desk/dbt" in CI

@@ -324,3 +324,24 @@ def test_beneish_limitation(wh):
     flagged_2020 = {t for (t,) in wh.execute("SELECT ticker FROM mart.quality_scores "
                                              "WHERE m_flag AND fiscal_year = 2020").fetchall()}
     assert flagged_2020 == {"TJX", "COST"} and "TJX and Costco are flagged on fiscal 2020" in LIMITS
+
+
+def test_warranted_multiples_limitation(wh):
+    fits = {m: (n, r2, s1, e1, s2, e2) for m, n, r2, s1, e1, s2, e2 in wh.execute(
+        "SELECT multiple, n, r_squared, slope_1, slope_1_se, slope_2, slope_2_se "
+        "FROM mart.warranted_fits WHERE basis = 'fy' AND model LIKE '% + %'").fetchall()}
+    ev, pe = fits["ev_ebit"], fits["pe"]
+    assert f"account for {ev[1]:.1%} of the differences in EV/EBIT across {ev[0]} companies" in LIMITS
+    assert f"for {pe[1]:.1%} of the differences in P/E across {pe[0]};" in LIMITS
+    assert ev[2] < 0 and "the slope on ROIC is slightly negative" in LIMITS
+    assert all(abs(b) < 2 * se for f in fits.values() for b, se in (f[2:4], f[4:6]))
+    roic, growth = (wh.execute(
+        "SELECT value FROM mart.ratios WHERE ticker = ? AND ratio = ? ORDER BY fiscal_year DESC "
+        "LIMIT 1", [t, r]).fetchone()[0] for t, r in (("MCK", "roic"), ("MU", "revenue_growth")))
+    assert f"McKesson (ROIC {roic * 100:,.0f}%" in LIMITS
+    assert f"Micron (revenue up {growth:.0%})" in LIMITS
+    far = BENCH["warranted_multiples"]["without_extreme_figures"]["fy"]
+    ev, pe = far["ev_ebit"], far["pe"]
+    assert (ev["dropped"], pe["dropped"]) == (["MCK", "MU"], ["MU"])
+    assert (f"the R-squared is {ev['r_squared']:.1%} ({ev['n']} companies) and "
+            f"{pe['r_squared']:.1%} ({pe['n']})") in LIMITS

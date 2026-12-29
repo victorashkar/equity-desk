@@ -2090,6 +2090,75 @@ What it does not say: a multiple below its past can be right (slower growth,
 higher interest rates, a business that has changed). It is one cross-check
 beside the DCF and the peers, not a forecast.
 
+### Warranted multiples: what a company's own figures would justify
+
+Comparing a company with the median multiple of its peers treats them all as
+alike. They are not: a business that earns more on its capital and grows
+faster should sell at a higher multiple. A regression makes that adjustment
+explicit. It looks at all the companies at once, finds the straight-line
+rule that best links the multiple to those figures, and then asks what the
+rule says for each company. That answer is the **warranted** multiple.
+
+1. **Two rules.** EV/EBIT is explained by ROIC and revenue growth; P/E is
+   explained by revenue growth and payout (dividends paid / net income).
+   Each is fitted once on the latest fiscal year and once on the TTM.
+2. **Who is in.** The 76 non-finance companies, less any whose multiple is
+   missing, negative (a loss) or more than eight interquartile ranges beyond
+   the quartiles, or whose ROIC, growth or payout is missing. Everyone left
+   out is stored with the reason. On the fiscal year Tesla (349.55x) and AMD
+   (214.75x) are past the EV/EBIT limit of 142.2x; CrowdStrike, Intel,
+   Cloudflare and Snowflake made an operating loss.
+3. **Least squares.** The rule chosen is the one with the smallest sum of
+   squared misses. The app works it out in numpy, and SQL and a third
+   separate program must give the same coefficients.
+4. **How good is the rule?** **R-squared** is the share of the differences
+   between companies that the rule accounts for: 0 is none, 1 is all. A
+   **standard error** says how uncertain a number is; a slope smaller than
+   about twice its standard error cannot be told from zero.
+
+The rule for the latest fiscal year, with ratios as fractions (10% is 0.10):
+
+    EV/EBIT = 28.72 - 0.56 x ROIC - 2.43 x revenue growth      (50 companies)
+    P/E     = 32.28 + 7.73 x revenue growth + 9.09 x payout    (66 companies)
+
+**Coca-Cola, FY2025.** ROIC is 16.77%, revenue growth 1.87% and payout
+$8,779m / $13,107m = 66.98%.
+
+    warranted EV/EBIT = 28.718 - 0.5637 x 0.1677 - 2.4262 x 0.0187 = 28.58x
+    residual          = 31.45x actual - 28.58x = 2.88x (before rounding)
+    enterprise value  = 28.578 x $13,762m operating income = $393,289m
+    less net claims   = $393,289m - $33,726m = $359,563m
+    per share         = $359,563m / 4,301.9m shares = $83.58
+
+    warranted P/E     = 32.275 + 7.7332 x 0.0187 + 9.0889 x 0.6698 = 38.51x
+    residual          = 30.52x actual - 38.51x = -7.99x
+    per share         = 38.508 x $3.04 diluted EPS = $117.06
+
+A positive residual means the company trades above what the rule gives it, a
+negative one below. The close is $92.78, between the two values.
+
+**Read it with care: the rule is weak.** R-squared is 0.011 for EV/EBIT and
+0.023 for P/E, so the figures account for 1% and 2% of the differences
+between companies. The slope on ROIC is even slightly negative, which is not
+what theory says, but its standard error (1.02) is larger than the slope
+itself, so it cannot be told from zero. The warranted multiple is therefore
+close to the average company's, and a residual is not a sign that a share is
+cheap or dear. Two companies do much of the damage. McKesson has almost no
+invested capital, so its ROIC is 1,348%, and Micron's revenue grew 256%; a
+straight line has to bend towards such far points. They are kept, because
+the outlier rule looks at the multiple only, not at the other figures.
+Without them R-squared rises to 0.142 for EV/EBIT, and to 0.184 for P/E
+without Micron; the benchmark prints both versions.
+
+A payout is 0 when a company tags no dividends and no ex-dividend date is
+stored for that year. The 10-Q data has no dividends line, so the TTM payout
+is the dividends per share that went ex in the four quarters times the
+shares, over TTM net income.
+
+`tests/test_warranted.py` works a toy set of five companies by hand
+(intercept 3, slopes 50 and 60, R-squared 1 - 6/74) and checks who is left
+out and why.
+
 ## 5. Price data checks
 
 The app does not change prices, but it checks them and records what it finds:
@@ -2351,6 +2420,20 @@ How to read it:
    ranges of the quartiles (wide enough to keep Apple's 84% ROIC on the
    chart); the companies past that are named under the chart with their
    value, stay in "Show data" and appear with the chart's Autoscale button.
+
+6. **The regression line.** When the two metrics are EV/EBIT with ROIC or
+   revenue growth, or P/E with revenue growth, the chart draws the
+   one-variable regression line behind the warranted multiples (section 4),
+   whatever the filters, with a shaded band: the line's 95% confidence
+   interval, not the range where companies should fall. The text under the
+   chart gives its equation and R-squared. For EV/EBIT against ROIC that is
+   28.3x less 0.006x for each percentage point of ROIC, R-squared 0.007:
+   almost no link.
+
+The table has two columns to go with it, "EV/EBIT less warranted" and "P/E
+less warranted" (the residuals of the two-variable rules of section 4), each
+with a minimum and maximum filter. A company left out of a regression reads
+"not available" there.
 
 Worked example, latest fiscal year, no filter: 58 of the 100 companies have
 both an ROIC and an EV/EBIT; the other 42 are counted under the chart (41
@@ -3145,6 +3228,12 @@ one horizontal bar per method, in dollars per share:
   the hover marks such a peer "leases counted". P/E already gives a price per share (it
   is the equity holders' multiple), so it needs no bridge. A table under the
   chart shows every step of the bridge for the low, median and high.
+- **Warranted (regression)**: from the lower to the higher of the values at
+  the warranted EV/EBIT and the warranted P/E (section 4), on the latest
+  fiscal year, through the same bridge. A company in only one of the two
+  regressions gets a single point, and one in neither gets the reason. A
+  second table shows each rule, its R-squared, the company's figures, the
+  warranted and actual multiples, the residual and the value per share.
 - **52-week traded range**: the lowest daily low and highest daily high of
   the last 52 weeks, when the company has stored prices.
 
@@ -3164,9 +3253,9 @@ reason and has no bar. Nothing is estimated.
 For Coca-Cola on 21 December 2026 the bars run: DCF $35.09 to $148.60 (base
 $58.35); EV/Revenue $20.25 to $82.42; EV/EBIT $30.25 to $56.66; EV/EBITDA
 $16.42 (Verizon is the only peer with both operating income and
-depreciation tagged, so it is a single point); P/E $37.57 to $76.60; traded
-range $67.27 to $100.56, with the close at $92.78. Every peer bar and
-the base DCF sit below the price: the market pays more for Coca-Cola's
+depreciation tagged, so it is a single point); P/E $37.57 to $76.60;
+warranted $83.58 to $117.06; traded range $67.27 to $100.56,
+with the close at $92.78. Every peer bar and the base DCF sit below the price: the market pays more for Coca-Cola's
 earnings than for these peers'. [WORKED_EXAMPLE.md](WORKED_EXAMPLE.md),
 step 9, works the EV/EBIT bar by hand. Every company has its own stored
 prices, so each peer's multiple uses its own close on or before the
@@ -4932,7 +5021,7 @@ segment's sales, goes to the passage search.
   2025, while its revenue was read from a tag that covers commissions and
   fees only; reading its net revenue instead (section 2) cleared them.
 
-## 14. The evaluation suite: 1,797,231 checks and 540 questions
+## 14. The evaluation suite: 1,805,545 checks and 540 questions
 
 Section 13 lists tests written for one case at a time. The evaluation suite
 (`python -m equity_desk.evaluation`) checks everything at once, and its
@@ -4944,7 +5033,7 @@ with `--freeze`.
 
 To see this for yourself, run `python -m equity_desk.evaluation --check`. It
 takes about two minutes and prints, among other lines, "Financial checks:
-1,797,187 of 1,797,231 pass" and "Questions: 540", then "No score below
+1,805,501 of 1,805,545 pass" and "Questions: 540", then "No score below
 results/eval_scores.json." Those totals are the `counts` at the top of that
 file. The automatic build runs the same command in the step called
 "Evaluation suite" in `.github/workflows/ci.yml`. If any score, or the number
@@ -5165,6 +5254,12 @@ database, and compare.
   its share of revenue and its growth on the year before; for each company,
   axis and year (2,088) the sum of the parts, the 10-K revenue it is set
   against, the gap and the reason given when the gap is above 0.5%.
+- **Warranted multiples (4,108 checks, all pass).** For every company, both
+  bases and both multiples, the multiple, its explanatory figures, the
+  reason for leaving it out, the fitted multiple, the residual and the value
+  per share are worked out again from the raw SEC and price files, and all
+  twelve regressions are fitted again with a plain Python solution of the
+  least squares equations that shares no code with the app.
 - **Month-end multiples (47,012 checks, all pass).** For every company and
   month end (11,753), the multiples are worked out again from the raw files
   by separate Python code: the last close of the month from the price file,
@@ -5174,7 +5269,7 @@ database, and compare.
   then, the split factor from the price data's split file, the enterprise
   value and the three multiples. Four checks a month end: the inputs, P/E,
   EV/EBIT and EV/revenue, "not available" ones included.
-- **Every figure on the Company view (878,425 checks, all pass).** The
+- **Every figure on the Company view (882,631 checks, all pass).** The
   checks above test the database. This one tests the page a reader sees.
   For each of the 100 companies it draws the Company view exactly as the app
   does: the four statements with every stored year and the TTM column, the

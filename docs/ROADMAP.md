@@ -1044,6 +1044,22 @@ step adds trading, broker connections or investment advice.
   recomputes all 37,962 values from the raw files, and the view trace
   checks every index, coefficient, term and highlight.
 
+- After 1.0.0 (issue #174): warranted multiples. Three dbt marts:
+  `warranted_sample` (every company's multiple, explanatory figures and the
+  reason it is left out), `warranted_fits` (the one-variable fits with
+  DuckDB's `regr_*` functions, the two-variable ones with numpy in
+  `multiples.py`, each with n, R-squared and standard errors) and
+  `warranted_multiples` (fitted and actual multiple, residual, value per
+  share through the bridge), for the latest fiscal year and the TTM, under 24
+  schema tests (426 in all). The football field gains a warranted row and
+  table, the scatter the fitted line with its 95% band, the screener two
+  residual columns with filters. The `warranted` family recomputes 4,108
+  values from the raw files, the view trace covers the row, the benchmark
+  reports n and R-squared, with and without the companies whose own figures
+  lie beyond eight interquartile ranges. The fits are weak (R-squared 0.011
+  and 0.023 on the fiscal year), which the README and the card say. The
+  printable summary's football field keeps its rows.
+
 ## Design changes
 
 If a part of docs/DESIGN.md proves impossible or off the point it is changed there, with the reason, in the pull request that finds it.
