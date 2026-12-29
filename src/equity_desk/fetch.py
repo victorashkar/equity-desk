@@ -33,6 +33,8 @@ Run:  python -m equity_desk.fetch
                                              filers' latest 10-Ks (cache first)
       python -m equity_desk.fetch --cover-classes  only the per-class cover-page counts
                                              of the multi-class companies (cache first)
+      python -m equity_desk.fetch --segments   only the revenue by segment, product and
+                                             geography of every 10-K since 2019 (cache first)
 """
 
 from __future__ import annotations
@@ -48,7 +50,7 @@ from pathlib import Path
 from . import config
 from .concepts import ALL_TAGS, EXTENSION_TAGS, PROVISION_PART_TAGS, QUARTERLY_TAGS, TOTAL_PROVISION
 from .ingest import FetchError, PoliteClient
-from . import share_classes, xbrl_instance
+from . import segments, share_classes, xbrl_instance
 
 SEC_FACTS = "https://data.sec.gov/api/xbrl/companyfacts/CIK{cik:010d}.json"
 SEC_SUBMISSIONS = "https://data.sec.gov/submissions/CIK{cik:010d}.json"
@@ -571,6 +573,77 @@ def fetch_cover_classes(extract_dir: Path = config.EXTRACT_DIR, raw_dir: Path = 
     return merge_manifest(extract_dir, ("sec/" + share_classes.FILE_PREFIX,), entries)
 
 
+def _fetch_segments(sec: PoliteClient, extract_dir: Path, use_cache: bool,
+                    tickers=None) -> tuple[list[dict], dict]:
+    """For every company, the revenue facts on the segment, product and
+    geography axes of each 10-K's own XBRL instance filed since
+    segments.FIRST_FILED, with the member trees of the presentation linkbase
+    and the members' labels (segments.py, rules 1 to 3), written to
+    sec/segments_<ticker>.json with each filing's URLs and retrieval date.
+    The manifest entry names the company's EDGAR folder and the latest
+    retrieval date."""
+    entries: list[dict] = []
+    stats = {"companies": 0, "filings": 0, "with_parts": 0, "no_instance": [],
+             "no_linkbase": [], "none": []}
+    for ticker in config.COMPANIES if tickers is None else tickers:
+        cik = config.COMPANIES[ticker]
+        filings = []
+        for f in segments.tenk_filings(submission_pages(sec, cik, use_cache)):
+            acc = f["accessionNumber"]
+            index = sec.get(xbrl_instance.archive_url(cik, acc, "index.json"), use_cache).json()
+            name = share_classes.instance_name(index, f["primaryDocument"])
+            if name is None:
+                stats["no_instance"].append(f"{ticker} {acc}")
+                continue
+            url = xbrl_instance.archive_url(cik, acc, name)
+            got = sec.get(url, use_cache)
+            parsed = segments.parse_facts(got.body, cik)
+            roles, labels, link_urls = [], {}, []
+            members = {segments.local(x["member"]) for x in parsed["facts"]} | {
+                segments.local(x["consolidation"]) for x in parsed["facts"] if x["consolidation"]}
+            for link in segments.linkbase_names(index):
+                link_url = xbrl_instance.archive_url(cik, acc, link)
+                body = sec.get(link_url, use_cache).body
+                link_urls.append(link_url)
+                if not link.endswith("_lab.xml"):
+                    roles += segments.parse_roles(body)
+                if not link.endswith("_pre.xml"):
+                    for k, v in segments.parse_labels(body, members).items():
+                        labels.setdefault(k, {}).update(v)
+            if not link_urls:
+                stats["no_linkbase"].append(f"{ticker} {acc}")
+            filings.append({"accession": acc, "form": f["form"], "filed": f["filingDate"],
+                            "report_date": f["reportDate"], "source_url": url,
+                            "linkbase_urls": link_urls, "retrieved_at": got.retrieved_at,
+                            "facts": parsed["facts"], "totals": parsed["totals"],
+                            "roles": roles, "labels": dict(sorted(labels.items()))})
+            stats["with_parts"] += bool(parsed["facts"])
+        if not any(f["facts"] for f in filings):
+            stats["none"].append(ticker)
+        p = extract_dir / segments.file_name(ticker)
+        _write_json(p, {"cik": cik, "ticker": ticker, "filings": filings})
+        retrieved = max((f["retrieved_at"] for f in filings), default=_today().isoformat())
+        entries.append(_entry(extract_dir, p, xbrl_instance.ARCHIVE_DIR.format(cik=cik, acc_nodash="")
+                              .rstrip("/") + "/", retrieved, "sec"))
+        stats["companies"] += 1
+        stats["filings"] += len(filings)
+    return entries, stats
+
+
+def fetch_segments(extract_dir: Path = config.EXTRACT_DIR, raw_dir: Path = config.RAW_DIR,
+                   refresh: bool = False, offline: bool = False, tickers=None) -> dict:
+    """Only the segment revenue files; their manifest entries are replaced."""
+    sec = PoliteClient(raw_dir / "sec", config.SEC_USER_AGENT, max_per_second=8,
+                       retries=0 if offline else 3, session=_NoNetwork() if offline else None)
+    entries, stats = _fetch_segments(sec, extract_dir, not refresh, tickers)
+    _update_stats(extract_dir, "sec_segments", {**stats, "network_requests": sec.network_calls,
+                                                "max_requests_in_any_second":
+                                                    sec.max_requests_in_any_second()})
+    if tickers:
+        return merge_manifest(extract_dir, (), entries)
+    return merge_manifest(extract_dir, ("sec/" + segments.FILE_PREFIX,), entries)
+
+
 def fetch_extensions(extract_dir: Path = config.EXTRACT_DIR, raw_dir: Path = config.RAW_DIR,
                      refresh: bool = False, offline: bool = False) -> dict:
     """Only the 10-K extension tags; their manifest entries are replaced."""
@@ -774,11 +847,13 @@ def fetch_fundamentals(extract_dir: Path = config.EXTRACT_DIR, raw_dir: Path = c
     more, inst = _fetch_instances(sec, extract_dir, not refresh)
     ext, ext_stats = _fetch_extensions(sec, extract_dir, not refresh)
     cov, cov_stats = _fetch_cover_classes(sec, extract_dir, not refresh)
+    seg, seg_stats = _fetch_segments(sec, extract_dir, not refresh)
     _update_stats(extract_dir, "sec", stats)
     _update_stats(extract_dir, "sec_instances", inst)
     _update_stats(extract_dir, "sec_extensions", ext_stats)
     _update_stats(extract_dir, "sec_cover_classes", cov_stats)
-    return merge_manifest(extract_dir, FUNDAMENTALS_PREFIXES, entries + more + ext + cov)
+    _update_stats(extract_dir, "sec_segments", seg_stats)
+    return merge_manifest(extract_dir, FUNDAMENTALS_PREFIXES, entries + more + ext + cov + seg)
 
 
 class _NoNetwork:
@@ -805,8 +880,12 @@ def retrim_company_facts(extract_dir: Path = config.EXTRACT_DIR,
     entries, _ = _fetch_instances(sec, extract_dir, use_cache=True)
     ext, _ = _fetch_extensions(sec, extract_dir, use_cache=True)
     cov, _ = _fetch_cover_classes(sec, extract_dir, use_cache=True)
+    # The segment files already in the extract, rewritten from the cache.
+    have = [t for t in config.COMPANIES if (extract_dir / segments.file_name(t)).exists()]
+    seg, _ = _fetch_segments(sec, extract_dir, use_cache=True, tickers=have)
     merge_manifest(extract_dir, ("sec/" + xbrl_instance.FILE_PREFIX, "sec/" + xbrl_instance.EXT_PREFIX,
-                                 "sec/" + share_classes.FILE_PREFIX), entries + ext + cov)
+                                 "sec/" + share_classes.FILE_PREFIX, "sec/" + segments.FILE_PREFIX),
+                   entries + ext + cov + seg)
     return written
 
 
@@ -833,12 +912,14 @@ def fetch_all(extract_dir: Path = config.EXTRACT_DIR, raw_dir: Path = config.RAW
     more, inst = _fetch_instances(sec, extract_dir, use_cache)
     ext, ext_stats = _fetch_extensions(sec, extract_dir, use_cache)
     cov, cov_stats = _fetch_cover_classes(sec, extract_dir, use_cache)
-    entries += more + ext + cov
+    seg, seg_stats = _fetch_segments(sec, extract_dir, use_cache)
+    entries += more + ext + cov + seg
     market, yahoo, treasury = _fetch_market(_other_client(raw_dir), extract_dir, years, use_cache,
                                             _yahoo_client(raw_dir))
     _write_json(extract_dir / "fetch_stats.json", {"sec": stats, "sec_instances": inst,
                                                    "sec_extensions": ext_stats,
-                                                   "sec_cover_classes": cov_stats, "yahoo": yahoo,
+                                                   "sec_cover_classes": cov_stats,
+                                                   "sec_segments": seg_stats, "yahoo": yahoo,
                                                    "treasury": treasury})
     return _write_manifest(extract_dir, entries + market)
 
@@ -860,10 +941,14 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--cover-classes", action="store_true",
                     help="fetch only the per-class cover-page share counts of the multi-class "
                          "companies (cache first)")
+    ap.add_argument("--segments", nargs="*", metavar="TICKER",
+                    help="fetch only the revenue by segment, product and geography of each "
+                         "10-K since 2019 (cache first); optionally only these tickers")
     ap.add_argument("--hold-end", action="store_true",
                     help="with --prices: end each series on the last date of the series it replaces")
     ap.add_argument("--offline", action="store_true",
-                    help="with --prices, --instances, --extensions or --cover-classes: read every response from "
+                    help="with --prices, --instances, --extensions, --cover-classes or --segments: "
+                         "read every response from "
                          "the data/raw cache, no network")
     args = ap.parse_args(argv)
     if args.prices:
@@ -890,6 +975,14 @@ def main(argv: list[str] | None = None) -> None:
               f"{s['with_classes']} with per-class counts, {len(s['no_instance'])} without an "
               f"instance; {s['network_requests']} network requests, at most "
               f"{s['max_requests_in_any_second']} in any one second (SEC limit: 10)")
+        return
+    if args.segments is not None:
+        fetch_segments(refresh=args.refresh, offline=args.offline, tickers=args.segments or None)
+        s = json.loads((config.EXTRACT_DIR / "fetch_stats.json").read_text())["sec_segments"]
+        print(f"segment revenue: {s['companies']} companies, {s['filings']} 10-Ks, "
+              f"{s['with_parts']} with revenue on a segment, product or geography axis; "
+              f"none for {', '.join(s['none']) or 'no company'}; {s['network_requests']} network "
+              f"requests, at most {s['max_requests_in_any_second']} in any one second (SEC limit: 10)")
         return
     if args.extensions:
         fetch_extensions(refresh=args.refresh, offline=args.offline)

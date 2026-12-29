@@ -58,6 +58,39 @@ sources:
           Loans read from the consolidated balance sheet of a bank's Exhibit 13
           (average_balances.py), with the accession, passage id and line as
           printed; used only where the company facts hold no loans value.
+      - name: segment_facts
+        description: >
+          Every full-year revenue fact on the business segment, product or
+          service, or geography axis of each 10-K's own XBRL instance since
+          2019 (segments.py), one row per fact and filing: axis, member and
+          its label, kind (segment, elimination, corporate), tag, period,
+          context, the presentation role of the axis's breakdown, accession
+          and instance URL, and whether it is counted in that breakdown (the
+          reason in `note` when it is not).
+        columns:
+          - name: axis
+            data_tests:
+              - not_null
+              - accepted_values:
+                  name: segment_facts_axis_vocabulary
+                  arguments:
+                    values: [segment, product, geography]
+          - name: kind
+            data_tests:
+              - not_null
+              - accepted_values:
+                  name: segment_facts_kind_vocabulary
+                  arguments:
+                    values: [segment, elimination, corporate]
+        data_tests:
+          - expression_is_true:
+              name: segment_fact_counted_exactly_when_it_has_no_note
+              arguments:
+                expression: counted = (note is null)
+          - expression_is_true:
+              name: segment_fact_is_a_full_year
+              arguments:
+                expression: period_end - period_start between 350 and 380
   - name: normalised
     schema: staging
     tables:

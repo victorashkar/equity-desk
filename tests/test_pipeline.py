@@ -26,8 +26,9 @@ def test_validate_passes_on_the_committed_extract():
     # more than one class of common stock) + 10 Treasury years (2017-2026) +
     # 104 price files (100 companies, SPY, QQQ, two crypto pairs) + 25 split
     # files (one per stock with a split event in its ten years) + 85 dividend
-    # files (one per stock or ETF with a cash dividend in its ten years) = 458.
-    assert out["manifest_files"] == 1 + 200 + 13 + 5 + 15 + 10 + 104 + 25 + 85
+    # files (one per stock or ETF with a cash dividend in its ten years) + 100
+    # files of revenue by segment (one per company) = 558.
+    assert out["manifest_files"] == 1 + 200 + 13 + 5 + 15 + 10 + 104 + 25 + 85 + 100
     assert out["companies"] == 100
     assert out["treasury_files"] == 10
     assert out["price_symbols"] == 104
@@ -122,14 +123,14 @@ def test_validate_stops_on_an_unreadable_manifest(extract_copy):
 
 
 def test_merge_manifest_replaces_only_its_own_part(extract_copy):
-    """A market run must keep the 234 SEC entries (201, the 13 10-Q XBRL
-    instance files, Citigroup's five 10-K extension files and the 15 per-class
-    cover-page files) and drop the old price
+    """A market run must keep the 334 SEC entries (201, the 13 10-Q XBRL
+    instance files, Citigroup's five 10-K extension files, the 15 per-class
+    cover-page files and the 100 segment files) and drop the old price
     and Treasury entries it replaces."""
     new = [{"file": "prices/SPY.csv", "url": "u", "retrieved_at": "2026-12-23T23:00:00Z", "licence": "l"}]
     m = merge_manifest(extract_copy, ("prices/", "treasury/"), new)
     names = [f["file"] for f in m["files"]]
-    assert sum(n.startswith("sec/") for n in names) == 234
+    assert sum(n.startswith("sec/") for n in names) == 334
     assert [n for n in names if not n.startswith("sec/")] == ["prices/SPY.csv"]
     assert json.loads((extract_copy / "manifest.json").read_text())["files"] == m["files"]
 
@@ -331,16 +332,24 @@ def test_schema_tests_pass_on_the_extract(tmp_path):
     every amount positive, one index row per stored close, the total return
     equal to the price return plus dividend / previous close and to the
     price return on a day without one, and the index never below the price
-    index."""
+    index. 28 on raw.segment_facts, stg_segment_revenue and segment_revenue
+    (issue #165) make 397: the axis and kind vocabularies, a fact counted
+    exactly when it has no note and only over a full year, one 10-K per
+    company, axis and year and the latest that gives it, growth = value /
+    prior value - 1, one mart row per company, axis and year with its parts,
+    the reason vocabulary, the segments within 0.5% of revenue or a named
+    reason (and a reason only then), a reconciling reason closing the gap,
+    the parts summing to segments + eliminations + corporate and the gap to
+    revenue less the parts."""
     db = _computed_warehouse(tmp_path)
     out = pipeline.schema_tests(db, "2026-12-22", tmp_path / "dbt")
     assert out["ran"] is True
-    assert (out["tests"], out["pass"], out["warn"], out["fail"], out["error"]) == (369, 367, 2, 0, 0)
+    assert (out["tests"], out["pass"], out["warn"], out["fail"], out["error"]) == (397, 395, 2, 0, 0)
     assert out["failed"] == []
     assert out["warned"] == ["buybacks_negative_for_review (1 rows)",
                             "net_margin_above_1_for_review (1 rows)"]
     assert pipeline.format_schema_tests(out).startswith(
-        "dbt schema tests: 369 run, 367 pass, 2 warn, 0 fail, 0 error")
+        "dbt schema tests: 397 run, 395 pass, 2 warn, 0 fail, 0 error")
 
 
 @needs_dbt

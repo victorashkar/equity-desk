@@ -1662,3 +1662,77 @@ models:
               arguments: {min_value: 0}
       - name: price_index
         data_tests: [not_null]
+  - name: segment_revenue
+    description: >
+      Each company's revenue split by business segment, product or service
+      and geography per fiscal year, summed against the consolidated revenue
+      of the year, with the gap (revenue less the tagged parts) and, when the
+      segments are more than 0.5% away from revenue, the reason:
+      eliminations, corporate, an axis that is not exhaustive, parts that
+      exceed revenue, or no consolidated revenue to reconcile to.
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [ticker, axis, fiscal_year]
+      - keys_exist_in:
+          name: segment_revenue_rows_have_their_parts
+          arguments:
+            columns: [ticker, axis, fiscal_year]
+            to: ref('stg_segment_revenue')
+      # The issue's test: the parts add up to within 0.5% of revenue, or the
+      # row names why not.
+      - expression_is_true:
+          name: segment_sum_within_half_a_percent_of_revenue_or_a_named_reason
+          arguments:
+            expression: >
+              reason is not null
+              or (revenue <> 0 and abs(revenue - segments_sum) <= 0.005 * abs(revenue))
+      - expression_is_true:
+          name: segment_reason_only_when_more_than_half_a_percent_away
+          arguments:
+            expression: >
+              reason is null
+              or revenue is null or revenue = 0
+              or abs(revenue - segments_sum) > 0.005 * abs(revenue)
+      - expression_is_true:
+          name: segment_reconciling_reason_closes_the_gap
+          arguments:
+            expression: >
+              reason is null
+              or reason not in ('eliminations', 'corporate', 'eliminations and corporate')
+              or abs(gap) <= 0.005 * abs(revenue)
+      - expression_is_true:
+          name: segment_parts_sum_is_segments_eliminations_and_corporate
+          arguments:
+            expression: >
+              abs(parts_sum - (segments_sum + eliminations + corporate)) < 1
+              and abs(segments_sum - (select coalesce(sum(p.value), 0)
+                  from {{ ref('stg_segment_revenue') }} p
+                  where p.ticker = segment_revenue.ticker and p.axis = segment_revenue.axis
+                  and p.fiscal_year = segment_revenue.fiscal_year and p.kind = 'segment')) < 1
+      - expression_is_true:
+          name: segment_gap_is_revenue_less_the_parts
+          arguments:
+            expression: revenue is null or abs(gap - (revenue - parts_sum)) < 1
+    columns:
+      - name: axis
+        data_tests:
+          - not_null
+          - accepted_values:
+              name: segment_revenue_axis_vocabulary
+              arguments:
+                values: [segment, product, geography]
+      - name: reason
+        data_tests:
+          - accepted_values:
+              name: segment_revenue_reason_vocabulary
+              arguments:
+                values: [eliminations, corporate, eliminations and corporate, not exhaustive,
+                         exceeds revenue, no consolidated revenue]
+      - name: segments
+        data_tests:
+          - not_null
+          - accepted_range:
+              arguments:
+                min_value: 0
+                max_value: 60
