@@ -92,6 +92,14 @@ read back and matched to the record it came from:
                quarters on the axis, the hatched fourth quarters, each hover's
                figures, accessions and lengths, and 'not available' (n/a in a
                heat cell) exactly where the mart has no figure
+  income flow  the Trends card's Sankey for the year it opens on (the latest
+               fiscal year): every stored node to the raw 10-K value of its
+               line, every derived node to its formula worked again from the
+               raw values, every link's amount and ends to its hover and to
+               the nodes it joins (each node's inflows and outflows add up to
+               its own amount within $1m), the node and link counts, every
+               label, hover and the sentence under it to those values; the
+               reason, and no chart, where the flow is not drawn
   waterfall    on either card, each bar's start and end to
                valuation.attribution or ri_attribution (the default value
                and the value at the sliders) and its labels and sentence to
@@ -107,7 +115,8 @@ any source of its card of the same kind, which shows it has a source but not
 that it sits in the right place in the sentence. Line explanations and
 ratio formulas are definitions, not figures, and are not read. Not covered:
 the price chart, the Trends card's fiscal-year mode (tests/test_trends.py
-checks it against the marts), the peers table, the filings list and the
+checks it against the marts) apart from its income flow, the flow for the
+TTM and for earlier years (tests/test_income_flow.py checks those), the peers table, the filings list and the
 DCF card's Rates section (tests/test_rates.py checks its yields against the
 raw Treasury files and its values against full DCF runs).
 
@@ -134,6 +143,7 @@ from . import peers as pr
 from . import projection as pj
 from . import queries
 from . import surface as sf
+from . import trends as trends_mod
 from . import valuation as val
 from . import working_capital as wc
 from . import capital_allocation as ca
@@ -2672,6 +2682,103 @@ def check_quarters(card: Card, con, figs, note: str) -> None:
     card.prose(note, np_, "quarters note")
 
 
+# ------------------------------------------------------------------ income flow
+def check_income_flow(card: Card, src: Sources, period: str | None, fig, note: str) -> None:
+    """The Trends card's income flow for `period` against the raw 10-K values:
+    each stored node to its line, each derived node to its formula worked
+    again from the raw values (the lines it names come from income_flow's
+    structure, every number from the raw file), each link's amount to its
+    hover and to the balance of the two nodes it joins, the counts, labels,
+    hovers and the sentence."""
+    from . import income_flow as inf
+    t = card.ticker
+    if period is None:
+        card.ledger.add(fig is None or not fig.data, t, card.card, "income flow", "no period",
+                        "count", "no fiscal year stored, no chart")
+        return
+    year = int(period.removeprefix("FY"))
+    raw = src.years.get(year, {})
+    flow = inf.income_flow(src.con, t, period)
+    p = Pool()
+    p.add("fy", year, "the fiscal year of the flow")
+    for a in src.accessions:
+        p.add("accession", a, "an accession of the company's filings")
+    for k, v in raw.items():
+        p.add("usd", v, f"raw 10-K {k} FY{year}")
+        p.add("usd", -v, f"raw 10-K {k} FY{year}, negated (a loss)")
+    p.add("usd", inf.TOLERANCE, "the $1m tolerance the lines must add up within")
+    sankeys = [tr_ for tr_ in (fig.data if fig is not None else ()) if tr_.type == "sankey"]
+    if not flow.drawn:
+        card.ledger.add(not sankeys, t, card.card, "income flow", str(len(sankeys)), "count",
+                        "no chart where the flow is not drawn")
+        if "lines do not add up" in note and "cost_of_revenue" in raw and "gross_profit" in raw:
+            p.add("usd", raw["cost_of_revenue"] + raw["gross_profit"],
+                  "raw cost of revenue + gross profit")
+        card.prose(note, p, "income flow reason")
+        return
+    s = sankeys[0] if sankeys else None
+    card.ledger.add(s is not None, t, card.card, "income flow", str(len(sankeys)), "count",
+                    "one Sankey where the flow is drawn")
+    if s is None:
+        return
+    want: dict[str, float] = {}
+    parts = {n.key: n.parts for n in flow.nodes}
+    for cdata in s.node.customdata:
+        key = cdata[4]
+        if parts.get(key):
+            vals = [raw.get(c) for c, _ in parts[key]]
+            want[key] = (None if any(v is None for v in vals) else
+                         sum(sign * v for (_, sign), v in zip(parts[key], vals)))
+            label = f"raw 10-K {' '.join(('+ ' if sg > 0 else '- ') + c for c, sg in parts[key])}"
+        else:
+            want[key] = raw.get(key)
+            label = f"raw 10-K {key} FY{year}"
+        if want[key] is not None:
+            p.add("usd", want[key], label)
+            p.add("usd", abs(want[key]), label + ", drawn size")
+    cost = sum(abs(want[n.key] or 0) for n in flow.nodes if n.role == "cost")
+    inflow = sum(abs(want[n.key] or 0) for n in flow.nodes if n.role == "inflow")
+    p.add("usd", cost, "the costs, summed from the raw values")
+    p.add("usd", inflow, "the inflows, summed from the raw values")
+    if raw.get("revenue") and raw.get("net_income") is not None:
+        p.add("pct", raw["net_income"] / raw["revenue"], "raw net income / revenue")
+    keys = [c[4] for c in s.node.customdata]
+    card.ledger.add(len(keys) == len(flow.nodes), t, card.card, "income flow nodes",
+                    str(len(keys)), "count", f"{len(flow.nodes)} nodes in income_flow")
+    card.ledger.add(len(s.link.value) == len(flow.links), t, card.card, "income flow links",
+                    str(len(s.link.value)), "count", f"{len(flow.links)} links in income_flow")
+    for label, cdata in zip(s.node.label, s.node.customdata):
+        key = cdata[4]
+        w = want.get(key)
+        card.value(cdata[1] * 1e6, None if w is None else abs(w), 0.5,
+                   f"raw 10-K {key} FY{year}", f"income flow node {key}", "usd_m")
+        card.cell(cdata[3], w, f"raw 10-K {key} FY{year}", f"income flow node {key} amount",
+                  "usd_m")
+        card.prose(label, p, f"income flow node {key} label")
+        card.prose(cdata[2], p, f"income flow node {key} hover")
+    inflows: dict[int, float] = {}
+    outflows: dict[int, float] = {}
+    for src_i, dst_i, v, cdata in zip(s.link.source, s.link.target, s.link.value,
+                                      s.link.customdata):
+        where = f"income flow link {keys[src_i]} to {keys[dst_i]}"
+        card.ledger.add(v > 0, t, card.card, where, repr(v), "usd_m", "a positive amount")
+        card.cell(cdata[2], v * 1e6, "the link's drawn amount", where + " hover", "usd_m")
+        ok = (cdata[0] == s.node.customdata[src_i][0] and cdata[1] == s.node.customdata[dst_i][0])
+        card.ledger.add(ok, t, card.card, where + " ends", f"{cdata[0]} to {cdata[1]}", "count",
+                        "the hover names the two nodes the link joins")
+        outflows[src_i] = outflows.get(src_i, 0.0) + v * 1e6
+        inflows[dst_i] = inflows.get(dst_i, 0.0) + v * 1e6
+    for i, key in enumerate(keys):
+        w = want.get(key)
+        i_, o_ = inflows.get(i), outflows.get(i)
+        where = f"income flow balance {key}"
+        if i_ is not None and o_ is not None:
+            card.value(i_, o_, inf.TOLERANCE, f"outflows of {key}", where, "usd_m")
+        card.value(i_ if i_ is not None else o_, None if w is None else abs(w), inf.TOLERANCE,
+                   f"raw 10-K {key} FY{year}", where + " to its amount", "usd_m")
+    card.prose(note, p, "income flow note")
+
+
 # ------------------------------------------------------------------ one company, all companies
 @dataclass
 class Context:
@@ -2790,6 +2897,11 @@ def check_company(ledger: Ledger, ctx: Context, ticker: str) -> None:
         body, pfig = pv.projection_outputs(inputs, pj.company_rows(con, ticker), ov)
         check_projection(Card(ledger, ticker, "projection"), src, inputs, ov, body, pfig, pool)
     from .views import trends as trv
+    from .views import income_flow as ifv
+    ffig_, fstyle, fnote, _ = ifv.flow_panel(con, ticker, None, True)
+    fperiod = next((p for p in trends_mod.bridge_periods(con, ticker) if p != "TTM"), None)
+    check_income_flow(Card(ledger, ticker, "income flow"), src, fperiod,
+                      ffig_ if fstyle != {"display": "none"} else None, fnote)
     *qfigs, qnote = trv.quarter_panel(con, ticker, True)
     check_quarters(Card(ledger, ticker, "quarterly trends"), con, qfigs, qnote)
     dfig, datt, deq, dtable = dpv.dupont_panel(con, ticker, True)

@@ -227,3 +227,39 @@ def test_the_monte_carlo_traces_and_a_moved_bar_or_percentile_fails(wh, ctx):
     vt.check_simulation(vt.Card(ledger, "KO", "simulation"), ctx.sources("KO"), inputs, ov, box,
                         hist, contrib, note, pool)
     assert sorted(f["where"] for f in ledger.failures) == ["bin 7", "simulation note"]
+
+
+def test_the_income_flow_traces_and_a_moved_link_or_node_fails(wh, ctx):
+    from equity_desk.views import income_flow as ifv
+    fig, style, note, _ = ifv.flow_panel(wh, "KO", None, True)
+    ledger = vt.Ledger()
+    vt.check_income_flow(vt.Card(ledger, "KO", "income flow"), ctx.sources("KO"), "FY2025", fig, note)
+    # 94 figures: the counts, each of the 10 nodes' size, amount, label and
+    # hover, each of the 9 links' sign, hover and ends, each node's balance
+    # and the sentence.
+    assert ledger.failures == [] and ledger.by_card["income flow"][0] == 94
+    # The link from operating income to net income drawn $2m wider, and
+    # Coca-Cola's SG&A node $1m bigger: the link's hover, the two balances it
+    # touches and the SG&A node (its size, and gross profit's balance) fail.
+    s = fig.data[0]
+    i = next(k for k, (a, b) in enumerate(zip(s.link.source, s.link.target))
+             if s.node.customdata[a][4] == "operating_income" and s.node.customdata[b][4] == "net_income")
+    s.link.value = tuple(v + 2 if k == i else v for k, v in enumerate(s.link.value))
+    j = next(k for k, c in enumerate(s.node.customdata) if c[4] == "sga")
+    s.node.customdata = tuple([*c[:1], c[1] + 1, *c[2:]] if k == j else c
+                              for k, c in enumerate(s.node.customdata))
+    ledger = vt.Ledger()
+    vt.check_income_flow(vt.Card(ledger, "KO", "income flow"), ctx.sources("KO"), "FY2025", fig, note)
+    assert sorted(f["where"] for f in ledger.failures) == [
+        "income flow balance net_income to its amount", "income flow balance operating_income",
+        "income flow link operating_income to net_income hover", "income flow node sga"]
+
+
+def test_a_flow_not_drawn_gives_its_reason_and_no_chart(wh, ctx):
+    from equity_desk.views import income_flow as ifv
+    fig, style, note, _ = ifv.flow_panel(wh, "CRWD", None, True)
+    assert style == {"display": "none"}
+    ledger = vt.Ledger()
+    vt.check_income_flow(vt.Card(ledger, "CRWD", "income flow"), ctx.sources("CRWD"), "FY2026",
+                         None, note)
+    assert ledger.failures == [] and ledger.checked == 3     # no chart, $293m, FY2026
