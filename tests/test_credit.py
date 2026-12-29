@@ -165,8 +165,13 @@ def test_cvs_highly_levered_by_hand(wh):
     w, ke, t = on.debt_weight, on.cost_of_equity, on.tax_rate
     assert on.wacc == pytest.approx((1 - w) * ke + w * 0.1011 * (1 - t))
     assert round(on.wacc, 4) == 0.0793 and round(off.wacc, 4) == 0.0625
-    assert round(val.dcf(inputs.base, off).per_share, 2) == 181.08
-    assert round(val.dcf(inputs.base, on).per_share, 2) == 112.00
+    assert round(val.dcf(inputs.base, off).per_share, 2) == 105.47
+    assert round(val.dcf(inputs.base, on).per_share, 2) == 63.70
+    # RONIC stays at the default 6.25% WACC, so at the 7.93% WACC new capital
+    # earns less than it costs; under the old terminal rule $181.08 and $112.00.
+    assert on.ronic == off.ronic == pytest.approx(off.wacc, rel=1e-12)
+    assert round(val.dcf(inputs.base, replace(off, ronic_rule=False)).per_share, 2) == 181.08
+    assert round(val.dcf(inputs.base, replace(on, ronic_rule=False)).per_share, 2) == 112.00
 
 
 # ---------------------------------------------------------------- exclusions and gaps
@@ -223,7 +228,7 @@ def test_the_waterfall_gives_the_switch_the_whole_change(wh):
     assert [p.key for p in att.parts] == [val.SYNTHETIC_DEBT]
     assert att.parts[0].effect == pytest.approx(val.dcf(ko.base, on).per_share
                                                 - val.dcf(ko.base, default).per_share)
-    assert round(att.parts[0].effect, 2) == -2.98
+    assert round(att.parts[0].effect, 2) == -1.93
     fig, note = av.dcf_attribution(ko, values, False, True, synthetic=True)
     assert "Synthetic cost of debt" in str(fig.to_dict())
     # Moved with the cost of debt slider, the slider's own effect is halved
@@ -270,13 +275,13 @@ def test_the_workbook_with_the_switch_on_equals_the_app(wh, tmp_path):
         assert calc.get("SyntheticRating") == inputs.credit.rating
         assert calc.get("SyntheticSpread") == pytest.approx(inputs.credit.spread)
         assert calc.get("DebtCost") == pytest.approx(inputs.synthetic_cost_of_debt)
-    assert round(calc.get("ValuePerShare"), 2) == 112.00            # CVS
+    assert round(calc.get("ValuePerShare"), 2) == 63.70             # CVS
     # Off: DebtCost is the slider's cost of debt.
     over = dv.overrides_from_sliders(values, False, True, inputs, False)
     calc = recalc(xw.company_dcf_xlsx(wh, "CVS", over), tmp_path, "off.xlsx")
     assert calc.get("UseSyntheticDebt") == 0
     assert calc.get("DebtCost") == pytest.approx(inputs.assumptions(over).cost_of_debt)
-    assert round(calc.get("ValuePerShare"), 2) == 181.08
+    assert round(calc.get("ValuePerShare"), 2) == 105.47
 
 
 # ---------------------------------------------------------------- the card
@@ -315,8 +320,8 @@ def test_the_backtest_reports_the_gap_with_the_switch_on_and_off(wh):
     assert b["cases_synthetic"] == len(rated) == 287
     assert b["median_abs_gap_synthetic"] == statistics.median(abs(c["synthetic_gap"]) for c in rated)
     assert b["median_abs_gap_rated_off"] == statistics.median(abs(c["gap"]) for c in rated)
-    assert round(b["median_abs_gap_synthetic"], 3) == 0.618
-    assert round(b["median_abs_gap_rated_off"], 3) == 0.618
+    assert round(b["median_abs_gap_synthetic"], 3) == 0.578
+    assert round(b["median_abs_gap_rated_off"], 3) == 0.568
     # No finance filer gets a synthetic rating.
     fin = {t for (t, sic) in wh.execute("SELECT ticker, sic FROM raw.companies").fetchall()
            if str(sic).startswith(val.FINANCE_SIC_PREFIXES)}

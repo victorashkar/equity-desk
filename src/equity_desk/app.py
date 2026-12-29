@@ -312,8 +312,8 @@ def _company_callbacks(app: Dash, db, companies: list[dict], cov: queries.Covera
 
     @app.callback(Output("dcf-result", "children"), Output("dcf-live", "children"),
                   Input("ticker", "value"), *DCF_IN)
-    def _dcf(ticker, values, mid, sbc, synth):
-        return dcf_outputs((i := val.company_inputs(db.cursor(), ticker)), overrides_from_sliders(values, mid, sbc, i, synth))
+    def _dcf(ticker, values, mid, sbc, synth, ronic, fade):
+        return dcf_outputs((i := val.company_inputs(db.cursor(), ticker)), overrides_from_sliders(values, mid, sbc, i, synth, ronic, fade))
 
     @app.callback(Output("dcf-card-box", "style"), Output("ri-card-box", "style"),
                   Output({"type": "ri", "key": ALL}, "value"),
@@ -334,24 +334,24 @@ def _company_callbacks(app: Dash, db, companies: list[dict], cov: queries.Covera
     @app.callback(Output("dcf-football", "figure"), Output("dcf-football-detail", "children"),
                   Input("ticker", "value"), *DCF_IN,
                   Input("theme-light", "value"))
-    def _dcf_football(ticker, values, mid, sbc, synth, light):
+    def _dcf_football(ticker, values, mid, sbc, synth, ronic, fade, light):
         con = db.cursor()
-        return football(con, (i := val.company_inputs(con, ticker)), overrides_from_sliders(values, mid, sbc, i, synth),
+        return football(con, (i := val.company_inputs(con, ticker)), overrides_from_sliders(values, mid, sbc, i, synth, ronic, fade),
                         [p.ticker for p in peer_model.peers.get(ticker, [])],
                         dark=theme_name(light) == "dark")
 
     @app.callback(Output("dcf-scenarios-box", "children"), Output("dcf-tornado", "figure"),
                   Output("dcf-tornado-note", "children"), Input("ticker", "value"),
                   *DCF_IN, Input("theme-light", "value"))
-    def _dcf_scenarios(ticker, values, mid, sbc, synth, light):
-        return dcf_scenarios((i := val.company_inputs(db.cursor(), ticker)), overrides_from_sliders(values, mid, sbc, i, synth),
+    def _dcf_scenarios(ticker, values, mid, sbc, synth, ronic, fade, light):
+        return dcf_scenarios((i := val.company_inputs(db.cursor(), ticker)), overrides_from_sliders(values, mid, sbc, i, synth, ronic, fade),
                              dark=theme_name(light) == "dark")
 
     @app.callback(Output("dcf-surface", "figure"), Output("dcf-surface-note", "children"),
                   Input("ticker", "value"), *DCF_IN,
                   Input("dcf-surface-view", "value"), Input("theme-light", "value"))
-    def _dcf_surface(ticker, values, mid, sbc, synth, view, light):
-        return dcf_surface((i := val.company_inputs(db.cursor(), ticker)), overrides_from_sliders(values, mid, sbc, i, synth),
+    def _dcf_surface(ticker, values, mid, sbc, synth, ronic, fade, view, light):
+        return dcf_surface((i := val.company_inputs(db.cursor(), ticker)), overrides_from_sliders(values, mid, sbc, i, synth, ronic, fade),
                            view, dark=theme_name(light) == "dark")
 
     @app.callback(Output("statement", "children"), Input("ticker", "value"),

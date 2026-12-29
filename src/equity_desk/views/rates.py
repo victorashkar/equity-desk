@@ -321,9 +321,9 @@ def register(app, db) -> None:
                   Output("rates-history", "figure"), Input("ticker", "value"), *DCF_IN,
                   Input("rates-earlier", "value"), Input("theme-light", "value"),
                   Input("reduced-motion", "data"))
-    def _rates(ticker, values, mid, sbc, synth, earlier, light, reduced):
+    def _rates(ticker, values, mid, sbc, synth, ronic, fade, earlier, light, reduced):
         con = db.cursor()
         inputs = val.company_inputs(con, ticker)
-        return rates_block(con, inputs, overrides_from_sliders(values, mid, sbc, inputs, synth),
+        return rates_block(con, inputs, overrides_from_sliders(values, mid, sbc, inputs, synth, ronic, fade),
                            int(earlier or 1), dark=theme_name(light) == "dark",
                            reduced=bool(reduced))

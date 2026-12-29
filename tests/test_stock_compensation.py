@@ -137,7 +137,7 @@ def test_tornado_bar_for_stock_pay_is_the_closed_form():
     bar = next(b for b in t.bars if b.key == "sbc_rate")
     assert bar.low_value == pytest.approx(95.0, rel=1e-12)
     assert bar.high_value == pytest.approx(75.0, rel=1e-12)
-    assert len(t.bars) == len(val.SPECS) == 11
+    assert len(t.bars) == len(val.SPECS) == 13
     # Rule 2, switch off: no swing, and it says why.
     off2 = next(b for b in val.tornado(TOY, toy(count=False, in_margin=False)).bars
                 if b.key == "sbc_rate")
@@ -197,7 +197,9 @@ def test_default_share_is_total_stock_pay_over_total_revenue_of_the_years_tagged
 
 
 def inputs_with(sbc_default, in_margin=True):
-    defaults = {s.key: val.Default(0.0, "toy") for s in val.SPECS}
+    # RONIC and the terminal margin have no default here: they follow the
+    # WACC and the margin.
+    defaults = {s.key: val.Default(0.0, "toy") for s in val.SPECS if s.key not in val.SWITCHED_SPECS}
     defaults.update(operating_margin=val.Default(0.20, "toy"), tax_rate=val.Default(0.25, "toy"),
                     equity_risk_premium=val.Default(0.05, "toy"), beta=val.Default(1.0, "toy"),
                     sbc_rate=val.Default(sbc_default, "toy"))

@@ -53,16 +53,21 @@ def test_overrides_from_sliders_turns_percent_into_fractions():
     # Slider order is val.SPECS: revenue growth, operating margin, tax rate,
     # reinvestment rate, working capital, beta (a plain number, not a percent),
     # equity risk premium, cost of debt, debt weight, terminal growth,
-    # stock-based compensation.
-    o = overrides_from_sliders([5, 30, None, 40.5, -6, 1.2, 5.5, 4, 25, 2.5, 3.25])
+    # stock-based compensation, RONIC, terminal margin.
+    o = overrides_from_sliders([5, 30, None, 40.5, -6, 1.2, 5.5, 4, 25, 2.5, 3.25, 12, None])
     assert o == {"revenue_growth": 0.05, "operating_margin": 0.30, "tax_rate": None,
                  "reinvestment_rate": 0.405, "working_capital_rate": -0.06, "beta": 1.2,
                  "equity_risk_premium": 0.055, "cost_of_debt": 0.04, "debt_weight": 0.25,
-                 "terminal_growth": 0.025, "sbc_rate": 0.0325, "mid_year": False,
-                 "count_sbc": True, "synthetic_debt": False}
+                 "terminal_growth": 0.025, "sbc_rate": 0.0325, "ronic": 0.12,
+                 "terminal_margin": None, "mid_year": False, "count_sbc": True,
+                 "synthetic_debt": False, "ronic_rule": True, "fade": False}
     assert overrides_from_sliders([None] * len(val.SPECS)) == {
         **{s.key: None for s in val.SPECS}, "mid_year": False, "count_sbc": True,
-        "synthetic_debt": False}
+        "synthetic_debt": False, "ronic_rule": True, "fade": False}
+    # The RONIC switch counts as on until it has drawn; the fade as off.
+    assert overrides_from_sliders([None] * len(val.SPECS), ronic=None)["ronic_rule"] is True
+    assert overrides_from_sliders([None] * len(val.SPECS), ronic=False)["ronic_rule"] is False
+    assert overrides_from_sliders([None] * len(val.SPECS), fade=True)["fade"] is True
     assert overrides_from_sliders([None] * len(val.SPECS), synthetic=True)["synthetic_debt"] is True
     assert overrides_from_sliders([None] * len(val.SPECS), True)["mid_year"] is True
     assert overrides_from_sliders([None] * len(val.SPECS), False, False)["count_sbc"] is False
@@ -87,7 +92,9 @@ def test_dcf_callback_gives_the_same_panel_as_the_builder(wh, mid_year, count_sb
                     for s, v in zip(val.SPECS, values)],
                    {"id": "dcf-mid-year", "property": "value", "value": mid_year},
                    {"id": "dcf-sbc", "property": "value", "value": count_sbc},
-                   {"id": "dcf-synthetic", "property": "value", "value": synthetic}]})
+                   {"id": "dcf-synthetic", "property": "value", "value": synthetic},
+                   {"id": "dcf-ronic", "property": "value", "value": True},
+                   {"id": "dcf-fade", "property": "value", "value": False}]})
     resp = r.get_json()["response"]
     got = resp["dcf-result"]["children"]
     overrides = {**{s.key: (0.07 if s.key == "revenue_growth" else None) for s in val.SPECS},

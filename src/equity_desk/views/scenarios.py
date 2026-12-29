@@ -99,9 +99,10 @@ def tornado_note(t: val.Tornado) -> str:
     return (f"{top.label} moves the value most: from ${lo:,.2f} to ${hi:,.2f} as it goes from "
             f"{_input(top.key, top.low_input)} to {_input(top.key, top.high_input)}, against a "
             f"base of ${t.base_value:,.2f}. Each row moves one assumption by a stated step "
-            "(growth, margin, tax and working capital 2 points, reinvestment and debt weight 5, "
-            "equity risk premium, cost of debt and stock-based compensation 1, terminal growth "
-            "0.5, beta 0.2), kept within its slider, with the other ten at the sliders.")
+            "(growth, margin, tax, working capital, RONIC and terminal margin 2 points, "
+            "reinvestment and debt weight 5, equity risk premium, cost of debt and stock-based "
+            "compensation 1, terminal growth 0.5, beta 0.2), kept within its slider, with the "
+            "other twelve at the sliders.")
 
 
 def dcf_scenarios(inputs: val.Inputs, overrides: dict[str, float | None],

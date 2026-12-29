@@ -78,6 +78,10 @@ switch on shows it as shares bought back in financing, and the switch off
 shows nothing. Before issue 113 the DCF, and so this projection, charged
 stock pay twice where the margin already held it.
 
+With the DCF's fade switch on (issue 173) the projection runs over the ten
+years the DCF forecasts: years 6 to 10 take the fade's growth and operating
+margin for the year (valuation.dcf), every other line as above.
+
 The three rules from the filings (each with its figures in `how`):
 
   1. D&A share = depreciation and amortisation / revenue over the last three
@@ -157,6 +161,8 @@ class Column:
     dcf_fcf: float | None = None
     stock_pay: float | None = None           # projected: the DCF's stock pay line (negative: added back)
     roe: float | None = None                 # net income / opening equity (None if not positive)
+    growth: float | None = None              # projected: the DCF's revenue growth of the year
+    margin: float | None = None              # projected: the DCF's operating margin of the year
 
     @property
     def label(self) -> str:
@@ -312,9 +318,9 @@ def _filed_column(last: dict, prev: dict | None, debt: float, wc: float, ppe: fl
 
 
 def project(rows: list[dict], base: val.Base | None, a: val.Assumptions | None) -> Projection:
-    """The five projected years from a company's fiscal-year rows (oldest
-    first, mart.fundamentals_wide columns), the DCF's starting figures and
-    its assumptions."""
+    """The projected years (five, or ten with the fade) from a company's
+    fiscal-year rows (oldest first, mart.fundamentals_wide columns), the DCF's
+    starting figures and its assumptions."""
     if base is None or a is None:
         return Projection(False, "the DCF has no value yet (an assumption or a starting figure "
                                  "is missing), so there is nothing to project")
@@ -352,7 +358,7 @@ def project(rows: list[dict], base: val.Base | None, a: val.Assumptions | None) 
     result = val.dcf(base, a)
     cash, wc, ppe, debt, equity = last["cash"], wc0, ppe_start, debt0, last["equity"]
     for y in result.years:
-        ebit = y.revenue * a.operating_margin
+        ebit = y.revenue * y.margin          # the slider's margin; with the fade, year t's
         interest = a.debt_cost * debt
         pretax = ebit - interest
         tax = a.tax_rate * pretax
@@ -383,7 +389,8 @@ def project(rows: list[dict], base: val.Base | None, a: val.Assumptions | None) 
             ppe=ppe, other_net_assets=other,
             total_assets=assets, debt=debt, equity=equity, total_debt_and_equity=debt + equity,
             nopat=y.nopat, unlevered_fcf=ufcf, dcf_fcf=y.fcf, stock_pay=y.sbc,
-            roe=ni / opening_equity if opening_equity > 0 else None)
+            roe=ni / opening_equity if opening_equity > 0 else None,
+            growth=y.growth, margin=y.margin)
         cols.append(col)
     return Projection(True, "", cols, drivers, ppe_tagged=ppe0 is not None,
                       depreciation_split=dep.value is not None)

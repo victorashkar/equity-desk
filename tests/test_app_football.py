@@ -21,6 +21,8 @@ def _football(client, ticker, light):
                    {"id": "dcf-mid-year", "property": "value", "value": False},
                    {"id": "dcf-sbc", "property": "value", "value": True},
                    {"id": "dcf-synthetic", "property": "value", "value": False},
+                   {"id": "dcf-ronic", "property": "value", "value": True},
+                   {"id": "dcf-fade", "property": "value", "value": False},
                    {"id": "theme-light", "property": "value", "value": light}]})
     assert r.status_code == 200, r.data
     out = r.get_json()["response"]

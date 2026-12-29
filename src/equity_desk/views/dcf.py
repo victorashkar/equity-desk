@@ -27,10 +27,12 @@ from .economic_profit import growth_section
 from .simulation import simulation_section
 
 
-# What every DCF callback listens to: the eleven sliders, the mid-year switch,
-# the stock-based compensation switch and the synthetic cost of debt switch.
+# What every DCF callback listens to: the thirteen sliders, the mid-year switch,
+# the stock-based compensation switch, the synthetic cost of debt switch, the
+# RONIC switch and the fade switch.
 DCF_IN = (Input({"type": "dcf", "key": ALL}, "value"), Input("dcf-mid-year", "value"),
-          Input("dcf-sbc", "value"), Input("dcf-synthetic", "value"))
+          Input("dcf-sbc", "value"), Input("dcf-synthetic", "value"),
+          Input("dcf-ronic", "value"), Input("dcf-fade", "value"))
 
 
 def dcf_sliders() -> html.Div:
@@ -64,7 +66,8 @@ def slider_state(inputs: val.Inputs, blume: bool = False, total: bool = False) -
     values, hows = [], []
     for s in val.SPECS:
         d = (val.switched_beta_default(inputs, blume, total) if s.key == "beta"
-             else inputs.defaults[s.key])
+             else inputs.defaults.get(s.key) or val.Default(None, "follows the WACC" if s.key == "ronic"
+                                                            else "follows the operating margin"))
         values.append(None if d.value is None else round(d.value * s.scale, 4))
         shown = pct(d.value) if s.unit == "%" else (None if d.value is None else f"{d.value:.2f}")
         hows.append(f"Default {shown}: {d.how}" if d.value is not None else d.how)
@@ -200,6 +203,11 @@ def dcf_panel(inputs: val.Inputs, overrides: dict[str, float | None]) -> html.Di
              (stock_pay_label(a), "sbc"), ("Free cash flow", "fcf"), ("Present value", "pv")]
     body = [html.Tr([html.Td(label)] + [html.Td(f"{getattr(y, k) / 1e6:,.0f}", className="text-end")
                                         for y in r.years]) for label, k in lines]
+    if a.fade:
+        # Years 6-10 move growth and margin, so the table shows both.
+        body[:0] = [html.Tr([html.Td(label)] + [html.Td(pct(getattr(y, k), 2), className="text-end")
+                                                 for y in r.years])
+                    for label, k in (("Revenue growth", "growth"), ("Operating margin", "margin"))]
     parts.append(dbc.Table([head, html.Tbody(body)], **{**FIN_TABLE, "hover": False}))
     b = inputs.base
     timing = ("mid-year: year t discounted by (1 + WACC)^(t - 0.5)" if a.mid_year else
@@ -208,7 +216,8 @@ def dcf_panel(inputs: val.Inputs, overrides: dict[str, float | None]) -> html.Di
     parts.append(definition_list([
         ("Cash flow timing", timing),
         ("Stock-based compensation", stock_pay),
-        ("Present value of years 1-5", fmt(r.pv_fcf, "usd")),
+        (f"Present value of years 1 to {r.last_year}", fmt(r.pv_fcf, "usd")),
+        (f"Terminal cash flow (year {r.last_year + 1})", terminal_text(r, a)),
         (f"Terminal value {fmt(r.terminal_value, 'usd')}, today", fmt(r.pv_terminal, "usd")
          + f" ({pct(r.terminal_share)} of enterprise value)"),
         ("Enterprise value", fmt(r.enterprise_value, "usd")),
@@ -405,6 +414,28 @@ def dcf_live_text(inputs: val.Inputs, overrides: dict[str, float | None]) -> str
     return text + "."
 
 
+def terminal_text(r: val.DCFResult, a: val.Assumptions) -> str:
+    """How the first terminal year's free cash flow is built: from RONIC (the
+    value driver formula, issue 173) or, with the switch off, the last
+    forecast year's reinvestment rate kept for ever."""
+    n, g = r.last_year, r.terminal_growth
+    if not r.ronic_rule:
+        return (f"switch off: year {n} cash after reinvestment {fmt(r.terminal_cash, 'usd')} x (1 + "
+                f"{pct(g, 2)}) - working capital {fmt(r.terminal_wc, 'usd')} x {pct(g, 2)} = "
+                f"{fmt(r.terminal_fcf, 'usd')}: the {pct(a.reinvestment_rate, 2)} reinvestment rate "
+                "is kept for ever, whatever growth it would pay for")
+    if abs(r.ronic - r.discount_rate) <= 1e-12:
+        verdict = "RONIC equals the WACC, so terminal growth adds no value"
+    elif r.ronic > r.discount_rate:
+        verdict = "RONIC is above the WACC, so terminal growth adds value"
+    else:
+        verdict = "RONIC is below the WACC, so terminal growth destroys value"
+    sbc = (f" - stock pay line {fmt(r.terminal_sbc, 'usd')}" if r.terminal_sbc else "")
+    return (f"NOPAT {fmt(r.terminal_nopat, 'usd')} - reinvestment {fmt(r.terminal_reinvestment, 'usd')} "
+            f"(NOPAT x terminal growth {pct(g, 2)} / RONIC {pct(r.ronic, 2)}){sbc} = "
+            f"{fmt(r.terminal_fcf, 'usd')}; {verdict}")
+
+
 def stock_pay_label(a: val.Assumptions) -> str:
     """The DCF table's stock pay row: what the line does on these assumptions."""
     return "Stock pay (negative: added back)" if a.sbc_share < 0 else "Stock-based compensation"
@@ -438,13 +469,16 @@ def dcf_outputs(inputs: val.Inputs, overrides: dict[str, float | None]) -> tuple
 def overrides_from_sliders(values: list, mid_year: bool = False,
                            count_sbc: bool | None = True,
                            inputs: val.Inputs | None = None,
-                           synthetic: bool | None = False) -> dict[str, float | None]:
+                           synthetic: bool | None = False, ronic: bool | None = True,
+                           fade: bool | None = False) -> dict[str, float | None]:
     """Slider values (percent, or a plain number for beta, in the order of
     val.SPECS) as fractions keyed by assumption; None where a slider is empty.
     The mid-year switch rides along under val.MID_YEAR and the stock-based
     compensation switch under val.COUNT_SBC (None, before the switch has
     drawn, counts as on, its default), the synthetic cost of debt switch
-    under val.SYNTHETIC_DEBT (off by default). Given the company's inputs, a slider
+    under val.SYNTHETIC_DEBT (off by default), the RONIC switch under
+    val.RONIC_RULE (None counts as on, its default) and the fade switch under
+    val.FADE (off by default). Given the company's inputs, a slider
     still at its default (as slider_state rounds it) counts as no override,
     as on the residual income card, so the card shows the default to full
     precision and the waterfall gives an untouched slider no bar. A beta
@@ -464,6 +498,8 @@ def overrides_from_sliders(values: list, mid_year: bool = False,
     out[val.MID_YEAR] = bool(mid_year)
     out[val.COUNT_SBC] = count_sbc is not False
     out[val.SYNTHETIC_DEBT] = bool(synthetic)
+    out[val.RONIC_RULE] = ronic is not False
+    out[val.FADE] = bool(fade)
     return out
 
 
@@ -522,8 +558,8 @@ def dcf_card() -> dbc.Card:
     """The DCF card of the Company view: sliders, result and the 3D view."""
     return dbc.Card([
         dbc.CardHeader(["DCF valuation ", html.Span(
-            "(five years of free cash flow plus a terminal value; hover an "
-            "assumption for its meaning)", className="small text-muted")]),
+            "(five years of free cash flow, ten with the fade, plus a terminal value; hover "
+            "an assumption for its meaning)", className="small text-muted")]),
         dbc.CardBody([dbc.Row([
             dbc.Col([
                 dcf_sliders(),
@@ -552,6 +588,17 @@ def dcf_card() -> dbc.Card:
                     label="Beta on total returns: start the beta slider at the regression on "
                           "monthly returns with dividends reinvested, the stock's and SPY's (off "
                           "by default: price returns, so the value does not move unasked)"),
+                dbc.Switch(
+                    id="dcf-ronic", value=True, className="small",
+                    label="Pay for terminal growth: after the forecast years reinvest terminal "
+                          "growth / RONIC of after-tax operating profit (on by default; off keeps "
+                          "the last forecast year's reinvestment rate for ever, the rule before "
+                          "issue 173)"),
+                dbc.Switch(
+                    id="dcf-fade", value=False, className="small",
+                    label="Fade over years 6 to 10: growth and operating margin move in straight "
+                          "lines from the year-5 values to terminal growth and the terminal "
+                          "margin slider (off by default)"),
                 download_button("dcf", "DCF"),
             ], lg=4),
             dbc.Col([live_region("dcf-live"), html.Div(id="dcf-result")], lg=8),

@@ -53,12 +53,13 @@ def register(app, db, peer_tickers=None) -> None:
                   Input("dcf-download-btn", "n_clicks"), State("ticker", "value"),
                   State({"type": "dcf", "key": ALL}, "value"), State("dcf-mid-year", "value"),
                   State("dcf-sbc", "value"), State("dcf-synthetic", "value"),
+                  State("dcf-ronic", "value"), State("dcf-fade", "value"),
                   prevent_initial_call=True)
-    def _dcf_download(n, ticker, values, mid, sbc, synth):
+    def _dcf_download(n, ticker, values, mid, sbc, synth, ronic, fade):
         if not n:
             return no_update, no_update
         con = db.cursor()
-        over = overrides_from_sliders(values, mid, sbc, val.company_inputs(con, ticker), synth)
+        over = overrides_from_sliders(values, mid, sbc, val.company_inputs(con, ticker), synth, ronic, fade)
         data, note = download_model(con, ticker, over,
                                     "dcf", peer_tickers(ticker) if peer_tickers else None)
         return (data if data is not None else no_update), note

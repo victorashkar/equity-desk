@@ -420,7 +420,7 @@ def test_check_command_prints_the_totals_and_exits_1_when_a_score_drops(tmp_path
     # 11,753 month ends x (inputs, P/E, EV/EBIT, EV/revenue)
     assert "  multiples_history: 47,012 of 47,012 (100.00%)" in out
     # every printed figure of the Company view of the 100 companies
-    assert "  company_view: 878,425 of 878,425 (100.00%)" in out
+    assert "  company_view: 879,681 of 879,681 (100.00%)" in out
     # 579 instance URLs + 1,461 class rows + 1,461 factors + 579 sums + 15 latest counts
     assert "  cover_classes: 4,095 of 4,095 (100.00%)" in out
     # 778 instance URLs + 27,491 fact rows x (row, counted) + 8,358 parts x

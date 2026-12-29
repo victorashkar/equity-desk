@@ -26,6 +26,8 @@ def _exit(client, ticker, light):
                    {"id": "dcf-mid-year", "property": "value", "value": False},
                    {"id": "dcf-sbc", "property": "value", "value": True},
                    {"id": "dcf-synthetic", "property": "value", "value": False},
+                   {"id": "dcf-ronic", "property": "value", "value": True},
+                   {"id": "dcf-fade", "property": "value", "value": False},
                    {"id": "theme-light", "property": "value", "value": light}]})
     assert r.status_code == 200, r.data
     out = r.get_json()["response"]
@@ -81,10 +83,12 @@ def test_coca_cola_cross_check_in_both_themes(client, ko, light):
     # Both methods side by side, with the share of value in the terminal value.
     for want in (f"{ko.implied_ev_ebitda:.1f}x (implied)", f"{ko.exit.multiple:.1f}x (peers' median)",
                  f"{ko.gordon.terminal_share * 100:.1f}%", f"{ko.exit.terminal_share * 100:.1f}%",
-                 f"${ko.gordon.per_share:,.2f}", f"${ko.exit.per_share:,.2f}",
-                 f"{ko.exit.growth * 100:.2f}% (implied)"):
+                 f"${ko.gordon.per_share:,.2f}", f"${ko.exit.per_share:,.2f}"):
         assert want in table, want
-    assert "20.7x (implied)" in table and "$58.35" in table          # WORKED_EXAMPLE
+    assert "13.2x (implied)" in table and "$38.08" in table          # WORKED_EXAMPLE
+    # RONIC at the WACC: no growth gives the peers' value, and the row says why.
+    assert ko.exit.growth is None
+    assert "with RONIC at the WACC, growth does not move the terminal value" in table
     note = _text(_by_id(box, "dcf-exit-note"))
     assert note == ko.sentence() and "differ by more than 20.0%" in note
     # The grid: a heatmap on the sequential scale, in the card's colours,

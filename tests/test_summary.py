@@ -375,8 +375,8 @@ def test_coca_cola_figures_checked_by_hand(client):
     assert f["free_cash_flow:2025"] == "$5,296m"
     assert f["fcf_margin:2025"] == "11.0%"
     assert f["sic"] == "2080" and f["cik"] == "21344"
-    # The terminal value $323,204m over year-5 EBITDA $15,643m (WORKED_EXAMPLE).
-    assert f["implied-ev-ebitda"] == "20.7x" and f["implied-ev-ebit"] == "22.6x"
+    # The terminal value $207,160m over year-5 EBITDA $15,643m (WORKED_EXAMPLE).
+    assert f["implied-ev-ebitda"] == "13.2x" and f["implied-ev-ebit"] == "14.5x"
     # Five years printed, the DCF and all three scenarios have a value.
     assert [k for k in f if k.startswith("year:")] == [f"year:{y}" for y in range(2021, 2026)]
     for k in ("dcf", "scenario:Bear:value", "scenario:Base:value", "scenario:Bull:value"):

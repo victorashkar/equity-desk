@@ -147,6 +147,31 @@ def test_a_number_with_no_source_in_the_dcf_card_fails(wh, ctx):
     assert ledger.failures[0]["reason"].startswith("no source for 12.34%")
 
 
+@pytest.mark.parametrize("ronic,fade", [(True, True), (False, True), (False, False)])
+def test_the_ronic_and_fade_rows_trace_and_a_moved_one_fails(wh, ctx, ronic, fade):
+    # The default card traces its RONIC line in the full run; here the other
+    # switch positions: the fade's ten columns with their growth and margin
+    # rows, and the old rule's terminal line.
+    inputs = val.company_inputs(wh, "KO")
+    values, hows = dv.slider_state(inputs)
+    ov = dv.overrides_from_sliders(values, inputs=inputs, ronic=ronic, fade=fade)
+    panel, live = dv.dcf_outputs(inputs, ov)
+    text = str(panel)
+    assert ("Year 10" in text) == fade
+    assert ("kept for ever" in text) == (not ronic)
+    ledger = vt.Ledger()
+    vt.check_dcf(vt.Card(ledger, "KO", "dcf"), ctx.sources("KO"), inputs, ov, panel, live, hows)
+    assert ledger.failures == [] and ledger.checked > 100
+    if fade:
+        # Year 8's growth printed a point higher fails.
+        table = next(t for t in vt.tables(panel) if vt.text_of(vt.rows_of(t)[0][0]) == "USD m")
+        cell = vt.rows_of(table)[1][0][8]
+        cell.children = f"{float(cell.children.rstrip('%')) + 1:.2f}%"
+        ledger = vt.Ledger()
+        vt.check_dcf(vt.Card(ledger, "KO", "dcf"), ctx.sources("KO"), inputs, ov, panel, live, hows)
+        assert [f["where"] for f in ledger.failures] == ["dcf table: Revenue growth year 8"]
+
+
 def test_a_moved_point_of_the_valuation_history_fails(wh, ctx):
     fig, text = hv.history_panel(wh, "KO", "pe", True)
     ledger = vt.Ledger()
@@ -181,7 +206,7 @@ def test_every_figure_of_the_company_view_traces_for_all_100_companies(wh, ctx):
                                  "income flow", "segments"}
     # The count frozen in results/eval_scores.json, which CI's --check gates.
     frozen = json.loads(E.SCORES_FILE.read_text())
-    assert s["checked"] == frozen["counts"]["company_view_figures"] == 878_425
+    assert s["checked"] == frozen["counts"]["company_view_figures"] == 879_681
 
 
 def test_the_waterfall_traces_with_sliders_moved_and_a_moved_bar_fails(wh, ctx):

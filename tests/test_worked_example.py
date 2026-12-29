@@ -293,13 +293,18 @@ def test_wacc_by_hand_equals_the_app(wh):
     assert round(a.wacc, 4) == 0.0588
 
 
-def hand_dcf(rate=None, terminal=0.025, added_back=0.0):
+def hand_dcf(rate=None, terminal=0.025, added_back=0.0, ronic=None, old_rule=False):
     """Steps 6 and 7 of the page with no code from the project. Coca-Cola's
     reinvestment rate comes from capex and depreciation, and its operating
     margin is already after the stock pay expense, so with the switch on there
     is no stock pay line; with it off `added_back` (0.58%) of revenue is added
-    back, as the cash flow statement does."""
+    back, as the cash flow statement does. Year 6 is one more year at the
+    forecast growth; its NOPAT less the reinvestment g / RONIC of it is the
+    terminal cash flow, with RONIC the WACC at the default sliders (fixed when
+    the grid moves the rate). `old_rule` is the rule before issue 173: year-5
+    cash grown at g less working capital on the growth."""
     d = hand_defaults()
+    ronic = hand_wacc() if ronic is None else ronic
     rate = hand_wacc() if rate is None else rate
     revenue, pv, nopat = x("revenue", 2025), 0.0, 0.0
     for t in range(1, 6):
@@ -308,8 +313,13 @@ def hand_dcf(rate=None, terminal=0.025, added_back=0.0):
         fcf = (nopat * (1 - d["reinvestment_rate"]) - d["working_capital_rate"] * (revenue - prev)
                + added_back * revenue)
         pv += fcf / (1 + rate) ** t
-    fcf6 = ((nopat * (1 - d["reinvestment_rate"]) + added_back * revenue) * (1 + terminal)
-            - d["working_capital_rate"] * revenue * terminal)
+    if old_rule:
+        fcf6 = ((nopat * (1 - d["reinvestment_rate"]) + added_back * revenue) * (1 + terminal)
+                - d["working_capital_rate"] * revenue * terminal)
+    else:
+        revenue6 = revenue * (1 + d["revenue_growth"])
+        nopat6 = revenue6 * d["operating_margin"] * (1 - d["tax_rate"])
+        fcf6 = nopat6 * (1 - terminal / ronic) + added_back * revenue6
     tv = fcf6 / (rate - terminal)
     equity = pv + tv / (1 + rate) ** 5 - NET_CLAIMS
     return equity * 1e6 / SHARES
@@ -321,25 +331,37 @@ def test_dcf_by_hand_equals_the_app(wh):
     # The page's close is $92.78; the stored one is the 32-bit float 92.779999, which
     # moves the debt weight in the 8th digit, hence 1e-6 rather than 1e-9.
     assert result.per_share == pytest.approx(hand_dcf(), rel=1e-6)
-    assert round(result.per_share, 2) == 58.35
+    assert round(result.per_share, 2) == 38.08
+    # Step 7's year 6: one more year at the forecast growth, reinvesting g / RONIC.
+    assert result.ronic == pytest.approx(hand_wacc(), rel=1e-7)
+    assert [round(v / 1e6) for v in (result.terminal_nopat, result.terminal_reinvestment,
+                                     result.terminal_fcf, result.terminal_value)] == \
+        [12_188, 5_179, 7_009, 207_160]
+    # At RONIC = WACC the terminal value is NOPAT_6 / WACC whatever the growth.
+    assert result.terminal_value == pytest.approx(result.terminal_nopat / result.discount_rate,
+                                                  rel=1e-12)
+    # The rule before issue 173, the page's $58.35 and 323,193.
+    before = valuation.dcf(inputs.base, replace(inputs.assumptions(), ronic_rule=False))
+    assert before.per_share == pytest.approx(hand_dcf(old_rule=True), rel=1e-6)
+    assert round(before.per_share, 2) == 58.35 and round(before.terminal_value / 1e6) == 323_193
     assert NET_CLAIMS == 33_726
     # Stock pay counted once: inside the margin, no separate line.
     assert inputs.sbc_in_margin and all(y.sbc == 0 for y in result.years)
-    # Step 4: 819 / 140,756 = 0.58%; with the switch off it is added back, the page's $60.42.
+    # Step 4: 819 / 140,756 = 0.58%; with the switch off it is added back, the page's $40.18.
     assert sum(x("share_based_compensation", y) for y in (2023, 2024, 2025)) == 819
     off = valuation.dcf(inputs.base, inputs.assumptions({valuation.COUNT_SBC: False}))
     assert off.per_share == pytest.approx(hand_dcf(added_back=819 / 140_756), rel=1e-6)
-    assert round(off.per_share, 2) == 60.42
-    assert round(off.per_share - result.per_share, 2) == 2.07
-    # Before issue 113 the switch on subtracted the 0.58% again: the page's old $56.28.
+    assert round(off.per_share, 2) == 40.18
+    assert round(off.per_share - result.per_share, 2) == 2.09
+    # Before issue 113 the switch on subtracted the 0.58% again: the page's $35.99.
     old = valuation.dcf(inputs.base, replace(inputs.assumptions(), sbc_in_margin=False))
     assert old.per_share == pytest.approx(hand_dcf(added_back=-819 / 140_756), rel=1e-6)
-    assert round(old.per_share, 2) == 56.28
-    # The dilution note: 251,013m / 4,313m diluted shares = $58.20, 0.3% more shares.
+    assert round(old.per_share, 2) == 35.99
+    # The dilution note: 163,828m / 4,313m diluted shares = $37.98, 0.3% more shares.
     dil = inputs.dilution(result.equity_value)
     assert dil.diluted_shares == DILUTED_SHARES_2025 and dil.diluted_accession == TEN_K
-    assert round(result.equity_value / 1e6) == 251_013
-    assert round(251_013 / 4_313, 2) == round(dil.per_diluted_share, 2) == 58.20
+    assert round(result.equity_value / 1e6) == 163_828
+    assert round(163_828 / 4_313, 2) == round(dil.per_diluted_share, 2) == 37.98
     assert round(dil.gap, 3) == 0.003
 
 
@@ -400,8 +422,8 @@ def printed_figures(wh) -> list[str]:
         f"premium 5% = {a.cost_of_equity:.2%}", f"= {a.after_tax_cost_of_debt:.2%}",
         f"equity {1 - a.debt_weight:.2%}, debt {a.debt_weight:.2%}",
         f"10.23% x 3.02% = {a.wacc:.2%}", f"1 / {1 + a.wacc:.4f} ^ year",
-        f"= {m(r.terminal_cash * 1.025)} + {m(-r.terminal_wc * 0.025)} = "
-        f"{m(r.terminal_cash * 1.025 - r.terminal_wc * 0.025)}",
+        f"= {m(r.terminal_nopat)}", f"x 2.5% / {r.ronic:.2%} = {m(r.terminal_reinvestment)}",
+        f"= {m(r.terminal_nopat)} - {m(r.terminal_reinvestment)} = {m(r.terminal_fcf)}",
         f"Present value of years 1 to 5: {m(r.pv_fcf)}.",
         f"= {m(r.terminal_value)}", f"= {m(r.pv_terminal)}", f"({r.terminal_share:.1%} of the total)",
         f"= {m(r.enterprise_value)}", f"= {m(r.equity_value)}", f"= ${r.per_share:.2f}",
@@ -573,12 +595,12 @@ def test_scenario_rule_by_hand_equals_the_app(wh):
             nopat = revenue * m * (1 - d["tax_rate"])
             fcf = nopat * (1 - d["reinvestment_rate"]) - d["working_capital_rate"] * (revenue - prev)
             pv += fcf / (1 + rate) ** t
-        fcf6 = (nopat * (1 - d["reinvestment_rate"]) * 1.025
-                - d["working_capital_rate"] * revenue * 0.025)
+        # Year 6 at the scenario's growth and margin, reinvesting 2.5% / RONIC of NOPAT.
+        fcf6 = revenue * (1 + g) * m * (1 - d["tax_rate"]) * (1 - 0.025 / hand_wacc())
         per_share = (pv + fcf6 / (rate - 0.025) / (1 + rate) ** 5 - NET_CLAIMS) \
             * 1e6 / SHARES
         assert r.per_share == pytest.approx(per_share, rel=1e-6), r.name
-    assert [round(r.per_share, 2) for r in s.rows] == [30.83, 58.69, 81.54]
+    assert [round(r.per_share, 2) for r in s.rows] == [17.52, 38.08, 56.22]
 
 
 def test_tornado_rows_by_hand(wh):
@@ -590,14 +612,22 @@ def test_tornado_rows_by_hand(wh):
     grid = valuation.sensitivity(inputs.base, a)
     assert bars["terminal_growth"].low_value == pytest.approx(grid.values[2][1], rel=1e-12)
     assert bars["terminal_growth"].high_value == pytest.approx(grid.values[2][3], rel=1e-12)
-    # Beta 0.44: the page's WACC 6.78%, and steps 6 and 7 at that rate give $44.43.
+    # Beta 0.44: the page's WACC 6.78%, and steps 6 and 7 at that rate, RONIC held
+    # at the default 5.88%, give $29.07.
     d = hand_defaults()
     beta = d["beta"] + 0.2
     ke = TREASURY_10Y + beta * 0.05
     rate = (1 - d["debt_weight"]) * ke + d["debt_weight"] * d["cost_of_debt"] * (1 - d["tax_rate"])
     assert round(rate, 4) == 0.0678
     assert bars["beta"].high_value == pytest.approx(hand_dcf(rate), rel=1e-6)
-    assert round(bars["beta"].high_value, 2) == 44.43
+    assert round(bars["beta"].high_value, 2) == 29.07
+    # RONIC 2 points either side of the WACC: $24.31 and $44.87.
+    assert bars["ronic"].low_value == pytest.approx(hand_dcf(ronic=hand_wacc() - 0.02), rel=1e-6)
+    assert bars["ronic"].high_value == pytest.approx(hand_dcf(ronic=hand_wacc() + 0.02), rel=1e-6)
+    assert (round(bars["ronic"].low_value, 2), round(bars["ronic"].high_value, 2)) == (24.31, 44.87)
+    # RONIC at the WACC: terminal growth moves nothing, and the fade is off.
+    assert bars["terminal_growth"].swing == pytest.approx(0, abs=1e-9)
+    assert bars["terminal_margin"].swing == 0 and "fade switch is off" in bars["terminal_margin"].reason
     # Stock pay is counted once inside the margin, so its share moves nothing:
     # both ends are the base value and the row says why.
     assert bars["sbc_rate"].swing == 0
@@ -648,7 +678,8 @@ def test_terminal_cross_check_by_hand_equals_the_app(wh):
     ebit5 = 57_461 * 0.24912
     ebitda5 = 14_315 + da_share * 57_461
     assert (round(da_share * 100, 3), round(ebit5), round(ebitda5)) == (2.311, 14_315, 15_643)
-    assert round(323_193 / 15_643, 1) == 20.7 and round(323_193 / 14_315, 1) == 22.6
+    assert round(207_160 / 15_643, 1) == 13.2 and round(207_160 / 14_315, 1) == 14.5
+    assert round(323_193 / 15_643, 1) == 20.7            # the old rule's terminal value
     _, _, close, shares, ltd, std, cash, ebit = PEERS["VZ"]
     vz_ev = close * shares / 1e6 + ltd + sum(std.values()) + PEER_NCI["VZ"] - cash
     multiple = vz_ev / (ebit + VZ_DA)
@@ -658,7 +689,10 @@ def test_terminal_cross_check_by_hand_equals_the_app(wh):
     c, w = 11_755 * (1 - 0.0964), -0.0338 * 57_461
     assert (round(c), round(w)) == (10_622, -1_942)      # 10,621 and -1,941 unrounded (page)
     g = (114_460 * 0.0588 - 10_621) / (114_460 + 10_621 + 1_941)
-    assert round(g * 100, 2) == -3.06
+    assert round(g * 100, 2) == -3.06                    # the old rule's implied growth
+    # The new rule, P = 12,188 and Q = -207,160: the closed form lands on the WACC.
+    g = (114_460 * 0.058835 - 12_188) / (114_460 - 207_160)
+    assert round(g * 100, 2) == 5.88
     assert round(114_460 * 0.7513783) == 86_003        # the factor of step 6 to 7 places
     per_share = (41_898 + 86_003 - NET_CLAIMS) * 1e6 / SHARES
     assert round(per_share, 2) == 21.89
@@ -673,18 +707,19 @@ def test_terminal_cross_check_by_hand_equals_the_app(wh):
         "D&A share": (f"{inputs.da_share.value:.3%}", "2.311%"),
         "EBIT_5": (f"{ck.ebit5 / 1e6:,.0f}", "14,315"),
         "EBITDA_5": (f"{ck.ebitda5 / 1e6:,.0f}", "15,643"),
-        "EV/EBITDA": (f"{ck.implied_ev_ebitda:.1f}x", "20.7x"),
-        "EV/EBIT": (f"{ck.implied_ev_ebit:.1f}x", "22.6x"),
+        "EV/EBITDA": (f"{ck.implied_ev_ebitda:.1f}x", "13.2x"),
+        "EV/EBIT": (f"{ck.implied_ev_ebit:.1f}x", "14.5x"),
         "exit TV": (f"{e.terminal_value / 1e6:,.0f}", "114,460"),
         "C": (f"{ck.gordon.terminal_cash / 1e6:,.0f}", "10,621"),
         "W": (f"{ck.gordon.terminal_wc / 1e6:,.0f}", "-1,941"),
-        "g": (f"{e.growth:.2%}", "-3.06%"),
+        "P": (f"{ck.gordon.terminal_base / 1e6:,.0f}", "12,188"),
+        "Q": (f"{ck.gordon.terminal_slope / 1e6:,.0f}", "-207,160"),
         "PV": (f"{e.pv_terminal / 1e6:,.0f}", "86,003"),
         "share": (f"{e.terminal_share:.1%}", "67.2%"),
         "EV": (f"{e.enterprise_value / 1e6:,.0f}", "127,901"),
         "equity": (f"{e.equity_value / 1e6:,.0f}", "94,175"),
         "per share": (f"${e.per_share:.2f}", "$21.89"),
-        "gap": (f"{-ck.gap:.1%}", "64.6%"),
+        "gap": (f"{-ck.gap:.1%}", "44.7%"),
         "grid": (f"${min(sum(ck.grid.values, [])):.2f} to ${max(sum(ck.grid.values, [])):.2f}",
                  "$16.89 to $27.33"),
     }
@@ -692,9 +727,14 @@ def test_terminal_cross_check_by_hand_equals_the_app(wh):
         assert got == page, name
         assert page in DOC, name
     assert ck.differs
-    # The growth fed back gives the same terminal value.
-    back = valuation.dcf(inputs.base, inputs.assumptions(), terminal_growth=e.growth)
-    assert back.terminal_value == pytest.approx(e.terminal_value, rel=1e-12)
+    # With RONIC at the WACC no growth reaches the exit value, and the card says so.
+    assert e.growth is None and "no terminal growth gives" in ck.sentence()
+    # Under the old rule the growth is -3.06%, and fed back it gives the same terminal value.
+    old_a = replace(inputs.assumptions(), ronic_rule=False)
+    old = valuation.terminal_check(inputs.base, old_a, inputs.da_share, em.value)
+    assert f"{old.exit.growth:.2%}" == "-3.06%" and "-3.06%" in DOC
+    back = valuation.dcf(inputs.base, old_a, terminal_growth=old.exit.growth)
+    assert back.terminal_value == pytest.approx(old.exit.terminal_value, rel=1e-12)
 
 
 # ---------------------------------------------------------------- 15. the DuPont parts of ROE

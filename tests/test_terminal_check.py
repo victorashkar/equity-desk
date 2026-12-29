@@ -195,16 +195,39 @@ def test_counts_across_the_companies_quoted_in_how_it_works(wh):
     assert runs == 51 and len(ebitda) == 39 and len(no_da) == 12
     assert {"MSFT", "TSLA"} <= set(no_da) and no_peer == ["SNPS"]
     assert (round(statistics.median(ebitda), 1), round(min(ebitda), 1), round(max(ebitda), 1)) == \
-        (9.6, 1.7, 22.8)
-    assert len(ebit) == 50 and round(statistics.median(ebit), 1) == 10.4
-    assert (exits, differ) == (38, 34) and None not in growth
-    assert round(statistics.median(growth) * 100, 2) == 4.81
+        (7.9, 3.8, 14.6)
+    assert len(ebit) == 50 and round(statistics.median(ebit), 1) == 9.2
+    # RONIC at the WACC: growth does not move the terminal value, so none reaches the peers'.
+    assert (exits, differ) == (38, 33) and set(growth) == {None}
     assert (used[1], used[2]) == (4, 8)
     readme = " ".join((Path(__file__).resolve().parents[1] / "README.md").read_text().split())
     assert ("of the 38 companies that get one, 4 rest on a single peer (Coca-Cola on Verizon, a "
             "telecom) and 8 on two") in readme
     assert "the 12 companies of 51 that tag no depreciation get no EV/EBITDA" in readme
-    for phrase in ("median of 9.6x over 39 companies", "(1.7x for Amazon", "to 22.8x)",
-                   "median of 10.4x over 50", "For 38 companies", "in\n34 of them",
-                   "implies is 4.81%", "Tesla and 10 others of the 51"):
+    for phrase in ("median of 7.9x over 39 companies", "(3.8x for Constellation Energy",
+                   "14.6x\nfor McKesson", "median of 9.2x over 50", "For 38\ncompanies",
+                   "in 33 of them", "none of the 38 gets", "Tesla and 10 others of the 51"):
         assert phrase in doc, phrase
+    # The same companies under the old rule (RONIC switch off), as the page quotes them.
+    from dataclasses import replace
+    old_ebitda, old_differ, old_growth = [], 0, []
+    for (t,) in wh.execute("SELECT ticker FROM raw.companies ORDER BY 1").fetchall():
+        inputs = val.company_inputs(wh, t)
+        a = inputs.assumptions({})
+        if inputs.is_financial or inputs.base is None or a is None or a.discount_rate <= a.terminal_growth:
+            continue
+        em = mu.exit_multiple(mu.value(wh, t, [p.ticker for p in model.peers.get(t, [])]).peers)
+        c = val.terminal_check(inputs.base, replace(a, ronic_rule=False), inputs.da_share, em.value,
+                               em.reason)
+        if c.implied_ev_ebitda is not None:
+            old_ebitda.append(c.implied_ev_ebitda)
+        if c.exit is not None:
+            old_differ += c.differs
+            old_growth.append(c.exit.growth)
+    assert (round(statistics.median(old_ebitda), 1), round(min(old_ebitda), 1),
+            round(max(old_ebitda), 1)) == (9.6, 1.7, 22.8)
+    assert old_differ == 34 and len(old_growth) == 38 and None not in old_growth
+    assert round(statistics.median(old_growth) * 100, 2) == 4.81
+    for phrase in ("median of 9.6x (1.7x for Amazon", "to 22.8x), 34 of the 38 differed",
+                   "implied was 4.81%"):
+        assert phrase in " ".join(doc.split()), phrase

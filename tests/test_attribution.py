@@ -191,7 +191,7 @@ def test_untouched_sliders_are_the_exact_default(wh):
     over = overrides_from_sliders(values, False, True, ko)
     assert all(over[k] is None for k in KEYS)
     fig, note = av.dcf_attribution(ko, values, False, True)
-    assert note.startswith("No assumption has moved from its default") and "$58.35" in note
+    assert note.startswith("No assumption has moved from its default") and "$38.08" in note
     # One slider moved: one bar, and the end is the card's value.
     values[0] = 6.0
     fig, note = av.dcf_attribution(ko, values, False, True)

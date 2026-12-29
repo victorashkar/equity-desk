@@ -19,13 +19,47 @@ The DCF, step by step (year t = 1..5 after the latest fiscal year, year 0):
                       rating the latest interest coverage maps to (credit.py)
     WACC r          = (1 - debt weight) x cost of equity + debt weight x after-tax cost of debt
     PV_t            = FCF_t / (1 + r)^t
-    FCF_6           = (NOPAT_5 x (1 - reinvestment rate) - s* x revenue_5) x (1 + g_T)
-                      - w x revenue_5 x g_T
+    NOPAT_6         = revenue_5 x (1 + g) x operating margin x (1 - tax rate)
+    FCF_6           = NOPAT_6 x (1 - g_T / RONIC) - s* x revenue_5 x (1 + g)
     terminal value  = FCF_6 / (r - g_T)                            (at the end of year 5)
     enterprise value = sum of PV_t + terminal value / (1 + r)^5
     equity value    = enterprise value - debt - preferred stock - noncontrolling
                       interests + cash + short-term investments    (bridge.py)
     value per share = equity value / shares outstanding (cover page)
+
+The terminal value: growth has to be paid for (issue 173). After year five
+the business grows at g_T for ever, and growth needs new capital. A business
+that earns a return RONIC (return on new invested capital) on each new dollar
+has to reinvest g_T / RONIC of its after-tax operating profit to grow at g_T,
+so only the rest is free cash flow: the value driver formula,
+FCF_6 = NOPAT_6 x (1 - g_T / RONIC). Year 6's NOPAT is one more year at the
+forecast growth g, which year 5's reinvestment already paid for; the
+reinvestment for the growth from year 7 on is the g_T / RONIC share. With
+RONIC equal to the WACC (the default: new investment earns exactly what it
+costs) the terminal value is NOPAT_6 / r, whatever g_T is: growth adds no
+value. Above the WACC growth adds value, below it destroys value. RONIC is a
+slider (default: the WACC at the default sliders) and a switch keeps the rule
+before issue 173, which kept the year-5 reinvestment rate for ever:
+
+    FCF_6           = (NOPAT_5 x (1 - reinvestment rate) - s* x revenue_5) x (1 + g_T)
+                      - w x revenue_5 x g_T                         (switch off)
+
+which lets the perpetuity grow faster than its reinvestment could pay for:
+with a low reinvestment rate and a 2.5% growth the implied return on new
+capital is often far above anything the company has earned.
+
+The fade (an optional switch, off by default). Instead of jumping from the
+forecast growth to g_T at year 6, years 6 to 10 are forecast too, with growth
+and operating margin moving in straight lines from the year-5 values to the
+terminal ones (k = 1..5, year 5 + k):
+
+    g_5+k           = g + (g_T - g) x k / 5
+    m_5+k           = m + (m_T - m) x k / 5                         (m_T: terminal margin slider)
+
+Every other line of years 6 to 10 is built as in years 1 to 5 (reinvestment
+rate, working capital, stock pay), the terminal value sits at the end of year
+10 and is discounted by (1 + r)^10, and year 11's NOPAT is revenue_10 x
+(1 + g_T) x m_T x (1 - tax rate), as year 10 already grows at g_T.
 
 Stock-based compensation is a cost, counted once. Staff paid in new shares
 are paid with a slice of the company that today's owners give up, so it is a
@@ -68,9 +102,10 @@ capital = (current assets - cash) - (current liabilities - short-term debt):
 the money tied up in stock and customer credit, net of what suppliers and
 customers lend, with cash and borrowing left out because they are financing.
 When revenue grows, w of each extra dollar of revenue is reinvested; a
-negative w releases cash. In the terminal years revenue grows at g_T, so
-working capital grows by w x revenue_5 x g_T in year 6; with w = 0, FCF_6 is
-FCF_5 x (1 + g_T) as before.
+negative w releases cash. Under the rule before issue 173 revenue grows at
+g_T in the terminal years, so working capital grows by w x revenue_5 x g_T in
+year 6; with w = 0, FCF_6 is FCF_5 x (1 + g_T). Under the RONIC rule working
+capital is part of the new capital g_T / RONIC pays for.
 
 Cash flows are assumed to arrive at the end of each year. With the mid-year
 switch on they arrive in the middle of each year instead, as a business
@@ -107,6 +142,7 @@ from .prices import split_factor, stored_splits
 from .share_classes import RULES
 
 YEARS = 5
+FADE_YEARS = 5                  # years 6-10 with the fade switch on
 DEFAULT_ERP = 0.05
 DEFAULT_TERMINAL_GROWTH = 0.025
 STATUTORY_TAX = 0.21            # US federal corporate rate since 2018
@@ -209,6 +245,18 @@ SPECS: tuple[Spec, ...] = (
          "there the switch on subtracts this share instead. Default: stock-based compensation / "
          "revenue over the last three fiscal years; not available when the filings do not tag "
          "it."),
+    Spec("ronic", "Return on new capital after year five (RONIC)", 0.02, 0.50, 0.0025,
+         "What each new dollar invested after year five earns, after tax. Growth needs new "
+         "capital: to grow at the terminal growth rate the business reinvests terminal growth / "
+         "RONIC of its after-tax operating profit, and only the rest is free cash flow. At the "
+         "WACC new investment earns exactly what it costs, so growth adds no value; above it "
+         "growth adds value, below it destroys value. Default: the WACC at the default sliders. "
+         "Used only with the RONIC switch on."),
+    Spec("terminal_margin", "Operating margin at the end of the fade", -0.20, 0.70, 0.005,
+         "The operating margin year 10 reaches when the fade switch is on: from year 6 to 10 "
+         "the margin moves in a straight line from the operating margin slider to this one, "
+         "as growth moves from the revenue growth slider to terminal growth. Default: the "
+         "operating margin default. Used only with the fade switch on."),
 )
 SPECS_BY_KEY = {s.key: s for s in SPECS}
 # The overrides key of the mid-year discounting switch (off by default).
@@ -220,6 +268,15 @@ COUNT_SBC = "count_sbc"
 # the WACC's cost of debt is the 10-year Treasury plus the default spread of
 # the rating the latest interest coverage maps to (credit.py), not the slider.
 SYNTHETIC_DEBT = "synthetic_debt"
+# The overrides key of the RONIC switch (on by default): on, the terminal
+# cash flow is NOPAT_6 x (1 - g_T / RONIC); off, the rule before issue 173,
+# the year-5 reinvestment rate kept for ever.
+RONIC_RULE = "ronic_rule"
+# The overrides key of the fade switch (off by default): on, years 6-10 move
+# growth and margin in straight lines to terminal growth and margin.
+FADE = "fade"
+# Sliders whose value matters only with a switch on, and the switch.
+SWITCHED_SPECS = {"ronic": RONIC_RULE, "terminal_margin": FADE}
 
 
 @dataclass(frozen=True)
@@ -253,6 +310,33 @@ class Assumptions:
     # the switch on.
     synthetic_cost_of_debt: float | None = None
     synthetic_debt: bool = False
+    # The terminal value (issue 173). A bare Assumptions keeps the rule before
+    # it (ronic_rule False); the card's assumptions (Inputs.assumptions) turn
+    # it on. ronic None: equal to the discount rate in use (each grid row's
+    # and each simulation run's own). terminal_margin None: the operating margin.
+    ronic: float | None = None
+    terminal_margin: float | None = None
+    ronic_rule: bool = False
+    fade: bool = False
+
+    def return_on_new_capital(self, rate: float | None = None) -> float:
+        """RONIC: the slider, or the discount rate when it has no value."""
+        if self.ronic is not None:
+            return self.ronic
+        return self.discount_rate if rate is None else rate
+
+    @property
+    def end_margin(self) -> float:
+        """The margin the fade ends at: the terminal margin, or the operating margin."""
+        return self.operating_margin if self.terminal_margin is None else self.terminal_margin
+
+    @property
+    def uses_ronic(self) -> bool:
+        return self.ronic_rule
+
+    @property
+    def uses_terminal_margin(self) -> bool:
+        return self.fade
 
     @property
     def uses_synthetic_debt(self) -> bool:
@@ -348,6 +432,8 @@ class Year:
     capital: float = 0.0         # NOPAT x reinvestment rate
     working_capital: float = 0.0  # w x (revenue_t - revenue_t-1)
     sbc: float = 0.0             # the stock pay line, s* x revenue_t (negative: added back)
+    growth: float = 0.0          # revenue growth of this year (the fade moves it after year 5)
+    margin: float = 0.0          # operating margin of this year
 
 
 @dataclass(frozen=True)
@@ -369,42 +455,103 @@ class DCFResult:
     # 1 / (1 + r)^5, or (1 + r)^0.5 / (1 + r)^5 with the mid-year switch.
     terminal_discount: float = 0.0
     mid_year: bool = False
+    # The RONIC rule (issue 173): the year after the last forecast year.
+    ronic_rule: bool = False
+    ronic: float | None = None           # the RONIC used (None under the old rule)
+    terminal_revenue: float = 0.0        # revenue_N x (1 + g_N)
+    terminal_nopat: float = 0.0          # terminal revenue x margin_N x (1 - tax rate)
+    terminal_reinvestment: float = 0.0   # terminal NOPAT x g_T / RONIC
+    terminal_sbc: float = 0.0            # s* x terminal revenue
+    terminal_fcf: float = 0.0            # the first terminal year's free cash flow, both rules
 
     @property
     def terminal_share(self) -> float:
-        """Share of enterprise value that comes from after year five."""
+        """Share of enterprise value that comes from after the forecast years."""
         return self.pv_terminal / self.enterprise_value if self.enterprise_value else float("nan")
+
+    @property
+    def last_year(self) -> int:
+        """The last forecast year: 5, or 10 with the fade."""
+        return self.years[-1].t
+
+    @property
+    def terminal_base(self) -> float:
+        """P in FCF_N+1 = P + Q x g_T: the terminal cash flow at no growth."""
+        if self.ronic_rule:
+            return self.terminal_nopat - self.terminal_sbc
+        return self.terminal_cash
+
+    @property
+    def terminal_slope(self) -> float:
+        """Q in FCF_N+1 = P + Q x g_T: what each point of terminal growth adds."""
+        if self.ronic_rule:
+            return -self.terminal_nopat / self.ronic
+        return self.terminal_cash - self.terminal_wc
+
+    def growth_for(self, tv: float) -> float | None:
+        """The terminal growth at which this result's terminal cash flow gives a
+        terminal value of `tv` at its discount rate, the forecast years held
+        (closed form; growth_for_terminal)."""
+        if not self.ronic_rule:
+            return growth_for_terminal_value(tv, self.discount_rate, self.terminal_cash,
+                                             self.terminal_wc)
+        return growth_for_terminal(tv, self.discount_rate, self.terminal_base, self.terminal_slope)
 
 
 def dcf(base: Base, a: Assumptions, discount_rate: float | None = None,
-        terminal_growth: float | None = None) -> DCFResult:
+        terminal_growth: float | None = None, fade_growth: float | None = None) -> DCFResult:
     """Value the company on these assumptions. discount_rate and terminal_growth
-    override the WACC and terminal growth in `a` (the sensitivity grid uses that)."""
+    override the WACC and terminal growth in `a` (the sensitivity grid uses that);
+    fade_growth, when given, is the growth the fade runs to instead of the
+    terminal growth (the exit-multiple value keeps the slider's fade)."""
     r = a.discount_rate if discount_rate is None else discount_rate
     g_t = a.terminal_growth if terminal_growth is None else terminal_growth
     if r <= g_t:
         raise ValueError(f"discount rate {r:.2%} must be above terminal growth {g_t:.2%}")
+    g_end = g_t if fade_growth is None else fade_growth
     years, revenue = [], base.revenue
     shift = 0.5 if a.mid_year else 0.0
-    for t in range(1, YEARS + 1):
-        prev, revenue = revenue, revenue * (1 + a.revenue_growth)
-        nopat = revenue * a.operating_margin * (1 - a.tax_rate)
+    g0, m0, m_end = a.revenue_growth, a.operating_margin, a.end_margin
+    last = YEARS + (FADE_YEARS if a.fade else 0)
+    for t in range(1, last + 1):
+        if t <= YEARS:
+            g, m = g0, m0
+        else:
+            k = t - YEARS
+            g = g0 + (g_end - g0) * k / FADE_YEARS
+            m = m0 + (m_end - m0) * k / FADE_YEARS
+        prev, revenue = revenue, revenue * (1 + g)
+        nopat = revenue * m * (1 - a.tax_rate)
         capital = nopat * a.reinvestment_rate
         wc = a.working_capital_rate * (revenue - prev)
         sbc = a.sbc_share * revenue
         fcf = nopat - capital - wc - sbc
         df = 1 / (1 + r) ** (t - shift)
-        years.append(Year(t, revenue, nopat, capital + wc, fcf, df, fcf * df, capital, wc, sbc))
+        years.append(Year(t, revenue, nopat, capital + wc, fcf, df, fcf * df, capital, wc, sbc, g, m))
     pv_fcf = sum(y.pv for y in years)
-    cash5 = years[-1].nopat * (1 - a.reinvestment_rate) - a.sbc_share * years[-1].revenue
-    wc5 = a.working_capital_rate * years[-1].revenue
-    tv = (cash5 * (1 + g_t) - wc5 * g_t) / (r - g_t)
-    tv_df = 1 / (1 + r) ** (YEARS - shift)
+    end = years[-1]
+    cash5 = end.nopat * (1 - a.reinvestment_rate) - a.sbc_share * end.revenue
+    wc5 = a.working_capital_rate * end.revenue
+    ronic = rev_next = nopat_next = reinvest = sbc_next = 0.0
+    if a.ronic_rule:
+        ronic = a.return_on_new_capital(r)
+        if ronic <= 0:
+            raise ValueError(f"the return on new capital {ronic:.2%} must be above zero")
+        rev_next = end.revenue * (1 + end.growth)
+        nopat_next = rev_next * end.margin * (1 - a.tax_rate)
+        reinvest = nopat_next * g_t / ronic
+        sbc_next = a.sbc_share * rev_next
+        fcf_next = nopat_next * (1 - g_t / ronic) - sbc_next
+    else:
+        fcf_next = cash5 * (1 + g_t) - wc5 * g_t
+    tv = fcf_next / (r - g_t)
+    tv_df = 1 / (1 + r) ** (last - shift)
     pv_tv = tv * tv_df
     ev = pv_fcf + pv_tv
     equity = ev - base.net_claims
     return DCFResult(years, r, g_t, pv_fcf, tv, pv_tv, ev, equity, equity / base.shares, cash5, wc5,
-                     tv_df, a.mid_year)
+                     tv_df, a.mid_year, a.ronic_rule, ronic if a.ronic_rule else None, rev_next,
+                     nopat_next, reinvest, sbc_next, fcf_next)
 
 
 @dataclass(frozen=True)
@@ -452,8 +599,20 @@ def sensitivity(base: Base, a: Assumptions, rate_steps=RATE_STEPS,
 #
 #     TV x (r - g) = C + (C - W) x g   so   g = (TV x r - C) / (TV + C - W)
 #
+# Under the RONIC rule FCF_6 = P + Q x g with P = NOPAT_6 - s* x revenue_6
+# and Q = -NOPAT_6 / RONIC (neither depends on g), so in the same way
+#
+#     TV x (r - g) = P + Q x g          so   g = (TV x r - P) / (TV + Q)
+#
+# With RONIC = r and no stock pay line, TV + Q = (TV x r - P) / r, so the
+# only solution is g = r: when new capital earns its cost, no terminal growth
+# moves the terminal value, and there is no implied growth (None).
+#
 # Fed back into dcf() as the terminal growth, that g gives the exit-multiple
-# terminal value again, to the cent. The exit-multiple terminal value is
+# terminal value again, to the cent. With the fade on, the terminal value
+# sits at the end of year 10 and EBIT and EBITDA are year 10's; the implied
+# growth is then the perpetuity's after year 10 with years 6-10 held as the
+# sliders fade them. The exit-multiple terminal value is
 # discounted by the DCF's own terminal factor (with the mid-year switch,
 # (1 + r)^0.5 / (1 + r)^5 as for the Gordon value), so the two methods differ
 # only in the terminal value. EXIT_BAND is the gap beyond which the card says
@@ -473,6 +632,20 @@ def growth_for_terminal_value(tv: float, r: float, cash: float, wc: float) -> fl
         return None
     g = (tv * r - cash) / (tv + cash - wc)
     if g >= r or cash * (1 + g) - wc * g <= 0:
+        return None
+    return g
+
+
+def growth_for_terminal(tv: float, r: float, p: float, q: float) -> float | None:
+    """The terminal growth g with (p + q x g) / (r - g) = tv, in closed form:
+    g = (tv x r - p) / (tv + q); None when no g below r gives it (tv or p not
+    positive, tv + q not positive, the solved g at or above r, or a terminal
+    cash flow at or below zero). With RONIC = r the solution is g = r, so None."""
+    if tv <= 0 or p <= 0 or tv + q <= 0:
+        return None
+    g = (tv * r - p) / (tv + q)
+    # The RONIC = r case solves to g = r up to rounding.
+    if g >= r - 1e-12 or p + q * g <= 0:
         return None
     return g
 
@@ -511,7 +684,8 @@ class ExitValue:
 
 
 def year5_ebit(r: DCFResult, a: Assumptions) -> float:
-    return r.years[-1].revenue * a.operating_margin
+    """EBIT of the last forecast year (year 5, or year 10 with the fade)."""
+    return r.years[-1].revenue * r.years[-1].margin
 
 
 def year5_ebitda(r: DCFResult, a: Assumptions, da_share: float) -> float:
@@ -527,13 +701,15 @@ def exit_value(base: Base, a: Assumptions, da_share: float, multiple: float,
     # DCF's own; the growth passed here only keeps dcf() from refusing a grid
     # rate at or below the slider's terminal growth, and its terminal value
     # is not used.
-    r = dcf(base, a, rate, min(a.terminal_growth, rate - 0.01))
+    r = dcf(base, a, rate, min(a.terminal_growth, rate - 0.01), fade_growth=a.terminal_growth)
     revenue5 = r.years[-1].revenue
-    tv = multiple * (revenue5 * a.operating_margin + da_share * revenue5)
+    tv = multiple * (revenue5 * r.years[-1].margin + da_share * revenue5)
     pv_tv = tv * r.terminal_discount
     ev = r.pv_fcf + pv_tv
     equity = ev - base.net_claims
-    g = growth_for_terminal_value(tv, rate, r.terminal_cash, r.terminal_wc)
+    # The growth uses the slider's terminal cash flow (its RONIC and growth
+    # path), at this rate.
+    g = r.growth_for(tv)
     return ExitValue(multiple, tv, pv_tv, ev, equity, equity / base.shares, g)
 
 
@@ -592,14 +768,18 @@ class TerminalCheck:
         g = self.gordon
         if self.implied_ev_ebitda is not None:
             head = (f"Terminal growth of {_pct2(g.terminal_growth)} at a WACC of "
-                    f"{_pct2(g.discount_rate)} values the business at the end of year 5 at "
+                    f"{_pct2(g.discount_rate)} values the business at the end of year "
+                    f"{g.last_year} at "
                     f"{self.implied_ev_ebitda:.1f}x that year's EBITDA")
         else:
             head = (f"No EV/EBITDA is implied ({self.implied_ev_ebitda_reason})")
         if self.exit is None:
             return head + f"; there is no exit-multiple value to compare ({self.exit_reason})."
         e = self.exit
+        flat = g.ronic_rule and abs(g.ronic - g.discount_rate) <= 1e-12
         growth = (f"which implies terminal growth of {_pct2(e.growth)}" if e.growth is not None
+                  else "which no terminal growth gives: with RONIC at the WACC, growth does not "
+                       "move the terminal value" if flat
                   else "which no terminal growth below the WACC gives")
         text = (f"{head}; the peers' median of {e.multiple:.1f}x gives a terminal value "
                 f"{_pct(abs(self.gap))} {'above' if self.gap >= 0 else 'below'} it, {growth}.")
@@ -941,6 +1121,8 @@ TORNADO_STEPS = {
     "debt_weight": 0.05,            # +-5 points
     "terminal_growth": 0.005,       # +-0.5 point
     "sbc_rate": 0.01,               # +-1 point
+    "ronic": 0.02,                  # +-2 points
+    "terminal_margin": 0.02,        # +-2 points
 }
 
 
@@ -976,16 +1158,26 @@ def sbc_unused_reason(a: Assumptions) -> str:
             "from, already adds stock pay back")
 
 
+def _slider_value(a: Assumptions, key: str) -> float:
+    """The assumption's value, with RONIC and the terminal margin resolved
+    when a bare Assumptions leaves them to follow the WACC and the margin."""
+    if key == "ronic":
+        return a.return_on_new_capital()
+    if key == "terminal_margin":
+        return a.end_margin
+    return getattr(a, key)
+
+
 def tornado(base: Base, a: Assumptions, steps: dict[str, float] | None = None) -> Tornado:
-    """One-at-a-time sensitivity of value per share to each of the eleven
+    """One-at-a-time sensitivity of value per share to each of the thirteen
     assumptions, sorted by the size of the swing. Where the stock pay share
-    does not change the value (Assumptions.uses_sbc_rate) its bar has no
-    swing, and says why."""
+    does not change the value (Assumptions.uses_sbc_rate), or RONIC or the
+    terminal margin has its switch off, the bar has no swing, and says why."""
     steps = steps or TORNADO_STEPS
     base_value = dcf(base, a).per_share
     bars = []
     for s in SPECS:
-        x = getattr(a, s.key)
+        x = _slider_value(a, s.key)
         lo, hi = _clip(x - steps[s.key], s), _clip(x + steps[s.key], s)
         vals, why = [], []
         for v, end in ((lo, "low"), (hi, "high")):
@@ -1001,6 +1193,12 @@ def tornado(base: Base, a: Assumptions, steps: dict[str, float] | None = None) -
         if s.key == "cost_of_debt" and a.uses_synthetic_debt:
             why.append("the WACC uses the synthetic cost of debt (switch on), so the slider "
                        "does not change the value")
+        if s.key == "ronic" and not a.uses_ronic:
+            why.append("the RONIC switch is off: the terminal value keeps the year-5 "
+                       "reinvestment rate, so RONIC does not change the value")
+        if s.key == "terminal_margin" and not a.uses_terminal_margin:
+            why.append("the fade switch is off: there are no years 6 to 10 for the margin to "
+                       "fade over, so the terminal margin does not change the value")
         bars.append(Bar(s.key, s.label, lo, hi, vals[0], vals[1], "; ".join(why)))
     bars.sort(key=lambda b: (b.swing is None, -(b.swing or 0.0)))
     return Tornado(base_value, bars)
@@ -1161,16 +1359,27 @@ def simulation_ranges(base: Base, a: Assumptions, history: History | None) -> tu
 def dcf_values(base: Base, a: Assumptions, growth, margin, reinvestment, rate, terminal):
     """dcf(base, a with these growth, margin and reinvestment, rate, terminal).per_share
     for arrays of inputs, in dcf()'s order of operations (powers with an array
-    exponent, as Python's float power, so equal inputs give equal values)."""
+    exponent, as Python's float power, so equal inputs give equal values). The
+    fade runs to each run's terminal growth; RONIC follows each run's WACC when
+    `a` leaves it to the discount rate (a.ronic None)."""
     import numpy as np
-    g, m, rho = (np.asarray(v, dtype=float) for v in (growth, margin, reinvestment))
+    g0, m0, rho = (np.asarray(v, dtype=float) for v in (growth, margin, reinvestment))
     r, g_t = np.asarray(rate, dtype=float), np.asarray(terminal, dtype=float)
     ones = np.ones_like(r)
     shift = 0.5 if a.mid_year else 0.0
+    m_end = a.end_margin
     revenue = base.revenue * ones
     pv_fcf = 0 * ones
     nopat = revenue
-    for t in range(1, YEARS + 1):
+    g, m = g0, m0
+    last = YEARS + (FADE_YEARS if a.fade else 0)
+    for t in range(1, last + 1):
+        if t <= YEARS:
+            g, m = g0, m0
+        else:
+            k = t - YEARS
+            g = g0 + (g_t - g0) * k / FADE_YEARS
+            m = m0 + (m_end - m0) * k / FADE_YEARS
         prev, revenue = revenue, revenue * (1 + g)
         nopat = revenue * m * (1 - a.tax_rate)
         capital = nopat * rho
@@ -1179,10 +1388,17 @@ def dcf_values(base: Base, a: Assumptions, growth, margin, reinvestment, rate, t
         fcf = nopat - capital - wc - sbc
         df = 1 / np.power(1 + r, (t - shift) * ones)
         pv_fcf = pv_fcf + fcf * df
-    cash5 = nopat * (1 - rho) - a.sbc_share * revenue
-    wc5 = a.working_capital_rate * revenue
-    tv = (cash5 * (1 + g_t) - wc5 * g_t) / (r - g_t)
-    tv_df = 1 / np.power(1 + r, (YEARS - shift) * ones)
+    if a.ronic_rule:
+        ronic = r if a.ronic is None else a.ronic * ones
+        rev_next = revenue * (1 + g)
+        nopat_next = rev_next * m * (1 - a.tax_rate)
+        fcf_next = nopat_next * (1 - g_t / ronic) - a.sbc_share * rev_next
+    else:
+        cash5 = nopat * (1 - rho) - a.sbc_share * revenue
+        wc5 = a.working_capital_rate * revenue
+        fcf_next = cash5 * (1 + g_t) - wc5 * g_t
+    tv = fcf_next / (r - g_t)
+    tv_df = 1 / np.power(1 + r, (last - shift) * ones)
     ev = pv_fcf + tv * tv_df
     return (ev - base.net_claims) / base.shares
 
@@ -1480,8 +1696,8 @@ def ri_sensitivity(book_equity: float, shares: float, a: RIAssumptions,
 #     effect_i = sum over S in N without i of
 #                |S|! (n - |S| - 1)! / n!  x  (v(S + i) - v(S))
 #
-# exact over the 2^n subsets of the moved assumptions (13 at most: eleven
-# sliders and two switches, 8,192 DCFs). The effects add up to
+# exact over the 2^n subsets of the moved assumptions (18 at most: thirteen
+# sliders and five switches, 262,144 DCFs). The effects add up to
 # v(N) - v({}), the value at the sliders less the default value, whatever the
 # order; one moved assumption gets the whole change; two assumptions whose
 # effects multiply split their cross term equally (tests/test_attribution.py
@@ -1491,7 +1707,10 @@ def ri_sensitivity(book_equity: float, shares: float, a: RIAssumptions,
 
 SWITCH_LABELS = {MID_YEAR: "Mid-year discounting (switch)",
                  COUNT_SBC: "Count stock pay as a cost (switch)",
-                 SYNTHETIC_DEBT: "Synthetic cost of debt (switch)"}
+                 SYNTHETIC_DEBT: "Synthetic cost of debt (switch)",
+                 RONIC_RULE: "Terminal reinvestment from RONIC (switch)",
+                 FADE: "Fade over years 6-10 (switch)"}
+SWITCHES = tuple(SWITCH_LABELS)
 
 
 @dataclass(frozen=True)
@@ -1567,10 +1786,9 @@ def _attribute(keys: list[str], labels: dict, units: dict, old: dict, new: dict,
 def attribution(base: Base, default: Assumptions, current: Assumptions) -> Attribution:
     """Split the DCF value per share at `current` less that at `default`
     among the moved sliders and switches by Shapley values."""
-    keys = [s.key for s in SPECS] + [MID_YEAR, COUNT_SBC, SYNTHETIC_DEBT]
+    keys = [s.key for s in SPECS] + list(SWITCHES)
     labels = {**{s.key: s.label for s in SPECS}, **SWITCH_LABELS}
-    units = {**{s.key: s.unit for s in SPECS}, MID_YEAR: "switch", COUNT_SBC: "switch",
-             SYNTHETIC_DEBT: "switch"}
+    units = {**{s.key: s.unit for s in SPECS}, **{k: "switch" for k in SWITCHES}}
 
     def value(point: dict) -> float:
         a = replace(default, **point)
@@ -1942,14 +2160,22 @@ class Inputs:
         vals.update({k: v for k, v in overrides.items() if v is not None})
         if not self.needs_sbc_rate(overrides) and vals.get("sbc_rate") is None:
             vals["sbc_rate"] = 0.0
-        if self.risk_free is None or any(vals.get(s.key) is None for s in SPECS):
+        # RONIC and the terminal margin are never missing on their own: with
+        # no default or slider value they follow the WACC and the margin.
+        if self.risk_free is None or any(vals.get(s.key) is None for s in SPECS
+                                         if s.key not in SWITCHED_SPECS):
             return None
-        return Assumptions(risk_free=self.risk_free, mid_year=bool(overrides.get(MID_YEAR)),
-                           count_sbc=count, sbc_in_margin=self.sbc_in_margin,
-                           synthetic_cost_of_debt=self.synthetic_cost_of_debt,
-                           synthetic_debt=bool(overrides.get(SYNTHETIC_DEBT))
-                           and self.synthetic_cost_of_debt is not None,
-                           **{s.key: vals[s.key] for s in SPECS})
+        a = Assumptions(risk_free=self.risk_free, mid_year=bool(overrides.get(MID_YEAR)),
+                        count_sbc=count, sbc_in_margin=self.sbc_in_margin,
+                        synthetic_cost_of_debt=self.synthetic_cost_of_debt,
+                        synthetic_debt=bool(overrides.get(SYNTHETIC_DEBT))
+                        and self.synthetic_cost_of_debt is not None,
+                        ronic_rule=overrides.get(RONIC_RULE) is not False,
+                        fade=bool(overrides.get(FADE)),
+                        **{s.key: vals.get(s.key) for s in SPECS})
+        # Fixed values from here on, so every grid row and simulation run
+        # keeps the same RONIC, as the workbook's typed input does.
+        return replace(a, ronic=a.return_on_new_capital(), terminal_margin=a.end_margin)
 
     def needs_sbc_rate(self, overrides: dict[str, float | None] | None = None) -> bool:
         """Whether the stock pay share changes the value with the switch as set."""
@@ -1960,7 +2186,8 @@ class Inputs:
         """The assumptions with neither a default nor a slider value, leaving
         out stock-based compensation where it does not change the value."""
         overrides = overrides or {}
-        return [s for s in SPECS if self.defaults[s.key].value is None and overrides.get(s.key) is None
+        return [s for s in SPECS if s.key not in SWITCHED_SPECS
+                and self.defaults[s.key].value is None and overrides.get(s.key) is None
                 and not (s.key == "sbc_rate" and not self.needs_sbc_rate(overrides))]
 
     def dilution(self, equity_value: float) -> "Dilution | None":
@@ -2400,7 +2627,31 @@ def defaults_from_filings(rows: list[dict], market: Market | None = None) -> dic
                                                       "the filings); adjust it")
     out["terminal_growth"] = Default(DEFAULT_TERMINAL_GROWTH, "2.5%, about long-run nominal growth "
                                                               "of the economy; adjust it")
+    out["ronic"] = _ronic_default(out, market, SPECS_BY_KEY["ronic"])
+    m = out["operating_margin"].value
+    out["terminal_margin"] = (
+        Default(m, "the operating margin default: the fade holds the margin unless this is moved; "
+                   "used only with the fade switch on") if m is not None else
+        Default(None, "not available until the operating margin is set; it follows it"))
     return out
+
+
+def _ronic_default(out: dict[str, Default], m: Market, spec: Spec) -> Default:
+    """RONIC = the WACC at the default sliders (synthetic debt switch off):
+    new capital after year five earns its cost, so growth adds no value."""
+    keys = ("tax_rate", "beta", "equity_risk_premium", "cost_of_debt", "debt_weight")
+    need = [SPECS_BY_KEY[k].label.lower() for k in keys if out[k].value is None]
+    if m.risk_free is None:
+        need.insert(0, "the 10-year Treasury yield")
+    if need:
+        return Default(None, "the WACC once " + ", ".join(need) + " has a value; until then "
+                             "RONIC follows the WACC")
+    w = Assumptions(revenue_growth=0.0, operating_margin=0.0, reinvestment_rate=0.0,
+                    risk_free=m.risk_free, terminal_growth=0.0,
+                    **{k: out[k].value for k in keys}).wacc
+    note = "" if _clip(w, spec) == w else f", {_pct(w)} kept within the slider range"
+    return Default(_clip(w, spec), f"the WACC at the default sliders, {_pct2(w)}: new capital earns "
+                                   f"what it costs, so terminal growth adds no value{note}")
 
 
 def _median(xs: list[float]) -> float:
