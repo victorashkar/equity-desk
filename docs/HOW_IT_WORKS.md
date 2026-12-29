@@ -5326,7 +5326,7 @@ database, and compare.
   company's latest count must be the newest summed filing: Visa's
   1,854,387,244 class A equivalents from 10-K 0001403161-26-000134.
 
-- **Revenue by segment (89,186 checks, all pass).** The check reads the
+- **Revenue and profit by segment (112,570 checks, all pass).** The check reads the
   stored 10-K files again with its own code, not with `segments.py`: each
   filing's instance URL (778), every revenue fact on the three axes against
   its row in the warehouse, and whether it is counted, worked again from the
@@ -5334,7 +5334,11 @@ database, and compare.
   each part of each year (8,358) it checks which part the member belongs to,
   its share of revenue and its growth on the year before; for each company,
   axis and year (2,088) the sum of the parts, the 10-K revenue it is set
-  against, the gap and the reason given when the gap is above 0.5%.
+  against, the gap and the reason given when the gap is above 0.5%. Segment
+  profit adds the 7,042 profit facts (two checks each: the row, and whether
+  it is counted, with the measure, subtotals and reconciling items chosen
+  again) and four checks on each of the 2,325 lines of `segment_profit`: the
+  line, its margin, its two shares and the reconciliation.
 - **Warranted multiples (4,108 checks, all pass).** For every company, both
   bases and both multiples, the multiple, its explanatory figures, the
   reason for leaving it out, the fitted multiple, the residual and the value
