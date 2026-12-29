@@ -1,7 +1,7 @@
 {
   "run": {
     "command": "python -m equity_desk.evaluation --freeze",
-    "started_at": "2026-12-28T20:19:47-08:00",
+    "started_at": "2026-12-29T00:13:46-08:00",
     "machine": {
       "os": "macOS 26.5.1",
       "arch": "arm64",
@@ -17,7 +17,7 @@
       "scikit-learn": "1.9.1",
       "networkx": "3.6.1"
     },
-    "commit": "165518c0cdd0",
+    "commit": "040cbdf106ef",
     "uncommitted_code_or_data": false
   },
   "extract_retrieved": "2026-12-22",
@@ -26,7 +26,7 @@
     "answer_accuracy": 0.964481,
     "refusal_accuracy": 0.863636,
     "unanswerable_accuracy": 1.0,
-    "check_pass_rate": 0.999975,
+    "check_pass_rate": 0.999976,
     "check_pass_rate_fact": 1.0,
     "check_pass_rate_provision": 1.0,
     "check_pass_rate_table": 1.0,
@@ -52,9 +52,9 @@
   },
   "counts": {
     "questions": 540,
-    "checks": 1779444,
-    "checks_passed": 1779400,
-    "company_view_figures": 870628
+    "checks": 1797231,
+    "checks_passed": 1797187,
+    "company_view_figures": 878425
   },
   "checks": {
     "fact": {
@@ -1687,8 +1687,8 @@
       "failures": []
     },
     "quality": {
-      "checked": 27972,
-      "passed": 27972,
+      "checked": 37962,
+      "passed": 37962,
       "pass_rate": 1.0,
       "by_measure": {
         "asset_turnover": {
@@ -1760,6 +1760,46 @@
           "passed": 999
         },
         "leverage": {
+          "checked": 999,
+          "passed": 999
+        },
+        "m_aqi": {
+          "checked": 999,
+          "passed": 999
+        },
+        "m_depi": {
+          "checked": 999,
+          "passed": 999
+        },
+        "m_dsri": {
+          "checked": 999,
+          "passed": 999
+        },
+        "m_flag": {
+          "checked": 999,
+          "passed": 999
+        },
+        "m_gmi": {
+          "checked": 999,
+          "passed": 999
+        },
+        "m_lvgi": {
+          "checked": 999,
+          "passed": 999
+        },
+        "m_score": {
+          "checked": 999,
+          "passed": 999
+        },
+        "m_sgai": {
+          "checked": 999,
+          "passed": 999
+        },
+        "m_sgi": {
+          "checked": 999,
+          "passed": 999
+        },
+        "m_tata": {
           "checked": 999,
           "passed": 999
         },
@@ -2099,8 +2139,8 @@
       "failures": []
     },
     "company_view": {
-      "checked": 870628,
-      "passed": 870628,
+      "checked": 878425,
+      "passed": 878425,
       "pass_rate": 1.0,
       "by_card": {
         "beta": {
@@ -2152,8 +2192,8 @@
           "passed": 13751
         },
         "quality": {
-          "checked": 19750,
-          "passed": 19750
+          "checked": 27547,
+          "passed": 27547
         },
         "quarterly trends": {
           "checked": 88356,
