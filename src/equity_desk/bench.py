@@ -1603,7 +1603,8 @@ def dcf_summary(con, rounds: int = 200) -> dict:
         mu.traded_range(con, i.ticker)
         times.append(time.perf_counter() - t0)
     # The waterfall's worst case: every slider one step up from its default
-    # and both switches flipped, 13 assumptions and 2^13 = 8,192 DCFs.
+    # and the mid-year and stock pay switches flipped, 15 assumptions and
+    # 2^15 = 32,768 DCFs (13 sliders since issue 173).
     att_times, att_error, att_ok = [], 0.0, 0
     for t in complete:
         i = inputs[t]
@@ -2280,7 +2281,7 @@ def report(r: dict) -> str:
         f"{d['complete_defaults']}; tornado centre equals the base case for "
         f"{d['tornado_centre_equals_base']}; largest swing: "
         + ", ".join(f"{k} {v}" for k, v in d["tornado_top_assumption"].items()),
-        f"  waterfall with all 11 sliders and both switches moved (8,192 DCFs): median "
+        f"  waterfall with all 13 sliders and two switches moved (32,768 DCFs): median "
         f"{d['attribution_all_moved']['p50_ms']} ms (n={d['attribution_all_moved']['n']}), parts "
         f"sum to the change within {d['attribution_all_moved']['max_sum_error']:.1e}",
         f"  one slider move (DCF, grid, scenarios, tornado, peer multiples): median {d['slider_recompute']['p50_ms']} ms, "

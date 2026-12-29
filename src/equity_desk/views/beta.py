@@ -177,8 +177,8 @@ def register(app, db) -> None:
     @app.callback(Output("dcf-beta-box", "children"), Output("dcf-beta", "figure"),
                   Output("dcf-beta-chart", "style"), Input("ticker", "value"), *DCF_IN,
                   Input("dcf-blume", "value"), Input("theme-light", "value"))
-    def _dcf_beta(ticker, values, mid, sbc, synth, adjusted, light):
+    def _dcf_beta(ticker, values, mid, sbc, synth, ronic, fade, adjusted, light):
         inputs = val.company_inputs(db.cursor(), ticker)
-        return beta_block(inputs, overrides_from_sliders(values, mid, sbc, inputs, synth),
+        return beta_block(inputs, overrides_from_sliders(values, mid, sbc, inputs, synth, ronic, fade),
                           bool(adjusted), dark=theme_name(light) == "dark")
 

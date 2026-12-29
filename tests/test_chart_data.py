@@ -375,12 +375,12 @@ def test_hand_checked_rows(figures):
     assert first[1] == ("41,863", "41863.0")
     assert first[2][0] == ("XBRL tag: Revenues; Accession: 0000021344-19-000014; "
                            "Derived: no, as filed")
-    # The tornado's beta bar: base case $58.35, low end beta 0.04 gives
-    # $82.33 (base + change 23.98), as docs/HOW_IT_WORKS.md states.
+    # The tornado's beta bar: base case $38.08, low end beta 0.04 gives
+    # $53.54 (base + change 15.46), as docs/WORKED_EXAMPLE.md states.
     (tor,) = read(figures["dcf-tornado"], cd.CHARTS["dcf-tornado"])
     beta = next(r for r in tor["rows"] if r[0][0] == "Input at the low end"
                 and r[1][0].startswith("Beta"))
-    assert [c[0] for c in beta[2:]] == ["58.35", "23.98", "0.04", "82.33"]
+    assert [c[0] for c in beta[2:]] == ["38.08", "15.46", "0.04", "53.54"]
     assert float(beta[2][1]) + float(beta[3][1]) == pytest.approx(float(beta[5][1]), abs=1e-9)
 
 

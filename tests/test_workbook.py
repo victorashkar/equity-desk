@@ -154,7 +154,8 @@ def no_typed_results(calc: Calc):
                 elif ws.title == "Simulation":
                     assert (ws.title, c.coordinate) in runs, c.coordinate
                 elif ws.title != "Sources":
-                    assert c.row == 4 and v in range(1, 6), (ws.title, c.coordinate, v)
+                    assert c.row == 4 and v in range(1, val.YEARS + val.FADE_YEARS + 1), \
+                        (ws.title, c.coordinate, v)
 
 
 def evaluated_without_error(calc: Calc):
@@ -319,26 +320,26 @@ def test_coca_cola_workbook_equals_the_app_to_the_cent(wh, tmp_path):
     no_typed_results(calc)
     a = inputs.assumptions(over)
     rows = pj.company_rows(wh, "KO")
-    assert dcf_matches(calc, inputs.base, a, rows) == LINES == 34   # 170 projected numbers
-    # 310 on the model's sheets, 131 on the Beta sheet and the Inputs beta linked to it
-    # and 5 on the Inputs sheet for the synthetic rating (coverage, rating,
-    # spread, synthetic cost of debt and DebtCost); 56 of the names are the
-    # rating table's and those five
-    assert len(calc.formula_cells) == 465 and len(calc.wb.defined_names) == 200   # README
-    assert round(calc.get("ValuePerShare"), 2) == 58.35
+    assert dcf_matches(calc, inputs.base, a, rows) == LINES == 36   # 180 projected numbers
+    # 345 on the model's sheets (Projection 191 with the growth and margin rows,
+    # DCF 66, the two grids 35 each, Simulation 18), 131 on the Beta sheet and
+    # 6 on the Inputs sheet (the beta linked to the Beta sheet and 5 for the
+    # synthetic rating: coverage, rating, spread, synthetic cost of debt and DebtCost)
+    assert len(calc.formula_cells) == 482 and len(calc.wb.defined_names) == 214   # README
+    assert round(calc.get("ValuePerShare"), 2) == 38.08
 
 
 def test_coca_cola_workbook_with_stock_pay_added_back_equals_the_app(wh, tmp_path):
     # The switch off: the stock pay slider's share of revenue added back, the
     # card's value at those slider positions and the workbook's to the cent
-    # ($60.43 with every slider at its step, $60.42 at the unrounded defaults).
+    # ($40.18 with every slider at its step and at the unrounded defaults).
     inputs, values = ko_sliders(wh)
     over = overrides_from_sliders(values, False, False)
     calc = recalc(xw.company_dcf_xlsx(wh, "KO", over), tmp_path)
     evaluated_without_error(calc)
     a = inputs.assumptions(over)
     assert dcf_matches(calc, inputs.base, a, pj.company_rows(wh, "KO")) == LINES
-    assert round(calc.get("ValuePerShare"), 2) == 60.43
+    assert round(calc.get("ValuePerShare"), 2) == 40.18
     assert calc.get("P_sbc_addback")[0] == pytest.approx(-calc.get("P_stock_pay")[0])
 
 
@@ -358,7 +359,7 @@ def test_coca_cola_changed_input_cell_equals_the_app_at_that_slider(wh, tmp_path
         want = val.dcf(inputs.base, a).per_share
         assert calc.get("ValuePerShare") == pytest.approx(want, abs=CENT)
         if name == "Growth":
-            assert round(want, 2) == 65.63   # HOW_IT_WORKS
+            assert round(want, 2) == 43.90   # README
         assert calc.get("ValuePerShare") != pytest.approx(
             val.dcf(inputs.base, inputs.assumptions(overrides_from_sliders(values))).per_share, abs=CENT)
         dcf_matches(calc, inputs.base, a, pj.company_rows(wh, "KO"))
@@ -447,10 +448,13 @@ def exit_matches(calc: Calc, inputs: val.Inputs, a: val.Assumptions, multiple: f
     assert calc.get("ImpliedEVEBITDA") == pytest.approx(c.implied_ev_ebitda, rel=1e-12)
     assert calc.get("ImpliedEVEBIT") == pytest.approx(c.implied_ev_ebit, rel=1e-12)
     assert calc.get("ExitTV") == pytest.approx(c.exit.terminal_value, abs=CENT)
-    assert calc.get("ExitGrowth") == pytest.approx(c.exit.growth, rel=1e-12)
+    if c.exit.growth is None:
+        assert calc.get("ExitGrowth") == val.NOT_MEANINGFUL
+    else:
+        assert calc.get("ExitGrowth") == pytest.approx(c.exit.growth, rel=1e-12)
     assert calc.get("ExitValuePerShare") == pytest.approx(c.exit.per_share, abs=CENT)
     assert calc.get("ExitGap") == pytest.approx(c.gap, rel=1e-12)
-    assert calc.value("DCF", "B55") == ("differ" if c.differs else "agree")
+    assert calc.value("DCF", "B61") == ("differ" if c.differs else "agree")
     cells = calc.get("ExitGrid")
     flat = [v for row in c.grid.values for v in row]
     assert len(cells) == len(flat) == 25
@@ -472,11 +476,20 @@ def test_toy_terminal_cross_check_by_hand(tmp_path):
     assert calc.get("ExitTV") == pytest.approx(3221.02, abs=1e-9)
     assert calc.get("PVExitTV") == pytest.approx(3221.02 / 1.09 ** 5, abs=1e-9)
     c = exit_matches(calc, inputs, inputs.assumptions({}), 8.0)
-    # The growth the workbook solves for, fed back as terminal growth, gives
-    # the exit terminal value in the app's DCF.
-    back = val.dcf(inputs.base, inputs.assumptions({"terminal_growth": calc.get("ExitGrowth")}))
-    assert back.terminal_value == pytest.approx(c.exit.terminal_value, abs=1e-6)
+    # RONIC defaults to the 9% WACC, so no terminal growth reaches 3,221.02.
+    assert c.exit.growth is None
     assert "Exit sensitivity" in calc.wb.sheetnames
+    # With RONIC at 15% and under the old rule the workbook solves for a growth,
+    # and that growth fed back as terminal growth gives the exit terminal value
+    # in the app's DCF.
+    for over in ({"ronic": 0.15}, {val.RONIC_RULE: False}):
+        calc = recalc(xw.dcf_workbook(inputs, over, [TOY], peer_exit=peer_exit), tmp_path,
+                      f"{len(over)}{list(over)[0]}.xlsx")
+        evaluated_without_error(calc)
+        c = exit_matches(calc, inputs, inputs.assumptions(over), 8.0)
+        assert c.exit.growth is not None
+        back = val.dcf(inputs.base, inputs.assumptions({**over, "terminal_growth": calc.get("ExitGrowth")}))
+        assert back.terminal_value == pytest.approx(c.exit.terminal_value, abs=1e-6)
 
 
 def test_toy_without_depreciation_or_peers_leaves_the_rows_out_and_says_why(tmp_path):
@@ -506,7 +519,9 @@ def test_coca_cola_cross_check_equals_the_app_to_the_cent(wh, tmp_path):
     evaluated_without_error(calc)
     no_typed_results(calc)
     c = exit_matches(calc, inputs, inputs.assumptions(over), em.value)
-    assert round(calc.get("ImpliedEVEBITDA"), 1) == 20.7      # WORKED_EXAMPLE step
+    assert round(calc.get("ImpliedEVEBITDA"), 1) == 13.2      # WORKED_EXAMPLE step 14
+    # RONIC at the WACC: no growth reaches the peers' value, as the card says.
+    assert calc.get("ExitGrowth") == val.NOT_MEANINGFUL
     assert calc.get("ExitMultiple") == pytest.approx(em.value)
     assert c.differs
 

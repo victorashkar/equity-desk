@@ -36,26 +36,31 @@ def comparison_table(c: val.TerminalCheck) -> dbc.Table:
     g, e = c.gordon, c.exit
     ebit_exit = (e.terminal_value / c.ebit5 if e is not None and c.ebit5 > 0 else None)
     exit_na = c.exit_reason if e is None else ""
+    n = g.last_year
+    flat = g.ronic_rule and abs(g.ronic - g.discount_rate) <= 1e-12
+    no_growth = (f"{val.NOT_MEANINGFUL}: with RONIC at the WACC, growth does not move the "
+                 "terminal value" if flat else
+                 f"{val.NOT_MEANINGFUL}: no growth below the WACC gives this value")
     rows = [
-        ("Terminal value at the end of year 5", fmt(g.terminal_value, "usd"),
+        (f"Terminal value at the end of year {n}", fmt(g.terminal_value, "usd"),
          fmt(e.terminal_value, "usd") if e else exit_na),
         ("Terminal growth", pct(g.terminal_growth, 2) + " (slider)",
-         (pct(e.growth, 2) + " (implied)" if e.growth is not None else
-          f"{val.NOT_MEANINGFUL}: no growth below the WACC gives this value") if e else exit_na),
-        ("EV/EBITDA at the end of year 5",
+         (pct(e.growth, 2) + " (implied)" if e.growth is not None else no_growth)
+         if e else exit_na),
+        (f"EV/EBITDA at the end of year {n}",
          _nm(c.implied_ev_ebitda, c.implied_ev_ebitda_reason, _x) + (" (implied)" if c.implied_ev_ebitda else ""),
          _x(e.multiple) + " (peers' median)" if e else exit_na),
-        ("EV/EBIT at the end of year 5",
+        (f"EV/EBIT at the end of year {n}",
          _nm(c.implied_ev_ebit, c.implied_ev_ebit_reason, _x) + (" (implied)" if c.implied_ev_ebit else ""),
          (_x(ebit_exit) + " (implied)" if ebit_exit is not None else
-          f"{val.NOT_MEANINGFUL}: year-5 EBIT is not positive") if e else exit_na),
+          f"{val.NOT_MEANINGFUL}: year-{n} EBIT is not positive") if e else exit_na),
         ("Terminal value today", fmt(g.pv_terminal, "usd"), fmt(e.pv_terminal, "usd") if e else exit_na),
         ("Share of enterprise value in the terminal value", pct(g.terminal_share),
          pct(e.terminal_share) if e else exit_na),
         ("Enterprise value", fmt(g.enterprise_value, "usd"), fmt(e.enterprise_value, "usd") if e else exit_na),
         ("Value per share", per_share(g.per_share), per_share(e.per_share) if e else exit_na),
     ]
-    head = html.Thead(html.Tr([html.Th("End of year 5"), html.Th("Perpetuity growth", className="text-end"),
+    head = html.Thead(html.Tr([html.Th(f"End of year {n}"), html.Th("Perpetuity growth", className="text-end"),
                                html.Th("Exit multiple", className="text-end")]))
     body = [html.Tr([html.Th(k, scope="row")] + [
         html.Td(v, className="text-end" + (" text-muted" if not v[:1] in "$-0123456789" else ""))
@@ -64,13 +69,14 @@ def comparison_table(c: val.TerminalCheck) -> dbc.Table:
 
 
 def basis_items(c: val.TerminalCheck, a: val.Assumptions, em: mu.ExitMultiple | None) -> list:
-    rev5 = c.gordon.years[-1].revenue
-    items = [("Year-5 EBIT = revenue x operating margin",
-              f"{fmt(rev5, 'usd')} x {pct(a.operating_margin, 2)} = {fmt(c.ebit5, 'usd')}")]
+    last = c.gordon.years[-1]
+    rev5, n = last.revenue, last.t
+    items = [(f"Year-{n} EBIT = revenue x operating margin",
+              f"{fmt(rev5, 'usd')} x {pct(last.margin, 2)} = {fmt(c.ebit5, 'usd')}")]
     if c.ebitda5 is None:
-        items.append(("Year-5 EBITDA", f"{val.NOT_MEANINGFUL}: {c.da_share.how}"))
+        items.append((f"Year-{n} EBITDA", f"{val.NOT_MEANINGFUL}: {c.da_share.how}"))
     else:
-        items.append(("Year-5 EBITDA = EBIT + D&A share x revenue",
+        items.append((f"Year-{n} EBITDA = EBIT + D&A share x revenue",
                       f"{fmt(c.ebit5, 'usd')} + {pct(c.da_share.value, 2)} x {fmt(rev5, 'usd')} = "
                       f"{fmt(c.ebitda5, 'usd')}; D&A share: {c.da_share.how}"))
     if em is not None:
@@ -192,9 +198,9 @@ def register(app, db, peer_tickers) -> None:
 
     @app.callback(Output("dcf-exit-box", "children"), Output("dcf-exit-grid", "figure"),
                   Input("ticker", "value"), *DCF_IN, Input("theme-light", "value"))
-    def _dcf_exit(ticker, values, mid, sbc, synth, light):
+    def _dcf_exit(ticker, values, mid, sbc, synth, ronic, fade, light):
         con = db.cursor()
         inputs = val.company_inputs(con, ticker)
-        return terminal_block(con, inputs, overrides_from_sliders(values, mid, sbc, inputs, synth),
+        return terminal_block(con, inputs, overrides_from_sliders(values, mid, sbc, inputs, synth, ronic, fade),
                               peer_tickers(ticker),
                               dark=theme_name(light) == "dark")

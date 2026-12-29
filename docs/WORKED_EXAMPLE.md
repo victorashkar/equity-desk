@@ -179,8 +179,8 @@ is 4.09% (12,405 + 11,974 + 10,734 = 35,113 over its revenue), Salesforce's
 8.29%.
 
 Until issue #113 the switch on also subtracted the 0.58%, so the expense
-was charged twice: once inside the margin and once as a line. That gave
-$56.28 a share instead of the $58.35 below.
+was charged twice: once inside the margin and once as a line. That would
+give $35.99 a share instead of the $38.08 below.
 
 The reinvestment rate needs each year's NOPAT at that year's own tax rate:
 
@@ -280,29 +280,41 @@ Present value of years 1 to 5: 41,898.
 
 ## Step 7. From the business to one share
 
-From year 6 on, revenue grows at the terminal 2.5%, and so does working
-capital:
+From year 6 on, revenue grows at the terminal 2.5%, and that growth has to
+be paid for (HOW_IT_WORKS section 8, step 4). Year 6's NOPAT is year 5's
+revenue grown once more at 3.69%, which year 5's reinvestment already paid
+for; from then on the business reinvests terminal growth / RONIC of its
+NOPAT, and RONIC starts at the 5.88% WACC:
 
-    year 6 cash flow  = 11,755 x (1 - 9.64%) x 1.025
-                        - (-3.38% x 57,461) x 2.5%
-                      = 10,887 + 49 = 10,935
-    terminal value      = 10,935 / (5.88% - 2.5%) = 323,193   (at the end of year 5)
-    its value today     = 323,193 x 0.7514 = 242,841   (85.3% of the total)
-    enterprise value    = 41,898 + 242,841 = 284,739
-    equity value        = 284,739 - debt 45,492 - noncontrolling interests 2,106
-                          + cash 10,270 + short-term investments 3,602 = 251,013
-    value per share     = 251,013m / 4,301,902,335 shares = $58.35
+    year 6 NOPAT        = 57,461 x 1.0369 x 24.91% x (1 - 17.88%) = 12,188
+    reinvestment        = 12,188 x 2.5% / 5.88% = 5,179
+    year 6 cash flow    = 12,188 - 5,179 = 7,009
+    terminal value      = 7,009 / (5.88% - 2.5%) = 207,160   (at the end of year 5)
+                        = 12,188 / 5.88%: at RONIC = WACC growth adds nothing
+    its value today     = 207,160 x 0.7514 = 155,655   (78.8% of the total)
+    enterprise value    = 41,898 + 155,655 = 197,554
+    equity value        = 197,554 - debt 45,492 - noncontrolling interests 2,106
+                          + cash 10,270 + short-term investments 3,602 = 163,828
+    value per share     = 163,828m / 4,301,902,335 shares = $38.08
+
+Under the rule before issue 173 the year-5 reinvestment rate was kept for
+ever: year 6 cash flow = 11,755 x (1 - 9.64%) x 1.025 - (-3.38% x 57,461) x
+2.5% = 10,887 + 49 = 10,935, a terminal value of 10,935 / (5.88% - 2.5%) =
+323,193 and $58.35 a share. It had Coca-Cola grow 2.5% a year for ever while
+reinvesting only 9.64% of NOPAT, a return on new capital of 2.5% / 9.64% =
+26%, more than four times its 5.88% cost of capital; the RONIC switch on the
+card still shows it.
 
 With the stock pay switch off the same steps add 0.58% of revenue back to
-every year's free cash flow (289 in year 1, 0.58% x 49,710) and give $60.42:
-treating the shares Coca-Cola pays its staff as free adds $2.07 a share.
-Under the double count of issue #113 the switch on gave $56.28, $2.07 a
+every year's free cash flow (289 in year 1, 0.58% x 49,710) and give $40.18:
+treating the shares Coca-Cola pays its staff as free adds $2.09 a share.
+Under the double count of issue #113 the switch on gave $35.99, $2.09 a
 share below the value now: the same 0.58% subtracted a second time. The share count is the cover page's, the shares in
 issue on 26 October 2026. The 10-K's diluted weighted average count for
 2025 is 4,313m (`WeightedAverageNumberOfDilutedSharesOutstanding`), 0.3%
 more: the options and unvested stock already granted, and buybacks or
-issues since. The DCF card shows that gap in a note: 251,013m / 4,313m =
-$58.20 a share on the diluted count. For Salesforce the same note reads
+issues since. The DCF card shows that gap in a note: 163,828m / 4,313m =
+$37.98 a share on the diluted count. For Salesforce the same note reads
 20.1% more, since its cover page is dated after a year of buybacks.
 
 The step from enterprise value to equity value is the bridge of
@@ -316,10 +328,10 @@ Equivalents and Short-Term Investments", is 13,872). It has no preferred
 stock. Note 10 gives operating lease liabilities of 1,722: they are listed
 but not deducted, because operating income, and so the free cash flow, is
 already after the 405 of operating lease cost. With debt and cash only the
-value would be $55.93; the minority interests take off $0.49 a share and
+value would be $37.73; the minority interests take off $0.49 a share and
 the short-term investments add $0.84.
 
-The close that day was $92.78, so this default value is 37% below the
+The close that day was $92.78, so this default value is 59% below the
 market price. Before the WACC (and with stock pay added back) the same
 defaults gave $21.34 at a 10.02% discount rate. The WACC is much closer, but the market still expects more
 than these mechanical defaults (3.69% growth and the last three years'
@@ -333,17 +345,21 @@ case above.
 
 | WACC \ terminal growth | 1.5% | 2.0% | 2.5% | 3.0% | 3.5% |
 |---|---|---|---|---|---|
-| 4.88% | 60.69 | 71.24 | 86.20 | 109.12 | 148.60 |
-| 5.38% | 51.82 | 59.51 | 69.86 | 84.56 | 107.06 |
-| 5.88% | 44.97 | 50.80 | **58.35** | 68.52 | 82.95 |
-| 6.38% | 39.53 | 44.08 | 49.80 | 57.22 | 67.20 |
-| 6.88% | 35.09 | 38.73 | 43.20 | 48.83 | 56.11 |
+| 4.88% | 51.33 | 53.28 | 56.04 | 60.26 | 67.54 |
+| 5.38% | 43.86 | 44.56 | 45.51 | 46.86 | 48.92 |
+| 5.88% | 38.08 | 38.08 | **38.08** | 38.08 | 38.08 |
+| 6.38% | 33.49 | 33.07 | 32.56 | 31.88 | 30.98 |
+| 6.88% | 29.74 | 29.09 | 28.28 | 27.27 | 25.95 |
 
 To check a cell, change only the WACC (in the discount factors and the
-terminal value) or only the terminal growth (in the year 6 cash flow and the
-terminal value) and repeat step 7. With the WACC this close to terminal
-growth the value is very sensitive: one point less WACC and one point more
-growth gives $148.60, 2.5 times the base case.
+terminal value) or only the terminal growth (in the reinvestment and the
+terminal value) and repeat step 7; RONIC stays at the default 5.88%. The
+centre row does not move: there RONIC equals the WACC and growth adds
+nothing. In the rows above, the WACC is below the 5.88% RONIC, so new
+capital earns more than it costs and growth adds value ($67.54 at 3.5%);
+in the rows below it earns less, and more growth lowers the value. Under
+the old rule the same grid ran from $35.09 to $148.60, because the growth
+cost almost nothing.
 
 ## Step 9. The football field: Coca-Cola on its peers' EV/EBIT
 
@@ -392,7 +408,7 @@ enterprise value, and the same bridge as step 7 gives a value per share:
 | High (Union Pacific) | 20.162x | 277,466.4 | 243,740.4 | $56.66 |
 
 So the EV/EBIT bar runs from $30.25 to $56.66 with a tick at $43.45. The
-whole range sits below the $92.78 close and around the $58.35 DCF: at 31.5x
+whole range sits below the $92.78 close and around the $38.08 DCF: at 31.5x
 (step 3) Coca-Cola trades at a higher multiple of its operating income than
 either peer. Two peers make a thin range; the chart shows it as computed
 and the hover says which peers are missing and why.
@@ -447,12 +463,12 @@ Each pair then goes through steps 6 and 7 with every other input unchanged:
 
 | Scenario | Revenue growth | Operating margin | Value per share | Gap to the $92.78 close |
 |---|---|---|---|---|
-| Bear (25th) | -5.28% | 22.24% | $30.83 | -66.8% |
-| Base (50th) | 2.86% | 26.02% | $58.69 | -36.7% |
-| Bull (75th) | 8.65% | 26.97% | $81.54 | -12.1% |
+| Bear (25th) | -5.28% | 22.24% | $17.52 | -81.1% |
+| Base (50th) | 2.86% | 26.02% | $38.08 | -59.0% |
+| Bull (75th) | 8.65% | 26.97% | $56.22 | -39.4% |
 
-The median year gives almost the same value as the default ($58.69 against
-$58.35): lower growth than the three-year 3.69% but a higher margin. The
+The median year gives the same value as the default to the cent ($38.08):
+lower growth than the three-year 3.69% but a higher margin. The
 bear case is weak because three of the nine years shrank: 2017 and 2018
 are the years Coca-Cola sold its company-owned bottlers to franchisees,
 which cut revenue more than profit, and 2020 is the pandemic year. A
@@ -464,40 +480,46 @@ bull case stays below the close.
 
 The tornado moves one assumption at a time by a stated step either side of
 its slider value, kept inside the slider's range, and reruns steps 5 to 7
-with the other ten unchanged. Sorted by the swing, the gap between the two
-values:
+with the other twelve unchanged. Sorted by the swing, the gap between the
+two values:
 
 | Assumption | Low input | High input | Value at low | Value at high | Swing |
 |---|---|---|---|---|---|
-| Beta (+-0.2) | 0.04 | 0.44 | $82.33 | $44.43 | $37.90 |
-| Terminal growth (+-0.5 point) | 2.00% | 3.00% | $50.80 | $68.52 | $17.72 |
-| Revenue growth (+-2 points) | 1.69% | 5.69% | $52.54 | $64.61 | $12.07 |
-| Operating margin (+-2 points) | 22.91% | 26.91% | $53.06 | $63.64 | $10.58 |
-| Equity risk premium (+-1 point) | 4.00% | 6.00% | $62.82 | $54.41 | $8.42 |
-| Reinvestment rate (+-5 points) | 4.64% | 14.64% | $61.99 | $54.70 | $7.29 |
-| Debt weight (+-5 points) | 5.23% | 15.23% | $55.36 | $61.64 | $6.28 |
-| Cost of debt (+-1 point) | 2.67% | 4.67% | $60.04 | $56.74 | $3.30 |
-| Tax rate (+-2 points) | 15.88% | 19.88% | $59.80 | $56.89 | $2.91 |
-| Working capital (+-2 points) | -5.38% | -1.38% | $58.53 | $58.16 | $0.37 |
-| Stock-based compensation (+-1 point) | 0.00% | 1.58% | $58.35 | $58.35 | $0.00 |
+| Beta (+-0.2) | 0.04 | 0.44 | $53.54 | $29.07 | $24.47 |
+| RONIC (+-2 points) | 3.88% | 7.88% | $24.31 | $44.87 | $20.55 |
+| Revenue growth (+-2 points) | 1.69% | 5.69% | $33.52 | $43.08 | $9.56 |
+| Operating margin (+-2 points) | 22.91% | 26.91% | $34.40 | $41.76 | $7.36 |
+| Equity risk premium (+-1 point) | 4.00% | 6.00% | $40.97 | $35.53 | $5.44 |
+| Debt weight (+-5 points) | 5.23% | 15.23% | $36.15 | $40.21 | $4.06 |
+| Cost of debt (+-1 point) | 2.67% | 4.67% | $39.17 | $37.04 | $2.13 |
+| Tax rate (+-2 points) | 15.88% | 19.88% | $39.10 | $37.06 | $2.04 |
+| Reinvestment rate (+-5 points) | 4.64% | 14.64% | $38.62 | $37.55 | $1.07 |
+| Working capital (+-2 points) | -5.38% | -1.38% | $38.12 | $38.05 | $0.07 |
+| Terminal growth (+-0.5 point) | 2.00% | 3.00% | $38.08 | $38.08 | $0.00 |
+| Stock-based compensation (+-1 point) | 0.00% | 1.58% | $38.08 | $38.08 | $0.00 |
+| Terminal margin (+-2 points) | 22.91% | 26.91% | $38.08 | $38.08 | $0.00 |
 
 Two checks by hand. The terminal growth row is the middle row of the grid
-in step 8 (WACC 5.88%): $48.96 at 2.0% and $66.13 at 3.0%. And the beta row:
-at beta 0.44 the cost of equity is 5.02% + 0.44 x 5% = 7.21% (to two
-decimals), the WACC 89.77% x 7.21% + 10.23% x 3.02% = 6.78%, and steps 6 and
-7 at that rate give $44.43. The stock-based compensation row has no swing:
+in step 8 (WACC 5.88%): $38.08 at both 2.0% and 3.0%, because RONIC equals
+the WACC and growth adds nothing. And the beta row: at beta 0.44 the cost of
+equity is 5.02% + 0.44 x 5% = 7.21% (to two decimals), the WACC 89.77% x
+7.21% + 10.23% x 3.02% = 6.78%, and steps 6 and 7 at that rate, with RONIC
+held at 5.88%, give $29.07. The stock-based compensation row has no swing:
 with the switch on the stock pay is counted once inside the operating
 margin, so its share of revenue does not enter the free cash flow, and the
-chart says so beside the row. (Under the double count it swung $5.64; with
-the switch off it would swing the value up as more is added back.)
+chart says so beside the row. (Under the double count it swung; with the
+switch off it would swing the value up as more is added back.) The terminal
+margin has no swing because the fade is off, and the chart says that too.
 
-Every bar starts at the base DCF of $58.35. The bridge adds the same
-$0.35 a share to every bar, so the swings are as they were before it. For Coca-Cola the discount rate
-matters most: beta alone swings the value by $37.90, more than the bear to
-bull range of growth and margin together ($50.71). A beta of 0.24 is
-unusually low, and 0.2 either side is a large move in relative terms; that is
-why the first thing to question in this DCF is the beta, not the sales
-forecast. The debt weight row rises with more debt only because the model
+Every bar starts at the base DCF of $38.08. For Coca-Cola the discount rate
+matters most: beta alone swings the value by $24.47, close to the bear to
+bull range of growth and margin together ($38.70). RONIC comes second: two
+points either side of the WACC decide whether the 2.5% growth after year
+five adds or destroys value, $20.55 between the two ends, which is why the
+terminal growth slider on its own no longer moves anything. A beta of 0.24
+is unusually low, and 0.2 either side is a large move in relative terms;
+that is why the first thing to question in this DCF is the beta, not the
+sales forecast. The debt weight row rises with more debt only because the model
 keeps the cost of debt and the cost of equity fixed as the weight changes;
 in practice more debt makes both dearer. The steps are round amounts, not
 equally likely moves, so a long bar means "worth getting right", not "most
@@ -726,7 +748,7 @@ and stock pay was counted twice.
 
 ## Step 14. The terminal value against an exit multiple
 
-The terminal value of step 7 is 85.3% of Coca-Cola's enterprise value, so it
+The terminal value of step 7 is 78.8% of Coca-Cola's enterprise value, so it
 deserves a check of its own: what multiple of earnings does "2.5% growth
 forever at a 5.88% WACC" pay for the business at the end of year 5? The DCF
 card answers under the football field.
@@ -739,11 +761,11 @@ amortisation at its share of revenue over the last three years (step 1):
                 = 3,253 / 140,756 = 2.311%
     EBIT_5      = revenue_5 x operating margin = 57,461 x 24.912% = 14,315
     EBITDA_5    = 14,315 + 2.311% x 57,461 = 14,315 + 1,328 = 15,643
-    EV/EBITDA   = terminal value / EBITDA_5 = 323,193 / 15,643 = 20.7x
-    EV/EBIT     = 323,193 / 14,315 = 22.6x
+    EV/EBITDA   = terminal value / EBITDA_5 = 207,160 / 15,643 = 13.2x
+    EV/EBIT     = 207,160 / 14,315 = 14.5x
 
-So the default terminal growth prices Coca-Cola in five years at 20.7 times
-that year's EBITDA.
+So the default terminal value prices Coca-Cola in five years at 13.2 times
+that year's EBITDA (20.7x under the old rule's 323,193).
 
 **The terminal value at the peers' multiple.** The exit multiple is the
 median EV/EBITDA of the five peers of step 9. Only Verizon has one: Merck and
@@ -763,16 +785,25 @@ the matching exit multiple leaves the leases out.
     exit terminal value = 7.317 x 15,643 = 114,460   (at the end of year 5)
 
 **The terminal growth that multiple implies.** Step 7 wrote the terminal
-value as TV = FCF_6 / (r - g), with FCF_6 = C x (1 + g) - W x g, where C is
-the year-5 cash before working capital and W the year-5 working capital:
+value as TV = FCF_6 / (r - g), with FCF_6 = NOPAT_6 x (1 - g / RONIC) =
+P + Q x g, where P = NOPAT_6 = 12,188 and Q = -NOPAT_6 / RONIC = -12,188 /
+5.8835% = -207,160. Multiply out TV x (r - g) = P + Q x g and solve for g:
+
+    g = (TV x r - P) / (TV + Q)
+      = (114,460 x 5.8835% - 12,188) / (114,460 - 207,160)
+      = (6,734 - 12,188) / -92,700 = 5.88%, the WACC itself
+
+A growth equal to the WACC is no answer (the perpetuity has no value
+there): with RONIC at the WACC every terminal growth gives the same
+207,160, so no growth reaches 114,460 and the card says so. Under the old
+rule (RONIC switch off), FCF_6 = C x (1 + g) - W x g with C the year-5 cash
+before working capital and W the year-5 working capital:
 
     C = NOPAT_5 x (1 - reinvestment rate) = 11,755 x (1 - 9.64%) = 10,621
     W = working capital share x revenue_5 = -3.38% x 57,461 = -1,941
 
 (10,622 and -1,942 from the rounded figures; the unrounded ones give
-10,621 and -1,941.)
-
-Multiply out TV x (r - g) = C + (C - W) x g and solve for g:
+10,621 and -1,941.) Then TV x (r - g) = C + (C - W) x g gives
 
     g = (TV x r - C) / (TV + C - W)
       = (114,460 x 5.8835% - 10,621) / (114,460 + 10,621 + 1,941)
@@ -793,19 +824,20 @@ every implied growth back the same way).
 
 | End of year 5 | Perpetuity growth | Exit multiple |
 |---|---|---|
-| Terminal value | 323,193 | 114,460 |
-| Terminal growth | 2.50% | -3.06% (implied) |
-| EV/EBITDA | 20.7x (implied) | 7.317x (Verizon) |
-| Share of enterprise value | 85.3% | 67.2% |
-| Value per share | $58.35 | $21.89 |
+| Terminal value | 207,160 | 114,460 |
+| Terminal growth | 2.50% | none (any growth gives 207,160) |
+| EV/EBITDA | 13.2x (implied) | 7.317x (Verizon) |
+| Share of enterprise value | 78.8% | 67.2% |
+| Value per share | $38.08 | $21.89 |
 
-The exit terminal value is 114,460 / 323,193 - 1 = 64.6% below the
-perpetuity one, far outside the card's 20% band, so the card says the two
+The exit terminal value is 114,460 / 207,160 - 1 = 44.7% below the
+perpetuity one, outside the card's 20% band, so the card says the two
 differ. Neither is right by construction: one telecom peer at 7.3x is a thin
 and unlike comparison for a beverage brand, and Coca-Cola itself trades at
-31.5x EBIT (step 3). What the check shows is that 2.5% growth at this WACC
-already pays about 21 times EBITDA, and that a typical industrial multiple
-would mean the business shrinks 3% a year forever. The card's grid reruns
+31.5x EBIT (step 3). What the check shows is that a business whose new
+capital earns its cost is worth about 13 times EBITDA at this WACC, and
+that under the old rule a typical industrial multiple would have meant the
+business shrinks 3% a year forever. The card's grid reruns
 the exit value for the WACC 4.88% to 6.88% and the multiple from 0.8 to 1.2
 times 7.317x ($16.89 to $27.33 a share).
 

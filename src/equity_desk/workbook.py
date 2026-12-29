@@ -13,22 +13,30 @@ and hold to the app's figures to the cent.
 
 DCF workbook (valuation.dcf, projection.project):
 
-  Inputs       the eleven assumptions, the 10-year Treasury yield, the three
-               switches (1 = on), the synthetic credit rating (EBIT and
+  Inputs       the thirteen assumptions (with RONIC and the terminal margin), the
+               10-year Treasury yield, the four switches (1 = on: mid-year,
+               stock pay, synthetic debt and RONIC) and the fade as written (the
+               year columns follow it), the synthetic credit rating (EBIT and
                interest expense, the published coverage-to-rating table, the
                coverage, rating and spread as LOOKUP formulas, the synthetic
                cost of debt and DebtCost, the pre-tax cost of debt the WACC
                and the projected interest use), the latest 10-K's starting figures and
                bridge lines, the projection's two rules from the filings and
                the sensitivity grid's steps
-  Projection   the free cash flow build (revenue, NOPAT, capex beyond
-               depreciation, working capital, stock pay) and, when the
-               balance sheet can start, the three statements
+  Projection   the free cash flow build (growth and margin of each year,
+               revenue, NOPAT, capex beyond depreciation, working capital,
+               stock pay) and, when the balance sheet can start, the three
+               statements, over years 1-5 or, with the fade, 1-10 (years 6-10
+               fade growth and margin in straight lines to TerminalGrowth and
+               TerminalMargin)
   DCF          cost of equity, WACC, discount factors, present values, the
-               terminal value, the bridge from enterprise to equity value and
-               the value per share
+               terminal value (both rules: RONICRule = 1 builds the first
+               terminal year's cash flow as NOPAT x (1 - g / RONIC), 0 keeps
+               the last year's reinvestment rate), the bridge from enterprise
+               to equity value and the value per share
   Sensitivity  value per share for WACC (rows) by terminal growth (columns),
-               each cell a whole DCF in one formula
+               each cell a whole DCF in one formula (with the fade, over
+               helper rows that fade years 6-10 to each column's growth)
   Exit sensitivity
                value per share for WACC (rows) by exit multiple of year-5
                EBITDA (columns), when the peers give a multiple; the DCF
@@ -57,8 +65,8 @@ fading terminal value), Sensitivity (cost of equity by ROE) and Sources.
 
 The only typed numbers are on the Inputs sheet, the stored closes of the Beta
 sheet (the named range BetaCloses), the Simulation sheet's runs and range
-ends (SimRuns, SimBounds) and the year numbers 1..5 that head the
-projected columns; tests/test_workbook.py checks that. The workbook
+ends (SimRuns, SimBounds) and the year numbers 1..5 (1..10 with the fade)
+that head the projected columns; tests/test_workbook.py checks that. The workbook
 is saved without cached results and asks to be recalculated on opening
 (openpyxl cannot compute), so Excel and LibreOffice show the values on load.
 Amounts are in dollars, shown in millions by the number format.
@@ -101,6 +109,11 @@ SHARES = '#,##0'
 FLAG = '0'
 
 YEAR_COLS = [get_column_letter(c) for c in range(3, 3 + val.YEARS)]   # C..G: years 1..5
+
+
+def year_cols(n: int) -> list[str]:
+    """The DCF's year columns: C..G for five years, C..L for ten (the fade)."""
+    return [get_column_letter(c) for c in range(3, 3 + n)]
 Y0 = "B"                                                              # the filed year
 
 # The concepts behind each assumption's default and how many fiscal years,
@@ -133,7 +146,8 @@ DCF_NAMES = {
     "revenue_growth": "Growth", "operating_margin": "Margin", "tax_rate": "TaxRate",
     "reinvestment_rate": "ReinvestmentRate", "working_capital_rate": "WCRate", "beta": "Beta",
     "equity_risk_premium": "ERP", "cost_of_debt": "CostOfDebt", "debt_weight": "DebtWeight",
-    "terminal_growth": "TerminalGrowth", "sbc_rate": "SBCRate",
+    "terminal_growth": "TerminalGrowth", "sbc_rate": "SBCRate", "ronic": "RONIC",
+    "terminal_margin": "TerminalMargin",
 }
 RI_NAMES = {"roe": "ROE", "payout_ratio": "Payout", "cost_of_equity": "CostOfEquity",
             "fade": "Fade"}
@@ -421,6 +435,8 @@ def _save(wb: Workbook) -> bytes:
 # projection.Column attributes; a key in FCF_KEYS is in the free cash flow
 # block, which every DCF has, the rest only when the projection is available.
 FCF_ROWS = (
+    ("growth", "Revenue growth", PCT4),
+    ("margin", "Operating margin", PCT4),
     ("revenue", "Revenue", USD_M),
     ("operating_income", "Operating income (revenue x margin)", USD_M),
     ("nopat", "NOPAT (operating income after tax)", USD_M),
@@ -625,15 +641,19 @@ def _dcf_inputs(wb: Workbook, inputs: val.Inputs, a: val.Assumptions, rows: list
     inp.section("Assumptions (the DCF card's sliders, as fractions)")
     for s in val.SPECS:
         v = getattr(a, s.key)
+        if v is None:          # a bare Assumptions: RONIC at the WACC, the margin held
+            v = a.return_on_new_capital() if s.key == "ronic" else a.end_margin
         concepts, years = DCF_CONCEPTS.get(s.key, ((), 0))
         tags, accs = sources.behind(list(concepts), fy, years) if sources and concepts else ("", "")
         if s.key == "reinvestment_rate" and sources and "depreciation not tagged" in \
                 inputs.defaults[s.key].how:
             tags, accs = sources.behind(["capex", "operating_cash_flow", "operating_income",
                                          "income_tax", "pretax_income"], fy, years)
-        if s.key in ("beta", "equity_risk_premium", "terminal_growth"):
+        if s.key in ("beta", "equity_risk_premium", "terminal_growth", "ronic"):
             accs = "not from a filing"
-        how = _assumption_source(s.key, v, inputs.defaults[s.key], s.scale)
+        default = inputs.defaults.get(s.key) or val.Default(
+            None, "follows the WACC" if s.key == "ronic" else "follows the operating margin")
+        how = _assumption_source(s.key, v, default, s.scale)
         if tags:
             how += f". Lines: {tags}"
         if s.key == "beta":
@@ -668,6 +688,16 @@ def _dcf_inputs(wb: Workbook, inputs: val.Inputs, a: val.Assumptions, rows: list
             FLAG, "switch", "the DCF card's switch", "",
             "1: stock pay is a cost counted once; 0: it is added back as non-cash, as the cash "
             "flow statement does.")
+    inp.add("RONICRule", "Terminal reinvestment from RONIC (1 = on)", _yes(a.ronic_rule), FLAG,
+            "switch", "the DCF card's switch", "",
+            "1: the first terminal year's free cash flow is NOPAT x (1 - TerminalGrowth / RONIC), "
+            "growth paid for by reinvestment; 0: the last forecast year's cash after the "
+            "reinvestment rate grows at TerminalGrowth, the rule before issue 173.")
+    inp.add("Fade", "Fade over years 6-10 (1 = on)", _yes(a.fade), FLAG, "rule",
+            "the DCF card's switch when this file was written", "",
+            "1: years 6-10 are forecast, growth and margin moving in straight lines to "
+            "TerminalGrowth and TerminalMargin, and the year columns run to 10. The columns are "
+            "written with the file, so download it again to change this.")
     in_margin_how = ("reinvestment rate from capex and depreciation: the margin is GAAP operating "
                      "income / revenue, after the stock pay expense" if a.sbc_in_margin else
                      "reinvestment rate from reported free cash flow, which adds stock pay back")
@@ -755,11 +785,13 @@ def _dcf_inputs(wb: Workbook, inputs: val.Inputs, a: val.Assumptions, rows: list
     return inp
 
 
-def _projection_sheet(wb: Workbook, inputs: val.Inputs, proj: pj.Projection) -> dict[str, int]:
+def _projection_sheet(wb: Workbook, inputs: val.Inputs, proj: pj.Projection,
+                      n: int = val.YEARS) -> dict[str, int]:
+    YEAR_COLS = year_cols(n)
     s = _Sheet(wb, "Projection", {"A": 50, Y0: 14, **{c: 14 for c in YEAR_COLS}})
     fy = inputs.fiscal_year
     s.put("A1", "Projection: free cash flow and the three statements (USD m)", bold=True)
-    s.heading(3, ["USD m", f"FY{fy}"] + [f"FY{fy + t}P" for t in range(1, val.YEARS + 1)])
+    s.heading(3, ["USD m", f"FY{fy}"] + [f"FY{fy + t}P" for t in range(1, n + 1)])
     s.put("A4", "Year")
     for t, c in enumerate(YEAR_COLS, 1):
         s.put(f"{c}4", t, fmt="0", bold=True)
@@ -792,11 +824,23 @@ def _projection_sheet(wb: Workbook, inputs: val.Inputs, proj: pj.Projection) -> 
             s.put(f"{c}{row}", ft(c, p), fmt=fmt, bold=total)
         s.name(f"P_{key}", f"{YEAR_COLS[0]}{row}:{YEAR_COLS[-1]}{row}")
 
-    write("revenue", "Revenue", USD_M, "=Revenue0", lambda c, p: f"={R('revenue', p)}*(1+Growth)")
+    def faded(start: str, end: str):
+        """Years 1-5 at the slider; years 6-10 a straight line to the terminal value."""
+        def f(c, p):
+            k = YEAR_COLS.index(c) + 1 - val.YEARS
+            return f"={start}" if k <= 0 else f"={start}+({end}-{start})*{k}/{val.FADE_YEARS}"
+        return f
+
+    write("growth", "Revenue growth (years 6-10: fading to terminal growth)", PCT4, None,
+          faded("Growth", "TerminalGrowth"))
+    write("margin", "Operating margin (years 6-10: fading to the terminal margin)", PCT4, None,
+          faded("Margin", "TerminalMargin"))
+    write("revenue", "Revenue", USD_M, "=Revenue0",
+          lambda c, p: f"={R('revenue', p)}*(1+{R('growth', c)})")
     write("operating_income", "Operating income (revenue x margin)", USD_M, None,
-          lambda c, p: f"={R('revenue', c)}*Margin")
+          lambda c, p: f"={R('revenue', c)}*{R('margin', c)}")
     write("nopat", "NOPAT (operating income after tax)", USD_M, None,
-          lambda c, p: f"={R('revenue', c)}*Margin*(1-TaxRate)")
+          lambda c, p: f"={R('revenue', c)}*{R('margin', c)}*(1-TaxRate)")
     write("net_capex", "Capex beyond depreciation (NOPAT x reinvestment rate)", USD_M, None,
           lambda c, p: f"={R('nopat', c)}*ReinvestmentRate")
     write("change_wc", "Increase in working capital (w x revenue growth)", USD_M, None,
@@ -888,7 +932,8 @@ def _projection_sheet(wb: Workbook, inputs: val.Inputs, proj: pj.Projection) -> 
     return rows
 
 
-def _dcf_sheet(wb: Workbook, inputs: val.Inputs, prows: dict[str, int]) -> None:
+def _dcf_sheet(wb: Workbook, inputs: val.Inputs, prows: dict[str, int], n: int = val.YEARS) -> None:
+    YEAR_COLS = year_cols(n)
     s = _Sheet(wb, "DCF", {"A": 52, "B": 16, **{c: 14 for c in YEAR_COLS}})
     names = set(wb.defined_names)
     s.put("A1", "DCF: discount rate, present values, terminal value and value per share", bold=True)
@@ -911,7 +956,7 @@ def _dcf_sheet(wb: Workbook, inputs: val.Inputs, prows: dict[str, int]) -> None:
     line(8, "Discounting shift in years (0.5 with mid-year discounting)", "=0.5*MidYear", "0.0",
          "Shift")
 
-    s.heading(10, ["USD m", ""] + [f"Year {t}" for t in range(1, val.YEARS + 1)])
+    s.heading(10, ["USD m", ""] + [f"Year {t}" for t in range(1, n + 1)])
     s.put("A11", "Year t")
     for c in YEAR_COLS:
         s.put(f"{c}11", f"=Projection!{c}4", fmt="0")
@@ -927,80 +972,104 @@ def _dcf_sheet(wb: Workbook, inputs: val.Inputs, prows: dict[str, int]) -> None:
     s.name("DCF_FCF", f"{first}12:{last}12")
     s.name("DCF_Years", f"{first}11:{last}11")
     rev5, nopat5 = f"Projection!{last}{prows['revenue']}", f"Projection!{last}{prows['nopat']}"
+    growth5, margin5 = f"Projection!{last}{prows['growth']}", f"Projection!{last}{prows['margin']}"
 
     s.put("A16", "Terminal value", bold=True)
-    line(17, "Present value of years 1-5", f"=SUM({first}14:{last}14)", USD_M, "PVYears")
-    line(18, "Year-5 cash before working capital = NOPAT x (1 - reinvestment) - stock pay line",
+    line(17, f"Present value of years 1-{n}", f"=SUM({first}14:{last}14)", USD_M, "PVYears")
+    line(18, "Last forecast year", f"=MAX(DCF_Years)", "0", "LastYear")
+    line(19, "Rule 0 (RONICRule = 0): last year's cash = NOPAT x (1 - reinvestment) - stock pay line",
          f"={nopat5}*(1-ReinvestmentRate)-SBCShare*{rev5}", USD_M, "TerminalCash")
-    line(19, "Year-5 working capital = w x revenue", f"=WCRate*{rev5}", USD_M, "TerminalWC")
-    line(20, "Terminal value = (cash x (1 + g) - working capital x g) / (WACC - g)",
-         "=(TerminalCash*(1+TerminalGrowth)-TerminalWC*TerminalGrowth)/(WACC-TerminalGrowth)",
+    line(20, "Rule 0: last year's working capital = w x revenue", f"=WCRate*{rev5}", USD_M,
+         "TerminalWC")
+    line(21, "Rule 1 (RONICRule = 1): first terminal year's revenue = last revenue x (1 + its growth)",
+         f"={rev5}*(1+{growth5})", USD_M, "TerminalRevenue")
+    line(22, "Rule 1: its NOPAT = revenue x last year's margin x (1 - tax rate)",
+         f"=TerminalRevenue*{margin5}*(1-TaxRate)", USD_M, "TerminalNOPAT")
+    line(23, "Rule 1: reinvestment = NOPAT x terminal growth / RONIC",
+         "=TerminalNOPAT*TerminalGrowth/RONIC", USD_M, "TerminalReinvestment")
+    line(24, "First terminal year's free cash flow: rule 1 NOPAT x (1 - g / RONIC) - stock pay "
+             "line; rule 0 cash x (1 + g) - working capital x g",
+         "=IF(RONICRule=1,TerminalNOPAT*(1-TerminalGrowth/RONIC)-SBCShare*TerminalRevenue,"
+         "TerminalCash*(1+TerminalGrowth)-TerminalWC*TerminalGrowth)", USD_M, "TerminalFCF")
+    line(25, "P: that cash flow at no growth (rule 1 NOPAT - stock pay line; rule 0 cash)",
+         "=IF(RONICRule=1,TerminalNOPAT-SBCShare*TerminalRevenue,TerminalCash)", USD_M,
+         "TerminalBase")
+    line(26, "Q: what each unit of growth adds (rule 1 -NOPAT / RONIC; rule 0 cash - working capital)",
+         "=IF(RONICRule=1,-TerminalNOPAT/RONIC,TerminalCash-TerminalWC)", USD_M, "TerminalSlope")
+    line(27, "Terminal value = free cash flow / (WACC - g)", "=TerminalFCF/(WACC-TerminalGrowth)",
          USD_M, "TerminalValue")
-    line(21, "Terminal discount factor = 1 / (1 + WACC)^(5 - shift)",
-         f"=1/(1+WACC)^(${last}$11-Shift)", FACTOR)
-    line(22, "Terminal value today", "=TerminalValue*B21", USD_M, "PVTerminal")
-    line(23, "Enterprise value", "=PVYears+PVTerminal", USD_M, "EnterpriseValue", bold=True)
-    line(24, "Share of enterprise value from after year five", "=PVTerminal/EnterpriseValue", PCT)
+    line(28, "Terminal discount factor = 1 / (1 + WACC)^(last year - shift)",
+         "=1/(1+WACC)^(LastYear-Shift)", FACTOR, "TerminalDF")
+    line(29, "Terminal value today", "=TerminalValue*TerminalDF", USD_M, "PVTerminal")
+    line(30, "Enterprise value", "=PVYears+PVTerminal", USD_M, "EnterpriseValue", bold=True)
+    line(31, "Share of enterprise value from after the forecast years", "=PVTerminal/EnterpriseValue",
+         PCT)
 
-    s.put("A26", f"Bridge to equity value (FY{inputs.fiscal_year} balance sheet)", bold=True)
-    line(27, "Less debt (long-term + short-term)", "=-Debt0", USD_M)
-    line(28, "Less preferred stock", "=-Preferred", USD_M)
-    line(29, "Less noncontrolling interests", "=-NCI", USD_M)
-    line(30, "Less redeemable noncontrolling interests", "=-RedeemableNCI", USD_M)
-    line(31, "Plus cash and equivalents", "=Cash0", USD_M)
-    line(32, "Plus short-term investments", "=ShortTermInvestments", USD_M)
-    line(33, "Operating lease liabilities (shown, not deducted)", "=LeaseLiability", USD_M)
-    line(34, "Net claims = debt + preferred + NCI + redeemable NCI - cash - short-term investments",
+    o = 6              # the rows below moved down 6 with the RONIC rows (issue 173)
+    s.put(f"A{26 + o}", f"Bridge to equity value (FY{inputs.fiscal_year} balance sheet)", bold=True)
+    line(27 + o, "Less debt (long-term + short-term)", "=-Debt0", USD_M)
+    line(28 + o, "Less preferred stock", "=-Preferred", USD_M)
+    line(29 + o, "Less noncontrolling interests", "=-NCI", USD_M)
+    line(30 + o, "Less redeemable noncontrolling interests", "=-RedeemableNCI", USD_M)
+    line(31 + o, "Plus cash and equivalents", "=Cash0", USD_M)
+    line(32 + o, "Plus short-term investments", "=ShortTermInvestments", USD_M)
+    line(33 + o, "Operating lease liabilities (shown, not deducted)", "=LeaseLiability", USD_M)
+    line(34 + o, "Net claims = debt + preferred + NCI + redeemable NCI - cash - short-term investments",
          "=Debt0+Preferred+NCI+RedeemableNCI-Cash0-ShortTermInvestments", USD_M, "NetClaims")
-    line(35, "Equity value = enterprise value - net claims", "=EnterpriseValue-NetClaims", USD_M,
+    line(35 + o, "Equity value = enterprise value - net claims", "=EnterpriseValue-NetClaims", USD_M,
          "EquityValue", bold=True)
-    line(36, "Shares outstanding (cover page)", "=Shares", SHARES)
-    line(37, "DCF value per share", "=EquityValue/Shares", PER_SHARE, "ValuePerShare", bold=True,
+    line(36 + o, "Shares outstanding (cover page)", "=Shares", SHARES)
+    line(37 + o, "DCF value per share", "=EquityValue/Shares", PER_SHARE, "ValuePerShare", bold=True,
          fill=KEY_FILL)
     if inputs.price is not None:
-        line(38, f"Close on {inputs.price_date}", "=Close", PER_SHARE)
-        line(39, "Value / close - 1", "=ValuePerShare/Close-1", PCT)
+        line(38 + o, f"Close on {inputs.price_date}", "=Close", PER_SHARE)
+        line(39 + o, "Value / close - 1", "=ValuePerShare/Close-1", PCT)
     if "DAShare" in names:
-        _terminal_rows(s, line, rev5, "ExitMultiple" in names)
+        _terminal_rows(s, line, rev5, margin5, "ExitMultiple" in names, o)
 
 
-def _terminal_rows(s: "_Sheet", line, rev5: str, has_exit: bool) -> None:
-    """The terminal value cross-check under the bridge (valuation.terminal_check)."""
+def _terminal_rows(s: "_Sheet", line, rev5: str, margin5: str, has_exit: bool, o: int = 0) -> None:
+    """The terminal value cross-check under the bridge (valuation.terminal_check),
+    at the end of the last forecast year."""
     nm = f'"{val.NOT_MEANINGFUL}"'
-    s.put("A41", "Terminal value cross-check (end of year 5)", bold=True)
-    line(42, "Year-5 EBIT = revenue x operating margin", f"={rev5}*Margin", USD_M, "EBIT5")
-    line(43, "Year-5 EBITDA = EBIT + D&A share x revenue", f"=EBIT5+DAShare*{rev5}", USD_M, "EBITDA5")
-    line(44, "EV/EBITDA the terminal value implies = terminal value / EBITDA",
+    s.put(f"A{41 + o}", "Terminal value cross-check (end of the last forecast year)", bold=True)
+    line(42 + o, "Last year's EBIT = revenue x operating margin", f"={rev5}*{margin5}", USD_M, "EBIT5")
+    line(43 + o, "Last year's EBITDA = EBIT + D&A share x revenue", f"=EBIT5+DAShare*{rev5}", USD_M,
+         "EBITDA5")
+    line(44 + o, "EV/EBITDA the terminal value implies = terminal value / EBITDA",
          f"=IF(OR(EBITDA5<=0,TerminalValue<=0),{nm},TerminalValue/EBITDA5)", MULTIPLE,
          "ImpliedEVEBITDA")
-    line(45, "EV/EBIT the terminal value implies = terminal value / EBIT",
+    line(45 + o, "EV/EBIT the terminal value implies = terminal value / EBIT",
          f"=IF(OR(EBIT5<=0,TerminalValue<=0),{nm},TerminalValue/EBIT5)", MULTIPLE, "ImpliedEVEBIT")
     if not has_exit:
         return
-    line(47, "Exit-multiple terminal value = exit multiple x EBITDA", "=ExitMultiple*EBITDA5",
+    line(47 + o, "Exit-multiple terminal value = exit multiple x EBITDA", "=ExitMultiple*EBITDA5",
          USD_M, "ExitTV")
-    line(48, "Terminal growth it implies = (TV x WACC - cash) / (TV + cash - working capital)",
-         f"=IF(OR(TerminalCash<=0,ExitTV+TerminalCash-TerminalWC<=0),{nm},"
-         "(ExitTV*WACC-TerminalCash)/(ExitTV+TerminalCash-TerminalWC))", PCT4, "ExitGrowth")
-    line(49, "Exit-multiple terminal value today (the DCF's terminal discount factor)",
-         "=ExitTV*B21", USD_M, "PVExitTV")
-    line(50, "Enterprise value at the exit multiple", "=PVYears+PVExitTV", USD_M, "ExitEV")
-    line(51, "Share of that enterprise value from after year five", "=PVExitTV/ExitEV", PCT)
-    line(52, "Equity value at the exit multiple", "=ExitEV-NetClaims", USD_M, "ExitEquity")
-    line(53, "Value per share at the exit multiple", "=ExitEquity/Shares", PER_SHARE,
+    g = "(ExitTV*WACC-TerminalBase)/(ExitTV+TerminalSlope)"
+    line(48 + o, "Terminal growth it implies = (TV x WACC - P) / (TV + Q); none at or above the WACC "
+                 "(with RONIC = WACC growth moves nothing)",
+         f"=IF(OR(TerminalBase<=0,ExitTV+TerminalSlope<=0),{nm},"
+         f"IF(OR({g}>=WACC-1E-12,TerminalBase+TerminalSlope*{g}<=0),{nm},{g}))", PCT4, "ExitGrowth")
+    line(49 + o, "Exit-multiple terminal value today (the DCF's terminal discount factor)",
+         "=ExitTV*TerminalDF", USD_M, "PVExitTV")
+    line(50 + o, "Enterprise value at the exit multiple", "=PVYears+PVExitTV", USD_M, "ExitEV")
+    line(51 + o, "Share of that enterprise value from after the forecast years", "=PVExitTV/ExitEV",
+         PCT)
+    line(52 + o, "Equity value at the exit multiple", "=ExitEV-NetClaims", USD_M, "ExitEquity")
+    line(53 + o, "Value per share at the exit multiple", "=ExitEquity/Shares", PER_SHARE,
          "ExitValuePerShare", bold=True)
-    line(54, "Exit-multiple terminal value / perpetuity growth terminal value - 1",
+    line(54 + o, "Exit-multiple terminal value / perpetuity growth terminal value - 1",
          "=ExitTV/TerminalValue-1", PCT, "ExitGap")
-    line(55, "Do they differ by more than the band?",
+    line(55 + o, "Do they differ by more than the band?",
          '=IF(ABS(ExitGap)>ExitBand,"differ","agree")', None)
 
 
 def _exit_sensitivity_sheet(wb: Workbook) -> None:
     s = _Sheet(wb, "Exit sensitivity", {"A": 26, **{get_column_letter(c): 14 for c in range(2, 7)}})
     s.put("A1", "Sensitivity: value per share at an exit multiple, WACC (rows) by exit multiple of "
-                "year-5 EBITDA (columns)", bold=True)
-    s.put("A2", "Each cell is the DCF's years 1-5 discounted at its row's WACC plus a terminal "
-                "value of its column's multiple x EBITDA_5, less net claims, over shares.")
+                "the last forecast year's EBITDA (columns)", bold=True)
+    s.put("A2", "Each cell is the DCF's forecast years discounted at its row's WACC plus a terminal "
+                "value of its column's multiple x the last year's EBITDA, less net claims, over shares.")
     s.put("A4", "WACC \\ exit multiple", bold=True, fill=HEAD_FILL)
     cols = [get_column_letter(c) for c in range(2, 7)]
     for j, c in enumerate(cols, 1):
@@ -1011,32 +1080,76 @@ def _exit_sensitivity_sheet(wb: Workbook) -> None:
         for c in cols:
             rr, m = f"$A{r}", f"{c}$4"
             f = (f"=(SUMPRODUCT(DCF_FCF,1/(1+{rr})^(DCF_Years-Shift))"
-                 f"+{m}*EBITDA5/(1+{rr})^(DCF!$G$11-Shift)-NetClaims)/Shares")
+                 f"+{m}*EBITDA5/(1+{rr})^(LastYear-Shift)-NetClaims)/Shares")
             centre = i == 3 and c == "D"
             s.put(f"{c}{r}", f, fmt=PER_SHARE, bold=centre, fill=KEY_FILL if centre else None)
     s.name("ExitGrid", "B5:F9")
 
 
-def _dcf_sensitivity_sheet(wb: Workbook) -> None:
-    s = _Sheet(wb, "Sensitivity", {"A": 26, **{get_column_letter(c): 14 for c in range(2, 7)}})
+def _dcf_sensitivity_sheet(wb: Workbook, prows: dict[str, int] | None = None,
+                           fade: bool = False) -> None:
+    s = _Sheet(wb, "Sensitivity", {"A": 44, **{get_column_letter(c): 14 for c in range(2, 7)}})
     s.put("A1", "Sensitivity: DCF value per share, WACC (rows) by terminal growth (columns)",
           bold=True)
     s.put("A2", "Each cell is the whole DCF at its row's WACC and column's terminal growth: the "
                 "free cash flows of the DCF sheet discounted at that WACC, plus the terminal "
-                "value at that growth, less net claims, over shares.")
+                "value at that growth, less net claims, over shares."
+                + (" With the fade, years 6-10 fade to the column's growth (rows 12 on)."
+                   if fade else ""))
     s.put("A4", "WACC \\ terminal growth", bold=True, fill=HEAD_FILL)
     cols = [get_column_letter(c) for c in range(2, 7)]
     for j, c in enumerate(cols, 1):
         s.put(f"{c}4", f"=TerminalGrowth+GrowthStep{j}", fmt=PCT, bold=True, fill=HEAD_FILL)
+    years5 = year_cols(val.YEARS)
+    if fade:
+        # Years 6-10 at each column's terminal growth: growth, revenue, NOPAT
+        # and free cash flow as on the Projection sheet, then the first
+        # terminal year's free cash flow.
+        P = lambda key, c: f"Projection!{c}{prows[key]}"
+        s.put("A11", "Years 6-10 at each column's terminal growth", bold=True)
+        row, prev = 12, {c: P("revenue", years5[-1]) for c in cols}
+        fcf_rows = []
+        for k, pc in enumerate(year_cols(val.YEARS + val.FADE_YEARS)[val.YEARS:], 1):
+            g, rv, npt, fcf = row, row + 1, row + 2, row + 3
+            s.put(f"A{g}", f"Year {val.YEARS + k} growth")
+            s.put(f"A{rv}", f"Year {val.YEARS + k} revenue")
+            s.put(f"A{npt}", f"Year {val.YEARS + k} NOPAT")
+            s.put(f"A{fcf}", f"Year {val.YEARS + k} free cash flow")
+            for c in cols:
+                s.put(f"{c}{g}", f"=Growth+({c}$4-Growth)*{k}/{val.FADE_YEARS}", fmt=PCT4)
+                s.put(f"{c}{rv}", f"={prev[c]}*(1+{c}{g})", fmt=USD_M)
+                s.put(f"{c}{npt}", f"={c}{rv}*{P('margin', pc)}*(1-TaxRate)", fmt=USD_M)
+                s.put(f"{c}{fcf}", f"={c}{npt}-{c}{npt}*ReinvestmentRate-WCRate*({c}{rv}-{prev[c]})"
+                                   f"-SBCShare*{c}{rv}", fmt=USD_M)
+                prev[c] = f"{c}{rv}"
+            fcf_rows.append(fcf)
+            row += 4
+        last_m = P("margin", year_cols(val.YEARS + val.FADE_YEARS)[-1])
+        s.put(f"A{row}", "First terminal year's free cash flow")
+        for c in cols:
+            rv, npt = prev[c], f"{c}{fcf_rows[-1] - 1}"
+            s.put(f"{c}{row}", f"=IF(RONICRule=1,{rv}*(1+{c}$4)*{last_m}*(1-TaxRate)*(1-{c}$4/RONIC)"
+                               f"-SBCShare*{rv}*(1+{c}$4),({npt}*(1-ReinvestmentRate)-SBCShare*{rv})"
+                               f"*(1+{c}$4)-WCRate*{rv}*{c}$4)", fmt=USD_M)
+        tfcf_row = row
     for i in range(1, 6):
         r = 4 + i
         s.put(f"A{r}", f"=WACC+RateStep{i}", fmt=PCT, bold=True, fill=HEAD_FILL)
         for c in cols:
             rr, g = f"$A{r}", f"{c}$4"
-            f = (f'=IF({rr}<={g},"rate <= growth",'
-                 f"(SUMPRODUCT(DCF_FCF,1/(1+{rr})^(DCF_Years-Shift))"
-                 f"+(TerminalCash*(1+{g})-TerminalWC*{g})/({rr}-{g})"
-                 f"*(1/(1+{rr})^(DCF!$G$11-Shift))-NetClaims)/Shares)")
+            if fade:
+                fade_pv = "+".join(f"{c}${fr}/(1+{rr})^({val.YEARS + k}-Shift)"
+                                   for k, fr in enumerate(fcf_rows, 1))
+                f = (f'=IF({rr}<={g},"rate <= growth",'
+                     f"(SUMPRODUCT(DCF!$C$12:${years5[-1]}$12,1/(1+{rr})^(DCF!$C$11:${years5[-1]}$11"
+                     f"-Shift))+{fade_pv}"
+                     f"+{c}${tfcf_row}/({rr}-{g})*(1/(1+{rr})^(LastYear-Shift))-NetClaims)/Shares)")
+            else:
+                f = (f'=IF({rr}<={g},"rate <= growth",'
+                     f"(SUMPRODUCT(DCF_FCF,1/(1+{rr})^(DCF_Years-Shift))"
+                     f"+IF(RONICRule=1,TerminalNOPAT*(1-{g}/RONIC)-SBCShare*TerminalRevenue,"
+                     f"TerminalCash*(1+{g})-TerminalWC*{g})/({rr}-{g})"
+                     f"*(1/(1+{rr})^(LastYear-Shift))-NetClaims)/Shares)")
             s.put(f"{c}{r}", f, fmt=PER_SHARE, bold=(i == 3 and c == "D"),
                   fill=KEY_FILL if (i == 3 and c == "D") else None)
     s.name("SensitivityGrid", "B5:F9")
@@ -1128,11 +1241,12 @@ def dcf_workbook(inputs: val.Inputs, overrides: dict | None, rows: list[dict],
     if a.discount_rate <= a.terminal_growth:
         raise NotAvailable("the WACC must be above terminal growth")
     proj = pj.project(rows, inputs.base, a)
+    n = val.YEARS + (val.FADE_YEARS if a.fade else 0)
     wb = Workbook()
     _dcf_inputs(wb, inputs, a, rows, proj, sources, peer_exit)
-    prows = _projection_sheet(wb, inputs, proj)
-    _dcf_sheet(wb, inputs, prows)
-    _dcf_sensitivity_sheet(wb)
+    prows = _projection_sheet(wb, inputs, proj, n)
+    _dcf_sheet(wb, inputs, prows, n)
+    _dcf_sensitivity_sheet(wb, prows, a.fade)
     if "ExitMultiple" in wb.defined_names:
         _exit_sensitivity_sheet(wb)
     if inputs.beta_fit is not None and inputs.beta_fit.value is not None:

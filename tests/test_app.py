@@ -149,8 +149,10 @@ def test_sliders_reset_to_company_defaults_and_recompute(wh):
     values, hows = slider_state(inputs)
     # Percent on the slider: growth 7.70%, margin 32.22%, tax 16.99%, reinvestment 0,
     # working capital -6.70%, beta 1.06 (a plain number), ERP 5, cost of debt 6.52%,
-    # debt weight 1.59%, terminal growth 2.5, stock-based compensation 2.98%.
-    assert values == [7.7013, 32.2177, 16.9948, 0.0, -6.7034, 1.0595, 5.0, 6.52, 1.5863, 2.5, 2.9813]
+    # debt weight 1.59%, terminal growth 2.5, stock-based compensation 2.98%,
+    # RONIC at the 10.24% WACC and the terminal margin at the operating margin.
+    assert values == [7.7013, 32.2177, 16.9948, 0.0, -6.7034, 1.0595, 5.0, 6.52, 1.5863, 2.5, 2.9813,
+                      10.2397, 32.2177]
     assert hows[10] == ("Default 3.0%: stock-based compensation $38,340m / revenue $1,286,030m, "
                         "FY2024-FY2026")
     assert hows[1].startswith("Default 32.2%: operating income $414,329m / revenue $1,286,030m")
@@ -217,31 +219,33 @@ def test_3d_view_is_in_the_dcf_card_and_follows_the_sliders(wh):
     fig, note = dcf_surface(inputs, {}, "rate_growth")
     value, plane = fig.data[0], fig.data[1]
     # The value surface is the sensitivity grid on a finer mesh: its centre is the
-    # base case, $144.73 with stock pay counted once inside the margin ($128.57
-    # under the double count, $143.33 before the bridge added Apple's $20,417m
-    # of current marketable securities), and the plane sits at the $342.01 close.
+    # base case, $122.72 with RONIC at the WACC ($144.73 under the old terminal
+    # rule), and the plane sits at the $342.01 close.
     grid = val.sensitivity(inputs.base, inputs.assumptions())
-    assert value.z[8][6] == grid.centre and round(grid.centre, 2) == 144.73
+    assert value.z[8][6] == grid.centre and round(grid.centre, 2) == 122.72
     assert {z for row in plane.z for z in row} == {inputs.price}
     assert fig.data[-1].name == "Current sliders" and fig.data[-1].z == (grid.centre,)
     # No point reaches the price, so no orange line is drawn.
     assert [d.name for d in fig.data] == ["DCF value per share", "Price plane", "Current sliders"]
     assert "0 of its 221 points (0.0%)" in note
-    assert "At the current WACC of 10.24% the price needs terminal growth at 7.40%, outside " \
-           "the 1.00% to 4.00% shown" in note
+    # RONIC equals the WACC there, so no terminal growth reaches the price.
+    assert "At the current WACC of 10.24% no terminal growth gives the price" in note
     # Moving the equity risk premium to 2% re-centres the surface on a 7.11% WACC
-    # (5.02% + 1.06 x 2% = 7.14% cost of equity); at that WACC the price needs
-    # terminal growth of 3.92%, inside the surface, and the line appears.
+    # (5.02% + 1.06 x 2% = 7.14% cost of equity) while RONIC stays at 10.24%, so
+    # growth adds value again: at that WACC the price needs terminal growth of
+    # 5.64%, outside the surface, and the line appears where other WACCs reach it.
     fig, note = dcf_surface(inputs, {"equity_risk_premium": 0.02}, "rate_growth")
     assert "Value = price" in [d.name for d in fig.data]
-    assert "WACC of 7.11% the price needs terminal growth at 3.92% (the slider" in note
-    assert "48 of its 221 points (21.7%)" in note
+    assert "WACC of 7.11% the price needs terminal growth at 5.64%, outside the 1.00% to 4.00% " \
+           "shown (the slider" in note
+    assert "19 of its 221 points (8.6%)" in note
     a = inputs.assumptions({"equity_risk_premium": 0.02})
+    assert a.ronic == pytest.approx(0.102397, abs=5e-7)
     g = sf.rate_growth(inputs.base, a, inputs.price).implied[8]
     assert val.dcf(inputs.base, a, terminal_growth=g).per_share == pytest.approx(inputs.price)
     fig, note = dcf_surface(inputs, {}, "growth_margin")
     assert fig.layout.scene.xaxis.title.text == "Operating margin (%)"
-    assert "needs operating margin at 76.06%" in note
+    assert "needs operating margin at 89.38%" in note
 
 
 def test_3d_view_explains_why_it_is_empty(wh):

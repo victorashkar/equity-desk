@@ -22,7 +22,10 @@ Both crossings have a closed form:
       TV* = (price x shares + debt - cash - PV of years 1-5) x (1 + r)^5
       g*  = (TV* x r - C) / (TV* + C - W)
   with C = NOPAT_5 x (1 - reinvestment) and W = working capital share x
-  revenue_5 (backtest.py).
+  revenue_5 (backtest.py); under the RONIC rule g* = (TV* x r - P) / (TV* + Q)
+  with P = NOPAT_6 and Q = -NOPAT_6 / RONIC. A row whose WACC equals RONIC
+  has no g*: there terminal growth does not move the value. With the fade on,
+  years 6-10 are held as the sliders fade them.
 * For each revenue growth, every free cash flow is revenue x margin x
   (1 - tax) x (1 - reinvestment) less the working capital, which does not
   depend on the margin. So enterprise value is a straight line in the margin:
@@ -121,7 +124,8 @@ def rate_growth(base: val.Base, a: val.Assumptions, price: float | None = None) 
         if price is not None and r > 0:
             # FCF_5 and the PV of years 1-5 do not depend on terminal growth, so
             # any growth below r gives the same inputs to the closed form.
-            res = val.dcf(base, a, discount_rate=r, terminal_growth=min(0.0, r - 0.01))
+            res = val.dcf(base, a, discount_rate=r, terminal_growth=min(0.0, r - 0.01),
+                          fade_growth=a.terminal_growth)
             g = implied_terminal_growth(res, base, price)
             if g is not None and g >= r:
                 g = None

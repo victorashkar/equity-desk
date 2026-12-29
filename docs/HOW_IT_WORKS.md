@@ -2376,7 +2376,7 @@ later is worth less than money now, because money now could sit in a
 Treasury bond and earn interest. So each future year's cash is shrunk
 ("discounted") by the return an investor could demand instead.
 
-The DCF card sits at the bottom of the Company view. On the left are eleven
+The DCF card sits at the bottom of the Company view. On the left are thirteen
 sliders, one per assumption; hover a name for its meaning, and the grey line
 under each slider says how the company's default was worked out. Every move of
 a slider recomputes the whole card at once.
@@ -2477,7 +2477,8 @@ then 48 companies with a full default DCF stock pay was charged twice: once
 inside the margin and once as a line. The three statements behind the DCF
 (below) exposed it, because they show the operating income the margin
 comes from. For Coca-Cola the double count took $2.07 a share off ($56.28
-instead of $58.35).
+instead of $58.35 under the terminal rule of the time; $35.99 instead of
+$38.08 with RONIC at the WACC).
 
 Counting the cost once is enough: the card divides by today's cover-page
 share count, not by a count that includes shares still to be issued, which
@@ -2578,14 +2579,15 @@ panel under the result that shows how much:
 Coca-Cola is the clearest case. Its beta is 0.24 with a standard error of
 0.128, so the interval runs from -0.02 to 0.49, and its R-squared is only
 0.057: SPY explains about 6% of how Coca-Cola's price moves month to month.
-At the default sliders the DCF gives $92.34 a share at the low end, $58.35
-at 0.24 and $41.56 at the high end. The same 60 months support any of those
+At the default sliders the DCF gives $59.99 a share at the low end, $38.08
+at 0.24 and $27.21 at the high end (RONIC held at the 5.88% WACC of the
+point estimate). The same 60 months support any of those
 three values. Apple's beta is 1.06 with a standard error of 0.150 (0.76 to
-1.36): $180.04, $144.73 and $120.76. Across the 99 companies with 60 months
+1.36): $150.96, $122.72 and $103.46. Across the 99 companies with 60 months
 the median standard error is 0.20 (51 are at 0.20 or more, from 0.128 for
 Coca-Cola to 0.899 for Carvana) and the interval contains 1, average market
 risk, for 63 of them. Of the 50 of them with a full default DCF (banks and
-insurers get the residual income card instead), the 47 with a positive value have a median gap of 80% of that value between the
+insurers get the residual income card instead), the 49 with a positive value have a median gap of 79% of that value (47 and 80% under the old terminal rule) between the
 two ends of the interval. No slider on the card moves the value that much
 by a typical step, which is why the panel puts the three values next to
 the chart. Each of the three is a full DCF with only beta changed, the same
@@ -2721,16 +2723,18 @@ of each. December 2026 is still running, so its point is the latest curve,
 Under the yields, a second panel answers "how much of the change in value is
 the rate?". At each month end the DCF is run again with only the 10-year
 yield changed to that month's, every other assumption at the sliders.
-Apple's value per share is $342.45 at the lowest month end, 0.55% on 31
+Apple's value per share is $279.94 at the lowest month end, 0.55% on 31
 July 2020 (cost of equity 0.55% + 1.06 x 5% = 5.85%, WACC 5.84%), and
-$144.73 at today's 5.02% (WACC 10.24%): the same forecasts of the same
-company are worth $197.71 less a share because money costs more. Each of
+$122.72 at today's 5.02% (WACC 10.24%): the same forecasts of the same
+company are worth $157.21 less a share because money costs more. (RONIC
+stays at its slider, the 10.24% WACC of today's defaults, so at the lower
+rate new capital earns more than it costs and growth adds value.) Each of
 three month ends is checked in a test against a whole DCF run with that
 day's yield. Where the WACC falls to terminal growth or below, the DCF has
 no answer and the line has a gap: Coca-Cola's low beta (0.24) gives a WACC
 under 2.5% at 13 month ends of 2020 and 2021, and at 1.30% (31 August 2021)
 its WACC of 2.54% is 0.04 points above growth, so the terminal value, which
-is divided by that gap, makes the value $5,085.18. A value that explodes as
+is divided by that gap, makes the value $3,260.52. A value that explodes as
 the rate falls says the rest of the assumptions are out of range at that
 rate, not that the company was worth that much.
 
@@ -2760,20 +2764,77 @@ by default; across the 55 companies with a complete default DCF it raises
 the median value by 5.1%. The card names which timing it used.
 
 **Step 4: the terminal value.** The company does not stop after five years.
-From year 6 on, revenue and free cash flow are assumed to grow at the
-terminal growth rate forever. The value of a cash flow growing for ever at a
-steady rate is
+From year 6 on, revenue is assumed to grow at the terminal growth rate
+forever. The value of a cash flow growing for ever at a steady rate is
 
     terminal value = FCF in year 6 / (WACC - terminal growth)
 
-where FCF in year 6 = (NOPAT in year 5 x (1 - reinvestment rate) - stock pay
-line's share x revenue in year 5) x (1 + terminal growth) - working
-capital share x revenue in year 5 x terminal growth: working capital and
-any stock pay line grow with revenue at the terminal rate too. This is
-only defined when the WACC is above the terminal growth rate; otherwise the
-card says it is not computed. The terminal value is worth something at the
-end of year 5, so it is discounted five years like the year-5 cash flow.
-It usually makes up most of the value, and the card shows that share.
+This is only defined when the WACC is above the terminal growth rate;
+otherwise the card says it is not computed. The terminal value is worth
+something at the end of year 5, so it is discounted five years like the
+year-5 cash flow. It usually makes up most of the value, and the card shows
+that share.
+
+**Growth has to be paid for: the return on new capital (RONIC).** The
+question is how big the year-6 cash flow is. A business cannot grow for
+nothing: to sell 2.5% more each year a shop opens more tills, a factory
+buys more machines, and both hold more stock. That money comes out of
+profit before anything is left for the owners. How much it takes depends on
+how good the new investments are. If every new dollar put into the business
+earns 10 cents of after-tax profit a year, its return on new capital
+(RONIC) is 10%, and to grow profit by 2.5 dollars a year on 100 dollars of
+profit it has to invest 25 dollars: 2.5% / 10% = a quarter of its profit.
+So
+
+    reinvestment in year 6 = NOPAT in year 6 x terminal growth / RONIC
+    FCF in year 6          = NOPAT in year 6 x (1 - terminal growth / RONIC)
+
+This is the value driver formula analysts use. NOPAT in year 6 is year 5's
+revenue grown once more at the forecast growth, times the margin, after
+tax: year 5's own reinvestment already paid for that step. From year 7 on
+the growth is the terminal rate, paid for by the reinvestment above.
+
+The RONIC slider starts at the WACC, the return investors ask for. That is
+the cautious and usual choice: in a competitive market, new projects in the
+far future earn about what they cost, because anything better attracts
+competitors. At RONIC = WACC the terminal value is simply NOPAT in year 6 /
+WACC, whatever the terminal growth slider says: growth adds no value,
+because every dollar of growth costs exactly what it is worth. Move RONIC
+above the WACC (a business with a lasting edge, such as a strong brand) and
+growth adds value; below it, growth destroys value, because the company
+keeps pouring money into projects that earn less than they cost.
+
+A small example: profit next year of 100, WACC 10%, terminal growth 2%.
+At RONIC 10% the business reinvests 20 and pays out 80: 80 / (10% - 2%) =
+1,000 = 100 / 10%. At RONIC 20% it reinvests only 10, pays out 90: 90 / 8%
+= 1,125. At RONIC 5% it must reinvest 40: 60 / 8% = 750.
+
+Before issue 173 the card kept the year-5 reinvestment rate for ever:
+FCF in year 6 = (NOPAT in year 5 x (1 - reinvestment rate) - stock pay line)
+x (1 + terminal growth) - working capital share x revenue in year 5 x
+terminal growth. The growth and the reinvestment were never checked against
+each other: Coca-Cola reinvests little (its capex is close to its
+depreciation), so the old rule had its profit grow 2.5% a year for ever
+almost for free, a return on new capital far above anything it earns. The
+switch "Pay for terminal growth" (on by default) can be turned off to see
+the old rule. For Coca-Cola the default value is $38.08 a share with RONIC
+equal to its 5.88% WACC and $58.35 under the old rule; for Apple $122.72
+against $144.73. Where a company reinvests a lot, the old rule could be the
+lower one: Microsoft is worth $264.23 under the new rule and $213.85 under
+the old, because its high reinvestment rate kept for ever bought growth at
+a return far below its WACC.
+
+**The fade (optional).** Jumping from 15% growth in year 5 to 2.5% in year 6
+is abrupt. With the fade switch on, years 6 to 10 are forecast too, and
+growth and the operating margin move in five equal steps from their year-5
+values to the terminal growth and the terminal margin slider (by default
+the same as the operating margin, so only growth fades). A company growing
+10% a year with terminal growth 2% grows 8.4%, 6.8%, 5.2%, 3.6% and 2% in
+years 6 to 10. Every other line of those years is built as in years 1 to 5,
+the terminal value then sits at the end of year 10, and year 11's NOPAT is
+year 10's revenue x (1 + terminal growth) x the terminal margin after tax.
+For Coca-Cola the fade moves the default value from $38.08 to $41.64.
+tests/test_ronic.py works a toy company through all three cases by hand.
 
 **Step 5: from the business to one share (the bridge).**
 
@@ -2825,10 +2886,12 @@ whose debt tag includes them, so it is left out and stated here instead.
 
 The share count is from the cover page of the latest 10-K or 10-Q, as in
 the valuation snapshot. Against the old bridge, debt minus cash only, the
-default DCF moves by more than 5% for 9 of the 55 companies with a complete
+default DCF moves by more than 5% for 12 of the 55 companies with a complete
 default (AMD, Alphabet, Amazon, Cisco, S&P Global, Tesla and Texas
-Instruments through their short-term investments; American Tower and Williams the other
-way, through minority interests).
+Instruments through their short-term investments; American Tower, Williams,
+Southern, AT&T and Disney the other way, through the claims the bridge
+deducts, such as minority interests). Under the old terminal rule, whose values were higher, the
+same claims moved 9 of the 55 by that much.
 
 **Where the defaults come from.**
 
@@ -2882,21 +2945,24 @@ available" and the card says which figure is missing.
 | Present value | 127,345 | 124,413 | 121,548 | 118,750 | 116,015 |
 
 Growth releases working capital, so free cash flow is a little above NOPAT.
-Present value of years 1-5: $608,072m. Year 6 cash flow: 185,562 x 1.025 +
-6.70% x 693,889 x 2.5% = $191,364m; terminal value 191,364 / (10.24% - 2.5%)
-= $2,472,508m, worth $1,518,616m today (71% of the total). Enterprise value
-$2,126,688m, minus debt $80,111m plus cash $36,305m and current marketable
-securities $20,417m gives equity of $2,103,299m, or **$144.73** for each of
-the 14,532m shares ($160.90 with the stock pay switch off, which adds the
-2.98% back; $128.57 under the old double count. Apple tags no preferred
-stock or minority interest, and its $12,912m of operating lease liabilities
-are listed but not deducted). Apple closed at
+Present value of years 1-5: $608,072m. Year 6: NOPAT 693,889 x 1.077 x
+32.2% x (1 - 17.0%) = $199,853m; with RONIC at the 10.24% WACC it reinvests
+199,853 x 2.5% / 10.24% = $48,794m, so the year-6 cash flow is $151,059m;
+terminal value 151,059 / (10.24% - 2.5%) = $1,951,751m (= 199,853 /
+10.24%), worth $1,198,767m today (66% of the total). Enterprise value
+$1,806,839m, minus debt $80,111m plus cash $36,305m and current marketable
+securities $20,417m gives equity of $1,783,450m, or **$122.72** for each of
+the 14,532m shares ($139.47 with the stock pay switch off, which adds the
+2.98% back; $144.73 with the terminal rule before issue 173. Apple tags no
+preferred stock or minority interest, and its $12,912m of operating lease
+liabilities are listed but not deducted). Apple closed at
 $342.01 that day.
 
 How to read the gap: the market price implies much more optimistic
 assumptions than these defaults. With the equity risk premium at 3% instead
-of 5% (a WACC of 8.15%) the value rises to $200.05, and at 2% (7.11%) to
-$246.52. Apple's 7.7% growth with no reinvestment is itself generous: growth
+of 5% (a WACC of 8.15%) the value rises to $166.91, and at 2% (7.11%) to
+$203.86 (RONIC stays at the default 10.24%, now above the WACC, so growth
+adds value as well). Apple's 7.7% growth with no reinvestment is itself generous: growth
 usually has to be paid for. Where the reinvestment rate is above zero the
 card shows the "implied return on new investment" (growth / reinvestment
 rate); if that number is far above what the company earns on its capital
@@ -2914,10 +2980,10 @@ short-term debt line (18), no cost of debt (17), no long-term debt line
 (14) and no stock-based compensation (8, each also missing another
 default). Every company now has a cover-page share count: the 15 that file
 one per share class get their classes added up (section 4). Of the 55 with
-a full default DCF, 46 come out below the latest close, by a median of
-64.4% (Alphabet $87.58 vs $289.42, Apple $144.73 vs $342.01,
-Microsoft $213.85 vs $458.76, Coca-Cola $58.35 vs $92.78, Walmart $31.30 vs
-$121.66, Nvidia $67.38 vs $140.81). The defaults are a mechanical starting
+a full default DCF, 47 come out below the latest close, by a median of
+64.1% (Alphabet $91.26 vs $289.42, Apple $122.72 vs $342.01,
+Microsoft $264.23 vs $458.76, Coca-Cola $38.08 vs $92.78, Walmart $39.30 vs
+$121.66, Nvidia $70.95 vs $140.81). The defaults are a mechanical starting
 point, not a fair value.
 
 **Banks and insurers: the residual income model.** For a bank, borrowing
@@ -3070,39 +3136,43 @@ margin the firm is worth 1,597.5, so at 100% it would be worth 7,987.5, and
 the margin the $200 price needs is 2,200 / 7,987.5 = 27.54%. The tests check
 both numbers and that the DCF at them gives exactly $200.
 
-**Apple on the defaults** (close $342.01 on 21 December 2026, DCF $144.73).
-The WACC surface runs from $102.66 to $255.43 a share, so the whole surface
+**Apple on the defaults** (close $342.01 on 21 December 2026, DCF $122.72).
+The WACC surface runs from $95.18 to $175.62 a share, so the whole surface
 lies under the price plane: none of its 221 points reaches the price. At the
-10.24% WACC the price would need terminal growth of 7.40%, far above
-long-run growth of the economy. The growth and margin surface (growth -2.3%
+10.24% WACC RONIC equals the WACC, so no terminal growth reaches the price:
+growth there adds nothing. The growth and margin surface (growth -2.3%
 to 17.7%, margin 22.2% to 42.2%) also stays under the plane, and at 7.7%
-growth the price would need an operating margin of 76.1%, against the 32.2%
+growth the price would need an operating margin of 89.4%, against the 32.2%
 Apple earned over FY2024-FY2026. By hand: the price needs a firm worth
 $342.01 x 14,532m shares + $80,111m debt - $36,305m cash - $20,417m
 current marketable securities = $4,993,541m. Working capital does not depend
-on the margin, and stock pay is inside it, so the firm's value is a
-straight line in the margin: at a 0% margin it is $19,935m (the cash its
-suppliers finance as revenue grows) and at 100% $6,559,055m, so the margin
-must be (4,993,541 - 19,935) / (6,559,055 - 19,935) = 76.1%.
+on the margin, stock pay is inside it, and the year-6 NOPAT behind the
+terminal value is proportional to it, so the firm's value is a straight line
+in the margin: at a 0% margin it is $10,707m (the cash its suppliers finance
+as revenue grows over the five years) and at 100% $5,585,694m, so the margin
+must be (4,993,541 - 10,707) / (5,585,694 - 10,707) = 89.4%.
 
-Move the equity risk premium to 2% (a 7.11% WACC) and the picture changes:
-the surface runs from $144.59 to $986.73, 48 of its 221 points (21.7%) are
-worth at least the price, and at 7.11% the price needs terminal growth of
-3.92%, inside the surface's 1% to 4%, where the orange line crosses the
-slider's WACC. On the growth and margin surface 71 of 441 points (16.1%)
-reach the price; at 7.7% growth it needs a 44.7% margin. The two pictures are
+Move the equity risk premium to 2% (a 7.11% WACC) and the picture changes.
+RONIC stays at its 10.24% slider, above the new WACC, so growth adds value
+again: the surface runs from $140.45 to $634.22, 19 of its 221 points (8.6%)
+are worth at least the price, and at 7.11% the price needs terminal growth
+of 5.64%, outside the surface's 1% to 4%; the orange line crosses lower
+WACCs. On the growth and margin surface 32 of 441 points (7.3%) reach the
+price; at 7.7% growth it needs a 54.0% margin. The two pictures are
 [docs/dcf-surface-rate-growth.png](dcf-surface-rate-growth.png) and
 [docs/dcf-surface-growth-margin.png](dcf-surface-growth-margin.png), taken
 from the app by `python scripts/capture_valuation_3d.py`, which moves the real
 slider.
 
-For the other hand-checked companies on their defaults: at its 10.28% WACC
-Microsoft's price needs 7.12% terminal growth or a 90.5% margin (it earned
-45.8%; its reinvestment rate comes from reported free cash flow, so its 4.09%
-stock pay is a separate line), Walmart's at 7.41% needs 6.11% or 15.3%
-(4.2%), and Coca-Cola's at 5.88% needs 3.75% or 37.9% (24.9%). Coca-Cola is the one of the five whose
-surface reaches its price on the defaults (52 of 221 points), because its
-low beta puts its WACC 4.1 points below the old Treasury + 5%. Read this as
+For the other hand-checked companies on their defaults, RONIC equals the
+WACC, so no terminal growth reaches the price; the margin does: at its
+10.28% WACC Microsoft's price needs a 75.0% margin (it earned 45.8%; its
+reinvestment rate comes from reported free cash flow, so its 4.09% stock pay
+is a separate line), Walmart's at 7.41% needs 12.2% (4.2%), and Coca-Cola's
+at 5.88% needs 54.6% (24.9%). Coca-Cola is the one of the five whose WACC
+surface reaches its price on the defaults (16 of 221 points, all at WACCs
+well below its 5.88% RONIC), because its low beta puts its WACC 4.1 points
+below the old Treasury + 5%. Read this as
 "the market prices in a lower discount rate, faster growth for longer, or
 both, than these mechanical defaults", not as "the shares are too dear".
 The DCF here leaves out much that the market sees, from share buybacks to
@@ -3161,8 +3231,8 @@ Verizon). When the company's own figure is missing or negative (an
 operating loss, a loss per share), the row reads "not meaningful" with the
 reason and has no bar. Nothing is estimated.
 
-For Coca-Cola on 21 December 2026 the bars run: DCF $35.09 to $148.60 (base
-$58.35); EV/Revenue $20.25 to $82.42; EV/EBIT $30.25 to $56.66; EV/EBITDA
+For Coca-Cola on 21 December 2026 the bars run: DCF $25.95 to $67.54 (base
+$38.08); EV/Revenue $20.25 to $82.42; EV/EBIT $30.25 to $56.66; EV/EBITDA
 $16.42 (Verizon is the only peer with both operating income and
 depreciation tagged, so it is a single point); P/E $37.57 to $76.60; traded
 range $67.27 to $100.56, with the close at $92.78. Every peer bar and
@@ -3214,15 +3284,16 @@ works this out from the ten 10-K figures.
 the card draws a tornado chart. It answers a simple question: if I am a
 little wrong about one input, how much does the value change?
 
-- Each of the eleven assumptions is moved down and up by a stated step while
-  the other ten stay at the sliders: revenue growth, operating margin, tax
-  rate and working capital by 2 percentage points, the reinvestment rate and
+- Each of the thirteen assumptions is moved down and up by a stated step while
+  the other twelve stay at the sliders: revenue growth, operating margin, tax
+  rate, working capital, RONIC and the terminal margin by 2 percentage points, the reinvestment rate and
   the debt weight by 5 points, the equity risk premium, the cost of debt and
   stock-based compensation by 1 point, terminal growth by half a point and
   beta by 0.2. Where the stock pay share is not a separate line (the switch
   on for a company whose margin already holds it, or off for one whose
   reinvestment comes from reported free cash flow) its row has no swing and
-  says why. A step that
+  says why; so does RONIC's with the RONIC switch off and the terminal
+  margin's with the fade off. A step that
   would leave the slider's range stops at its end (a debt weight of 0% cannot
   go lower).
 - Each row is two bars that start at the base DCF value: a blue one to the
@@ -3240,10 +3311,12 @@ The steps are round amounts an analyst might argue about, not equally likely
 moves: a 2-point change in margin is a small change for a software company
 and a big one for a grocer. So a long bar means "this input is worth getting
 right", not "this input is the most uncertain". For Coca-Cola on the
-defaults, beta tops the chart: 0.04 to 0.44 moves the value from $82.33 to
-$44.43, because its low beta of 0.24 puts the WACC only 3.38 points above
-terminal growth, where every change in the rate is magnified. Terminal growth
-is second and the sales forecast only third. The debt weight raises the
+defaults, beta tops the chart: 0.04 to 0.44 moves the value from $53.54 to
+$29.07, because its low beta of 0.24 puts the WACC only 3.38 points above
+terminal growth, where every change in the rate is magnified. RONIC is
+second ($24.31 to $44.87 for 2 points either side of the WACC) and the
+sales forecast third; terminal growth, second under the old rule, moves
+nothing while RONIC equals the WACC. The debt weight raises the
 value as it goes up because the model keeps the cost of equity and of debt
 fixed as the weight changes; in practice more debt makes both dearer.
 WORKED_EXAMPLE.md, step 11, checks two rows by hand: the terminal growth row
@@ -3271,20 +3344,20 @@ count as assumptions too, so the bars always add up to the change.
 
 The hard part is that assumptions interact. A higher margin is worth more
 when sales grow faster, because there are more sales to earn it on.
-Coca-Cola's default value is $58.35. Raise revenue growth from 3.69% to
-5.50% alone and it is $64.00 (+$5.65); raise the operating margin from
-24.91% to 27.50% alone and it is $65.19 (+$6.84); do both and it is $71.42
-(+$13.08), which is $0.58 more than the two moves alone. Who gets the
-$0.58? Moving growth first and margin second gives growth $5.65 and margin
-$7.42; the other order gives growth $6.23 and margin $6.84. Neither order is
+Coca-Cola's default value is $38.08. Raise revenue growth from 3.69% to
+5.50% alone and it is $42.59 (+$4.51); raise the operating margin from
+24.91% to 27.50% alone and it is $42.85 (+$4.76); do both and it is $47.82
+(+$9.74), which is $0.46 more than the two moves alone. Who gets the
+$0.46? Moving growth first and margin second gives growth $4.51 and margin
+$5.23; the other order gives growth $4.97 and margin $4.76. Neither order is
 the right one, so the card uses the average over every order, the Shapley
-value from game theory: growth $5.94 and margin $7.13, which add up to
-$13.08 exactly. With more sliders moved there are more orders (24 for four
+value from game theory: growth $4.74 and margin $5.00, which add up to
+$9.74 exactly. With more sliders moved there are more orders (24 for four
 assumptions), and the program does not walk them one by one: it values the
 DCF once for every combination of moved and unmoved assumptions (2 x 2 x
-... = 2^n, 8,192 for all eleven sliders and both switches) and weighs each
+... = 2^n, 262,144 for all thirteen sliders and five switches) and weighs each
 assumption's effect in each combination by how many orders pass through it.
-That takes well under a second even with everything moved. Three things
+That takes well under a second with a few sliders moved; with every slider and all five switches moved it is 262,144 DCFs and took 3.7 s for Coca-Cola on the machine of section 18. Three things
 follow and are tested: the bars add up to the change from the default
 (within $0.000000001 on the 55 companies with a full default DCF, at two
 random positions of every slider and switch each), one moved slider gets the
@@ -3424,22 +3497,25 @@ the same figures.
 - The ranges table, with where each low and high comes from, and a 'Show
   data' table under each chart.
 
-**Coca-Cola on the defaults.** The runs give a 10th percentile of $38.75,
-a median of $54.36 and a 90th percentile of $76.12; the mean is $56.29 with
-a standard deviation of $15.07, so the sampling error of the mean is $0.15.
-Only 2.1% of the runs are worth more than the $92.78 close. The card's base
-case, $58.35, sits at the 60th percentile, above the median: Coca-Cola's
+**Coca-Cola on the defaults.** The runs give a 10th percentile of $24.49,
+a median of $35.08 and a 90th percentile of $48.01; the mean is $35.83 with
+a standard deviation of $9.10, so the sampling error of the mean is $0.09.
+None of the runs is worth more than the $92.78 close. The card's base
+case, $38.08, sits at the 62nd percentile, above the median: Coca-Cola's
 bear growth year (-5.28%, from selling its bottlers in 2017 and 2018) pulls
 the growth triangle far down while its bull year is only 8.65%, so the
 average growth drawn is (-5.28% + 3.69% + 8.65%) / 3 = 2.35%, below the
-3.69% slider. The value follows revenue growth most closely (+0.66), then
-the WACC (-0.51), terminal growth (+0.47) and the margin (+0.44); the
-reinvestment rate barely matters (-0.10). The draws reached a rank
+3.69% slider. The value follows revenue growth most closely (+0.81), then
+the margin (+0.53) and the WACC (-0.52); the reinvestment rate barely
+matters (-0.03) and terminal growth almost not at all (+0.01): RONIC stays
+at the 5.88% WACC of the sliders, so growth after year five adds value only
+in the runs whose WACC is drawn below it and takes some away in the others.
+The draws reached a rank
 correlation of 0.488 between growth and margin against the 0.5 set.
 
 The same is true more widely: on the defaults the close lies between the
-10th and 90th percentile for 11 of the 55 companies, and the median share of
-runs above the close is 0.1%. That is the DCF's verdict, not a new one: the
+10th and 90th percentile for 7 of the 55 companies, and the median share of
+runs above the close is 0.0% (11 and 0.1% under the old terminal rule). That is the DCF's verdict, not a new one: the
 same defaults put most of these values below their prices (README, Results).
 The simulation shows that moving the five main inputs together across their
 usual ranges is not enough to close that gap for most of them.
@@ -3533,16 +3609,16 @@ a price often asks for more than a slider allows, and "the price implies 30%
 a year" is still an answer worth reading. A margin above 100% of revenue is
 impossible, so a price out of reach at 100% cannot be met by margin alone.
 
-**Coca-Cola, by hand** (close $92.78 on 21 December 2026, default DCF $58.35
+**Coca-Cola, by hand** (close $92.78 on 21 December 2026, default DCF $38.08
 at a 5.88% WACC, defaults 3.7% growth and 24.9% margin). On the 1-point walk
-the value is $91.77 at 13% growth and $96.06 at 14%, so the answer is
-between them. The middle, 13.5%, gives $93.90, above the close, so keep 13%
-to 13.5%; its middle, 13.25%, gives $92.83, still above, so keep 13% to
-13.25%; and so on. After 27 halvings the growth is 13.24%: the price asks
-Coca-Cola to grow revenue 13.2% a year for five years, against 3.7% a year
-over FY2022-FY2025. With growth back at 3.7%, the price asks for a 37.9%
-operating margin, against 24.9% over FY2023-FY2025 (the same 37.9% the 3D
-view finds with its straight-line formula). Put 13.24% into the growth
+the value is $90.09 at 19% growth and $94.79 at 20%, so the answer is
+between them. The middle, 19.5%, gives $92.42, below the close, so keep
+19.5% to 20%; its middle, 19.75%, gives $93.60, above, so keep 19.5% to
+19.75%; and so on. After 27 halvings the growth is 19.58%: the price asks
+Coca-Cola to grow revenue 19.6% a year for five years, against 3.7% a year
+over FY2022-FY2025. With growth back at 3.7%, the price asks for a 54.6%
+operating margin, against 24.9% over FY2023-FY2025 (the same 54.6% the 3D
+view finds with its straight-line formula). Put 19.58% into the growth
 slider and the card shows $92.78.
 
 **How it is tested.** A toy company with no tax, reinvestment, working
@@ -3563,9 +3639,9 @@ interval into the DCF: the close must lie between the two values.
 
 **What it says across the companies.** On the defaults the close implies a
 growth rate inside the range for 52 of the 55 priced companies with a full
-default (median 23.4% a year); for 41 of those 52 that is faster than the
-company grew over its own last three years. A margin is implied for 46, and
-for 37 of them it is above the company's own three-year margin. Read this as
+default (median 22.7% a year); for 43 of those 52 that is faster than the
+company grew over its own last three years. A margin is implied for 48, and
+for 40 of them it is above the company's own three-year margin. Read this as
 the section above does: the defaults are mechanical (a beta from five years
 of returns, a 5% premium, five years then 2.5% for ever), and a market that
 discounts at a lower rate or expects growth to last longer than five years
@@ -3579,9 +3655,10 @@ prints these counts.
 
 **The problem.** The terminal value is the price of everything after year
 five, and for most companies here it is three quarters of the enterprise
-value or more (85.3% for Coca-Cola). It comes from one line, free cash flow
+value or more (78.8% for Coca-Cola). It comes from one line, free cash flow
 in year six divided by (WACC - terminal growth), so it is easy to accept a
-2.5% growth rate without asking what it means in money. An analyst checks it
+growth rate and a return on new capital without asking what they mean in
+money. An analyst checks it
 the other way round: what multiple of earnings does that terminal value pay
 for the business, and is that a multiple companies like it actually trade at?
 
@@ -3589,22 +3666,28 @@ for the business, and is that a multiple companies like it actually trade at?
 values side by side.
 
 - *Perpetuity growth* is the DCF's own: the slider's terminal growth. Next to
-  it are the multiples it implies at the end of year five: terminal value /
-  year-5 EBITDA and terminal value / year-5 EBIT. Year-5 EBIT is year-5
-  revenue x the operating margin slider; year-5 EBITDA adds depreciation and
+  it are the multiples it implies at the end of the last forecast year (year
+  five, or year ten with the fade): terminal value / that year's EBITDA and
+  terminal value / its EBIT. Its EBIT is its revenue x its operating margin
+  (the slider, or the terminal margin with the fade); its EBITDA adds depreciation and
   amortisation at its share of revenue over the last three fiscal years (the
   same rule as the projection).
 - *Exit multiple* replaces the terminal value with the median EV/EBITDA of
   the five nearest peers x year-5 EBITDA, and works out the terminal growth
-  that value would need. The growth has a closed form. With C the year-5 cash
-  before working capital and W the year-5 working capital (the two parts of
-  the year-6 cash flow, C x (1 + g) - W x g), terminal value = year-6 cash /
-  (r - g) rearranges to
+  that value would need. The growth has a closed form. Under either rule the
+  first terminal cash flow is a straight line in the growth, P + Q x g: with
+  the RONIC rule P = NOPAT_6 less any stock pay line and Q = -NOPAT_6 /
+  RONIC; under the old rule P = C, the year-5 cash before working capital,
+  and Q = C - W, with W the year-5 working capital. Terminal value = that
+  cash / (r - g) rearranges to
 
-      g = (TV x r - C) / (TV + C - W)
+      g = (TV x r - P) / (TV + Q)
 
   and putting that g back into the DCF gives the same terminal value; the
-  tests do exactly that for toy companies and for Coca-Cola.
+  tests do exactly that for toy companies and for Coca-Cola. With RONIC equal
+  to the WACC and no stock pay line, Q = -P / r and the formula always gives
+  g = r: no growth changes the terminal value, so none reaches the peers'
+  value, and the card says so instead of printing a growth.
 
 Both columns then give the terminal value today, its share of enterprise
 value, the enterprise value and the value per share. When the two terminal
@@ -3614,13 +3697,14 @@ grid gives the value per share at five WACCs (the sensitivity grid's rows)
 and five exit multiples (the peers' median x 0.8, 0.9, 1, 1.1 and 1.2), with
 the numbers behind it in its "Show data" table.
 
-**Coca-Cola** (WORKED_EXAMPLE step 14): 2.5% growth at a 5.88% WACC pays
-20.7 times year-5 EBITDA. Its only peer with an EV/EBITDA is Verizon at
-7.3x; at that multiple the terminal value is 64.6% lower, which a terminal
-growth of -3.06% a year would give, and the value per share falls from $58.35
-to $21.89. The check does not say which is right. A single telecom is a poor
-comparison for a drinks company that itself trades at 31.5x EBIT; what it
-shows is how much growth the default already assumes.
+**Coca-Cola** (WORKED_EXAMPLE step 14): new capital earning its 5.88% cost
+pays 13.2 times year-5 EBITDA. Its only peer with an EV/EBITDA is Verizon
+at 7.3x; at that multiple the terminal value is 44.7% lower and the value
+per share falls from $38.08 to $21.89, and no terminal growth gives that
+value while RONIC equals the WACC. Under the old rule the default paid 20.7
+times EBITDA, and Verizon's multiple meant a terminal growth of -3.06% a
+year. The check does not say which is right. A single telecom is a poor
+comparison for a drinks company that itself trades at 31.5x EBIT.
 
 **Which EV/EBITDA.** The football field's EV/EBITDA counts a peer's operating
 leases on both sides when it tags them (section 8, the bridge). The exit
@@ -3639,14 +3723,18 @@ if none is left the exit column reads "not meaningful" with each peer's
 reason (Synopsys). A negative year-5 EBIT or EBITDA gives no multiple of it.
 
 **Across the companies** (default assumptions): the implied EV/EBITDA has a
-median of 9.6x over 39 companies (1.7x for Amazon, whose heavy reinvestment
-leaves little cash for the terminal value, to 22.8x), the implied EV/EBIT a
-median of 10.4x over 50. For 38 companies there is an exit multiple too; in
-34 of them the two terminal values are more than 20% apart, and the median
-terminal growth the peers' multiple implies is 4.81%, above the 2.5% default:
-peers mostly trade at higher multiples than 2.5% growth at these WACCs pays.
+median of 7.9x over 39 companies (3.8x for Constellation Energy to 14.6x
+for McKesson), the implied EV/EBIT a median of 9.2x over 50. For 38
+companies there is an exit multiple too; in 33 of them the two terminal
+values are more than 20% apart. With RONIC at the WACC none of the 38 gets
+an implied growth. Under the old rule (RONIC switch off) the implied
+EV/EBITDA had a median of 9.6x (1.7x for Amazon, whose heavy reinvestment
+left little cash for the terminal value, to 22.8x), 34 of the 38 differed,
+and the median terminal growth the peers' multiple implied was 4.81%, above
+the 2.5% default: peers mostly trade at higher multiples than a business
+whose new capital only earns its cost.
 
-**In the workbook.** The DCF sheet's rows 41 to 55 hold the same check as
+**In the workbook.** The DCF sheet's rows 47 to 61 hold the same check as
 formulas (year-5 EBIT and EBITDA, both implied multiples, the exit terminal
 value, the growth it implies, its value today, enterprise value, value per
 share, the gap and "differ" or "agree"), and an Exit sensitivity sheet holds
@@ -3725,8 +3813,10 @@ they are more than one percentage point apart:
 **The switch.** "Synthetic cost of debt" under the sliders puts the
 synthetic rate into the WACC in place of the cost of debt slider (off by
 default). For CVS it raises the WACC from 6.25% to 7.93% and lowers the
-value per share from $181.08 to $112.00; for Coca-Cola, whose debt weight is
-only 10%, from $58.35 to $55.37. The waterfall shows the switch as its own
+value per share from $105.47 to $63.70 (RONIC stays at the 6.25% of the
+default WACC, so above 7.93% new capital earns less than it costs; $181.08
+to $112.00 under the old terminal rule); for Coca-Cola, whose debt weight is
+only 10%, from $38.08 to $36.15. The waterfall shows the switch as its own
 bar, the tornado's cost of debt bar says the slider does nothing while the
 switch is on, the projection charges interest at the synthetic rate, and
 the workbook carries it: the Inputs sheet holds EBIT, interest expense and
@@ -4008,8 +4098,10 @@ as numbers: it contains the calculation.
 
 **What is in it.**
 
-- *Inputs.* One row per input: the eleven slider assumptions, the 10-year
-  Treasury yield, the two switches (1 = on), the latest 10-K's revenue,
+- *Inputs.* One row per input: the thirteen slider assumptions (RONIC and
+  TerminalMargin among them), the 10-year Treasury yield, the switches (1 =
+  on; RONICRule picks the terminal rule live, Fade records whether the file
+  was written with years 6-10, which the year columns follow), the latest 10-K's revenue,
   debt, cash, the other bridge lines and the share count, and the
   projection's two rules (depreciation to revenue, payout ratio). Each row
   says where the number comes from: whether it is the company default or a
@@ -4040,11 +4132,11 @@ workbook disagree, one of them is wrong. `tests/test_workbook.py` runs every
 formula of the exported file through the `formulas` package, a Python
 program that calculates Excel formulas the way Excel does and shares no
 code with this project, and compares the results with the app. For
-Coca-Cola at the card's default sliders the workbook has 310 formula cells;
-its value per share ($58.35), all 25 grid cells and all 170 projected
-numbers equal the app's to the cent (the largest difference is $0.00004, on
+Coca-Cola at the card's default sliders the model's sheets hold 345 formula
+cells; its value per share ($38.08), all 25 grid cells and all 180 projected
+numbers equal the app's to the cent (the largest difference is $0.00006, on
 lines of billions of dollars, from the order a computer adds decimals in).
-Typing 6% into the growth cell gives $65.63, which is what the card shows
+Typing 6% into the growth cell gives $43.90, which is what the card shows
 with the growth slider at 6.0. JPMorgan's residual income workbook gives
 $179.34, and $191.43 with ROE typed as 15%, both the card's. A toy company
 is worked by hand in the test: revenue 1,000 growing 10% gives 1,100 in
@@ -4185,15 +4277,20 @@ compensation as known that day: (6,829 + 7,906 + 9,038) / 1,034,660 = 2.30%
 of revenue over FY2020 to FY2022, already inside the operating margin (Apple
 tagged depreciation), so no separate line. With debt $120,069m
 and cash $23,646m plus current marketable securities $24,658m (the bridge,
-section 8), the DCF gave $133.91 per share ($147.19 with stock pay added
-back, $150.95 before the WACC; $120.63 under the double count). Apple closed
-at $233.40 on 28 October 2024: a gap of -42.6% (-36.9% with stock pay added
-back, -35.3% before the WACC). With
+section 8), the DCF gave $116.56 per share with RONIC at the 9.80% WACC
+($131.05 with stock pay added back, $128.01 before the WACC). Apple closed
+at $233.40 on 28 October 2024: a gap of -50.1% (-43.9% with stock pay added
+back, -45.2% before the WACC). Under the terminal rule before issue 173,
+which kept the year-5 reinvestment rate (0% for Apple) for ever, the same
+case gave $133.91 and -42.6% ($147.19 with stock pay added back, $150.95
+before the WACC; $120.63 under the double count). With
 only five years of prices stored (and debt and cash as the whole bridge),
 this case had beta 1, a WACC of 8.70% and $158.47 (-32.1%): the regressed
 beta moved it further from the later price.
 
-For the implied growth: at $233.40 the shares are worth $3,712,955m. Add debt,
+For the implied growth the backtest uses the old rule's terminal cash flow:
+with RONIC equal to the WACC, terminal growth does not move the value, so no
+growth would ever reach a price. At $233.40 the shares are worth $3,712,955m. Add debt,
 subtract cash and marketable securities and subtract the $544,593m that years
 1 to 5 are worth today, then undo five years of discounting (divide by
 0.6265): the price needs a terminal value of $5,171,887m at the end of year
@@ -4210,21 +4307,36 @@ is outside the grid, and even the grid's most generous cell (8.80% and 3.5%)
 stays below the price.
 
 **What came out** (from `python -m equity_desk.bench`; `python -m equity_desk.backtest`
-prints all 356 cases and every skipped one), with the same cases before the
-WACC (Treasury + 5%, no debt, no working capital, stock pay still counted
-once) for comparison:
+prints all 356 cases and every skipped one), with the same cases under the
+old terminal rule and before the WACC (Treasury + 5%, no debt, no working
+capital, stock pay still counted once, RONIC at that rate) for comparison:
 
-| Filed in | Cases | 10-year yield | WACC | Median gap, either way | Before the WACC | Implied growth inside the grid |
-|---|---|---|---|---|---|---|
-| 2017 | 13 | 2.05% to 2.46% | 6.19% to 7.30% | 44.3% | 53.7% | 4 |
-| 2018 | 41 | 2.72% to 3.20% | 5.27% to 7.86% | 43.0% | 48.6% | 9 |
-| 2019 | 47 | 1.57% to 2.76% | 5.45% to 7.71% | 45.2% | 47.4% | 8 |
-| 2020 | 48 | 0.55% to 1.70% | 4.65% to 6.64% | 47.9% | 49.3% | 18 |
-| 2021 | 49 | 1.07% to 1.74% | 5.01% to 7.03% | 51.1% | 44.6% | 15 |
-| 2022 | 53 | 1.78% to 4.02% | 3.53% to 11.96% | 68.6% | 53.2% | 11 |
-| 2023 | 51 | 3.39% to 4.78% | 4.55% to 13.87% | 62.4% | 60.2% | 10 |
-| 2024 | 54 | 3.73% to 4.52% | 4.98% to 15.80% | 49.9% | 65.6% | 15 |
-| All | 356 | | | 50.8% | 53.0% | 90 (25%) |
+| Filed in | Cases | 10-year yield | WACC | Median gap, either way | Old terminal rule | Before the WACC | Implied growth inside the grid |
+|---|---|---|---|---|---|---|---|
+| 2017 | 13 | 2.05% to 2.46% | 6.19% to 7.30% | 58.4% | 44.3% | 61.3% | 4 |
+| 2018 | 41 | 2.72% to 3.20% | 5.27% to 7.86% | 50.0% | 43.0% | 53.2% | 9 |
+| 2019 | 47 | 1.57% to 2.76% | 5.45% to 7.71% | 51.0% | 45.2% | 52.6% | 8 |
+| 2020 | 48 | 0.55% to 1.70% | 4.65% to 6.64% | 45.8% | 47.9% | 48.5% | 18 |
+| 2021 | 49 | 1.07% to 1.74% | 5.01% to 7.03% | 53.8% | 51.1% | 52.9% | 15 |
+| 2022 | 53 | 1.78% to 4.02% | 3.53% to 11.96% | 54.6% | 68.6% | 58.9% | 11 |
+| 2023 | 51 | 3.39% to 4.78% | 4.55% to 13.87% | 58.8% | 62.4% | 68.5% | 10 |
+| 2024 | 54 | 3.73% to 4.52% | 4.98% to 15.80% | 59.5% | 49.9% | 70.8% | 15 |
+| All | 356 | | | 53.6% | 50.8% | 57.4% | 90 (25%) |
+
+**The terminal rule (issue 173).** With RONIC at the WACC the median
+absolute gap is 53.6% (median gap -45.4%) against 50.8% (-29.7%) under the
+old rule, and the DCF is below the later price in 289 of 356 cases against
+236: the old rule's value is higher in 292 of the 356. That is the expected
+direction. The old rule let growth after year five add value at whatever
+return the year-5 reinvestment rate implied, often far above the cost of
+capital; at RONIC = WACC that growth adds nothing, so the values fall, and
+since these defaults already sat below the later prices, the gap widens.
+The later prices say the market expected these large companies to keep
+earning more than their cost of capital on new money (a RONIC above the
+WACC), which the slider lets you set; the default stays at the WACC because
+that is the neutral assumption, not because the backtest favours it. The
+paragraphs below describe the measurements under the old rule where they
+say so.
 
 **Before and after the ten years of prices.** With five years stored (closes
 from December 2021) the backtest had 217 cases, all filed from December
@@ -4239,36 +4351,39 @@ was $791.49 against $168.22 two years later). Those 78 filings had a median
 gap of 88.4% against 47.1% before the WACC.
 
 Now every case uses market weights and the WACC narrows the median gap,
-53.0% to 50.8%. The split by beta:
+57.4% to 53.6% (53.0% to 50.8% under the old terminal rule). The split by
+beta:
 
-| Beta | Cases | Filed | Beta range (median) | Median gap | Before the WACC | Inside the grid |
-|---|---|---|---|---|---|---|
-| Regressed on the 60 monthly returns before the filing | 152 | 2021-12-13 to 2024-12-20 | 0.35 to 2.36 (0.97) | 57.9% | 58.3% | 36 |
-| 1, fewer than 60 returns stored before the filing | 204 | 2017-03-23 to 2024-02-27 | 1 | 50.1% | 48.1% | 54 |
+| Beta | Cases | Filed | Beta range (median) | Median gap | Old terminal rule | Before the WACC | Inside the grid |
+|---|---|---|---|---|---|---|---|
+| Regressed on the 60 monthly returns before the filing | 152 | 2021-12-13 to 2024-12-20 | 0.35 to 2.36 (0.97) | 56.3% | 57.9% | 65.4% | 36 |
+| 1, fewer than 60 returns stored before the filing | 204 | 2017-03-23 to 2024-02-27 | 1 | 52.0% | 50.1% | 52.6% | 54 |
 
 So the improvement comes mostly from the market weights, not the betas: on
-the cases with a regressed beta the WACC moves the median gap only a little
-from where Treasury + 5% had it (57.9% against 58.3%), and for single
-companies it can go either way (Apple FY2022 above moved from -35.3% to
--42.6%). A beta
+the cases with a regressed beta the old rule's WACC moved the median gap
+only a little from where Treasury + 5% had it (57.9% against 58.3%), and
+for single companies it can go either way (Apple FY2022 above moved from
+-45.2% to -50.1%, or -35.3% to -42.6% under the old rule). A beta
 measured on five past years says how a share moved with the market then; it
 does not make a two-year-later price easier to hit.
 
-The default DCF was below the later price in 236 of 356 cases (270 before
-the WACC). For the 2022 to 2024 filings the regressed betas spread the WACC
+The default DCF was below the later price in 289 of 356 cases (307 before
+the WACC; 236 and 270 under the old terminal rule). For the 2022 to 2024 filings the regressed betas spread the WACC
 from 3.5% to 15.8%, and the later prices were mostly higher: the market was
 discounting these companies at a lower rate, or expecting more growth than
 the last three years showed, than the defaults assume. The market-implied
 terminal growth lies inside the grid's 1.5% to 3.5% in 90 of 356 cases
-(25%), and the later price lies somewhere among the grid's 25 values in 178.
+(25%; read on the old rule's terminal cash flow), and the later price lies
+somewhere among the grid's 25 values in 121 (178 under the old rule, whose
+grid spreads further because growth moves its values).
 
 **Stock pay in the backtest.** Stock pay is counted once, as on the card:
 inside the operating margin for 281 of the 356 cases, a separate line for
 the 75 whose filings then tagged no depreciation. Each case that tags stock
 pay (340) also keeps the value with it added back (the switch off) on the
 same inputs. The median stock pay is 0.99% of revenue; adding it back
-narrows the median gap on those cases to 47.2% and leaves the DCF below the
-later price in 222 of 340. Before the share classes were summed, under the
+narrows the median gap on those cases to 48.0% and leaves the DCF below the
+later price in 259 of 340 (47.2% and 222 under the old terminal rule). Before the share classes were summed, under the
 double count the backtest had 302 cases and a median gap of 53.5% (214 below
 the later price); before stock pay was counted at all, 318 cases and 50.3%.
 A smaller gap is not a reason to leave
@@ -4295,14 +4410,16 @@ not reinvested:
     gap with dividends = DCF value / (later price + dividends received) - 1
 
 Coca-Cola's fiscal 2023 10-K, filed on 20 February 2024: the default DCF gave
-$72.10 against $79.84 two years later, a gap of -9.7%. In those two years
+$52.06 against $79.84 two years later, a gap of -34.8% ($72.10 and -9.7%
+under the old terminal rule). In those two years
 eight dividends went ex, four of $0.485 and four of $0.51, $3.98 in all, so
-the owner had $79.84 + $3.98 = $83.82, and the gap is 72.10 / 83.82 - 1 =
--14.0%. Over all 356 cases the median absolute gap is 50.8% against the price
-alone and 50.6% against price plus dividends; on the 306 cases that received
-a dividend, 48.0% and 46.0%, the dividends a median 3.7% of the later price.
-Most defaults sit below the later price (236 of 356), and adding the dividends
-puts the bar higher still (244 below), so for those the gap widens; for the
+the owner had $79.84 + $3.98 = $83.82, and the gap is 52.06 / 83.82 - 1 =
+-37.9%. Over all 356 cases the median absolute gap is 53.6% against the price
+alone and 53.5% against price plus dividends; on the 306 cases that received
+a dividend, 51.1% and 51.0%, the dividends a median 3.7% of the later price
+(50.8%, 50.6%, 48.0% and 46.0% under the old rule).
+Most defaults sit below the later price (289 of 356), and adding the dividends
+puts the bar higher still (293 below), so for those the gap widens; for the
 values above the price it narrows. The total is about the same, but the
 comparison is now with what an owner actually had.
 
@@ -4567,8 +4684,8 @@ least 3:1 against the background as the accessibility guidelines ask for
 non-text marks; the weakest pair is 5.05:1 (the light ring on a card). Every
 slider, filter box and drop-down has a name a screen reader reads out
 ("Revenue growth per year, percent"), and when an arrow key moves a DCF
-slider, the line above the result ("DCF value $58.35 per share at a WACC of
-5.88%, -37.1% from the close ...") is read out again with the new value.
+slider, the line above the result ("DCF value $38.08 per share at a WACC of
+5.88%, -59.0% from the close ...") is read out again with the new value.
 
 How this is checked: `python scripts/a11y_check.py` opens the app in the same
 headless Chrome the screenshots use and runs **axe-core**, a widely used
@@ -4932,7 +5049,7 @@ segment's sales, goes to the passage search.
   2025, while its revenue was read from a tag that covers commissions and
   fees only; reading its net revenue instead (section 2) cleared them.
 
-## 14. The evaluation suite: 1,797,231 checks and 540 questions
+## 14. The evaluation suite: 1,798,487 checks and 540 questions
 
 Section 13 lists tests written for one case at a time. The evaluation suite
 (`python -m equity_desk.evaluation`) checks everything at once, and its
@@ -4944,7 +5061,7 @@ with `--freeze`.
 
 To see this for yourself, run `python -m equity_desk.evaluation --check`. It
 takes about two minutes and prints, among other lines, "Financial checks:
-1,797,187 of 1,797,231 pass" and "Questions: 540", then "No score below
+1,798,443 of 1,798,487 pass" and "Questions: 540", then "No score below
 results/eval_scores.json." Those totals are the `counts` at the top of that
 file. The automatic build runs the same command in the step called
 "Evaluation suite" in `.github/workflows/ci.yml`. If any score, or the number
@@ -5174,7 +5291,7 @@ database, and compare.
   then, the split factor from the price data's split file, the enterprise
   value and the three multiples. Four checks a month end: the inputs, P/E,
   EV/EBIT and EV/revenue, "not available" ones included.
-- **Every figure on the Company view (878,425 checks, all pass).** The
+- **Every figure on the Company view (879,681 checks, all pass).** The
   checks above test the database. This one tests the page a reader sees.
   For each of the 100 companies it draws the Company view exactly as the app
   does: the four statements with every stored year and the TTM column, the
@@ -5201,7 +5318,7 @@ database, and compare.
 
   "Matches" means equal once rounded the way the page prints it. "$47,941m"
   is in millions, so any value from $47,940.5m to $47,941.5m matches and
-  $47,942m does not; "61.6%" matches 61.55% to 61.65%; "$58.35" is to the
+  $47,942m does not; "61.6%" matches 61.55% to 61.65%; "$38.08" is to the
   cent; "1.41x" to 0.005; a percentile such as "38th" to the nearest whole
   number; dates and accession numbers must be exactly the same. Fixed
   wording that contains digits, such as "10-K", "52-week" or "(1 + WACC)^t",
@@ -5463,7 +5580,7 @@ same reason they are not ranked.
 
 **Default DCF against the close.** Each company's DCF with every assumption
 at its default from the filings and prices (section 8), next to the last
-stored close: Coca-Cola $58.35 against $92.78, 37.1% below. A company whose
+stored close: Coca-Cola $38.08 against $92.78, 59.0% below. A company whose
 filings lack a line the DCF needs, such as operating income, shows "not
 available" with the missing default named. These values are starting points,
 not fair values.
@@ -5640,7 +5757,7 @@ Two kinds of number come out of these runs, and they deserve different
 trust:
 
 - **Counts and scores** (15,984 of 15,984 ratios agree, 83.3% coverage, a
-  median gap of 50.8% in the backtest, 356 of 356 faithful answers, 20.2% of
+  median gap of 53.6% in the backtest, 356 of 356 faithful answers, 20.2% of
   peers in the same industry) depend only on the data and the code. Anyone
   who runs the command on the same commit gets the same number, and the
   automated tests on GitHub recompute most of them on every change.

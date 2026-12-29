@@ -187,25 +187,31 @@ def test_apple_fy2022_case_uses_only_what_was_public_on_the_filing_date(backtest
     # Depreciation is tagged, so the operating margin already holds the stock pay
     # expense and the DCF counts it once there (issue 113): no separate line.
     assert c["sbc_in_margin"]
-    # The price needs 5.93% terminal growth, above the grid's 1.5% to 3.5%
-    # (6.35% under the double count, 5.96% before the bridge added the
-    # $24,658m of current marketable securities on the FY2022 balance sheet).
+    # The price needs 5.93% terminal growth under the old rule, above the grid's
+    # 1.5% to 3.5% (6.35% under the double count, 5.96% before the bridge added
+    # the $24,658m of current marketable securities on the FY2022 balance sheet).
+    # With RONIC at the WACC no growth moves the value, so the growth is read on
+    # the old rule's terminal cash flow.
     assert c["implied_terminal_growth"] == pytest.approx(0.0593, abs=5e-5)
     assert not c["inside_grid"]
     # With the switch off the 2.2977% of revenue is added back. On revenue
-    # 394,328m growing 14.87% for five years, then 2.5%, discounted at the
+    # 394,328m growing 14.87% for six years, then 2.5%, discounted at the
     # 9.80% WACC, that is worth sum of s x revenue_t / 1.098^t plus the
-    # perpetuity s x revenue_5 x 1.025 / (9.80% - 2.5%) / 1.098^5, over
+    # perpetuity s x revenue_6 / (9.80% - 2.5%) / 1.098^5, over
     # 15,908,118,000 shares: the gap between the two values.
     s, g, r = c["assumptions"]["sbc_rate"], c["assumptions"]["revenue_growth"], c["wacc"]
     stock_pay = sum(s * 394_328e6 * (1 + g) ** t / (1 + r) ** t for t in range(1, 6))
-    stock_pay += s * 394_328e6 * (1 + g) ** 5 * 1.025 / (r - 0.025) / (1 + r) ** 5
+    stock_pay += s * 394_328e6 * (1 + g) ** 6 / (r - 0.025) / (1 + r) ** 5
     assert c["no_sbc_per_share"] - c["dcf_per_share"] == pytest.approx(stock_pay / 15_908_118_000,
                                                                        rel=1e-9)
     # The DCF before the WACC (beta 1, no debt weight, no working capital), stock
-    # pay counted once: $150.95 ($135.98 under the double count, $149.40 before
-    # the bridge: + 24,658m / 15,908,118,000 shares = + $1.55).
-    assert round(c["previous_per_share"], 2) == 150.95
+    # pay counted once, RONIC at that run's own rate: $128.01 ($150.95 under the
+    # old terminal rule).
+    assert round(c["previous_per_share"], 2) == 128.01
+    # The value under each terminal rule: $116.56 with RONIC at the 9.80% WACC,
+    # $133.91 under the old rule, against the $233.40 later close.
+    assert (round(c["dcf_per_share"], 2), round(c["old_rule_per_share"], 2)) == (116.56, 133.91)
+    assert c["old_rule_gap"] == pytest.approx(c["old_rule_per_share"] / c["later_price"] - 1)
 
 
 def test_walmart_shares_before_the_2024_split_are_tripled(backtest):
@@ -229,6 +235,17 @@ def test_summary_counts_add_up(backtest):
         sum(sorted(abs(c["gap"]) for c in cases)[len(cases) // 2 - 1:len(cases) // 2 + 1]) / 2)
     assert backtest["median_abs_gap_previous"] == pytest.approx(
         statistics.median(abs(c["previous_gap"]) for c in cases))
+    # Issue 173: the same cases under the old terminal rule and the RONIC one.
+    assert backtest["median_abs_gap_old_rule"] == pytest.approx(
+        statistics.median(abs(c["old_rule_gap"]) for c in cases))
+    assert backtest["median_gap_old_rule"] == pytest.approx(
+        statistics.median(c["old_rule_gap"] for c in cases))
+    assert backtest["old_rule_below_later_price"] == sum(c["old_rule_gap"] < 0 for c in cases)
+    # On the committed extract: 53.6% with RONIC at the WACC against 50.8% under the
+    # old rule, whose value is higher in 292 of the 356 cases.
+    assert (len(cases), round(backtest["median_abs_gap"] * 100, 1),
+            round(backtest["median_abs_gap_old_rule"] * 100, 1),
+            backtest["old_rule_above_new"]) == (356, 53.6, 50.8, 292)
     assert sum(v["cases"] for v in backtest["by_weights"].values()) == len(cases)
     # Every filing date has a close within a week before it, so every case
     # weights debt against the market value of equity.

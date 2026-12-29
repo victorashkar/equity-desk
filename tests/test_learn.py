@@ -95,7 +95,9 @@ def test_apple_dcf_matches_the_closed_form(wh):
     With working capital w, F_t = revenue_t-1 x ((1 + g) x K - w x g) where
     K = margin x (1 - tax) x (1 - reinvestment) - s*, s* the stock pay line's
     share of revenue (0 for Apple: its margin already holds the stock pay
-    expense, counted once there), still growing at g."""
+    expense, counted once there), still growing at g. Year 6 is one more year at
+    g, and the terminal cash flow is its NOPAT less g_T / RONIC of it: with RONIC
+    at the WACC that is NOPAT_6 / r, whatever g_T."""
     ls = learn.lesson(wh, "dcf", "AAPL")
     inputs = val.company_inputs(wh, "AAPL")
     a, b = inputs.assumptions(), inputs.base
@@ -108,14 +110,18 @@ def test_apple_dcf_matches_the_closed_form(wh):
     q = (1 + g) / (1 + r)
     pv5 = f1 / (1 + r) * (1 - q ** 5) / (1 - q)
     rev5 = b.revenue * (1 + g) ** 5
-    f6 = rev5 * (1 + gt) * k - w * rev5 * gt
+    nopat6 = rev5 * (1 + g) * a.operating_margin * (1 - a.tax_rate)
+    f6 = nopat6 * (1 - gt / r)
+    assert a.ronic == pytest.approx(r, rel=1e-12)
     pv_tv = f6 / (r - gt) / (1 + r) ** 5
+    assert pv_tv == pytest.approx(nopat6 / r / (1 + r) ** 5, rel=1e-12)
     # The bridge: - debt 80,111 + cash 36,305 + current marketable securities 20,417.
     per_share = (pv5 + pv_tv - b.total_debt + b.cash + 20_417e6) / b.shares
     s = steps(ls)
     assert s["Present value of years 1-5"].value == pytest.approx(pv5, rel=1e-12)
     assert s["Value per share"].value == pytest.approx(per_share, rel=1e-12)
-    assert s["Value per share"].shown == "$144.73"
+    assert s["Value per share"].shown == "$122.72"
+    assert s["Year 6 free cash flow"].working.startswith(f"${nopat6 / 1e6:,.0f}m x (1 - 2.50% / 10.24%)")
     assert s["Year 1 revenue"].working.startswith("$478,834m x (1 + 7.70%)")
     assert s["Cost of equity"].working == "5.02% + 1.06 x 5.00% = 10.32%"
     assert s["Cost of debt after tax"].working == "6.52% x (1 - 16.99%) = 5.41%"

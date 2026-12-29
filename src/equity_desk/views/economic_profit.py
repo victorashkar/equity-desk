@@ -264,7 +264,7 @@ def register(app, db) -> None:
         return economic_profit_panel(db.cursor(), ticker, theme_name(light) == "dark")
 
     @app.callback(Output("ep-growth-box", "children"), Input("ticker", "value"), *DCF_IN)
-    def _growth(ticker, values, mid, sbc, synth):
+    def _growth(ticker, values, mid, sbc, synth, ronic, fade):
         con = db.cursor()
         inputs = val.company_inputs(con, ticker)
-        return growth_block(con, inputs, overrides_from_sliders(values, mid, sbc, inputs, synth))
+        return growth_block(con, inputs, overrides_from_sliders(values, mid, sbc, inputs, synth, ronic, fade))

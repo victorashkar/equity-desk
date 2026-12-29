@@ -1414,6 +1414,9 @@ def dcf_pool(src: Sources, inputs: val.Inputs, a: val.Assumptions | None, ov: di
     for k, v in vars(val).items():
         if k.isupper() and isinstance(v, (int, float)) and not isinstance(v, bool):
             add_object(p, v, f"valuation.{k}")
+    # The years the fade covers (6 to 10) and the first terminal year.
+    p.add("number", val.YEARS + 1, "valuation.YEARS + 1: the first year after the forecast")
+    p.add("number", val.YEARS + val.FADE_YEARS, "valuation.YEARS + FADE_YEARS: the fade's last year")
     for k, (lo, hi, step) in val.REVERSE_RANGES.items():
         add_object(p, [lo, hi, step], f"valuation.REVERSE_RANGES[{k}]")
     for s in list(val.SPECS) + list(val.RI_SPECS):
@@ -1454,6 +1457,7 @@ def dcf_pool(src: Sources, inputs: val.Inputs, a: val.Assumptions | None, ov: di
     except ValueError:
         return p
     add_object(p, r, "valuation.dcf")
+    p.add("number", r.last_year + 1, "valuation.dcf: the first terminal year")
     p.add("pct", r.pv_terminal / r.enterprise_value, "terminal value share of enterprise value")
     if inputs.price:
         p.add("pct", r.per_share / inputs.price - 1, "DCF value / close - 1")
@@ -1487,8 +1491,16 @@ def check_dcf(card: Card, src: Sources, inputs: val.Inputs, ov: dict, panel, liv
                      "Capex beyond depreciation": "capital",
                      "Increase in working capital": "working_capital", "Free cash flow": "fcf",
                      "Present value": "pv"}
+            rates = {"Revenue growth": "growth", "Operating margin": "margin"}   # the fade's rows
             for row in body:
                 label = text_of(row[0])
+                if label in rates:
+                    for i, y in enumerate(r.years):
+                        card.cell(text_of(row[i + 1]), getattr(y, rates[label]),
+                                  f"valuation.dcf year {y.t} {rates[label]}",
+                                  f"dcf table: {label} year {y.t}", "pct")
+                        skip.add(id(row[i + 1]))
+                    continue
                 attr = attrs.get(label, "sbc")
                 for i, y in enumerate(r.years):
                     # 'USD m' head: '41,899' is read as $41,899m

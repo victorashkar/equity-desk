@@ -492,8 +492,11 @@ def lesson_dcf(con, ticker: str) -> Lesson:
         "come from revenue growth, operating margin, tax and reinvestment. The pay the "
         "company hands staff in shares (stock-based compensation) is a real cost even though no "
         "cash leaves, since the new shares dilute today's owners, and it is counted once: the "
-        "operating margin is already after it; after year five the cash flow "
-        "grows at a constant terminal growth rate forever.",
+        "operating margin is already after it. After year five the business grows at a "
+        "constant terminal growth rate forever, and that growth has to be paid for: each year "
+        "it reinvests terminal growth / RONIC of its profit, where RONIC is the return it earns "
+        "on new capital. RONIC starts at the WACC, where new capital earns exactly what it "
+        "costs and growth after year five adds no value.",
         "Free cash flow belongs to lenders and shareholders together, so it is discounted at the "
         "weighted average cost of capital (WACC): the return shareholders ask for (10-year "
         "Treasury yield + beta x equity risk premium) and the after-tax interest rate lenders "
@@ -574,15 +577,33 @@ def lesson_dcf(con, ticker: str) -> Lesson:
         fcf5, df5, nopat5 = fcf, df, nopat
     ex.steps.append(Step("Present value of years 1-5", "sum of the five present values",
                          f"= {show(pv_sum, 'usd')}", pv_sum, "usd"))
-    fcf6 = ((nopat5 * (1 - a.reinvestment_rate) - s * revenue) * (1 + g_t)
-            - w * revenue * g_t)
-    ex.steps.append(Step("Year 6 free cash flow",
-                         "(NOPAT year 5 x (1 - reinvestment) - stock pay line share x "
-                         "revenue year 5) x (1 + g) - working capital share x revenue year 5 x g",
-                         f"({show(nopat5, 'usd')} x (1 - {show(a.reinvestment_rate, 'pct2')}) - "
-                         f"{show(s, 'pct2')} x {show(revenue, 'usd')}) x (1 + {show(g_t, 'pct2')})"
-                         f" - {show(w, 'pct2')} x {show(revenue, 'usd')} x {show(g_t, 'pct2')} = "
-                         f"{show(fcf6, 'usd')}", fcf6, "usd"))
+    if a.uses_ronic:
+        # Year 6 is one more year at the forecast growth; from then on the
+        # business reinvests g / RONIC of its NOPAT.
+        revenue6 = revenue * (1 + g)
+        nopat6 = revenue6 * a.operating_margin * (1 - a.tax_rate)
+        fcf6 = nopat6 * (1 - g_t / a.ronic) - s * revenue6
+        ex.steps.append(Step("Year 6 NOPAT", "revenue year 5 x (1 + growth) x margin x (1 - tax)",
+                             f"{show(revenue, 'usd')} x (1 + {show(g, 'pct2')}) x "
+                             f"{show(a.operating_margin, 'pct2')} x (1 - {show(a.tax_rate, 'pct2')})"
+                             f" = {show(nopat6, 'usd')}", nopat6, "usd",
+                             [f"RONIC: {inputs.defaults['ronic'].how}"]
+                             if "ronic" in inputs.defaults else []))
+        ex.steps.append(Step("Year 6 free cash flow",
+                             "NOPAT year 6 x (1 - g / RONIC) - stock pay line share x revenue year 6",
+                             f"{show(nopat6, 'usd')} x (1 - {show(g_t, 'pct2')} / "
+                             f"{show(a.ronic, 'pct2')}) - {show(s, 'pct2')} x {show(revenue6, 'usd')}"
+                             f" = {show(fcf6, 'usd')}", fcf6, "usd"))
+    else:
+        fcf6 = ((nopat5 * (1 - a.reinvestment_rate) - s * revenue) * (1 + g_t)
+                - w * revenue * g_t)
+        ex.steps.append(Step("Year 6 free cash flow",
+                             "(NOPAT year 5 x (1 - reinvestment) - stock pay line share x "
+                             "revenue year 5) x (1 + g) - working capital share x revenue year 5 x g",
+                             f"({show(nopat5, 'usd')} x (1 - {show(a.reinvestment_rate, 'pct2')}) - "
+                             f"{show(s, 'pct2')} x {show(revenue, 'usd')}) x (1 + {show(g_t, 'pct2')})"
+                             f" - {show(w, 'pct2')} x {show(revenue, 'usd')} x {show(g_t, 'pct2')} = "
+                             f"{show(fcf6, 'usd')}", fcf6, "usd"))
     tv = fcf6 / (r - g_t)
     ex.steps.append(Step("Terminal value (end of year 5)", "FCF year 6 / (WACC - g)",
                          f"{show(fcf6, 'usd')} / ({show(r, 'pct2')} - "

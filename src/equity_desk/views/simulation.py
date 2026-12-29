@@ -265,7 +265,7 @@ def register(app, db) -> None:
                   Output("dcf-sim-contrib", "figure"), Output("dcf-sim-note", "children"),
                   Input("ticker", "value"), *DCF_IN, Input("theme-light", "value"),
                   Input("reduced-motion", "data"))
-    def _dcf_simulation(ticker, values, mid, sbc, synth, light, reduced):
+    def _dcf_simulation(ticker, values, mid, sbc, synth, ronic, fade, light, reduced):
         inputs = val.company_inputs(db.cursor(), ticker)
-        return dcf_simulation(inputs, overrides_from_sliders(values, mid, sbc, inputs, synth),
+        return dcf_simulation(inputs, overrides_from_sliders(values, mid, sbc, inputs, synth, ronic, fade),
                               dark=theme_name(light) == "dark", reduced=bool(reduced))

@@ -42,9 +42,17 @@ A DCF values the cash flows to owners, dividends included, so the price
 alone understates what the value is compared with by the dividends paid out
 in between (issue 161). Both gaps are reported on the same cases.
 
+Each case also keeps the value with the terminal rule before issue 173 (the
+RONIC switch off: the year-5 reinvestment rate kept for ever) on the same
+inputs, so the report gives the median gap with the old and the new rule.
+The default RONIC is the default WACC, so under the new rule growth after
+year five adds no value; the old rule lets it add value without paying for it.
+
 and the market-implied terminal growth: the terminal growth rate that, at the
 same WACC and the same five forecast years, makes the DCF equal to the later
-price. Because only the terminal value depends on terminal growth, it has a
+price. It is read on the old rule's terminal cash flow: under the new rule
+with RONIC equal to the WACC terminal growth does not move the value at all,
+so no growth reaches any price. Because only the terminal value depends on terminal growth, it has a
 closed form. The equity value the price implies is price x shares, so the
 terminal value the price needs is
 
@@ -54,7 +62,7 @@ where net claims are the DCF's bridge, debt + preferred stock +
 noncontrolling interests - cash - short-term investments (bridge.py), and
 (1 + r)^5 becomes (1 + r)^4.5 with mid-year discounting
 
-With C = NOPAT_5 x (1 - reinvestment rate) - the stock pay line's share s*
+On the old rule, with C = NOPAT_5 x (1 - reinvestment rate) - the stock pay line's share s*
 x revenue_5 and W = working capital share x revenue_5, year 6 cash flow is C x (1 + g) - W x g, and TV* = that / (r - g)
 solves to
 
@@ -188,11 +196,11 @@ def two_years_later(d: str) -> date:
 
 def implied_terminal_growth(result: val.DCFResult, base: val.Base, price: float) -> float | None:
     """Terminal growth at the same discount rate that makes the value per share
-    equal `price` (closed form, see the module docstring); None if none does."""
-    r = result.discount_rate
-    c, w = result.terminal_cash, result.terminal_wc
+    equal `price` (closed form, see the module docstring; under the RONIC rule
+    g* = (TV* x r - P) / (TV* + Q), DCFResult.growth_for); None if none does.
+    With the fade on the forecast years 6-10 are held as the sliders fade them."""
     tv_needed = (price * base.shares + base.net_claims - result.pv_fcf) / result.terminal_discount
-    return val.growth_for_terminal_value(tv_needed, r, c, w)
+    return result.growth_for(tv_needed)
 
 
 @dataclass
@@ -212,6 +220,9 @@ class Case:
     weights: str               # "market" (close on the filing date) or "book" (no close stored)
     previous_per_share: float  # before the WACC: beta 1, no debt weight, no working capital (stock pay counted)
     previous_gap: float
+    # The terminal rule before issue 173 (RONIC switch off) on the same inputs.
+    old_rule_per_share: float
+    old_rule_gap: float
     # The same DCF with stock-based compensation added back (switch off);
     # None when the filings by then tag no stock pay to add back.
     no_sbc_per_share: float | None
@@ -299,7 +310,7 @@ def run_company(company_facts: dict, ticker: str, closes: list[tuple[str, float]
             continue
         base, _ = val.make_base(last, sh[0] * factor)
         sbc_known = defaults["sbc_rate"].value is not None
-        a = val.Assumptions(risk_free=rf[0], sbc_in_margin=in_margin,
+        a = val.Assumptions(risk_free=rf[0], sbc_in_margin=in_margin, ronic_rule=True,
                             **{s.key: defaults[s.key].value for s in val.SPECS if s.key != "sbc_rate"},
                             sbc_rate=defaults["sbc_rate"].value if sbc_known else 0.0)
         if a.discount_rate <= a.terminal_growth:
@@ -311,7 +322,11 @@ def run_company(company_facts: dict, ticker: str, closes: list[tuple[str, float]
         res = val.dcf(base, a)
         # The method before the WACC, on the same inputs, for comparison. Stock
         # pay stays counted, so the comparison isolates the WACC.
-        prev = val.dcf(base, replace(a, beta=1.0, debt_weight=0.0, working_capital_rate=0.0))
+        # RONIC follows that method's own discount rate, so growth adds no
+        # value in either and the comparison stays the WACC's.
+        prev = val.dcf(base, replace(a, beta=1.0, debt_weight=0.0, working_capital_rate=0.0,
+                                     ronic=None))
+        old = val.dcf(base, replace(a, ronic_rule=False))
         # With the switch off an untagged share would add back nothing, so
         # those cases have no value with stock pay added back.
         off = replace(a, count_sbc=False)
@@ -324,7 +339,7 @@ def run_company(company_facts: dict, ticker: str, closes: list[tuple[str, float]
                 syn = val.dcf(base, moved)
         grid = val.sensitivity(base, a)
         cells = [v for row in grid.values for v in row if v is not None]
-        g_star = implied_terminal_growth(res, base, later[0])
+        g_star = implied_terminal_growth(old, base, later[0])
         received = sum(a_ for d, a_ in (dividends or []) if filed < d <= later[1])
         lo, hi = min(grid.growths), max(grid.growths)
         restated = [f"FY{r['fiscal_year']} {k}" for r in rows if r["fiscal_year"] > fy - val.HISTORY_YEARS
@@ -335,6 +350,7 @@ def run_company(company_facts: dict, ticker: str, closes: list[tuple[str, float]
             debt_weight_how=defaults["debt_weight"].how, shares=base.shares, split_factor=factor,
             dcf_per_share=res.per_share, weights="market" if then else "book",
             previous_per_share=prev.per_share, previous_gap=prev.per_share / later[0] - 1,
+            old_rule_per_share=old.per_share, old_rule_gap=old.per_share / later[0] - 1,
             no_sbc_per_share=no_sbc.per_share if no_sbc else None,
             no_sbc_gap=no_sbc.per_share / later[0] - 1 if no_sbc else None,
             later_date=later[1], later_price=later[0],
@@ -448,6 +464,10 @@ def summarise(cases: list[Case], skipped: list[dict]) -> dict:
         "median_gap": statistics.median(c.gap for c in cases) if n else None,
         "median_abs_gap_previous": statistics.median(abs(c.previous_gap) for c in cases) if n else None,
         "previous_below_later_price": sum(c.previous_gap < 0 for c in cases),
+        "median_abs_gap_old_rule": statistics.median(abs(c.old_rule_gap) for c in cases) if n else None,
+        "median_gap_old_rule": statistics.median(c.old_rule_gap for c in cases) if n else None,
+        "old_rule_below_later_price": sum(c.old_rule_gap < 0 for c in cases),
+        "old_rule_above_new": sum(c.old_rule_per_share > c.dcf_per_share for c in cases),
         "cases_no_sbc": len(off),
         "median_abs_gap_no_sbc": statistics.median(abs(c.no_sbc_gap) for c in off) if off else None,
         "median_gap_no_sbc": statistics.median(c.no_sbc_gap for c in off) if off else None,
@@ -514,6 +534,12 @@ def report(b: dict) -> str:
         lines += [
             f"  median absolute gap {b['median_abs_gap']:.1%} (median gap {b['median_gap']:+.1%}); "
             f"DCF below the later price in {b['dcf_below_later_price']} of {b['cases']}",
+            f"  terminal value with the rule before issue 173 (year-5 reinvestment rate kept for "
+            f"ever, RONIC switch off) on the same cases: median absolute gap "
+            f"{b['median_abs_gap_old_rule']:.1%} (median gap {b['median_gap_old_rule']:+.1%}) "
+            f"against {b['median_abs_gap']:.1%} ({b['median_gap']:+.1%}) with RONIC = WACC; "
+            f"below the later price in {b['old_rule_below_later_price']} of {b['cases']}; the old "
+            f"rule's value higher in {b['old_rule_above_new']} of {b['cases']}",
             f"  with the dividends received over the {b['horizon_years']} years added to the later "
             f"price: median absolute gap {b['median_abs_gap_with_dividends']:.1%} (median gap "
             f"{b['median_gap_with_dividends']:+.1%}); DCF below in "
@@ -541,7 +567,8 @@ def report(b: dict) -> str:
             f"the same cases: median "
             f"absolute gap {b['median_abs_gap_previous']:.1%}, below the later price in "
             f"{b['previous_below_later_price']} of {b['cases']}",
-            f"  market-implied terminal growth inside the grid: {b['inside_grid']} of {b['cases']} "
+            f"  market-implied terminal growth (old rule's terminal cash flow) inside the grid: "
+            f"{b['inside_grid']} of {b['cases']} "
             f"({b['share_inside_grid']:.0%}); no terminal growth reaches the price in "
             f"{b['no_implied_growth']}; later price within the grid's values in "
             f"{b['price_in_grid_values']} of {b['cases']}",

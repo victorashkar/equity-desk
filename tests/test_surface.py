@@ -167,24 +167,26 @@ def test_apple_defaults_on_the_extract(wh):
     i = val.company_inputs(wh, "AAPL")
     a = i.assumptions()
     s = sf.rate_growth(i.base, a, i.price)
-    assert round(s.base_value, 2) == 144.73 and round(i.price, 2) == 342.01
+    assert round(s.base_value, 2) == 122.72 and round(i.price, 2) == 342.01
     # The price lies above every point of the surface: no pair of WACC
     # (8.24% to 12.24%) and terminal growth (1% to 4%) reaches it.
     assert s.share_above_price == 0.0
-    # At the base WACC of 10.24% the price needs terminal growth of 7.40%.
-    assert round(s.implied[s.xs.index(a.discount_rate)], 4) == 0.0740
+    # At the base WACC of 10.24% RONIC equals the WACC, so no terminal growth
+    # reaches the price.
+    assert s.implied[s.xs.index(a.discount_rate)] is None
     # By hand (USD m): the price needs a firm worth 342.01 x 14,532m shares + debt
     # 80,111 - cash 36,305 - current marketable securities 20,417 = 4,993,541
     # (the lease liability is not deducted). Working capital (-6.70% of each extra
     # dollar of revenue) does not depend on the margin, and stock pay (2.98% of
-    # revenue) is already inside it, counted once, so the firm's value is a
-    # straight line in the margin: 19,935 at a 0% margin (the cash suppliers
-    # finance as revenue grows) and 6,559,055 at 100%. The margin the price
-    # needs is (4,993,541 - 19,935) / (6,559,055 - 19,935) = 76.1%, beyond the
+    # revenue) is already inside it, counted once, and the year-6 NOPAT behind the
+    # terminal value is proportional to it, so the firm's value is a straight line
+    # in the margin: 10,707 at a 0% margin (the cash suppliers finance as revenue
+    # grows over the five years) and 5,585,694 at 100%. The margin the price
+    # needs is (4,993,541 - 10,707) / (5,585,694 - 10,707) = 89.4%, beyond the
     # 70% top of the margin slider.
-    assert (4_993_541 - 19_935) / (6_559_055 - 19_935) == pytest.approx(0.7606, abs=5e-5)
+    assert (4_993_541 - 10_707) / (5_585_694 - 10_707) == pytest.approx(0.8938, abs=5e-5)
     m = sf.implied_margin(i.base, a, i.price)
-    assert round(m, 4) == 0.7606
+    assert round(m, 4) == 0.8938
     assert val.dcf(i.base, replace(a, operating_margin=m)).per_share == pytest.approx(i.price)
 
 

@@ -198,11 +198,12 @@ def test_value_at_each_end_of_the_interval_equals_the_dcf_with_the_slider_there(
             assert vt.text_of(row[4]) == f"${r.per_share:,.2f}"
             assert dv.dcf_live_text(inputs, dv.overrides_from_sliders(moved, inputs=inputs)) \
                 .startswith(f"DCF value ${r.per_share:,.2f} per share")
-    # KO: from beta -0.02 to 0.49 the value runs from $92.34 to $41.56 a share.
+    # KO: from beta -0.02 to 0.49 the value runs from $59.99 to $27.21 a share,
+    # RONIC held at the 5.88% WACC of the point estimate.
     ov = dv.overrides_from_sliders(values, inputs=inputs)
     lo, mid, hi = val.beta_range(inputs.base, inputs.assumptions(ov), fit)
     assert (f"{lo.per_share:,.2f}", f"{mid.per_share:,.2f}", f"{hi.per_share:,.2f}") == \
-        ("92.34", "58.35", "41.56")
+        ("59.99", "38.08", "27.21")
 
 
 def test_the_blume_switch_moves_only_the_beta_slider(wh):

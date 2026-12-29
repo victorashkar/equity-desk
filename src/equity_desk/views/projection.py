@@ -268,9 +268,9 @@ def register(app, db) -> None:
     switches, and the theme."""
     @app.callback(Output("projection-result", "children"), Output("projection-chart", "figure"),
                   Input("ticker", "value"), *DCF_IN, Input("theme-light", "value"))
-    def _projection(ticker, values, mid, sbc, synth, light):
+    def _projection(ticker, values, mid, sbc, synth, ronic, fade, light):
         con = db.cursor()
         inputs = val.company_inputs(con, ticker)
         return projection_outputs(inputs, pj.company_rows(con, ticker),
-                                  overrides_from_sliders(values, mid, sbc, inputs, synth),
+                                  overrides_from_sliders(values, mid, sbc, inputs, synth, ronic, fade),
                                   dark=theme.theme_name(light) == "dark")
