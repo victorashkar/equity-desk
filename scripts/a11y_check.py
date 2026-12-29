@@ -137,6 +137,11 @@ def set_theme(page: Page, theme: str) -> None:
 def open_tab(page: Page, label: str, ready: str) -> None:
     page.js(f"[...document.querySelectorAll('#main-tab a, #main-tab button')]"
             f".find(e => e.innerText.trim() === {json.dumps(label)}).click()")
+    # The app hides the other views when the server answers; until then the old
+    # tab is still on the page, and a hidden table would already count as ready.
+    page.wait("[...document.querySelectorAll('[role=tabpanel]')].filter(e => e.id.endsWith('-view')"
+              f" && e.offsetParent !== null).map(e => e.id).join() === '{label.lower()}-view'",
+              f"the {label} view alone on the page", 90)
     page.wait(ready, f"the {label} tab", 90)
     time.sleep(1.5)
 
