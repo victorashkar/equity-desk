@@ -260,8 +260,8 @@ def test_the_committed_browser_run_passed():
             assert "dcf-card" in targets and "ri-card" not in targets and len(targets) == 13
         else:
             assert "ri-card" in targets and "dcf-card" not in targets and len(targets) == 12
-    # The 11 DCF sliders and the 4 residual income sliders at touch size.
-    assert {k: v["sliders"] for k, v in r["sliders"].items()} == {"KO 375": 11, "JPM 375": 4,
+    # The 13 DCF sliders and the 4 residual income sliders at touch size.
+    assert {k: v["sliders"] for k, v in r["sliders"].items()} == {"KO 375": 13, "JPM 375": 4,
                                                                   "BRK-B 375": 4}
     assert all(v["faults"] == [] for v in r["sliders"].values())
     for v in r["motion"].values():
