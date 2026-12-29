@@ -51,10 +51,12 @@ def test_football_field_in_both_themes(client, light):
     bars = {tr["name"]: tr for tr in fig["data"] if tr["type"] == "bar"}
     assert bars["DCF"]["marker"]["color"] == t["accent"]
     assert bars["Peer multiples"]["marker"]["color"] == t["chart-1"]
+    assert bars["Warranted multiples"]["marker"]["color"] == t["chart-2"]
     assert bars["Traded price"]["marker"]["color"] == t["chart-band"]
     # One row per method, DCF on top and the traded range last.
     assert layout["yaxis"]["categoryarray"] == [
-        "DCF (sensitivity grid)", "EV/Revenue", "EV/EBIT", "EV/EBITDA", "P/E", "52-week traded range"]
+        "DCF (sensitivity grid)", "EV/Revenue", "EV/EBIT", "EV/EBITDA", "P/E",
+        "Warranted (regression)", "52-week traded range"]
     assert layout["yaxis"]["autorange"] == "reversed"
     # Base DCF dashed in the accent, the close solid in the text colour.
     lines = {s["line"]["color"]: s for s in layout["shapes"]}
@@ -65,6 +67,7 @@ def test_football_field_in_both_themes(client, light):
     hover = {y: c[2] for y, c in zip(bars["Peer multiples"]["y"], bars["Peer multiples"]["customdata"])}
     assert "UNP 20.2x" in hover["EV/EBIT"] and "VZ 11.9x" in hover["EV/EBIT"]
     assert "MRK: operating income (EBIT) not tagged in the latest 10-K" in hover["EV/EBIT"]
+    assert "warranted-table" in str(detail)
     assert "mult-bridge" in str(detail) and "MRK (close $" in str(detail)
 
 

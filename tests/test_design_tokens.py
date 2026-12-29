@@ -157,11 +157,12 @@ def _colours(obj) -> set[str]:
 
 def _allowed(name: str) -> set[str]:
     t = THEME_TOKENS[name]
-    # A token colour, or a token made see-through (theme.rgba, the Bollinger fill).
+    # A token colour, or a token made see-through (theme.rgba): the Bollinger fill
+    # at 0.12 and the scatter's confidence band at 0.25.
     see_through = set()
     for v in t.values():
         r, g, b = (int(v[i:i + 2], 16) for i in (1, 3, 5))
-        see_through.add(f"rgba({r},{g},{b},0.12)")
+        see_through |= {f"rgba({r},{g},{b},{alpha})" for alpha in (0.12, 0.25)}
     return set(t.values()) | see_through
 
 

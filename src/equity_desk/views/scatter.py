@@ -9,6 +9,9 @@ numbers).
 - Each division's median of the x values (a vertical dashed line across the
   division's y range) and of the y values (a horizontal one across its x
   range), in the division's colour.
+- The regression line of a multiple on ROIC or revenue growth with its 95%
+  band, in the text colour under the points, when the axes are such a pair
+  (scatter.fit_line); its own legend entry hides both.
 - Hover: ticker, company, division, both values and both formulas. A click
   on a point opens the company in the Company view (app.py sets ?ticker=).
 - Percent metrics are drawn in percent (15 for 15%), multiples as they are;
@@ -45,9 +48,10 @@ SYMBOLS = {"B": "square", "C": "triangle-down", "D": "circle", "E": "diamond",
 # the two Z variants are on different scales, so neither makes a scatter axis.
 # The cash conversion cycle and the shareholder yield are table columns and
 # filters only, as in their issues (151, 152); the scatter reads the ratio
-# and valuation marts.
+# and valuation marts. The residuals are the distance from the regression the
+# chart draws, so they too are columns and filters, not axes.
 OPTIONS = [{"label": m.label, "value": m.key} for m in scr.METRICS
-           if m.source not in ("quality", "working_capital", "capital_allocation")]
+           if m.source not in ("quality", "working_capital", "capital_allocation", "warranted")]
 UNIT = {"pct": "%", "x": "x"}
 # customdata of every trace: [ticker ('' on a median line), company, x as
 # shown, y as shown, x formula, y formula]
@@ -83,6 +87,34 @@ def trace_uid(text: str) -> str:
     return "".join(c if c.isalnum() or c == "-" else "-" for c in text)
 
 
+def _add_fit(fig: go.Figure, plot: sc.Plot, t: dict) -> None:
+    """The 95% band (two edges, the space between filled) and the regression
+    line, drawn first so the points sit on top."""
+    line = plot.line()
+    if not line:
+        return
+    f = plot.fit
+    on_x = f.figure == plot.x
+    label = f"{scr.BY_KEY[f.multiple].label} on {scr.BY_KEY[f.figure].label}"
+    figures = [plotted(v, f.figure) for v, *_ in line]
+    band = dict(mode="lines", line=dict(width=0, color=t["chart-band"]), legendgroup="fit",
+                showlegend=False)
+    for uid, name, k, style in (
+            ("fit-lower", "95% band, lower edge", 2, band),
+            ("fit-upper", "95% band, upper edge", 3,
+             {**band, "fill": "tonexty" if on_x else "tonextx",
+              "fillcolor": theme.rgba(t["chart-band"], 0.25)}),
+            ("fit-line", f"Regression line ({f.n})", 1,
+             dict(mode="lines", line=dict(width=2.5, color=t["text"]), legendgroup="fit"))):
+        multiples = [plotted(row[k], f.multiple) for row in line]
+        fig.add_trace(go.Scatter(
+            x=figures if on_x else multiples, y=multiples if on_x else figures, name=name, uid=uid,
+            customdata=[["", label, "", "", "", ""]] * len(line),
+            hovertemplate=(f"{name}: {label}<br>" + ("%{y:.1f}x at %{x:.1f}%" if on_x
+                                                      else "%{x:.1f}x at %{y:.1f}%")
+                           + "<extra></extra>"), **style))
+
+
 def scatter_figure(plot: sc.Plot, dark: bool = True, reduced: bool = False) -> go.Figure:
     """The points by division, the division medians, the axes on the chosen
     metrics (log for a multiple when asked)."""
@@ -92,6 +124,7 @@ def scatter_figure(plot: sc.Plot, dark: bool = True, reduced: bool = False) -> g
     t = theme.theme_tokens(theme.figure_theme(dark))
     xm, ym = scr.BY_KEY[plot.x], scr.BY_KEY[plot.y]
     fig = go.Figure()
+    _add_fit(fig, plot, t)
     for g in plot.groups:
         colour = division_colour(dark, g.division)
         label = (f"{g.division} {g.short_name}" if g.division != sc.NO_DIVISION
@@ -164,11 +197,13 @@ def scatter_panel(con, x: str | None, y: str | None, log: list | None, dark: boo
     period = period or "fy"
     _, rows, _ = screened_rows(con, mins, maxs, exclude, period, pct_ratio, pct_scope,
                                pct_min, pct_max)
-    plot = sc.plot_data(rows, x, y, period, sc.formulas(con, period, [x, y]), bool(log))
+    plot = sc.plot_data(rows, x, y, period, sc.formulas(con, period, [x, y]), bool(log),
+                        sc.fit_line(con, period, x, y))
     text = sc.not_plotted_text(plot)
     if log and not (plot.log_x or plot.log_y):
         text += " The log scale applies to multiples only; neither axis is one."
-    return scatter_figure(plot, dark, reduced), text + sc.beyond_text(plot), plot
+    return (scatter_figure(plot, dark, reduced),
+            text + sc.beyond_text(plot) + sc.fit_text(plot), plot)
 
 
 def scatter_card() -> dbc.Card:
@@ -196,7 +231,9 @@ def scatter_card() -> dbc.Card:
                    **{"aria-live": "polite"}),
             html.P("A company is plotted only when both values are filed; a missing value is "
                    "counted here, never drawn at zero. The dashed lines are each division's "
-                   f"median of the plotted companies (at least {sc.MIN_FOR_MEDIAN}). Hover a "
+                   f"median of the plotted companies (at least {sc.MIN_FOR_MEDIAN}). EV/EBIT "
+                   "against ROIC or revenue growth, and P/E against revenue growth, also draw the "
+                   "regression line behind the warranted multiples. Hover a "
                    "point for both values and their formulas; click it to open the company.",
                    className="small text-muted mb-0"),
         ]),

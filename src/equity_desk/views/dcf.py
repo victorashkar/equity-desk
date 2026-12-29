@@ -569,8 +569,9 @@ def dcf_card() -> dbc.Card:
         ]), dbc.Row(dbc.Col(attribution_block("dcf"))), dbc.Row(dbc.Col([
             html.H6("Football field: value per share by method", className="mt-3"),
             html.P("The DCF across its sensitivity grid, the company's own figures at the low, "
-                   "median and high multiple of its five nearest peers, and the price range of "
-                   "the last 52 weeks, against the base DCF and the latest close. Hover a bar "
+                   "median and high multiple of its five nearest peers and at the multiples a "
+                   "regression across the non-finance companies gives its return on capital, "
+                   "growth and payout, and the price range of the last 52 weeks, against the base DCF and the latest close. Hover a bar "
                    "for the peers and their multiples.", className="small text-muted mb-1"),
             graph_with_data("dcf-football", {"displaylogo": False}),
             html.Div(id="dcf-football-detail", className="small"),

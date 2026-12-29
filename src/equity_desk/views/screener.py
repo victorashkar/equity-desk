@@ -37,6 +37,7 @@ def screener_filters() -> html.Div:
         ], className="g-1 mb-1 align-items-center"))
     blocks = [html.Div([html.H6(g, className="mt-2 mb-1")] + rows) for g, rows in groups.items()]
     blocks.append(html.P(QUALITY_NOTE, className="small text-muted mb-1", id="scr-quality-note"))
+    blocks.append(html.P(WARRANTED_NOTE, className="small text-muted mb-1", id="scr-warranted-note"))
     return html.Div(blocks + [percentile_filter(),
         field_label("Missing values", "scr-exclude-missing"),
         dbc.Checklist(id="scr-exclude-missing", className="small mt-2",
@@ -58,6 +59,14 @@ QUALITY_NOTE = ("Quality is the latest fiscal year only ('not available' on the 
                 "after customers pay. Shareholder yield (latest fiscal year) is dividends plus "
                 "buybacks less cash from shares issued, over the market value of equity at the "
                 "month end nearest the fiscal year end.")
+
+
+WARRANTED_NOTE = ("'Less warranted' is the company's multiple minus the one a regression across the "
+                  "non-finance companies gives its figures (EV/EBIT on ROIC and revenue growth, P/E "
+                  "on revenue growth and payout), in turns: 2x means it trades two turns above. It "
+                  "exists on the latest fiscal year and the TTM. A low R-squared, which the line "
+                  "under the scatter prints, means the residual is mostly what the regression "
+                  "cannot explain, not a mispricing.")
 
 
 PERCENTILE_OPTIONS = [{"label": label, "value": key} for key, (label, _) in pct.LABELS.items()
