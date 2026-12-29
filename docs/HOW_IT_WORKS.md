@@ -4830,7 +4830,7 @@ segment's sales, goes to the passage search.
   2025, while its revenue was read from a tag that covers commissions and
   fees only; reading its net revenue instead (section 2) cleared them.
 
-## 14. The evaluation suite: 1,614,698 checks and 540 questions
+## 14. The evaluation suite: 1,779,444 checks and 540 questions
 
 Section 13 lists tests written for one case at a time. The evaluation suite
 (`python -m equity_desk.evaluation`) checks everything at once, and its
@@ -4842,7 +4842,7 @@ with `--freeze`.
 
 To see this for yourself, run `python -m equity_desk.evaluation --check`. It
 takes about two minutes and prints, among other lines, "Financial checks:
-1,614,654 of 1,614,698 pass" and "Questions: 540", then "No score below
+1,779,400 of 1,779,444 pass" and "Questions: 540", then "No score below
 results/eval_scores.json." Those totals are the `counts` at the top of that
 file. The automatic build runs the same command in the step called
 "Evaluation suite" in `.github/workflows/ci.yml`. If any score, or the number
@@ -5053,6 +5053,15 @@ database, and compare.
   company's latest count must be the newest summed filing: Visa's
   1,854,387,244 class A equivalents from 10-K 0001403161-26-000134.
 
+- **Revenue by segment (89,186 checks, all pass).** The check reads the
+  stored 10-K files again with its own code, not with `segments.py`: each
+  filing's instance URL (778), every revenue fact on the three axes against
+  its row in the warehouse, and whether it is counted, worked again from the
+  presentation tables, labels and rules (27,491 rows, two checks each). For
+  each part of each year (8,358) it checks which part the member belongs to,
+  its share of revenue and its growth on the year before; for each company,
+  axis and year (2,088) the sum of the parts, the 10-K revenue it is set
+  against, the gap and the reason given when the gap is above 0.5%.
 - **Month-end multiples (47,012 checks, all pass).** For every company and
   month end (11,753), the multiples are worked out again from the raw files
   by separate Python code: the last close of the month from the price file,
@@ -5062,7 +5071,7 @@ database, and compare.
   then, the split factor from the price data's split file, the enterprise
   value and the three multiples. Four checks a month end: the inputs, P/E,
   EV/EBIT and EV/revenue, "not available" ones included.
-- **Every figure on the Company view (795,068 checks, all pass).** The
+- **Every figure on the Company view (870,628 checks, all pass).** The
   checks above test the database. This one tests the page a reader sees.
   For each of the 100 companies it draws the Company view exactly as the app
   does: the four statements with every stored year and the TTM column, the
@@ -5070,7 +5079,7 @@ database, and compare.
   TTM), the valuation snapshot, the DCF card at its default sliders with the
   waterfall, beta panel (with the Blume switch off and on), scenarios, tornado, Monte Carlo panel, football field,
   terminal value check, credit section, 3D view and projection
-  (for a bank, the residual income card and its waterfall instead), the DuPont card, the quality card, the capital allocation card, the Trends card by quarter, its income flow for the latest fiscal year (every box and band against the raw 10-K lines and the derived boxes worked again from them), and the valuation history on P/E,
+  (for a bank, the residual income card and its waterfall instead), the DuPont card, the quality card, the capital allocation card, the Trends card by quarter, its income flow for the latest fiscal year (every box and band against the raw 10-K lines and the derived boxes worked again from them), the Segments card on every axis the company has (every bar, revenue marker, gap point, hover and table cell against the staged parts and the raw 10-K revenue), and the valuation history on P/E,
   EV/EBIT and EV/revenue. Then it reads every number off the page, in the
   text, in the hover notes and in the charts, and asks where each one came
   from.
