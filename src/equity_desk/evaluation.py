@@ -156,6 +156,24 @@ tables, and compares them with what the warehouse holds.
              factor over that filing's rows, rounded to a share, and every
              filing whose classes all have a factor has one; the latest
              count in raw.shares_outstanding is the latest of these sums.
+  segments   Revenue by business segment, product and geography
+             (segments.py), rebuilt from each 10-K's facts, presentation
+             role trees and labels in the extract (sec/segments_<ticker>.json,
+             trimmed from the filings' own XBRL instances and linkbases):
+             every instance and linkbase URL in its accession's EDGAR folder;
+             every row of raw.segment_facts traced to its fact (accession,
+             context, tag, member, axis, kind, period, value, fiscal year,
+             URL) and its counted flag from the breakdown rules written
+             out again here (the role with the most members that have a
+             fact for the filing's year, the first revenue tag in priority
+             order, the reconciling items listed in that role); every part
+             of stg_segment_revenue from the latest 10-K giving its axis and
+             year, its share of the revenue traced to the raw 10-K row and
+             its growth on the same member a year earlier (same 10-K where
+             it prints that year), a part known by its label; every row of
+             mart.segment_revenue: the
+             segment, elimination and corporate sums, the revenue, the gap
+             and the reason by the half-percent rule.
   revision   Every row of mart.revisions (each reported figure's first and
              latest value) is rebuilt from the raw facts of its tag and fiscal
              year (10-K rows, full-year flows, balance-sheet dates that end a
@@ -2254,6 +2272,273 @@ def cover_class_checks(con, extract_dir: Path = config.EXTRACT_DIR) -> Family:
     return fam
 
 
+# ============================================================ segments
+SEGMENT_AXES = {"StatementBusinessSegmentsAxis": "segment", "ProductOrServiceAxis": "product",
+                "StatementGeographicalAxis": "geography"}
+SEGMENT_TOL = 0.005      # the mart's half a percent of revenue
+
+
+def _loc(q: str) -> str:
+    return q.split(":", 1)[-1]
+
+
+def _raw_elimination(member: str) -> bool:
+    n = _loc(member)
+    return "Elimination" in n and "Excluding" not in n
+
+
+def _raw_kind(member: str) -> str:
+    n = _loc(member)
+    if _raw_elimination(member):
+        return "elimination"
+    if "Corporate" in n or "ReconcilingItem" in n or n == "AllOtherSegmentsMember":
+        return "corporate"
+    return "segment"
+
+
+def sg_label(member: str, labels: dict) -> str:
+    """The label a part is known by (segments.label_of: a country's name, the
+    filing's terse label, a standard member's short name, its standard label
+    or the name in words); the display rule itself is not what is checked,
+    only that parts are matched by it."""
+    from .segments import label_of
+    return label_of(member, labels)
+
+
+def raw_segment_rows(ticker: str, doc: dict) -> list[dict]:
+    """The segments file's facts with the breakdown rules (segments.py, rules
+    4 to 6) written out again: per filing and axis, the presentation role
+    whose member tree (a member without a fact for the filing's year read
+    through its children) holds the most members with a fact for that year,
+    the first in order on a tie; the first revenue tag in priority order that
+    a member of it reports; reconciling items of the segment axis listed in
+    that role; a part given with and without the operating segments member
+    counted once; on the product and geography axes, members adding up to
+    more than 0.5% above the filing's own revenue cut to the largest set
+    (first in the table's order) within 0.1% of it, at most 20 members."""
+    from itertools import combinations
+    tags = CONCEPTS_BY_KEY["revenue"].tags
+    out = []
+    for f in doc["filings"]:
+        ends = [t["end"] for t in f["totals"]] or [x["end"] for x in f["facts"]]
+        year_end = max(ends) if ends else None
+        picks = {}
+        for axis in SEGMENT_AXES.values():
+            present = {_loc(x["member"]) for x in f["facts"]
+                       if x["axis"] == axis and x["end"] == year_end}
+            best = None
+            for i, role in enumerate(f["roles"]):
+                found: list[str] = []
+
+                def walk(tree):
+                    for m, sub in tree:
+                        if _loc(m) in present:
+                            if _loc(m) not in found:
+                                found.append(_loc(m))
+                        else:
+                            walk(sub)
+                walk(role["axes"].get(axis) or [])
+                if found and (best is None or len(found) > len(best[1])):
+                    best = (role, found)
+            if best:
+                used = {x["tag"] for x in f["facts"] if x["axis"] == axis and _loc(x["member"]) in best[1]}
+                tag = next((t for t in tags if t in used), None)
+                keep = list(best[1])
+                if axis in ("product", "geography"):
+                    own = {t["tag"]: float(t["val"]) for t in f["totals"] if t["end"] == year_end}
+                    total = next((own[t] for t in [tag, *tags] if t in own), None)
+                    vals = {_loc(x["member"]): float(x["val"]) for x in f["facts"]
+                            if x["axis"] == axis and x["consolidation"] is None
+                            and x["tag"] == tag and x["end"] == year_end}
+                    have = [m for m in keep if m in vals]
+                    if total and total > 0 and len(have) <= 20 \
+                            and sum(vals[m] for m in have) > total * 1.005:
+                        done = False
+                        for k in range(len(have) - 1, 1, -1):
+                            for combo in combinations(have, k):
+                                if abs(sum(vals[m] for m in combo) - total) <= 0.001 * total:
+                                    keep = [m for m in keep if m in combo]
+                                    done = True
+                                    break
+                            if done:
+                                break
+                picks[axis] = (best[0], set(keep), tag)
+        plain = {(x["axis"], _loc(x["member"]), x["tag"], x["start"], x["end"])
+                 for x in f["facts"] if x["axis"] and x["consolidation"] is None}
+        for x in f["facts"]:
+            axis = x["axis"] or "segment"
+            cons = x["consolidation"]
+            part_elim = x["axis"] is not None and cons is not None \
+                and _loc(cons) != "OperatingSegmentsMember"
+            pick = picks.get(axis)
+            counted = (pick is not None and x["tag"] == pick[2]
+                       and (_loc(x["member"]) in {_loc(m) for m in pick[0]["reconciling"]}
+                            if x["axis"] is None else _loc(x["member"]) in pick[1])
+                       and not (x["axis"] and cons is not None and _loc(cons) == "OperatingSegmentsMember"
+                                and (x["axis"], _loc(x["member"]), x["tag"], x["start"], x["end"]) in plain))
+            label = sg_label(x["member"], f["labels"])
+            if part_elim:
+                label = f"{label}: {sg_label(cons, f['labels'])}"
+            out.append({"ticker": ticker, "axis": axis, "part": " ".join(label.lower().split()),
+                        "member": f"{x['member']}|{cons}" if part_elim else x["member"],
+                        "kind": "elimination" if part_elim else _raw_kind(x["member"]),
+                        "counted": counted, "tag": x["tag"], "start": x["start"], "end": x["end"],
+                        "fiscal_year": fy_label(x["end"]), "value": float(x["val"]),
+                        "context": x["context"], "accession": f["accession"], "filed": f["filed"],
+                        "source_url": f["source_url"]})
+    return out
+
+
+def segment_checks(con, values: dict[str, dict[int, dict[str, float]]],
+                   extract_dir: Path = config.EXTRACT_DIR) -> Family:
+    """Revenue by segment, product and geography rebuilt from the segments
+    files of the extract (see the module notes, segments)."""
+    fam = Family("segments", "item")
+    stored = {}
+    for r in con.execute(
+            "SELECT ticker, accession, context, tag, member, axis, kind, counted, value, "
+            "CAST(period_start AS VARCHAR), CAST(period_end AS VARCHAR), fiscal_year, source_url "
+            "FROM raw.segment_facts").fetchall():
+        stored[r[:5]] = r
+    parts = {(r[0], r[1], r[2], r[3]): r for r in con.execute(
+        "SELECT ticker, axis, fiscal_year, member, value, accession, share_of_revenue, "
+        "prior_value, growth, kind FROM staging.stg_segment_revenue").fetchall()}
+    mart = {(r[0], r[1], r[2]): r for r in con.execute(
+        "SELECT ticker, axis, fiscal_year, segments_sum, eliminations, corporate, parts_sum, "
+        "revenue, gap, reason, segments FROM mart.segment_revenue").fetchall()}
+    seen_rows, seen_parts, seen_years = set(), set(), set()
+    for t in config.COMPANIES:
+        p = extract_dir / "sec" / f"segments_{t}.json"
+        if not p.exists():
+            fam.add(False, item="file", ticker=t, problem="no segments file in the extract")
+            continue
+        doc = json.loads(p.read_text())
+        for f in doc["filings"]:
+            folder = f"https://www.sec.gov/Archives/edgar/data/{doc['cik']}/{f['accession'].replace('-', '')}/"
+            fam.add(all(u.startswith(folder) for u in [f["source_url"], *f["linkbase_urls"]])
+                    and f["source_url"].endswith(".xml"), item="instance URL", ticker=t,
+                    accession=f["accession"], url=f["source_url"])
+        rows = raw_segment_rows(t, doc)
+        # Parts across filings: rows of one axis and kind sharing a member or
+        # a label key, grouped again here by repeated merging, named by the
+        # newest row's label key.
+        groups: list[dict] = []
+        for r in sorted(rows, key=lambda r: (r["filed"], r["accession"])):
+            hit = [g for g in groups if g["ak"] == (r["axis"], r["kind"])
+                   and (r["member"] in g["members"] or r["part"] in g["labels"])]
+            g = {"ak": (r["axis"], r["kind"]), "members": {r["member"]}, "labels": {r["part"]},
+                 "rows": [r]}
+            for h in hit:
+                groups.remove(h)
+                g["members"] |= h["members"]
+                g["labels"] |= h["labels"]
+                g["rows"] = h["rows"] + g["rows"]
+            groups.append(g)
+        for g in groups:
+            name = max(g["rows"], key=lambda r: (r["filed"], r["accession"]))["part"]
+            for r in g["rows"]:
+                r["part"] = name
+        for r in rows:
+            key = (t, r["accession"], r["context"], r["tag"], r["member"])
+            seen_rows.add(key)
+            got = stored.get(key)
+            if got is None:
+                fam.add(False, item="fact row", ticker=t, accession=r["accession"],
+                        member=r["member"], problem="fact missing from raw.segment_facts")
+                continue
+            problems = [k for k, a, b in (("axis", got[5], r["axis"]), ("kind", got[6], r["kind"]),
+                                          ("value", got[8], r["value"]), ("start", got[9], r["start"]),
+                                          ("end", got[10], r["end"]),
+                                          ("fiscal_year", got[11], r["fiscal_year"]),
+                                          ("source_url", got[12], r["source_url"])) if a != b]
+            fam.add(not problems, item="fact row", ticker=t, accession=r["accession"],
+                    member=r["member"], problem=", ".join(problems) or None)
+            fam.add(got[7] == r["counted"], item="counted", ticker=t, accession=r["accession"],
+                    member=r["member"], app=got[7], raw=r["counted"])
+        counted = [r for r in rows if r["counted"]]
+        pick: dict[tuple, tuple] = {}
+        for r in counted:
+            k = (r["axis"], r["fiscal_year"])
+            pick[k] = max(pick.get(k, ("", "")), (r["filed"], r["accession"]))
+        chosen = [r for r in counted if (r["filed"], r["accession"]) == pick[(r["axis"], r["fiscal_year"])]]
+        by_key = {(r["axis"], r["fiscal_year"], r["member"]): r for r in chosen}
+        same_filing: dict[tuple, float] = {}
+        for r in counted:
+            k = (r["axis"], r["fiscal_year"], r["part"], r["accession"])
+            same_filing[k] = same_filing.get(k, 0.0) + r["value"]
+        chosen_part: dict[tuple, float] = {}
+        for r in chosen:
+            k = (r["axis"], r["fiscal_year"], r["part"])
+            chosen_part[k] = chosen_part.get(k, 0.0) + r["value"]
+        for (axis, fy, member), r in by_key.items():
+            key = (t, axis, fy, member)
+            seen_parts.add(key)
+            got = parts.get(key)
+            if got is None:
+                fam.add(False, item="part", ticker=t, axis=axis, fiscal_year=fy, member=member,
+                        problem="part missing from stg_segment_revenue")
+                continue
+            fam.add(got[4] == r["value"] and got[5] == r["accession"] and got[9] == r["kind"],
+                    item="part", ticker=t, axis=axis, fiscal_year=fy, member=member,
+                    app=(got[4], got[5]), raw=(r["value"], r["accession"]))
+            revenue = values.get(t, {}).get(fy, {}).get("revenue")
+            share = r["value"] / revenue if revenue and revenue > 0 else None
+            fam.add(_close_enough(got[6], share, 1e-9), item="share", ticker=t, axis=axis,
+                    fiscal_year=fy, member=member, app=got[6], raw=share)
+            pv = same_filing.get((axis, fy - 1, r["part"], r["accession"]))
+            if pv is None:
+                pv = chosen_part.get((axis, fy - 1, r["part"]))
+            growth = r["value"] / pv - 1 if pv is not None and pv > 0 else None
+            fam.add(_close_enough(got[7], pv, 0.5) and _close_enough(got[8], growth, 1e-9),
+                    item="growth", ticker=t, axis=axis, fiscal_year=fy, member=member,
+                    app=(got[7], got[8]), raw=(pv, growth))
+        for axis, fy in {(a, y) for a, y, _ in by_key}:
+            key = (t, axis, fy)
+            seen_years.add(key)
+            got = mart.get(key)
+            if got is None:
+                fam.add(False, item="sum", ticker=t, axis=axis, fiscal_year=fy,
+                        problem="year missing from mart.segment_revenue")
+                continue
+            ps = [r for (a, y, _), r in by_key.items() if (a, y) == (axis, fy)]
+            seg = sum(r["value"] for r in ps if r["kind"] == "segment")
+            eli = sum(r["value"] for r in ps if r["kind"] == "elimination")
+            cor = sum(r["value"] for r in ps if r["kind"] == "corporate")
+            total = seg + eli + cor
+            fam.add(all(_close_enough(a, b, 0.5) for a, b in ((got[3], seg), (got[4], eli),
+                                                               (got[5], cor), (got[6], total)))
+                    and got[10] == sum(1 for r in ps if r["kind"] == "segment"),
+                    item="sum", ticker=t, axis=axis, fiscal_year=fy,
+                    app=got[3:7], raw=(seg, eli, cor, total))
+            revenue = values.get(t, {}).get(fy, {}).get("revenue")
+            fam.add(_close_enough(got[7], revenue, 0.5), item="revenue", ticker=t, axis=axis,
+                    fiscal_year=fy, app=got[7], raw=revenue)
+            gap = None if revenue is None else revenue - total
+            fam.add(_close_enough(got[8], gap, 0.5), item="gap", ticker=t, axis=axis,
+                    fiscal_year=fy, app=got[8], raw=gap)
+            if not revenue:
+                reason = "no consolidated revenue"
+            elif abs(revenue - seg) <= SEGMENT_TOL * abs(revenue):
+                reason = None
+            elif abs(revenue - total) <= SEGMENT_TOL * abs(revenue):
+                reason = ("eliminations and corporate" if eli and cor else
+                          "eliminations" if eli else "corporate")
+            else:
+                reason = "not exhaustive" if revenue - total > 0 else "exceeds revenue"
+            fam.add(got[9] == reason, item="reason", ticker=t, axis=axis, fiscal_year=fy,
+                    app=got[9], raw=reason)
+    for key in sorted(set(stored) - seen_rows):
+        fam.add(False, item="fact row", ticker=key[0], accession=key[1], member=key[4],
+                problem="row with no fact in the segments file")
+    for key in sorted(set(parts) - seen_parts):
+        fam.add(False, item="part", ticker=key[0], axis=key[1], fiscal_year=key[2],
+                member=key[3], problem="part with no counted fact in the segments file")
+    for key in sorted(set(mart) - seen_years):
+        fam.add(False, item="sum", ticker=key[0], axis=key[1], fiscal_year=key[2],
+                problem="year with no counted fact in the segments file")
+    return fam
+
+
 def run_checks(con, extract_dir: Path = config.EXTRACT_DIR) -> dict[str, Family]:
     raw = load_raw(extract_dir)
     facts = _facts(con)
@@ -2281,6 +2566,7 @@ def run_checks(con, extract_dir: Path = config.EXTRACT_DIR) -> dict[str, Family]
             "price": price_checks(con, extract_dir),
             "total_return": total_return_checks(con, extract_dir),
             "cover_classes": cover_class_checks(con, extract_dir),
+            "segments": segment_checks(con, values, extract_dir),
             "multiples_history": multiples_history_checks(con, extract_dir),
             "company_view": company_view_checks(con, extract_dir, raw, facts)}
 
@@ -2600,7 +2886,7 @@ GATED = ("faithfulness", "answer_accuracy", "refusal_accuracy", "unanswerable_ac
          "check_pass_rate_working_capital", "check_pass_rate_capital_allocation",
          "check_pass_rate_economic_profit",
          "check_pass_rate_price", "check_pass_rate_total_return",
-         "check_pass_rate_multiples_history",
+         "check_pass_rate_multiples_history", "check_pass_rate_segments",
          "check_pass_rate_company_view")
 GATED_COUNTS = ("questions", "checks", "company_view_figures")
 
