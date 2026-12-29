@@ -1,6 +1,7 @@
 """The Company view's Trends card: small multiples of revenue, operating income
-and free cash flow, the three margins on one shared axis, and the waterfall
-from revenue to free cash flow for one year (trends.py builds the numbers).
+and free cash flow, the three margins on one shared axis, the waterfall
+from revenue to free cash flow for one year (trends.py builds the numbers)
+and, under it, the income flow for the same year (views/income_flow.py).
 
 Every colour is a design token (views/theme.py): bars and totals in the
 accent, steps up and down in positive and negative, the three margins in
@@ -23,6 +24,7 @@ from .. import trends_quarterly as tq
 from ..queries import NOT_AVAILABLE, fmt
 from . import theme
 from .chart_data import graph_with_data
+from .income_flow import flow_section
 from .terminal import cell_ink
 
 GROUND = "raised"                    # the charts sit inside a card
@@ -308,6 +310,7 @@ def trends_card() -> dbc.Card:
                            className="small text-muted mb-0"),
                 ], lg=6, className="trend-cell"),
             ], className="g-2 mt-1"),
+            flow_section(),
             ]),
             quarter_pane(),
         ]),

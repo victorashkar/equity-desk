@@ -318,6 +318,13 @@ body, .ed-navbar, .card, .card-header, .nav-tabs .nav-link, .fin-table td, .fin-
    displayed again; the prefers-reduced-motion rule above switches that off,
    and the charts are redrawn without a Plotly transition. */
 .trends-pane { animation: ed-fade-in var(--ed-duration) var(--ed-ease); }
+/* Trends card: the income flow (Sankey) keeps a minimum width so its labels
+   stay whole and readable; below that the box scrolls sideways (it takes
+   keyboard focus, so arrow keys scroll it too). It fades in with the card's
+   motion tokens, switched off under prefers-reduced-motion above. */
+.income-flow-scroll { overflow-x: auto; overflow-y: hidden; border-radius: var(--ed-radius-sm);
+  animation: ed-fade-in var(--ed-duration) var(--ed-ease); }
+.income-flow-scroll:focus-visible { outline: 2px solid var(--ed-focus); outline-offset: 2px; }
 .trends-mode .form-check { padding-left: 0; margin-right: 0; }
 .trends-mode .btn { border-radius: 0; }
 .trends-mode .form-check:first-child .btn { border-radius: var(--ed-radius-sm) 0 0 var(--ed-radius-sm); }

@@ -236,6 +236,9 @@ def figures(wh) -> dict:
         for gid, fig in zip(TREND_FIGURES, tp):
             out[f"{gid} {ticker}"] = fig
         out[f"bridge {ticker}"] = tp[-2]
+    # The income flow: Coca-Cola's FY2025 Sankey (links and nodes).
+    from equity_desk.views.income_flow import flow_panel
+    out["income-flow KO"] = flow_panel(wh, "KO", None, True)[0]
     # The quarter mode: Walmart (every quarter from FY2022 Q1) and Apple (FY2021
     # Q4 a gap: its Q1 is not stored, so no fourth quarter can be derived).
     for ticker in ("WMT", "AAPL"):
