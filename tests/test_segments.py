@@ -614,6 +614,44 @@ def test_card_axis_options_and_a_company_without_the_axis(wh):
             sv.segment_panel(wh, "JPM", default, True)[2]
 
 
+def test_profit_block_on_microsoft_and_apple(wh):
+    margins, shown, mix, mix_shown, text, note, table = sv.profit_panel(wh, "MSFT", True)
+    assert shown == mix_shown == {} and note == ""
+    assert [tr.name for tr in margins.data] == ["Productivity and Business Processes",
+                                                "Intelligent Cloud", "More Personal Computing",
+                                                sv.COMPANY_TRACE]
+    i = margins.data[0].x.index("FY2025")
+    assert margins.data[0].y[i] == pytest.approx(69_773 / 1208.10)
+    assert margins.data[3].y[i] == pytest.approx(128_528 / 2817.24)      # the whole company
+    # A segment has the colour of its bars in the revenue chart above.
+    bars = {b.name: b.marker.color for b in sv.segment_panel(wh, "MSFT", "segment", True)[0].data}
+    assert all(tr.line.color == bars[tr.name] for tr in margins.data[:3])
+    assert {tr.name for tr in mix.data} == {sv.PROFIT_SHARE, sv.REVENUE_SHARE}
+    assert text.startswith("FY2026: the operating income of 3 business segments adds up to $155,237m; "
+                           "consolidated operating income is $155,237m, a gap of $0m (0.0%).")
+    # Apple's table: five regions, Corporate as a named line, and the total.
+    rows = sv.profit_panel(wh, "AAPL", True)[6].children[1].children
+    cells = [[c.children for c in tr.children] for tr in rows]
+    assert len(cells) == 7
+    assert cells[5][:4] == ["Corporate non-segment", "-$54,405m", "", ""]
+    assert cells[6][:2] == ["Consolidated operating income", "$158,063m"]
+
+
+def test_profit_block_limits_and_empty_states(wh):
+    # Reality Labs lost several times its revenue: the axis stops at -100%,
+    # the sentence names it and the plotted value is its own.
+    margins, _, _, _, text, _, _ = sv.profit_panel(wh, "META", True)
+    assert margins.layout.yaxis.range[0] == -105
+    assert "beyond 100% either way: Reality Labs" in text
+    labs = next(tr for tr in margins.data if tr.name == "Reality Labs")
+    assert labs.y[labs.x.index("FY2025")] == pytest.approx(-19_193 / 22.07)
+    # Bank of America tags no revenue by segment: a table, no charts, and why.
+    _, shown, _, mix_shown, _, note, _ = sv.profit_panel(wh, "BAC", False)
+    assert shown == mix_shown == {"display": "none"} and "Consumer Banking" in note
+    # Netflix reports one segment.
+    assert sv.profit_panel(wh, "NFLX", True)[4] == sv.NO_PROFIT
+
+
 # ------------------------------------------------------------ the fetch
 class _Edgar:
     """A fake EDGAR for one company: its submissions (a 10-K, a 10-Q and a

@@ -205,6 +205,19 @@ CHARTS: dict[str, ChartSpec] = {
         "year (SEC EDGAR XBRL). The share, growth, XBRL tag and accession of each value are in "
         "the extra columns.", "Fiscal year", "US$ millions", 0,
         extras=((2, "Share"), (3, "Growth or parts"), (4, "Source"))),
+    "seg-margin": ChartSpec(
+        "Segment margin by fiscal year", "mart.segment_profit: each business segment's profit "
+        "(operating income, else income before tax, else net income) over its revenue, both as "
+        "the latest 10-K that prints the year tags them on the business segment axis "
+        "(segments.py), and the whole company's profit over its revenue (SEC EDGAR XBRL). The "
+        "amounts, XBRL tag and accession, or why a year has no margin, are in the extra columns.",
+        "Fiscal year", "%", 1, extras=((2, "Amounts"), (3, "Source"))),
+    "seg-mix": ChartSpec(
+        "Each segment's share of revenue and of profit", "mart.segment_profit: the segment's "
+        "revenue and profit in the latest fiscal year with both, each over the sum of the "
+        "business segments (before corporate costs and eliminations), from one 10-K (SEC EDGAR "
+        "XBRL).", "Segment", "%", 1, length_label="Share",
+        extras=((2, "Amounts"), (3, "Source"))),
     "ca-chart": ChartSpec(
         "Where operating cash flow went by fiscal year", "mart.capital_allocation: capex, "
         "acquisitions, dividends, buybacks, net debt issued (sign turned) and the change in cash "
@@ -371,7 +384,8 @@ def _bars(spec: ChartSpec, traces: list[tuple[int, dict]]) -> str:
         cd = t.get("customdata") or [None] * n
         for r in range(n):
             if t.get("type") == "bar":
-                nums = [_num(bases[r], spec.decimals), _num(t["x"][r], spec.decimals)]
+                nums = [_num(bases[r] if base is not None else 0, spec.decimals),
+                        _num(t["x"][r], spec.decimals)]
             else:      # a point: where it sits, with no length
                 nums = [_num(t["x"][r], spec.decimals), "<td></td>"]
             extras = [_cell(cd[r][idx] if cd[r] and idx < len(cd[r]) else None, spec.decimals)

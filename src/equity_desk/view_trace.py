@@ -106,7 +106,13 @@ read back and matched to the record it came from:
                draws (read again here), each consolidated revenue diamond to
                the raw 10-K revenue, the gap line to that revenue less every
                part, every hover's value, share, growth, tag and accession,
-               the sentence and the latest year's table by position
+               the sentence and the latest year's table by position. Under
+               it, segment profit against raw.segment_facts read here (the
+               counted profit and revenue facts of the latest 10-K giving
+               each year): every margin point, the whole company's margin
+               from the raw 10-K revenue, both bars of the share chart, every
+               hover, the sentence, the note and the table by position; no
+               chart exactly where there is no margin or no share to draw
   waterfall    on either card, each bar's start and end to
                valuation.attribution or ri_attribution (the default value
                and the value at the sliders) and its labels and sentence to
@@ -2823,6 +2829,154 @@ def _in_group(q: dict, g: dict) -> bool:
     return q["part"] in g["parts"] and q["kind"] == ("segment" if g["kind"] == "other" else g["kind"])
 
 
+def _segment_profit_rows(con, ticker: str) -> dict[int, list[dict]]:
+    """{fiscal year: its segments and reconciling items} from the counted
+    facts of raw.segment_facts, with the shares worked here."""
+    cols = ("fiscal_year", "part", "label", "kind", "measure", "tag", "value", "filing_total",
+            "accession", "revenue")
+    rows = [dict(zip(cols, r)) for r in con.execute(
+        "WITH p AS (SELECT * FROM raw.segment_facts WHERE ticker = ? AND counted "
+        "AND measure <> 'revenue' QUALIFY RANK() OVER (PARTITION BY fiscal_year "
+        "ORDER BY filed DESC, accession DESC) = 1) "
+        "SELECT p.fiscal_year, p.part, p.label, p.kind, p.measure, p.tag, p.value, p.filing_total, "
+        "p.accession, r.value FROM p LEFT JOIN raw.segment_facts r ON r.counted "
+        "AND r.measure = 'revenue' AND r.axis = 'segment' AND r.ticker = p.ticker "
+        "AND r.accession = p.accession AND r.member = p.member AND r.period_end = p.period_end "
+        "AND p.kind = 'segment' "
+        "ORDER BY p.fiscal_year, p.kind <> 'segment', p.value DESC, p.member", [ticker]).fetchall()]
+    out: dict[int, list[dict]] = {}
+    for q in rows:
+        out.setdefault(q["fiscal_year"], []).append(q)
+    for got in out.values():
+        segs = [q for q in got if q["kind"] == "segment"]
+        profit = sum(q["value"] for q in segs)
+        revs = [q["revenue"] for q in segs]
+        revenue = sum(revs) if None not in revs else None
+        for q in got:
+            seg = q["kind"] == "segment"
+            q["margin"] = q["value"] / q["revenue"] if q["revenue"] and q["revenue"] > 0 else None
+            q["share_of_profit"] = q["value"] / profit if seg and profit > 0 else None
+            q["share_of_revenue"] = q["revenue"] / revenue if seg and revenue and revenue > 0 else None
+    return out
+
+
+def check_segment_profit(card: Card, src: Sources, margins, margin_style, mix, mix_style,
+                         summary: str, note: str, table) -> None:
+    """The Segments card's profit block against the counted facts of
+    raw.segment_facts and the raw 10-K revenue."""
+    from .views import segments as sgv
+    t, con = src.ticker, src.con
+    hidden = {"display": "none"}
+    by_year = _segment_profit_rows(con, t)
+    every = [q for got in by_year.values() for q in got]
+    last = max(by_year, default=None)
+    p = Pool()
+    _fy_pool(p, sorted(set(by_year) | set(src.years)))
+    p.add("pct", 0.005, "the half-percent rule")
+    p.add("pct", 1.0, "the margin chart's limit")
+    whole: dict[int, tuple] = {}
+    for y, got in by_year.items():
+        q0, revenue = got[0], src.years.get(y, {}).get("revenue")
+        total = q0["filing_total"]
+        if total is None:
+            total = src.years.get(y, {}).get(q0["measure"])
+        margin = total / revenue if total is not None and revenue and revenue > 0 else None
+        whole[y] = (total, margin)
+        segs = [q for q in got if q["kind"] == "segment"]
+        seg_sum, lines_sum = sum(q["value"] for q in segs), sum(q["value"] for q in got)
+        p.add("number", len(segs), f"segments with a profit FY{y}")
+        for v, what in ((seg_sum, "segments"), (lines_sum - seg_sum, "reconciling items"),
+                        (lines_sum, "every line"), (total, "consolidated figure")):
+            p.add("usd", v, f"{what} FY{y}")
+        p.add("pct", margin, f"company margin FY{y}")
+        if total is not None:
+            p.add("usd", total - lines_sum, f"profit gap FY{y}")
+            if total:
+                p.add("pct", (total - lines_sum) / abs(total), f"profit gap over the figure FY{y}")
+        for q in got:
+            p.add("usd", q["value"], f"raw.segment_facts {q['label']} profit FY{y}")
+            p.add("usd", q["revenue"], f"raw.segment_facts {q['label']} revenue FY{y}")
+            for k in ("margin", "share_of_profit", "share_of_revenue"):
+                p.add("pct", q[k], f"{q['label']} {k} FY{y}")
+    for a in src.accessions:
+        p.add("accession", a, "an accession of the company's filings")
+    for q in every:
+        p.add("accession", q["accession"], "raw.segment_facts accession")
+    with_margin = {q["part"] for q in every if q["margin"] is not None}
+    card.ledger.add((margin_style == hidden) == (not with_margin), t, card.card, "margin chart shown",
+                    str(margin_style), "count", "shown exactly when a segment has a margin")
+    drawn = [tr for tr in margins.data if tr.name != sgv.COMPANY_TRACE] if with_margin else []
+    p.add("number", len(drawn), "segments drawn on the margin chart")
+    p.add("number", len(with_margin) - len(drawn), "segments left out of the margin chart")
+    if with_margin:
+        card.ledger.add(len(drawn) == min(len(with_margin), sgv.MAX_DRAWN), t, card.card,
+                        "margin chart segments", str(len(drawn)), "count",
+                        "every segment with a margin, six at most")
+        names: dict[str, str] = {}      # a part's newest label with a margin
+        for q in every:
+            if q["margin"] is not None:
+                names[q["part"]] = q["label"]
+        parts_of = {v: k for k, v in names.items()}
+        for tr in margins.data:
+            card.ledger.add([int(x[2:]) for x in tr.x] == sorted(by_year), t, card.card,
+                            "margin chart years", str(list(tr.x)), "fy", "the years with a split")
+            for x, y_, cd in zip(tr.x, tr.y, tr.customdata):
+                fy = int(x[2:])
+                if tr.name == sgv.COMPANY_TRACE:
+                    want = whole[fy][1]
+                else:
+                    want = next((q["margin"] for q in by_year[fy] if q["kind"] == "segment"
+                                 and q["part"] == parts_of.get(tr.name)), None)
+                card.value(y_, None if want is None else want * 100, 1e-9,
+                           f"profit over revenue {x}", f"segment margin {tr.name} {x}")
+                card.prose(" ".join(str(c) for c in cd), p, f"segment margin {tr.name} {x} hover")
+    now = [q for q in by_year.get(last, []) if q["kind"] == "segment"]
+    comparable = bool(now) and all(q["share_of_profit"] is not None and q["share_of_revenue"] is not None
+                                   for q in now)
+    card.ledger.add((mix_style == hidden) == (not comparable), t, card.card, "share chart shown",
+                    str(mix_style), "count", "shown exactly when every segment has both shares")
+    if comparable:
+        rows = sorted(now, key=lambda q: (q["share_of_revenue"], q["part"]))
+        keys = {sgv.PROFIT_SHARE: "share_of_profit", sgv.REVENUE_SHARE: "share_of_revenue"}
+        card.ledger.add({tr.name for tr in mix.data} == set(keys), t, card.card, "share chart bars",
+                        str([tr.name for tr in mix.data]), "trace", "revenue and profit shares")
+        for tr in mix.data:
+            card.ledger.add([" ".join(n.split("<br>")) for n in tr.y] == [q["label"] for q in rows],
+                            t, card.card, f"{tr.name} labels", str(list(tr.y)), "trace",
+                            "the latest year's segments by share of revenue")
+            for q, x_, cd in zip(rows, tr.x, tr.customdata):
+                card.value(x_, q[keys[tr.name]] * 100, 1e-9, f"{q['label']} {tr.name} FY{last}",
+                           f"{tr.name} {q['label']}")
+                card.prose(" ".join(str(c) for c in cd), p, f"{tr.name} {q['label']} hover")
+    else:
+        card.ledger.add(bool(note) == bool(now), t, card.card, "share chart note", note, "count",
+                        "a missing share chart says why")
+    card.prose(summary, p, "segment profit sentence")
+    card.prose(note, p, "segment share note")
+    if not by_year:
+        card.ledger.add(summary == sgv.NO_PROFIT, t, card.card, "segment profit sentence", summary,
+                        "count", "a company without a split says so")
+        return
+    _, body = rows_of(table)
+    got, (total, margin) = by_year[last], whole[last]
+    gap = None if total is None else total - sum(q["value"] for q in got)
+    has_gap = gap is not None and abs(gap) >= 0.5e6
+    card.ledger.add(len(body) == len(got) + 1 + has_gap, t, card.card, "segment profit table rows",
+                    str(len(body)), "count", f"{len(got)} lines, the gap and the consolidated figure")
+    for q, cells in zip(got, body):
+        where = f"segment profit table {q['label']}"
+        card.cell(text_of(cells[1]), q["value"], f"{q['label']} profit", f"{where} profit", "usd_m")
+        for i, key, kind in ((2, "revenue", "usd_m"), (3, "margin", "pct"),
+                             (4, "share_of_revenue", "pct"), (5, "share_of_profit", "pct")):
+            card.cell(text_of(cells[i]), q[key], f"{q['label']} {key}", f"{where} {key}", kind)
+        card.prose(text_of(cells[7]), p, f"{where} source")
+    if has_gap:
+        card.cell(text_of(body[-2][1]), gap, "profit gap", "segment profit table gap", "usd_m")
+    card.cell(text_of(body[-1][1]), total, "consolidated figure", "segment profit table total", "usd_m")
+    card.cell(text_of(body[-1][3]), margin, "company margin", "segment profit table margin", "pct")
+    card.prose(text_of(body[-1][7]), p, "segment profit table total source")
+
+
 def check_segments(card: Card, src: Sources, axis: str, fig, style, summary: str, table) -> None:
     """The Segments card on one axis against stg_segment_revenue, read here
     with its own SQL, and the raw 10-K revenue: every bar by fiscal year to
@@ -3148,6 +3302,7 @@ def check_company(ledger: Ledger, ctx: Context, ticker: str) -> None:
     for axis in sgm.axes_of(con, ticker) or ["segment"]:
         sfig, sstyle, stext, stable = sgv.segment_panel(con, ticker, axis, True)
         check_segments(Card(ledger, ticker, "segments"), src, axis, sfig, sstyle, stext, stable)
+    check_segment_profit(Card(ledger, ticker, "segments"), src, *sgv.profit_panel(con, ticker, True))
     *qfigs, qnote = trv.quarter_panel(con, ticker, True)
     check_quarters(Card(ledger, ticker, "quarterly trends"), con, qfigs, qnote)
     dfig, datt, deq, dtable = dpv.dupont_panel(con, ticker, True)

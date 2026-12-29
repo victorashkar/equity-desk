@@ -301,6 +301,12 @@ def figures(wh) -> dict:
     from equity_desk.views.segments import segment_panel
     out["seg-chart AAPL"] = segment_panel(wh, "AAPL", "product", True)[0]
     out["seg-chart CAT"] = segment_panel(wh, "CAT", "segment", False)[0]
+    # Segment profit: Apple (six lines of margin with the whole company) and
+    # Meta (a margin off the drawn axis, a negative share of profit).
+    from equity_desk.views.segments import profit_panel
+    for ticker in ("AAPL", "META"):
+        got = profit_panel(wh, ticker, ticker == "AAPL")
+        out[f"seg-margin {ticker}"], out[f"seg-mix {ticker}"] = got[0], got[2]
     # Credit: Coca-Cola (every coverage inside the axis) and Nvidia (coverage
     # above 12x drawn at the edge, its own value in the Coverage column).
     from equity_desk.views.credit import credit_block
