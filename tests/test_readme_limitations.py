@@ -303,3 +303,24 @@ def test_synthetic_rating_limitation(wh):
     assert f"as of {t.data_as_of}" in LIMITS and f"copied by hand on {t.retrieved}" in LIMITS
     bt = BENCH["valuation_backtest"]
     assert f"its {bt['cases_synthetic']} rated cases" in LIMITS
+
+
+def test_beneish_limitation(wh):
+    from equity_desk import quality
+    cov = quality.coverage(wh)
+    scored, excluded = cov["m_scored"], cov["m_excluded"]
+    assert f"of the {cov['m_flagged']} companies flagged on the latest fiscal year" in LIMITS
+    assert (f"so {100 - excluded - scored} of the {100 - excluded} non-finance companies have none"
+            in LIMITS)
+    acq, rec, rec1 = wh.execute(
+        "SELECT f.acquisitions, q.receivables, q.receivables_prior FROM mart.quality_scores q "
+        "JOIN mart.fundamentals_wide f USING (ticker, fiscal_year) "
+        "WHERE ticker = 'LOW' AND fiscal_year = 2026").fetchone()
+    assert (acq, rec, rec1) == (10_088e6, 1_090e6, 94e6)
+    assert "Lowe's spent $10,088m on acquisitions (receivables from $94m to $1,090m)" in LIMITS
+    sgi, flag = wh.execute("SELECT m_sgi, m_flag FROM mart.quality_scores WHERE ticker = 'MU' "
+                           "AND fiscal_year = 2026").fetchone()
+    assert round(sgi, 1) == 3.6 and flag and "Micron's revenue grew 3.6 times" in LIMITS
+    flagged_2020 = {t for (t,) in wh.execute("SELECT ticker FROM mart.quality_scores "
+                                             "WHERE m_flag AND fiscal_year = 2020").fetchall()}
+    assert flagged_2020 == {"TJX", "COST"} and "TJX and Costco are flagged on fiscal 2020" in LIMITS

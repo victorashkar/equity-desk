@@ -1377,18 +1377,20 @@ value, and the benchmark recomputes every rank, count, percentile and median
 in plain Python, by counting the values below each one, from ratios it
 recomputes itself from the raw SEC facts (section 13).
 
-### Earnings quality and distress: Piotroski, Altman and Sloan
+### Earnings quality and distress: Piotroski, Altman, Sloan and Beneish
 
-The ratios above say how profitable and how indebted a company is. Three
-older, widely used scores ask two other questions: are the reported profits
-backed by cash and getting better (Piotroski's F-score, Sloan's accruals),
-and does the balance sheet look like those of companies that went bankrupt
-(Altman's Z-score)? The mart `quality_scores` computes all three for every
-company and fiscal year and keeps every input next to the result, so each
-score can be traced back to the 10-K lines it came from. The Company view's
-quality card lists them for the latest fiscal year, and the screener has a
-column and a range filter for the F-score, the Z-score and the cash-flow
-accrual ratio.
+The ratios above say how profitable and how indebted a company is. Four
+older, widely used scores ask three other questions: are the reported
+profits backed by cash and getting better (Piotroski's F-score, Sloan's
+accruals), does the balance sheet look like those of companies that went
+bankrupt (Altman's Z-score), and do the statements look like those of
+companies that were later caught manipulating their earnings (Beneish's
+M-score)? The mart `quality_scores` computes all four for every company and
+fiscal year and keeps every input next to the result, so each score can be
+traced back to the 10-K lines it came from. The Company view's quality card
+lists them for the latest fiscal year, and the screener has a column and a
+range filter for the F-score, the Z-score, the cash-flow accrual ratio and
+the M-score.
 
 **Piotroski F-score (2000).** Nine yes-or-no tests, each worth 1 point.
 Profits and cash flow are divided by total assets at the *start* of the
@@ -1528,7 +1530,103 @@ operating cash flow fell well below net income (the same fact turns its
 Piotroski accrual signal to 0). The cause is in the cash flow statement, not
 in the ratio; a high accrual ratio is a question to ask, not a finding.
 
-**How it is checked.** Twenty-two dbt schema tests on `quality_scores`: one
+**Beneish M-score (1999).** Messod Beneish, "The Detection of Earnings
+Manipulation", *Financial Analysts Journal* 55(5), 1999, pp. 24-36, took 74
+companies the SEC later charged with manipulating their earnings and compared
+their statements in the year of the manipulation with those of thousands of
+other companies. Eight measures told them apart. Seven are **indices**: this
+year's figure over last year's, so 1 means "no change" and the further from
+1, the bigger the change. The eighth is a level.
+
+| Index | Formula | What a high value suggests |
+|---|---|---|
+| DSRI, days sales in receivables | (receivables / revenue) this year / the same last year | sales booked that customers have not paid for |
+| GMI, gross margin | gross margin last year / gross margin this year | margins falling: pressure to make up the numbers |
+| AQI, asset quality | (1 - (current assets + net PP&E) / total assets) this year / the same last year | more costs parked as long-term "soft" assets |
+| SGI, sales growth | revenue this year / revenue last year | fast growth, hard to keep up |
+| DEPI, depreciation | depreciation rate last year / this year, rate = depreciation / (depreciation + net PP&E) | assets depreciated more slowly, lifting profit |
+| SGAI, SG&A | (SG&A / revenue) this year / the same last year | overheads rising faster than sales |
+| TATA, total accruals | (net income - operating cash flow) / total assets | profit not backed by cash |
+| LVGI, leverage | ((current liabilities + long-term debt) / total assets) this year / the same last year | more debt, closer to loan covenants |
+
+    M = -4.84 + 0.920 DSRI + 0.528 GMI + 0.404 AQI + 0.892 SGI + 0.115 DEPI
+            - 0.172 SGAI + 4.679 TATA - 0.327 LVGI
+
+A score **above -1.78**, the paper's cut-off for this eight-variable model,
+is flagged; -1.78 itself is not. Three choices, made here and stated:
+
+- AQI adds net PP&E to current assets, as in the 1999 paper. Short-term
+  investments are not added: on a classified balance sheet they are already
+  part of current assets, so adding them would count them twice. (Later
+  versions add long-term "securities"; there is no such concept here.)
+- TATA is the cash-flow form, net income less operating cash flow, rather
+  than the paper's balance-sheet changes; net income stands in for income
+  from continuing operations.
+- Depreciation is the cash flow statement's depreciation and amortization,
+  so DEPI includes the amortization of intangibles.
+
+An index is "not available", with the reason, when an input is missing or a
+denominator is zero ("receivables not tagged in FY2025", "SG&A is zero in
+FY2022 (the denominator)"); the score is then not available either, with
+the first missing index's reason, because a score with an index left out
+would no longer be Beneish's. Banks, insurers and real-estate companies
+(SIC 6000 to 6799) get none: their loans, deposits and interest margins do
+not map to receivables, gross margin and PP&E.
+
+Worked example, Coca-Cola FY2025 (USD millions, same 10-K): DSRI = (3,038 /
+47,941) / (3,569 / 47,061) = 0.8356; GMI = 61.06% / 61.63% = 0.9909; AQI =
+(1 - (31,044 + 9,613) / 104,816) / (1 - (25,997 + 10,303) / 100,549) =
+0.9579; SGI = 47,941 / 47,061 = 1.0187; DEPI = (1,075 / 11,378) / (1,050 /
+10,663) = 0.9595; SGAI = (14,521 / 47,941) / (14,582 / 47,061) = 0.9775;
+TATA = (13,107 - 7,408) / 104,816 = 0.0544; LVGI = ((21,281 + 42,119) /
+104,816) / ((25,249 + 42,375) / 100,549) = 0.8994. M = -4.84 + 0.7687 +
+0.5232 + 0.3870 + 0.9087 + 0.1103 - 0.1681 + 0.2544 - 0.2941 = **-2.35**,
+below the cut-off. The card highlights the two indices furthest from 1, here
+DSRI (receivables fell 15% while sales rose 2%) and LVGI (current
+liabilities fell), so the reader sees which lines moved the score. TATA is
+not ranked with them: its neutral value is 0, not 1.
+
+Netflix FY2025 has no score. Its balance sheet has no receivables line; the
+trade receivables sit inside other current assets and are tagged only in a
+note, under an element meant for receivables held for sale, which the
+receivables concept does not read. So DSRI is not available and the card
+says why. The other seven are computed (GMI 0.9499, AQI 1.0052, SGI 1.1585,
+DEPI 1.1996, SGAI 0.9697, TATA 0.0150, LVGI 0.9604), and they alone add up
+to -3.17 with the constant: DSRI would have to exceed 1.51 for the score to
+cross -1.78.
+
+On the latest fiscal year 27 of the 76 non-finance companies have a score
+and 3 are flagged: Lowe's (7.25), Micron (0.48) and NVIDIA (-1.15). Gross
+margin is the index most often missing (25 companies print no gross profit
+or cost of revenue, such as Visa, Duke Energy and NextEra Energy), then depreciation (20,
+which tag no depreciation line or no net PP&E) and SG&A (19).
+
+**What the M-score cannot say.** It was fitted on manipulations of 1982 to
+1992. In the paper it picked out about half of the manipulators before their
+manipulation became public, and any cut-off that catches manipulators also
+flags some honest companies; since manipulators are rare, most flags are
+false alarms. It reads the direction of a year's changes, not their cause. The flags on the stored data show what that means:
+
+- Acquisitions. Lowe's spent $10,088m on acquisitions in FY2026 (the year
+  ended January 2026): receivables went from $94m to $1,090m (DSRI 11.24)
+  and assets that are neither current nor PP&E grew from $5,095m to
+  $14,827m (AQI 2.32). Buying a business with trade customers looks, to the
+  formula, like booking sales nobody paid for.
+- Fast growth. Micron's revenue went from $37,378m to $133,188m (SGI 3.56)
+  and NVIDIA's rose 65% (SGI 1.65). Beneish's sales growth index treats
+  growth itself as a risk factor, because growing companies are under
+  pressure to keep growing.
+- Accounting changes. TJX and Costco are flagged on fiscal 2020, the year
+  operating leases came onto their balance sheets (no lease liability is
+  stored for fiscal 2019, $9,228m and $2,789m for fiscal 2020): the new
+  right-of-use assets are neither current assets nor PP&E, so AQI jumped to
+  9.79 and 4.49.
+
+So a flag says which lines to read in the 10-K (the highlighted indices),
+not that anyone manipulated anything, and a score below -1.78 is not a
+clean bill: the model sees only what the statements show.
+
+**How it is checked.** Twenty-seven dbt schema tests on `quality_scores`: one
 row per company and fiscal year and one for every stored year, the score
 equal to the sum of its signals and the count equal to the signals present
 (so "6 of 7" can never be stored as "6 of 9"), each signal recomputed from
@@ -1536,17 +1634,21 @@ its stored measures, a signal NULL exactly when it has a reason, gross margin
 equal to mart.ratios', the variant following the SIC code and finance
 filers getting no Z with the reason, Z equal to the weighted sum of its
 terms, the zone matching the cut-offs, the market value using a close no
-later than the filing date, and the accrual ratios. The evaluation suite
-recomputes every signal, measure, term, zone and accrual ratio of all 999
-rows from the raw SEC figures, cover-page counts, closes and splits in
-separate Python (`quality` family, 27,972 values). `tests/test_quality.py`
-works Coca-Cola and Netflix by hand as above, with each input checked
-against the SEC file, and runs the mart's SQL on made-up companies for
-every boundary: each change exactly zero, an unchanged and a one-share-larger
-count, a split between the counts, a missing prior year, a score of 5 of 7,
-Z exactly on 1.81 and 2.99 and Z'' on 1.10 and 2.60, finance and missing SIC
-codes, a 10-K filed on a Saturday and one with no close in the 5 days
-before it.
+later than the filing date, the accrual ratios, each Beneish index NULL
+exactly when it has a reason, the M-score equal to the published
+coefficients times the indices plus the constant within 1e-9, the flag at
+-1.78 and no index for a finance filer. The evaluation suite recomputes
+every signal, measure, term, zone, accrual ratio, Beneish index, M-score and
+flag of all 999 rows from the raw SEC figures, cover-page counts, closes and
+splits in separate Python (`quality` family, 37,962 values).
+`tests/test_quality.py` works Coca-Cola and Netflix by hand as above, with
+each input checked against the SEC file, and runs the mart's SQL on made-up
+companies for every boundary: each change exactly zero, an unchanged and a
+one-share-larger count, a split between the counts, a missing prior year, a
+score of 5 of 7, Z exactly on 1.81 and 2.99 and Z'' on 1.10 and 2.60,
+finance and missing SIC codes, a 10-K filed on a Saturday and one with no
+close in the 5 days before it, each Beneish index at a zero or missing
+denominator and an M-score just either side of -1.78.
 
 ### Working capital: how long cash is tied up in the business
 
@@ -5009,11 +5111,12 @@ database, and compare.
   and the negative-equity flag, recomputed by a separate Python function from
   the yearly figures traced to the SEC files and the quarterly figures worked
   out from them. A part missing in one place must be missing in the other.
-- **Quality scores (27,972 checks, all pass).** For each of the 999
-  company-years, 28 values of section 3's quality scores: the nine Piotroski
+- **Quality scores (37,962 checks, all pass).** For each of the 999
+  company-years, 38 values of section 3's quality scores: the nine Piotroski
   signals, the score and its count of signals, the Altman variant and zone,
   the six inputs behind the signals, the market value of equity, the five
-  terms, the Z-score and the two Sloan accrual ratios. A separate Python
+  terms, the Z-score, the two Sloan accrual ratios, the eight Beneish
+  indices, the M-score and its flag. A separate Python
   function works them out from the yearly figures traced to the SEC files,
   the raw cover-page counts, the raw closes and the raw split file. A value
   missing in one place must be missing in the other.

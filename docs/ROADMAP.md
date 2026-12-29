@@ -1027,6 +1027,22 @@ step adds trading, broker connections or investment advice.
   and Microsoft's segments for fiscal 2025 by hand and parses a toy
   instance with two axes and an elimination; the evaluation suite's
   `segments` family recomputes 89,186 values from the stored instances.
+- After 1.0.0 (issue #166): the Beneish M-score on the earnings quality
+  card. The dbt mart `quality_scores` gains Beneish's (1999) eight indices
+  (DSRI, GMI, AQI, SGI, DEPI, SGAI, TATA, LVGI), each with its inputs from
+  the stored concepts and NULL with the reason when an input is missing or
+  a denominator is zero, the score with the published coefficients and the
+  -1.78 cut-off, and no indices for SIC 6000 to 6799 with why. Five schema
+  tests (402 in all) include the score equal to the coefficients times the
+  indices plus the constant within 1e-9. The card lists each index beside
+  the F-score and Z-score with its 10-K figures and highlights the two
+  year-on-year indices furthest from 1; the screener gains an M-score column
+  and filter (fiscal year only). Coca-Cola's FY2025 indices (M = -2.35) and
+  Netflix's seven (no receivables line, so no DSRI and no score) are worked
+  by hand in `tests/test_quality.py`, fixtures put each index on a zero or
+  missing denominator and a score either side of -1.78, the `quality` family
+  recomputes all 37,962 values from the raw files, and the view trace
+  checks every index, coefficient, term and highlight.
 
 ## Design changes
 
