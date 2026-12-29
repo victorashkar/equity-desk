@@ -1,8 +1,9 @@
 """Build the DuckDB warehouse from the committed extract.
 
 Schemas:
-  raw      what the sources published, one row per fact, price or yield, and
-           the filing passages (library.py)
+  raw      what the sources published, one row per fact, price or yield,
+           the filing passages (library.py) and the revenue facts on the
+           segment, product and geography axes of each 10-K (segments.py)
   staging  the chosen value per concept and fiscal year, and per concept and
            fiscal quarter with the quarter calendar, every value the figures
            a multiple reads have had with the date each became public
@@ -34,6 +35,7 @@ import pandas as pd
 from . import config
 from . import average_balances
 from . import point_in_time
+from . import segments
 from . import share_classes
 from .concepts import CONCEPTS
 from .fetch import SEC_FACTS, SEC_SUBMISSIONS
@@ -296,6 +298,32 @@ def _load_average_balances(con, extract_dir: Path) -> None:
                     f"CAST(exhibit AS VARCHAR) AS exhibit) FROM {df_name}")
 
 
+SEGMENT_COLUMNS = ["ticker", "axis", "member", "label", "part", "kind", "counted", "note", "tag",
+                   "period_start", "period_end", "fiscal_year", "value", "context", "role",
+                   "accession", "form", "filed", "source_url", "retrieved_at"]
+
+
+def _load_segments(con, extract_dir: Path) -> None:
+    """Every revenue fact on a segment, product or geography axis of every
+    stored 10-K (segments.py), one row per fact and filing, with whether it
+    is counted in its axis's breakdown and, if not, why (raw.segment_facts).
+    A company without a segments file has no rows."""
+    got = [r for t in config.COMPANIES for r in segments.rows(t, segments.load(extract_dir, t))]
+    con.register("segments_df", pd.DataFrame(got, columns=SEGMENT_COLUMNS))
+    con.execute("CREATE OR REPLACE TABLE raw.segment_facts AS SELECT * REPLACE ("
+                "CAST(axis AS VARCHAR) AS axis, CAST(member AS VARCHAR) AS member, "
+                "CAST(label AS VARCHAR) AS label, CAST(part AS VARCHAR) AS part, "
+                "CAST(kind AS VARCHAR) AS kind, "
+                "CAST(counted AS BOOLEAN) AS counted, CAST(note AS VARCHAR) AS note, "
+                "CAST(tag AS VARCHAR) AS tag, CAST(period_start AS DATE) AS period_start, "
+                "CAST(period_end AS DATE) AS period_end, CAST(fiscal_year AS INTEGER) AS fiscal_year, "
+                "CAST(value AS DOUBLE) AS value, CAST(context AS VARCHAR) AS context, "
+                "CAST(role AS VARCHAR) AS role, CAST(accession AS VARCHAR) AS accession, "
+                "CAST(form AS VARCHAR) AS form, CAST(filed AS DATE) AS filed, "
+                "CAST(source_url AS VARCHAR) AS source_url, "
+                "CAST(retrieved_at AS VARCHAR) AS retrieved_at) FROM segments_df")
+
+
 def _load_ratings(con, path: Path = config.RATINGS_FILE) -> None:
     """The published coverage-to-rating table (data/reference), one row per
     rating band as printed, with its position from the lowest coverage up."""
@@ -321,6 +349,7 @@ def load(con: duckdb.DuckDBPyConnection, extract_dir: Path = config.EXTRACT_DIR,
     _load_prices(con, extract_dir, manifest)
     _load_treasury(con, extract_dir, manifest)
     _load_average_balances(con, extract_dir)
+    _load_segments(con, extract_dir)
     _load_ratings(con)
     _load_filing_text(con, [extract_dir / "filings"] + ([library_dir] if library_dir else []))
 

@@ -54,7 +54,7 @@ def test_section_menu_links_every_section_in_page_order(app):
     view = next(c for c in walk(app.layout) if getattr(c, "id", None) == "company-view")
     ids = [c.id for c in walk(view) if isinstance(getattr(c, "id", None), str)]
     targets = [t for t, _ in SECTIONS]
-    assert len(set(targets)) == len(targets) == 13
+    assert len(set(targets)) == len(targets) == 14
     # Every link's section is in the Company view, in the menu's order.
     assert all(t in ids for t in targets)
     assert sorted(targets, key=ids.index) == targets
@@ -70,7 +70,7 @@ def test_section_menu_is_a_named_nav_of_plain_links():
     assert [(a.href, a.children) for a in links] == [(f"#{t}", label) for t, label in SECTIONS]
     assert all(a.to_plotly_json()["props"]["data-target"] == a.href[1:] for a in links)
     assert [label for _, label in SECTIONS] == [
-        "Statements", "Price", "DuPont", "Quality", "Working capital", "Capital allocation",
+        "Statements", "Price", "Segments", "DuPont", "Quality", "Working capital", "Capital allocation",
         "Return on capital", "Trends", "Valuation history", "Peers", "DCF",
         "Projection", "Residual income"]
 
@@ -79,12 +79,13 @@ def test_cards_sit_in_the_grid_and_the_wide_ones_span_it(app):
     view = next(c for c in walk(app.layout) if getattr(c, "id", None) == "company-view")
     grid = next(c for c in walk(view) if getattr(c, "className", None) == "ed-cards")
     inside = {c.id for c in walk(grid) if isinstance(getattr(c, "id", None), str)}
-    assert {"dupont-card", "quality-card", "trends-card", "history-card", "peers", "dcf-card",
+    assert {"seg-card", "dupont-card", "quality-card", "trends-card", "history-card", "peers", "dcf-card",
             "projection-card", "ri-card"} <= inside
     wide = [c for c in grid.children if "ed-wide" in (getattr(c, "className", "") or "")]
     wide_ids = [{x.id for x in walk(c) if isinstance(getattr(x, "id", None), str)} for c in wide]
-    assert len(wide) == 3
-    assert "trends-card" in wide_ids[0] and wide[1].id == "dcf-card-box" and wide[2].id == "ri-card-box"
+    assert len(wide) == 4
+    assert "seg-card" in wide_ids[0] and "trends-card" in wide_ids[1]
+    assert wide[2].id == "dcf-card-box" and wide[3].id == "ri-card-box"
 
 
 # ---------------------------------------------------------------- the stylesheet on the tokens
@@ -250,15 +251,15 @@ def test_the_committed_browser_run_passed():
     # Every chart fitted: at 375 px none is wider than the 351 px inside a card.
     assert all(p["widest_chart_px"] <= 375 for k, p in r["pages"].items() if " 375 " in k)
     # KO has the DCF and Projection links, the two finance filers the
-    # residual income link instead: 12 and 11 of the 13.
+    # residual income link instead: 13 and 12 of the 14.
     assert len(r["links"]) == 9
     for key, v in r["links"].items():
         assert v["faults"] == [] and all(s["focused"] and s["current"] == "true" for s in v["steps"])
         targets = [s["target"] for s in v["steps"]]
         if key.startswith("KO"):
-            assert "dcf-card" in targets and "ri-card" not in targets and len(targets) == 12
+            assert "dcf-card" in targets and "ri-card" not in targets and len(targets) == 13
         else:
-            assert "ri-card" in targets and "dcf-card" not in targets and len(targets) == 11
+            assert "ri-card" in targets and "dcf-card" not in targets and len(targets) == 12
     # The 11 DCF sliders and the 4 residual income sliders at touch size.
     assert {k: v["sliders"] for k, v in r["sliders"].items()} == {"KO 375": 11, "JPM 375": 4,
                                                                   "BRK-B 375": 4}

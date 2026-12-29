@@ -303,3 +303,54 @@ models:
           - accepted_range:
               arguments:
                 min_value: 1
+  - name: stg_segment_revenue
+    description: >
+      The counted revenue parts of each company, axis and fiscal year from
+      the latest 10-K that gives that axis for that year, with each part's
+      share of consolidated revenue and its growth on the same member a year
+      earlier (from the same 10-K where it prints that year).
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [ticker, axis, fiscal_year, member]
+      - expression_is_true:
+          name: segment_parts_of_a_year_come_from_one_10k
+          arguments:
+            expression: >
+              not exists (select 1 from {{ ref('stg_segment_revenue') }} o
+                          where o.ticker = stg_segment_revenue.ticker
+                          and o.axis = stg_segment_revenue.axis
+                          and o.fiscal_year = stg_segment_revenue.fiscal_year
+                          and o.accession <> stg_segment_revenue.accession)
+      - expression_is_true:
+          name: segment_parts_come_from_the_latest_10k_giving_the_year
+          arguments:
+            expression: >
+              not exists (select 1 from {{ source('raw', 'segment_facts') }} r
+                          where r.counted and r.ticker = stg_segment_revenue.ticker
+                          and r.axis = stg_segment_revenue.axis
+                          and r.fiscal_year = stg_segment_revenue.fiscal_year
+                          and r.filed > stg_segment_revenue.filed)
+      - expression_is_true:
+          name: segment_growth_is_value_over_prior_value
+          arguments:
+            expression: >
+              (growth is null) = not coalesce(prior_value > 0, false)
+              and (growth is null or abs(growth - (value / prior_value - 1)) < 1e-9)
+    columns:
+      - name: axis
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [segment, product, geography]
+      - name: kind
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [segment, elimination, corporate]
+      - name: value
+        data_tests: [not_null]
+      - name: accession
+        data_tests: [not_null]

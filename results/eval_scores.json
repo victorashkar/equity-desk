@@ -1,7 +1,7 @@
 {
   "run": {
     "command": "python -m equity_desk.evaluation --freeze",
-    "started_at": "2026-12-28T16:07:05-08:00",
+    "started_at": "2026-12-28T20:19:47-08:00",
     "machine": {
       "os": "macOS 26.5.1",
       "arch": "arm64",
@@ -17,7 +17,7 @@
       "scikit-learn": "1.9.1",
       "networkx": "3.6.1"
     },
-    "commit": "4b2f78874fdb",
+    "commit": "165518c0cdd0",
     "uncommitted_code_or_data": false
   },
   "extract_retrieved": "2026-12-22",
@@ -26,7 +26,7 @@
     "answer_accuracy": 0.964481,
     "refusal_accuracy": 0.863636,
     "unanswerable_accuracy": 1.0,
-    "check_pass_rate": 0.999973,
+    "check_pass_rate": 0.999975,
     "check_pass_rate_fact": 1.0,
     "check_pass_rate_provision": 1.0,
     "check_pass_rate_table": 1.0,
@@ -46,14 +46,15 @@
     "check_pass_rate_price": 1.0,
     "check_pass_rate_total_return": 1.0,
     "check_pass_rate_cover_classes": 1.0,
+    "check_pass_rate_segments": 1.0,
     "check_pass_rate_multiples_history": 1.0,
     "check_pass_rate_company_view": 1.0
   },
   "counts": {
     "questions": 540,
-    "checks": 1614698,
-    "checks_passed": 1614654,
-    "company_view_figures": 795068
+    "checks": 1779444,
+    "checks_passed": 1779400,
+    "company_view_figures": 870628
   },
   "checks": {
     "fact": {
@@ -2025,6 +2026,54 @@
       },
       "failures": []
     },
+    "segments": {
+      "checked": 89186,
+      "passed": 89186,
+      "pass_rate": 1.0,
+      "by_item": {
+        "counted": {
+          "checked": 27491,
+          "passed": 27491
+        },
+        "fact row": {
+          "checked": 27491,
+          "passed": 27491
+        },
+        "gap": {
+          "checked": 2088,
+          "passed": 2088
+        },
+        "growth": {
+          "checked": 8358,
+          "passed": 8358
+        },
+        "instance URL": {
+          "checked": 778,
+          "passed": 778
+        },
+        "part": {
+          "checked": 8358,
+          "passed": 8358
+        },
+        "reason": {
+          "checked": 2088,
+          "passed": 2088
+        },
+        "revenue": {
+          "checked": 2088,
+          "passed": 2088
+        },
+        "share": {
+          "checked": 8358,
+          "passed": 8358
+        },
+        "sum": {
+          "checked": 2088,
+          "passed": 2088
+        }
+      },
+      "failures": []
+    },
     "multiples_history": {
       "checked": 47012,
       "passed": 47012,
@@ -2050,8 +2099,8 @@
       "failures": []
     },
     "company_view": {
-      "checked": 795068,
-      "passed": 795068,
+      "checked": 870628,
+      "passed": 870628,
       "pass_rate": 1.0,
       "by_card": {
         "beta": {
@@ -2121,6 +2170,10 @@
         "scenarios": {
           "checked": 6477,
           "passed": 6477
+        },
+        "segments": {
+          "checked": 75560,
+          "passed": 75560
         },
         "simulation": {
           "checked": 14892,

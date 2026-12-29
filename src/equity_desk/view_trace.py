@@ -100,6 +100,12 @@ read back and matched to the record it came from:
                its own amount within $1m), the node and link counts, every
                label, hover and the sentence under it to those values; the
                reason, and no chart, where the flow is not drawn
+  segments     the Segments card on each axis the company has: every bar by
+               fiscal year to the sum of the stg_segment_revenue parts it
+               draws (read again here), each consolidated revenue diamond to
+               the raw 10-K revenue, the gap line to that revenue less every
+               part, every hover's value, share, growth, tag and accession,
+               the sentence and the latest year's table by position
   waterfall    on either card, each bar's start and end to
                valuation.attribution or ri_attribution (the default value
                and the value at the sliders) and its labels and sentence to
@@ -138,6 +144,7 @@ from pathlib import Path
 
 from . import config
 from . import multiples as mu
+from . import segments as sgm
 from . import multiples_history as mh
 from . import peers as pr
 from . import projection as pj
@@ -2682,6 +2689,112 @@ def check_quarters(card: Card, con, figs, note: str) -> None:
     card.prose(note, np_, "quarters note")
 
 
+# ------------------------------------------------------------------ segments
+def _in_group(q: dict, g: dict) -> bool:
+    """A part drawn in a series: same label key and kind ('All other' holds segments)."""
+    return q["part"] in g["parts"] and q["kind"] == ("segment" if g["kind"] == "other" else g["kind"])
+
+
+def check_segments(card: Card, src: Sources, axis: str, fig, style, summary: str, table) -> None:
+    """The Segments card on one axis against stg_segment_revenue, read here
+    with its own SQL, and the raw 10-K revenue: every bar by fiscal year to
+    the sum of the parts it draws, each diamond to the raw consolidated
+    revenue, the gap line to revenue less every part, every hover, the
+    sentence and the latest year's table (value, share, growth by position)."""
+    from .views import segments as sgv
+    t, con = src.ticker, src.con
+    rows = con.execute(
+        "SELECT fiscal_year, member, part, label, kind, value, share_of_revenue, prior_value, "
+        "growth, accession, tag FROM staging.stg_segment_revenue WHERE ticker = ? AND axis = ? "
+        "ORDER BY fiscal_year, value DESC, member", [t, axis]).fetchall()
+    if not rows:
+        card.ledger.add(style == {"display": "none"}, t, card.card, f"segments {axis}", "no chart",
+                        "count", "no chart where no part is stored")
+        card.prose(summary, Pool(), f"segments {axis} sentence")
+        return
+    cols = ("fiscal_year", "member", "part", "label", "kind", "value", "share_of_revenue",
+            "prior_value", "growth", "accession", "tag")
+    parts = [dict(zip(cols, r)) for r in rows]
+    groups = sgv.series(parts)
+    years = sorted({q["fiscal_year"] for q in parts})
+    periods = [f"FY{y}" for y in years]
+    revenue = {y: src.years.get(y, {}).get("revenue") for y in years}
+    p = Pool()
+    _fy_pool(p, years)
+    for q in parts:
+        p.add("usd", q["value"], f"stg_segment_revenue {q['label']} FY{q['fiscal_year']}")
+        p.add("usd", q["prior_value"], f"stg_segment_revenue {q['label']} prior value")
+        p.add("pct", q["growth"], f"stg_segment_revenue {q['label']} growth")
+        p.add("pct", q["share_of_revenue"], f"stg_segment_revenue {q['label']} share")
+        p.add("accession", q["accession"], "stg_segment_revenue accession")
+    for y in years:
+        got = [q for q in parts if q["fiscal_year"] == y]
+        total = sum(q["value"] for q in got)
+        p.add("usd", total, f"sum of the parts FY{y}")
+        p.add("usd", sum(q["value"] for q in got if q["kind"] == "segment"), f"segments FY{y}")
+        for kind in ("elimination", "corporate"):
+            p.add("usd", sum(q["value"] for q in got if q["kind"] == kind), f"{kind}s FY{y}")
+        p.add("number", sum(1 for q in got if q["kind"] == "segment"), f"segments counted FY{y}")
+        if revenue[y] is not None:
+            p.add("usd", revenue[y], f"raw 10-K revenue FY{y}")
+            p.add("usd", revenue[y] - total, f"raw revenue less the parts FY{y}")
+            if revenue[y]:
+                p.add("pct", (revenue[y] - total) / revenue[y], f"gap over raw revenue FY{y}")
+        for g in groups:
+            mine = [q["value"] for q in got if _in_group(q, g)]
+            if mine:
+                p.add("usd", sum(mine), f"{g['name']} FY{y}")
+                p.add("number", len(mine), f"{g['name']} parts FY{y}")
+                if revenue[y]:
+                    p.add("pct", sum(mine) / revenue[y], f"{g['name']} share FY{y}")
+    p.add("pct", 0.005, "the half-percent rule")
+    for a in src.accessions:
+        p.add("accession", a, "an accession of the company's filings")
+    names = {g["name"]: g for g in groups}
+    drawn = 0
+    for tr in fig.data:
+        card.ledger.add(list(tr.x) == periods, t, card.card, f"segments {axis} periods",
+                        str(list(tr.x)), "fy", "the fiscal years with parts")
+        known = tr.name in names or tr.name in (sgv.REVENUE_TRACE, sgv.GAP_TRACE)
+        card.ledger.add(known, t, card.card, f"segments {axis} trace", str(tr.name), "trace",
+                        "a part, the revenue or the gap" if known else f"unknown trace {tr.name!r}")
+        if not known:
+            continue
+        for x, y_, cd in zip(tr.x, tr.y, tr.customdata):
+            fy = int(x[2:])
+            got = [q for q in parts if q["fiscal_year"] == fy]
+            if tr.name == sgv.REVENUE_TRACE:
+                want = revenue[fy]
+            elif tr.name == sgv.GAP_TRACE:
+                want = None if revenue[fy] is None else revenue[fy] - sum(q["value"] for q in got)
+            else:
+                mine = [q["value"] for q in got if _in_group(q, names[tr.name])]
+                want = sum(mine) if mine else None
+            card.value(y_, None if want is None else want / 1e6, 1e-6,
+                       f"stg_segment_revenue / raw revenue {x}", f"segments {axis} {tr.name} {x}")
+            card.prose(" ".join(str(c) for c in cd), p, f"segments {axis} {tr.name} {x} hover")
+            drawn += 1
+    card.ledger.add(drawn > 0, t, card.card, f"segments {axis} drawn", str(drawn), "count",
+                    "bars and points drawn")
+    card.prose(summary, p, f"segments {axis} sentence")
+    _, body = rows_of(table)
+    last = [q for q in parts if q["fiscal_year"] == years[-1]]
+    card.ledger.add(len(body) == len(last) + 1, t, card.card, f"segments {axis} table rows",
+                    str(len(body)), "count", f"{len(last)} parts and the revenue row")
+    for q, cells in zip(last, body):
+        card.cell(text_of(cells[1]), q["value"], f"stg_segment_revenue {q['label']}",
+                  f"segments {axis} table {q['label']} value", "usd_m")
+        card.cell(text_of(cells[2]), q["share_of_revenue"], f"{q['label']} share",
+                  f"segments {axis} table {q['label']} share", "pct")
+        card.cell(text_of(cells[3]), q["growth"], f"{q['label']} growth",
+                  f"segments {axis} table {q['label']} growth", "pct")
+        card.prose(text_of(cells[5]), p, f"segments {axis} table {q['label']} source")
+    if body:
+        card.cell(text_of(body[-1][1]), revenue[years[-1]], "raw 10-K revenue",
+                  f"segments {axis} table revenue", "usd_m")
+        card.prose(text_of(body[-1][5]), p, f"segments {axis} table revenue source")
+
+
 # ------------------------------------------------------------------ income flow
 def check_income_flow(card: Card, src: Sources, period: str | None, fig, note: str) -> None:
     """The Trends card's income flow for `period` against the raw 10-K values:
@@ -2902,6 +3015,11 @@ def check_company(ledger: Ledger, ctx: Context, ticker: str) -> None:
     fperiod = next((p for p in trends_mod.bridge_periods(con, ticker) if p != "TTM"), None)
     check_income_flow(Card(ledger, ticker, "income flow"), src, fperiod,
                       ffig_ if fstyle != {"display": "none"} else None, fnote)
+    from .views import segments as sgv
+    # Each axis the company has; with none, the card's empty state on the first.
+    for axis in sgm.axes_of(con, ticker) or ["segment"]:
+        sfig, sstyle, stext, stable = sgv.segment_panel(con, ticker, axis, True)
+        check_segments(Card(ledger, ticker, "segments"), src, axis, sfig, sstyle, stext, stable)
     *qfigs, qnote = trv.quarter_panel(con, ticker, True)
     check_quarters(Card(ledger, ticker, "quarterly trends"), con, qfigs, qnote)
     dfig, datt, deq, dtable = dpv.dupont_panel(con, ticker, True)

@@ -295,6 +295,12 @@ def figures(wh) -> dict:
         split, totals, yields = capital_allocation_panel(wh, ticker, ticker != "JPM")[:3]
         out[f"ca-chart {ticker}"], out[f"ca-totals {ticker}"], out[f"ca-yield {ticker}"] = \
             split, totals, yields
+    # Segments: Apple's five product lines (every part drawn, no gap line)
+    # and Caterpillar's business segments (eliminations below zero, corporate
+    # hatched, a gap line).
+    from equity_desk.views.segments import segment_panel
+    out["seg-chart AAPL"] = segment_panel(wh, "AAPL", "product", True)[0]
+    out["seg-chart CAT"] = segment_panel(wh, "CAT", "segment", False)[0]
     # Credit: Coca-Cola (every coverage inside the axis) and Nvidia (coverage
     # above 12x drawn at the edge, its own value in the Coverage column).
     from equity_desk.views.credit import credit_block

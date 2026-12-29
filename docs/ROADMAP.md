@@ -1011,6 +1011,22 @@ step adds trading, broker connections or investment advice.
   100 latest years and folds a removed R&D tag; the view trace checks every
   node, link, label and hover (7,520 figures); axe-core runs on the card in
   both themes; screenshots at 375 and 1280 px.
+- After 1.0.0 (issue #165): revenue by segment. `segments.py` reads every
+  10-K and 10-KT filed since 2019 through the rate-limited cache: the
+  revenue facts on the business segment, product or service and geography
+  axes, and the filing's presentation and label linkbases to choose the
+  table each axis is reported in, its labels, its eliminations and
+  corporate lines, and drop subtotals on the product and geography axes.
+  Parts are joined across filings by member or label; the latest 10-K wins
+  a restated year and the history is kept in `raw.segment_facts`. The dbt
+  mart `segment_revenue` sums each axis per year against consolidated
+  revenue with the gap and a reason; schema tests hold the key, the axis
+  vocabulary and the sum within 0.5% or a named reason. The Segments card
+  draws the stacked bars, revenue, the gap line, share and growth with a
+  'Show data' table. `tests/test_segments.py` works Apple's product lines
+  and Microsoft's segments for fiscal 2025 by hand and parses a toy
+  instance with two axes and an elimination; the evaluation suite's
+  `segments` family recomputes 89,186 values from the stored instances.
 
 ## Design changes
 

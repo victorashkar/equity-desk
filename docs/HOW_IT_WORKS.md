@@ -351,6 +351,123 @@ operating margin and EV/EBIT read "not available".
 Apple's year to 28 September 2024 is FY2024; Walmart's year to 31 January 2025 is
 FY2025, which is also what Walmart calls it.
 
+### Revenue by segment: what the company sells and where
+
+The first page of an equity research note says what the company sells and
+where it sells it. A 10-K answers that in three tables:
+
+- **Business segments.** The parts the managers run and judge separately
+  (accounting standard ASC 280): Microsoft's Productivity and Business
+  Processes, Intelligent Cloud and More Personal Computing; Apple's five
+  regions (Americas, Europe, Greater China, Japan, Rest of Asia Pacific).
+- **Products and services.** Revenue by what is sold: Apple's iPhone, Mac,
+  iPad, Wearables and Services.
+- **Geography.** Revenue by where the customer is: Apple's United States,
+  China and other countries.
+
+In the XBRL file each part is the revenue fact with a label attached that
+says which part it is: an *axis* (StatementBusinessSegmentsAxis,
+ProductOrServiceAxis or StatementGeographicalAxis) and a *member* on it
+(IPhoneMember). The SEC's company facts file keeps only facts about the
+company as a whole, so, as with the share classes, every part is dropped.
+`segments.py` reads them from each 10-K's own XBRL file (every 10-K filed
+since 2019: 778 for the 100 companies; Airbnb's first, from 2021, has no
+XBRL instance), together with two smaller files that come with it: the
+*presentation* file, which says which members each table of the 10-K shows,
+and the *label* file, which gives each member the name the table prints.
+
+**One split per axis.** An axis can hold two splits of the same revenue.
+Apple's income statement splits net sales into Products and Services; its
+revenue note splits them into iPhone, Mac, iPad, Wearables and Services. Both
+use the product axis, so adding up every member would count Services twice
+and the total would be far above revenue. The presentation file says which
+members sit in which table, so the rule is: for each axis, take the table
+whose members have the most revenue figures for the filing's year (5 beats
+2). The other split is stored, marked "member of another breakdown", and not
+added.
+
+**Subtotals in a flat list.** Some product and country tables print a
+subtotal beside its parts in one list. Meta's geography table has US &
+Canada $78,866m, Europe $46,569m, Asia Pacific $53,817m, Rest of World
+$21,714m, and also the United States $74,780m, which is inside US & Canada.
+All five add up to $275,746m, well above revenue of $200,966m. When a product
+or country list adds up to more than 0.5% above the filing's own revenue,
+the rule keeps the largest set of its members that adds up to that revenue
+within 0.1%: here the four regions, exactly $200,966m; the United States is
+stored as a memo line. Business segments never get this treatment: by the
+standard they do not overlap, so segments that add up to more than revenue
+mean something else (below).
+
+**Eliminations and corporate.** A segment can sell to another segment. Say
+a parts division sells $10m of components to the assembly division, which
+sells the finished goods to customers for $100m. The two segments report
+$10m and $100m of revenue, $110m in all, but the company as a whole sold
+only $100m to anyone outside it. The $10m is removed in the reconciliation
+as an **intersegment elimination**, a negative line. Other lines sit between
+the segments and the total as **corporate** or **all other** items: small
+businesses that are not a reportable segment, hedging gains booked at head
+office. Disney's FY2025: Entertainment $42,466m + Experiences $36,156m +
+Sports $17,672m = $96,294m, less eliminations of $1,869m = $94,425m, its
+revenue exactly. The app draws eliminations below zero and corporate items
+hatched, because neither is a segment.
+
+**Does it add up?** The `segment_revenue` mart adds each axis up for every
+year and compares it with the consolidated revenue the rest of the app uses.
+When the segments alone are within 0.5% of revenue, there is nothing to
+explain (Apple's five product lines for FY2025: $209,586m + $33,708m +
+$28,023m + $35,686m + $109,158m = $416,161m, its net sales; Microsoft's
+three segments: $120,810m + $106,265m + $54,649m = $281,724m). Otherwise the
+row names the reason:
+
+- *eliminations*, *corporate*, or both: those lines close the difference to
+  within 0.5% (Disney above);
+- *not exhaustive*: the parts add up to less than revenue. Many companies tag
+  only some regions (Union Pacific tags Mexico, 12% of revenue, and nothing
+  else) or only their largest drugs, or leave a reconciling line untagged
+  (Caterpillar's FY2025 parts leave $5,339m, 7.9% of revenue, unexplained);
+- *exceeds revenue*: the parts add up to more. Usually segment revenue
+  before intersegment sales are removed, with the removal not tagged
+  (UnitedHealth's four segments add up to $621,003m against revenue of
+  $447,567m: Optum sells heavily to UnitedHealthcare);
+- *no consolidated revenue*: the year has no stored revenue (7 old years).
+
+The gap is never forced to zero: an axis that does not add up is shown as
+it is, with the gap drawn as a line on the chart.
+
+**Restated years.** Companies reorganise. Microsoft moved products between
+its segments in fiscal 2025 and its FY2025 10-K restated fiscal 2024:
+Intelligent Cloud's FY2024 revenue was $105,362m in the FY2024 10-K and
+$87,464m after the move. Each 10-K prints three years, so a year can be in
+three filings. As with every other figure, the latest 10-K that prints a
+year wins, so FY2024 reads $87,464m, and the growth to FY2025 ($106,265m) is
+21.5%, measured on the same basis. The old figure stays in the warehouse
+table (raw.segment_facts) as history, with its accession.
+
+**Growth and share.** Each part's share is its revenue over the
+consolidated revenue (iPhone: $209,586m / $416,161m = 50.4% in FY2025). Its
+growth compares it with the same part a year earlier, taken from the same
+10-K where it prints that year, so a restated year is compared with its own
+restated past. A part is followed by its name as well as its XBRL member,
+because companies rename members without changing what the table prints
+(Johnson & Johnson's Europe moved from one standard member to another) and
+reword names without changing the member (Microsoft's "LinkedIn
+Corporation" became "LinkedIn").
+
+**On the Company view** the Segments card has a switch for the axis (only
+the ones the company tags), a stacked bar per year (up to six parts, else the
+five largest and "All other"), consolidated revenue as a diamond, the gap as
+a dotted line when it is not zero, a table of the latest year's parts with
+their share, growth, XBRL tag and accession, and a 'Show data' table.
+
+**How it is checked.** `tests/test_segments.py` works Apple's and
+Microsoft's figures above by hand from their 10-Ks, and runs the parser on a
+small made-up XBRL file with two axes and an elimination. dbt schema tests
+hold one row per company, axis and year, the axis and reason vocabularies,
+and the rule that the segments are within 0.5% of revenue or the row names a
+reason. The evaluation suite's `segments` family rebuilds every stored
+figure from the files in the extract (89,186 checks), and the Company view
+trace matches every number the card prints to its source.
+
 ## 3. The ratios
 
 Each ratio is one line of arithmetic on the clean table. Hover a ratio name in
@@ -4713,7 +4830,7 @@ segment's sales, goes to the passage search.
   2025, while its revenue was read from a tag that covers commissions and
   fees only; reading its net revenue instead (section 2) cleared them.
 
-## 14. The evaluation suite: 1,614,698 checks and 540 questions
+## 14. The evaluation suite: 1,779,444 checks and 540 questions
 
 Section 13 lists tests written for one case at a time. The evaluation suite
 (`python -m equity_desk.evaluation`) checks everything at once, and its
@@ -4725,7 +4842,7 @@ with `--freeze`.
 
 To see this for yourself, run `python -m equity_desk.evaluation --check`. It
 takes about two minutes and prints, among other lines, "Financial checks:
-1,614,654 of 1,614,698 pass" and "Questions: 540", then "No score below
+1,779,400 of 1,779,444 pass" and "Questions: 540", then "No score below
 results/eval_scores.json." Those totals are the `counts` at the top of that
 file. The automatic build runs the same command in the step called
 "Evaluation suite" in `.github/workflows/ci.yml`. If any score, or the number
@@ -4936,6 +5053,15 @@ database, and compare.
   company's latest count must be the newest summed filing: Visa's
   1,854,387,244 class A equivalents from 10-K 0001403161-26-000134.
 
+- **Revenue by segment (89,186 checks, all pass).** The check reads the
+  stored 10-K files again with its own code, not with `segments.py`: each
+  filing's instance URL (778), every revenue fact on the three axes against
+  its row in the warehouse, and whether it is counted, worked again from the
+  presentation tables, labels and rules (27,491 rows, two checks each). For
+  each part of each year (8,358) it checks which part the member belongs to,
+  its share of revenue and its growth on the year before; for each company,
+  axis and year (2,088) the sum of the parts, the 10-K revenue it is set
+  against, the gap and the reason given when the gap is above 0.5%.
 - **Month-end multiples (47,012 checks, all pass).** For every company and
   month end (11,753), the multiples are worked out again from the raw files
   by separate Python code: the last close of the month from the price file,
@@ -4945,7 +5071,7 @@ database, and compare.
   then, the split factor from the price data's split file, the enterprise
   value and the three multiples. Four checks a month end: the inputs, P/E,
   EV/EBIT and EV/revenue, "not available" ones included.
-- **Every figure on the Company view (795,068 checks, all pass).** The
+- **Every figure on the Company view (870,628 checks, all pass).** The
   checks above test the database. This one tests the page a reader sees.
   For each of the 100 companies it draws the Company view exactly as the app
   does: the four statements with every stored year and the TTM column, the
@@ -4953,7 +5079,7 @@ database, and compare.
   TTM), the valuation snapshot, the DCF card at its default sliders with the
   waterfall, beta panel (with the Blume switch off and on), scenarios, tornado, Monte Carlo panel, football field,
   terminal value check, credit section, 3D view and projection
-  (for a bank, the residual income card and its waterfall instead), the DuPont card, the quality card, the capital allocation card, the Trends card by quarter, its income flow for the latest fiscal year (every box and band against the raw 10-K lines and the derived boxes worked again from them), and the valuation history on P/E,
+  (for a bank, the residual income card and its waterfall instead), the DuPont card, the quality card, the capital allocation card, the Trends card by quarter, its income flow for the latest fiscal year (every box and band against the raw 10-K lines and the derived boxes worked again from them), the Segments card on every axis the company has (every bar, revenue marker, gap point, hover and table cell against the staged parts and the raw 10-K revenue), and the valuation history on P/E,
   EV/EBIT and EV/revenue. Then it reads every number off the page, in the
   text, in the hover notes and in the charts, and asks where each one came
   from.
