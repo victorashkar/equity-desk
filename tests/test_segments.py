@@ -33,6 +33,38 @@ Microsoft, fiscal 2025 (year ended 30 June 2025), from its FY2026 10-K
     its FY2024 10-K had Intelligent Cloud at 105,362, the restated figure is
     87,464. The latest 10-K that prints a year gives its split, so FY2024
     reads 87,464 and the 105,362 stays in raw.segment_facts as history.
+
+Segment operating income, fiscal 2025, US$ millions. Microsoft, the same
+Note 19 (it allocates its corporate costs, so nothing is left to reconcile):
+
+                                        Revenue  Operating income   Margin
+    Productivity and Business Processes 120,810            69,773   57.75%
+    Intelligent Cloud                   106,265            44,589   41.96%
+    More Personal Computing              54,649            14,166   25.92%
+    Total                               281,724           128,528   45.62%
+
+    69,773 + 44,589 + 14,166 = 128,528, the income statement's operating
+    income exactly. Productivity's margin: 69,773 / 120,810 = 57.75%; its
+    share of profit 69,773 / 128,528 = 54.29% on 42.88% of revenue.
+
+Apple, the same FY2026 10-K, Note 13 (segment information), whose segment
+table has a Corporate column:
+
+                            Net sales  Operating income   Margin
+    Americas                  178,353            72,480   40.64%
+    Europe                    111,032            47,739   43.00%
+    Greater China              64,377            26,917   41.81%
+    Japan                      28,703            13,955   48.62%
+    Rest of Asia Pacific       33,696            14,586   43.29%
+    Segments                  416,161           175,677
+    Corporate                       -           (42,627)
+    Total                     416,161           133,050   31.97%
+
+    72,480 + 47,739 + 26,917 + 13,955 + 14,586 = 175,677. Corporate is
+    research and development of 34,550 and general and administrative of
+    8,077, together 42,627. 175,677 - 42,627 = 133,050, operating income
+    exactly. The Americas: 72,480 / 178,353 = 40.64%, 72,480 / 175,677 =
+    41.26% of the segments' profit on 178,353 / 416,161 = 42.86% of revenue.
 """
 
 from __future__ import annotations
@@ -297,7 +329,169 @@ def test_latest_filing_gives_a_restated_year():
     assert sg.latest([old, new]) == [new]
 
 
+# ------------------------------------------------------------ segment profit
+def _profit_xml(values: dict[str, float], tag="OperatingIncomeLoss") -> str:
+    return "".join(f'<us-gaap:{tag} contextRef="{c}" unitRef="usd">{v}</us-gaap:{tag}>'
+                   for c, v in values.items())
+
+
+OPER = {CONS: "us-gaap:OperatingSegmentsMember"}
+PROFIT_CONTEXTS = CONTEXTS + "".join([
+    _context("segC", {SEG: "toy:CMember", **OPER}),
+    _context("segBC", {SEG: "toy:BAndCMember", **OPER}),
+    _context("corp", {CONS: "us-gaap:CorporateNonSegmentMember"}),
+    _context("memo", {CONS: "us-gaap:MaterialReconcilingItemsMember"}),
+    _context("segBop", {SEG: "toy:BMember", **OPER}),
+])
+
+
+def _profit_filing(xml: str, members=("AMember", "BMember", "CMember", "BAndCMember")) -> dict:
+    """A toy 10-K: its instance parsed, and one table listing `members` flat."""
+    body = INSTANCE.replace("{contexts}", PROFIT_CONTEXTS).replace("</xbrli:xbrl>", xml + "</xbrli:xbrl>")
+    return {"accession": "0000999-26-000001", "form": "10-K", "filed": "2026-02-15",
+            "source_url": "https://example.test/toy_htm.xml", "retrieved_at": "2026-12-28",
+            "roles": [{"role": "http://toy/role/Segments", "reconciling": [],
+                       "axes": {"segment": [[f"toy:{m}", []] for m in members]}}],
+            "labels": {}, **sg.parse_filing(body.encode(), CIK)}
+
+
+def _profit_rows(filing: dict) -> dict[str, tuple]:
+    return {r["label"]: (r["value"], r["kind"], r["counted"]) for r in sg.filing_rows("TOY", filing)
+            if r["measure"] != "revenue"}
+
+
+def test_toy_profit_with_an_elimination_and_a_corporate_line():
+    """Segments 30 + 12 + 6 = 48, less an elimination of 3 and corporate
+    costs of 10 = 35, the consolidated operating income. 'B and C' (12 + 6 =
+    18) is a subtotal (tried before A, which is 12 + 18), and 48 on a reconciling member repeats the segments."""
+    filing = _profit_filing(_profit_xml({"total": 35, "segA": 30, "segB": 12, "segBop": 12, "segC": 6,
+                                         "segBC": 18, "elim": -3, "corp": -10, "memo": 48,
+                                         "quarter": 9, "aInProduct": 5, "entity": 7}))
+    # The revenue facts are as before, and a quarter, a product within a
+    # segment and a subsidiary are left out of the profit facts too.
+    assert len(filing["facts"]) == 8 and [t["val"] for t in filing["profit_totals"]] == [35]
+    assert sorted(f["val"] for f in filing["profit_facts"]) == [-10, -3, 6, 12, 12, 18, 30, 48]
+    rows = [r for r in sg.filing_rows("TOY", filing) if r["measure"] == "operating_income"]
+    counted = {r["label"]: (r["value"], r["kind"]) for r in rows if r["counted"]}
+    assert counted == {"A": (30, "segment"), "B": (12, "segment"), "C": (6, "segment"),
+                       "Intersegment elimination": (-3, "elimination"),
+                       "Corporate, non-segment": (-10, "corporate")}
+    assert sum(v for v, _ in counted.values()) == 35
+    assert all(r["filing_total"] == 35 and r["axis"] == "segment" for r in rows)
+    notes = {(r["member"].split(":")[1], r["note"]) for r in rows if not r["counted"]}
+    assert notes == {
+        ("BAndCMember", "a subtotal of other segments, or a part of one"),
+        ("BMember", "the same part is given without the operating segments member"),
+        ("MaterialReconcilingItemsMember",
+         "a total or memo line: the segments and the other items already reconcile")}
+
+
+def test_reconciling_items_that_do_not_close_the_gap_are_kept():
+    """48 - 3 - 10 = 35 against 20: 15 of costs are not tagged. No set of the
+    items closes it, so all count except the one repeating the segments' sum."""
+    got = _profit_rows(_profit_filing(_profit_xml({"total": 20, "segA": 30, "segB": 12, "segC": 6,
+                                                   "elim": -3, "corp": -10, "memo": 48})))
+    assert {k for k, v in got.items() if v[2]} == {"A", "B", "C", "Intersegment elimination",
+                                                   "Corporate, non-segment"}
+
+
+def test_profit_measure_is_the_one_most_segments_report():
+    """Three segments on income before tax beat two on operating income; an
+    equal number goes to operating income; one segment is not a split."""
+    pretax = sg.CONCEPTS_BY_KEY["pretax_income"].tags[0]
+    three = _profit_xml({"segA": 9, "segB": 2, "segC": 1}, pretax)
+
+    def measure(xml):
+        return {r["measure"] for r in sg.filing_rows("TOY", _profit_filing(xml))
+                if r["counted"] and r["measure"] != "revenue"}
+    assert measure(three + _profit_xml({"segA": 4, "segB": 3})) == {"pretax_income"}
+    assert measure(three + _profit_xml({"segA": 4, "segB": 3, "segC": 2})) == {"operating_income"}
+    assert measure(_profit_xml({"segA": 4})) == set()
+    # Gross profit is not a measure of segment profit here.
+    assert measure(_profit_xml({"segA": 4, "segB": 3}, "GrossProfit")) == set()
+
+
+def test_a_parent_in_the_tree_gives_way_to_parts_that_add_up_to_it():
+    vals = {"P": 18.0, "B": 12.0, "C": 6.0, "A": 30.0}
+    tree = [["t:A", []], ["t:P", [["t:B", []], ["t:C", []]]]]
+    assert sg._resolve(tree, vals) == (["A", "B", "C"], ["P"])
+    # C is not tagged: B alone is not P, so P stands for them.
+    assert sg._resolve(tree, {k: v for k, v in vals.items() if k != "C"}) == (["A", "P"], ["B"])
+
+
+def test_a_flat_subtotal_must_add_up_in_every_shared_year():
+    now = {"T": 5.0, "A": 3.0, "B": 2.0, "D": 9.0}
+    assert sg.flat_subtotals(list(now), {"2025": now}, "2025") == ["T"]
+    # The year before, T was not A + B: a coincidence, so T is a segment.
+    assert sg.flat_subtotals(list(now), {"2025": now, "2024": {**now, "T": 7.0}}, "2025") == []
+
+
+def test_a_business_named_corporate_is_a_segment():
+    assert sg.kind_of("jpm:CorporateAndInvestmentBankMember") == "segment"
+    assert sg.kind_of("mcd:InternationalDevelopmentalLicensedMarketsandCorporateMember") == "segment"
+    assert sg.kind_of("sbux:CorporateAndOtherMember") == "corporate"
+    assert sg.kind_of("us-gaap:CorporateNonSegmentMember") == "corporate"
+
+
 # ------------------------------------------------------------ the 10-Ks, by hand
+def _profit(wh, ticker, year):
+    return {q["label"]: q for q in sg.profit_lines(wh, ticker) if q["fiscal_year"] == year}
+
+
+def test_microsoft_fy2025_segment_operating_income_by_hand(wh):
+    got = _profit(wh, "MSFT", 2025)
+    assert {k: q["value"] / 1e6 for k, q in got.items()} == {
+        "Productivity and Business Processes": 69_773, "Intelligent Cloud": 44_589,
+        "More Personal Computing": 14_166}
+    pbp = got["Productivity and Business Processes"]
+    assert pbp["margin"] == pytest.approx(69_773 / 120_810) == pytest.approx(0.5775, abs=5e-5)
+    assert pbp["share_of_profit"] == pytest.approx(69_773 / 128_528)      # 54.29%
+    assert pbp["share_of_revenue"] == pytest.approx(120_810 / 281_724)    # 42.88%
+    assert got["Intelligent Cloud"]["margin"] == pytest.approx(44_589 / 106_265)
+    assert (pbp["segments_sum"], pbp["reconciling_sum"], pbp["consolidated"], pbp["gap"],
+            pbp["reason"]) == (128_528e6, 0, 128_528e6, 0, None)
+    assert {(q["tag"], q["accession"]) for q in got.values()} == {
+        ("OperatingIncomeLoss", "0001193125-26-323660")}
+
+
+def test_apple_fy2025_segment_operating_income_by_hand(wh):
+    got = _profit(wh, "AAPL", 2025)
+    assert {k: (q["value"] / 1e6, q["revenue"] and q["revenue"] / 1e6) for k, q in got.items()} == {
+        "Americas": (72_480, 178_353), "Europe": (47_739, 111_032), "Greater China": (26_917, 64_377),
+        "Japan": (13_955, 28_703), "Rest of Asia Pacific": (14_586, 33_696),
+        "Corporate non-segment": (-42_627, None)}
+    am, corporate = got["Americas"], got["Corporate non-segment"]
+    assert am["margin"] == pytest.approx(72_480 / 178_353)               # 40.64%
+    assert am["share_of_profit"] == pytest.approx(72_480 / 175_677)      # 41.26%
+    assert am["share_of_revenue"] == pytest.approx(178_353 / 416_161)    # 42.86%
+    assert corporate["kind"] == "corporate" and corporate["margin"] is None
+    assert corporate["value"] == -(34_550 + 8_077) * 1e6
+    assert (am["segments_sum"], am["reconciling_sum"], am["consolidated"], am["gap"], am["reason"]) \
+        == (175_677e6, -42_627e6, 133_050e6, 0, "reconciling items")
+    assert am["company_margin"] == pytest.approx(133_050 / 416_161)      # 31.97%
+
+
+def test_profit_that_does_not_reconcile_names_why(wh):
+    def reason(t, y):
+        return {q["reason"] for q in _profit(wh, t, y).values()}
+    # AMD tags its 4,007 of unallocated costs as a positive amount:
+    # 3,603 + 2,855 + 1,243 - 4,007 = 3,694.
+    assert reason("AMD", 2025) == {"sign as tagged"}
+    assert reason("ORCL", 2026) == {"untagged costs"}
+    assert reason("BRK-B", 2025) == {"untagged income"}
+    assert reason("TJX", 2026) == {"no consolidated figure"}
+    # UnitedHealth's 'Total Optum' (9,539) is Health, Insight and Rx added up.
+    unh = _profit(wh, "UNH", 2025)
+    assert len([q for q in unh.values() if q["kind"] == "segment"]) == 4
+    assert next(iter(unh.values()))["gap"] == 0
+
+
+def test_profit_coverage(wh):
+    n, years = wh.execute("SELECT count(DISTINCT ticker), count(DISTINCT ticker || fiscal_year) "
+                          "FROM mart.segment_profit").fetchone()
+    assert (n, years) == (64, 558)
+
+
 def _parts(wh, ticker, axis, year):
     return {r[0]: r[1:] for r in wh.execute(
         "SELECT label, value / 1e6, share_of_revenue, growth, accession, tag "
@@ -350,7 +544,8 @@ def test_microsoft_fy2024_is_the_restated_split(wh):
     assert got["Intelligent Cloud"][0] == 87_464
     history = wh.execute(
         "SELECT accession, value / 1e6 FROM raw.segment_facts WHERE ticker = 'MSFT' "
-        "AND axis = 'segment' AND fiscal_year = 2024 AND label = 'Intelligent Cloud' "
+        "AND axis = 'segment' AND measure = 'revenue' AND fiscal_year = 2024 "
+        "AND label = 'Intelligent Cloud' "
         "AND counted ORDER BY filed").fetchall()
     assert history == [("0000950170-24-087843", 105_362), ("0000950170-25-100235", 87_464),
                        ("0001193125-26-323660", 87_464)]
@@ -471,6 +666,7 @@ def test_fetch_reads_each_10k_since_2019_through_the_cached_client(tmp_path, mon
     doc = json.loads((tmp_path / "sec" / "segments_TOY.json").read_text())
     (f,) = doc["filings"]
     assert f["source_url"] == base + "toy-20251231_htm.xml" and len(f["facts"]) == 8
+    assert f["profit_facts"] == f["profit_totals"] == []
     assert f["labels"]["AMember"] == {"terse": "Alpha", "label": "Alpha Segment"}
     # A second run reads everything from the cache.
     again = _Edgar()

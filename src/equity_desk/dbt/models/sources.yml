@@ -61,7 +61,9 @@ sources:
       - name: segment_facts
         description: >
           Every full-year revenue fact on the business segment, product or
-          service, or geography axis of each 10-K's own XBRL instance since
+          service, or geography axis, and every operating income, pre-tax
+          income or net income fact on the business segment axis with its
+          reconciling items (`measure` says which), of each 10-K's own XBRL instance since
           2019 (segments.py), one row per fact and filing: axis, member and
           its label, kind (segment, elimination, corporate), tag, period,
           context, the presentation role of the axis's breakdown, accession
@@ -75,6 +77,13 @@ sources:
                   name: segment_facts_axis_vocabulary
                   arguments:
                     values: [segment, product, geography]
+          - name: measure
+            data_tests:
+              - not_null
+              - accepted_values:
+                  name: segment_facts_measure_vocabulary
+                  arguments:
+                    values: [revenue, operating_income, pretax_income, net_income]
           - name: kind
             data_tests:
               - not_null
@@ -91,6 +100,10 @@ sources:
               name: segment_fact_is_a_full_year
               arguments:
                 expression: period_end - period_start between 350 and 380
+          - expression_is_true:
+              name: segment_profit_facts_are_on_the_segment_axis
+              arguments:
+                expression: measure = 'revenue' or axis = 'segment'
   - name: normalised
     schema: staging
     tables:

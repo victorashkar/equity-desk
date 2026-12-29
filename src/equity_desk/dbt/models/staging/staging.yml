@@ -327,7 +327,8 @@ models:
           arguments:
             expression: >
               not exists (select 1 from {{ source('raw', 'segment_facts') }} r
-                          where r.counted and r.ticker = stg_segment_revenue.ticker
+                          where r.counted and r.measure = 'revenue'
+                          and r.ticker = stg_segment_revenue.ticker
                           and r.axis = stg_segment_revenue.axis
                           and r.fiscal_year = stg_segment_revenue.fiscal_year
                           and r.filed > stg_segment_revenue.filed)

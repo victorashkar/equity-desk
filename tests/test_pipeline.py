@@ -352,16 +352,23 @@ def test_schema_tests_pass_on_the_extract(tmp_path):
     normal equations within 1e-9, a second figure never lowering R-squared,
     residual = actual - fitted within 1e-9 and averaging zero in each fit,
     and the value per share equal to the bridge at the fitted multiple, which
-    at the actual multiple gives back the close."""
+    at the actual multiple gives back the close. 19 on segment profit (issue
+    #175) make 445: the measure of raw.segment_facts and profit only on the
+    segment axis, one line per company, year and member of segment_profit
+    from one 10-K and one tag, the lines within 0.5% of the consolidated
+    figure or a named reason (and a reason only then, an 'untagged' one only
+    with a gap of its sign), the sums those of the lines, margin = profit /
+    revenue, margins and shares for segments only and the shares adding up
+    to one."""
     db = _computed_warehouse(tmp_path)
     out = pipeline.schema_tests(db, "2026-12-22", tmp_path / "dbt")
     assert out["ran"] is True
-    assert (out["tests"], out["pass"], out["warn"], out["fail"], out["error"]) == (426, 424, 2, 0, 0)
+    assert (out["tests"], out["pass"], out["warn"], out["fail"], out["error"]) == (445, 443, 2, 0, 0)
     assert out["failed"] == []
     assert out["warned"] == ["buybacks_negative_for_review (1 rows)",
                             "net_margin_above_1_for_review (1 rows)"]
     assert pipeline.format_schema_tests(out).startswith(
-        "dbt schema tests: 426 run, 424 pass, 2 warn, 0 fail, 0 error")
+        "dbt schema tests: 445 run, 443 pass, 2 warn, 0 fail, 0 error")
 
 
 @needs_dbt
