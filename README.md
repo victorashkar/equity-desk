@@ -31,8 +31,7 @@ How each number is built, without code, is in [docs/HOW_IT_WORKS.md](docs/HOW_IT
 
 A student or junior analyst researching a company usually moves between a screener, a spreadsheet DCF, a chart site and the filings themselves, and none of them says where a number came from. A screener shows a margin or a P/E without the filing, the tag or the formula behind it. Reading the raw SEC data instead is harder than it looks:
 
-- Companies change tags. 41 of the 100 companies here file revenue under more than one
-  XBRL tag over the years, so reading one fixed tag makes revenue stop in mid-history.
+- Companies change tags. 41 of the 100 companies here file revenue under more than one XBRL tag over the years, so reading one fixed tag makes revenue stop in mid-history.
 - Past figures change. Each 10-K repeats earlier years, and 2,002 of 30,482 reported figures (6.6%) differ between the first filing and the latest, through stock splits, restatements and corrected errors.
 - Lines are missing. On the latest fiscal year only 83.3% of 25 core concepts are reported
   or derivable, and only 4 of 100 companies have all 25; a gap filled with zero looks like
@@ -63,8 +62,7 @@ rather than to the app's own output.
   checked against twelve filers' FY2025 10-Ks.
   Anything else untagged stays empty: a ratio with an empty input is empty, and the
   screener shows it as "not available" and sorts it last instead of treating it as zero.
-- Formulas in the open: ratios and multiples are SQL (dbt models) that store their formula
-  text next to each value, so the app can show how a figure was built.
+- Formulas in the open: ratios and multiples are SQL (dbt models) that store their formula text next to each value, so the app can show how a figure was built.
 - Independent checks: the evaluation suite rereads the raw 10-K rows and traces all 32,564
   stored facts, rebuilds every provision for credit losses from its raw parts, traces each average interest-earning assets figure to its 10-K passage, recomputes all 15,984 ratios and 4,909 DCF and market-multiple inputs (every bridge line among them) from them in
   separate Python, and traces all 248,999 stored daily price rows and 41 split events to the raw
@@ -316,7 +314,7 @@ flowchart LR
 
 ## Results
 
-Every number here was produced on 29 December 2026 on commit `040cbdf` with no uncommitted code or data, on an Apple M3 Ultra (28 cores, 96 GB) under macOS 26.5.1, Python 3.11.16. Each results file repeats this under `"run"`. Counts and scores are the same on any machine (CI recomputes them); timings are from this machine only.
+Every number here was produced on 29 December 2026 on commit `aa27aee` with no uncommitted code or data, on an Apple M3 Ultra (28 cores, 96 GB) under macOS 26.5.1, Python 3.11.16. Each results file repeats this under `"run"`. Counts and scores are the same on any machine (CI recomputes them); timings are from this machine only.
 
 | Command | Writes |
 |---|---|
@@ -347,10 +345,10 @@ Every number here was produced on 29 December 2026 on commit `040cbdf` with no u
 | dbt schema tests | 395 of 397 pass; 2 warn-only lists for review: 1 net margin above 100% (CME 2017) and 1 negative buyback line as filed (GE 2016) |
 | Daily prices: every stored row, end date and split event against the raw Yahoo file | 248,999 of 248,999 rows, 102 of 102 end dates, 41 of 41 splits; 7 one-day moves above 40% flagged (AppLovin once, Carvana six times), no gaps |
 | Yahoo download of ten years (range=10y) for 102 series at most 2 requests per second | 102 requests in 50.7 s on 2026-12-24 and again in 50.7 s on 2026-12-28 with the dividend events, at most 2 in any one second; the offline rebuild from the cache recorded in fetch_stats.json made 0 requests in 4.2 s and wrote the same files byte for byte |
-| Warehouse build from the extract | median 11,156 ms with ten years of prices and every figure's filing-date vintages (4,568 ms before the vintages, 3,188 ms with five years of prices) |
+| Warehouse build from the extract | median 11,523 ms with ten years of prices and every figure's filing-date vintages (4,568 ms before the vintages, 3,188 ms with five years of prices) |
 | Freshness | all five source tables 7 days old on 2026-12-29 (the extract was retrieved on 2026-12-22); raw.prices and raw.treasury_yields past their 4-day limit, the three SEC tables within their 8 days |
-| All queries behind one Company view | median 9.2 ms |
-| One screener refresh on all 100 companies | median 5.7 ms, p95 6.1 ms |
+| All queries behind one Company view | median 10.1 ms |
+| One screener refresh on all 100 companies | median 6.7 ms, p95 7.3 ms |
 
 The concepts most often missing are gross profit (73 companies), R&D (60) and cost of revenue (46), mostly banks, insurers and service companies whose statements have no such line (per company in [results/coverage.md](results/coverage.md)). Hand-checked tests compare FY2024 gross margin, ROE and free cash flow of the five fixture companies with the 10-K, Apple's TTM with four 10-Q and 10-K figures (`tests/test_ttm.py`), Apple's and Walmart's calendar 2025 revenue (`test_calendar.py`), Coca-Cola's TTM growth with eight (`test_ttm_growth.py`) Duke's TTM through the XBRL-file fallback (`test_xbrl_instance.py`) Coca-Cola's FY2025 DuPont parts (`test_dupont.py`) and Coca-Cola's last four ex-dates, a quarter of its total return index and its FY2025 dividends against the 10-K (`test_dividends.py`), with the arithmetic and accessions in the comments.
 
@@ -394,8 +392,8 @@ Apple's defaults give $144.73 (WACC 10.24%) against a $342.01 close, Coca-Cola's
 | Measure | Result |
 |---|---|
 | Passage search on the committed extract (3,708 passages): right passage in the top 5, 22 hand-labelled queries | 19 of 22 (21 of 22 filtered to the company) |
-| Search latency, committed extract | median 0.90 ms, p95 1.07 ms |
-| Search latency, all 100 companies (100,206 passages, the four Exhibit 13 documents included) | median 21.4 ms, p95 26.1 ms |
+| Search latency, committed extract | median 0.91 ms, p95 1.09 ms |
+| Search latency, all 100 companies (100,206 passages, the four Exhibit 13 documents included) | median 21.6 ms, p95 26.3 ms |
 | 40 hand-written questions, no model: figures, refusals, not found | 12 of 12, 10 of 10, 8 of 8 |
 | 40 hand-written questions: passage questions answered from the labelled section | 5 of 10 |
 

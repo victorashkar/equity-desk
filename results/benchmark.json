@@ -1,7 +1,7 @@
 {
   "run": {
     "command": "python -m equity_desk.bench",
-    "started_at": "2026-12-29T00:11:04-08:00",
+    "started_at": "2026-12-29T10:20:44-08:00",
     "machine": {
       "os": "macOS 26.5.1",
       "arch": "arm64",
@@ -17,7 +17,7 @@
       "scikit-learn": "1.9.1",
       "networkx": "3.6.1"
     },
-    "commit": "040cbdf106ef",
+    "commit": "aa27aee1bec4",
     "uncommitted_code_or_data": false
   },
   "extract_retrieved": "2026-12-28",
@@ -6183,8 +6183,8 @@
     "companies": 100,
     "complete_defaults": 55,
     "attribution_all_moved": {
-      "p50_ms": 78.62,
-      "p95_ms": 79.51,
+      "p50_ms": 79.0,
+      "p95_ms": 80.2,
       "n": 55,
       "available": 55,
       "max_sum_error": 9.094947017729282e-13
@@ -6821,8 +6821,8 @@
       "sbc_rate": 2
     },
     "slider_recompute": {
-      "p50_ms": 19.63,
-      "p95_ms": 21.11,
+      "p50_ms": 19.59,
+      "p95_ms": 21.92,
       "n": 200
     },
     "reverse_dcf": {
@@ -8423,8 +8423,8 @@
     "companies": 100,
     "basis": {
       "FY": 5615,
-      "none": 381,
-      "TTM": 5757
+      "TTM": 5757,
+      "none": 381
     },
     "first_ttm": "2021-11-30",
     "pe": {
@@ -8462,6 +8462,494 @@
       "below_own_median": 55,
       "above_own_median": 40
     }
+  },
+  "warranted_multiples": {
+    "fits": {
+      "fy": {
+        "ev_ebit": {
+          "revenue_growth": {
+            "engine": "duckdb",
+            "n": 50,
+            "r_squared": 0.005,
+            "residual_se": 13.32,
+            "intercept": 28.4426,
+            "intercept_se": 2.0616,
+            "slopes": {
+              "revenue_growth": -2.5267
+            },
+            "slope_ses": {
+              "revenue_growth": 5.1339
+            }
+          },
+          "roic": {
+            "engine": "duckdb",
+            "n": 50,
+            "r_squared": 0.0069,
+            "residual_se": 13.31,
+            "intercept": 28.3312,
+            "intercept_se": 1.9534,
+            "slopes": {
+              "roic": -0.5804
+            },
+            "slope_ses": {
+              "roic": 1.0073
+            }
+          },
+          "roic + revenue_growth": {
+            "engine": "numpy",
+            "n": 50,
+            "r_squared": 0.0115,
+            "residual_se": 13.42,
+            "intercept": 28.7178,
+            "intercept_se": 2.1351,
+            "slopes": {
+              "roic": -0.5637,
+              "revenue_growth": -2.4262
+            },
+            "slope_ses": {
+              "roic": 1.0162,
+              "revenue_growth": 5.1745
+            }
+          }
+        },
+        "pe": {
+          "payout": {
+            "engine": "duckdb",
+            "n": 66,
+            "r_squared": 0.015,
+            "residual_se": 28.26,
+            "intercept": 34.2649,
+            "intercept_se": 4.7408,
+            "slopes": {
+              "payout": 7.5733
+            },
+            "slope_ses": {
+              "payout": 7.6836
+            }
+          },
+          "revenue_growth": {
+            "engine": "duckdb",
+            "n": 66,
+            "r_squared": 0.0028,
+            "residual_se": 28.43,
+            "intercept": 36.658,
+            "intercept_se": 3.9513,
+            "slopes": {
+              "revenue_growth": 4.464
+            },
+            "slope_ses": {
+              "revenue_growth": 10.4732
+            }
+          },
+          "revenue_growth + payout": {
+            "engine": "numpy",
+            "n": 66,
+            "r_squared": 0.0228,
+            "residual_se": 28.37,
+            "intercept": 32.2753,
+            "intercept_se": 5.5159,
+            "slopes": {
+              "revenue_growth": 7.7332,
+              "payout": 9.0889
+            },
+            "slope_ses": {
+              "revenue_growth": 10.8385,
+              "payout": 8.0004
+            }
+          }
+        }
+      },
+      "ttm": {
+        "ev_ebit": {
+          "revenue_growth": {
+            "engine": "duckdb",
+            "n": 47,
+            "r_squared": 0.0048,
+            "residual_se": 16.35,
+            "intercept": 27.1063,
+            "intercept_se": 2.6274,
+            "slopes": {
+              "revenue_growth": -2.2727
+            },
+            "slope_ses": {
+              "revenue_growth": 4.8893
+            }
+          },
+          "roic": {
+            "engine": "duckdb",
+            "n": 47,
+            "r_squared": 0.0072,
+            "residual_se": 16.33,
+            "intercept": 27.9259,
+            "intercept_se": 3.3369,
+            "slopes": {
+              "roic": -5.1058
+            },
+            "slope_ses": {
+              "roic": 8.9561
+            }
+          },
+          "roic + revenue_growth": {
+            "engine": "numpy",
+            "n": 47,
+            "r_squared": 0.0085,
+            "residual_se": 16.5,
+            "intercept": 27.9488,
+            "intercept_se": 3.3738,
+            "slopes": {
+              "roic": -4.0612,
+              "revenue_growth": -1.3095
+            },
+            "slope_ses": {
+              "roic": 10.0521,
+              "revenue_growth": 5.481
+            }
+          }
+        },
+        "pe": {
+          "payout": {
+            "engine": "duckdb",
+            "n": 69,
+            "r_squared": 0.0761,
+            "residual_se": 24.46,
+            "intercept": 27.5691,
+            "intercept_se": 3.807,
+            "slopes": {
+              "payout": 14.5776
+            },
+            "slope_ses": {
+              "payout": 6.2062
+            }
+          },
+          "revenue_growth": {
+            "engine": "duckdb",
+            "n": 69,
+            "r_squared": 0.0024,
+            "residual_se": 25.42,
+            "intercept": 32.5738,
+            "intercept_se": 3.482,
+            "slopes": {
+              "revenue_growth": 2.893
+            },
+            "slope_ses": {
+              "revenue_growth": 7.248
+            }
+          },
+          "revenue_growth + payout": {
+            "engine": "numpy",
+            "n": 69,
+            "r_squared": 0.0911,
+            "residual_se": 24.44,
+            "intercept": 25.1819,
+            "intercept_se": 4.4375,
+            "slopes": {
+              "revenue_growth": 7.5301,
+              "payout": 16.2761
+            },
+            "slope_ses": {
+              "revenue_growth": 7.2057,
+              "payout": 6.4114
+            }
+          }
+        }
+      }
+    },
+    "left_out": {
+      "fy": {
+        "ev_ebit": {
+          "finance company (SIC 6000 to 6799)": [
+            "AMT",
+            "AXP",
+            "BAC",
+            "BLK",
+            "BNY",
+            "BRK-B",
+            "BX",
+            "C",
+            "CME",
+            "COF",
+            "EQIX",
+            "GS",
+            "IBKR",
+            "ICE",
+            "JPM",
+            "MRSH",
+            "MS",
+            "PGR",
+            "PLD",
+            "SCHW",
+            "SPG",
+            "UNH",
+            "WELL",
+            "WFC"
+          ],
+          "operating income not available": [
+            "ADP",
+            "CVX",
+            "GE",
+            "HCA",
+            "IBM",
+            "JNJ",
+            "LLY",
+            "MRK",
+            "NEM",
+            "TJX"
+          ],
+          "debt or cash not available": [
+            "ANET",
+            "APP",
+            "CDNS",
+            "META",
+            "ORCL",
+            "PANW",
+            "PLTR",
+            "SCCO"
+          ],
+          "operating income not positive": [
+            "CRWD",
+            "INTC",
+            "NET",
+            "SNOW"
+          ],
+          "multiple beyond eight interquartile ranges": [
+            "AMD",
+            "TSLA"
+          ],
+          "ROIC not available": [
+            "CVNA"
+          ],
+          "ROIC on invested capital that is not positive": [
+            "BKNG"
+          ]
+        },
+        "pe": {
+          "finance company (SIC 6000 to 6799)": [
+            "AMT",
+            "AXP",
+            "BAC",
+            "BLK",
+            "BNY",
+            "BRK-B",
+            "BX",
+            "C",
+            "CME",
+            "COF",
+            "EQIX",
+            "GS",
+            "IBKR",
+            "ICE",
+            "JPM",
+            "MRSH",
+            "MS",
+            "PGR",
+            "PLD",
+            "SCHW",
+            "SPG",
+            "UNH",
+            "WELL",
+            "WFC"
+          ],
+          "loss: earnings not positive": [
+            "CRWD",
+            "INTC",
+            "NET",
+            "SNOW"
+          ],
+          "multiple beyond eight interquartile ranges": [
+            "PANW",
+            "PLTR",
+            "TSLA"
+          ],
+          "diluted EPS not available": [
+            "ABNB",
+            "V"
+          ],
+          "payout not available": [
+            "BKNG"
+          ]
+        }
+      },
+      "ttm": {
+        "ev_ebit": {
+          "finance company (SIC 6000 to 6799)": [
+            "AMT",
+            "AXP",
+            "BAC",
+            "BLK",
+            "BNY",
+            "BRK-B",
+            "BX",
+            "C",
+            "CME",
+            "COF",
+            "EQIX",
+            "GS",
+            "IBKR",
+            "ICE",
+            "JPM",
+            "MRSH",
+            "MS",
+            "PGR",
+            "PLD",
+            "SCHW",
+            "SPG",
+            "UNH",
+            "WELL",
+            "WFC"
+          ],
+          "operating income not available": [
+            "ADP",
+            "CVX",
+            "GE",
+            "HCA",
+            "IBM",
+            "JNJ",
+            "LLY",
+            "MRK",
+            "NEM",
+            "TJX"
+          ],
+          "debt or cash not available": [
+            "ANET",
+            "APP",
+            "CAT",
+            "MCD",
+            "ORCL",
+            "PANW",
+            "PLTR",
+            "SCCO",
+            "TMUS"
+          ],
+          "ROIC not available": [
+            "COST",
+            "CVNA",
+            "PG"
+          ],
+          "operating income not positive": [
+            "CRWD",
+            "NET",
+            "SNOW"
+          ],
+          "ROIC on invested capital that is not positive": [
+            "BKNG",
+            "MCK"
+          ],
+          "multiple beyond eight interquartile ranges": [
+            "INTC",
+            "TSLA"
+          ]
+        },
+        "pe": {
+          "finance company (SIC 6000 to 6799)": [
+            "AMT",
+            "AXP",
+            "BAC",
+            "BLK",
+            "BNY",
+            "BRK-B",
+            "BX",
+            "C",
+            "CME",
+            "COF",
+            "EQIX",
+            "GS",
+            "IBKR",
+            "ICE",
+            "JPM",
+            "MRSH",
+            "MS",
+            "PGR",
+            "PLD",
+            "SCHW",
+            "SPG",
+            "UNH",
+            "WELL",
+            "WFC"
+          ],
+          "loss: earnings not positive": [
+            "INTC",
+            "NET",
+            "SNOW"
+          ],
+          "multiple beyond eight interquartile ranges": [
+            "CRWD",
+            "PANW",
+            "TSLA"
+          ],
+          "net income not available": [
+            "BKNG"
+          ]
+        }
+      }
+    },
+    "without_extreme_figures": {
+      "fy": {
+        "ev_ebit": {
+          "dropped": [
+            "MCK",
+            "MU"
+          ],
+          "n": 48,
+          "r_squared": 0.1416,
+          "slopes": {
+            "roic": -2.2582,
+            "revenue_growth": 37.3646
+          },
+          "slope_ses": {
+            "roic": 7.4578,
+            "revenue_growth": 13.8202
+          }
+        },
+        "pe": {
+          "dropped": [
+            "MU"
+          ],
+          "n": 65,
+          "r_squared": 0.1836,
+          "slopes": {
+            "revenue_growth": 79.8576,
+            "payout": 16.7011
+          },
+          "slope_ses": {
+            "revenue_growth": 22.1303,
+            "payout": 7.6105
+          }
+        }
+      },
+      "ttm": {
+        "ev_ebit": {
+          "dropped": [
+            "MU"
+          ],
+          "n": 46,
+          "r_squared": 0.1145,
+          "slopes": {
+            "roic": -4.6345,
+            "revenue_growth": 32.0664
+          },
+          "slope_ses": {
+            "roic": 9.4298,
+            "revenue_growth": 13.6007
+          }
+        },
+        "pe": {
+          "dropped": [
+            "MU"
+          ],
+          "n": 68,
+          "r_squared": 0.3127,
+          "slopes": {
+            "revenue_growth": 68.3587,
+            "payout": 24.2561
+          },
+          "slope_ses": {
+            "revenue_growth": 14.3042,
+            "payout": 5.8222
+          }
+        }
+      }
+    },
+    "coefficients_within_1e-9": true
   },
   "valuation_backtest": {
     "horizon_years": 2,
@@ -32523,7 +33011,7 @@
       "passages": 3708,
       "vocabulary": 109785,
       "load_s": 0.008,
-      "index_build_s": 0.279,
+      "index_build_s": 0.304,
       "retrieval": {
         "queries": 22,
         "k": 5,
@@ -32588,9 +33076,9 @@
       },
       "latency": {
         "searches": 440,
-        "median_ms": 0.9,
-        "p95_ms": 1.07,
-        "max_ms": 1.27
+        "median_ms": 0.91,
+        "p95_ms": 1.09,
+        "max_ms": 1.21
       }
     },
     "universe": {
@@ -32675,11 +33163,11 @@
       "p-msft-copilot"
     ],
     "latency_ms": {
-      "median": 1.32,
-      "p95": 3.41,
-      "max": 8.42
+      "median": 1.33,
+      "p95": 3.25,
+      "max": 8.05
     },
-    "setup_s": 0.321
+    "setup_s": 0.306
   },
   "peers": {
     "companies": 100,
@@ -32839,7 +33327,7 @@
         "in_group": 59
       }
     },
-    "fit_ms": 25.1,
+    "fit_ms": 50.7,
     "graph_build_ms": 3.8
   },
   "freshness": {
@@ -33067,18 +33555,18 @@
   },
   "speed": {
     "warehouse_build": {
-      "p50_ms": 11156.04,
-      "p95_ms": 11353.97,
+      "p50_ms": 11523.45,
+      "p95_ms": 11696.91,
       "n": 5
     },
     "company_view_queries": {
-      "p50_ms": 9.23,
-      "p95_ms": 10.55,
+      "p50_ms": 10.14,
+      "p95_ms": 11.51,
       "n": 100
     },
     "screener_refresh": {
-      "p50_ms": 5.67,
-      "p95_ms": 6.12,
+      "p50_ms": 6.7,
+      "p95_ms": 7.33,
       "n": 200,
       "universe": 100,
       "result_sizes": {

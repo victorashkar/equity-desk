@@ -1,7 +1,7 @@
 {
   "run": {
     "command": "python -m equity_desk.evaluation --freeze",
-    "started_at": "2026-12-29T00:13:46-08:00",
+    "started_at": "2026-12-29T10:23:31-08:00",
     "machine": {
       "os": "macOS 26.5.1",
       "arch": "arm64",
@@ -17,7 +17,7 @@
       "scikit-learn": "1.9.1",
       "networkx": "3.6.1"
     },
-    "commit": "040cbdf106ef",
+    "commit": "aa27aee1bec4",
     "uncommitted_code_or_data": false
   },
   "extract_retrieved": "2026-12-22",
@@ -48,13 +48,14 @@
     "check_pass_rate_cover_classes": 1.0,
     "check_pass_rate_segments": 1.0,
     "check_pass_rate_multiples_history": 1.0,
+    "check_pass_rate_warranted": 1.0,
     "check_pass_rate_company_view": 1.0
   },
   "counts": {
     "questions": 540,
-    "checks": 1797231,
-    "checks_passed": 1797187,
-    "company_view_figures": 878425
+    "checks": 1805545,
+    "checks_passed": 1805501,
+    "company_view_figures": 882631
   },
   "checks": {
     "fact": {
@@ -2138,9 +2139,97 @@
       },
       "failures": []
     },
+    "warranted": {
+      "checked": 4108,
+      "passed": 4108,
+      "pass_rate": 1.0,
+      "by_measure": {
+        "actual_multiple": {
+          "checked": 400,
+          "passed": 400
+        },
+        "excluded_reason": {
+          "checked": 400,
+          "passed": 400
+        },
+        "fence_high": {
+          "checked": 400,
+          "passed": 400
+        },
+        "fence_low": {
+          "checked": 400,
+          "passed": 400
+        },
+        "fit intercept": {
+          "checked": 12,
+          "passed": 12
+        },
+        "fit intercept_se": {
+          "checked": 12,
+          "passed": 12
+        },
+        "fit n": {
+          "checked": 12,
+          "passed": 12
+        },
+        "fit r_squared": {
+          "checked": 12,
+          "passed": 12
+        },
+        "fit residual_se": {
+          "checked": 12,
+          "passed": 12
+        },
+        "fit slope_1": {
+          "checked": 12,
+          "passed": 12
+        },
+        "fit slope_1_se": {
+          "checked": 12,
+          "passed": 12
+        },
+        "fit slope_2": {
+          "checked": 12,
+          "passed": 12
+        },
+        "fit slope_2_se": {
+          "checked": 12,
+          "passed": 12
+        },
+        "fitted_multiple": {
+          "checked": 400,
+          "passed": 400
+        },
+        "included": {
+          "checked": 400,
+          "passed": 400
+        },
+        "payout": {
+          "checked": 200,
+          "passed": 200
+        },
+        "residual": {
+          "checked": 400,
+          "passed": 400
+        },
+        "revenue_growth": {
+          "checked": 400,
+          "passed": 400
+        },
+        "roic": {
+          "checked": 200,
+          "passed": 200
+        },
+        "value_per_share": {
+          "checked": 400,
+          "passed": 400
+        }
+      },
+      "failures": []
+    },
     "company_view": {
-      "checked": 878425,
-      "passed": 878425,
+      "checked": 882631,
+      "passed": 882631,
       "pass_rate": 1.0,
       "by_card": {
         "beta": {
@@ -2172,8 +2261,8 @@
           "passed": 17340
         },
         "football field": {
-          "checked": 6396,
-          "passed": 6396
+          "checked": 10602,
+          "passed": 10602
         },
         "growth check": {
           "checked": 1111,
