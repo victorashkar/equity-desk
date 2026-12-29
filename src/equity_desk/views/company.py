@@ -30,6 +30,7 @@ from .history import history_card
 from .projection import projection_card
 from .learn import EXPLAIN_HINT, explain_result
 from .residual import ri_card
+from .segments import segment_card
 from .revisions import revision_detail, revision_marker
 from .trends import trends_card
 
@@ -359,7 +360,7 @@ def price_figure(rows: list[tuple], symbol: str, dark: bool = True,
 # replaces the DCF and Projection cards for a finance filer; assets/sections.js
 # hides the links of whichever is not shown.
 SECTIONS = [("statements-section", "Statements"), ("price-section", "Price"),
-            ("dupont-card", "DuPont"), ("quality-card", "Quality"),
+            ("seg-card", "Segments"), ("dupont-card", "DuPont"), ("quality-card", "Quality"),
             ("wc-card", "Working capital"), ("ca-card", "Capital allocation"),
             ("ep-card", "Return on capital"),
             ("trends-card", "Trends"),
@@ -437,6 +438,8 @@ def company_view(companies: list[dict], symbol_options: list[dict]) -> html.Div:
         # One column below 1200 px, two from there, the wide cards across both
         # (style.css .ed-cards).
         html.Div(className="ed-cards", children=[
+            # What the company sells and where comes first, across both columns.
+            html.Div(segment_card(), className="ed-wide"),
             dupont_card(),
             quality_card(),
             working_capital_card(),

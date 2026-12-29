@@ -196,6 +196,14 @@ CHARTS: dict[str, ChartSpec] = {
         "of revenue (inventory and payables), x 365 (SEC EDGAR XBRL); payables are drawn below "
         "zero. The formula and tags, or why a value is not available, are in each Note column.",
         "Fiscal year", "days", 1, extras=((2, "Note"),)),
+    "seg-chart": ChartSpec(
+        "Revenue by segment, product or geography by fiscal year", "stg_segment_revenue and "
+        "mart.segment_revenue: the revenue facts each 10-K's own XBRL instance tags on the "
+        "business segment, product or service, or geographical axis (segments.py), the latest "
+        "10-K that prints a year giving its split, against the consolidated revenue of the "
+        "year (SEC EDGAR XBRL). The share, growth, XBRL tag and accession of each value are in "
+        "the extra columns.", "Fiscal year", "US$ millions", 0,
+        extras=((2, "Share"), (3, "Growth or parts"), (4, "Source"))),
     "ca-chart": ChartSpec(
         "Where operating cash flow went by fiscal year", "mart.capital_allocation: capex, "
         "acquisitions, dividends, buybacks, net debt issued (sign turned) and the change in cash "

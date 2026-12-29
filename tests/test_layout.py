@@ -54,7 +54,7 @@ def test_section_menu_links_every_section_in_page_order(app):
     view = next(c for c in walk(app.layout) if getattr(c, "id", None) == "company-view")
     ids = [c.id for c in walk(view) if isinstance(getattr(c, "id", None), str)]
     targets = [t for t, _ in SECTIONS]
-    assert len(set(targets)) == len(targets) == 13
+    assert len(set(targets)) == len(targets) == 14
     # Every link's section is in the Company view, in the menu's order.
     assert all(t in ids for t in targets)
     assert sorted(targets, key=ids.index) == targets
@@ -70,7 +70,7 @@ def test_section_menu_is_a_named_nav_of_plain_links():
     assert [(a.href, a.children) for a in links] == [(f"#{t}", label) for t, label in SECTIONS]
     assert all(a.to_plotly_json()["props"]["data-target"] == a.href[1:] for a in links)
     assert [label for _, label in SECTIONS] == [
-        "Statements", "Price", "DuPont", "Quality", "Working capital", "Capital allocation",
+        "Statements", "Price", "Segments", "DuPont", "Quality", "Working capital", "Capital allocation",
         "Return on capital", "Trends", "Valuation history", "Peers", "DCF",
         "Projection", "Residual income"]
 
@@ -79,12 +79,13 @@ def test_cards_sit_in_the_grid_and_the_wide_ones_span_it(app):
     view = next(c for c in walk(app.layout) if getattr(c, "id", None) == "company-view")
     grid = next(c for c in walk(view) if getattr(c, "className", None) == "ed-cards")
     inside = {c.id for c in walk(grid) if isinstance(getattr(c, "id", None), str)}
-    assert {"dupont-card", "quality-card", "trends-card", "history-card", "peers", "dcf-card",
+    assert {"seg-card", "dupont-card", "quality-card", "trends-card", "history-card", "peers", "dcf-card",
             "projection-card", "ri-card"} <= inside
     wide = [c for c in grid.children if "ed-wide" in (getattr(c, "className", "") or "")]
     wide_ids = [{x.id for x in walk(c) if isinstance(getattr(x, "id", None), str)} for c in wide]
-    assert len(wide) == 3
-    assert "trends-card" in wide_ids[0] and wide[1].id == "dcf-card-box" and wide[2].id == "ri-card-box"
+    assert len(wide) == 4
+    assert "seg-card" in wide_ids[0] and "trends-card" in wide_ids[1]
+    assert wide[2].id == "dcf-card-box" and wide[3].id == "ri-card-box"
 
 
 # ---------------------------------------------------------------- the stylesheet on the tokens
