@@ -5102,7 +5102,7 @@ segment's sales, goes to the passage search.
   2025, while its revenue was read from a tag that covers commissions and
   fees only; reading its net revenue instead (section 2) cleared them.
 
-## 14. The evaluation suite: 1,847,540 checks and 540 questions
+## 14. The evaluation suite: 2,463,430 checks and 540 questions
 
 Section 13 lists tests written for one case at a time. The evaluation suite
 (`python -m equity_desk.evaluation`) checks everything at once, and its
@@ -5113,8 +5113,8 @@ unnoticed. A better score is allowed; it is kept by running the command again
 with `--freeze`.
 
 To see this for yourself, run `python -m equity_desk.evaluation --check`. It
-takes about two minutes and prints, among other lines, "Financial checks:
-1,847,496 of 1,847,540 pass" and "Questions: 540", then "No score below
+takes about three minutes and prints, among other lines, "Financial checks:
+2,463,386 of 2,463,430 pass" and "Questions: 540", then "No score below
 results/eval_scores.json." Those totals are the `counts` at the top of that
 file. The automatic build runs the same command in the step called
 "Evaluation suite" in `.github/workflows/ci.yml`. If any score, or the number
@@ -5397,6 +5397,43 @@ database, and compare.
   peers table, the filings list or the DCF card's Rates section (whose
   yields `tests/test_rates.py` finds in the raw Treasury files), and the
   DCF card is read at the default sliders only.
+- **Every figure on the Screener and the Compare tab (615,890 checks, all
+  pass).** These are the tabs a reader compares companies on, so they get
+  the same treatment. The program sets the Screener's controls the way a
+  reader would: each of the three periods with no filter, then a minimum and
+  a maximum on every metric in turn, at the middle company's value, sorted
+  high to low and low to high, then each percentile filter at 50. That makes
+  231 tables. For the scatter it draws every pair of metrics and the
+  filtered sets, 459 charts. For Compare it draws ten pairs a reader might
+  pick (Coca-Cola and Philip Morris, McDonald's and Starbucks, a bank and an
+  industrial company) and then all 100 companies two at a time.
+
+  Every cell must equal its row in the database at the printed rounding.
+  Equinix is a good example of how fine that is: operating income of $1,848m
+  on revenue of $9,217m is 20.0499%, so the cell reads 20.0%. One million
+  dollars more would be 20.0608%, and a cell reading 20.1% fails.
+
+  Four things are worked out again rather than copied from the app: which
+  companies pass the filter, the order of the rows, each industry's median
+  line (the middle value, or the mean of the two middle ones) and which
+  company is best and worst. So a row in the wrong place fails even if every
+  number in it is right.
+
+  "Not available" has to be earned. For each such cell the program looks for
+  the missing input: a line the 10-K does not tag (Johnson & Johnson has no
+  operating income line, so no operating margin), a quarter without the
+  figure, a loss a year earlier that makes growth meaningless, or a metric
+  that does not exist on that period (there is no trailing twelve-month
+  Z-score). If every input is there, the cell fails. The 173,262 cells are
+  counted by reason in the results file; the same company is counted once on
+  every screen it appears on.
+
+  The tests move one thing at a time and show it is caught: a cell $1m off, a
+  wrong "not available", two rows swapped, a scatter point moved by 0.01x, a
+  median line 0.1 points too high, a best mark on the wrong company. To run
+  it alone: `python -m equity_desk.view_trace --screener` (about 20 seconds).
+  It does not read the notes under the filters or the text of the multiples'
+  formulas, which are definitions.
 
 ### Part 2: 540 questions for the Ask tab
 
