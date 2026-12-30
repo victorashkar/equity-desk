@@ -54,7 +54,7 @@ def test_section_menu_links_every_section_in_page_order(app):
     view = next(c for c in walk(app.layout) if getattr(c, "id", None) == "company-view")
     ids = [c.id for c in walk(view) if isinstance(getattr(c, "id", None), str)]
     targets = [t for t, _ in SECTIONS]
-    assert len(set(targets)) == len(targets) == 14
+    assert len(set(targets)) == len(targets) == 15
     # Every link's section is in the Company view, in the menu's order.
     assert all(t in ids for t in targets)
     assert sorted(targets, key=ids.index) == targets
@@ -70,7 +70,7 @@ def test_section_menu_is_a_named_nav_of_plain_links():
     assert [(a.href, a.children) for a in links] == [(f"#{t}", label) for t, label in SECTIONS]
     assert all(a.to_plotly_json()["props"]["data-target"] == a.href[1:] for a in links)
     assert [label for _, label in SECTIONS] == [
-        "Statements", "Price", "Segments", "DuPont", "Quality", "Working capital", "Capital allocation",
+        "Statements", "Price", "Rule test", "Segments", "DuPont", "Quality", "Working capital", "Capital allocation",
         "Return on capital", "Trends", "Valuation history", "Peers", "DCF",
         "Projection", "Residual income"]
 
@@ -251,15 +251,15 @@ def test_the_committed_browser_run_passed():
     # Every chart fitted: at 375 px none is wider than the 351 px inside a card.
     assert all(p["widest_chart_px"] <= 375 for k, p in r["pages"].items() if " 375 " in k)
     # KO has the DCF and Projection links, the two finance filers the
-    # residual income link instead: 13 and 12 of the 14.
+    # residual income link instead: 14 and 13 of the 15.
     assert len(r["links"]) == 9
     for key, v in r["links"].items():
         assert v["faults"] == [] and all(s["focused"] and s["current"] == "true" for s in v["steps"])
         targets = [s["target"] for s in v["steps"]]
         if key.startswith("KO"):
-            assert "dcf-card" in targets and "ri-card" not in targets and len(targets) == 13
+            assert "dcf-card" in targets and "ri-card" not in targets and len(targets) == 14
         else:
-            assert "ri-card" in targets and "dcf-card" not in targets and len(targets) == 12
+            assert "ri-card" in targets and "dcf-card" not in targets and len(targets) == 13
     # The 11 DCF sliders and the 4 residual income sliders at touch size.
     assert {k: v["sliders"] for k, v in r["sliders"].items()} == {"KO 375": 11, "JPM 375": 4,
                                                                   "BRK-B 375": 4}

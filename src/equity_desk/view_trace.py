@@ -3,7 +3,7 @@
 For each company the Company view is rendered with the same view functions
 the app's callbacks call (views/company.py, dcf.py, scenarios.py,
 football.py, projection.py, history.py, residual.py, attribution.py, dupont.py,
-quality.py, beta.py, simulation.py), at the default
+quality.py, beta.py, simulation.py, rules_backtest.py), at the default
 sliders, with every stored fiscal year shown, the percentile strips on both
 bases and the valuation history on all three multiples. Every number in the
 rendered text (visible text and hover titles) and in the chart traces is
@@ -124,6 +124,12 @@ read back and matched to the record it came from:
                every bar, hover, average and quarter-end rate, the sentence
                and the table by position; 'not available' with its reason
                exactly where the map gives no single currency
+  rule test    the 'Test this rule' section at its defaults: the rule played
+               again here from the raw price file and the stored dividends by
+               a second simulation (replay_rule: the 50-day mean and Wilder's
+               ATR written again, whole cents), then every point of both
+               equity curves and drawdowns, every decision, the table and
+               every ledger cell by position, every hover and sentence
   waterfall    on either card, each bar's start and end to
                valuation.attribution or ri_attribution (the default value
                and the value at the sliders) and its labels and sentence to
@@ -3390,6 +3396,238 @@ def check_income_flow(card: Card, src: Sources, period: str | None, fig, note: s
 
 
 # ------------------------------------------------------------------ one company, all companies
+def raw_bars(extract_dir: Path, ticker: str) -> list[tuple[str, float, float, float, float]]:
+    """(date, open, high, low, close) of every row of the raw price file."""
+    path = extract_dir / "prices" / f"{ticker}.csv"
+    if not path.exists():
+        return []
+    with path.open() as fh:
+        return sorted((r["date"], *(float(r[k]) for k in ("open", "high", "low", "close")))
+                      for r in csv.DictReader(fh) if r["close"])
+
+
+def replay_rule(bars, dividends: dict[str, float]) -> dict | None:
+    """The default rule test played again, apart from rules_backtest.py: the
+    close against the mean of the last 50 closes, 10 basis points a side, a stop
+    2 x ATR(14) under the fill, 1% of equity at risk, a 2% daily loss limit and a
+    20% drawdown limit on $10,000, in whole cents. None with under 302 closes."""
+    if len(bars) < 302:
+        return None
+    day, opens, highs, lows, closes = map(list, zip(*bars))
+    true = [None] + [max(highs[i], closes[i - 1]) - min(lows[i], closes[i - 1])
+                     for i in range(1, len(bars))]
+    atr = [None] * len(bars)
+    atr[14] = statistics.fmean(true[1:15])
+    for i in range(15, len(bars)):
+        atr[i] = (13 * atr[i - 1] + true[i]) / 14
+    mean = [None] * 49 + [statistics.fmean(closes[i - 49:i + 1]) for i in range(49, len(bars))]
+
+    def c(x: float) -> int:             # cents, half a cent up
+        return int(x * 100 + 0.500001)
+
+    def six(n: float) -> float:         # cut to six decimals
+        return int(n * 1e6 + 1e-6) / 1e6
+
+    def fee(amount: int) -> int:
+        return c(amount / 100 * 0.001)
+
+    def most(cash: int, price: float) -> float:
+        n = six(cash / 100 / (price * 1.001))
+        if c(n * price) + fee(c(n * price)) > cash:
+            n = six((cash - 1) / 100 / (price * 1.001))
+        return n
+
+    end = len(bars) - 1
+    cash = equity = top = 1_000_000
+    held = most(cash, opens[50])
+    hold_in = c(held * opens[50])
+    left = cash - hold_in - fee(hold_in)
+    hold_top, hold_fee = cash, fee(hold_in)
+    units, open_trade, wants = 0.0, None, None
+    out = {"days": [], "trades": [], "refused": [], "stopped": None}
+    for i in range(49, end + 1):
+        before = equity
+        if i > 49:
+            paid = dividends.get(day[i], 0.0)
+            if i > 50:
+                held *= 1 + paid / closes[i]
+            exit_price = reason = None
+            if open_trade:
+                got = c(units * paid)
+                open_trade["dividends"] += got
+                cash += got
+                if wants:
+                    exit_price, reason, open_trade["decided"] = opens[i], wants, day[i - 1]
+            elif wants == "in":
+                a = 2 * atr[i - 1]
+                price = opens[i]
+                risk, room = six(equity / 100 * 0.01 / a), most(cash, price)
+                units = min(risk, room)
+                value = c(units * price)
+                open_trade = {"signal": day[i - 1], "close": closes[i - 1], "mean": mean[i - 1],
+                              "atr": atr[i - 1], "equity": equity, "bought": day[i], "price": price,
+                              "units": units, "value": value, "fee_in": fee(value), "stop": price - a,
+                              "dividends": 0, "decided": None}
+                cash -= value + fee(value)
+            if open_trade and reason is None:
+                if opens[i] <= open_trade["stop"]:
+                    exit_price, reason = opens[i], "Stop, gapped open"
+                elif lows[i] <= open_trade["stop"]:
+                    exit_price, reason = open_trade["stop"], "Stop"
+                elif i == end:
+                    exit_price, reason = closes[i], "End of stored prices"
+            if reason:
+                value = c(units * exit_price)
+                cash += value - fee(value)
+                t = open_trade
+                out["trades"].append({**t, "sold": day[i], "exit": exit_price, "reason": reason,
+                                      "value_out": value, "fee_out": fee(value),
+                                      "profit": value - t["value"] - t["fee_in"] - fee(value)
+                                      + t["dividends"]})
+                units, open_trade = 0.0, None
+        equity = cash + c(units * closes[i])
+        top = max(top, equity)
+        hold = 1_000_000 if i == 49 else c(left / 100 + held * closes[i])
+        if i == end:
+            last = fee(c(held * closes[i]))
+            hold, hold_fee = hold - last, hold_fee + last
+        hold_top = max(hold_top, hold)
+        wants, said = None, ""
+        if i < end and out["stopped"] is None:
+            if equity <= 0.8 * top:
+                out["stopped"], said = day[i], "test stopped: drawdown limit"
+                wants = "Drawdown limit" if open_trade else None
+            elif open_trade and closes[i] <= mean[i]:
+                wants, said = "Rule says leave", "sell at the next open"
+            elif not open_trade and closes[i] > mean[i]:
+                if equity <= 0.98 * before:
+                    out["refused"].append(day[i])
+                    said = "entry refused: daily loss limit"
+                else:
+                    wants, said = "in", "buy at the next open"
+        out["days"].append({"date": day[i], "equity": equity / 100, "drawdown": equity / top - 1,
+                            "hold": hold / 100, "hold_drawdown": hold / hold_top - 1, "said": said,
+                            "in": units > 0, "share": (equity - cash) / equity})
+    out["hold_fee"] = hold_fee / 100
+    return out
+
+
+def check_rule_test(card: Card, src: Sources, live: str, box, equity, drawdown, ledger) -> None:
+    """The 'Test this rule' section at its defaults against replay_rule."""
+    t_, dollars = src.ticker, 100
+    bars = raw_bars(src.extract_dir, t_)
+    paid = dict(src.con.execute("SELECT CAST(ex_date AS VARCHAR), sum(amount) FROM raw.dividends "
+                                "WHERE symbol = ? GROUP BY ex_date", [t_]).fetchall())
+    w = replay_rule(bars, paid)
+    card.ledger.add((w is None) == (box is None), t_, card.card, "rule test", live[:60], "not available",
+                    "a result exactly where there are 302 closes")
+    if w is None or box is None:
+        return
+    days, trades = w["days"], w["trades"]
+    final, hold = days[-1]["equity"], days[-1]["hold"]
+    fees = sum(t["fee_in"] + t["fee_out"] for t in trades) / dollars
+    divs = sum(t["dividends"] for t in trades) / dollars
+    moves = sum(t["value_out"] - t["value"] for t in trades) / dollars
+    base = Pool()
+    for n, label in ((50, "the SMA's days"), (len(days), "closes"), (len(trades), "trades")):
+        base.add("count", n, label)
+    base.add("usd", 10_000, "starting cash")
+    # Both charts, day by day.
+    lines = {"Buy and hold, total return": ("hold", "hold_drawdown"), "The rule": ("equity", "drawdown")}
+    for fig, k, scale, tol in ((equity, 0, 1, 0.0), (drawdown, 1, 100, 1e-9)):
+        what = ("equity", "drawdown")[k]
+        card.ledger.add([t.name for t in fig.data] == list(lines), t_, card.card, f"{what} traces",
+                        str(len(fig.data)), "trace", "the rule and buy and hold")
+        for tr in fig.data:
+            who = "hold" if tr.name.startswith("Buy") else "rule"
+            key = lines[tr.name][k]
+            card.ledger.add(list(tr.x) == [d["date"] for d in days], t_, card.card,
+                            f"{who} {what} dates", str(len(tr.x)), "date", "the raw file's dates")
+            for x, y, d in zip(tr.x, tr.y, days):
+                card.value(y, d[key] * scale, tol, f"replayed {key} {x}", f"{who} {what} {x}")
+            if tr.customdata is not None:
+                for x, cd, d in zip(tr.x, tr.customdata, days):
+                    if d["said"] or cd[0]:
+                        card.ledger.add(cd[0] == d["said"], t_, card.card, f"decision {x}", cd[0],
+                                        "trace", d["said"] or "nothing decided")
+    # The table by position.
+    worst = min(days, key=lambda d: (d["drawdown"], d["date"]))
+    hold_worst = min(days, key=lambda d: (d["hold_drawdown"], d["date"]))
+    want = {
+        "Equity at the end": ([("usd", final)], [("usd", hold)]),
+        "Total return": ([("pct", final / 10_000 - 1)], [("pct", hold / 10_000 - 1)]),
+        "Worst drawdown": ([("pct", worst["drawdown"]), ("date", worst["date"])],
+                           [("pct", hold_worst["hold_drawdown"]), ("date", hold_worst["date"])]),
+        "Costs paid": ([("usd", fees)], [("usd", w["hold_fee"])]),
+        "Dividends": ([("usd", divs)], []),
+        "Closes with a position": ([("count", sum(d["in"] for d in days)), ("count", len(days))], []),
+        "Average share invested": ([("pct", statistics.fmean(d["share"] for d in days))], [])}
+    skip: set[int] = set()
+    (table,) = tables(box)
+    _, body = rows_of(table)
+    card.ledger.add([text_of(r[0]) for r in body] == list(want), t_, card.card, "table rows",
+                    str(len(body)), "count", "the seven measures")
+    for row in body:
+        label = text_of(row[0])
+        for cell, sources in zip(row[1:], want.get(label, ([], []))):
+            pool = Pool()
+            for kind, v in sources:
+                pool.add(kind, v, f"replayed {label}")
+            card.ledger.add(len(tokens(text_of(cell))) == len(sources), t_, card.card,
+                            f"table {label}", text_of(cell), "count", "one number per figure")
+            card.prose(text_of(cell), pool, f"table {label}")
+            skip.add(id(cell))
+    # The sentences.
+    sp = Pool().extend(base)
+    sp.add("date", days[0]["date"], "first close")
+    sp.add("date", days[-1]["date"], "last close")
+    sp.add("usd", final, "the rule's equity at the end")
+    sp.add("usd", hold, "buy and hold at the end")
+    card.prose(live, sp, "sentence")
+    lp = Pool()
+    lp.add("count", len(w["refused"]) or None, "entries refused")
+    lp.add("date", w["refused"][-1] if w["refused"] else None, "last entry refused")
+    lp.add("date", w["stopped"], "the close at the drawdown limit")
+    limits = " ".join(text for _, text in texts(box, skip))
+    card.prose(limits, lp, "limits")
+    card.ledger.add(("limit refused no entry" in limits) == (not w["refused"])
+                    and ("was not reached" in limits) == (w["stopped"] is None), t_, card.card,
+                    "limits said", limits[:60], "not available", "what the two limits did")
+    # The ledger by position.
+    head, *rest = ledger
+    card.prose(text_of(head), base, "ledger heading")
+    if trades:
+        (table,) = tables(rest[0])
+        _, body = rows_of(table)
+        card.ledger.add(len(body) == len(trades), t_, card.card, "ledger rows", str(len(body)), "count",
+                        "one row per replayed trade")
+        for n, (row, t) in enumerate(zip(body, trades), start=1):
+            cells = (("number", n), ("signal", t["signal"]), ("bought", t["bought"]),
+                     ("buy price", t["price"]), ("size", t["units"]), ("stop", t["stop"]),
+                     ("sold", t["sold"]), ("sell price", t["exit"]), ("exit reason", None),
+                     ("dividends", t["dividends"] / dollars), ("cost", (t["fee_in"] + t["fee_out"]) / dollars),
+                     ("profit or loss", t["profit"] / dollars))
+            for cell, (label, v) in zip(row, cells):
+                if label == "exit reason":
+                    card.ledger.add(text_of(cell) == t["reason"], t_, card.card, f"trade {n} {label}",
+                                    text_of(cell), "trace", t["reason"])
+                else:
+                    card.cell(text_of(cell), v, f"replayed {label}", f"trade {n} {label}")
+            tp = Pool().extend(base)
+            for kind, v in (("number", t["close"]), ("number", t["mean"]), ("number", t["atr"]),
+                            ("usd", t["equity"] / dollars), ("usd", t["value"] / dollars),
+                            ("usd", t["fee_in"] / dollars), ("usd", t["fee_out"] / dollars),
+                            ("date", t["decided"])):
+                tp.add(kind, v, f"replayed trade {n}")
+            for cell in row:
+                card.prose(getattr(cell, "title", None) or "", tp, f"trade {n} hover")
+    ap = Pool()
+    for v, label in ((moves, "price changes"), (divs, "dividends"), (fees, "costs"),
+                     (final - 10_000, "the change in equity")):
+        ap.add("usd", v, label)
+    card.prose(text_of(rest[-1]), ap, "ledger sum")
+
+
 @dataclass
 class Context:
     """What the checks of every company share: the raw 10-K values traced
@@ -3542,6 +3780,8 @@ def check_company(ledger: Ledger, ctx: Context, ticker: str) -> None:
     for multiple, _ in mh.MULTIPLES:
         fig, text = hv.history_panel(con, ticker, multiple, True)
         check_history(Card(ledger, ticker, "valuation history"), src, multiple, fig, text)
+    from .views import rules_backtest as rbv
+    check_rule_test(Card(ledger, ticker, "rule test"), src, *rbv.rule_test_panel(con, ticker))
 
 
 def run(con, extract_dir: Path = config.EXTRACT_DIR, tickers: list[str] | None = None,

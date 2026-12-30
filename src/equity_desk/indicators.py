@@ -19,6 +19,12 @@ enough history) hold None, so a chart never draws a made-up warm-up value.
 * Bollinger bands(20, 2): middle = SMA(20); upper and lower = middle +/- 2
   standard deviations of the same 20 closes. John Bollinger uses the population
   standard deviation (divide by n, not n - 1), and so does this module.
+* ATR(n): Wilder's average true range. A day's true range is the largest of
+  high - low, |high - previous close| and |low - previous close|, so an
+  overnight gap counts. The first ATR is the mean of the first n true ranges
+  (it needs a previous close, so it sits at position n), then Wilder's
+  smoothing as in the RSI. It needs the highs and lows as well as the closes;
+  the rule test (rules_backtest.py) sets its stop from it.
 """
 
 from __future__ import annotations
@@ -34,6 +40,7 @@ RSI_PERIOD = 14
 MACD_FAST, MACD_SLOW, MACD_SIGNAL = 12, 26, 9
 BOLLINGER_PERIOD, BOLLINGER_K = 20, 2.0
 RSI_OVERBOUGHT, RSI_OVERSOLD = 70, 30
+ATR_PERIOD = 14
 
 
 def _check_period(n: int) -> None:
@@ -144,3 +151,20 @@ def bollinger(closes: Sequence[float], n: int = BOLLINGER_PERIOD,
         sd = math.sqrt(sum((x - m) ** 2 for x in window) / n)
         upper[i], lower[i] = m + k * sd, m - k * sd
     return Bollinger(middle, upper, lower)
+
+
+def atr(highs: Sequence[float], lows: Sequence[float], closes: Sequence[float],
+        n: int = ATR_PERIOD) -> Series:
+    """Wilder's average true range. The first value appears at position n."""
+    _check_period(n)
+    out: Series = [None] * len(closes)
+    if len(closes) <= n:
+        return out
+    ranges = [max(highs[i] - lows[i], abs(highs[i] - closes[i - 1]), abs(lows[i] - closes[i - 1]))
+              for i in range(1, len(closes))]
+    prev = sum(ranges[:n]) / n
+    out[n] = prev
+    for i in range(n, len(ranges)):
+        prev = (prev * (n - 1) + ranges[i]) / n
+        out[i + 1] = prev
+    return out

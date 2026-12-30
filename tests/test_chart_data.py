@@ -336,6 +336,13 @@ def figures(wh) -> dict:
     risk_1y = risk_block(wh, mixed, "1y", "JPM", dark=True)
     out["wl-corr"], out["wl-drawdown JPM"] = risk_1y[1], risk_1y[4]
     out["wl-drawdown KO"] = risk_block(wh, mixed, "all", "KO", dark=False)[4]
+    # The rule test: Coca-Cola on the default rule and Bitcoin on MACD, the
+    # drawdown limit reached (a tight 5%) so the rule's curve goes flat.
+    from equity_desk.rules_backtest import Settings
+    from equity_desk.views.rules_backtest import rule_test_panel
+    out["rb-equity KO"], out["rb-drawdown KO"] = rule_test_panel(wh, "KO")[2:4]
+    out["rb-equity BTC"], out["rb-drawdown BTC"] = rule_test_panel(
+        wh, "BTCUSDT", "macd", Settings(drawdown_pct=5), dark=False)[2:4]
     return {k: as_browser(f) for k, f in out.items()}
 
 

@@ -1,7 +1,7 @@
 """Dash app: lays out the tabs and wires their callbacks; views/ builds each tab's parts:
 
 - Screener: range filters over every company and a scatter of the ones that pass, by SIC division.
-- Company: statements, ratios, snapshot, price chart, ROE split into its DuPont parts, quality scores, the working capital cycle, where the cash went, ROIC against the WACC, trends and a revenue to free cash flow
+- Company: statements, ratios, snapshot, price chart, a costed test of an indicator rule on past prices, ROE split into its DuPont parts, quality scores, the working capital cycle, where the cash went, ROIC against the WACC, trends and a revenue to free cash flow
   bridge, each multiple against its own month-end history, peers with reasons, and a DCF with
   sliders, the return on new capital they imply, the Treasury yield curve behind its rate, its beta regression, a waterfall of what moved the value, grid, football field, exit-multiple check, scenarios,
   tornado, a Monte Carlo of the value, 3D view, the credit rating behind its cost of debt, the statements projected behind it (finance filers: residual income); print: /summary/<T>.
@@ -38,7 +38,7 @@ from . import company_search as finder_mod
 from .views import company_search as search_view, risk as risk_view, simulation as sim_view, theme as theme_view
 from .views import income_flow as flow_view
 from .views import address as address_view
-from .views import attribution as attribution_view, beta as beta_view, chart_data, download, dupont as dupont_view, history as history_view, projection as projection_view, quality as quality_view, rates as rates_view, scatter as scatter_view, summary as summary_view, terminal as terminal_view, working_capital as wc_view, capital_allocation as ca_view, credit as credit_view, economic_profit as ep_view, segments as seg_view
+from .views import attribution as attribution_view, beta as beta_view, chart_data, download, dupont as dupont_view, history as history_view, projection as projection_view, quality as quality_view, rates as rates_view, scatter as scatter_view, summary as summary_view, terminal as terminal_view, working_capital as wc_view, capital_allocation as ca_view, credit as credit_view, economic_profit as ep_view, segments as seg_view, rules_backtest as rules_view
 from .views.ask import ask_controls, ask_result
 from .views.common import controls_and_result, page, tab_bar
 from .views.compare import COMPARE_FIGURES, COMPARE_OUTPUTS, compare_panel, compare_view
@@ -147,7 +147,7 @@ def create_app(db: duckdb.DuckDBPyConnection, watchlists: wl.WatchlistStore | No
     app.layout = layout(con, companies, cov, symbol_options, assistant.mode, default)
     chart_data.register(app)
     address_view.register(app, db)
-    for view in (projection_view, history_view, scatter_view, attribution_view, sim_view, dupont_view, quality_view, wc_view, ca_view, beta_view, rates_view, credit_view, ep_view, flow_view, seg_view):
+    for view in (projection_view, history_view, scatter_view, attribution_view, sim_view, dupont_view, quality_view, wc_view, ca_view, beta_view, rates_view, credit_view, ep_view, flow_view, seg_view, rules_view):
         view.register(app, db)
     for view in (download, summary_view, terminal_view):      # these also need each company's peers
         view.register(app, db, lambda t: [p.ticker for p in peer_model.peers.get(t, [])])

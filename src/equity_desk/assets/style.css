@@ -225,6 +225,12 @@ h6 { font-size: var(--ed-text-md); font-weight: 600; }
   background-color: var(--bs-table-bg); }
 .chart-data-table td:not(.text-end) { white-space: normal; min-width: 12rem; }
 
+/* The ledger of the rule test (views/rules_backtest.py) scrolls in its own
+   box, its header row held and one row per trade. */
+.rb-ledger { max-height: 24rem; overflow: auto; }
+.rb-ledger thead th { position: sticky; top: 0; z-index: 2; background-color: var(--bs-table-bg); }
+.rb-ledger .fin-table th:first-child { min-width: 0; }     /* a trade's number, not a name */
+
 /* ------------------------------------------------ Company view: section menu and cards
    views/company.section_menu and assets/sections.js. The menu sticks to the
    top of the screen; its links scroll sideways inside their own box when

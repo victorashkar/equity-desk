@@ -201,6 +201,11 @@ def test_every_colour_in_the_figures_comes_from_the_tokens(wh, name):
     # yields, spread and value with the inverted stretches shaded.
     from equity_desk.views.rates import rates_block
     _, figs["rates curve"], figs["rates history"] = rates_block(wh, inputs, {}, 1, dark=dark)
+    # The rule test's two charts, with the drawdown limit reached.
+    from equity_desk.rules_backtest import Settings
+    from equity_desk.views.rules_backtest import rule_test_panel
+    figs["rule equity"], figs["rule drawdown"] = rule_test_panel(
+        wh, "KO", settings=Settings(drawdown_pct=5), dark=dark)[2:4]
     allowed = _allowed(name)
     for key, fig in figs.items():
         used = _colours(fig.to_plotly_json())

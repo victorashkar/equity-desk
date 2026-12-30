@@ -1,0 +1,96 @@
+{
+  "run": {
+    "command": "python -m equity_desk.rules_backtest --out results/rules_backtest.json",
+    "started_at": "2026-12-30T12:17:56-08:00",
+    "machine": {
+      "os": "macOS 26.5.1",
+      "arch": "arm64",
+      "cpu": "Apple M3 Ultra",
+      "cores": 28,
+      "memory_gb": 96.0
+    },
+    "versions": {
+      "python": "3.11.16",
+      "duckdb": "2.0.1",
+      "numpy": "2.4.6",
+      "pandas": "3.1.2",
+      "scikit-learn": "1.9.1",
+      "networkx": "3.6.1"
+    },
+    "commit": "0465aa2e5384",
+    "uncommitted_code_or_data": false
+  },
+  "start_cash": 10000.0,
+  "settings": {
+    "cost_bps": 10.0,
+    "stop_atr": 2.0,
+    "risk_pct": 1.0,
+    "daily_loss_pct": 2.0,
+    "drawdown_pct": 20.0,
+    "rsi_low": 30.0,
+    "rsi_high": 70.0
+  },
+  "period": "all",
+  "runs": 416,
+  "ledgers_that_add_up": 416,
+  "trades": 26629,
+  "not_tested": [],
+  "rules": {
+    "sma": {
+      "label": "Close above its 50-day SMA",
+      "symbols": 104,
+      "ended_above_buy_and_hold": 3,
+      "ended_above_start": 86,
+      "median_return": 0.1303669999999999,
+      "median_hold_return": 2.7094835,
+      "median_worst_drawdown": -0.10809051125588787,
+      "median_hold_worst_drawdown": -0.4814164913953667,
+      "median_costs": 413.235,
+      "stopped_by_drawdown_limit": 2,
+      "entries_refused_by_daily_limit": 1,
+      "trades": 8921
+    },
+    "cross": {
+      "label": "20-day SMA above the 50-day SMA",
+      "symbols": 104,
+      "ended_above_buy_and_hold": 4,
+      "ended_above_start": 92,
+      "median_return": 0.13868400000000003,
+      "median_hold_return": 2.7094835,
+      "median_worst_drawdown": -0.11716874646856618,
+      "median_hold_worst_drawdown": -0.4814164913953667,
+      "median_costs": 234.03,
+      "stopped_by_drawdown_limit": 3,
+      "entries_refused_by_daily_limit": 57,
+      "trades": 4800
+    },
+    "rsi": {
+      "label": "RSI(14) below one level, until above another",
+      "symbols": 104,
+      "ended_above_buy_and_hold": 2,
+      "ended_above_start": 91,
+      "median_return": 0.1029024999999999,
+      "median_hold_return": 2.9436545,
+      "median_worst_drawdown": -0.06953518144137338,
+      "median_hold_worst_drawdown": -0.48141675196227807,
+      "median_costs": 82.09,
+      "stopped_by_drawdown_limit": 0,
+      "entries_refused_by_daily_limit": 20,
+      "trades": 2263
+    },
+    "macd": {
+      "label": "MACD above its signal line",
+      "symbols": 104,
+      "ended_above_buy_and_hold": 3,
+      "ended_above_start": 89,
+      "median_return": 0.12590199999999996,
+      "median_hold_return": 2.7639945,
+      "median_worst_drawdown": -0.09014270449821404,
+      "median_hold_worst_drawdown": -0.4814166283023211,
+      "median_costs": 521.2049999999999,
+      "stopped_by_drawdown_limit": 2,
+      "entries_refused_by_daily_limit": 9,
+      "trades": 10645
+    }
+  }
+}
