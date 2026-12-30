@@ -18,6 +18,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable, Protocol
+from urllib.parse import urlsplit
 
 
 class _Response(Protocol):
@@ -87,6 +88,14 @@ class PoliteClient:
         self._last_request: float | None = None
         self.network_calls = 0
         self.request_times: list[float] = []   # clock time of every network request sent
+        # Per host: requests sent (every try counts), those of them that did
+        # not answer 200, and documents read from the cache instead.
+        self.by_host: dict[str, dict[str, int]] = {}
+
+    def _count(self, url: str, what: str) -> None:
+        host = self.by_host.setdefault(urlsplit(url).netloc,
+                                       {"network": 0, "failed": 0, "cached": 0})
+        host[what] += 1
 
     # -- cache -----------------------------------------------------------
     def _cache_paths(self, url: str) -> tuple[Path, Path]:
@@ -137,6 +146,7 @@ class PoliteClient:
         if use_cache:
             cached = self._read_cache(url)
             if cached is not None:
+                self._count(url, "cached")
                 return cached
 
         headers = {"User-Agent": self.user_agent, "Accept-Encoding": "gzip, deflate"}
@@ -144,6 +154,7 @@ class PoliteClient:
         for attempt in range(self.retries + 1):
             self._wait_for_slot()
             self.network_calls += 1
+            self._count(url, "network")
             try:
                 resp = self.session.get(url, headers=headers, timeout=30)
             except Exception as exc:  # connection reset, timeout, DNS
@@ -160,7 +171,9 @@ class PoliteClient:
                     return fetched
                 last_error = f"HTTP {resp.status_code}"
                 if resp.status_code not in RETRYABLE_STATUS:
+                    self._count(url, "failed")
                     break
+            self._count(url, "failed")
             if attempt < self.retries:
                 self._sleep(self.backoff_seconds * (2 ** attempt))
         raise FetchError(f"GET {url} failed: {last_error}")

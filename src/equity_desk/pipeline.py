@@ -98,6 +98,30 @@ def _db_lock(db_path: Path | str) -> Path:
 
 
 # -- fetch ----------------------------------------------------------------
+def count_requests(clients) -> dict:
+    """What a fetch asked of each host: {host: {network, failed, cached}}, the
+    totals, and the most requests any one client sent within one second."""
+    hosts: dict[str, dict[str, int]] = {}
+    for c in clients:
+        for host, n in c.by_host.items():
+            row = hosts.setdefault(host, {"network": 0, "failed": 0, "cached": 0})
+            for k in row:
+                row[k] += n[k]
+    return {"by_host": dict(sorted(hosts.items())),
+            **{k: sum(h[k] for h in hosts.values()) for k in ("network", "failed", "cached")},
+            "max_in_any_second": max((c.max_requests_in_any_second() for c in clients), default=0)}
+
+
+@contextlib.contextmanager
+def _printed_requests(clients):
+    try:
+        yield
+    finally:
+        r = count_requests(clients)
+        print(f"requests: {r['network']} sent ({r['failed']} failed), {r['cached']} documents "
+              f"from the cache, at most {r['max_in_any_second']} in any one second; {r['by_host']}")
+
+
 def fetch(scope: str, extract_dir: Path = config.EXTRACT_DIR, raw_dir: Path = config.RAW_DIR,
           library_dir: Path = config.LIBRARY_DIR, refresh: bool = True,
           offline: bool = False, as_of: str | None = None) -> dict:
@@ -107,7 +131,10 @@ def fetch(scope: str, extract_dir: Path = config.EXTRACT_DIR, raw_dir: Path = co
     reads them from the cache either way and downloads only new filings.
     The Treasury curves fetched run from 2017 to the year of `as_of` (the
     run date; today when not given).
-    `offline` skips the step: the run then works on the extract as it is."""
+    `offline` skips the step: the run then works on the extract as it is.
+    The result's "requests" counts, per host, the requests sent, those that
+    failed and the documents read from the cache; the same line is printed
+    when the download fails, so a refused run still says how far it got."""
     if scope not in SCOPES:
         raise ValueError(f"scope must be one of {SCOPES}, not {scope!r}")
     if offline:
@@ -116,19 +143,24 @@ def fetch(scope: str, extract_dir: Path = config.EXTRACT_DIR, raw_dir: Path = co
     from .library import build_library
     t = time.perf_counter()
     out: dict = {"scope": scope}
-    with _locked(_extract_lock(extract_dir)):
+    sec, other, yahoo = f.sec_client(raw_dir), f._other_client(raw_dir), f._yahoo_client(raw_dir)
+    clients = (sec, other, yahoo)
+    with _locked(_extract_lock(extract_dir)), _printed_requests(clients):
         years = f.treasury_years(as_of)
         if scope == "all":
-            m = f.fetch_all(extract_dir, raw_dir, years=years, refresh=refresh)
+            m = f.fetch_all(extract_dir, raw_dir, years=years, refresh=refresh,
+                            sec=sec, other=other, yahoo=yahoo)
         elif scope == "fundamentals":
-            m = f.fetch_fundamentals(extract_dir, raw_dir, refresh=refresh)
+            m = f.fetch_fundamentals(extract_dir, raw_dir, refresh=refresh, sec=sec)
         else:
-            m = f.fetch_market(extract_dir, raw_dir, years=years, refresh=refresh)
+            m = f.fetch_market(extract_dir, raw_dir, years=years, refresh=refresh,
+                               other=other, yahoo=yahoo)
         out["manifest_files"] = len(m["files"])
         if scope != "fundamentals":
             out["treasury_years"] = [years[0], years[-1]]
         if scope in ("fundamentals", "all"):
-            lib = build_library(extract_dir=extract_dir, library_dir=library_dir, raw_dir=raw_dir)
+            lib = build_library(extract_dir=extract_dir, library_dir=library_dir, raw_dir=raw_dir,
+                                client=sec)
             out["library"] = {k: lib["stats"][k] for k in ("documents", "passages", "failures")}
             # Average interest-earning assets from the banks' new 10-K text
             # (or its Exhibit 13), and loans from an Exhibit 13 balance sheet.
@@ -142,6 +174,7 @@ def fetch(scope: str, extract_dir: Path = config.EXTRACT_DIR, raw_dir: Path = co
             ab.write(figures, outcomes, extract_dir / ab.OUT_FILE, loans, restated)
             out["average_balances"] = {"figures": len(figures), "documents": len(outcomes),
                                        "loans": len(loans)}
+    out["requests"] = count_requests(clients)
     out["seconds"] = round(time.perf_counter() - t, 2)
     return out
 

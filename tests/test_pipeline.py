@@ -7,6 +7,7 @@ import pytest
 
 from equity_desk import config, pipeline, transform
 from equity_desk.fetch import merge_manifest
+from equity_desk.ingest import FetchError
 
 
 @pytest.fixture
@@ -140,6 +141,26 @@ def test_offline_fetch_is_skipped_without_network(no_network):
     assert out["skipped"].startswith("offline")
     with pytest.raises(ValueError):
         pipeline.fetch("everything", offline=True)
+
+
+class _Refused:
+    """A source that answers every request with HTTP 403."""
+
+    def get(self, url, headers, timeout):
+        class R:
+            status_code, content = 403, b""
+        return R()
+
+
+def test_a_refused_fetch_fails_and_says_how_many_requests_it_made(tmp_path, monkeypatch, capsys):
+    import requests
+    monkeypatch.setattr(requests, "Session", _Refused)
+    with pytest.raises(FetchError, match="company_tickers.json failed: HTTP 403"):
+        pipeline.fetch("fundamentals", extract_dir=tmp_path / "extract", raw_dir=tmp_path / "raw",
+                       library_dir=tmp_path / "library")
+    printed = capsys.readouterr().out
+    assert "requests: 1 sent (1 failed), 0 documents from the cache" in printed
+    assert config.SEC_USER_AGENT not in printed
 
 
 def test_steps_in_order_on_the_extract(tmp_path, no_network):

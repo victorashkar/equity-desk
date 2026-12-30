@@ -540,6 +540,7 @@ def build_library(tickers: dict[str, int] | None = None, extract_dir: Path = con
     tickers = tickers if tickers is not None else config.COMPANIES
     committed = set(config.FIXTURE_COMPANIES) if committed is None else committed
     client = client or PoliteClient(raw_dir / "sec", config.SEC_USER_AGENT, max_per_second=8)
+    calls_before = client.network_calls   # a refresh shares the client with the SEC part
     started = time.perf_counter()
     docs, failures = [], []
     for ticker, cik in tickers.items():
@@ -570,7 +571,7 @@ def build_library(tickers: dict[str, int] | None = None, extract_dir: Path = con
         "documents": len(docs),
         "failures": failures,
         "passages": sum(d["passages"] for d in docs),
-        "network_requests": client.network_calls,
+        "network_requests": client.network_calls - calls_before,
         "seconds": round(time.perf_counter() - started, 1),
         "max_requests_in_any_second": client.max_requests_in_any_second(),
         "exhibits": sorted(f"{d['ticker']} {d['exhibit']}" for d in docs if d.get("exhibit")),

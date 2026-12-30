@@ -114,3 +114,16 @@ def test_max_requests_in_any_second_counts_a_sliding_window(tmp_path):
     client.request_times = [0.0, 0.1, 0.2, 0.95, 1.0, 1.05, 3.0]
     # [0.1, 1.05] holds 0.1, 0.2, 0.95, 1.0, 1.05 -> 5 requests within one second
     assert client.max_requests_in_any_second() == 5
+
+
+def test_counts_requests_failures_and_cache_reads_per_host(tmp_path):
+    """Two tries for a.org (503, then 200), one read of it from the cache, and
+    a 404 at b.org, which is not tried again."""
+    client, _, _ = make_client(tmp_path, [FakeResponse(503), FakeResponse(200), FakeResponse(404)])
+    client.get("https://a.org/x")
+    client.get("https://a.org/x")
+    with pytest.raises(FetchError):
+        client.get("https://b.org/y")
+    assert client.by_host == {"a.org": {"network": 2, "failed": 1, "cached": 1},
+                              "b.org": {"network": 1, "failed": 1, "cached": 0}}
+    assert client.network_calls == 3

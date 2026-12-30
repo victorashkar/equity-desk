@@ -266,6 +266,11 @@ def treasury_years(as_of: date | str | None = None) -> tuple[int, ...]:
     return tuple(range(TREASURY_FIRST_YEAR, as_of.year + 1))
 
 
+def sec_client(raw_dir: Path) -> PoliteClient:
+    """The SEC client: 8 requests per second at most (the limit is 10)."""
+    return PoliteClient(raw_dir / "sec", config.SEC_USER_AGENT, max_per_second=8)
+
+
 def _other_client(raw_dir: Path) -> PoliteClient:
     return PoliteClient(raw_dir / "other", "Mozilla/5.0 (equity-desk research script)",
                         max_per_second=2)
@@ -841,9 +846,9 @@ def merge_manifest(extract_dir: Path, prefixes: tuple[str, ...], entries: list[d
 
 
 def fetch_fundamentals(extract_dir: Path = config.EXTRACT_DIR, raw_dir: Path = config.RAW_DIR,
-                       refresh: bool = False) -> dict:
+                       refresh: bool = False, sec: PoliteClient | None = None) -> dict:
     """The weekly part: SEC ticker map, company facts and submissions."""
-    sec = PoliteClient(raw_dir / "sec", config.SEC_USER_AGENT, max_per_second=8)
+    sec = sec or sec_client(raw_dir)
     entries, stats = _fetch_fundamentals(sec, extract_dir, not refresh)
     more, inst = _fetch_instances(sec, extract_dir, not refresh)
     ext, ext_stats = _fetch_extensions(sec, extract_dir, not refresh)
@@ -891,23 +896,26 @@ def retrim_company_facts(extract_dir: Path = config.EXTRACT_DIR,
 
 
 def fetch_market(extract_dir: Path = config.EXTRACT_DIR, raw_dir: Path = config.RAW_DIR,
-                 years: tuple[int, ...] | None = None, refresh: bool = False) -> dict:
+                 years: tuple[int, ...] | None = None, refresh: bool = False,
+                 other: PoliteClient | None = None, yahoo: PoliteClient | None = None) -> dict:
     """The daily part: Treasury yield curves (`years`, default 2017 to this
     year), stock, ETF and crypto prices."""
     years = treasury_years() if years is None else years
-    entries, stats, treasury = _fetch_market(_other_client(raw_dir), extract_dir, years,
-                                             not refresh, _yahoo_client(raw_dir))
+    entries, stats, treasury = _fetch_market(other or _other_client(raw_dir), extract_dir, years,
+                                             not refresh, yahoo or _yahoo_client(raw_dir))
     _update_stats(extract_dir, "yahoo", stats)
     _update_stats(extract_dir, "treasury", treasury)
     return merge_manifest(extract_dir, MARKET_PREFIXES, entries)
 
 
 def fetch_all(extract_dir: Path = config.EXTRACT_DIR, raw_dir: Path = config.RAW_DIR,
-              years: tuple[int, ...] | None = None, refresh: bool = False) -> dict:
+              years: tuple[int, ...] | None = None, refresh: bool = False,
+              sec: PoliteClient | None = None, other: PoliteClient | None = None,
+              yahoo: PoliteClient | None = None) -> dict:
     """Both parts; writes a new manifest with exactly the files fetched.
     `years` are the Treasury curve years, by default 2017 to this year."""
     years = treasury_years() if years is None else years
-    sec = PoliteClient(raw_dir / "sec", config.SEC_USER_AGENT, max_per_second=8)
+    sec = sec or sec_client(raw_dir)
     use_cache = not refresh
     entries, stats = _fetch_fundamentals(sec, extract_dir, use_cache)
     more, inst = _fetch_instances(sec, extract_dir, use_cache)
@@ -915,8 +923,8 @@ def fetch_all(extract_dir: Path = config.EXTRACT_DIR, raw_dir: Path = config.RAW
     cov, cov_stats = _fetch_cover_classes(sec, extract_dir, use_cache)
     seg, seg_stats = _fetch_segments(sec, extract_dir, use_cache)
     entries += more + ext + cov + seg
-    market, yahoo, treasury = _fetch_market(_other_client(raw_dir), extract_dir, years, use_cache,
-                                            _yahoo_client(raw_dir))
+    market, yahoo, treasury = _fetch_market(other or _other_client(raw_dir), extract_dir, years,
+                                            use_cache, yahoo or _yahoo_client(raw_dir))
     _write_json(extract_dir / "fetch_stats.json", {"sec": stats, "sec_instances": inst,
                                                    "sec_extensions": ext_stats,
                                                    "sec_cover_classes": cov_stats,
