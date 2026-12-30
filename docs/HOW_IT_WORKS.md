@@ -4058,8 +4058,12 @@ DCF's sliders and switches.
 
 1. *The income statement.* Revenue and operating income are the DCF's
    (revenue growing at the growth slider, times the operating margin).
-   Interest is the cost of debt slider times the debt at the start of the
-   year. Tax is the tax rate on what is left. What remains is net income.
+   Interest paid is the cost of debt slider times the debt at the start of
+   the year. Interest earned is a rate from the filings times the cash and
+   short-term investments at the start of the year. Other non-operating
+   income (stakes in other companies, investment gains, pension items) is
+   its usual share of revenue. Tax is the tax rate on what is left. What
+   remains is net income.
 2. *The cash flow statement starts from net income.* It adds back
    depreciation, because depreciation is a cost on the income statement
    but no cash leaves that year; subtracts the extra cash tied up in
@@ -4078,9 +4082,27 @@ of net income that reached equity but not cash, or capex that left cash
 but never reached PP&E, would show as a gap. The card prints the gap for
 every year, and the tests require it to be under $1.
 
+**Why interest is on the opening balance.** Try it the other way. Suppose
+interest were earned on the average of the year's opening and closing cash.
+The closing cash depends on net income, net income depends on interest, and
+interest depends on the closing cash. Each number needs the other two first:
+a circular reference. Excel refuses such a formula unless "iterative
+calculation" is switched on, and then it guesses, recalculates and guesses
+again until the numbers stop moving. That can hide mistakes (one #REF! in the
+loop feeds itself and stays after the cause is fixed), it can settle on a
+different number on another machine, and nobody can follow it with a pencil.
+
+The opening balance is known before the year starts, so every line can be
+worked once, top to bottom: interest, net income, cash. Coca-Cola's FY2026
+interest income is 7.84% x the $13,872m it opened with = $1,087m, whatever
+happens during the year. The price is a small delay: cash that arrives
+during FY2026 starts earning in FY2027. Coca-Cola's cash grows by $2,669m
+that year, so averaging would add about 7.84% x half of that, $105m before
+tax or 0.7% of income before tax. The same rule holds for interest on the debt.
+
 **Where each assumption comes from.** Seven are the DCF's sliders
 (growth, margin, tax, reinvestment, working capital, stock pay, cost of
-debt), so a slider move changes the DCF and the statements together. Three
+debt), so a slider move changes the DCF and the statements together. Six
 are read from the filings by stated rules:
 
 - depreciation is its share of revenue over the last three fiscal years,
@@ -4091,7 +4113,34 @@ are read from the filings by stated rules:
   (dividends paid / net income; none in a loss year; 0%, said so, when no
   dividends are tagged, as at Amazon or Netflix);
 - debt stays at its last ratio to revenue, so the company borrows more as
-  it grows, and pays interest on the debt it starts each year with.
+  it grows, and pays interest on the debt it starts each year with;
+- the interest rate on cash is interest income / the average of the year's
+  opening and closing cash and short-term investments, the middle value of
+  the last three years. The middle value (the median) ignores one odd year:
+  Williams's three rates are 6.9%, 6.1% and 65%, the last because its cash
+  had run down to almost nothing. Short-term investments count because the
+  interest comes from them too: Alphabet's $4,337m over its cash alone would
+  be 16%, over both it is 3.90%. A company that no longer tags interest
+  income (Apple since fiscal 2024) earns the 3-month Treasury bill yield,
+  4.45% on 21 December 2026;
+- other non-operating income is what is left between operating income and
+  income before tax once both interest lines are taken out, as a share of
+  revenue over three years. Where interest income or expense is not tagged
+  the two cannot be separated from the rest, so the share is 0% and says
+  so: holding the lump would count interest twice;
+- buybacks are the share of net income spent on repurchases over three years
+  (from the capital allocation table of section 3's card), none in a loss
+  year and never more than the cash there is.
+
+Other income is the least predictable line. Alphabet's FY2025 has $26,186m of
+it, of which $24,080m are gains on shares it owns in other companies, and a
+three-year share spreads that over every future year. The switch above the chart sets the line to zero, to
+see net income without it; it goes into the address (`other=0`) and the
+workbook with the sliders.
+
+CVS and UnitedHealth own insurers and book their investment income in
+revenue, so operating income already holds it. They get no interest line:
+adding one would count the same dollars twice.
 
 Everything else on the balance sheet (goodwill, brands, investments,
 leases, deferred taxes, minority interests, other liabilities) is one line,
@@ -4110,22 +4159,52 @@ and shareholders, unlevered free cash flow, is NOPAT + depreciation - capex
 - the increase in working capital - stock pay. With capex built as above,
 that is NOPAT - capex beyond depreciation - working capital - stock pay:
 the DCF's free cash flow, line for line, and the tests require the two to
-be equal exactly, not just close. Net income is NOPAT less the after-tax
-interest, so the change in cash is unlevered free cash flow - interest x
-(1 - tax rate) + new debt - dividends.
+be equal exactly, not just close. Interest income and other income are not
+operating, and buybacks are financing, so none of the three can touch it or
+the value per share. Net income is NOPAT plus the after-tax interest and
+other income, so the change in cash is unlevered free cash flow + (interest
+income + other income - interest) x (1 - tax rate) + new debt - dividends -
+buybacks.
+
+**Buybacks, the share count and earnings per share.** A buyback does three
+things: cash falls, equity falls by the same amount, and there are fewer
+shares. How many fewer depends on the price paid, so the card needs a price
+for each year. It takes the latest close and grows it at the cost of equity
+less the dividend, which is the return the DCF says shareholders require: a
+consistent assumption, not a forecast. Earnings per share is net income over
+the average of the opening and closing count.
+
+Part of every buyback only undoes the shares given to staff. The statements
+already charge that stock pay as if it were cash, so the buyback line is the
+total less the stock pay, and only that part shrinks the count. Apple in
+FY2027: 80.5% of $135,673m of net income is $109,226m; stock pay is $15,375m;
+the other $93,851m at $376.02 a share retires 249.6m of 14,532.2m shares.
+Earnings per share come out at $9.42, against $8.98 filed for FY2026.
+
+The last per-share line is the DCF value per share at each year end: the
+value of the DCF's remaining years, less the debt and plus the cash then on
+the balance sheet, over the shares then left. It starts at the DCF card's
+value. It shows what a buyback does to those who stay: Apple's DCF value is
+$144.73 and the projected price $376.02, so each share retired costs more
+than twice what the model says it is worth, and the value per share grows
+more slowly than it would have with the cash kept. Bought below value, the
+same buyback would raise it.
 
 **What it shows.** For Coca-Cola on the defaults (WORKED_EXAMPLE.md, step
-13), FY2026 net income is $8,796m against $13,107m filed for FY2025,
-because the projection carries forward only operating income and not the
-$3,890m of interest income, bottler profits and other income between
-operating income and income before tax in FY2025. Return on opening equity
-starts at 27.3% and drifts to 24.1% by FY2030, and cash climbs from 21.4% of
-revenue to 47.4%: debt grows with revenue and 72.83% of profit is paid out,
-so the cash the business makes has nowhere to go. A real Coca-Cola would
-buy back shares or repay debt. The DCF value does not depend on that,
-since it values the free cash flow, but the statements show what the
-defaults leave idle. McDonald's, whose equity is negative, gets no return
-on equity until the projected profits make its opening equity positive.
+13), FY2026 net income is $12,336m against $13,107m filed for FY2025. Without
+interest on cash and other income it would be $8,796m, because $3,890m of
+FY2025's income before tax came from interest, bottler profits and other
+income. Return on opening equity starts at 38.3% and drifts to 36.8% by
+FY2030, and cash climbs from 21.4% of revenue to 43.2%: debt grows with
+revenue and 86.8% of profit is paid out in dividends and buybacks, so part of
+the cash the business makes still has nowhere to go. The DCF value does not
+depend on that, since it values the free cash flow, but the statements show
+what the defaults leave idle. Other companies show the opposite: Lowe's and
+CSX spend all their cash on buybacks and the card says the buyback was cut,
+and Duke Energy's cash turns negative, because it builds more than it earns
+and its debt is only allowed to grow with revenue. McDonald's, whose equity
+is negative, gets no return on equity until the projected profits make its
+opening equity positive.
 
 **Stock pay, counted once.** The operating margin the DCF starts from is
 GAAP operating income / revenue, and GAAP operating income is already after
@@ -4145,12 +4224,16 @@ buyback for every company, counting stock pay twice for the first group;
 these statements, by showing the operating income the margin comes from,
 are where the double count was found.
 
-**What it leaves out.** Cash earns no interest (so interest does not
-depend on cash and nothing has to be solved in a loop); income between
-operating income and income before tax is not projected; buybacks beyond
-the stock pay line, acquisitions and other investing are not projected;
-net income is to all owners, minority interests included; and a projected
-loss earns a tax credit at the tax rate, as the DCF's NOPAT does.
+**What it leaves out.** Acquisitions and other investing are not projected.
+Long-term securities (Apple's $80,213m, more than its cash) earn nothing
+here, since only cash and short-term investments are counted; where a company
+tags the interest on them the rate comes out too high instead (Philip Morris
+14.8%, Marriott 10.9%), and the card flags a rate above twice the Treasury
+bill's. All buybacks are made at the year-end price. Net income is to all
+owners, minority interests included, so earnings per share are slightly high
+where those are large. The share count starts from the latest cover page,
+which can be up to a year newer than the balance sheet. A projected loss
+earns a tax credit at the tax rate, as the DCF's NOPAT does.
 
 **How it is checked.** A toy company is worked by hand for two years in
 `tests/test_projection.py`: revenue 1,000 growing 10%, margin 20%, tax 25%,
@@ -4160,7 +4243,11 @@ depreciation 55, capex 88, working capital 10, dividends 75, new debt 40,
 and no stock pay line, as the margin already holds it; cash up 72 to 222;
 net assets 222 + 110 + 333 + 350 = 1,015 = debt 440 + equity 575; unlevered
 free cash flow 122, the DCF's. With the switch off the 11 of stock pay
-(1.0% of revenue) is added back: operating cash flow 206, equity 586. Then
+(1.0% of revenue) is added back: operating cash flow 206, equity 586. The
+same company is worked again with 200 of cash and investments earning 4%,
+other income of 1% of revenue and 40% of profit spent on buybacks: net income
+164.25, cash 174.425, 97.39 shares left of 100, earnings per share 1.664, and
+free cash flow still 122. Apple's FY2027 is worked from its three 10-Ks. Then
 all 55 companies with a full default DCF: every projected year balances
 (the largest gap is $0.0002, a rounding of the floating point), each year's
 cash is last year's plus the cash flow total, and the unlevered free cash
@@ -4179,9 +4266,10 @@ as numbers: it contains the calculation.
 **What is in it.**
 
 - *Inputs.* One row per input: the eleven slider assumptions, the 10-year
-  Treasury yield, the two switches (1 = on), the latest 10-K's revenue,
+  Treasury yield, the switches (1 = on), the latest 10-K's revenue,
   debt, cash, the other bridge lines and the share count, and the
-  projection's two rules (depreciation to revenue, payout ratio). Each row
+  projection's rules (depreciation to revenue, payout ratio, interest rate
+  on cash, other income to revenue with its switch, buybacks to net income). Each row
   says where the number comes from: whether it is the company default or a
   value you set, the rule and the figures it used, the XBRL tags, and the
   accession numbers of the 10-Ks behind it. Inputs are blue, and each has
@@ -4190,7 +4278,8 @@ as numbers: it contains the calculation.
   document.
 - *Projection.* Revenue, NOPAT, capex beyond depreciation, working capital,
   stock pay and free cash flow for years 1 to 5, then the three statements
-  of the section above, every cell a formula on the Inputs.
+  and per-share lines of the section above, every cell a formula on the
+  Inputs. No cell depends on itself, so iterative calculation stays off.
 - *DCF.* Cost of equity, the WACC, each year's discount factor and present
   value, the terminal value, the bridge from enterprise value to equity
   value, and the value per share.
@@ -4210,16 +4299,16 @@ workbook disagree, one of them is wrong. `tests/test_workbook.py` runs every
 formula of the exported file through the `formulas` package, a Python
 program that calculates Excel formulas the way Excel does and shares no
 code with this project, and compares the results with the app. For
-Coca-Cola at the card's default sliders the workbook has 310 formula cells;
-its value per share ($58.35), all 25 grid cells and all 170 projected
-numbers equal the app's to the cent (the largest difference is $0.00004, on
+Coca-Cola at the card's default sliders the workbook has 520 formula cells;
+its value per share ($58.35), all 25 grid cells and all 220 projected
+numbers equal the app's to the cent (the largest difference is $0.00008, on
 lines of billions of dollars, from the order a computer adds decimals in).
 Typing 6% into the growth cell gives $65.63, which is what the card shows
 with the growth slider at 6.0. JPMorgan's residual income workbook gives
 $179.34, and $191.43 with ROE typed as 15%, both the card's. A toy company
 is worked by hand in the test: revenue 1,000 growing 10% gives 1,100 in
-year 1, NOPAT 1,100 x 20% x 75% = 165, free cash flow 165 - 33 - 10 - 11 =
-111, the WACC 4% + 1 x 5% = 9%. The test also checks that no cell outside
+year 1, NOPAT 1,100 x 20% x 75% = 165, free cash flow 165 - 33 - 10 =
+122, the WACC 4% + 1 x 5% = 9%. The test also checks that no cell outside
 Inputs holds a typed number, so no result has been pasted in.
 
 **What it does not do.** The rules behind the defaults (a three-year sum,
@@ -4315,6 +4404,7 @@ slider you did not touch is not written, so a plain `?ticker=KO` always means
 | `wacc_erp` | equity risk premium | `tr` | beta on total returns (1 on) |
 | `wacc_kd` | cost of debt | `roe`, `payout` | banks: ROE, payout ratio |
 | `wacc_debt` | debt weight | `coe`, `fade` | banks: cost of equity, fade |
+| `other` | projection's other income (0 off) | | |
 
 **What is refused.** `g=4` is the easy mistake: 4 means 400%, far outside the
 slider's -10% to 25%. The app could quietly use 25%, but then you would read
