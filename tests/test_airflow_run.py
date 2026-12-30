@@ -172,3 +172,26 @@ def test_what_changed_between_two_extracts(tmp_path):
                                  "accession": "a2"}]
     assert c["latest_treasury_curve"] == {"before": "2026-12-21", "after": "2026-12-23"}
     assert {k: v["changed"] for k, v in c["files"].items()} == {"prices": 1, "treasury": 1, "sec": 1}
+
+
+def test_the_replay_counts_what_a_weekly_fetch_asks_for(tmp_path, monkeypatch):
+    """The toy company of test_fundamentals_refresh.py with every response
+    stored: the ticker map, facts, filing list and its older page are asked
+    for, and nothing else; the stored files keep their retrieval dates."""
+    from test_fundamentals_refresh import _Sec
+    from test_segments import CIK
+
+    from equity_desk import fetch, library
+    from equity_desk.ingest import PoliteClient
+    monkeypatch.setattr(config, "COMPANIES", {"TOY": CIK})
+    raw, extract = tmp_path / "raw", tmp_path / "extract"
+    client = PoliteClient(raw / "sec", "test", max_per_second=1000, session=_Sec())
+    fetch.fetch_fundamentals(extract, raw, refresh=True, sec=client)
+    library.build_library(extract_dir=extract, library_dir=tmp_path / "library", client=client)
+    stored = {p.name: p.read_bytes() for p in (raw / "sec").iterdir()}
+
+    r = airflow_run.replay_weekly(raw)
+    assert (r["network"], r["failed"]) == (4, 0)
+    assert r["by_host"]["data.sec.gov"]["network"] == 3
+    assert r["cached"] > 0 and r["seconds_at_8_per_second"] == 0.5
+    assert {p.name: p.read_bytes() for p in (raw / "sec").iterdir()} == stored

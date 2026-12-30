@@ -330,8 +330,9 @@ def format_validation(summary: dict) -> str:
 # -- load, compute, index ---------------------------------------------------
 def load(db_path: Path | str = config.DB_PATH, extract_dir: Path = config.EXTRACT_DIR,
          library_dir: Path | None = None, use_library: bool = True) -> dict:
-    """Reload every raw and staging table from the extract (a full reload: it
-    takes about a second, so there is no incremental path to get wrong). The
+    """Reload every raw and staging table from the extract (a full reload,
+    about 14 seconds in the timed Airflow run, so there is no incremental path
+    to get wrong). The
     passages of the full library (config.LIBRARY_DIR unless `library_dir` is
     given) are added when it exists and `use_library` is true."""
     library_dir = Path(library_dir or config.LIBRARY_DIR) if use_library else None

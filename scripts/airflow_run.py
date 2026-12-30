@@ -239,6 +239,43 @@ def baseline_rows(extract: Path, library: Path) -> dict[str, int]:
         return pipeline.load(Path(tmp) / "before.duckdb", extract, library)["tables"]
 
 
+# -- the weekly fetch from the stored responses --------------------------------
+def replay_weekly(raw_dir: Path) -> dict:
+    """What the weekly fetch asks the SEC for, counted without asking: the same
+    code runs on a client whose "network" is the stored responses in raw_dir.
+    The seconds are the work around the requests (reading and trimming the
+    documents); at 8 requests a second the requests take network / 8 more, or
+    longer when the server is slower than that. Not a download, and not a run."""
+    import time
+
+    from equity_desk import fetch, library
+    from equity_desk.ingest import PoliteClient
+
+    class Stored(PoliteClient):
+        def _write_cache(self, fetched, status):
+            """The stored responses keep their retrieval dates."""
+
+        def get_stored(self, url, headers=None, timeout=None):
+            body = self._cache_paths(url)[0]
+
+            class R:
+                status_code = 200 if body.exists() else 404
+                content = body.read_bytes() if body.exists() else b""
+            return R()
+
+    client = Stored(raw_dir / "sec", "replay", max_per_second=1e9, session=object())
+    client.session = type("S", (), {"get": staticmethod(client.get_stored)})()
+    with tempfile.TemporaryDirectory() as tmp:
+        extract, t = Path(tmp) / "extract", time.perf_counter()
+        fetch.fetch_fundamentals(extract, raw_dir, refresh=True, sec=client)
+        library.build_library(extract_dir=extract, library_dir=Path(tmp) / "library",
+                              raw_dir=raw_dir, client=client)
+        seconds = round(time.perf_counter() - t, 1)
+    total = {k: sum(h[k] for h in client.by_host.values()) for k in ("network", "failed", "cached")}
+    return {"by_host": client.by_host, **total, "seconds_without_network": seconds,
+            "seconds_at_8_per_second": round(total["network"] / 8, 1)}
+
+
 # -- the SEC contact ---------------------------------------------------------
 def contact_parts(user_agent: str | None) -> list[str]:
     """The contact and its e-mail address, both to be looked for."""
@@ -262,6 +299,9 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--data", type=Path, required=True, help="EQUITY_DESK_DATA of the run")
     ap.add_argument("--baseline", type=Path, default=config.ROOT / "data",
                     help="data directory the run started from (default: data/)")
+    ap.add_argument("--replay", action="store_true",
+                    help="also count the weekly fetch's requests from the stored responses in "
+                         "the baseline's raw folder, no network")
     ap.add_argument("--out", type=Path, default=config.ROOT / "results" / "airflow_run.json")
     args = ap.parse_args(argv)
 
@@ -282,6 +322,8 @@ def main(argv: list[str] | None = None) -> None:
         "changes": compare(args.baseline / "extract", args.data / "extract"),
         "sec_contact": {"log_files_checked": logs, "log_files_with_it": 0},
     }
+    if args.replay:
+        out["weekly_fetch_replay"] = replay_weekly(args.baseline / "raw")
     text = json.dumps(out, indent=1) + "\n"
     if any(p in text for p in parts):
         raise SystemExit("the SEC contact is in the result; nothing written")
