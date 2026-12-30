@@ -21,6 +21,9 @@
 .sum-ticker { color: var(--ed-muted); font-weight: 500; }
 .sum-line { margin: 0 0 var(--ed-space-3); color: var(--ed-muted); }
 .sum-strong { color: var(--ed-text); font-weight: 600; }
+.sum-changed, .sum-dropped { margin: 0 0 var(--ed-space-3); font-size: var(--ed-text-sm);
+  overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.sum-dropped { border-left: 3px solid var(--ed-na); padding-left: var(--ed-space-2); }
 .sum-controls { display: flex; flex-wrap: wrap; gap: var(--ed-space-3); align-items: center; }
 .sum-controls button { font: inherit; color: var(--ed-on-accent); background: var(--ed-accent);
   border: 1px solid var(--ed-accent); border-radius: var(--ed-radius-md);
@@ -91,8 +94,12 @@
   .sum-wrap { max-width: none; padding: 0; width: 190mm; }
   .sum-controls { display: none; }
   .sum-head h1 { margin-top: 0; }
+  .sum-changed, .sum-dropped { font-size: var(--ed-text-xs); margin-bottom: var(--ed-space-2); }
   .sum-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--ed-space-2); }
   .sum-col { gap: var(--ed-space-2); }
+  /* The line of changed assumptions takes up to five rows: closer lines below
+     it keep the longest pages (AMT, UNH) on one sheet of Letter. */
+  .sum-changed ~ .sum-grid { line-height: 1.2; }
   #sum-history { grid-column: 1 / -1; }
   .sum-card { padding: var(--ed-space-2); border-radius: var(--ed-radius-md); }
   .sum-scroll { overflow: visible; }

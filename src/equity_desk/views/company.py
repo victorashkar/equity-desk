@@ -394,7 +394,9 @@ def company_view(companies: list[dict], symbol_options: list[dict]) -> html.Div:
                      # The printable one-page summary; its href follows the
                      # ticker and the theme (app._summary_link).
                      html.A("Printable one-page summary", id="summary-link", href="/summary/",
-                            target="_blank", className="small")], md=8),
+                            target="_blank", className="small"),
+                     # What the address asked for and did not get (address.py).
+                     html.Div(id="address-note", role="status", **{"aria-live": "polite"})], md=8),
         ], className="mb-3"),
         section_menu(),
         dbc.Row([

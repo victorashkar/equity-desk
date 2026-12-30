@@ -37,6 +37,7 @@ from . import peers as pr, search as srch, valuation as val, watchlist as wl
 from . import company_search as finder_mod
 from .views import company_search as search_view, risk as risk_view, simulation as sim_view, theme as theme_view
 from .views import income_flow as flow_view
+from .views import address as address_view
 from .views import attribution as attribution_view, beta as beta_view, chart_data, download, dupont as dupont_view, history as history_view, projection as projection_view, quality as quality_view, rates as rates_view, scatter as scatter_view, summary as summary_view, terminal as terminal_view, working_capital as wc_view, capital_allocation as ca_view, credit as credit_view, economic_profit as ep_view, segments as seg_view
 from .views.ask import ask_controls, ask_result
 from .views.common import controls_and_result, page, tab_bar
@@ -46,11 +47,11 @@ from .views.company import (company_data_line, company_meta, company_view, filin
                             no_price_figure, peers_card, price_figure, ratios_panel, snapshot_card,
                             statement_table)
 from .views.football import football
-from .views.dcf import DCF_IN, dcf_defaults, dcf_outputs, dcf_surface, overrides_from_sliders
+from .views.dcf import DCF_IN, dcf_outputs, dcf_surface, overrides_from_sliders
 from .views.learn import EXPLAIN_HINT, explain_result, learn_content, learn_controls
 from .views.library import library_controls, library_filing_list, library_results
 from .views.revisions import revision_detail, revisions_result, revisions_summary, revisions_view
-from .views.residual import card_styles, overrides_from_ri_sliders, ri_outputs, ri_slider_state
+from .views.residual import overrides_from_ri_sliders, ri_outputs
 from .views.scenarios import dcf_scenarios
 from .views.screener import screener_result, screener_view
 from .views.navigation import open_from_link, trigger_of
@@ -98,6 +99,10 @@ def layout(con, companies: list[dict], cov: queries.Coverage, symbol_options: li
         ], fluid=True), id="navbar", color=None, className="mb-3 border-bottom ed-navbar"),
         dcc.Store(id="wl-version", data={"n": 0, "show": None}),
         dcc.Location(id="url", refresh=False),
+        # The sliders' address on its way in and out (views/address.py).
+        dcc.Store(id="valuation-address"),
+        dcc.Store(id="valuation-query"),
+        dcc.Store(id="valuation-own"),
     ], [
         tab_bar(TABS, "main-tab", "screener", className="mb-3"),
         screener_view(cov, queries.calendar_year(con)),
@@ -141,6 +146,7 @@ def create_app(db: duckdb.DuckDBPyConnection, watchlists: wl.WatchlistStore | No
     default = [first, *[p.ticker for p in peer_model.peers.get(first, [])]][:cmp.MAX_COMPANIES]
     app.layout = layout(con, companies, cov, symbol_options, assistant.mode, default)
     chart_data.register(app)
+    address_view.register(app, db)
     for view in (projection_view, history_view, scatter_view, attribution_view, sim_view, dupont_view, quality_view, wc_view, ca_view, beta_view, rates_view, credit_view, ep_view, flow_view, seg_view):
         view.register(app, db)
     for view in (download, summary_view, terminal_view):      # these also need each company's peers
@@ -167,9 +173,9 @@ def _navigation_callbacks(app: Dash, known: set[str]) -> None:
                   Output("trends-mode", "value"),
                   Input("url", "search"), Input("compare-select", "value"),
                   Input("trends-mode", "value"), Input("ticker", "value"),
-                  Input("nav-pick", "data"))
-    def _open_from_link(search, chosen, mode, ticker, picked):
-        return open_from_link(trigger_of(ctx.triggered), search, chosen, mode, ticker, known, picked)
+                  Input("nav-pick", "data"), State("valuation-own", "data"))
+    def _open_from_link(search, chosen, mode, ticker, picked, own=None):
+        return open_from_link(trigger_of(ctx.triggered), search, chosen, mode, ticker, known, picked, own)
 
     views = [key for key, _ in TABS]
 
@@ -302,28 +308,10 @@ def _company_callbacks(app: Dash, db, companies: list[dict], cov: queries.Covera
         return (company_meta(by_ticker[ticker], years),
                 ratios_panel(con, ticker, years, by_ticker[ticker]["name"], basis or "fy"))
 
-    @app.callback(Output({"type": "dcf", "key": ALL}, "value"),
-                  Output({"type": "dcf-how", "key": ALL}, "children"),
-                  Input("ticker", "value"), Input("dcf-blume", "value"), Input("dcf-total-return", "value"),
-                  State({"type": "dcf", "key": ALL}, "value"), State({"type": "dcf-how", "key": ALL}, "children"))
-    def _dcf_defaults(ticker, blume, total, values, hows):  # the beta switches move only the beta slider
-        return dcf_defaults(val.company_inputs(db.cursor(), ticker), blume,
-                            ctx.triggered_id in ("dcf-blume", "dcf-total-return"), values, hows, total)
-
     @app.callback(Output("dcf-result", "children"), Output("dcf-live", "children"),
                   Input("ticker", "value"), *DCF_IN)
     def _dcf(ticker, values, mid, sbc, synth):
         return dcf_outputs((i := val.company_inputs(db.cursor(), ticker)), overrides_from_sliders(values, mid, sbc, i, synth))
-
-    @app.callback(Output("dcf-card-box", "style"), Output("ri-card-box", "style"),
-                  Output({"type": "ri", "key": ALL}, "value"),
-                  Output({"type": "ri-how", "key": ALL}, "children"),
-                  Input("ticker", "value"))
-    def _ri_defaults(ticker):
-        # A finance filer swaps the DCF card for the residual income card,
-        # whose sliders reset to that company's defaults.
-        inputs = val.company_inputs(db.cursor(), ticker)
-        return (*card_styles(inputs), *ri_slider_state(inputs))
 
     @app.callback(Output("ri-result", "children"), Output("ri-live", "children"),
                   Input("ticker", "value"), Input({"type": "ri", "key": ALL}, "value"))

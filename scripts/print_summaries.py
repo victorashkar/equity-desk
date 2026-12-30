@@ -5,7 +5,9 @@ For each of the stored companies the script opens /summary/<TICKER> on the
 running app and asks Chrome for a PDF (Page.printToPDF, the same engine as
 the browser's Print dialog) on A4 (210 x 297 mm) and on Letter (8.5 x 11 in),
 with 10 mm margins and backgrounds printed, and counts the PDF's pages. It
-fails (exit code 1) when any PDF has more than one page.
+fails (exit code 1) when any PDF has more than one page. It does so twice per
+company: at the default assumptions, and with every slider and switch moved
+(views/address.py), when the page also lists each changed assumption.
 
 It also checks, for Coca-Cola and JPMorgan:
 - that a page opened in the dark theme prints in the light theme's colours
@@ -48,6 +50,8 @@ PAPERS = {"A4": (210 * MM, 297 * MM), "Letter": (8.5, 11.0)}
 MARGIN = 10 * MM
 WIDTHS = (375, 768, 1280)
 CHECKED = ("KO", "JPM")
+THEMES = ("light", "dark")
+AT_SLIDERS = "g=0.04&m=0.3&wacc_erp=0.055&mid=1"      # the sliders of the summary-ko-sliders shots
 FAILING = ("serious", "critical")
 
 
@@ -75,8 +79,39 @@ def tickers() -> list[str]:
         con.close()
 
 
-def open_summary(page: Page, base: str, ticker: str, theme: str = "light") -> None:
-    url = f"{base}/summary/{ticker}?theme={theme}"
+def moved_everything() -> dict[bool, str]:
+    """The longest changed-assumption line: every slider at 45% of its range,
+    on its step, and every switch away from its default. By is_financial."""
+    from equity_desk import valuation as val
+    from equity_desk.views import address
+    out = {}
+    for financial, keys, specs in ((False, address.DCF_KEYS, val.SPECS_BY_KEY),
+                                   (True, address.RI_KEYS, val.RI_SPECS_BY_KEY)):
+        parts = []
+        for k, name in keys.items():
+            s = specs[name]
+            v = s.low + s.step * round(0.45 * (s.high - s.low) / s.step)
+            parts.append(f"{k}={v:.4f}")
+        if not financial:
+            parts += [f"{s.key}={int(not s.default)}" for s in address.SWITCHES]
+        out[financial] = "&".join(parts)
+    return out
+
+
+def finance_filers() -> set[str]:
+    import duckdb
+    from equity_desk import config
+    from equity_desk.valuation import FINANCE_SIC_PREFIXES
+    con = duckdb.connect(str(config.DB_PATH), read_only=True)
+    try:
+        return {t for t, sic in con.execute("SELECT ticker, sic FROM raw.companies").fetchall()
+                if (sic or "").startswith(FINANCE_SIC_PREFIXES)}
+    finally:
+        con.close()
+
+
+def open_summary(page: Page, base: str, ticker: str, theme: str = "light", query: str = "") -> None:
+    url = f"{base}/summary/{ticker}?theme={theme}" + (f"&{query}" if query else "")
     page.call("Page.navigate", url=url)
     try:
         page.wait(f"document.readyState === 'complete' && document.title.startsWith({json.dumps(ticker + ' ')})",
@@ -134,7 +169,7 @@ def main(argv: list[str] | None = None) -> int:
     except BaseException:
         app.terminate()
         raise
-    report: dict = {"run": None, "pages": {}, "faults": []}
+    report: dict = {"run": None, "pages": {}, "pages_at_sliders": {}, "faults": []}
     faults = report["faults"]
     try:
         page = first_page(cdp)
@@ -148,15 +183,23 @@ def main(argv: list[str] | None = None) -> int:
             "companies": len(names), "papers": list(PAPERS), "margin_mm": 10}
         set_width(page, 1280)
 
-        # 1. Every company on both papers.
-        for t in names:
-            open_summary(page, base, t)
-            counts = {p: pdf_page_count(print_pdf(page, p)) for p in PAPERS}
-            report["pages"][t] = counts
-            if any(n != 1 for n in counts.values()):
-                faults.append(f"{t}: {counts}")
-        worst = max(max(c.values()) for c in report["pages"].values())
-        print(f"printed {len(names)} summaries on {', '.join(PAPERS)}: at most {worst} page(s) each")
+        # 1. Every company on both papers, at the defaults and with every
+        # slider and switch moved.
+        moved, finance = moved_everything(), finance_filers()
+        for key, what in (("pages", "at the defaults"), ("pages_at_sliders", "with every slider moved")):
+            for t in names:
+                query = moved[t in finance] if key == "pages_at_sliders" else ""
+                open_summary(page, base, t, query=query)
+                listed = int(page.js("document.querySelectorAll('[data-figure^=\"changed:\"]').length"))
+                # A slider whose default is that very position is not a change.
+                if (listed < query.count("=") - 2) if query else listed:
+                    faults.append(f"{t} {what}: {listed} changed assumptions listed")
+                counts = {p: pdf_page_count(print_pdf(page, p)) for p in PAPERS}
+                report[key][t] = counts
+                if any(n != 1 for n in counts.values()):
+                    faults.append(f"{t} {what}: {counts}")
+            worst = max(max(c.values()) for c in report[key].values())
+            print(f"printed {len(names)} summaries {what} on {', '.join(PAPERS)}: at most {worst} page(s) each")
 
         # 2. A dark page prints light.
         for t in CHECKED:
@@ -170,10 +213,10 @@ def main(argv: list[str] | None = None) -> int:
             if got != want:
                 faults.append(f"{t}: printed backgrounds {got}, expected the light tokens {want}")
 
-        # 3. No sideways scrolling at the three widths.
+        # 3. No sideways scrolling at the three widths, with the longest line.
         widths = {}
         for t in CHECKED:
-            open_summary(page, base, t)
+            open_summary(page, base, t, query=moved[t in finance] + "&growth=0.04")
             for w in WIDTHS:
                 set_width(page, w)
                 widths[f"{t} {w}"] = int(page.js("Math.max(document.documentElement.scrollWidth,"
@@ -188,7 +231,7 @@ def main(argv: list[str] | None = None) -> int:
         set_width(page, 1280)
         for t in CHECKED:
             for th in ("light", "dark"):
-                open_summary(page, base, t, th)
+                open_summary(page, base, t, th, moved[t in finance] + "&growth=0.04")
                 page.js(AXE.read_text(encoding="utf-8") + "\n;true")
                 found = page.js("axe.run(document, {resultTypes: ['violations']})"
                                 ".then(r => r.violations.map(v => ({id: v.id, impact: v.impact,"
@@ -204,6 +247,9 @@ def main(argv: list[str] | None = None) -> int:
                                     ("JPM", 375, "dark", 2), ("JPM", 1280, "dark", 1)):
                 open_summary(page, base, t, th)
                 shot(page, DOCS / f"summary-{t.lower()}-{w}-{th}.png", w, scale)
+            for th in THEMES:
+                open_summary(page, base, "KO", th, AT_SLIDERS)
+                shot(page, DOCS / f"summary-ko-sliders-1280-{th}.png", 1280)
             # What lands on paper: print media at the width of A4 at 96 px an inch.
             for t in CHECKED:
                 open_summary(page, base, t, "dark")

@@ -1086,6 +1086,18 @@ step adds trading, broker connections or investment advice.
   the benchmark. tests/test_view_trace.py shows a cell $1m off, a wrong
   'not available', a mis-sorted row, a moved scatter point and a wrong
   median line each fail. The app itself did not change: no figure was wrong.
+- After 1.0.0 (issue #177): the valuation sliders in the address.
+  `views/address.py` writes each DCF or residual income slider and switch
+  that differs from its rounded default as a short key, `assets/address.js`
+  puts it in the address 350 ms after the last move and restores it on load,
+  Back and Forward. The printable summary and the workbook take the same
+  position and list each changed assumption against its default. Values that
+  are malformed, out of range, repeated or unknown are dropped with a note.
+  tests/test_address.py takes every slider of every valued company through
+  the address; the browser checks walk Back and Forward and print all 100
+  summaries with every slider moved. The switches now reset with a new
+  company, as the sliders did. The older keyboard walk compared the value
+  line without brackets, so its "recomputed" check always passed; fixed.
 
 ## Design changes
 

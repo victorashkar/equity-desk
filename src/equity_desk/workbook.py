@@ -322,10 +322,12 @@ class _Inputs:
         return name
 
 
-def _company_lines(inp: _Inputs, inputs: val.Inputs, overrides_note: str):
+def _company_lines(inp: _Inputs, inputs: val.Inputs, overrides_note: str, changed: str | None):
     inp.s.put("A2", f"{inputs.name} ({inputs.ticker}), SIC {inputs.sic}, latest fiscal year "
                     f"FY{inputs.fiscal_year}. Exported {date.today().isoformat()} {overrides_note}. "
                     "Blue cells are inputs; change one and every other sheet recalculates.")
+    if changed:         # each assumption away from its default (views/address.changed_line)
+        inp.s.put("A3", changed, bold=True)
 
 
 def _fact_cols(sources: Sources | None, concept: str, fy: int | None) -> tuple[str, str]:
@@ -617,9 +619,9 @@ def _credit_inputs(inp: _Inputs, inputs: val.Inputs, a: val.Assumptions,
 
 def _dcf_inputs(wb: Workbook, inputs: val.Inputs, a: val.Assumptions, rows: list[dict],
                 proj: pj.Projection, sources: Sources | None,
-                peer_exit: "mu.ExitMultiple | None" = None) -> _Inputs:
+                peer_exit: "mu.ExitMultiple | None" = None, changed: str | None = None) -> _Inputs:
     inp = _Inputs(wb, f"{inputs.name}: DCF model inputs")
-    _company_lines(inp, inputs, "at the DCF card's slider positions")
+    _company_lines(inp, inputs, "at the DCF card's slider positions", changed)
     fy = inputs.fiscal_year
 
     inp.section("Assumptions (the DCF card's sliders, as fractions)")
@@ -1111,7 +1113,7 @@ def _simulation_sheet(wb: Workbook, inputs: val.Inputs, a: val.Assumptions) -> N
 
 def dcf_workbook(inputs: val.Inputs, overrides: dict | None, rows: list[dict],
                  sources: Sources | None = None,
-                 peer_exit: "mu.ExitMultiple | None" = None) -> bytes:
+                 peer_exit: "mu.ExitMultiple | None" = None, changed: str | None = None) -> bytes:
     """The DCF workbook (.xlsx bytes) at these slider values, with the
     terminal value cross-check at the peers' median EV/EBITDA when one is
     given. Raises NotAvailable when the app shows no DCF value for them."""
@@ -1129,7 +1131,7 @@ def dcf_workbook(inputs: val.Inputs, overrides: dict | None, rows: list[dict],
         raise NotAvailable("the WACC must be above terminal growth")
     proj = pj.project(rows, inputs.base, a)
     wb = Workbook()
-    _dcf_inputs(wb, inputs, a, rows, proj, sources, peer_exit)
+    _dcf_inputs(wb, inputs, a, rows, proj, sources, peer_exit, changed)
     prows = _projection_sheet(wb, inputs, proj)
     _dcf_sheet(wb, inputs, prows)
     _dcf_sensitivity_sheet(wb)
@@ -1145,9 +1147,9 @@ def dcf_workbook(inputs: val.Inputs, overrides: dict | None, rows: list[dict],
 # ---------------------------------------------------------------- the residual income workbook
 
 def _ri_inputs(wb: Workbook, inputs: val.Inputs, a: val.RIAssumptions,
-               sources: Sources | None) -> None:
+               sources: Sources | None, changed: str | None = None) -> None:
     inp = _Inputs(wb, f"{inputs.name}: residual income model inputs")
-    _company_lines(inp, inputs, "at the residual income card's slider positions")
+    _company_lines(inp, inputs, "at the residual income card's slider positions", changed)
     fy = inputs.fiscal_year
     inp.section("Assumptions (the residual income card's sliders, as fractions)")
     for s in val.RI_SPECS:
@@ -1275,7 +1277,8 @@ def _ri_sensitivity_sheet(wb: Workbook) -> None:
     s.name("SensitivityGrid", "B5:F9")
 
 
-def ri_workbook(inputs: val.Inputs, overrides: dict | None, sources: Sources | None = None) -> bytes:
+def ri_workbook(inputs: val.Inputs, overrides: dict | None, sources: Sources | None = None,
+                changed: str | None = None) -> bytes:
     """The residual income workbook (.xlsx bytes) at these slider values.
     Raises NotAvailable when the app shows no residual income value."""
     if inputs.ri_missing:
@@ -1286,7 +1289,7 @@ def ri_workbook(inputs: val.Inputs, overrides: dict | None, sources: Sources | N
     if a.persistence >= 1 + a.cost_of_equity:
         raise NotAvailable("residual income would grow at or above the cost of equity for ever")
     wb = Workbook()
-    _ri_inputs(wb, inputs, a, sources)
+    _ri_inputs(wb, inputs, a, sources, changed)
     _ri_sheet(wb, inputs)
     _ri_sensitivity_sheet(wb)
     _sources_sheet(wb, sources, inputs)
@@ -1296,21 +1299,22 @@ def ri_workbook(inputs: val.Inputs, overrides: dict | None, sources: Sources | N
 # ---------------------------------------------------------------- what the buttons call
 
 def company_dcf_xlsx(con, ticker: str, overrides: dict | None,
-                     peer_tickers: list[str] | None = None) -> bytes:
+                     peer_tickers: list[str] | None = None, changed: str | None = None) -> bytes:
     """The company's DCF workbook; the exit multiple from these peers (the
-    fitted peer model's five nearest when None)."""
+    fitted peer model's five nearest when None), `changed` the line naming
+    each assumption away from its default."""
     inputs = val.company_inputs(con, ticker)
     if peer_tickers is None:
         peer_tickers = [p.ticker for p in pr.load(con).peers.get(ticker, [])]
     peer_exit = (mu.exit_multiple(mu.value(con, ticker, peer_tickers).peers) if peer_tickers
                  else None)
     return dcf_workbook(inputs, overrides, pj.company_rows(con, ticker), stored_sources(con, inputs),
-                        peer_exit)
+                        peer_exit, changed)
 
 
-def company_ri_xlsx(con, ticker: str, overrides: dict | None) -> bytes:
+def company_ri_xlsx(con, ticker: str, overrides: dict | None, changed: str | None = None) -> bytes:
     inputs = val.company_inputs(con, ticker)
-    return ri_workbook(inputs, overrides, stored_sources(con, inputs))
+    return ri_workbook(inputs, overrides, stored_sources(con, inputs), changed)
 
 
 def sheet_names(data: bytes) -> list[str]:
