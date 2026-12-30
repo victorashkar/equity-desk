@@ -2180,6 +2180,25 @@ def speed(extract_dir: Path, builds: int = 5, query_rounds: int = 100) -> dict:
             "screener_refresh": screener}
 
 
+def screener_trace_summary(con, extract_dir: Path) -> dict:
+    """How long the trace of the Screener, its scatter and the Compare tab
+    takes (screener_trace.py), every screen rendered and read back once."""
+    from . import screener_trace, view_trace
+    ctx = view_trace.context(con, extract_dir)
+    t = time.perf_counter()
+    s = screener_trace.run(ctx).summary()
+    return {"seconds": round(time.perf_counter() - t, 1), "figures": s["checked"],
+            "traced": s["passed"], "not_available": s["not_available"]["cells"],
+            "screens": s["screens"], "failures": s["failures"]}
+
+
+def screener_trace_report(s: dict) -> str:
+    n = s["screens"]
+    return (f"Screener, scatter and Compare trace: {s['traced']:,} of {s['figures']:,} figures on "
+            f"{n['screener table']} tables, {n['scatter']} scatters and {n['compare']} comparisons "
+            f"in {s['seconds']} s ({s['not_available']:,} 'not available', each with its missing input)")
+
+
 def library_summary(con, extract_dir: Path) -> dict:
     out = {"committed_extract": srch.measure(con)}
     summary = extract_dir / "filings" / lib.SUMMARY_FILE
@@ -2285,6 +2304,7 @@ def run(extract_dir: Path = config.EXTRACT_DIR, as_of: date | None = None) -> di
         "warranted_multiples": warranted_summary(con),
         "valuation_backtest": backtest.run(con, extract_dir),
         "dividends": dividends.summary(con),
+        "screener_trace": screener_trace_summary(con, extract_dir),
         "library": library_summary(con, extract_dir),
         "assistant": asst.measure(con),
         "peers": pr.measure(con),
@@ -2432,6 +2452,8 @@ def report(r: dict) -> str:
     ]
     for name, n in sp["screener_refresh"]["result_sizes"].items():
         lines.append(f"  {name}: {n} companies")
+    if "screener_trace" in r:
+        lines.append(screener_trace_report(r["screener_trace"]))
     d = r["dcf"]
     lines += [
         f"DCF with every default from the filings: {d['complete_defaults']} of {d['companies']} "
@@ -2583,6 +2605,8 @@ def main(argv: list[str] | None = None) -> None:
     print(report(r))
     if r["ratio_reconciliation"]["mismatches"] or r["ttm_ratio_reconciliation"]["mismatches"]:
         raise SystemExit("ratio reconciliation found mismatches")
+    if r["screener_trace"]["failures"]:
+        raise SystemExit("the Screener and Compare trace found a figure without its source")
     if r["percentile_reconciliation"]["mismatch_count"]:
         raise SystemExit("percentile reconciliation found mismatches")
 
