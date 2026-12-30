@@ -440,7 +440,8 @@ def test_the_app_wires_the_switch_to_the_address(wh):
                        {"id": "compare-select", "property": "value", "value": None},
                        {"id": "trends-mode", "property": "value", "value": mode},
                        {"id": "ticker", "property": "value", "value": ticker},
-                       {"id": "nav-pick", "property": "data", "value": None}]})
+                       {"id": "nav-pick", "property": "data", "value": None}],
+            "state": [{"id": "valuation-own", "property": "data", "value": None}]})
         return r.get_json().get("response", {})
     out = post("url.search", "?ticker=KO&trends=q", "fy", None)
     assert out["ticker"]["value"] == "KO" and out["trends-mode"]["value"] == "q"

@@ -34,8 +34,9 @@ Three parts, each of which fails the run (exit code 1) when it finds a fault:
    on the first and then the second DCF slider must each add its key to the
    address as one history entry; the browser's Back must then restore both
    sliders and the value step by step to the loaded defaults, Forward must
-   bring the first move back, a reload must keep it, and an address with an
-   out-of-range value must show the note and leave the default.
+   bring the first move back, a reload must keep it, and a move followed at once
+   by a click on another tab must not bring the Company tab back, and an
+   address with an out-of-range value must show the note and leave the default.
 6. The first paint's theme: with the browser's prefers-color-scheme set to
    dark and then light and nothing saved, the page is loaded and, at its
    first animation frame (before anything is painted), <html> must carry
@@ -364,6 +365,16 @@ def address_walk(page: Page, base: str) -> dict:
         st = load(s1["address"])
         expect(st["values"] == s1["values"] and st["result"] == s1["result"] and not st["note"],
                "a reload keeps the valuation", st)
+        # A move and at once another tab: the address follows, the tab stays.
+        page.js("document.querySelectorAll('#dcf-card-box [role=slider]')[1].focus(); true")
+        arrow(page, "ArrowRight")
+        page.js("[...document.querySelectorAll('#main-tab a, #main-tab button')]"
+                ".find(e => e.innerText.trim() === 'Learn').click(); true")
+        page.wait("new URLSearchParams(window.location.search).has('m')", "m in the address", 30)
+        time.sleep(1.5)
+        st = state()
+        expect(page.js("document.getElementById('learn-view').offsetParent !== null"),
+               "a move followed at once by another tab leaves that tab open", st)
         st = load(start + "&g=0.9")
         expect(st["values"] == s0["values"] and "g=0.9" in st["note"] and "range" in st["note"],
                "an out-of-range value is left out with a note", st)

@@ -15,6 +15,7 @@
       own = null;
       if (mine) return dc.no_update;
       clearTimeout(timer);       // a link or Back wins over a write still waiting
+      dc.set_props("valuation-own", { data: null });
       return search || "";
     },
     write: function (data) {
@@ -24,6 +25,9 @@
       timer = setTimeout(function () {
         if (target === window.location.search) return;
         own = target;
+        // The server must not take this for a link and open the Company tab:
+        // the reader may have gone to another one since the last move.
+        dc.set_props("valuation-own", { data: target });
         dc.set_props("url", { search: target });
       }, WAIT);
     },

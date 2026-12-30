@@ -30,7 +30,7 @@ def trigger_of(triggered: list[dict]) -> str | None:
 
 
 def open_from_link(trigger, search, chosen, mode, ticker, known: set[str],
-                   picked_in_search: dict | None = None) -> tuple:
+                   picked_in_search: dict | None = None, own: str | None = None) -> tuple:
     """(ticker, tab, compare selection, address query, trends mode) for a
     change of the address, the Compare selection, the Trends card's mode or
     the company. A new Compare selection goes into the address
@@ -40,8 +40,8 @@ def open_from_link(trigger, search, chosen, mode, ticker, known: set[str],
     /?ticker=XYZ&trends=q with the Trends card by quarter. Switching the mode,
     or the company while the address names one, rewrites the address. The moved
     sliders' keys stay with their company: a new one starts at its defaults.
-    What is already on screen is not sent again, so a slider's own write to
-    the address redraws nothing.
+    `own` is the address the sliders wrote last: it is no link, so it opens no
+    tab and changes nothing. What is already on screen is not sent again.
 
     A pick in the navbar search ({"ticker": T, ...}) opens T in the Company
     tab and always writes ?ticker=T (keeping the Trends mode), which adds a
@@ -49,6 +49,8 @@ def open_from_link(trigger, search, chosen, mode, ticker, known: set[str],
     a Compare selection (the bare address the app opens on) returns to the
     Screener tab, where the app starts."""
     keep = (no_update,) * 5
+    if trigger == "url" and own and own == search:
+        return keep
     if trigger == "nav-pick":
         new = (picked_in_search or {}).get("ticker")
         if new not in known:

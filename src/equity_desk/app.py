@@ -102,6 +102,7 @@ def layout(con, companies: list[dict], cov: queries.Coverage, symbol_options: li
         # The sliders' address on its way in and out (views/address.py).
         dcc.Store(id="valuation-address"),
         dcc.Store(id="valuation-query"),
+        dcc.Store(id="valuation-own"),
     ], [
         tab_bar(TABS, "main-tab", "screener", className="mb-3"),
         screener_view(cov, queries.calendar_year(con)),
@@ -172,9 +173,9 @@ def _navigation_callbacks(app: Dash, known: set[str]) -> None:
                   Output("trends-mode", "value"),
                   Input("url", "search"), Input("compare-select", "value"),
                   Input("trends-mode", "value"), Input("ticker", "value"),
-                  Input("nav-pick", "data"))
-    def _open_from_link(search, chosen, mode, ticker, picked):
-        return open_from_link(trigger_of(ctx.triggered), search, chosen, mode, ticker, known, picked)
+                  Input("nav-pick", "data"), State("valuation-own", "data"))
+    def _open_from_link(search, chosen, mode, ticker, picked, own=None):
+        return open_from_link(trigger_of(ctx.triggered), search, chosen, mode, ticker, known, picked, own)
 
     views = [key for key, _ in TABS]
 

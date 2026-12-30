@@ -146,7 +146,8 @@ def _clients(wh):
                        {"id": "compare-select", "property": "value", "value": None},
                        {"id": "trends-mode", "property": "value", "value": mode},
                        {"id": "ticker", "property": "value", "value": ticker},
-                       {"id": "nav-pick", "property": "data", "value": picked}]})
+                       {"id": "nav-pick", "property": "data", "value": picked}],
+            "state": [{"id": "valuation-own", "property": "data", "value": None}]})
         return r.get_json().get("response", {}) if r.status_code == 200 else r.status_code
 
     def typed(text):

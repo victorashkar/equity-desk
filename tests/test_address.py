@@ -275,7 +275,11 @@ def test_a_beta_switch_moves_only_beta_and_a_restored_one_brings_its_default(wh,
 def test_navigation_keeps_the_keys_with_their_company_and_redraws_nothing_twice():
     known = {"KO", "WMT"}
     here = "?ticker=KO&g=0.04&mid=1"
-    # The sliders' own write: the same company and mode, so neither is sent again.
+    # The sliders' own write opens no tab: the reader may have left the Company
+    # view since the last move. The same address from a link or Back does.
+    assert open_from_link("url", here, None, "fy", "KO", known, None, here) == (no_update,) * 5
+    assert open_from_link("url", here, None, "fy", "KO", known, None, "?ticker=KO&g=0.05")[1] == "company"
+    # The same company and mode are not sent again.
     assert open_from_link("url", here, None, "fy", "KO", known) == \
         (no_update, "company", no_update, no_update, no_update)
     assert open_from_link("trends-mode", here, None, "q", "KO", known)[3] == \
