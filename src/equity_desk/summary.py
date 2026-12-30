@@ -13,7 +13,8 @@ None here and prints "not available"; nothing is estimated or filled in.
 - Key ratios of the latest fiscal year, each with its percentile, rank count
   and median within the SIC division (mart.ratio_percentiles).
 - The DCF at the default assumptions derived from the filings
-  (valuation.company_inputs), with the low and high of its sensitivity grid
+  (valuation.company_inputs), or at the slider positions an address carries
+  (views/address.py), with the low and high of its sensitivity grid
   and the bear, base and bull scenarios; for a bank, insurer or other finance
   filer also the residual income value the Company view shows instead.
 - The football field: the DCF grid, the four peer multiples of the five
@@ -99,7 +100,7 @@ class Valuation:
     price_date: str | None
     risk_free: float | None
     risk_free_date: str | None
-    dcf: float | None                 # value per share at the default assumptions
+    dcf: float | None                 # value per share at the assumptions given
     dcf_reason: str | None            # why there is no DCF value
     wacc: float | None
     terminal_growth: float | None
@@ -221,10 +222,18 @@ def _grid_range(grid: val.Grid) -> tuple[float | None, float | None]:
     return (min(cells), max(cells)) if cells else (None, None)
 
 
-def valuation(inputs: val.Inputs) -> Valuation:
-    """The DCF at the default assumptions, its grid and scenarios, and the
-    residual income value for a finance filer."""
-    a = inputs.assumptions({})
+def _models(inputs: val.Inputs, overrides: dict | None) -> tuple[dict, dict]:
+    """(DCF overrides, residual income overrides): a finance filer's sliders
+    are the residual income card's, so its DCF stays at the defaults."""
+    return ({}, overrides or {}) if inputs.is_financial else (overrides or {}, {})
+
+
+def valuation(inputs: val.Inputs, overrides: dict | None = None) -> Valuation:
+    """The DCF, its grid and scenarios, and the residual income value for a
+    finance filer, at the default assumptions with `overrides` on top (as the
+    Company view's sliders give them)."""
+    dcf_over, ri_over = _models(inputs, overrides)
+    a = inputs.assumptions(dcf_over)
     dcf = reason = wacc = tg = growth = margin = lo = hi = implied_g = implied_m = None
     scen: tuple[Scenario, ...] = ()
     scen_reason = None
@@ -233,7 +242,7 @@ def valuation(inputs: val.Inputs) -> Valuation:
                                                       for m in inputs.missing_base)
     elif a is None:
         reason = "no default for " + ", ".join(s.label.lower()
-                                                for s in inputs.missing_assumptions({}))
+                                                for s in inputs.missing_assumptions(dcf_over))
     elif a.discount_rate <= a.terminal_growth:
         reason = "the WACC is not above terminal growth"
     else:
@@ -252,7 +261,7 @@ def valuation(inputs: val.Inputs) -> Valuation:
         scen_reason = "the DCF cannot run"
     ri = ri_reason = ri_lo = ri_hi = coe = roe = None
     if inputs.is_financial:
-        ra = inputs.ri_assumptions({})
+        ra = inputs.ri_assumptions(ri_over)
         if inputs.ri_missing:
             ri_reason = "; ".join(inputs.ri_missing)
         elif ra is None:
@@ -280,14 +289,14 @@ def valuation(inputs: val.Inputs) -> Valuation:
                      ev_ebitda, ev_ebit, multiple_reason)
 
 
-def football(con, inputs: val.Inputs, v: Valuation, peer_tickers: list[str]
-             ) -> tuple[tuple[mu.Range, ...], str | None]:
-    """The football field's rows (as the DCF card draws them, at the default
-    assumptions), with a residual income row for a finance filer, and the
+def football(con, inputs: val.Inputs, v: Valuation, peer_tickers: list[str],
+             overrides: dict | None = None) -> tuple[tuple[mu.Range, ...], str | None]:
+    """The football field's rows (as the DCF card draws them, at the same
+    assumptions as `v`), with a residual income row for a finance filer, and the
     day the peers' closes are taken on."""
     dcf_row = None
     if v.dcf is not None:
-        a = inputs.assumptions({})
+        a = inputs.assumptions(_models(inputs, overrides)[0])
         dcf_row = mu.dcf_range(val.sensitivity(inputs.base, a).values, v.dcf)
     if peer_tickers:
         m = mu.value(con, inputs.ticker, peer_tickers)
@@ -316,15 +325,15 @@ def freshness(con) -> tuple[Freshness, ...]:
         "ORDER BY table_name").fetchall())
 
 
-def build(con, ticker: str, peer_tickers: list[str]) -> Summary | None:
-    """Everything the summary page prints for one company; None for a ticker
-    that is not stored."""
+def build(con, ticker: str, peer_tickers: list[str], overrides: dict | None = None) -> Summary | None:
+    """Everything the summary page prints for one company, valued at the
+    defaults with `overrides` on top; None for a ticker that is not stored."""
     c = company(con, ticker)
     if c is None:
         return None
     years, hist = history(con, ticker)
     inputs = val.company_inputs(con, ticker)
-    v = valuation(inputs)
-    rows, as_of = football(con, inputs, v, peer_tickers)
+    v = valuation(inputs, overrides)
+    rows, as_of = football(con, inputs, v, peer_tickers, overrides)
     return Summary(c, years, hist, filings(con, ticker, years), key_ratios(con, ticker), v, rows,
                    tuple(peer_tickers), as_of, freshness(con))
