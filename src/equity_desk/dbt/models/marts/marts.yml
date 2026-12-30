@@ -1791,6 +1791,117 @@ models:
                 min_value: 0
                 max_value: 60
 
+  - name: segment_profit
+    description: >
+      Each company's profit by business segment per fiscal year (operating
+      income, else income before tax, else net income, as the latest 10-K
+      giving the year tags it), one row per segment and per reconciling item
+      (corporate, eliminations, unallocated), with each segment's margin on
+      its own revenue, its share of the segments' profit and of their
+      revenue, and the segments plus reconciling items against the
+      consolidated figure: the gap and, when the segments are more than 0.5%
+      away from it, the reason.
+    data_tests:
+      - unique_combination:
+          name: segment_profit_one_row_per_company_year_and_line
+          arguments:
+            columns: [ticker, fiscal_year, member]
+      # The issue's test: the lines add up to within 0.5% of the consolidated
+      # figure, or the row names why not.
+      - expression_is_true:
+          name: segment_profit_sum_within_half_a_percent_or_a_named_reason
+          arguments:
+            expression: >
+              reason in ('sign as tagged', 'untagged costs', 'untagged income',
+                         'no consolidated figure')
+              or coalesce(abs(consolidated - segments_sum) <= 0.005 * abs(consolidated), false)
+              or (reason = 'reconciling items'
+                  and coalesce(abs(gap) <= 0.005 * abs(consolidated), false))
+      - expression_is_true:
+          name: segment_profit_reason_only_when_more_than_half_a_percent_away
+          arguments:
+            expression: >
+              reason is null or consolidated is null or consolidated = 0
+              or abs(consolidated - segments_sum) > 0.005 * abs(consolidated)
+      - expression_is_true:
+          name: segment_profit_untagged_reasons_leave_a_gap
+          arguments:
+            expression: >
+              reason is null
+              or reason not in ('untagged costs', 'untagged income', 'sign as tagged')
+              or (abs(gap) > 0.005 * abs(consolidated)
+                  and (reason <> 'untagged costs' or gap < 0)
+                  and (reason <> 'untagged income' or gap > 0))
+      - expression_is_true:
+          name: segment_profit_sums_are_of_the_lines
+          arguments:
+            expression: >
+              abs(segments_sum + reconciling_sum - (select sum(o.value)
+                  from {{ ref('segment_profit') }} o
+                  where o.ticker = segment_profit.ticker
+                  and o.fiscal_year = segment_profit.fiscal_year)) < 1
+              and (consolidated is null
+                   or abs(gap - (consolidated - segments_sum - reconciling_sum)) < 1)
+      - expression_is_true:
+          name: segment_profit_margin_and_shares_only_for_segments
+          arguments:
+            expression: >
+              kind = 'segment' or (revenue is null and margin is null
+                                   and share_of_profit is null and share_of_revenue is null)
+      - expression_is_true:
+          name: segment_profit_margin_is_value_over_revenue
+          arguments:
+            expression: >
+              (margin is null) = not coalesce(revenue > 0, false)
+              and (margin is null or abs(margin - value / revenue) < 1e-9)
+      - expression_is_true:
+          name: segment_profit_shares_add_up_to_one
+          arguments:
+            expression: >
+              (share_of_profit is null
+               or abs(1 - (select sum(o.share_of_profit) from {{ ref('segment_profit') }} o
+                           where o.ticker = segment_profit.ticker
+                           and o.fiscal_year = segment_profit.fiscal_year)) < 1e-9)
+              and (share_of_revenue is null
+               or abs(1 - (select sum(o.share_of_revenue) from {{ ref('segment_profit') }} o
+                           where o.ticker = segment_profit.ticker
+                           and o.fiscal_year = segment_profit.fiscal_year)) < 1e-9)
+      - expression_is_true:
+          name: segment_profit_year_comes_from_one_10k_and_one_measure
+          arguments:
+            expression: >
+              not exists (select 1 from {{ ref('segment_profit') }} o
+                          where o.ticker = segment_profit.ticker
+                          and o.fiscal_year = segment_profit.fiscal_year
+                          and (o.accession <> segment_profit.accession
+                               or o.tag <> segment_profit.tag))
+    columns:
+      - name: measure
+        data_tests:
+          - not_null
+          - accepted_values:
+              name: segment_profit_measure_vocabulary
+              arguments:
+                values: [operating_income, pretax_income, net_income]
+      - name: kind
+        data_tests:
+          - not_null
+          - accepted_values:
+              name: segment_profit_kind_vocabulary
+              arguments:
+                values: [segment, elimination, corporate]
+      - name: reason
+        data_tests:
+          - accepted_values:
+              name: segment_profit_reason_vocabulary
+              arguments:
+                values: [reconciling items, sign as tagged, untagged costs, untagged income,
+                         no consolidated figure]
+      - name: value
+        data_tests: [not_null]
+      - name: accession
+        data_tests: [not_null]
+
   - name: warranted_sample
     description: >
       What the warranted-multiple regressions are fitted on: per company, basis

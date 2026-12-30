@@ -3,7 +3,8 @@
 Schemas:
   raw      what the sources published, one row per fact, price or yield,
            the filing passages (library.py) and the revenue facts on the
-           segment, product and geography axes of each 10-K (segments.py)
+           segment, product and geography axes and the segment profit of each
+           10-K (segments.py)
   staging  the chosen value per concept and fiscal year, and per concept and
            fiscal quarter with the quarter calendar, every value the figures
            a multiple reads have had with the date each became public
@@ -298,26 +299,29 @@ def _load_average_balances(con, extract_dir: Path) -> None:
                     f"CAST(exhibit AS VARCHAR) AS exhibit) FROM {df_name}")
 
 
-SEGMENT_COLUMNS = ["ticker", "axis", "member", "label", "part", "kind", "counted", "note", "tag",
-                   "period_start", "period_end", "fiscal_year", "value", "context", "role",
-                   "accession", "form", "filed", "source_url", "retrieved_at"]
+SEGMENT_COLUMNS = ["ticker", "axis", "measure", "member", "label", "part", "kind", "counted", "note", "tag",
+                   "period_start", "period_end", "fiscal_year", "value", "filing_total", "context",
+                   "role", "accession", "form", "filed", "source_url", "retrieved_at"]
 
 
 def _load_segments(con, extract_dir: Path) -> None:
-    """Every revenue fact on a segment, product or geography axis of every
+    """Every revenue fact on a segment, product or geography axis, and every
+    profit fact on the segment axis, of every
     stored 10-K (segments.py), one row per fact and filing, with whether it
     is counted in its axis's breakdown and, if not, why (raw.segment_facts).
     A company without a segments file has no rows."""
     got = [r for t in config.COMPANIES for r in segments.rows(t, segments.load(extract_dir, t))]
     con.register("segments_df", pd.DataFrame(got, columns=SEGMENT_COLUMNS))
     con.execute("CREATE OR REPLACE TABLE raw.segment_facts AS SELECT * REPLACE ("
-                "CAST(axis AS VARCHAR) AS axis, CAST(member AS VARCHAR) AS member, "
+                "CAST(axis AS VARCHAR) AS axis, CAST(measure AS VARCHAR) AS measure, "
+                "CAST(member AS VARCHAR) AS member, "
                 "CAST(label AS VARCHAR) AS label, CAST(part AS VARCHAR) AS part, "
                 "CAST(kind AS VARCHAR) AS kind, "
                 "CAST(counted AS BOOLEAN) AS counted, CAST(note AS VARCHAR) AS note, "
                 "CAST(tag AS VARCHAR) AS tag, CAST(period_start AS DATE) AS period_start, "
                 "CAST(period_end AS DATE) AS period_end, CAST(fiscal_year AS INTEGER) AS fiscal_year, "
-                "CAST(value AS DOUBLE) AS value, CAST(context AS VARCHAR) AS context, "
+                "CAST(value AS DOUBLE) AS value, CAST(filing_total AS DOUBLE) AS filing_total, "
+                "CAST(context AS VARCHAR) AS context, "
                 "CAST(role AS VARCHAR) AS role, CAST(accession AS VARCHAR) AS accession, "
                 "CAST(form AS VARCHAR) AS form, CAST(filed AS DATE) AS filed, "
                 "CAST(source_url AS VARCHAR) AS source_url, "

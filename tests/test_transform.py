@@ -25,6 +25,7 @@ MARTS = ["fundamentals_wide", "ratios", "valuation_snapshot", "freshness", "revi
          "multiples_history", "fundamentals_calendar", "ratios_calendar",
          "ratios_dupont", "quality_scores", "working_capital", "capital_allocation",
          "credit_metrics", "economic_profit", "total_return_index", "segment_revenue",
+         "segment_profit",
          "warranted_sample", "warranted_fits", "warranted_multiples"]
 
 HAS_DBT = bool(shutil.which("dbt") or Path(sys.executable).with_name("dbt").exists())

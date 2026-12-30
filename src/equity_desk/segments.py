@@ -1,5 +1,5 @@
-"""Revenue by business segment, product or service and geography, read from
-each 10-K's own XBRL instance.
+"""Revenue by business segment, product or service and geography, and profit
+by business segment, read from each 10-K's own XBRL instance.
 
 The SEC company facts API keeps only facts without a dimension, so the
 revenue a 10-K splits by segment, by product line or by country (each part a
@@ -61,7 +61,9 @@ The rule, in order:
 6. Kind. A counted fact is a "segment" (a member, product or region), an
    "elimination" (a member whose name says elimination: intersegment
    revenue taken out) or "corporate" (corporate, all other segments and
-   other reconciling items, by member name).
+   other reconciling items, by member name). A business whose name only
+   includes the word is a segment: JPMorgan's Corporate & Investment Bank,
+   McDonald's International Developmental Licensed Markets & Corporate.
 7. Parts. Across a company's filings, rows of one axis and kind that share
    a member or a label (case and spacing ignored) are one part, named by its
    newest label: a member renamed under the same printed name
@@ -73,6 +75,33 @@ The rule, in order:
    facts (the history); stg_segment_revenue keeps, for each company, axis
    and fiscal year, every counted fact of the latest filing that gives that
    axis for that year, so a resegmentation shows the restated split.
+
+9. Segment profit. The same instances give each business segment's profit,
+   under whichever measure the company reports to its managers (ASC 280):
+   operating income (OperatingIncomeLoss), else income before tax, else net
+   income (PROFIT_TAGS). Gross profit and a filer's own measures (adjusted
+   EBITDA, net operating income, tax-equivalent income) are not read: there
+   is no stored consolidated line to reconcile them to. The facts are those
+   of rule 3 on the business segment axis and the reconciling items. For
+   each fiscal year a filing prints (choose_profit):
+   a. The measure and table are the tag and presentation role with the most
+      segments that have a figure (ties: operating income first, then the
+      first role). One segment alone is not a split, so nothing is counted.
+   b. A subtotal beside or above its parts is left out: a member of the
+      tree whose descendants add up to it, or a member that equals the sum
+      of two or more others in every year they share (UnitedHealth's "Total
+      Optum" = Optum Health + Optum Insight + Optum Rx; not searched for in
+      a list of more than MAX_PROFIT_SUBSET others, such as Newmont's mines). A member of the
+      tree whose descendants do not add up to it stands for them.
+   c. The reconciling items (corporate, eliminations, unallocated) are kept
+      as named lines. A filing can also tag a total or a memo line with such
+      a member (Coca-Cola's 15,578 is its five segments added up): when all
+      the items do not bring the segments to the filing's own consolidated
+      figure within 0.1%, the largest set of them that does is counted. If
+      none does, every item is counted but one that repeats the segments'
+      sum or the consolidated figure.
+   The dbt mart segment_profit sums the lines per year against the stored
+   consolidated figure of the same measure.
 
 The trimmed facts, each filing's role member trees and member labels are
 written to data/extract/sec/segments_<ticker>.json with each filing's
@@ -115,6 +144,17 @@ LABEL_ROLES = ("http://www.xbrl.org/2003/role/terseLabel", "http://www.xbrl.org/
 # The revenue concept's tags, in its priority order (concepts.py).
 REVENUE_TAGS = tuple(CONCEPTS_BY_KEY["revenue"].tags)
 KINDS = ("segment", "elimination", "corporate")
+# Rule 9: the measures of segment profit, in priority order, each a concept
+# of concepts.py with its tags. `measure` in raw.segment_facts is the concept.
+PROFIT_MEASURES = ("operating_income", "pretax_income", "net_income")
+PROFIT_TAGS = {tag: m for m in PROFIT_MEASURES for tag in CONCEPTS_BY_KEY[m].tags}
+MEASURE_LABELS = {"operating_income": "operating income", "pretax_income": "income before tax",
+                  "net_income": "net income"}
+# Standard members that are totals by definition.
+AGGREGATES = ("ReportableSegmentAggregationBeforeOtherOperatingSegmentMember",
+              "OperatingSegmentsAndCorporateNonSegmentMember")
+PROFIT_MATCH = 0.001           # a sum equals a figure within this share of it
+MAX_PROFIT_SUBSET = 12         # a longer list is not searched for subtotals
 # Rule 4b, on the axes whose tables print subtotals and memo lines beside
 # their parts. Business segments are exclusive by definition (ASC 280), so
 # segments adding up to more than revenue are intersegment sales, not a
@@ -166,7 +206,8 @@ def kind_of(member: str) -> str:
         return "elimination"
     if (name in ("CorporateNonSegmentMember", "AllOtherSegmentsMember",
                  "SegmentReconcilingItemsMember", "MaterialReconcilingItemsMember")
-            or "Corporate" in name or "ReconcilingItem" in name):
+            or ("Corporate" in name and not re.search("Bank|Markets", name))
+            or "ReconcilingItem" in name):
         return "corporate"
     return "segment"
 
@@ -324,6 +365,17 @@ def parse_facts(xml: bytes, cik: int, tags=REVENUE_TAGS) -> dict:
         facts.append({"axis": axis, "member": member, "consolidation": cons, "tag": name,
                       "start": start, "end": end, "val": val, "context": el.get("contextRef")})
     return {"facts": facts, "totals": totals}
+
+
+def parse_filing(xml: bytes, cik: int) -> dict:
+    """The revenue facts of rule 3 ("facts", "totals") and the profit facts
+    of rule 9 ("profit_facts", "profit_totals") from one instance."""
+    got = parse_facts(xml, cik, (*REVENUE_TAGS, *PROFIT_TAGS))
+    return {"facts": [f for f in got["facts"] if f["tag"] in REVENUE_TAGS],
+            "totals": [t for t in got["totals"] if t["tag"] in REVENUE_TAGS],
+            "profit_facts": [f for f in got["facts"] if f["tag"] in PROFIT_TAGS
+                             and f["axis"] in ("segment", None)],
+            "profit_totals": [t for t in got["totals"] if t["tag"] in PROFIT_TAGS]}
 
 
 def _qname_of_href(href: str) -> str:
@@ -497,11 +549,169 @@ def drop_subtotals(filing: dict, axis: str, members: list[str], tag: str | None,
     return members, []
 
 
+# ------------------------------------------------------------ rule 9
+def _equal(a: float, b: float) -> bool:
+    return abs(a - b) <= PROFIT_MATCH * abs(b)
+
+
+def _is_part(f: dict) -> bool:
+    """A profit fact of a segment itself: not a reconciling item, nor the
+    elimination of a segment's own amount."""
+    return f["axis"] is not None and (f["consolidation"] is None
+                                      or local(f["consolidation"]) == OPERATING_SEGMENTS)
+
+
+def _part_values(filing: dict, tag: str) -> dict[str, dict[str, float]]:
+    """{year end: {member: value}} of one tag; a member given with and
+    without the operating segments member is read without it."""
+    out: dict[str, dict[str, float]] = {}
+    for f in sorted((f for f in filing.get("profit_facts", []) if f["tag"] == tag and _is_part(f)),
+                    key=lambda f: f["consolidation"] is None):
+        out.setdefault(f["end"], {})[local(f["member"])] = float(f["val"])
+    return out
+
+
+def _resolve(tree: list, vals: dict[str, float]) -> tuple[list[str], list[str]]:
+    """Rule 9b on a role's tree: (the members that count, the ones left out)."""
+    keep: list[str] = []
+    out: list[str] = []
+    for m, sub in tree:
+        name = local(m)
+        below, dropped = _resolve(sub, vals)
+        if name not in vals or name in AGGREGATES or (
+                len(below) > 1 and _equal(sum(vals[b] for b in below), vals[name])):
+            keep += below
+            out += dropped + ([name] if name in vals else [])
+        else:
+            keep.append(name)
+            out += dropped + below
+    return list(dict.fromkeys(keep)), out
+
+
+def flat_subtotals(members: list[str], by_year: dict[str, dict[str, float]], end: str) -> list[str]:
+    """Rule 9b on a flat list: the members that equal the sum of two or more
+    others, for the year ending `end` and every other year they share. The
+    smallest is tried first, so a subtotal is gone before a larger segment is
+    compared with sums that would count its parts twice."""
+    out: list[str] = []
+    now = by_year[end]
+    for m in sorted(members, key=lambda x: abs(now[x])):
+        others = [o for o in members if o != m and o not in out and now[o]]
+        if not now[m] or len(others) > MAX_PROFIT_SUBSET:
+            continue
+        for combo in (c for k in range(len(others), 1, -1) for c in combinations(others, k)):
+            if all(_equal(sum(v[o] for o in combo), v[m]) for v in by_year.values()
+                   if m in v and all(o in v for o in combo)):
+                out.append(m)
+                break
+    return out
+
+
+def reconciling_items(items: list[tuple], segments_sum: float, total: float | None) -> list[tuple]:
+    """Rule 9c: the (key, value) reconciling items that count."""
+    if total is not None and len(items) <= MAX_PROFIT_SUBSET:
+        for k in range(len(items), -1, -1):
+            for combo in combinations(items, k):
+                if _equal(segments_sum + sum(v for _, v in combo), total):
+                    return list(combo)
+    return [(k, v) for k, v in items if not _equal(v, segments_sum)
+            and not (total is not None and _equal(v, total))]
+
+
+def _fact_key(f: dict) -> tuple:
+    return (f["axis"], local(f["member"]), f["consolidation"], f["tag"])
+
+
+def choose_profit(filing: dict, end: str) -> dict | None:
+    """Rule 9 for one fiscal year of a filing: {"tag", "role", "counted"
+    (keys of the facts that count), "subtotals" (members)}, or None when no
+    table gives two or more segments a profit."""
+    best = None
+    for t, tag in enumerate(PROFIT_TAGS):
+        by_year = _part_values(filing, tag)
+        vals = by_year.get(end, {})
+        for i, role in enumerate(filing["roles"]):
+            members, left_out = _resolve(role["axes"].get("segment", []), vals)
+            if len(members) < 2:
+                continue
+            flat = flat_subtotals(members, by_year, end)
+            members = [m for m in members if m not in flat]
+            score = (len(members), -t, -i)
+            if len(members) > 1 and (best is None or score > best[0]):
+                best = (score, tag, role["role"], members, left_out + flat, vals)
+    if best is None:
+        return None
+    _, tag, role, members, subtotals, vals = best
+    facts = [f for f in filing["profit_facts"] if f["tag"] == tag and f["end"] == end]
+    plain = {local(f["member"]) for f in facts if f["axis"] and f["consolidation"] is None}
+    counted = {_fact_key(f) for f in facts if _is_part(f) and local(f["member"]) in members
+               and (f["consolidation"] is None or local(f["member"]) not in plain)}
+    items = [(_fact_key(f), float(f["val"])) for f in facts
+             if f["axis"] is None or (not _is_part(f) and local(f["member"]) in members)]
+    total = next((float(x["val"]) for x in filing.get("profit_totals", [])
+                  if x["tag"] == tag and x["end"] == end), None)
+    counted |= {k for k, _ in reconciling_items(items, sum(vals[m] for m in members), total)}
+    return {"tag": tag, "role": role, "counted": counted, "subtotals": subtotals}
+
+
+def profit_notes(filing: dict) -> list[tuple[dict, str | None, str | None]]:
+    """(fact, the role of its table, why it is not counted or None) for every
+    profit fact of a filing."""
+    ends = {f["end"] for f in filing.get("profit_facts", [])}
+    picks = {end: choose_profit(filing, end) for end in ends}
+    out = []
+    for f in filing.get("profit_facts", []):
+        pick = picks[f["end"]]
+        if pick is None:
+            note = "no table of the filing gives two or more segments a profit for the year"
+        elif f["tag"] != pick["tag"]:
+            note = f"tag {f['tag']}, segment profit is read on {pick['tag']}"
+        elif _fact_key(f) in pick["counted"]:
+            note = None
+        elif not _is_part(f):
+            note = "a total or memo line: the segments and the other items already reconcile"
+        elif local(f["member"]) in pick["subtotals"]:
+            note = "a subtotal of other segments, or a part of one"
+        elif f["consolidation"] is not None and local(f["member"]) in {
+                k[1] for k in pick["counted"] if k[0]}:
+            note = "the same part is given without the operating segments member"
+        else:
+            note = "member not in the segment table"
+        out.append((f, pick["role"] if pick else None, note))
+    return out
+
+
+def _row(ticker: str, filing: dict, f: dict, measure: str, role: str | None,
+         note: str | None) -> dict:
+    """One fact as a raw.segment_facts row."""
+    cons, labels = f["consolidation"], filing.get("labels", {})
+    elimination_of_part = f["axis"] is not None and cons is not None \
+        and local(cons) != OPERATING_SEGMENTS
+    member = f["member"] if not elimination_of_part else f"{f['member']}|{cons}"
+    label = label_of(f["member"], labels)
+    if elimination_of_part:
+        label = f"{label}: {label_of(cons, labels)}"
+    label = " ".join(label.split())
+    return {
+        "ticker": ticker, "axis": f["axis"] or "segment", "measure": measure, "member": member,
+        "label": label, "part": part_key(label),
+        "kind": "elimination" if elimination_of_part else kind_of(f["member"]),
+        "counted": note is None, "note": note, "tag": f["tag"],
+        "period_start": f["start"], "period_end": f["end"],
+        "fiscal_year": fiscal_year_of(f["end"]), "value": float(f["val"]),
+        "filing_total": next((float(t["val"]) for t in
+                              filing.get("totals", []) + filing.get("profit_totals", [])
+                              if t["tag"] == f["tag"] and t["end"] == f["end"]), None),
+        "context": f["context"], "role": role,
+        "accession": filing["accession"], "form": filing["form"], "filed": filing["filed"],
+        "source_url": filing["source_url"], "retrieved_at": filing.get("retrieved_at"),
+    }
+
+
 def filing_rows(ticker: str, filing: dict) -> list[dict]:
     """Every fact of one filing as a raw.segment_facts row, with whether it
-    is counted and, if not, why (rules 4 to 7)."""
+    is counted and, if not, why (rules 4 to 9)."""
     chosen = choose(filing)
-    labels = filing.get("labels", {})
     plain = {(f["axis"], local(f["member"]), f["tag"], f["start"], f["end"])
              for f in filing["facts"] if f["axis"] and f["consolidation"] is None}
     rows = []
@@ -510,8 +720,6 @@ def filing_rows(ticker: str, filing: dict) -> list[dict]:
         pick = chosen.get(axis)
         name = local(f["member"])
         cons = f["consolidation"]
-        elimination_of_part = f["axis"] is not None and cons is not None \
-            and local(cons) != OPERATING_SEGMENTS
         if pick is None:
             note = "no table of the filing lists this axis's members for its fiscal year"
         elif f["axis"] is None and name not in pick["reconciling"]:
@@ -527,27 +735,9 @@ def filing_rows(ticker: str, filing: dict) -> list[dict]:
             note = "the same part is given without the operating segments member"
         else:
             note = None
-        if f["axis"] is None:
-            kind = kind_of(f["member"])
-        elif elimination_of_part:
-            kind = "elimination"
-        else:
-            kind = kind_of(f["member"])
-        member = f["member"] if not elimination_of_part else f"{f['member']}|{cons}"
-        label = label_of(f["member"], labels)
-        if elimination_of_part:
-            label = f"{label}: {label_of(cons, labels)}"
-        label = " ".join(label.split())
-        rows.append({
-            "ticker": ticker, "axis": axis, "member": member, "label": label,
-            "part": part_key(label), "kind": kind,
-            "counted": note is None, "note": note, "tag": f["tag"],
-            "period_start": f["start"], "period_end": f["end"],
-            "fiscal_year": fiscal_year_of(f["end"]), "value": float(f["val"]),
-            "context": f["context"], "role": pick["role"] if pick else None,
-            "accession": filing["accession"], "form": filing["form"], "filed": filing["filed"],
-            "source_url": filing["source_url"], "retrieved_at": filing.get("retrieved_at"),
-        })
+        rows.append(_row(ticker, filing, f, "revenue", pick["role"] if pick else None, note))
+    rows += [_row(ticker, filing, f, PROFIT_TAGS[f["tag"]], role, note)
+             for f, role, note in profit_notes(filing)]
     return rows
 
 
@@ -578,20 +768,23 @@ def assign_parts(rows_: list[dict]) -> list[dict]:
 
 
 def rows(ticker: str, doc: dict | None) -> list[dict]:
-    """Every filing's rows for raw.segment_facts, parts joined across filings."""
-    return assign_parts([r for f in (doc or {}).get("filings", []) for r in filing_rows(ticker, f)])
+    """Every filing's rows for raw.segment_facts, parts joined across filings
+    (the revenue rows and the profit rows each among themselves)."""
+    every = [r for f in (doc or {}).get("filings", []) for r in filing_rows(ticker, f)]
+    return (assign_parts([r for r in every if r["measure"] == "revenue"])
+            + assign_parts([r for r in every if r["measure"] != "revenue"]))
 
 
 def latest(rows_: list[dict]) -> list[dict]:
     """Rule 8: for each axis and fiscal year, the counted rows of the latest
-    filing that gives that axis for that year."""
+    filing that gives that axis for that year (revenue and profit apart)."""
+    def key(r):
+        return (r["ticker"], r["axis"], r.get("measure", "revenue") == "revenue", r["fiscal_year"])
     best: dict[tuple, tuple] = {}
     for r in rows_:
         if r["counted"]:
-            k = (r["ticker"], r["axis"], r["fiscal_year"])
-            best[k] = max(best.get(k, ("", "")), (r["filed"], r["accession"]))
-    return [r for r in rows_ if r["counted"]
-            and (r["filed"], r["accession"]) == best[(r["ticker"], r["axis"], r["fiscal_year"])]]
+            best[key(r)] = max(best.get(key(r), ("", "")), (r["filed"], r["accession"]))
+    return [r for r in rows_ if r["counted"] and (r["filed"], r["accession"]) == best[key(r)]]
 
 
 def load(extract_dir: Path, ticker: str) -> dict | None:
@@ -631,6 +824,22 @@ def years(con, ticker: str, axis: str) -> list[dict]:
     return [dict(zip(YEAR_COLUMNS, r)) for r in rows]
 
 
+PROFIT_COLUMNS = ("fiscal_year", "member", "part", "label", "kind", "measure", "tag", "value",
+                  "revenue", "margin", "share_of_profit", "share_of_revenue", "segments",
+                  "segments_sum", "reconciling_sum", "consolidated", "consolidated_tag",
+                  "consolidated_accession", "company_margin", "gap", "gap_pct", "reason",
+                  "accession")
+
+
+def profit_lines(con, ticker: str) -> list[dict]:
+    """mart.segment_profit rows of one company: by year, the segments by
+    value and then the reconciling items."""
+    rows = con.execute(
+        f"SELECT {', '.join(PROFIT_COLUMNS)} FROM mart.segment_profit WHERE ticker = ? "
+        "ORDER BY fiscal_year, kind <> 'segment', value DESC, member", [ticker]).fetchall()
+    return [dict(zip(PROFIT_COLUMNS, r)) for r in rows]
+
+
 def coverage(con) -> dict[str, list[str]]:
     """{axis: [tickers with parts on it]} and "none": the companies without any."""
     have = con.execute("SELECT axis, list(DISTINCT ticker ORDER BY ticker) FROM mart.segment_revenue "
@@ -650,6 +859,14 @@ if __name__ == "__main__":   # python -m equity_desk.segments TICKER
 
     ticker = sys.argv[1] if len(sys.argv) > 1 else "AAPL"
     got = latest(rows(ticker, load(config.EXTRACT_DIR, ticker)))
+    profit = [r for r in got if r["measure"] != "revenue"]
+    got = [r for r in got if r["measure"] == "revenue"]
+    if profit:
+        y = max(r["fiscal_year"] for r in profit)
+        lines = [r for r in profit if r["fiscal_year"] == y]
+        print(f"segment {MEASURE_LABELS[lines[0]['measure']]} FY{y} ({lines[0]['accession']}): "
+              + "; ".join(f"{r['label']} {r['value'] / 1e6:,.0f}" for r in lines)
+              + f" = {sum(r['value'] for r in lines) / 1e6:,.0f}")
     for axis in AXES:
         years = sorted({r["fiscal_year"] for r in got if r["axis"] == axis})
         if not years:

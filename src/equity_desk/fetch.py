@@ -576,7 +576,7 @@ def fetch_cover_classes(extract_dir: Path = config.EXTRACT_DIR, raw_dir: Path = 
 def _fetch_segments(sec: PoliteClient, extract_dir: Path, use_cache: bool,
                     tickers=None) -> tuple[list[dict], dict]:
     """For every company, the revenue facts on the segment, product and
-    geography axes of each 10-K's own XBRL instance filed since
+    geography axes and the profit facts on the segment axis of each 10-K's own XBRL instance filed since
     segments.FIRST_FILED, with the member trees of the presentation linkbase
     and the members' labels (segments.py, rules 1 to 3), written to
     sec/segments_<ticker>.json with each filing's URLs and retrieval date.
@@ -597,10 +597,11 @@ def _fetch_segments(sec: PoliteClient, extract_dir: Path, use_cache: bool,
                 continue
             url = xbrl_instance.archive_url(cik, acc, name)
             got = sec.get(url, use_cache)
-            parsed = segments.parse_facts(got.body, cik)
+            parsed = segments.parse_filing(got.body, cik)
             roles, labels, link_urls = [], {}, []
-            members = {segments.local(x["member"]) for x in parsed["facts"]} | {
-                segments.local(x["consolidation"]) for x in parsed["facts"] if x["consolidation"]}
+            every = parsed["facts"] + parsed["profit_facts"]
+            members = {segments.local(x["member"]) for x in every} | {
+                segments.local(x["consolidation"]) for x in every if x["consolidation"]}
             for link in segments.linkbase_names(index):
                 link_url = xbrl_instance.archive_url(cik, acc, link)
                 body = sec.get(link_url, use_cache).body
@@ -615,7 +616,7 @@ def _fetch_segments(sec: PoliteClient, extract_dir: Path, use_cache: bool,
             filings.append({"accession": acc, "form": f["form"], "filed": f["filingDate"],
                             "report_date": f["reportDate"], "source_url": url,
                             "linkbase_urls": link_urls, "retrieved_at": got.retrieved_at,
-                            "facts": parsed["facts"], "totals": parsed["totals"],
+                            **parsed,
                             "roles": roles, "labels": dict(sorted(labels.items()))})
             stats["with_parts"] += bool(parsed["facts"])
         if not any(f["facts"] for f in filings):

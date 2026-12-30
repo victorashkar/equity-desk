@@ -181,7 +181,14 @@ tables, and compares them with what the warehouse holds.
              it prints that year), a part known by its label; every row of
              mart.segment_revenue: the
              segment, elimination and corporate sums, the revenue, the gap
-             and the reason by the half-percent rule.
+             and the reason by the half-percent rule. Segment profit the
+             same way: the profit facts of each instance with the choice of
+             measure, table, subtotals and reconciling items worked again
+             (raw_profit_rows), then every line of mart.segment_profit: its
+             value, accession and kind, the revenue of the same member in
+             the same 10-K, the margin, both shares, the sums, the
+             consolidated figure (the 10-K's own, else the raw company
+             facts), the gap, the company margin and the reason.
   revision   Every row of mart.revisions (each reported figure's first and
              latest value) is rebuilt from the raw facts of its tag and fiscal
              year (10-K rows, full-year flows, balance-sheet dates that end a
@@ -2485,7 +2492,8 @@ def _raw_kind(member: str) -> str:
     n = _loc(member)
     if _raw_elimination(member):
         return "elimination"
-    if "Corporate" in n or "ReconcilingItem" in n or n == "AllOtherSegmentsMember":
+    business = "Bank" in n or "Markets" in n        # Corporate & Investment Bank
+    if ("Corporate" in n and not business) or "ReconcilingItem" in n or n == "AllOtherSegmentsMember":
         return "corporate"
     return "segment"
 
@@ -2576,23 +2584,207 @@ def raw_segment_rows(ticker: str, doc: dict) -> list[dict]:
             out.append({"ticker": ticker, "axis": axis, "part": " ".join(label.lower().split()),
                         "member": f"{x['member']}|{cons}" if part_elim else x["member"],
                         "kind": "elimination" if part_elim else _raw_kind(x["member"]),
-                        "counted": counted, "tag": x["tag"], "start": x["start"], "end": x["end"],
+                        "counted": counted, "measure": "revenue", "tag": x["tag"], "start": x["start"], "end": x["end"],
                         "fiscal_year": fy_label(x["end"]), "value": float(x["val"]),
                         "context": x["context"], "accession": f["accession"], "filed": f["filed"],
                         "source_url": f["source_url"]})
     return out
 
 
+PROFIT_KEYS = ("operating_income", "pretax_income", "net_income")
+
+
+def _near(a: float, b: float) -> bool:
+    return abs(a - b) <= 0.001 * abs(b)
+
+
+def _subsets(items: list, smallest: int):
+    """Every subset of at least `smallest` items, the largest first."""
+    from itertools import combinations
+    for k in range(len(items), smallest - 1, -1):
+        yield from combinations(items, k)
+
+
+def raw_profit_rows(ticker: str, doc: dict) -> list[dict]:
+    """The segment profit rule (segments.py, rule 9) worked again from the
+    segments file. Per filing and fiscal year: over each profit tag in
+    priority order and each table, the segments with a figure, less every
+    subtotal (a member above others in the table's tree that they add up to,
+    or equal to two or more others in each year they share, looked for among
+    twelve others at most), a member whose
+    children do not add up to it standing for them; the tag and table left
+    with the most segments, two at least; then the largest set of
+    reconciling items that takes the segments to the filing's own total
+    within 0.1%, or every item that repeats neither of those two figures."""
+    order = [tag for m in PROFIT_KEYS for tag in CONCEPTS_BY_KEY[m].tags]
+    concept = {tag: m for m in PROFIT_KEYS for tag in CONCEPTS_BY_KEY[m].tags}
+    totals_by_definition = {"ReportableSegmentAggregationBeforeOtherOperatingSegmentMember",
+                            "OperatingSegmentsAndCorporateNonSegmentMember"}
+    out = []
+    for f in doc["filings"]:
+        facts = f.get("profit_facts", [])
+        own = {(t["tag"], t["end"]): float(t["val"]) for t in f.get("profit_totals", [])}
+
+        def is_segment(x):
+            return x["axis"] is not None and (x["consolidation"] is None or
+                                              _loc(x["consolidation"]) == "OperatingSegmentsMember")
+        table: dict = {}          # (tag, end) -> member -> value, the plain fact ahead
+        for x in facts:
+            if is_segment(x):
+                got = table.setdefault((x["tag"], x["end"]), {})
+                if x["consolidation"] is None or _loc(x["member"]) not in got:
+                    got[_loc(x["member"])] = float(x["val"])
+        chosen: dict = {}
+        for end in {x["end"] for x in facts}:
+            best = None
+            for tag in order:
+                now = table.get((tag, end), {})
+                years = [v for (g, _), v in table.items() if g == tag]
+                for role in f["roles"]:
+                    def visible(node):
+                        name, below = _loc(node[0]), []
+                        for child in node[1]:
+                            below += [m for m in visible(child) if m not in below]
+                        if name not in now or name in totals_by_definition:
+                            return below
+                        adds_up = len(below) >= 2 and _near(sum(now[m] for m in below), now[name])
+                        return below if adds_up else [name]
+                    members: list[str] = []
+                    for node in role["axes"].get("segment", []):
+                        members += [m for m in visible(node) if m not in members]
+                    if len(members) < 2:
+                        continue
+                    gone: set = set()
+                    for m in sorted(members, key=lambda x: abs(now[x])):     # smallest first
+                        rest = [o for o in members if o != m and o not in gone and now[o] != 0]
+                        if now[m] == 0 or len(rest) > 12:
+                            continue
+                        if any(all(_near(sum(v[o] for o in s), v[m]) for v in years
+                                   if m in v and set(s) <= set(v)) for s in _subsets(rest, 2)):
+                            gone.add(m)
+                    left = [m for m in members if m not in gone]
+                    if len(left) > (len(best[1]) if best else 1):
+                        best = (tag, left)
+            if best is None:
+                continue
+            tag, left = best
+            both = [x for x in facts if x["tag"] == tag and x["end"] == end]
+            seg_sum = sum(table[(tag, end)][m] for m in left)
+            total = own.get((tag, end))
+            items = [x for x in both if x["axis"] is None
+                     or (not is_segment(x) and _loc(x["member"]) in left)]
+            fits = None
+            if total is not None and len(items) <= 12:
+                fits = next((s for s in _subsets(items, 0)
+                             if _near(seg_sum + sum(float(x["val"]) for x in s), total)), None)
+            if fits is None:
+                fits = [x for x in items if not _near(float(x["val"]), seg_sum)
+                        and (total is None or not _near(float(x["val"]), total))]
+            plain = {_loc(x["member"]) for x in both if x["axis"] and x["consolidation"] is None}
+            chosen[end] = {id(x) for x in fits} | {
+                id(x) for x in both if is_segment(x) and _loc(x["member"]) in left
+                and (x["consolidation"] is None or _loc(x["member"]) not in plain)}
+        for x in facts:
+            part_elim = x["axis"] is not None and not is_segment(x)
+            label = sg_label(x["member"], f["labels"])
+            if part_elim:
+                label = f"{label}: {sg_label(x['consolidation'], f['labels'])}"
+            out.append({"ticker": ticker, "axis": "segment", "part": " ".join(label.lower().split()),
+                        "member": f"{x['member']}|{x['consolidation']}" if part_elim else x["member"],
+                        "kind": "elimination" if part_elim else _raw_kind(x["member"]),
+                        "counted": id(x) in chosen.get(x["end"], ()), "measure": concept[x["tag"]],
+                        "tag": x["tag"], "start": x["start"], "end": x["end"],
+                        "fiscal_year": fy_label(x["end"]), "value": float(x["val"]),
+                        "own_total": own.get((x["tag"], x["end"])),
+                        "context": x["context"], "accession": f["accession"], "filed": f["filed"],
+                        "source_url": f["source_url"]})
+    return out
+
+
+def _profit_line_checks(fam: Family, con, ticker: str, profit: list[dict], revenue_rows: list[dict],
+                        values: dict[int, dict[str, float]]) -> None:
+    """Every line of mart.segment_profit for one company against the counted
+    facts of raw_profit_rows."""
+    cols = ("fiscal_year", "member", "value", "accession", "kind", "measure", "revenue", "margin",
+            "share_of_profit", "share_of_revenue", "segments", "segments_sum", "reconciling_sum",
+            "consolidated", "gap", "gap_pct", "company_margin", "reason")
+    mart = {(r[0], r[1]): dict(zip(cols, r)) for r in con.execute(
+        f"SELECT {', '.join(cols)} FROM mart.segment_profit WHERE ticker = ?", [ticker]).fetchall()}
+    revenue = {(r["accession"], r["end"], r["member"]): r["value"] for r in revenue_rows
+               if r["counted"] and r["axis"] == "segment"}
+    newest: dict[int, tuple] = {}
+    for r in profit:
+        if r["counted"]:
+            newest[r["fiscal_year"]] = max(newest.get(r["fiscal_year"], ("", "")),
+                                           (r["filed"], r["accession"]))
+    seen = set()
+    for fy, pick in sorted(newest.items()):
+        rows = [r for r in profit if r["counted"] and r["fiscal_year"] == fy
+                and (r["filed"], r["accession"]) == pick]
+        segs = [r for r in rows if r["kind"] == "segment"]
+        seg_sum = sum(r["value"] for r in segs)
+        other = sum(r["value"] for r in rows) - seg_sum
+        raw = values.get(fy, {})
+        whole = rows[0]["own_total"]
+        if whole is None:
+            whole = raw.get(rows[0]["measure"])
+        gap = None if whole is None else whole - seg_sum - other
+        if not whole:
+            reason = "no consolidated figure"
+        else:
+            tol = SEGMENT_TOL * abs(whole)
+            reason = (None if abs(whole - seg_sum) <= tol else
+                      "reconciling items" if abs(gap) <= tol else
+                      "sign as tagged" if abs(whole - seg_sum + other) <= tol else
+                      "untagged costs" if gap < 0 else "untagged income")
+        revs = [revenue.get((r["accession"], r["end"], r["member"])) for r in segs]
+        rev_sum = sum(revs) if revs and None not in revs else None
+        company = whole / raw["revenue"] if whole is not None and (raw.get("revenue") or 0) > 0 else None
+        for r in rows:
+            seen.add((fy, r["member"]))
+            got = mart.get((fy, r["member"]))
+            where = dict(ticker=ticker, fiscal_year=fy, member=r["member"])
+            if got is None:
+                fam.add(False, item="profit line", problem="line missing from mart.segment_profit", **where)
+                continue
+            is_seg = r["kind"] == "segment"
+            rev = revenue.get((r["accession"], r["end"], r["member"])) if is_seg else None
+            fam.add((got["value"], got["accession"], got["kind"], got["measure"])
+                    == (r["value"], r["accession"], r["kind"], r["measure"]),
+                    item="profit line", app=got["value"], raw=r["value"], **where)
+            margin = r["value"] / rev if rev and rev > 0 else None
+            fam.add(_close_enough(got["revenue"], rev, 0.5) and _close_enough(got["margin"], margin, 1e-9),
+                    item="segment margin", app=got["margin"], raw=margin, **where)
+            shares = (r["value"] / seg_sum if is_seg and seg_sum > 0 else None,
+                      rev / rev_sum if is_seg and rev_sum and rev_sum > 0 else None)
+            fam.add(_close_enough(got["share_of_profit"], shares[0], 1e-9)
+                    and _close_enough(got["share_of_revenue"], shares[1], 1e-9),
+                    item="segment shares", app=(got["share_of_profit"], got["share_of_revenue"]),
+                    raw=shares, **where)
+            fam.add(got["segments"] == len(segs) and _close_enough(got["segments_sum"], seg_sum, 0.5)
+                    and _close_enough(got["reconciling_sum"], other, 0.5)
+                    and _close_enough(got["consolidated"], whole, 0.5)
+                    and _close_enough(got["gap"], gap, 0.5)
+                    and _close_enough(got["gap_pct"], gap / abs(whole) if whole else None, 1e-9)
+                    and _close_enough(got["company_margin"], company, 1e-9)
+                    and got["reason"] == reason, item="profit reconciliation",
+                    app=(got["consolidated"], got["gap"], got["reason"]), raw=(whole, gap, reason),
+                    **where)
+    for fy, member in sorted(set(mart) - seen):
+        fam.add(False, item="profit line", ticker=ticker, fiscal_year=fy, member=member,
+                problem="line with no counted fact in the segments file")
+
+
 def segment_checks(con, values: dict[str, dict[int, dict[str, float]]],
                    extract_dir: Path = config.EXTRACT_DIR) -> Family:
-    """Revenue by segment, product and geography rebuilt from the segments
-    files of the extract (see the module notes, segments)."""
+    """Revenue by segment, product and geography, and profit by business
+    segment, rebuilt from the segments files of the extract (see the module notes, segments)."""
     fam = Family("segments", "item")
     stored = {}
     for r in con.execute(
             "SELECT ticker, accession, context, tag, member, axis, kind, counted, value, "
-            "CAST(period_start AS VARCHAR), CAST(period_end AS VARCHAR), fiscal_year, source_url "
-            "FROM raw.segment_facts").fetchall():
+            "CAST(period_start AS VARCHAR), CAST(period_end AS VARCHAR), fiscal_year, source_url, "
+            "measure FROM raw.segment_facts").fetchall():
         stored[r[:5]] = r
     parts = {(r[0], r[1], r[2], r[3]): r for r in con.execute(
         "SELECT ticker, axis, fiscal_year, member, value, accession, share_of_revenue, "
@@ -2632,7 +2824,9 @@ def segment_checks(con, values: dict[str, dict[int, dict[str, float]]],
             name = max(g["rows"], key=lambda r: (r["filed"], r["accession"]))["part"]
             for r in g["rows"]:
                 r["part"] = name
-        for r in rows:
+        profit = raw_profit_rows(t, doc)
+        _profit_line_checks(fam, con, t, profit, rows, values.get(t, {}))
+        for r in rows + profit:
             key = (t, r["accession"], r["context"], r["tag"], r["member"])
             seen_rows.add(key)
             got = stored.get(key)
@@ -2644,7 +2838,8 @@ def segment_checks(con, values: dict[str, dict[int, dict[str, float]]],
                                           ("value", got[8], r["value"]), ("start", got[9], r["start"]),
                                           ("end", got[10], r["end"]),
                                           ("fiscal_year", got[11], r["fiscal_year"]),
-                                          ("source_url", got[12], r["source_url"])) if a != b]
+                                          ("source_url", got[12], r["source_url"]),
+                                          ("measure", got[13], r["measure"])) if a != b]
             fam.add(not problems, item="fact row", ticker=t, accession=r["accession"],
                     member=r["member"], problem=", ".join(problems) or None)
             fam.add(got[7] == r["counted"], item="counted", ticker=t, accession=r["accession"],

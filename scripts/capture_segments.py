@@ -1,12 +1,13 @@
 """Drive the running app in headless Chrome and save the Company view's
-Segments card for Apple split by product, in the dark and the light theme, at
-1280 and 375 px.
+Segments card for Apple split by product, with its profit by region, in the
+dark and the light theme, at 1280 and 375 px.
 
 Opens Apple in the Company view, picks "Product or service" on the card's
 axis control, waits for the stacked bars, hovers the iPhone bar of the latest
-fiscal year (its share, growth, tag and accession show) and saves the card
-under docs/segments-{dark,light}-{1280,375}.png. At 375 px the script checks
-that the page does not scroll sideways.
+fiscal year (its share, growth, tag and accession show) and Japan's margin in
+the profit block, and saves the card under
+docs/segments-{dark,light}-{1280,375}.png. At 375 px the script checks that
+the page does not scroll sideways.
 
     pip install -e ".[shots]"
     python -m equity_desk.refresh --offline      # a warehouse with the marts
@@ -33,6 +34,8 @@ DOCS = ROOT / "docs"
 WIDTHS = (1280, 375)
 AXIS = "product"
 READY = ("!!document.querySelector('#seg-chart .main-svg .barlayer .point')"
+         " && !!document.querySelector('#seg-margin .main-svg .scatterlayer .point')"
+         " && !!document.querySelector('#seg-mix .main-svg .barlayer .point')"
          " && (document.getElementById('segment-summary').innerText || '').length > 0")
 PICK = f"""(() => {{
     const i = document.querySelector('#segment-axis input[value="{AXIS}"]');
@@ -42,10 +45,10 @@ PICK = f"""(() => {{
 PICKED = ("(document.getElementById('segment-summary').innerText || '')"
           ".includes('products and services')")
 # The hover of a part's bar in the last year drawn.
-HOVER = """((name) => {
-    const gd = document.querySelector('#seg-chart .js-plotly-plot');
+HOVER = """((chart, name) => {
+    const gd = document.querySelector('#' + chart + ' .js-plotly-plot');
     for (let c = 0; c < gd.data.length; c++) {
-        if (gd.data[c].name === name && gd.data[c].type === 'bar') {
+        if (gd.data[c].name === name) {
             const n = (gd.data[c].x || []).length;
             Plotly.Fx.hover(gd, [{curveNumber: c, pointNumber: n - 1}]);
             return name + ' ' + gd.data[c].x[n - 1];
@@ -104,7 +107,8 @@ def main() -> int:
                         " window.scrollBy(0, -40)")
                 time.sleep(1)
                 if width == 1280:
-                    print("hover:", page.js(HOVER + "('iPhone')"))
+                    print("hover:", page.js(HOVER + "('seg-chart', 'iPhone')"),
+                          "/", page.js(HOVER + "('seg-margin', 'Japan')"))
                     time.sleep(1)
                 path = DOCS / f"segments-{theme}-{width}.png"
                 data = page.call("Page.captureScreenshot", format="png", clip=card_clip(page),
@@ -115,6 +119,7 @@ def main() -> int:
             print(f"{width} px: page scrolls sideways {page_wide}")
             failed |= bool(page_wide)
         print("summary:", page.js("document.getElementById('segment-summary').innerText"))
+        print("profit:", page.js("document.getElementById('segment-profit-summary').innerText"))
         return 1 if failed else 0
     finally:
         browser.terminate()

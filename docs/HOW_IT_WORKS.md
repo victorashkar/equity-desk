@@ -465,8 +465,89 @@ small made-up XBRL file with two axes and an elimination. dbt schema tests
 hold one row per company, axis and year, the axis and reason vocabularies,
 and the rule that the segments are within 0.5% of revenue or the row names a
 reason. The evaluation suite's `segments` family rebuilds every stored
-figure from the files in the extract (89,186 checks), and the Company view
+figure from the files in the extract (112,570 checks, segment profit included), and the Company view
 trace matches every number the card prints to its source.
+
+### Segment profit: which business earns the money
+
+A company's margin is an average. Microsoft's operating margin for fiscal
+2025 was 45.6%, but no part of Microsoft earned 45.6%:
+
+| Fiscal 2025, US$ millions | Revenue | Operating income | Margin | Share of revenue | Share of profit |
+|---|---|---|---|---|---|
+| Productivity and Business Processes | 120,810 | 69,773 | 57.8% | 42.9% | 54.3% |
+| Intelligent Cloud | 106,265 | 44,589 | 42.0% | 37.7% | 34.7% |
+| More Personal Computing | 54,649 | 14,166 | 25.9% | 19.4% | 11.0% |
+| Total | 281,724 | 128,528 | 45.6% | 100% | 100% |
+
+- Margin = operating income / revenue: 69,773 / 120,810 = 57.8%.
+- Share of profit = 69,773 / 128,528 = 54.3%. That is above its 42.9% share
+  of revenue, so this segment earns more on each dollar than the average one.
+
+Analysts care because a dollar of growth in the first row is worth more than
+a dollar in the third. A sum-of-the-parts valuation puts a separate multiple
+on each row.
+
+**From the segments to the company.** Head office costs belong to no segment.
+Apple's five regions earned $72,480m + $47,739m + $26,917m + $13,955m +
+$14,586m = $175,677m in fiscal 2025. Its segment table has a Corporate
+column with research and development ($34,550m) and general and
+administrative costs ($8,077m), $42,627m together. $175,677m - $42,627m =
+$133,050m, the operating income on its income statement. Lines like Corporate
+are **reconciling items**, and the card's table keeps each by name. They get no
+margin and no share, because they are not businesses.
+
+This is also why the dashed whole-company line can lie under every segment's
+line for Apple (32.0% against 40.6% to 48.6%): the company pays the corporate
+costs, the regions do not. Microsoft divides its corporate costs among its
+segments, so its line runs between them. The two companies' segment margins
+are therefore not on the same footing.
+
+**Which profit.** The accounting rule (ASC 280) lets a company report the
+measure its managers use. The program looks for operating income, then income
+before tax (most banks), then net income (Procter & Gamble), and takes the one
+the most segments have, operating income on a tie. The hover and the table name
+it. Gross profit and home-made measures such as adjusted EBITDA are not read,
+since there is no official total to check them against.
+
+**Subtotals and memo lines.** UnitedHealth tags Optum Health (-$278m), Optum
+Insight ($2,624m), Optum Rx ($7,193m) and also Total Optum ($9,539m), which is
+those three added up. Counting all four would double Optum. A line that equals
+the sum of two or more others, in every year they share, is stored as a
+subtotal and not counted. The reconciling side has the same problem:
+Coca-Cola tags $15,578m on a "reconciling items" label, which is its five
+segments added up. When all the reconciling lines do not bring the segments
+to the company's figure, the largest set of them that does (within 0.1%) is
+counted.
+
+**When it does not add up.** The `segment_profit` mart puts the gap and a reason
+on every row:
+
+- *reconciling items*: the named lines close it (Apple above);
+- *untagged costs*: the segments add up to more than the company, because the
+  costs in between carry other tags. Oracle's FY2026 segments add up to
+  $38,018m against $20,606m;
+- *untagged income*: they add up to less. Berkshire's investment gains sit
+  outside its segments;
+- *sign as tagged*: AMD tags its $4,007m of unallocated costs as a positive
+  number. $3,603m + $2,855m + $1,243m - $4,007m = $3,694m, its operating
+  income, but only when the line is subtracted. The app shows it as filed
+  and says so;
+- *no consolidated figure*: TJX and GE tag no total for the measure.
+
+**On the Company view** the block sits under the revenue split. The margin
+chart has a line per segment (the six largest) in the colour of its revenue
+bars. A margin beyond 100% either way runs off the chart and is named in the
+sentence: Meta's Reality Labs lost $19,193m on $2,207m of revenue in fiscal
+2025, a margin of -869.6%. The second chart puts each segment's share of
+revenue next to its share of profit. It is left out, with a note, when the
+segments add up to a loss or one of them has no revenue in the split.
+
+**How it is checked.** `tests/test_segments.py` works both tables above by
+hand and parses a made-up filing with an elimination, a corporate line, a
+subtotal and a memo line. The evaluation suite chooses the measure, subtotals
+and reconciling items again with separate code. The view trace checks every
+margin, share and table cell against the stored facts.
 
 ## 3. The ratios
 
@@ -5021,7 +5102,7 @@ segment's sales, goes to the passage search.
   2025, while its revenue was read from a tag that covers commissions and
   fees only; reading its net revenue instead (section 2) cleared them.
 
-## 14. The evaluation suite: 1,805,545 checks and 540 questions
+## 14. The evaluation suite: 1,847,540 checks and 540 questions
 
 Section 13 lists tests written for one case at a time. The evaluation suite
 (`python -m equity_desk.evaluation`) checks everything at once, and its
@@ -5033,7 +5114,7 @@ with `--freeze`.
 
 To see this for yourself, run `python -m equity_desk.evaluation --check`. It
 takes about two minutes and prints, among other lines, "Financial checks:
-1,805,501 of 1,805,545 pass" and "Questions: 540", then "No score below
+1,847,496 of 1,847,540 pass" and "Questions: 540", then "No score below
 results/eval_scores.json." Those totals are the `counts` at the top of that
 file. The automatic build runs the same command in the step called
 "Evaluation suite" in `.github/workflows/ci.yml`. If any score, or the number
@@ -5245,7 +5326,7 @@ database, and compare.
   company's latest count must be the newest summed filing: Visa's
   1,854,387,244 class A equivalents from 10-K 0001403161-26-000134.
 
-- **Revenue by segment (89,186 checks, all pass).** The check reads the
+- **Revenue and profit by segment (112,570 checks, all pass).** The check reads the
   stored 10-K files again with its own code, not with `segments.py`: each
   filing's instance URL (778), every revenue fact on the three axes against
   its row in the warehouse, and whether it is counted, worked again from the
@@ -5253,7 +5334,11 @@ database, and compare.
   each part of each year (8,358) it checks which part the member belongs to,
   its share of revenue and its growth on the year before; for each company,
   axis and year (2,088) the sum of the parts, the 10-K revenue it is set
-  against, the gap and the reason given when the gap is above 0.5%.
+  against, the gap and the reason given when the gap is above 0.5%. Segment
+  profit adds the 7,042 profit facts (two checks each: the row, and whether
+  it is counted, with the measure, subtotals and reconciling items chosen
+  again) and four checks on each of the 2,325 lines of `segment_profit`: the
+  line, its margin, its two shares and the reconciliation.
 - **Warranted multiples (4,108 checks, all pass).** For every company, both
   bases and both multiples, the multiple, its explanatory figures, the
   reason for leaving it out, the fitted multiple, the residual and the value
@@ -5269,7 +5354,7 @@ database, and compare.
   then, the split factor from the price data's split file, the enterprise
   value and the three multiples. Four checks a month end: the inputs, P/E,
   EV/EBIT and EV/revenue, "not available" ones included.
-- **Every figure on the Company view (882,631 checks, all pass).** The
+- **Every figure on the Company view (901,242 checks, all pass).** The
   checks above test the database. This one tests the page a reader sees.
   For each of the 100 companies it draws the Company view exactly as the app
   does: the four statements with every stored year and the TTM column, the
@@ -5277,7 +5362,7 @@ database, and compare.
   TTM), the valuation snapshot, the DCF card at its default sliders with the
   waterfall, beta panel (with the Blume switch off and on), scenarios, tornado, Monte Carlo panel, football field,
   terminal value check, credit section, 3D view and projection
-  (for a bank, the residual income card and its waterfall instead), the DuPont card, the quality card, the capital allocation card, the Trends card by quarter, its income flow for the latest fiscal year (every box and band against the raw 10-K lines and the derived boxes worked again from them), the Segments card on every axis the company has (every bar, revenue marker, gap point, hover and table cell against the staged parts and the raw 10-K revenue), and the valuation history on P/E,
+  (for a bank, the residual income card and its waterfall instead), the DuPont card, the quality card, the capital allocation card, the Trends card by quarter, its income flow for the latest fiscal year (every box and band against the raw 10-K lines and the derived boxes worked again from them), the Segments card on every axis the company has (every bar, revenue marker, gap point, hover and table cell against the staged parts and the raw 10-K revenue; every segment margin, share and reconciling line against the stored profit facts), and the valuation history on P/E,
   EV/EBIT and EV/revenue. Then it reads every number off the page, in the
   text, in the hover notes and in the charts, and asks where each one came
   from.

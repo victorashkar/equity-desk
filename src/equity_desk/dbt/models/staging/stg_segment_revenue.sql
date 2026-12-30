@@ -14,7 +14,7 @@
 --   growth            value / prior_value - 1, only when the prior value is
 --                     positive
 with counted as (
-    select * from {{ source('raw', 'segment_facts') }} where counted
+    select * from {{ source('raw', 'segment_facts') }} where counted and measure = 'revenue'
 ),
 latest as (
     select ticker, axis, fiscal_year,

@@ -181,7 +181,7 @@ def test_every_figure_of_the_company_view_traces_for_all_100_companies(wh, ctx):
                                  "income flow", "segments"}
     # The count frozen in results/eval_scores.json, which CI's --check gates.
     frozen = json.loads(E.SCORES_FILE.read_text())
-    assert s["checked"] == frozen["counts"]["company_view_figures"] == 882_631
+    assert s["checked"] == frozen["counts"]["company_view_figures"] == 901_242
 
 
 def test_the_waterfall_traces_with_sliders_moved_and_a_moved_bar_fails(wh, ctx):
@@ -254,6 +254,30 @@ def test_the_income_flow_traces_and_a_moved_link_or_node_fails(wh, ctx):
     assert sorted(f["where"] for f in ledger.failures) == [
         "income flow balance net_income to its amount", "income flow balance operating_income",
         "income flow link operating_income to net_income hover", "income flow node sga"]
+
+
+def test_segment_profit_traces_and_a_moved_margin_share_or_cell_fails(wh, ctx):
+    from equity_desk.views import segments as sgv
+
+    def failures(panel):
+        ledger = vt.Ledger()
+        vt.check_segment_profit(vt.Card(ledger, "AAPL", "segments"), ctx.sources("AAPL"), *panel)
+        assert ledger.checked > 200
+        return [f["where"] for f in ledger.failures]
+    panel = list(sgv.profit_panel(wh, "AAPL", True))
+    assert failures(panel) == []
+    # A tenth of a point on one margin, and a share given to another region.
+    line = next(t for t in panel[0].data if t.name == "Japan")
+    line.y = [y + 0.1 if x == "FY2025" else y for x, y in zip(line.x, line.y)]
+    shares = next(t for t in panel[2].data if t.name == sgv.PROFIT_SHARE)
+    shares.x = tuple(reversed(shares.x))
+    got = failures(panel)
+    assert got[0] == "segment margin Japan FY2025"
+    assert len(got) > 1 and all(w.startswith("Share of profit") for w in got[1:])
+    # Corporate costs printed a million dollars out.
+    panel = list(sgv.profit_panel(wh, "AAPL", True))
+    panel[6].children[1].children[5].children[1].children = "-$54,404m"
+    assert failures(panel) == ["segment profit table Corporate non-segment profit"]
 
 
 def test_a_flow_not_drawn_gives_its_reason_and_no_chart(wh, ctx):
