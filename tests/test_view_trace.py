@@ -1,11 +1,14 @@
-"""The Company view's figures traced to their source (view_trace.py).
+"""The figures of the Company view (view_trace.py), and of the Screener, its
+scatter and the Compare tab (screener_trace.py), traced to their source.
 
 The reader of printed numbers is checked by hand on each format, then the
 checks are shown to fail: a statement cell one unit of rounding off, a
 'not available' where the 10-K has the figure, a number with no source in
 the DCF card and a valuation history point moved are each reported with the
 company, card and printed value. Last, the whole Company view of all 100
-companies is rendered and every figure on it must trace.
+companies is rendered and every figure on it must trace. The Screener's and
+Compare's checks are shown to fail the same way: a cell $1m off, a wrong 'not
+available', a mis-sorted row, a moved scatter point and a wrong median line.
 """
 
 from __future__ import annotations
@@ -17,11 +20,16 @@ from dash import html
 
 from equity_desk import evaluation as E
 from equity_desk import queries
+from equity_desk import screener as scr
+from equity_desk import screener_trace as st
 from equity_desk import valuation as val
 from equity_desk import view_trace as vt
 from equity_desk.views import company as cv
 from equity_desk.views import dcf as dv
 from equity_desk.views import history as hv
+from equity_desk.views.compare import compare_panel
+from equity_desk.views.scatter import scatter_panel
+from equity_desk.views.screener import screener_result
 
 M = 1e6
 
@@ -288,3 +296,189 @@ def test_a_flow_not_drawn_gives_its_reason_and_no_chart(wh, ctx):
     vt.check_income_flow(vt.Card(ledger, "CRWD", "income flow"), ctx.sources("CRWD"), "FY2026",
                          None, note)
     assert ledger.failures == [] and ledger.checked == 3     # no chart, $293m, FY2026
+
+
+# ---------------------------------------------------------------- the Screener, its scatter and Compare
+# Every screen of both tabs is traced by the evaluation suite (family
+# screener_view, run in test_evaluation.py); here single screens are shown to
+# pass, then to fail when one thing on them is wrong.
+@pytest.fixture(scope="module")
+def marts(wh, ctx):
+    return st.read_marts(wh, ctx.values)
+
+
+def _table(wh, marts, screen, change=None) -> st.Trace:
+    """The trace of one screen, its rows first passed through `change`."""
+    lows, highs, drop = screen.controls()
+    sort = [] if screen.sort == "ticker" else [
+        {"column_id": screen.sort, "direction": "desc" if screen.descending else "asc"}]
+    rows, line = screener_result(wh, lows, highs, drop, sort, screen.period, *screen.percentile())
+    tr = st.Trace(marts)
+    st.check_table(tr, screen, change(rows) if change else rows, line)
+    return tr
+
+
+def _failed(tr) -> list[tuple[str, str, str]]:
+    return [(f["ticker"], f["where"], f["printed"]) for f in tr.ledger.failures]
+
+
+def _put(ticker: str, column: str, text: str):
+    def change(rows):
+        next(r for r in rows if r["ticker"].startswith(f"[{ticker}]"))[column] = text
+        return rows
+    return change
+
+
+def test_a_screener_cell_1m_off_or_a_wrong_not_available_fails(wh, marts):
+    screen = st.Screen("fy")
+    tr = _table(wh, marts, screen)
+    # 100 rows x (order, company, period, 21 metrics, percentile), the row
+    # count, and the two numbers of the line above and how many they are.
+    assert _failed(tr) == [] and tr.ledger.checked == 100 * 25 + 1 + 3
+    # Equinix FY2025: operating income $1,848m on revenue of $9,217m is
+    # 20.0499%, printed 20.0%. $1m more would be 20.0608%, printed 20.1%.
+    assert f"{1848 / 9217:.1%}" == "20.0%" and f"{1849 / 9217:.1%}" == "20.1%"
+    assert marts.lines["fy"]["EQIX"]["operating_income"] == 1848 * M
+    tr = _table(wh, marts, screen, _put("EQIX", "operating_margin", "20.1%"))
+    assert _failed(tr) == [("EQIX", "fy: operating_margin", "20.1%")]
+    # 'Not available' where the 10-K has both lines, and a figure where it lacks one.
+    tr = _table(wh, marts, screen, _put("EQIX", "operating_margin", "not available"))
+    assert _failed(tr) == [("EQIX", "fy: operating_margin", "not available")]
+    assert marts.value("fy", "JNJ", "operating_margin") is None
+    tr = _table(wh, marts, screen, _put("JNJ", "operating_margin", "0.0%"))
+    assert _failed(tr) == [("JNJ", "fy: operating_margin", "0.0%")]
+    # The words beside a score are read too: Coca-Cola's Z of 5.00 is safe.
+    tr = _table(wh, marts, screen, _put("KO", "z_score", "5.00 grey, Z"))
+    assert _failed(tr) == [("KO", "fy: z_score", "5.00 grey, Z")]
+
+
+def test_a_missing_value_needs_a_missing_input(wh, ctx):
+    marts = st.read_marts(wh, ctx.values)
+    # Johnson & Johnson tags no operating income line in its 10-K.
+    assert marts.reason("fy", "JNJ", "operating_margin") == "operating income not tagged in the 10-K"
+    assert marts.reason("fy", "KO", "operating_margin") is None
+    assert marts.reason("ttm", "KO", "revenue_cagr_3y") == "fiscal-year measure, no version on this period"
+    assert marts.reason("cal", "KO", "pe") == "a multiple of the latest close, no calendar-year version"
+    # Palo Alto Networks reports interest expense of zero, so no interest cover.
+    assert marts.lines["fy"]["PANW"]["interest_expense"] == 0
+    assert marts.reason("fy", "PANW", "interest_cover") == "interest expense is zero"
+    # A mart that drops a value whose inputs are all filed is caught, though
+    # the page then agrees with the mart.
+    formula = marts.formula("fy", "KO", "operating_margin")
+    marts.ratios["fy", "KO", "operating_margin"] = (None, formula)
+    tr = _table(wh, marts, st.Screen("fy"), _put("KO", "operating_margin", "not available"))
+    assert ("KO", "fy: operating_margin", "not available") in _failed(tr)
+    assert "no missing input is found" in tr.ledger.failures[0]["reason"]
+
+
+def test_a_mis_sorted_or_missing_row_and_a_wrong_count_fail(wh, marts):
+    screen = st.Screen("ttm", "roic", low=15, sort="roic", descending=True)
+    tr = _table(wh, marts, screen)
+    assert _failed(tr) == [] and tr.ledger.checked > 1000
+
+    def swap(rows):
+        rows[2], rows[3] = rows[3], rows[2]
+        return rows
+    assert [w for _, w, _ in _failed(_table(wh, marts, screen, swap))] == [
+        "ttm, roic >= 15: row 3", "ttm, roic >= 15: row 4"]
+    # The last row left out: a company that passes is not on the screen.
+    assert [w for _, w, _ in _failed(_table(wh, marts, screen, lambda rows: rows[:-1]))] == [
+        "ttm, roic >= 15: rows"]
+    rows, line = screener_result(wh, *screen.controls(),
+                                 [{"column_id": "roic", "direction": "desc"}], "ttm")
+    n = len(rows)
+    tr = st.Trace(marts)
+    st.check_table(tr, screen, rows, line.replace(f"{n} of 100", f"{n - 1} of 100"))
+    assert [w for _, w, _ in _failed(tr)] == ["ttm, roic >= 15: line above the table: number 1"]
+
+
+def _scatter(wh, marts, screen=st.Screen("fy"), x="ev_ebit", y="roic", log=False, change=None):
+    lows, highs, drop = screen.controls()
+    fig, text, _ = scatter_panel(wh, x, y, ["log"] if log else [], True, False, lows, highs, drop,
+                                 screen.period, *screen.percentile())
+    if change:
+        text = change({t.uid: t for t in fig.data}, text) or text
+    tr = st.Trace(marts)
+    st.check_scatter(tr, screen, x, y, log, fig, text)
+    return tr
+
+
+def test_a_moved_scatter_point_or_hover_fails(wh, marts):
+    assert _failed(_scatter(wh, marts)) == []
+    assert _failed(_scatter(wh, marts, x="pe", y="ev_ebit", log=True)) == []
+
+    def move(traces, _):
+        t = traces["pts-D"]
+        i = [c[0] for c in t.customdata].index("KO")
+        t.x = tuple(v + 0.01 if k == i else v for k, v in enumerate(t.x))
+    assert [(t, w) for t, w, _ in _failed(_scatter(wh, marts, change=move))] == [
+        ("KO", "fy: roic against ev_ebit: point x")]
+
+    def hover(traces, _):
+        t = traces["pts-D"]
+        t.customdata = tuple([*c[:2], "31.00x", *c[3:]] if c[0] == "KO" else c for c in t.customdata)
+    assert _failed(_scatter(wh, marts, change=hover)) == [
+        ("KO", "fy: roic against ev_ebit: point hover x", "31.00x")]
+
+
+def test_a_wrong_median_or_regression_line_fails(wh, marts):
+    def median(traces, _):
+        t = traces["median-D-y"]                     # the horizontal line at the median ROIC
+        t.y = tuple(v + 0.1 for v in t.y)
+    # Both ends of the line are off the median of division D's points.
+    assert [w for _, w, _ in _failed(_scatter(wh, marts, change=median))] == [
+        "fy: roic against ev_ebit: median ROIC of division D"] * 2
+
+    def band(traces, _):
+        t = traces["fit-upper"]
+        t.y = tuple(v + 0.1 if k == 24 else v for k, v in enumerate(t.y))
+    fit = [w for _, w, _ in _failed(_scatter(wh, marts, x="roic", y="ev_ebit", change=band))]
+    assert fit == ["fy: ev_ebit against roic: fit-upper multiple"]
+
+    def sentence(_, text):
+        return text.replace("58 companies plotted", "59 companies plotted")
+    assert _failed(_scatter(wh, marts, change=sentence)) == [
+        ("*", "fy: roic against ev_ebit: sentence: number 1", "59")]
+
+
+def _compare(wh, ctx, marts, pair, change=None) -> st.Trace:
+    panel = compare_panel(wh, list(pair), {t: c["name"] for t, c in marts.companies.items()})
+    if change:
+        change(panel)
+    tr = st.Trace(marts)
+    st.check_compare(tr, {t: val.company_inputs(wh, t) for t in pair}, ctx.extract_dir, pair, panel)
+    return tr
+
+
+def test_compare_traces_and_a_wrong_figure_mark_or_point_fails(wh, ctx, marts):
+    # The tab takes up to four companies; McDonald's equity is negative, so
+    # its returns on equity are shown, not ranked, and left out of the chart.
+    assert _failed(_compare(wh, ctx, marts, ("KO", "PM", "MCD", "JPM"))) == []
+    who = "KO / PM"
+
+    def revenue(panel):                              # $47,941m in the FY2025 10-K
+        line = panel[7].data[0]
+        assert line.customdata[-1][0] == "$47,941m"
+        line.customdata = (*line.customdata[:-1], ["$47,942m"])
+    assert _failed(_compare(wh, ctx, marts, ("KO", "PM"), revenue)) == [
+        ("KO", f"{who}: revenue hover FY2025", "$47,942m")]
+
+    def margin(panel):                               # the first row: gross margin, latest year
+        cell = vt.rows_of(panel[1])[1][0][2]
+        cell.children[0].children = "not available"
+    assert _failed(_compare(wh, ctx, marts, ("KO", "PM"), margin)) == [
+        ("KO", f"{who}: gross_margin fy", "not available")]
+
+    def badge(panel):
+        cell = vt.rows_of(panel[1])[1][0][2]
+        mark = next(c for c in cell.children if type(c).__name__ == "Badge")
+        mark.children = "best" if mark.children == "worst" else "worst"
+    assert [w for _, w, _ in _failed(_compare(wh, ctx, marts, ("KO", "PM"), badge))] == [
+        f"{who}: gross_margin fy mark"]
+
+    def point(panel):
+        line = panel[8].data[1]                      # Philip Morris's gross margin
+        line.y = (line.y[0] + 0.1, *line.y[1:])
+    first = min(marts.years["PM"])
+    assert [(t, w) for t, w, _ in _failed(_compare(wh, ctx, marts, ("KO", "PM"), point))] == [
+        ("PM", f"{who}: gross_margin FY{first}")]
