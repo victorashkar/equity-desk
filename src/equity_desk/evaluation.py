@@ -189,6 +189,18 @@ tables, and compares them with what the warehouse holds.
              the same 10-K, the margin, both shares, the sums, the
              consolidated figure (the 10-K's own, else the raw company
              facts), the gap, the company margin and the reason.
+  currency   How much of each country's change in revenue is the exchange
+             rate (exchange_rates.py): every row of raw.exchange_rates
+             against its line of the Treasury file (fx/rates_of_exchange.csv);
+             then, for every geography part of every year, the currency from
+             the written map read again here, the year's quarter ends from
+             the 10-Q periods in the raw facts (else worked back from the
+             year end), the rate in force on each from the raw rows, the
+             weighted average, the prior year of the same country from the
+             segments file, both effects with exact fractions, or the reason
+             there is none, against mart.currency_effects and
+             mart.fiscal_year_rates, and the two effects summing to the
+             change within $1.
   revision   Every row of mart.revisions (each reported figure's first and
              latest value) is rebuilt from the raw facts of its tag and fiscal
              year (10-K rows, full-year flows, balance-sheet dates that end a
@@ -2937,6 +2949,194 @@ def segment_checks(con, values: dict[str, dict[int, dict[str, float]]],
     return fam
 
 
+# ============================================================ exchange rates
+def _month_end_before(end: date, months: int) -> date:
+    """The last day of the month `months` before the month of `end`."""
+    y, m = divmod(end.year * 12 + end.month - 1 - months, 12)
+    first_of_next = date(y + 1, 1, 1) if m == 11 else date(y, m + 2, 1)
+    return first_of_next - timedelta(days=1)
+
+
+def raw_quarter_ends(raw: RawFacts, start: str, end: str) -> list[date]:
+    """The five quarter ends that bound a fiscal year. The first three quarters
+    end where the raw 10-Q rows say: the ends of the periods that start on the
+    year's first day and run one, two and three quarters. Without all three
+    (10-Q rows are kept from 2021 on), month ends for a year of whole months,
+    else 13 weeks at a time back from the year end."""
+    s, e = date.fromisoformat(start), date.fromisoformat(end)
+    ends: dict[int, set] = {1: set(), 2: set(), 3: set()}
+    for body in raw.gaap.values():
+        for rows in body.get("units", {}).values():
+            for r in rows:
+                if r.get("form") in QUARTERLY_FORMS and r.get("start") == start and r["end"] < end:
+                    q = round(((date.fromisoformat(r["end"]) - s).days + 1) / 91.3)
+                    if q in ends:
+                        ends[q].add(date.fromisoformat(r["end"]))
+    if all(len(v) == 1 for v in ends.values()):
+        middle = [ends[q].pop() for q in (1, 2, 3)]
+    elif s.day == 1 and (e + timedelta(days=1)).day == 1:
+        middle = [_month_end_before(e, k) for k in (9, 6, 3)]
+    else:
+        middle = [e - timedelta(weeks=13 * k) for k in (3, 2, 1)]
+    return [s - timedelta(days=1), *middle, e]
+
+
+def currency_checks(con, raw: dict[str, RawFacts], extract_dir: Path) -> Family:
+    """The exchange-rate split of each country's change in revenue, worked
+    again from the raw files (see the module notes, currency)."""
+    from bisect import bisect_right
+    from fractions import Fraction
+    fam = Family("currency", "item")
+    reference = config.ROOT / "data" / "reference"
+    path = extract_dir / "fx" / "rates_of_exchange.csv"
+    if not path.exists():
+        fam.add(False, item="file", problem="no exchange rate file in the extract")
+        return fam
+
+    def table(p: Path) -> list[dict]:
+        with p.open(newline="") as fh:
+            return list(csv.DictReader(fh))
+    file_rows = table(path)
+    entry = next(f for f in json.loads((extract_dir / "manifest.json").read_text())["files"]
+                 if f["file"] == "fx/rates_of_exchange.csv")
+    stored = {(r[0], r[1]): r[2:] for r in con.execute(
+        "SELECT CAST(record_date AS VARCHAR), source_line, country, currency, exchange_rate, "
+        "CAST(effective_date AS VARCHAR), source_url, retrieved_at FROM raw.exchange_rates").fetchall()}
+    for r in file_rows:
+        got = stored.pop((r["record_date"], int(r["src_line_nbr"])), None)
+        fam.add(got == (r["country"], r["currency"], float(r["exchange_rate"]), r["effective_date"],
+                        entry["url"], entry["retrieved_at"]), item="Treasury row",
+                record_date=r["record_date"], country=r["country"], app=got)
+    for key in stored:
+        fam.add(False, item="Treasury row", record_date=key[0], problem="row not in the file")
+    # {currency: its (effective date, record date, rate) rows, oldest first}
+    series: dict[str, list[tuple]] = {}
+    for n in table(reference / "treasury_rate_names.csv"):
+        series.setdefault(n["currency"], []).extend(
+            (r["effective_date"], r["record_date"], Fraction(r["exchange_rate"])) for r in file_rows
+            if (r["country"], r["currency"]) == (n["treasury_country"], n["treasury_currency"]))
+    for s in series.values():
+        s.sort()
+    entries = table(reference / "country_currencies.csv")
+
+    def mapped(t: str, member: str, start: str, end: str) -> tuple[str | None, str | None, bool]:
+        """(country, currency, whether the map lists the member at all)."""
+        mine = [m for m in entries if m["member"] == member and m["ticker"] in ("", t)]
+        own = [m for m in mine if m["ticker"] == t] or mine
+        hit = [m for m in own if (m["valid_from"] or "0") <= start and end <= (m["valid_to"] or "9")]
+        return (hit[0]["country"], hit[0]["currency"], True) if hit else (None, None, bool(mine))
+
+    effects = {(r[0], r[1], r[2]): r[3:] for r in con.execute(
+        "SELECT ticker, fiscal_year, member, revenue, prior_revenue, average_rate, "
+        "prior_average_rate, currency_effect, local_effect, reason, currency "
+        "FROM mart.currency_effects").fetchall()}
+    marts: dict[tuple, list] = {}
+    for t, fy, cur, qe, rate, eff in con.execute(
+            "SELECT ticker, fiscal_year, currency, CAST(quarter_end AS VARCHAR), rate, "
+            "CAST(effective_date AS VARCHAR) FROM mart.fiscal_year_rates ORDER BY bound").fetchall():
+        marts.setdefault((t, fy, cur), []).append((qe, rate, eff))
+
+    for t in config.COMPANIES:
+        p = extract_dir / "sec" / f"segments_{t}.json"
+        if not p.exists():
+            continue
+        facts = [r for r in raw_segment_rows(t, json.loads(p.read_text()))
+                 if r["counted"] and r["axis"] == "geography"]
+        newest: dict[int, tuple] = {}
+        for r in facts:
+            newest[r["fiscal_year"]] = max(newest.get(r["fiscal_year"], ("", "")),
+                                           (r["filed"], r["accession"]))
+        periods = {r["fiscal_year"]: (r["start"], r["end"]) for r in facts
+                   if (r["filed"], r["accession"]) == newest[r["fiscal_year"]]}
+        # {(accession, year, country): (currency, revenue)}
+        by_country: dict[tuple, tuple] = {}
+        for r in facts:
+            country, cur, _ = mapped(t, r["member"], r["start"], r["end"])
+            if country and r["kind"] == "segment":
+                k = (r["accession"], r["fiscal_year"], country)
+                by_country[k] = (cur, by_country.get(k, (cur, Fraction(0)))[1] + Fraction(r["value"]))
+        ends: dict[int, list[date]] = {}
+
+        def average(fy: int, cur: str) -> Fraction | None:
+            if fy not in periods:
+                return None
+            if fy not in ends:
+                ends[fy] = raw_quarter_ends(raw[t], *periods[fy])
+            rows, picked = series.get(cur, []), []
+            for d in ends[fy]:
+                i = bisect_right(rows, (d.isoformat(), "9"))
+                picked.append((d.isoformat(), rows[i - 1]) if i else (d.isoformat(), None))
+            want = [(d, r and float(r[2]), r and r[0]) for d, r in picked]
+            if (t, fy, cur) not in checked_years:
+                checked_years.add((t, fy, cur))
+                fam.add(marts.get((t, fy, cur)) == want, item="quarter-end rates", ticker=t,
+                        fiscal_year=fy, currency=cur, app=marts.get((t, fy, cur)), raw=want)
+            if any(r is None for _, r in picked):
+                return None
+            r0, r1, r2, r3, r4 = (r[2] for _, r in picked)
+            return (r0 / 2 + r1 + r2 + r3 + r4 / 2) / 4
+
+        checked_years: set[tuple] = set()
+        for r in facts:
+            fy = r["fiscal_year"]
+            if (r["filed"], r["accession"]) != newest[fy]:
+                continue
+            where = {"ticker": t, "fiscal_year": fy, "member": r["member"]}
+            got = effects.pop((t, fy, r["member"]), None)
+            if got is None:
+                fam.add(False, item="part", problem="part missing from mart.currency_effects", **where)
+                continue
+            country, cur, listed = mapped(t, r["member"], r["start"], r["end"])
+            before = None
+            if country and r["kind"] == "segment":
+                before = by_country.get((r["accession"], fy - 1, country))
+                if before is None and fy - 1 in newest:
+                    before = by_country.get((newest[fy - 1][1], fy - 1, country))
+            now_rate = then_rate = None
+            if r["kind"] != "segment":
+                reason = "elimination or corporate item"
+            elif cur == "USD":
+                reason = "US dollars"
+            elif not listed:
+                reason = ("country not in the currency map" if r["member"].startswith("country:")
+                          else "not one country")
+            elif cur == "":
+                reason = "more than one currency"
+            elif cur is None:
+                reason = "currency changed"
+            elif before is None:
+                reason = "no prior year"
+            elif before[0] != cur:
+                reason = "currency changed"
+            else:
+                now_rate, then_rate = average(fy, cur), average(fy - 1, cur)
+                reason = None if now_rate and then_rate else "no exchange rate"
+            fam.add(got[6] == reason and (got[7] or "") == (cur or ""), item="reason", app=got[6:8],
+                    raw=(reason, cur), **where)
+            value = Fraction(r["value"])
+            prior = before[1] if before else None
+            fam.add(got[0] == r["value"] and _close_enough(
+                got[1], None if prior is None else float(prior), 0.5), item="revenue", app=got[:2],
+                raw=(r["value"], prior and float(prior)), **where)
+            if reason is not None:
+                fam.add(got[2:6] == (None,) * 4, item="not available", app=got[2:6], **where)
+                continue
+            local = (value * now_rate - prior * then_rate) / then_rate
+            want = (now_rate, then_rate, value - prior - local, local)
+            fam.add(all(_close_enough(a, float(b), 1e-9 * float(b)) for a, b in zip(got[2:4], want)),
+                    item="average rate", app=got[2:4], raw=[float(x) for x in want[:2]], **where)
+            fam.add(_close_enough(got[4], float(want[2]), 0.5), item="currency effect", app=got[4],
+                    raw=float(want[2]), **where)
+            fam.add(_close_enough(got[5], float(want[3]), 0.5), item="local effect", app=got[5],
+                    raw=float(want[3]), **where)
+            fam.add(got[4] is not None and abs(got[4] + got[5] - float(value - prior)) < 1,
+                    item="effects sum to the change", app=got[4:6], raw=float(value - prior), **where)
+    for key in effects:
+        fam.add(False, item="part", ticker=key[0], fiscal_year=key[1], member=key[2],
+                problem="row with no counted fact in the segments file")
+    return fam
+
+
 def run_checks(con, extract_dir: Path = config.EXTRACT_DIR) -> dict[str, Family]:
     raw = load_raw(extract_dir)
     facts = _facts(con)
@@ -2967,6 +3167,7 @@ def run_checks(con, extract_dir: Path = config.EXTRACT_DIR) -> dict[str, Family]
             "total_return": total_return_checks(con, extract_dir),
             "cover_classes": cover_class_checks(con, extract_dir),
             "segments": segment_checks(con, values, extract_dir),
+            "currency": currency_checks(con, raw, extract_dir),
             "multiples_history": multiples_history_checks(con, extract_dir),
             "warranted": warranted_checks(con, values, q_values, facts, raw, extract_dir),
             "company_view": company_view_checks(ctx),
@@ -3300,7 +3501,7 @@ GATED = ("faithfulness", "answer_accuracy", "refusal_accuracy", "unanswerable_ac
          "check_pass_rate_working_capital", "check_pass_rate_capital_allocation",
          "check_pass_rate_economic_profit",
          "check_pass_rate_price", "check_pass_rate_total_return",
-         "check_pass_rate_multiples_history", "check_pass_rate_segments",
+         "check_pass_rate_multiples_history", "check_pass_rate_segments", "check_pass_rate_currency",
          "check_pass_rate_company_view", "check_pass_rate_screener_view")
 GATED_COUNTS = ("questions", "checks", "company_view_figures", "screener_view_figures")
 

@@ -117,6 +117,13 @@ read back and matched to the record it came from:
                from the raw 10-K revenue, both bars of the share chart, every
                hover, the sentence, the note and the table by position; no
                chart exactly where there is no margin or no share to draw
+               The exchange rate block, on the geography axis for every year
+               it offers: both effects worked again here from the parts'
+               revenue in stg_segment_revenue and raw.segment_facts and the
+               rate rows of raw.exchange_rates in force on each quarter end,
+               every bar, hover, average and quarter-end rate, the sentence
+               and the table by position; 'not available' with its reason
+               exactly where the map gives no single currency
   waterfall    on either card, each bar's start and end to
                valuation.attribution or ri_attribution (the default value
                and the value at the sliders) and its labels and sentence to
@@ -3144,6 +3151,147 @@ def check_segments(card: Card, src: Sources, axis: str, fig, style, summary: str
         card.prose(text_of(body[-1][5]), p, f"segments {axis} table revenue source")
 
 
+def _currency_rows(con, ticker: str) -> tuple[list[dict], dict]:
+    """(every geography part with its change split here, {(year, currency):
+    [(quarter end, rate, effective date)]}). Revenue is read from
+    stg_segment_revenue and, for the year before, raw.segment_facts; each rate
+    is looked up in raw.exchange_rates on the stored quarter ends."""
+    names: dict[str, list[tuple]] = {}
+    for cur, day, rec, rate in con.execute(
+            "SELECT n.currency, CAST(r.effective_date AS VARCHAR), CAST(r.record_date AS VARCHAR), "
+            "r.exchange_rate FROM raw.exchange_rates r JOIN raw.treasury_rate_names n "
+            "ON n.treasury_country = r.country AND n.treasury_currency = r.currency").fetchall():
+        names.setdefault(cur, []).append((day, rec, rate))
+    quarters: dict[tuple, list] = {}
+    for fy, cur, day in con.execute(
+            "SELECT fiscal_year, currency, CAST(quarter_end AS VARCHAR) FROM mart.fiscal_year_rates "
+            "WHERE ticker = ? ORDER BY bound", [ticker]).fetchall():
+        got = max((x for x in names.get(cur, ()) if x[0] <= day), default=None)
+        quarters.setdefault((fy, cur), []).append((day, got and got[2], got and got[0]))
+
+    def average(fy, cur):
+        rates = [r for _, r, _ in quarters.get((fy, cur), [])]
+        if len(rates) != 5 or None in rates:
+            return None
+        return (rates[0] / 2 + rates[1] + rates[2] + rates[3] + rates[4] / 2) / 4
+    cols = ("fiscal_year", "member", "label", "kind", "value", "accession", "start", "end")
+    sql = ("SELECT fiscal_year, member, label, kind, value, accession, CAST(period_start AS VARCHAR), "
+           "CAST(period_end AS VARCHAR) FROM {} WHERE ticker = ? AND axis = 'geography' "
+           "ORDER BY fiscal_year, value DESC, member")
+    parts = [dict(zip(cols, r)) for r in con.execute(
+        sql.format("staging.stg_segment_revenue"), [ticker]).fetchall()]
+    filed = [dict(zip(cols, r)) for r in con.execute(sql.format(
+        "(SELECT * FROM raw.segment_facts WHERE counted AND measure = 'revenue')"),
+        [ticker]).fetchall()]
+    places = con.execute(
+        "SELECT ticker, member, country, currency, CAST(valid_from AS VARCHAR), "
+        "CAST(valid_to AS VARCHAR) FROM raw.country_currencies WHERE ticker IS NULL OR ticker = ? "
+        "ORDER BY ticker IS NULL", [ticker]).fetchall()
+
+    def place(q):
+        return next(((c, cur) for _, m, c, cur, a, b in places
+                     if m == q["member"] and a <= q["start"] and q["end"] <= b), (None, None))
+    for q in parts + filed:
+        q["country"], q["currency"] = place(q) if q["kind"] == "segment" else (None, None)
+    for q in parts:
+        q["prior"] = q["currency_effect"] = q["local_effect"] = q["now"] = q["then"] = None
+        if q["country"] is None:
+            continue
+        before = [x for rows in ([x for x in filed if x["accession"] == q["accession"]], parts)
+                  for x in rows if (x["fiscal_year"], x["country"]) == (q["fiscal_year"] - 1, q["country"])]
+        if not before:
+            continue
+        q["prior"], q["prior_accession"] = before[0]["value"], before[0]["accession"]
+        if q["currency"] in (None, "USD") or before[0]["currency"] != q["currency"]:
+            continue
+        q["now"], q["then"] = (average(q["fiscal_year"] - k, q["currency"]) for k in (0, 1))
+        if q["now"] and q["then"]:
+            q["local_effect"] = (q["value"] * q["now"] - q["prior"] * q["then"]) / q["then"]
+            q["currency_effect"] = q["value"] - q["prior"] - q["local_effect"]
+    return parts, quarters
+
+
+def check_currency(card: Card, src: Sources, style, options, year, control, fig, box, summary: str,
+                   table, rows: tuple | None = None) -> None:
+    """The Segments card's exchange rate block for one year against
+    _currency_rows: every bar, hover, the sentence and the table by position."""
+    from .views import segments as sgv
+    t = src.ticker
+    parts, quarters = rows or _currency_rows(src.con, t)
+    hide = {"display": "none"}
+    if not parts:
+        card.ledger.add(style == hide, t, card.card, "exchange rate block", "hidden", "count",
+                        "no block where no geography part is stored")
+        return
+    split_years = sorted({q["fiscal_year"] for q in parts if q["local_effect"] is not None}, reverse=True)
+    card.ledger.add(style != hide and [o["value"] for o in options] == split_years, t, card.card,
+                    "exchange rate years", str(options), "fy", "the years with a country to split")
+    fy = year if split_years else max(q["fiscal_year"] for q in parts)
+    now = [q for q in parts if q["fiscal_year"] == fy]
+    got = [q for q in now if q["local_effect"] is not None]
+    card.ledger.add((box == hide) == (not got) and (control == hide) == (not got), t, card.card,
+                    "exchange rate chart shown", str(box), "count", "shown exactly when a country is split")
+    where = f"exchange rate FY{fy}"
+    p = Pool()
+    _fy_pool(p, [fy, fy - 1])
+    p.add("number", len(got), "countries split")
+    p.add("number", len(now) - len(got), "parts not available")
+    keys = ("change", "currency_effect", "local_effect")
+    for q in now:
+        q["change"] = None if q["prior"] is None else q["value"] - q["prior"]
+    for k in keys if got else ():
+        p.add("usd", sum(q[k] for q in got), f"{k} of the countries split")
+        for q in got:
+            p.add("usd", q[k], f"{q['country']} {k}")
+    card.prose(summary, p, f"{where} sentence")
+    order = sorted(got, key=lambda q: (q["value"], q["member"]))
+    for tr in fig.data:
+        key = {sgv.CURRENCY_TRACE: "currency_effect", sgv.LOCAL_TRACE: "local_effect"}.get(tr.name)
+        card.ledger.add(key is not None and len(tr.x) == len(order), t, card.card, f"{where} trace",
+                        str(tr.name), "trace", "one bar per country split")
+        for q, label, x, cd in zip(order, tr.y, tr.x, tr.customdata):
+            at = f"{where} {tr.name} {q['country']}"
+            card.ledger.add(label.replace("<br>", " ") == q["country"], t, card.card, f"{at} label",
+                            label, "trace", "the map's country")
+            card.value(x, q[key] / 1e6, 1e-6, f"{key} worked again", at)
+            h = Pool()
+            _fy_pool(h, [fy, fy - 1])
+            for v, what in ((q[key], key), (q["change"], "change"), (q["value"], "revenue"),
+                            (q["prior"], "prior revenue")):
+                h.add("usd", v, what)
+            h.add("number", q["now"], "average rate")
+            h.add("number", q["then"], "average rate, year before")
+            for a in (q["accession"], q["prior_accession"]):
+                h.add("accession", a, "the 10-K")
+            card.prose(" ".join(str(c) for c in (*cd[:4], cd[6])).replace("<br>", " "), h, f"{at} hover")
+            card.ledger.add(cd[7].replace("<br>", " ").replace(",", "") == " ".join(
+                [cd[3].replace(": ", " "), cd[4], cd[5]]).replace(",", ""), t, card.card, f"{at} hover rates", cd[7],
+                "number", "the average and quarter-end rates checked beside it")
+            for cell, y in ((cd[4], fy - 1), (cd[5], fy)):
+                want = f"FY{y}: " + ", ".join(f"{r:g} ({d})" for _, r, d in quarters[(y, q["currency"])])
+                card.ledger.add(cell == want, t, card.card, f"{at} quarter-end rates FY{y}", cell,
+                                "number", "raw.exchange_rates rows in force" if cell == want else want)
+    _, body = rows_of(table)
+    card.ledger.add(len(body) == len(now), t, card.card, f"{where} table rows", str(len(body)),
+                    "count", "every geography part of the year")
+    for q, cells in zip(now, body):
+        at = f"{where} table {q['country'] or q['label']}"
+        card.ledger.add(text_of(cells[0]) == (q["country"] or q["label"]), t, card.card, f"{at} name",
+                        text_of(cells[0]), "count", "the part of this row")
+        for i, k in enumerate(("value", *keys), start=1):
+            card.cell(text_of(cells[i]), q[k], k, f"{at} {k}", "usd_m")
+        last = text_of(cells[5])
+        if q["local_effect"] is None:
+            card.ledger.add(len(last) > 10 and "per US$" not in last, t, card.card, f"{at} reason",
+                            last[:60], "not available", "a reason is printed")
+        else:
+            h = Pool()
+            _fy_pool(h, [fy, fy - 1])
+            h.add("number", q["now"], "average rate")
+            h.add("number", q["then"], "average rate, year before")
+            card.prose(last, h, f"{at} rates")
+
+
 # ------------------------------------------------------------------ income flow
 def check_income_flow(card: Card, src: Sources, period: str | None, fig, note: str) -> None:
     """The Trends card's income flow for `period` against the raw 10-K values:
@@ -3369,6 +3517,13 @@ def check_company(ledger: Ledger, ctx: Context, ticker: str) -> None:
     for axis in sgm.axes_of(con, ticker) or ["segment"]:
         sfig, sstyle, stext, stable = sgv.segment_panel(con, ticker, axis, True)
         check_segments(Card(ledger, ticker, "segments"), src, axis, sfig, sstyle, stext, stable)
+    # The exchange rate block opens on the latest year with a split; then every other.
+    fx_rows = _currency_rows(con, ticker)
+    first = sgv.fx_panel(con, ticker, "geography", None, True)
+    check_currency(Card(ledger, ticker, "exchange rate"), src, *first, fx_rows)
+    for o in first[1][1:]:
+        check_currency(Card(ledger, ticker, "exchange rate"), src,
+                       *sgv.fx_panel(con, ticker, "geography", o["value"], True), fx_rows)
     check_segment_profit(Card(ledger, ticker, "segments"), src, *sgv.profit_panel(con, ticker, True))
     *qfigs, qnote = trv.quarter_panel(con, ticker, True)
     check_quarters(Card(ledger, ticker, "quarterly trends"), con, qfigs, qnote)
