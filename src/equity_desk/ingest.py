@@ -13,11 +13,13 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import time
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable, Protocol
+from urllib.parse import urlsplit
 
 
 class _Response(Protocol):
@@ -50,6 +52,15 @@ class Fetched:
 
 class FetchError(RuntimeError):
     pass
+
+
+def _why(resp: _Response) -> str:
+    """The status and, from an HTML error page, its title. SEC answers 403 both
+    to a missing contact and to an address over its rate limit; only the page
+    says which."""
+    m = re.search(rb"<title[^>]*>(.*?)</title>", resp.content or b"", re.I | re.S)
+    title = " ".join(m.group(1).decode("utf-8", "replace").split())[:120] if m else ""
+    return f"HTTP {resp.status_code}" + (f" ({title})" if title else "")
 
 
 class PoliteClient:
@@ -87,6 +98,15 @@ class PoliteClient:
         self._last_request: float | None = None
         self.network_calls = 0
         self.request_times: list[float] = []   # clock time of every network request sent
+        # Per host: requests sent (every try counts), those of them that did
+        # not answer 200, and documents read from the cache instead.
+        self.by_host: dict[str, dict[str, int]] = {}
+        self._downloaded: set[str] = set()     # what this client has fetched itself
+
+    def _count(self, url: str, what: str) -> None:
+        host = self.by_host.setdefault(urlsplit(url).netloc,
+                                       {"network": 0, "failed": 0, "cached": 0})
+        host[what] += 1
 
     # -- cache -----------------------------------------------------------
     def _cache_paths(self, url: str) -> tuple[Path, Path]:
@@ -134,9 +154,13 @@ class PoliteClient:
         return best
 
     def get(self, url: str, use_cache: bool = True) -> Fetched:
-        if use_cache:
+        """The document at `url`. With `use_cache` false the cache is not
+        trusted, but a document this client has downloaded itself is not asked
+        for a second time: several steps of one refresh read the same list."""
+        if use_cache or url in self._downloaded:
             cached = self._read_cache(url)
             if cached is not None:
+                self._count(url, "cached")
                 return cached
 
         headers = {"User-Agent": self.user_agent, "Accept-Encoding": "gzip, deflate"}
@@ -144,6 +168,7 @@ class PoliteClient:
         for attempt in range(self.retries + 1):
             self._wait_for_slot()
             self.network_calls += 1
+            self._count(url, "network")
             try:
                 resp = self.session.get(url, headers=headers, timeout=30)
             except Exception as exc:  # connection reset, timeout, DNS
@@ -157,10 +182,13 @@ class PoliteClient:
                         from_cache=False,
                     )
                     self._write_cache(fetched, resp.status_code)
+                    self._downloaded.add(url)
                     return fetched
-                last_error = f"HTTP {resp.status_code}"
+                last_error = _why(resp)
                 if resp.status_code not in RETRYABLE_STATUS:
+                    self._count(url, "failed")
                     break
+            self._count(url, "failed")
             if attempt < self.retries:
                 self._sleep(self.backoff_seconds * (2 ** attempt))
         raise FetchError(f"GET {url} failed: {last_error}")

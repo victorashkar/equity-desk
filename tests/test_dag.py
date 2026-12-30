@@ -128,3 +128,23 @@ def test_offline_run_on_2027_01_04_lists_the_missing_2027_curve(bag, tmp_path):
             key="return_value")).first()
         out = XComModel.deserialize_value(got)
     assert out["treasury_files"] == 10 and out["treasury_missing_years"] == [2027]
+
+
+def test_the_columns_the_run_script_reads_exist_in_this_airflow():
+    """scripts/airflow_run.py reads the metadata database with plain SQL and
+    tests/test_airflow_run.py builds one by hand; an Airflow upgrade that
+    renames a column fails here."""
+    from airflow.utils.session import create_session
+    from sqlalchemy import inspect
+
+    wanted = {
+        "dag_run": {"dag_id", "run_id", "logical_date", "run_type", "triggered_by", "state",
+                    "start_date", "end_date"},
+        "task_instance": {"id", "dag_id", "run_id", "task_id", "try_number", "state",
+                          "start_date", "end_date", "working_set"},
+        "xcom_v2": {"task_instance_id", "key", "value"},
+    }
+    with create_session() as session:
+        db = inspect(session.get_bind())
+        for table, columns in wanted.items():
+            assert columns <= {c["name"] for c in db.get_columns(table)}, table

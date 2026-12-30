@@ -385,7 +385,7 @@ step adds trading, broker connections or investment advice.
   stale past 10 (checked at 10 and 11 on a fixture curve counted by hand).
   The evaluation suite traces the rate of each of the 100 DCFs to its row in
   the Treasury CSV and recomputes the stale flag (409,620 checks). Timing a
-  scheduled run with real downloads stays open.
+  scheduled run with real downloads stayed open (issue #185, below).
 - After 1.0.0 (issue #102, README "Next steps" item 2): Wells Fargo's and
   BNY's Exhibit 13. `library.py` reads the filing index page of each latest
   10-K through the same rate-limited, cached client and stores a document of
@@ -1113,6 +1113,14 @@ step adds trading, broker connections or investment advice.
   companies with a default DCF balance within $1, the workbook has the new
   rows as formulas equal to Python within 1e-9, and the view trace works the
   three rates out again from the raw 10-K values.
+- After 1.0.0 (issue #185, README "Next steps" item 1), partly done: a
+  scheduled run with real downloads. `scripts/airflow_run.py` reads the times
+  of every try from Airflow's metadata database into
+  `results/airflow_run.json`. The daily run took 93.4 s with 114 requests. The
+  weekly run was refused by the SEC (HTTP 403, rate threshold) on all three
+  tries, so **timing the weekly run stays open**. Preparing it showed the
+  weekly fetch asking for every filed document again; it now asks for 587
+  documents instead of 5,055, counted on the stored responses.
 
 ## Design changes
 

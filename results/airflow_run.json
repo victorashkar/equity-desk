@@ -1,0 +1,365 @@
+{
+ "run": {
+  "command": "python scripts/airflow_run.py",
+  "started_at": "2026-12-30T06:07:35-08:00",
+  "machine": {
+   "os": "macOS 26.5.1",
+   "arch": "arm64",
+   "cpu": "Apple M3 Ultra",
+   "cores": 28,
+   "memory_gb": 96.0
+  },
+  "versions": {
+   "python": "3.11.16",
+   "duckdb": "2.0.1",
+   "numpy": "2.4.6",
+   "pandas": "3.1.2",
+   "scikit-learn": "1.9.1",
+   "networkx": "3.6.1"
+  },
+  "commit": "04bbca125761",
+  "uncommitted_code_or_data": false
+ },
+ "runs": {
+  "equity_desk_market": {
+   "dag": "equity_desk_market",
+   "logical_date": "2026-12-29T23:00:00Z",
+   "run_type": "scheduled",
+   "triggered_by": "timetable",
+   "state": "success",
+   "error": null,
+   "started_at": "2026-12-30T13:33:22Z",
+   "ended_at": "2026-12-30T13:34:56Z",
+   "wall_seconds": 93.4,
+   "task_seconds": 88.6,
+   "between_tasks_seconds": 4.8,
+   "tasks": [
+    {
+     "task": "fetch",
+     "state": "success",
+     "seconds": 58.8,
+     "tries": [
+      {
+       "try": 1,
+       "state": "success",
+       "started_at": "2026-12-30T13:33:23Z",
+       "seconds": 58.8
+      }
+     ]
+    },
+    {
+     "task": "validate",
+     "state": "success",
+     "seconds": 4.0,
+     "tries": [
+      {
+       "try": 1,
+       "state": "success",
+       "started_at": "2026-12-30T13:34:23Z",
+       "seconds": 4.0
+      }
+     ]
+    },
+    {
+     "task": "load",
+     "state": "success",
+     "seconds": 13.7,
+     "tries": [
+      {
+       "try": 1,
+       "state": "success",
+       "started_at": "2026-12-30T13:34:28Z",
+       "seconds": 13.7
+      }
+     ]
+    },
+    {
+     "task": "compute",
+     "state": "success",
+     "seconds": 2.7,
+     "tries": [
+      {
+       "try": 1,
+       "state": "success",
+       "started_at": "2026-12-30T13:34:42Z",
+       "seconds": 2.7
+      }
+     ]
+    },
+    {
+     "task": "schema_tests",
+     "state": "success",
+     "seconds": 8.4,
+     "tries": [
+      {
+       "try": 1,
+       "state": "success",
+       "started_at": "2026-12-30T13:34:45Z",
+       "seconds": 8.4
+      }
+     ]
+    },
+    {
+     "task": "freshness_report",
+     "state": "success",
+     "seconds": 1.0,
+     "tries": [
+      {
+       "try": 1,
+       "state": "success",
+       "started_at": "2026-12-30T13:34:54Z",
+       "seconds": 1.0
+      }
+     ]
+    }
+   ],
+   "offline": false,
+   "requests": {
+    "by_host": {
+     "data-api.binance.vision": {
+      "network": 2,
+      "failed": 0,
+      "cached": 0
+     },
+     "home.treasury.gov": {
+      "network": 10,
+      "failed": 0,
+      "cached": 0
+     },
+     "query1.finance.yahoo.com": {
+      "network": 102,
+      "failed": 0,
+      "cached": 0
+     }
+    },
+    "network": 114,
+    "failed": 0,
+    "cached": 0,
+    "max_in_any_second": 2
+   },
+   "rows_loaded": {
+    "raw.average_balances": 70,
+    "raw.companies": 100,
+    "raw.cover_shares": 5031,
+    "raw.coverage_ratings": 15,
+    "raw.dividends": 3154,
+    "raw.filing_documents": 204,
+    "raw.filing_passages": 100206,
+    "raw.filings": 2839,
+    "raw.peer_prices": 5521,
+    "raw.price_issues": 48,
+    "raw.prices": 251038,
+    "raw.printed_loans": 4,
+    "raw.segment_facts": 34533,
+    "raw.shares_outstanding": 100,
+    "raw.stock_splits": 41,
+    "raw.treasury_yields": 31029,
+    "raw.xbrl_facts": 84720,
+    "staging.concepts": 45,
+    "staging.figure_vintages": 20437,
+    "staging.fiscal_quarters": 2297,
+    "staging.fundamentals": 33262,
+    "staging.quarterly_fundamentals": 31177,
+    "staging.two_variable_fits": 4
+   },
+   "schema_tests": {
+    "ran": true,
+    "tests": 445,
+    "pass": 443,
+    "warn": 2,
+    "fail": 0,
+    "error": 0,
+    "failed": [],
+    "warned": [
+     "buybacks_negative_for_review (1 rows)",
+     "net_margin_above_1_for_review (1 rows)"
+    ],
+    "seconds": 7.33
+   },
+   "stale_tables": [],
+   "library": null
+  },
+  "equity_desk_fundamentals": {
+   "dag": "equity_desk_fundamentals",
+   "logical_date": "2026-12-27T06:00:00Z",
+   "run_type": "scheduled",
+   "triggered_by": "timetable",
+   "state": "failed",
+   "error": "FetchError: GET https://www.sec.gov/files/company_tickers.json failed: HTTP 403 (SEC.gov | Request Rate Threshold Exceeded)",
+   "started_at": "2026-12-30T13:35:03Z",
+   "ended_at": "2026-12-30T14:05:13Z",
+   "wall_seconds": 1810.5,
+   "task_seconds": 3.5,
+   "between_tasks_seconds": 1807.0,
+   "tasks": [
+    {
+     "task": "fetch",
+     "state": "failed",
+     "seconds": 3.5,
+     "tries": [
+      {
+       "try": 1,
+       "state": "failed",
+       "started_at": "2026-12-30T13:35:03Z",
+       "seconds": 1.2,
+       "error": "FetchError: GET https://www.sec.gov/files/company_tickers.json failed: HTTP 403 (SEC.gov | Request Rate Threshold Exceeded)"
+      },
+      {
+       "try": 2,
+       "state": "failed",
+       "started_at": "2026-12-30T13:50:04Z",
+       "seconds": 1.2,
+       "error": "FetchError: GET https://www.sec.gov/files/company_tickers.json failed: HTTP 403 (SEC.gov | Request Rate Threshold Exceeded)"
+      },
+      {
+       "try": 3,
+       "state": "failed",
+       "started_at": "2026-12-30T14:05:06Z",
+       "seconds": 1.1,
+       "error": "FetchError: GET https://www.sec.gov/files/company_tickers.json failed: HTTP 403 (SEC.gov | Request Rate Threshold Exceeded)"
+      }
+     ]
+    },
+    {
+     "task": "validate",
+     "state": "upstream_failed",
+     "seconds": null,
+     "tries": []
+    },
+    {
+     "task": "load",
+     "state": "upstream_failed",
+     "seconds": null,
+     "tries": []
+    },
+    {
+     "task": "compute",
+     "state": "upstream_failed",
+     "seconds": null,
+     "tries": []
+    },
+    {
+     "task": "schema_tests",
+     "state": "upstream_failed",
+     "seconds": null,
+     "tries": []
+    },
+    {
+     "task": "index",
+     "state": "upstream_failed",
+     "seconds": null,
+     "tries": []
+    },
+    {
+     "task": "freshness_report",
+     "state": "upstream_failed",
+     "seconds": null,
+     "tries": []
+    }
+   ],
+   "offline": false,
+   "requests": {
+    "by_host": {
+     "www.sec.gov": {
+      "network": 3,
+      "failed": 3,
+      "cached": 0
+     }
+    },
+    "network": 3,
+    "failed": 3,
+    "cached": 0,
+    "max_in_any_second": 1
+   },
+   "rows_loaded": null
+  }
+ },
+ "rows_before": {
+  "raw.average_balances": 70,
+  "raw.companies": 100,
+  "raw.cover_shares": 5031,
+  "raw.coverage_ratings": 15,
+  "raw.dividends": 3149,
+  "raw.filing_documents": 204,
+  "raw.filing_passages": 100206,
+  "raw.filings": 2839,
+  "raw.price_issues": 48,
+  "raw.prices": 250997,
+  "raw.printed_loans": 4,
+  "raw.segment_facts": 34533,
+  "raw.shares_outstanding": 100,
+  "raw.stock_splits": 41,
+  "raw.treasury_yields": 30959,
+  "raw.xbrl_facts": 84720,
+  "staging.concepts": 45,
+  "staging.figure_vintages": 20437,
+  "staging.fiscal_quarters": 2297,
+  "staging.fundamentals": 33262,
+  "staging.quarterly_fundamentals": 31177
+ },
+ "changes": {
+  "files": {
+   "prices": {
+    "before": 214,
+    "after": 214,
+    "added": [],
+    "removed": [],
+    "changed": 109
+   },
+   "treasury": {
+    "before": 10,
+    "after": 10,
+    "added": [],
+    "removed": [],
+    "changed": 1
+   },
+   "sec": {
+    "before": 334,
+    "after": 334,
+    "added": [],
+    "removed": [],
+    "changed": 0
+   }
+  },
+  "new_filings": [],
+  "prices": {
+   "rows_before": 250997,
+   "rows_after": 251038,
+   "rows_added": 336,
+   "rows_dropped": 295,
+   "closes_restated": 0,
+   "restated_symbols": [],
+   "latest_close": {
+    "before": "2026-12-23",
+    "after": "2026-12-29"
+   }
+  },
+  "latest_treasury_curve": {
+   "before": "2026-12-21",
+   "after": "2026-12-29"
+  }
+ },
+ "sec_contact": {
+  "log_files_checked": 11,
+  "log_files_with_it": 0
+ },
+ "weekly_fetch_replay": {
+  "by_host": {
+   "www.sec.gov": {
+    "network": 1,
+    "failed": 0,
+    "cached": 4611
+   },
+   "data.sec.gov": {
+    "network": 586,
+    "failed": 0,
+    "cached": 161
+   }
+  },
+  "network": 587,
+  "failed": 0,
+  "cached": 4772,
+  "seconds_without_network": 107.8,
+  "seconds_at_8_per_second": 73.4
+ }
+}

@@ -68,7 +68,7 @@ def test_a_new_year_with_no_rows_yet_is_reported_not_written(january_2027, tmp_p
 def test_the_market_fetch_of_a_run_asks_for_the_years_of_its_run_date(monkeypatch, tmp_path):
     asked = {}
 
-    def fake_market(extract_dir, raw_dir, years=None, refresh=False):
+    def fake_market(extract_dir, raw_dir, years=None, refresh=False, **clients):
         asked["years"] = years
         return {"files": []}
 

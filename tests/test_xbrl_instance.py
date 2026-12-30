@@ -211,7 +211,7 @@ def test_fetch_reads_only_the_10qs_after_the_company_facts(tmp_path, monkeypatch
     monkeypatch.setattr(config, "COMPANIES", {"TOY": 42})
     archive = _Archive()
     client = PoliteClient(tmp_path / "raw", "test", max_per_second=1000, session=archive)
-    entries, stats = _fetch_instances(client, tmp_path, use_cache=True)
+    entries, stats = _fetch_instances(client, tmp_path)
     base = "https://www.sec.gov/Archives/edgar/data/42/000000004226000003/"
     assert archive.urls == [base + "index.json", base + "toy-20260930_htm.xml"]
     assert stats == {"filings": ["TOY 0000000042-26-000003 (2026-09-30)"]}
