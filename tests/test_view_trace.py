@@ -482,3 +482,26 @@ def test_compare_traces_and_a_wrong_figure_mark_or_point_fails(wh, ctx, marts):
     first = min(marts.years["PM"])
     assert [(t, w) for t, w, _ in _failed(_compare(wh, ctx, marts, ("KO", "PM"), point))] == [
         ("PM", f"{who}: gross_margin FY{first}")]
+
+def test_the_screens_traced_cover_every_period_metric_and_company(wh, marts):
+    tr = st.Trace(marts)
+    st.check_price_note(tr)                          # the year in the switch, the note's counts
+    assert _failed(tr) == [] and tr.ledger.checked == 3
+    screens = st.screens(marts)
+    for period in ("fy", "ttm", "cal"):
+        assert st.Screen(period) in screens
+        assert {s.metric for s in screens if s.period == period} - {None} == {m.key for m in scr.METRICS}
+    assert marts.year == 2025
+    assert {t for p in st.compare_pairs(marts) for t in p} == set(marts.companies)
+    # What the frozen run read, gated by CI's --check.
+    frozen = json.loads(E.SCORES_FILE.read_text())
+    s = frozen["checks"]["screener_view"]
+    assert s["failures"] == [] and s["companies"] == 100
+    assert s["checked"] == s["passed"] == frozen["counts"]["screener_view_figures"]
+    assert set(s["by_card"]) == {"screener table", "scatter", "compare ratios", "compare charts",
+                                 "compare dcf"}
+    assert s["screens"] == {"screener table": len(screens),
+                            "scatter": sum(len(st.plots(x)) for x in screens),
+                            "compare": len(st.compare_pairs(marts))}
+    missing = s["not_available"]
+    assert missing["cells"] == sum(n for by in missing["by_figure"].values() for n in by.values())

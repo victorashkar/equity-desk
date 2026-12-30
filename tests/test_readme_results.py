@@ -145,3 +145,18 @@ def test_monte_carlo_timing_in_the_readme_matches_results_simulation_json():
             f"of {s['companies']}, the close for {s['close_inside_p10_p90']} of {s['priced']}; median "
             f"share of runs above the close {s['median_share_above_close']:.1%}") in RESULTS
     assert s["with_redraws"] == 0 and "no redraws on the defaults" in RESULTS
+
+
+def test_the_screener_trace_in_the_readme_matches_both_results_files():
+    t = load("benchmark.json")["screener_trace"]
+    n = t["screens"]
+    assert t["failures"] == [] and t["traced"] == t["figures"]
+    assert (f"{t['figures']:,} figures on {n['screener table']} tables, {n['scatter']} scatters and "
+            f"{n['compare']} comparisons in {t['seconds']} s") in RESULTS
+    frozen = load("eval_scores.json")
+    f = frozen["checks"]["screener_view"]
+    assert (f["checked"], f["screens"], f["not_available"]["cells"]) == (
+        t["figures"], n, t["not_available"])
+    assert f"{f['passed']:,} of {f['checked']:,} figures trace" in RESULTS
+    assert f"The {t['not_available']:,} \"not available\" cells" in RESULTS
+    assert f"the {f['checked']:,} figures of the Screener" in README
