@@ -91,6 +91,7 @@ class PoliteClient:
         # Per host: requests sent (every try counts), those of them that did
         # not answer 200, and documents read from the cache instead.
         self.by_host: dict[str, dict[str, int]] = {}
+        self._downloaded: set[str] = set()     # what this client has fetched itself
 
     def _count(self, url: str, what: str) -> None:
         host = self.by_host.setdefault(urlsplit(url).netloc,
@@ -143,7 +144,10 @@ class PoliteClient:
         return best
 
     def get(self, url: str, use_cache: bool = True) -> Fetched:
-        if use_cache:
+        """The document at `url`. With `use_cache` false the cache is not
+        trusted, but a document this client has downloaded itself is not asked
+        for a second time: several steps of one refresh read the same list."""
+        if use_cache or url in self._downloaded:
             cached = self._read_cache(url)
             if cached is not None:
                 self._count(url, "cached")
@@ -168,6 +172,7 @@ class PoliteClient:
                         from_cache=False,
                     )
                     self._write_cache(fetched, resp.status_code)
+                    self._downloaded.add(url)
                     return fetched
                 last_error = f"HTTP {resp.status_code}"
                 if resp.status_code not in RETRYABLE_STATUS:

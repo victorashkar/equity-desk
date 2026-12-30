@@ -49,7 +49,7 @@ from pathlib import Path
 
 from . import config
 from .concepts import ALL_TAGS, EXTENSION_TAGS, PROVISION_PART_TAGS, QUARTERLY_TAGS, TOTAL_PROVISION
-from .ingest import FetchError, PoliteClient
+from .ingest import Fetched, FetchError, PoliteClient
 from . import segments, share_classes, xbrl_instance
 
 SEC_FACTS = "https://data.sec.gov/api/xbrl/companyfacts/CIK{cik:010d}.json"
@@ -372,8 +372,15 @@ def _fetch_fundamentals(sec: PoliteClient, extract_dir: Path, use_cache: bool) -
     return entries, stats
 
 
-def _fetch_instances(sec: PoliteClient, extract_dir: Path, use_cache: bool,
-                     tickers=None) -> tuple[list[dict], dict]:
+def _filed(sec: PoliteClient, cik: int, accession: str, name: str) -> Fetched:
+    """One document of a filing's folder in EDGAR Archives, from the cache when
+    it is there, in a refresh too: a filing does not change once it is filed
+    (a correction is a filing of its own). About 4,450 of the 5,200 SEC
+    documents the extract is made from are of this kind."""
+    return sec.get(xbrl_instance.archive_url(cik, accession, name), use_cache=True)
+
+
+def _fetch_instances(sec: PoliteClient, extract_dir: Path, tickers=None) -> tuple[list[dict], dict]:
     """The fallback of xbrl_instance.py: for each company, the 10-Qs filed
     after the latest filing its company facts hold, read from each filing's
     own XBRL instance in EDGAR Archives and written to
@@ -392,12 +399,12 @@ def _fetch_instances(sec: PoliteClient, extract_dir: Path, use_cache: bool,
         wanted = set()
         for f in xbrl_instance.missing_10qs(facts, subs, EARLIEST_QUARTER_END):
             acc = f["accessionNumber"]
-            index = sec.get(xbrl_instance.archive_url(cik, acc, "index.json"), use_cache).json()
+            index = _filed(sec, cik, acc, "index.json").json()
             name = xbrl_instance.instance_name(index, f["primaryDocument"])
             if name is None:
                 continue
-            url = xbrl_instance.archive_url(cik, acc, name)
-            got = sec.get(url, use_cache)
+            got = _filed(sec, cik, acc, name)
+            url = got.url
             rows = xbrl_instance.parse_instance(got.body, cik, QUARTERLY_TAGS, acc, f["form"],
                                                 f["filingDate"])
             p = extract_dir / xbrl_instance.extract_file(ticker, acc)
@@ -448,14 +455,14 @@ def all_10ks(sec: PoliteClient, cik: int, use_cache: bool, before: str):
                 yield f
 
 
-def _read_extensions(sec: PoliteClient, extract_dir: Path, use_cache: bool, ticker: str,
-                     cik: int, tenk: dict) -> tuple[dict, dict | None]:
+def _read_extensions(sec: PoliteClient, extract_dir: Path, ticker: str, cik: int,
+                     tenk: dict) -> tuple[dict, dict | None]:
     """The extension rows of one 10-K's inline XBRL, written to
     sec/xbrl10k_<ticker>_<accession>.json when the document holds any."""
     names = {t.split(":", 1)[1].encode() for t in EXTENSION_TAGS}
     acc = tenk["accessionNumber"]
-    url = xbrl_instance.archive_url(cik, acc, tenk["primaryDocument"])
-    got = sec.get(url, use_cache)
+    got = _filed(sec, cik, acc, tenk["primaryDocument"])
+    url = got.url
     rows = (xbrl_instance.parse_inline(got.body, cik, EXTENSION_TAGS, acc, tenk["form"],
                                        tenk["filingDate"])
             if any(n in got.body for n in names) else {})
@@ -494,7 +501,7 @@ def _fetch_extensions(sec: PoliteClient, extract_dir: Path, use_cache: bool,
         tenk = xbrl_instance.latest_10k(subs)
         wanted = set()
         if tenk is not None and xbrl_instance.is_finance(subs):
-            rows, entry = _read_extensions(sec, extract_dir, use_cache, ticker, cik, tenk)
+            rows, entry = _read_extensions(sec, extract_dir, ticker, cik, tenk)
             if entry:
                 facts = json.loads((extract_dir / "sec" / f"companyfacts_{ticker}.json").read_text())
                 needed = years_needing_parts(facts)
@@ -503,7 +510,7 @@ def _fetch_extensions(sec: PoliteClient, extract_dir: Path, use_cache: bool,
                 for older in all_10ks(sec, cik, use_cache, tenk["filingDate"]):
                     if needed <= covered:
                         break
-                    rows, entry = _read_extensions(sec, extract_dir, use_cache, ticker, cik, older)
+                    rows, entry = _read_extensions(sec, extract_dir, ticker, cik, older)
                     if not entry:
                         break            # an older 10-K without the tag: nothing further back
                     covered |= xbrl_instance.extension_years(rows)
@@ -543,13 +550,13 @@ def _fetch_cover_classes(sec: PoliteClient, extract_dir: Path, use_cache: bool,
         filings = []
         for f in share_classes.periodic_filings(submission_pages(sec, cik, use_cache)):
             acc = f["accessionNumber"]
-            index = sec.get(xbrl_instance.archive_url(cik, acc, "index.json"), use_cache).json()
+            index = _filed(sec, cik, acc, "index.json").json()
             name = share_classes.instance_name(index, f["primaryDocument"])
             if name is None:
                 stats["no_instance"].append(f"{ticker} {acc}")
                 continue
-            url = xbrl_instance.archive_url(cik, acc, name)
-            got = sec.get(url, use_cache)
+            got = _filed(sec, cik, acc, name)
+            url = got.url
             parsed = share_classes.parse_classes(got.body, cik)
             filings.append({"accession": acc, "form": f["form"], "filed": f["filingDate"],
                             "report_date": f["reportDate"], "source_url": url,
@@ -595,22 +602,22 @@ def _fetch_segments(sec: PoliteClient, extract_dir: Path, use_cache: bool,
         filings = []
         for f in segments.tenk_filings(submission_pages(sec, cik, use_cache)):
             acc = f["accessionNumber"]
-            index = sec.get(xbrl_instance.archive_url(cik, acc, "index.json"), use_cache).json()
+            index = _filed(sec, cik, acc, "index.json").json()
             name = share_classes.instance_name(index, f["primaryDocument"])
             if name is None:
                 stats["no_instance"].append(f"{ticker} {acc}")
                 continue
-            url = xbrl_instance.archive_url(cik, acc, name)
-            got = sec.get(url, use_cache)
+            got = _filed(sec, cik, acc, name)
+            url = got.url
             parsed = segments.parse_filing(got.body, cik)
             roles, labels, link_urls = [], {}, []
             every = parsed["facts"] + parsed["profit_facts"]
             members = {segments.local(x["member"]) for x in every} | {
                 segments.local(x["consolidation"]) for x in every if x["consolidation"]}
             for link in segments.linkbase_names(index):
-                link_url = xbrl_instance.archive_url(cik, acc, link)
-                body = sec.get(link_url, use_cache).body
-                link_urls.append(link_url)
+                got_link = _filed(sec, cik, acc, link)
+                body = got_link.body
+                link_urls.append(got_link.url)
                 if not link.endswith("_lab.xml"):
                     roles += segments.parse_roles(body)
                 if not link.endswith("_pre.xml"):
@@ -665,7 +672,7 @@ def fetch_instances(extract_dir: Path = config.EXTRACT_DIR, raw_dir: Path = conf
     """Only the 10-Q instance fallback; its manifest entries are replaced."""
     sec = PoliteClient(raw_dir / "sec", config.SEC_USER_AGENT, max_per_second=8,
                        retries=0 if offline else 3, session=_NoNetwork() if offline else None)
-    entries, stats = _fetch_instances(sec, extract_dir, not refresh)
+    entries, stats = _fetch_instances(sec, extract_dir)
     _update_stats(extract_dir, "sec_instances", {**stats, "network_requests": sec.network_calls})
     return merge_manifest(extract_dir, ("sec/" + xbrl_instance.FILE_PREFIX,), entries)
 
@@ -850,7 +857,7 @@ def fetch_fundamentals(extract_dir: Path = config.EXTRACT_DIR, raw_dir: Path = c
     """The weekly part: SEC ticker map, company facts and submissions."""
     sec = sec or sec_client(raw_dir)
     entries, stats = _fetch_fundamentals(sec, extract_dir, not refresh)
-    more, inst = _fetch_instances(sec, extract_dir, not refresh)
+    more, inst = _fetch_instances(sec, extract_dir)
     ext, ext_stats = _fetch_extensions(sec, extract_dir, not refresh)
     cov, cov_stats = _fetch_cover_classes(sec, extract_dir, not refresh)
     seg, seg_stats = _fetch_segments(sec, extract_dir, not refresh)
@@ -883,7 +890,7 @@ def retrim_company_facts(extract_dir: Path = config.EXTRACT_DIR,
         got = sec.get(SEC_FACTS.format(cik=cik), use_cache=True)
         _write_json(extract_dir / "sec" / f"companyfacts_{ticker}.json", trim_company_facts(got.json()))
         written.append(ticker)
-    entries, _ = _fetch_instances(sec, extract_dir, use_cache=True)
+    entries, _ = _fetch_instances(sec, extract_dir)
     ext, _ = _fetch_extensions(sec, extract_dir, use_cache=True)
     cov, _ = _fetch_cover_classes(sec, extract_dir, use_cache=True)
     # The segment files already in the extract, rewritten from the cache.
@@ -918,7 +925,7 @@ def fetch_all(extract_dir: Path = config.EXTRACT_DIR, raw_dir: Path = config.RAW
     sec = sec or sec_client(raw_dir)
     use_cache = not refresh
     entries, stats = _fetch_fundamentals(sec, extract_dir, use_cache)
-    more, inst = _fetch_instances(sec, extract_dir, use_cache)
+    more, inst = _fetch_instances(sec, extract_dir)
     ext, ext_stats = _fetch_extensions(sec, extract_dir, use_cache)
     cov, cov_stats = _fetch_cover_classes(sec, extract_dir, use_cache)
     seg, seg_stats = _fetch_segments(sec, extract_dir, use_cache)
@@ -936,7 +943,8 @@ def fetch_all(extract_dir: Path = config.EXTRACT_DIR, raw_dir: Path = config.RAW
 def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--refresh", action="store_true",
-                    help="ignore the raw cache and download everything again")
+                    help="download every list, fact file, price and yield again; filed "
+                         "documents, which do not change, still come from the raw cache")
     ap.add_argument("--treasury-only", action="store_true",
                     help="fetch only the Treasury yield curves and update their manifest entries")
     ap.add_argument("--retrim", action="store_true",
