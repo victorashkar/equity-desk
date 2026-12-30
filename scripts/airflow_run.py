@@ -100,7 +100,9 @@ def _task_rows(con: sqlite3.Connection, dag_id: str, run_id: str, logs: Path) ->
             "FROM task_instance WHERE dag_id = ? AND run_id = ? "
             "ORDER BY start_date IS NULL, start_date, try_number", (dag_id, run_id)):
         t = tasks.setdefault(task, {"task": task, "state": None, "seconds": None, "tries": []})
-        if start:                      # a task that never started has no try
+        # A task whose upstream failed never ran: Airflow stamps it with one
+        # moment as start and end and leaves its try number at 0.
+        if start and n > 0:
             t["tries"].append({"try": n, "state": state, "started_at": _utc(start),
                                "seconds": _seconds(start, end),
                                **read_try_log(logs / f"task_id={task}" / f"attempt={n}.log")})

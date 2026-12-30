@@ -43,7 +43,8 @@ def home(tmp_path):
          "2026-12-06 06:15:05.500000", "2026-12-06 06:16:05.500000", 1),
         ("f1", DAG, run, "fetch", 1, "failed",
          "2026-12-06 06:00:02.000000", "2026-12-06 06:00:04.500000", None),
-        ("c1", DAG, run, "compute", 0, "upstream_failed", None, None, 1),
+        ("c1", DAG, run, "compute", 0, "upstream_failed",
+         "2026-12-06 06:16:20.900000", "2026-12-06 06:16:20.900000", 1),
         ("v1", DAG, run, "validate", 1, "success",
          "2026-12-06 06:16:06.000000", "2026-12-06 06:16:10.000000", 1),
         ("l1", DAG, run, "load", 1, "failed",
@@ -195,3 +196,4 @@ def test_the_replay_counts_what_a_weekly_fetch_asks_for(tmp_path, monkeypatch):
     assert r["by_host"]["data.sec.gov"]["network"] == 3
     assert r["cached"] > 0 and r["seconds_at_8_per_second"] == 0.5
     assert {p.name: p.read_bytes() for p in (raw / "sec").iterdir()} == stored
+
