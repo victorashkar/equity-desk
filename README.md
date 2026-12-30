@@ -213,6 +213,9 @@ flowchart LR
         SCAT[scatter<br/>screener rows on two metrics,<br/>division medians, not plotted]
         IND[indicators<br/>SMA, EMA, RSI, MACD, Bollinger, ATR]
         RBT[rules_backtest<br/>an indicator rule on past prices:<br/>costs, stops, limits, ledger]
+        CHN[chance<br/>1,000 random rules, shuffled days,<br/>deflated Sharpe ratio]
+        HLD[holdout<br/>last 25% sealed until the rule<br/>is locked, openings recorded]
+        RLDB[(rule_tests.sqlite<br/>settings tried, openings)]
         VAL[valuation<br/>DCF at the WACC, sensitivity grid,<br/>scenarios, tornado;<br/>residual income for banks]
         PROJ[projection<br/>three statements behind<br/>the DCF, balance check]
         XLS[workbook<br/>the model as an .xlsx<br/>of live formulas]
@@ -291,6 +294,8 @@ flowchart LR
     DB --> CRD --> VAL & BT & XLS & APP
     DB --> DIV --> BT & WL & VAL & RISK
     DB & IND --> RBT --> APP
+    RBT --> CHN --> HLD --> APP
+    HLD <--> RLDB
     BC --> PR & VAL & EVAL
     VAL & MULT & PCT --> SUMM
     SRCH --> ASK

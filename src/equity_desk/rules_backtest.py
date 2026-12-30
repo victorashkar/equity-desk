@@ -2,8 +2,13 @@
 after costs: one symbol, one rule, long or in cash.
 
 A simulation on past prices only. It has no broker connection, places no
-order, and does not say what the rule reads today: the last stored close is
-where the test ends, never a decision.
+order, and does not say what the rule reads today: the last close of the test
+is where it ends, never a decision.
+
+The holdout. The last HOLDOUT_SHARE of every price history is sealed. `load`,
+and so `run` and everything the section draws while a rule is being chosen,
+reads only the closes before it. The sealed part is read by `load_all`, which
+only holdout.py calls, after it has written the opening down.
 
 The rules (RULES) use the indicators the price chart draws (indicators.py):
 the close against its 50-day SMA, the 20-day SMA against the 50-day, the
@@ -56,7 +61,7 @@ the change in equity exactly. Prices are split-adjusted, so units are units of
 today's shares; part units are allowed. Cash earns nothing. A dividend is
 counted on its ex-date, though it is paid some weeks later, before tax.
 
-The end. A position still open at the last stored close is sold there, with
+The end. A position still open at the last close of the test is sold there, with
 its cost, so that both curves end in cash.
 
 Buy and hold, the comparison: all the cash into the same symbol at the first
@@ -89,10 +94,11 @@ from .watchlist import months_back
 
 START_CASH = 10_000.00
 SMA_FAST, SMA_SLOW = ind.BOLLINGER_PERIOD, ind.SMA_OVERLAY       # both drawn on the chart
+HOLDOUT_SHARE = 0.25          # the last part of every history, sealed until a rule is locked
 MIN_DAYS = 252                # closes after the first one: about a year of trading days
 UNIT = 1e-6                   # the smallest part of a unit bought
-# (key, label, years); None is every stored close the rule can use.
-PERIODS = (("3y", "3 years", 3), ("5y", "5 years", 5), ("all", "All stored", None))
+# (key, label, years before the holdout); None is every close the rule can use.
+PERIODS = (("3y", "3 years", 3), ("5y", "5 years", 5), ("all", "All of it", None))
 DEFAULT_PERIOD = "all"
 
 ENTER, LEAVE = 1, -1
@@ -102,7 +108,7 @@ RULE_EXIT = "Rule says leave"
 STOP = "Stop"
 STOP_GAP = "Stop, gapped open"
 DRAWDOWN = "Drawdown limit"
-END = "End of stored prices"
+END = "End of the test"
 
 # What was decided at a close.
 BUY, SELL = "buy at the next open", "sell at the next open"
@@ -476,15 +482,35 @@ def simulate(bars: Sequence[Bar], dividends: Mapping[date, float], sig: Signals,
 
 # ------------------------------------------------------------------ one symbol from the warehouse
 
+def open_closes(n: int) -> int:
+    """How many of a history's n closes come before its holdout."""
+    return math.floor(n * (1 - HOLDOUT_SHARE))
+
+
 def load(con, symbol: str) -> tuple[list[Bar], dict[date, float]]:
-    """The stored daily prices, oldest first, and the cash per share going ex
-    on each date (a special and a regular dividend of one day added)."""
+    """The daily prices before the holdout, oldest first, and the cash per
+    share going ex on each date up to the last of them. The query stops there:
+    no sealed price or dividend leaves the database."""
+    (n,) = con.execute("SELECT count(*) FROM raw.prices WHERE symbol = ?", [symbol]).fetchone()
+    return _read(con, symbol, open_closes(n))
+
+
+def load_all(con, symbol: str) -> tuple[list[Bar], dict[date, float]]:
+    """The same with the holdout. Only for holdout.py, which records it first."""
+    return _read(con, symbol, None)
+
+
+def _read(con, symbol: str, closes: int | None) -> tuple[list[Bar], dict[date, float]]:
+    """The first `closes` closes (every one when None) and their dividends, a
+    special and a regular dividend of one day added."""
     bars = [Bar(*r) for r in con.execute(
-        "SELECT date, open, high, low, close FROM raw.prices WHERE symbol = ? ORDER BY date",
-        [symbol]).fetchall()]
+        "SELECT date, open, high, low, close FROM raw.prices WHERE symbol = ? ORDER BY date LIMIT ?",
+        [symbol, closes]).fetchall()]
+    if not bars:
+        return [], {}
     return bars, dict(con.execute(
-        "SELECT ex_date, sum(amount) FROM raw.dividends WHERE symbol = ? GROUP BY ex_date",
-        [symbol]).fetchall())
+        "SELECT ex_date, sum(amount) FROM raw.dividends WHERE symbol = ? AND ex_date <= ? "
+        "GROUP BY ex_date", [symbol, bars[-1].date]).fetchall())
 
 
 def first_close(bars: Sequence[Bar], sig: Signals, symbol: str, period: str
@@ -495,7 +521,8 @@ def first_close(bars: Sequence[Bar], sig: Signals, symbol: str, period: str
     if not bars:
         return None, f"No stored price for {symbol or 'this company'}, so there is nothing to test."
     years = next(y for k, _, y in PERIODS if k == period)
-    have = (f"{symbol} has {len(bars):,} stored closes, {bars[0].date} to {bars[-1].date}")
+    have = (f"{symbol} has {len(bars):,} closes before its holdout, {bars[0].date} to "
+            f"{bars[-1].date}")
     ready = sig.first_ready()
     if ready is None or len(bars) - 1 - ready < MIN_DAYS:
         return None, (f"Not enough history: {have}. A test needs the rule's indicators and the "
@@ -506,7 +533,8 @@ def first_close(bars: Sequence[Bar], sig: Signals, symbol: str, period: str
     at = max((i for i, b in enumerate(bars) if b.date <= begin), default=None)
     if at is None or at < ready:
         return None, (f"Not enough history: {have}, and the rule's indicators are first defined on "
-                      f"{bars[ready].date}. A test of the last {years} years starts on {begin}.")
+                      f"{bars[ready].date}. A test of the {years} years before the holdout starts "
+                      f"on {begin}.")
     return at, None
 
 
@@ -528,15 +556,17 @@ def run_bars(bars: Sequence[Bar], dividends: Mapping[date, float], symbol: str,
 
 def run(con, symbol: str, rule: str = DEFAULT_RULE, settings: Settings = Settings(),
         period: str = DEFAULT_PERIOD) -> Result:
-    """Test one rule on one stored symbol; `problem` says why there is no result."""
+    """Test one rule on one stored symbol, before its holdout; `problem` says
+    why there is no result."""
     return run_bars(*load(con, symbol), symbol, rule, settings, period)
 
 
 # ------------------------------------------------------------------ every symbol and rule
 
 def every_symbol(con) -> dict:
-    """The default settings on every stored symbol and rule: whether each
-    ledger adds up, and how the rule ended against buy and hold."""
+    """The default settings on every stored symbol and rule, before the
+    holdout: whether each ledger adds up, and how the rule ended against buy
+    and hold."""
     from .queries import symbols
     out: dict = {"start_cash": START_CASH, "settings": vars(Settings()), "period": DEFAULT_PERIOD,
                  "runs": 0, "ledgers_that_add_up": 0, "trades": 0, "not_tested": [], "rules": {}}

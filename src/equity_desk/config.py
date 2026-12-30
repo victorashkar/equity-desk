@@ -16,6 +16,9 @@ DB_PATH = DATA_DIR / "equity_desk.duckdb"
 # Watchlists are user data, so they live in their own SQLite file: the warehouse
 # above is rebuilt from the extract and opened read-only by the app.
 WATCHLIST_DB = Path(os.environ.get("EQUITY_DESK_WATCHLISTS", DATA_DIR / "watchlists.sqlite"))
+# Which rule settings were tried on each symbol and when a holdout was opened
+# (holdout.py): the user's own record, kept across rebuilds like the watchlists.
+RULE_LOG_DB = Path(os.environ.get("EQUITY_DESK_RULE_LOG", DATA_DIR / "rule_tests.sqlite"))
 
 # The research universe: about 100 large US filers chosen from the SEC ticker
 # map by the rule in universe.py and stored in data/universe.csv.

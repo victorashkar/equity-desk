@@ -162,6 +162,7 @@ def main(argv: list[str] | None = None) -> int:
     names = tickers()
     tmp = Path(tempfile.mkdtemp(prefix="equity-desk-print-"))
     env = {**os.environ, "EQUITY_DESK_WATCHLISTS": str(tmp / "watchlists.sqlite"),
+           "EQUITY_DESK_RULE_LOG": str(tmp / "rule_tests.sqlite"),
            "EQUITY_DESK_ASSISTANT": "extractive"}
     app, base = start_app(env, tmp / "app.log")
     try:
