@@ -382,14 +382,14 @@ def test_frozen_scores_are_produced_by_this_code(wh):
 def test_check_command_prints_the_totals_and_exits_1_when_a_score_drops(tmp_path, capsys):
     # The command CI runs, against a copy of the frozen file in which one score
     # (answer accuracy 0.964481, i.e. 353 of 366) has been raised to 1.0, the
-    # number of checks to 2,523,797, one more than the suite has, and the number
+    # number of checks to 3,683,950, one more than the suite has, and the number
     # of Company view figures to 2,101,419. All three must be reported as drops
     # and the command must exit 1, which fails the CI step.
     frozen = json.loads(E.SCORES_FILE.read_text())
     assert frozen["counts"] == {"questions": 540, "checks": 3683949, "checks_passed": 3683905,
                                 "company_view_figures": 2101418, "screener_view_figures": 615890}
     frozen["scores"]["answer_accuracy"] = 1.0
-    frozen["counts"]["checks"] = 2523797
+    frozen["counts"]["checks"] = 3683950
     frozen["counts"]["company_view_figures"] = 2101419
     raised = tmp_path / "raised.json"
     raised.write_text(json.dumps(frozen))
@@ -446,7 +446,7 @@ def test_check_command_prints_the_totals_and_exits_1_when_a_score_drops(tmp_path
     assert "  currency: 18,947 of 18,947 (100.00%)" in out
     assert "Questions: 540 (366 answerable)" in out
     assert "answer_accuracy fell from 100.0000% to 96.4481%" in err
-    assert "number of checks fell from 2523797 to 3683949" in err
+    assert "number of checks fell from 3683950 to 3683949" in err
     assert "number of company_view_figures fell from 2101419 to 2101418" in err
     assert "No score below" not in out
 

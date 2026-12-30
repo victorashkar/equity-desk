@@ -1134,6 +1134,18 @@ step adds trading, broker connections or investment advice.
   values and the view trace covers the chart, hover and table. Left out: daily or
   monthly average rates (the source is quarterly) and the companies' own
   constant-currency figures (not tagged in XBRL).
+- After 1.0.0 (issue #187): a costed test of an indicator rule on past prices.
+  `rules_backtest.py` runs one of four rules built from the chart's indicators
+  on any stored symbol: signal at the close, fill at the next open, a cost per
+  side, dividends on the ex-date, long or in cash. The size comes from a stop at a
+  multiple of the 14-day ATR; a daily loss limit refuses entries and a drawdown
+  limit ends the run, both in the code that decides and fills. The section
+  under the price chart shows equity and drawdown beside buy and hold on total
+  return and every simulated trade. Ten days are worked by hand in
+  `tests/test_rules_backtest.py`, 416 of 416 ledgers add up to the change in
+  equity, and the view trace replays the default rule for the 100 companies
+  with a second simulation. Left out: a holdout period, a stress test at twice
+  the cost and a correction for having tried many rules.
 
 ## Design changes
 
@@ -1142,3 +1154,4 @@ If a part of docs/DESIGN.md proves impossible or off the point it is changed the
 - After 1.0.0: the Community tab (local accounts, sessions, discussion threads and the waitlist with invite codes, step 16) is removed. The problem this project answers is tracing where a number came from, for one analyst working on their own machine; the project has no real users to sign up, and accounts and posts added a password store, session cookies and a moderation model that none of the research features use. `community.py`, its tests, its screenshot script and the `data/community.sqlite` file it created are gone; `.gitignore` still lists that file so an old copy with password hashes is never committed.
 - After 1.0.0: the Graph tab (the research memory drawn in 2D or 3D, the grow playback and the guided tour, step 13) is removed with `graph_view.py`, `assets/graph_view.js`, the vendored 3d-force-graph build (1.68 MB of JavaScript with three.js inside) and the GIF script. Watching nodes appear in filing-date order does not tell a reader where a figure came from; the facts the drawing showed stay where they are read: each figure's tag and accession number in the Company view, each peer link's reason under the nearest peers, and the memory's links in the Memory tab. The memory graph itself (`memory.build_graph`) stayed until the Memory tab was removed (below).
 - After 1.0.0: the Memory tab (similar past cases with their 3, 6 and 12-month returns, average, win rate and base rate, and the notes, saved answers and saved analyses linked in one graph, step 12) is removed with `cases.py`, `memory.py`, the "Save answer to memory" button and the `data/memory.sqlite` file. A win rate shown next to a ticker reads as a trading signal whatever the warning says; the company-year rates rested on 8 to 10 cases of five companies in one rising market, and the walk-forward check over 371 monthly searches found the similar cases' sign right less often than the base rate (215 against 225), so the feature had no measured value and invited misuse. The README was cut to the pipeline, the figures' sources and the measured results at the same time. `.gitignore` still lists `data/memory.sqlite` so an old copy of someone's notes is never committed.
+- After 1.0.0 (issue #187): the "Test this rule" section (`rules_backtest.py`) is within scope although the Memory tab was removed. The chart already draws the indicators, and a reader who sees a line crossed is left to guess whether acting on it would have paid; a test with costs, next to buy and hold on total return, answers that with a figure that can be checked trade by trade, and the answer is mostly that it did not (the default rule ended above buy and hold on 3 of 104 symbols). It differs from what was removed in what it claims: the Memory tab averaged what followed 8 to 10 "similar" moments and headed it with a win rate, while this replays one stated rule on one price series and shows every trade, every cost and the sum. To keep it that way, the section shows no hit rate (neither as a headline nor in the table), does not say what the rule reads at the last stored close, ranks no rules or symbols, connects to no broker and places no order; `tests/test_rules_backtest.py` checks the wording and that nothing is decided at the last close. The notice above the controls says it is a simulation for study and not advice.

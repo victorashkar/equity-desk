@@ -2465,6 +2465,102 @@ few made-up prices (for example a 3-day RSI on 10, 11, 10.5, 12, 11, 11.5, 13
 gives 83.3, 55.6, 64.4 and 81.3) and compare. The 50-day average is also
 recomputed by the database itself for Apple, SPY and Bitcoin, and the two agree.
 
+### Testing a rule on past prices
+
+Under the price chart, "Test this rule" asks one question of the past: had
+someone followed an indicator rule on this symbol, paying costs, where would
+$10,000 have ended, against simply holding? It is a simulation on stored
+prices. No broker is connected, no order is placed, and it does not say what a
+rule reads today.
+
+**The four rules.** Each says "enter" or "leave" at a day's close: the close
+above its 50-day average; the 20-day average above the 50-day; RSI below 30
+until it is above 70 (both levels can be changed); MACD above its signal line.
+You are either in the stock or in cash. No short selling and no borrowing.
+
+**When things happen.** A rule needs the day's close, so nobody could have
+bought at that close. The order is filled at the next stored open. Using the
+same close would let the test see a price before acting on it, the most common
+way a backtest flatters itself (look-ahead). The tests replace every price
+after a day with random ones and check that no decision up to that day changes.
+
+**What it costs.** 10 basis points (0.10%) of the value at each purchase and
+each sale, a setting you can change. A dividend is added to cash on its
+ex-date if the units were held at the close before.
+
+**How much is bought.** The size comes from the stop, not from a feeling. The
+average true range (ATR, 14 days, Wilder's smoothing) is how far the price
+usually travels in a day, overnight gaps included. The stop sits 2 ATRs under
+the purchase price, and the number of units is chosen so that a sale at the
+stop loses 1% of equity:
+
+    units = 1% x equity / (2 x ATR)
+
+A jumpy stock gets a small position, a calm one a larger one, never more than
+the cash held.
+
+**What stops it.** If the price trades down to the stop, the position is sold
+at the stop. If the market opens below the stop, the sale is at that open,
+which is worse: the stop's price was never offered. After a day that closes 2%
+or more down, that day's "enter" is refused; the next close starts afresh.
+If a close is 20% or more under the highest closing equity, the test ends: the
+position is sold at the next open and the money stays in cash. These limits
+sit in the code that decides and fills (`rules_backtest.simulate`), so a run
+cannot go past them and only report it.
+
+**One trade from signal to ledger.** Trade 10 of Coca-Cola on the first rule:
+
+1. *Signal, 4 January 2018.* The close, $46.08, is above the 50-day average,
+   $45.96. Equity is $10,274.36, all in cash, and the ATR is $0.46297.
+2. *Size.* 1% of $10,274.36 is $102.74. Two ATRs are $0.92594. 102.7436 /
+   0.92594 = 110.961 units.
+3. *Purchase, 5 January, at the open of $46.02.* 110.961 x 46.02 = $5,106.43,
+   plus a cost of $5.11. The stop is 46.02 - 0.92594 = $45.09.
+4. *Held for a month.* The close on 26 January is $48.53, and equity reaches
+   $10,547.76. No dividend goes ex in these weeks.
+5. *Stop, 5 February.* The day opens at $46.65, above the stop, and trades
+   down to $44.41. The position is sold at $45.09: $5,003.69, less a cost of
+   $5.00.
+6. *Ledger.* Price change 5,003.69 - 5,106.43 = -$102.74, the 1% that was put
+   at risk. Costs $10.11. Profit or loss: **-$112.85**. Equity is now
+   $10,274.36 - $112.85 = $10,161.51.
+
+**Reading the result.** Coca-Cola on this rule turned $10,000 into $11,239.98
+between 9 March 2017 and 21 December 2026, over 88 trades: price changes of
+$1,105.61, plus dividends of $801.70, less costs of $667.33, is $1,239.98.
+Holding it with dividends reinvested gave $29,813.09. The worst fall was 7.0%
+for the rule and 37.0% for holding. Both differences have the same main cause:
+on average only 23.6% of the money was in the stock, because a 1% risk with a
+stop this close buys a small position, and cash earns nothing here. So a
+smaller fall is not proof that the rule chose its days well.
+
+Across all 104 stored symbols the first rule ended above holding on 3, and
+the other three rules on 4, 2 and 3
+(`python -m equity_desk.rules_backtest`). That comparison is itself tilted
+towards holding: the companies are large ones chosen in 2026, so the ones that
+failed on the way are not in the list.
+
+**When there is no result.** The test needs the rule's averages to be defined
+at its first close and at least 252 closes after it. Bitcoin and Ether are
+stored from 28 March 2024, so "3 years" and "5 years" show that reason, and
+only "All stored" gives a result.
+
+**What it leaves out.** Taxes, the bid-ask spread beyond the cost you set, the
+weeks between an ex-date and the payment, and the order of prices within a day:
+daily data gives only a high and a low, so a day that touches the stop is always
+counted as a sale. A position still open at the last close is sold there, with
+its cost, so both curves end in cash. The share of trades that made money is
+not shown: a rule can be right often and still lose, and such a number next to
+a ticker reads like a tip. Trying the four rules and keeping the best one also
+makes that one look better than it is.
+
+How it is checked: ten days are worked on paper in
+`tests/test_rules_backtest.py`, to the cent, with a dividend, a stop, a gap and a
+refused entry. For all 104 symbols and four rules the ledger's price changes,
+dividends and costs add up to the change in equity exactly. The view trace
+(section 14) plays the default rule again from the raw price files with a second
+simulation and compares every day and every ledger cell of the 100 companies.
+
 ## 7. The screener
 
 The Screener tab lists all 100 companies with eleven figures from each
@@ -5357,7 +5453,7 @@ segment's sales, goes to the passage search.
   2025, while its revenue was read from a tag that covers commissions and
   fees only; reading its net revenue instead (section 2) cleared them.
 
-## 14. The evaluation suite: 2,523,796 checks and 540 questions
+## 14. The evaluation suite: 3,683,949 checks and 540 questions
 
 Section 13 lists tests written for one case at a time. The evaluation suite
 (`python -m equity_desk.evaluation`) checks everything at once, and its
@@ -5369,7 +5465,7 @@ with `--freeze`.
 
 To see this for yourself, run `python -m equity_desk.evaluation --check`. It
 takes about three minutes and prints, among other lines, "Financial checks:
-2,523,752 of 2,523,796 pass" and "Questions: 540", then "No score below
+3,683,905 of 3,683,949 pass" and "Questions: 540", then "No score below
 results/eval_scores.json." Those totals are the `counts` at the top of that
 file. The automatic build runs the same command in the step called
 "Evaluation suite" in `.github/workflows/ci.yml`. If any score, or the number
@@ -5617,7 +5713,7 @@ database, and compare.
   then, the split factor from the price data's split file, the enterprise
   value and the three multiples. Four checks a month end: the inputs, P/E,
   EV/EBIT and EV/revenue, "not available" ones included.
-- **Every figure on the Company view (941,265 checks, all pass).** The
+- **Every figure on the Company view (2,101,418 checks, all pass).** The
   checks above test the database. This one tests the page a reader sees.
   For each of the 100 companies it draws the Company view exactly as the app
   does: the four statements with every stored year and the TTM column, the
@@ -5625,7 +5721,7 @@ database, and compare.
   TTM), the valuation snapshot, the DCF card at its default sliders with the
   waterfall, beta panel (with the Blume switch off and on), scenarios, tornado, Monte Carlo panel, football field,
   terminal value check, credit section, 3D view and projection
-  (for a bank, the residual income card and its waterfall instead), the DuPont card, the quality card, the capital allocation card, the Trends card by quarter, its income flow for the latest fiscal year (every box and band against the raw 10-K lines and the derived boxes worked again from them), the Segments card on every axis the company has (every bar, revenue marker, gap point, hover and table cell against the staged parts and the raw 10-K revenue; every segment margin, share and reconciling line against the stored profit facts; the exchange rate block for every year it offers, both effects worked again from the parts and the rate rows), and the valuation history on P/E,
+  (for a bank, the residual income card and its waterfall instead), the rule test at its default settings (played again from the raw price file by separate code: every day of both curves and drawdowns, every decision and every ledger cell), the DuPont card, the quality card, the capital allocation card, the Trends card by quarter, its income flow for the latest fiscal year (every box and band against the raw 10-K lines and the derived boxes worked again from them), the Segments card on every axis the company has (every bar, revenue marker, gap point, hover and table cell against the staged parts and the raw 10-K revenue; every segment margin, share and reconciling line against the stored profit facts; the exchange rate block for every year it offers, both effects worked again from the parts and the rate rows), and the valuation history on P/E,
   EV/EBIT and EV/revenue. Then it reads every number off the page, in the
   text, in the hover notes and in the charts, and asks where each one came
   from.
@@ -6169,7 +6265,9 @@ answers repeat what the filings say; they are not the assistant's opinion.
 It does not show what happened after "similar" past moments. Version
 1.0.0 had a Memory tab that did, with a win rate over as few as 8 cases; a
 check on its own data found no edge, and a win rate next to a ticker reads
-like a signal whatever the warning says, so it was removed.
+like a signal whatever the warning says, so it was removed. The rule test under
+the price chart (section 6) is a simulation of a stated rule with its costs,
+shown beside buy and hold; it gives no such rate and no current signal.
 
 It has no user accounts, sign-in or discussion boards, and no animated 3D
 map. It is a tool for one person checking numbers on their own computer, so

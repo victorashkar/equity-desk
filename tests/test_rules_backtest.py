@@ -8,10 +8,12 @@ to the change in equity, and a symbol with too little history says why.
 
 from __future__ import annotations
 
+import json
 import random
 import re
 from dataclasses import replace
 from datetime import date, timedelta
+from pathlib import Path
 
 import pytest
 
@@ -22,6 +24,7 @@ from equity_desk import view_trace as vt
 from equity_desk.app import create_app
 from equity_desk.views import rules_backtest as view
 
+ROOT = Path(__file__).resolve().parents[1]
 E, L = rb.ENTER, rb.LEAVE
 
 # ------------------------------------------------------------------ ten days by hand
@@ -292,6 +295,43 @@ def test_buy_and_hold_follows_the_total_return_index(wh):
             assert d.hold_equity == pytest.approx(want, rel=1e-5), (symbol, d.date)
 
 
+def test_the_committed_summary_is_this_code_on_the_committed_extract(wh):
+    saved = json.loads((ROOT / "results" / "rules_backtest.json").read_text())
+    assert saved["run"]["command"] == "python -m equity_desk.rules_backtest --out results/rules_backtest.json"
+    assert saved["run"]["uncommitted_code_or_data"] is False
+    now = json.loads(json.dumps(rb.every_symbol(wh)))
+    assert {k: v for k, v in saved.items() if k != "run"} == now
+    readme = " ".join((ROOT / "README.md").read_text(encoding="utf-8").split())
+    assert f"{now['ledgers_that_add_up']} of {now['runs']} ledgers" in readme
+    v = now["rules"]["sma"]
+    assert (f"ended above buy and hold on {v['ended_above_buy_and_hold']} of {v['symbols']} symbols "
+            f"(median return {v['median_return']:.1%} against {v['median_hold_return']:.1%}, median "
+            f"worst drawdown {v['median_worst_drawdown']:.1%} against "
+            f"{v['median_hold_worst_drawdown']:.1%})") in readme
+
+
+def test_the_trade_explained_in_how_it_works_is_the_one_in_the_ledger(wh):
+    guide = (ROOT / "docs" / "HOW_IT_WORKS.md").read_text(encoding="utf-8")
+    text = " ".join(guide[guide.index("### Testing a rule on past prices"):guide.index("## 7. ")].split())
+    r = rb.run(wh, "KO")
+    t = r.trades[9]
+    assert (t.number, t.signal_date, t.fill_date, t.exit_date, t.reason) == (
+        10, date(2018, 1, 4), date(2018, 1, 5), date(2018, 2, 5), rb.STOP)
+    assert t.units == pytest.approx(0.01 * t.signal_equity / (2 * t.atr), abs=1e-5)
+    for figure in (f"close, ${t.signal_close:.2f}", f"average, ${t.reading[1]:.2f}",
+                   f"Equity is ${t.signal_equity:,.2f}", f"ATR is ${t.atr:.5f}", f"= {t.units:.3f} units",
+                   f"at the open of ${t.fill_price:.2f}", f"= ${t.entry_value:,.2f}",
+                   f"a cost of ${t.entry_cost:.2f}", f"= ${t.stop:.2f}",
+                   f"sold at ${t.exit_price:.2f}: ${t.exit_value:,.2f}", f"cost of ${t.exit_cost:.2f}",
+                   f"-${t.entry_value - t.exit_value:.2f}", f"Costs ${t.cost:.2f}", f"-${-t.profit:.2f}"):
+        assert figure in text, figure
+    after = next(d for d in r.days if d.date == t.exit_date)
+    peak = next(d for d in r.days if d.date == date(2018, 1, 26))
+    assert f"= ${after.equity:,.2f}" in text and f"${peak.equity:,.2f}" in text
+    assert t.dividends == 0 and f"into ${r.final:,.2f}" in text and f"gave ${r.hold_final:,.2f}" in text
+    assert f"over {len(r.trades)} trades" in text
+
+
 # ------------------------------------------------------------------ too little history
 
 def test_too_little_history_gives_the_reason_and_no_result(wh):
@@ -371,6 +411,9 @@ def test_the_section_shows_no_hit_rate_no_current_signal_and_no_advice(wh):
         r = rb.run(wh, "KO", rule)
         assert r.days[-1].decision == "" and r.days[-1].units == 0
         assert r.trades[-1].signal_date < r.days[-1].date
+    roadmap = (ROOT / "docs" / "ROADMAP.md").read_text(encoding="utf-8")
+    changes = roadmap[roadmap.index("## Design changes"):]
+    assert "rules_backtest.py" in changes and "hit rate" in changes
 
 
 def test_the_callback_answers_and_shows_the_rsi_levels_with_the_rsi_rule(wh):
