@@ -504,5 +504,9 @@ def test_print_report_says_one_page_for_every_company():
                          "summary_print.json").read_text())
     assert report["passed"] is True and report["faults"] == []
     assert len(report["pages"]) == report["run"]["companies"] == 100
-    assert {n for c in report["pages"].values() for n in c.values()} == {1}
-    assert set(next(iter(report["pages"].values()))) == {"A4", "Letter"}
+    # At the defaults, and with every slider and switch moved, when the page
+    # also carries the longest line of changed assumptions.
+    for key in ("pages", "pages_at_sliders"):
+        assert len(report[key]) == 100
+        assert {n for c in report[key].values() for n in c.values()} == {1}
+        assert set(next(iter(report[key].values()))) == {"A4", "Letter"}

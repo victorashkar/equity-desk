@@ -1,6 +1,6 @@
 {
   "run": {
-    "commit": "24ec350ae068eb1a23a1f95ae128d25999d818aa",
+    "commit": "8139004acf309b1c45b18413bed1d8bcb1e61137",
     "uncommitted_changes": false,
     "browser": "Chrome/159.0.8154.113",
     "ticker": "KO",
@@ -141,7 +141,7 @@
   },
   "tab_order": {
     "Screener 375": {
-      "stops": 92,
+      "stops": 95,
       "faults": []
     },
     "Company 375": {
@@ -334,13 +334,108 @@
         "value": "0.5819",
         "after_right": "0.75",
         "after_left": "0.5",
-        "recomputed": true,
+        "recomputed": false,
         "waterfall_bar": true,
         "presses": 243
       }
     ],
     "tab_presses": 243,
     "after_skip_link": "Company",
+    "faults": []
+  },
+  "address_walk": {
+    "steps": [
+      {
+        "step": "a load writes nothing into the address",
+        "ok": true,
+        "address": "?ticker=KO",
+        "values": [
+          "3.689",
+          "24.9119"
+        ],
+        "result": "DCF value $58.35 per share at a WACC of 5.88%, -37.1% from the close of $92.78 on 2026-12-21."
+      },
+      {
+        "step": "moving slider 1 adds g to the address and the summary link, one history entry",
+        "ok": true,
+        "address": "?ticker=KO&g=0.04",
+        "values": [
+          "4",
+          "24.9119"
+        ],
+        "result": "DCF value $59.29 per share at a WACC of 5.88%, -36.1% from the close of $92.78 on 2026-12-21."
+      },
+      {
+        "step": "moving slider 2 adds m to the address and the summary link, one history entry",
+        "ok": true,
+        "address": "?ticker=KO&g=0.04&m=0.25",
+        "values": [
+          "4",
+          "25"
+        ],
+        "result": "DCF value $59.53 per share at a WACC of 5.88%, -35.8% from the close of $92.78 on 2026-12-21."
+      },
+      {
+        "step": "Back restores the sliders before the second move",
+        "ok": true,
+        "address": "?ticker=KO&g=0.04",
+        "values": [
+          "4",
+          "24.9119"
+        ],
+        "result": "DCF value $59.29 per share at a WACC of 5.88%, -36.1% from the close of $92.78 on 2026-12-21."
+      },
+      {
+        "step": "Back again restores the defaults",
+        "ok": true,
+        "address": "?ticker=KO",
+        "values": [
+          "3.689",
+          "24.9119"
+        ],
+        "result": "DCF value $58.35 per share at a WACC of 5.88%, -37.1% from the close of $92.78 on 2026-12-21."
+      },
+      {
+        "step": "Forward restores the first move",
+        "ok": true,
+        "address": "?ticker=KO&g=0.04",
+        "values": [
+          "4",
+          "24.9119"
+        ],
+        "result": "DCF value $59.29 per share at a WACC of 5.88%, -36.1% from the close of $92.78 on 2026-12-21."
+      },
+      {
+        "step": "a reload keeps the valuation",
+        "ok": true,
+        "address": "?ticker=KO&g=0.04",
+        "values": [
+          "4",
+          "24.9119"
+        ],
+        "result": "DCF value $59.29 per share at a WACC of 5.88%, -36.1% from the close of $92.78 on 2026-12-21."
+      },
+      {
+        "step": "a move followed at once by another tab leaves that tab open",
+        "ok": true,
+        "address": "?ticker=KO&g=0.04&m=0.25",
+        "values": [
+          "4",
+          "25"
+        ],
+        "result": "DCF value $59.53 per share at a WACC of 5.88%, -35.8% from the close of $92.78 on 2026-12-21."
+      },
+      {
+        "step": "an out-of-range value is left out with a note",
+        "ok": true,
+        "address": "?ticker=KO&g=0.9",
+        "values": [
+          "3.689",
+          "24.9119"
+        ],
+        "result": "DCF value $58.35 per share at a WACC of 5.88%, -37.1% from the close of $92.78 on 2026-12-21."
+      }
+    ],
     "faults": []
   },
   "search_axe": {
@@ -376,7 +471,7 @@
           "active_ticker": null,
           "options": [],
           "status": "",
-          "address": "?ticker=KO",
+          "address": "?ticker=KO&g=0.035&m=0.245&tax=0.175&reinv=0.1&wc=-0.035&wacc_beta=0.2&wacc_kd=0.035&wacc_debt=0.1&sbc=0.005",
           "tab": "Screener"
         }
       },
@@ -389,7 +484,7 @@
           "active_ticker": null,
           "options": [],
           "status": "",
-          "address": "?ticker=KO",
+          "address": "?ticker=KO&g=0.035&m=0.245&tax=0.175&reinv=0.1&wc=-0.035&wacc_beta=0.2&wacc_kd=0.035&wacc_debt=0.1&sbc=0.005",
           "tab": "Screener"
         }
       },
@@ -409,7 +504,7 @@
             "WFC"
           ],
           "status": "6 companies match \u201cbank\u201d.",
-          "address": "?ticker=KO",
+          "address": "?ticker=KO&g=0.035&m=0.245&tax=0.175&reinv=0.1&wc=-0.035&wacc_beta=0.2&wacc_kd=0.035&wacc_debt=0.1&sbc=0.005",
           "tab": "Screener"
         }
       },
@@ -429,7 +524,7 @@
             "WFC"
           ],
           "status": "6 companies match \u201cbank\u201d.",
-          "address": "?ticker=KO",
+          "address": "?ticker=KO&g=0.035&m=0.245&tax=0.175&reinv=0.1&wc=-0.035&wacc_beta=0.2&wacc_kd=0.035&wacc_debt=0.1&sbc=0.005",
           "tab": "Screener"
         }
       },
@@ -449,7 +544,7 @@
             "WFC"
           ],
           "status": "6 companies match \u201cbank\u201d.",
-          "address": "?ticker=KO",
+          "address": "?ticker=KO&g=0.035&m=0.245&tax=0.175&reinv=0.1&wc=-0.035&wacc_beta=0.2&wacc_kd=0.035&wacc_debt=0.1&sbc=0.005",
           "tab": "Screener"
         }
       },
@@ -469,7 +564,7 @@
             "WFC"
           ],
           "status": "6 companies match \u201cbank\u201d.",
-          "address": "?ticker=KO",
+          "address": "?ticker=KO&g=0.035&m=0.245&tax=0.175&reinv=0.1&wc=-0.035&wacc_beta=0.2&wacc_kd=0.035&wacc_debt=0.1&sbc=0.005",
           "tab": "Screener"
         }
       },
@@ -489,7 +584,7 @@
             "WFC"
           ],
           "status": "6 companies match \u201cbank\u201d.",
-          "address": "?ticker=KO",
+          "address": "?ticker=KO&g=0.035&m=0.245&tax=0.175&reinv=0.1&wc=-0.035&wacc_beta=0.2&wacc_kd=0.035&wacc_debt=0.1&sbc=0.005",
           "tab": "Screener"
         }
       },
@@ -509,7 +604,7 @@
             "WFC"
           ],
           "status": "6 companies match \u201cbank\u201d.",
-          "address": "?ticker=KO",
+          "address": "?ticker=KO&g=0.035&m=0.245&tax=0.175&reinv=0.1&wc=-0.035&wacc_beta=0.2&wacc_kd=0.035&wacc_debt=0.1&sbc=0.005",
           "tab": "Screener"
         }
       },
@@ -632,8 +727,8 @@
         "theme": "dark",
         "source": "system",
         "body_background": "rgb(15, 20, 25)",
-        "at": 17.5,
-        "first_paint": 44,
+        "at": 36.799999952316284,
+        "first_paint": 56,
         "switch_light": false,
         "theme_after_load": "dark"
       },
@@ -641,8 +736,8 @@
         "theme": "light",
         "source": "system",
         "body_background": "rgb(255, 255, 255)",
-        "at": 41.700000047683716,
-        "first_paint": 64,
+        "at": 26.90000009536743,
+        "first_paint": 40,
         "switch_light": true,
         "theme_after_load": "light"
       },
@@ -650,7 +745,7 @@
         "theme": "dark",
         "source": "saved",
         "body_background": "rgb(15, 20, 25)",
-        "at": 28.700000047683716,
+        "at": 16.799999952316284,
         "first_paint": 32,
         "switch_light": false,
         "theme_after_load": "dark",
@@ -660,8 +755,8 @@
         "theme": "light",
         "source": "saved",
         "body_background": "rgb(255, 255, 255)",
-        "at": 31.299999952316284,
-        "first_paint": 48,
+        "at": 33.5,
+        "first_paint": 40,
         "switch_light": true,
         "theme_after_load": "light"
       }

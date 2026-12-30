@@ -4249,9 +4249,10 @@ analyst's tear sheet would show, and prints on one sheet of A4 or Letter.
   leverage, each with its percentile in the SIC division ("61st of 19":
   above about 61% of the other ranked companies in the division), and the division's
   median beside it, so you can see what "normal" is for the industry.
-- *Valuation.* The DCF at the defaults the app derives from the filings
-  (not at sliders you moved in the app), the low and high of its
-  sensitivity grid, the gap to the latest close, and the bear, base and bull
+- *Valuation.* The DCF at the sliders on screen when you followed the link
+  (the defaults from the filings if you moved none), with a line under the
+  title naming each changed assumption and its default, the low and high of
+  the sensitivity grid, the gap to the latest close, and the bear, base and bull
   values, whose growth and margin are the 25th, 50th and 75th percentile of
   the company's own years. A bank or insurer also gets the residual income
   value, because the Company view values it that way.
@@ -4276,13 +4277,75 @@ fails if any other digit appears on the page outside a short list of fixed
 words, so a number cannot slip onto the page without a check. To prove the
 page fits, a script opens all 100 companies' pages in headless Chrome, prints
 each to PDF on A4 and on Letter, and counts the pages: one each, in CI on
-every push.
+every push. It does this twice, at the defaults and with every slider and
+switch moved, when the line of changed assumptions is longest.
 
 **On paper.** Printing uses the light theme's colours whatever theme you
 have on screen (dark backgrounds waste ink and photocopy badly), hides the
 buttons, and never splits a card across a page break. The two charts are
 drawn as SVG, shapes rather than pixels, so they stay sharp at whatever
 resolution the printer uses.
+
+### Sharing a valuation: the sliders in the address
+
+A DCF is only as good as its assumptions, so when you send someone a value
+per share they need the assumptions behind it. The app keeps them in the
+address bar. Move Coca-Cola's revenue growth to 4%, its operating margin to
+30%, the equity risk premium to 5.5% and switch on mid-year discounting, and
+the address becomes
+
+    /?ticker=KO&g=0.04&m=0.3&wacc_erp=0.055&mid=1
+
+Anyone who opens it on the same data sees the same $72.77. Reloading keeps it, and the
+browser's Back button undoes one move at a time.
+
+**What is written.** One short key per assumption that differs from the
+company's default, as a fraction (0.04 is 4%; beta is a plain number). A
+slider you did not touch is not written, so a plain `?ticker=KO` always means
+"the defaults from the filings".
+
+| Key | Assumption | Key | Assumption |
+|---|---|---|---|
+| `g` | revenue growth | `tg` | terminal growth |
+| `m` | operating margin | `sbc` | stock pay to revenue |
+| `tax` | tax rate | `mid` | mid-year discounting (1 on) |
+| `reinv` | reinvestment rate | `sbc_cost` | stock pay counted as a cost (0 off) |
+| `wc` | working capital to revenue | `synth` | synthetic cost of debt (1 on) |
+| `wacc_beta` | beta | `blume` | Blume-adjusted beta (1 on) |
+| `wacc_erp` | equity risk premium | `tr` | beta on total returns (1 on) |
+| `wacc_kd` | cost of debt | `roe`, `payout` | banks: ROE, payout ratio |
+| `wacc_debt` | debt weight | `coe`, `fade` | banks: cost of equity, fade |
+
+**What is refused.** `g=4` is the easy mistake: 4 means 400%, far outside the
+slider's -10% to 25%. The app could quietly use 25%, but then you would read
+a value for growth nobody chose. It leaves the key out, uses the default and
+says so: "Left out of the address, so the default is used: g=4 (Revenue
+growth per year: outside the slider's range, -0.1 to 0.25)". The same goes
+for text, a key given twice, a key no assumption has, and a DCF key on a bank.
+
+**The same number in three places.** The printable summary's link and the
+workbook button use the same sliders. By hand, the rate behind the $72.77:
+
+    cost of equity = 5.02% + 0.238 x 5.5%                   = 6.33%
+    cost of debt after tax = 3.675% x (1 - 17.88%)          = 3.02%
+    WACC = 89.77% x 6.33% + 10.23% x 3.02%                  = 5.99%
+
+The summary prints 5.99% and $72.77, and under its title: "Changed from the
+defaults: Revenue growth per year 4.00% (default 3.69%); Operating margin
+30.00% (default 24.91%); Equity risk premium 5.50% (default 5.00%); Mid-year
+discounting on (default off)". The workbook's Inputs sheet has the same line.
+
+**How it is checked.** `tests/test_address.py` sends every slider and switch
+of every company the app can value (all 55 with a complete default DCF, and
+the finance filers) through the address, one at a time and all together at
+random positions, and requires the same sliders and the same value to the
+cent back. It compares the Company view, the summary and the recalculated
+workbook at moved sliders, and tries fourteen unusable values. The browser
+walk of section 10 presses the arrow keys, then Back and Forward.
+
+**What it does not do.** The address holds the sliders, not the data. Opened
+on a newer copy of the filings and prices, the sliders it does not name
+start from the new defaults, and the value moves with them.
 
 ## 9. Testing the DCF against what happened later
 
@@ -4751,7 +4814,10 @@ stock-based compensation slider), checking after each arrow press that the
 spoken value changed and that the waterfall drew a bar for that slider. That walk found a real
 fault: tabbing through a small number box beside each slider quietly rounded
 its value (Coca-Cola's revenue growth went from 3.689% to 3.5%, which
-changed the DCF), so the box was removed. What this does not prove: no person
+changed the DCF), so the box was removed. A second walk checks the sliders'
+address (section 8): two moves, Back, Back, Forward and a reload. It found a fault
+too: the address is written a moment after the last move, and a reader who had
+opened another tab by then was pulled back to the Company tab. What this does not prove: no person
 has used the app with a real screen reader, and an automatic checker catches
 only part of what makes a page hard to use.
 

@@ -163,13 +163,24 @@ def test_the_committed_browser_run_passed():
     assert all(v["faults"] == [] for v in r["tab_order"].values())
     walk_ = r["keyboard_walk"]
     assert len(walk_["sliders"]) == len(val.SPECS) == 11 and walk_["faults"] == []
-    assert all(s["recomputed"] and s["label"] for s in walk_["sliders"])
+    # Each move recomputed the value, except stock pay's: Coca-Cola's margin
+    # already holds it, so with the switch on that slider must change nothing.
+    assert [s["recomputed"] for s in walk_["sliders"]] == [True] * 10 + [False]
+    assert walk_["sliders"][10]["label"].startswith("Stock-based compensation")
+    assert all(s["label"] for s in walk_["sliders"])
     # After each move the waterfall drew a bar for that slider.
     assert all(s["waterfall_bar"] for s in walk_["sliders"])
     # Tab alone left Coca-Cola's revenue growth at its default, 3.689%.
     assert walk_["sliders"][0]["label"] == "Revenue growth per year (percent)"
     assert walk_["sliders"][0]["value"] == "3.689"
     assert walk_["after_skip_link"] == "Company"
+    # The sliders' address: each move a key and a history entry, Back and
+    # Forward restore the sliders, a reload keeps them, a bad value is noted.
+    address = r["address_walk"]
+    assert address["faults"] == [] and len(address["steps"]) == 9
+    assert all(s["ok"] for s in address["steps"])
+    back = next(s for s in address["steps"] if s["step"].startswith("Back restores the sliders"))
+    assert back["address"] == "?ticker=KO&g=0.04" and back["values"][0] == "4"
     # The navbar search by keyboard alone ('/', the arrows, Enter, Escape,
     # Back), and axe-core on its open list and its no-match message.
     search = r["search_walk"]
