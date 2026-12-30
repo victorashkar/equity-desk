@@ -3666,21 +3666,21 @@ def check_chance(card: Card, src: Sources, chance, live: str, box, fig) -> None:
     year = 252 ** 0.5
     sharpes, deflated, counts, shuffled = [], [], [], []
     for x, placed, bps in ((r, chance.base, 10), (dear, chance.stress, 20)):
-        sr = x.mean() / x.std(ddof=1)
+        sr = float(x.mean() / x.std(ddof=1))
         sharpes.append(sr)
-        deflated.append(stats.norm.cdf(sr * (len(x) - 1) ** 0.5 / (
-            1 - stats.skew(x) * sr + (stats.kurtosis(x, fisher=False) - 1) / 4 * sr ** 2) ** 0.5))
+        deflated.append(float(stats.norm.cdf(sr * (len(x) - 1) ** 0.5 / (
+            1 - stats.skew(x) * sr + (stats.kurtosis(x, fisher=False) - 1) / 4 * sr ** 2) ** 0.5)))
         for j in (0, 500):
             _, y = returns(bps, chance.signals[:, j])
             card.value(placed.random[j], y.mean() / y.std(ddof=1) if y.any() else 0.0, 1e-12,
                        f"replayed random rule {j}", f"random rule {j} at {bps} bps")
-        counts.append(sum(v >= sr - 1e-12 for v in placed.random))
-        shuffled.append(sum(v >= sr - 1e-12 for v in placed.shuffled))
+        counts.append(int((placed.random >= sr - 1e-12).sum()))
+        shuffled.append(int((placed.shuffled >= sr - 1e-12).sum()))
     # The chart: 1,000 rules in its bars, those from the rule's line on as many
     # as the table counts, each bar the draws between its edges.
     (bar,) = fig.data
     width = bar.width / 0.92
-    drawn = sorted(v * year for v in chance.base.random)
+    drawn = sorted((chance.base.random * year).tolist())
     line = sharpes[0] * year
     card.value(sum(bar.y), len(drawn), 0, "the random rules", "chance chart total")
     card.value(sum(y for y, cd in zip(bar.y, bar.customdata) if cd[1].startswith("at or above")),

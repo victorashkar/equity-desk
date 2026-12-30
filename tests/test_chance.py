@@ -372,6 +372,8 @@ def test_the_view_trace_works_the_block_out_again(wh, symbol):
         ledger = vt.Ledger()
         vt.check_chance(vt.Card(ledger, symbol, "chance test"), src, kept[1], *panel)
         assert ledger.checked > 100
+        json.dumps(vars(ledger), default=lambda o: pytest.fail(f"{type(o)} in the ledger")
+                   if isinstance(o, np.generic) else str(o))
         return [f["where"] for f in ledger.failures]
     panel = view.chance_panel(wh, symbol, of=lambda *_: kept)
     assert failures(panel) == []
