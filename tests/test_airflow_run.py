@@ -197,3 +197,64 @@ def test_the_replay_counts_what_a_weekly_fetch_asks_for(tmp_path, monkeypatch):
     assert r["cached"] > 0 and r["seconds_at_8_per_second"] == 0.5
     assert {p.name: p.read_bytes() for p in (raw / "sec").iterdir()} == stored
 
+
+# ------------------------------------- the committed run against the documents
+RUN = json.loads((config.ROOT / "results" / "airflow_run.json").read_text())
+MARKET, WEEKLY = (RUN["runs"][d] for d in airflow_run.DAGS)
+README = (config.ROOT / "README.md").read_text(encoding="utf-8")
+DOC = (config.ROOT / "docs" / "AIRFLOW.md").read_text(encoding="utf-8")
+
+
+def test_the_committed_run_is_a_scheduled_run_with_downloads():
+    for run in (MARKET, WEEKLY):
+        assert (run["run_type"], run["triggered_by"], run["offline"]) == (
+            "scheduled", "timetable", False)
+        assert run["requests"]["network"] > 0
+    assert MARKET["state"] == "success" and MARKET["rows_loaded"]["raw.prices"] > 200_000
+    assert RUN["run"]["machine"]["cpu"] and RUN["run"]["commit"]
+    assert RUN["sec_contact"]["log_files_with_it"] == 0
+    assert "@" not in json.dumps(RUN)          # no contact address of any kind
+
+
+def test_readme_quotes_the_committed_run():
+    limits = README[README.index("\n## Limitations\n"):README.index("\n## What I learned\n")]
+    fetch = MARKET["tasks"][0]
+    q, replay = MARKET["requests"], RUN["weekly_fetch_replay"]
+    assert (f"took {MARKET['wall_seconds']:.1f} s, {fetch['seconds']:.1f} s of it downloading "
+            f"({q['network']} requests, {q['failed']} failed)") in limits
+    assert (f"asks the SEC for {replay['network']} documents, at least "
+            f"{replay['seconds_at_8_per_second']:.0f} s at 8 a second") in limits
+    steps = README[README.index("\n## Next steps\n"):]
+    # The item is open for as long as the weekly run has not succeeded.
+    assert (WEEKLY["state"] != "success") == ("Time the weekly Airflow run" in steps)
+    assert "The weekly fundamentals run for 2026-12-27 06:00 UTC failed" in limits
+    assert WEEKLY["logical_date"] == "2026-12-27T06:00:00Z"
+    tries = WEEKLY["tasks"][0]["tries"]
+    assert "all three tries" in limits and len(tries) == 3
+    assert all("HTTP 403" in t["error"] and "Request Rate Threshold Exceeded" in t["error"]
+               for t in tries)
+
+
+def test_the_timing_table_matches_the_committed_run():
+    lines = {}
+    for line in DOC[DOC.index("## A scheduled run with real downloads"):].splitlines():
+        cells = [c.strip() for c in line.strip("|").split("|")]
+        if len(cells) == 3:
+            lines[cells[0]] = cells[1:]
+    for i, run in enumerate((MARKET, WEEKLY)):
+        assert lines["Logical date (UTC)"][i] == run["logical_date"]
+        assert (lines["Trigger"][i], lines["State"][i]) == (run["run_type"], run["state"])
+        r = run["requests"]
+        assert lines["Requests sent"][i] == f"{r['network']} ({r['failed']} failed)"
+        assert lines["Documents from the cache"][i] == str(r["cached"])
+        assert lines["Wall time"][i].startswith(f"{run['wall_seconds']:,.1f} s")
+        for t in run["tasks"]:
+            want = "not started" if t["seconds"] is None else f"{t['seconds']:.1f}"
+            assert lines[t["task"]][i].split(" (")[0] == want, t["task"]
+    p, rows = RUN["changes"]["prices"], MARKET["rows_loaded"]
+    text = " ".join(DOC.split())
+    assert f"{p['rows_added']} price rows were added and {p['rows_dropped']} dropped" in text
+    assert (f"`raw.prices` went from {RUN['rows_before']['raw.prices']:,} to "
+            f"{rows['raw.prices']:,} rows") in text
+    replay = RUN["weekly_fetch_replay"]
+    assert f"and {replay['network']} now" in text and f"{replay['cached']:,} reads" in text

@@ -5989,6 +5989,17 @@ versions did not finish in ten minutes of trying), so there the schema-test step
 main job has dbt and runs the rules both through the refresh and through
 `dbt build`.
 
+Both chains were also started once by the schedule with real downloads. The
+daily one took 93.4 seconds, about two thirds of it waiting for 114 downloads,
+because the program asks Yahoo for at most two files a second. The weekly one
+did not get past its first step: the SEC's server said too many requests were
+coming in and refused it, three times, a quarter of an hour apart. That is
+what the chain is built for: it stops at the fetch step, and the app keeps the
+last good data. Getting ready for that run also showed a wasteful habit. A
+filing never changes once it is filed, yet the weekly chain asked for every
+old filing again: 5,055 documents. Now it asks only for lists and figures that
+can change, 587 documents, and reads the rest from its own copies.
+
 Two chains can run at the same moment, for example on a Sunday evening. The
 database allows only one program to write to it while no other program has
 it open, so each step waits its turn on a shared lock instead of failing.
