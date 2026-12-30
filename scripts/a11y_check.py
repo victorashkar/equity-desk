@@ -18,7 +18,8 @@ Three parts, each of which fails the run (exit code 1) when it finds a fault:
    eleven sliders in turn must take focus by Tab with its value as loaded
    (Tab alone must change nothing), carry a label, move by one
    step on the right arrow key (and down again on the left), the DCF value in
-   the live region must change after the move, and the waterfall from the
+   the live region must change after the move (except for stock pay, which
+   Coca-Cola's margin already holds: it must not), and the waterfall from the
    default value must redraw with a bar for that slider. Before that, Enter on the
    skip link must move focus so that the next Tab lands on the active tab.
 4. The navbar's company search by keyboard alone: '/' focuses the box from
@@ -29,7 +30,13 @@ Three parts, each of which fails the run (exit code 1) when it finds a fault:
    shows its message, and the browser's Back returns to the company before.
    axe-core runs over the navbar with the list open, and with the message,
    in both themes.
-5. The first paint's theme: with the browser's prefers-color-scheme set to
+5. The sliders' address by keyboard: on a fresh ?ticker=KO, the right arrow
+   on the first and then the second DCF slider must each add its key to the
+   address as one history entry; the browser's Back must then restore both
+   sliders and the value step by step to the loaded defaults, Forward must
+   bring the first move back, a reload must keep it, and an address with an
+   out-of-range value must show the note and leave the default.
+6. The first paint's theme: with the browser's prefers-color-scheme set to
    dark and then light and nothing saved, the page is loaded and, at its
    first animation frame (before anything is painted), <html> must carry
    that theme and the body the theme's surface colour; once the switch is
@@ -194,7 +201,13 @@ ACTIVE_JS = r"""(() => {
           text: (el.innerText || '').trim().slice(0, 40)};
 })()"""
 # The live region a screen reader announces after each move (views/common.live_region).
-RESULT_JS = "(document.getElementById('dcf-live') || {}).innerText || ''"
+# In brackets, so that a comparison with it compares the whole expression.
+RESULT_JS = "((document.getElementById('dcf-live') || {}).innerText || '')"
+
+
+# Coca-Cola's operating margin is already after stock pay, so with its switch
+# on (the default) this slider rightly leaves the value alone.
+IDLE_SLIDER = "Stock-based compensation to revenue"
 
 
 def waterfall_has_bar(label: str) -> str:
@@ -239,6 +252,7 @@ def keyboard_walk(page: Page) -> dict:
                 "document.getElementById('dcf-card-box').contains(document.activeElement)"):
             continue
         before_value, before_result = a["now"], page.js(RESULT_JS)
+        label = a["name"].removesuffix(" (percent)")
         if before_value != loaded[len(sliders)]:
             faults.append(f"slider '{a['name']}' was {loaded[len(sliders)]} on load and "
                           f"{before_value} after Tab reached it")
@@ -246,10 +260,10 @@ def keyboard_walk(page: Page) -> dict:
         try:
             page.wait(f"document.activeElement.getAttribute('aria-valuenow') !== "
                       f"{json.dumps(before_value)}", "the slider to move", 10)
-            page.wait(f"{RESULT_JS} !== {json.dumps(before_result)}", "the DCF to recompute", 20)
+            if label != IDLE_SLIDER:
+                page.wait(f"{RESULT_JS} !== {json.dumps(before_result)}", "the DCF to recompute", 20)
             moved = True
             # The waterfall from the default value redraws with a bar for it.
-            label = a["name"].removesuffix(" (percent)")
             try:
                 page.wait(waterfall_has_bar(label), "the waterfall to draw its bar", 20)
                 waterfall = True
@@ -269,8 +283,12 @@ def keyboard_walk(page: Page) -> dict:
         # loaded value when that is off the grid, as most defaults are).
         if moved and not float(back.get("now")) < float(after.get("now")):
             faults.append(f"slider '{a['name']}' did not move down on the left arrow")
+        # By now the waterfall has redrawn, so an idle slider's value had time to change.
+        recomputed = moved and page.js(RESULT_JS) != before_result if label == IDLE_SLIDER else moved
+        if label == IDLE_SLIDER and recomputed:
+            faults.append(f"slider '{a['name']}' changed the value with stock pay already in the margin")
         sliders.append({"label": a["name"], "value": before_value, "after_right": after.get("now"),
-                        "after_left": back.get("now"), "recomputed": moved,
+                        "after_left": back.get("now"), "recomputed": recomputed,
                         "waterfall_bar": waterfall, "presses": presses})
     if len(sliders) < n_sliders:
         faults.append(f"Tab reached {len(sliders)} of {n_sliders} DCF sliders")
@@ -280,6 +298,78 @@ def keyboard_walk(page: Page) -> dict:
         faults.append(f"#dcf-live has aria-live={live!r}, not 'polite'")
     return {"sliders": sliders, "tab_presses": presses, "after_skip_link": after_skip.get("text"),
             "faults": faults}
+
+
+# ------------------------------------------------------------------ the sliders' address
+
+ADDRESS_STATE_JS = r"""(() => ({
+  address: window.location.search, entries: history.length,
+  values: [...document.querySelectorAll('#dcf-card-box [role=slider]')].map(e => e.getAttribute('aria-valuenow')),
+  result: (document.getElementById('dcf-live') || {}).innerText || '',
+  note: (document.getElementById('address-note') || {}).innerText || '',
+  summary: (document.getElementById('summary-link') || {getAttribute: () => ''}).getAttribute('href')
+}))()"""
+
+
+def address_walk(page: Page, base: str) -> dict:
+    """Part 5 of the module docstring."""
+    faults, steps = [], []
+    state = lambda: page.js(ADDRESS_STATE_JS)      # noqa: E731
+
+    def settle(address: str, result: str | None) -> dict:
+        """Wait for the address and, when known, the value sentence."""
+        page.wait(f"window.location.search === {json.dumps(address)}"
+                  + (f" && {RESULT_JS} === {json.dumps(result)}" if result else ""),
+                  f"the address {address}", 30)
+        time.sleep(0.8)
+        return state()
+
+    def expect(ok: bool, what: str, st: dict) -> None:
+        steps.append({"step": what, "ok": bool(ok), "address": st["address"], "values": st["values"][:2],
+                      "result": st["result"]})
+        if not ok:
+            faults.append(f"{what}: {st}")
+
+    def load(search: str) -> dict:
+        page.call("Page.navigate", url=f"{base}/{search}")
+        page.wait(f"{RESULT_JS} !== '' && document.querySelector('#dcf-tornado .main-svg') !== null",
+                  "the DCF card", 120)
+        time.sleep(2.0)
+        return state()
+
+    start = f"?ticker={TICKER}"
+    try:
+        s0 = load(start)
+        expect(s0["address"] == start, "a load writes nothing into the address", s0)
+        shots = [s0]
+        for i, k in enumerate(("g", "m")):
+            page.js(f"document.querySelectorAll('#dcf-card-box [role=slider]')[{i}].focus(); true")
+            arrow(page, "ArrowRight")
+            page.wait(f"new URLSearchParams(window.location.search).has({json.dumps(k)})"
+                      f" && {RESULT_JS} !== {json.dumps(shots[-1]['result'])}", f"{k} in the address", 30)
+            time.sleep(0.8)
+            shots.append(state())
+            expect(shots[-1]["entries"] == shots[-2]["entries"] + 1 and k + "=" in shots[-1]["summary"],
+                   f"moving slider {i + 1} adds {k} to the address and the summary link, one history entry",
+                   shots[-1])
+        s1 = shots[1]
+        for want, what in ((s1, "Back restores the sliders before the second move"),
+                           (s0, "Back again restores the defaults")):
+            page.js("history.back(); true")
+            st = settle(want["address"], want["result"])
+            expect(st["values"] == want["values"], what, st)
+        page.js("history.forward(); true")
+        st = settle(s1["address"], s1["result"])
+        expect(st["values"] == s1["values"], "Forward restores the first move", st)
+        st = load(s1["address"])
+        expect(st["values"] == s1["values"] and st["result"] == s1["result"] and not st["note"],
+               "a reload keeps the valuation", st)
+        st = load(start + "&g=0.9")
+        expect(st["values"] == s0["values"] and "g=0.9" in st["note"] and "range" in st["note"],
+               "an out-of-range value is left out with a note", st)
+    except RuntimeError as e:
+        expect(False, str(e), state())
+    return {"steps": steps, "faults": faults}
 
 
 # ------------------------------------------------------------------ the navbar search
@@ -487,7 +577,7 @@ def rgb(hex_colour: str) -> str:
 
 
 def system_theme_check(page: Page, base: str) -> dict:
-    """Part 5 of the module docstring."""
+    """Part 6 of the module docstring."""
     sys.path.insert(0, str(ROOT / "src"))
     from equity_desk.views.theme import colour
     faults, runs = [], {}
@@ -563,7 +653,7 @@ def main() -> int:
         app.terminate()
         raise
     report: dict = {"run": None, "axe_version": None, "axe": {}, "tab_order": {}, "keyboard_walk": None,
-                    "search_axe": {}, "search_walk": None, "system_theme": None}
+                    "address_walk": None, "search_axe": {}, "search_walk": None, "system_theme": None}
     failed = False
     try:
         url = f"{base}/?ticker={TICKER}"
@@ -648,6 +738,15 @@ def main() -> int:
         for s in swalk["steps"]:
             print(f"  {'ok  ' if s['ok'] else 'FAIL'} {s['step']}")
         for f in swalk["faults"]:
+            failed = True
+            print("  fault: " + f)
+
+        awalk = address_walk(page, base)
+        report["address_walk"] = awalk
+        print(f"address walk: {sum(s['ok'] for s in awalk['steps'])} of {len(awalk['steps'])} steps passed")
+        for s in awalk["steps"]:
+            print(f"  {'ok  ' if s['ok'] else 'FAIL'} {s['step']}")
+        for f in awalk["faults"]:
             failed = True
             print("  fault: " + f)
     finally:
