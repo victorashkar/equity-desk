@@ -7,7 +7,7 @@ the functions `python -m equity_desk.refresh` also calls:
       fetch (SEC company facts, submissions, latest 10-K and 10-Q text)
       >> validate >> load >> compute >> schema_tests >> index >> freshness_report
   equity_desk_market        daily, 23:00 UTC (after the US close)
-      fetch (Treasury yield curves, stock, ETF and crypto prices)
+      fetch (Treasury yield curves and exchange rates, stock, ETF and crypto prices)
       >> validate >> load >> compute >> schema_tests >> freshness_report
 
 schema_tests runs dbt's schema tests on the marts compute built and fails
@@ -159,4 +159,4 @@ fundamentals = make_dag(
     description="Weekly: SEC facts, submissions and filing text, then rebuild and re-index")
 market = make_dag(
     "equity_desk_market", "market", "0 23 * * *", with_index=False,
-    description="Daily: Treasury yields, stock, ETF and crypto prices, then rebuild")
+    description="Daily: Treasury yields and exchange rates, stock, ETF and crypto prices, then rebuild")

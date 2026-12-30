@@ -104,6 +104,46 @@ sources:
               name: segment_profit_facts_are_on_the_segment_axis
               arguments:
                 expression: measure = 'revenue' or axis = 'segment'
+      - name: exchange_rates
+        description: >
+          The Treasury Reporting Rates of Exchange as published (U.S. Treasury
+          Fiscal Data API), every country since 2015-06-30: units of foreign
+          currency per US dollar at each quarter end (record_date), with the
+          date each rate took effect. An amendment repeats the record_date
+          with a later effective_date.
+        columns:
+          - name: record_date
+            data_tests: [not_null]
+          - name: effective_date
+            data_tests: [not_null]
+        data_tests:
+          - unique_combination:
+              # Not by currency: Treasury printed the koruna of 2018-12-31 twice.
+              name: treasury_rate_one_row_per_quarter_end_and_line
+              arguments:
+                columns: [record_date, source_line]
+          - expression_is_true:
+              name: treasury_rate_takes_effect_on_or_after_its_quarter_end
+              arguments:
+                expression: effective_date >= record_date
+      - name: country_currencies
+        description: >
+          The written map from a geography member to its country and currency
+          with the dates it holds for (data/reference/country_currencies.csv);
+          an empty currency means the line covers more than one. A row with a
+          ticker is for that company only.
+        data_tests:
+          - unique_combination:
+              name: country_currency_one_row_per_member_and_start
+              arguments:
+                columns: [ticker, member, valid_from]
+      - name: treasury_rate_names
+        description: >
+          Which Treasury country and currency names are read as which currency
+          (data/reference/treasury_rate_names.csv).
+        columns:
+          - name: currency
+            data_tests: [not_null]
   - name: normalised
     schema: staging
     tables:

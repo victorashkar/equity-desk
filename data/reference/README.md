@@ -18,3 +18,18 @@ next row's lower bound less a small step, so the two readings agree everywhere
 except in the gap of under 0.00001 between them, which this rule closes.
 Update the file by hand when the page is updated (each January) and change
 `data_as_of` and `retrieved`.
+
+`country_currencies.csv`: which currency a geography line's sales are taken to
+be in (exchange_rates.py, mart.currency_effects), written by hand. One row per
+XBRL member and period: `member` (as tagged in the 10-K, `country:JP`), the
+country, its ISO 4217 currency, the first and last day the row holds for
+(empty = always) and a note. A row with a `ticker` holds for that company only
+and wins over the general one. An empty currency means the line covers more
+than one, so it is not split: Apple's `country:CN` includes Hong Kong and
+Taiwan by its own note. Croatia has two rows, the kuna to 2022-12-31 and the
+euro from 2023-01-01. A member that is not listed is never given a currency.
+
+`treasury_rate_names.csv`: which country and currency names of the Treasury
+Reporting Rates of Exchange are read as which currency. The Treasury has
+changed names over the years (United Kingdom "Pound" and "Pound Sterling"), so
+a currency can have several rows. Every euro country reads "Euro Zone Euro".

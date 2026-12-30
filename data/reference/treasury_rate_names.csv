@@ -1,0 +1,36 @@
+currency,plural,treasury_country,treasury_currency
+JPY,yen,Japan,Yen
+CNY,renminbi,China,Renminbi
+GBP,pounds,United Kingdom,Pound
+GBP,pounds,United Kingdom,Pound Sterling
+CAD,Canadian dollars,Canada,Dollar
+BRL,reais,Brazil,Real
+MXN,Mexican pesos,Mexico,Peso
+MXN,Mexican pesos,Mexico,New Peso
+EUR,euros,Euro Zone,Euro
+CHF,Swiss francs,Switzerland,Franc
+SEK,Swedish kronor,Sweden,Krona
+NOK,Norwegian kroner,Norway,Krone
+AUD,Australian dollars,Australia,Dollar
+INR,Indian rupees,India,Rupee
+TWD,Taiwan dollars,Taiwan,Dollar
+KRW,won,Korea,Won
+SGD,Singapore dollars,Singapore,Dollar
+HKD,Hong Kong dollars,Hong Kong,Dollar
+MYR,ringgit,Malaysia,Ringgit
+PHP,Philippine pesos,Philippines,Peso
+ILS,shekels,Israel,Shekel
+ARS,Argentine pesos,Argentina,Peso
+CLP,Chilean pesos,Chile,Peso
+COP,Colombian pesos,Colombia,Peso
+CRC,colones,Costa Rica,Colon
+PEN,soles,Peru,Sol
+PEN,soles,Peru,Nuevo Sol
+PYG,guaranies,Paraguay,Guarani
+ZAR,rand,South Africa,Rand
+KES,Kenyan shillings,Kenya,Shilling
+UGX,Ugandan shillings,Uganda,Shilling
+NGN,naira,Nigeria,Naira
+GHS,cedis,Ghana,Cedi
+XOF,CFA francs,Burkina Faso,Cfa Franc
+HRK,kuna,Croatia,Kuna

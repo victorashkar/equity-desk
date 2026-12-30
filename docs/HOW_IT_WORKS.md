@@ -468,6 +468,98 @@ reason. The evaluation suite's `segments` family rebuilds every stored
 figure from the files in the extract (112,570 checks, segment profit included), and the Company view
 trace matches every number the card prints to its source.
 
+### Exchange rates: did Japan shrink, or did the yen?
+
+Eli Lilly's 10-K says revenue in Japan fell from $1,747.3m in 2022 to
+$1,673.0m in 2023, down $74.3m. The 10-K adds up in dollars, but the
+customers paid in yen, and in 2023 a dollar bought about 141 yen on average
+against 131 the year before. The same yen turned into fewer dollars. Working it
+through, the weaker yen took away $119.9m and sales in yen added $45.6m: the
+business in Japan grew. The dollar figure alone cannot show that.
+
+With the geography split chosen, the Segments card draws this for every
+country it can: two bars per country, one for the exchange rate and one for
+sales in local currency, which add up to the change in dollars.
+
+**The rates.** The US Treasury publishes one exchange rate per currency at each
+calendar quarter end (31 March, 30 June, 30 September, 31 December), which US
+government agencies use in their own reports (`exchange_rates.py`). They are
+in foreign currency per dollar: 156.61 means one dollar buys 156.61 yen, so
+a *higher* number is a *weaker* yen.
+
+**A year's average rate.** A company sells all year, so one day's rate will
+not do. A year has four quarters and so five quarter ends around them: the day
+before the year starts, the end of each of the first three quarters, and
+the last day. The average of a quarter is taken as halfway between the rate
+at its start and at its end. Averaging the four quarters, the three middle
+rates count twice as often as the first and the last:
+
+> average = (first / 2 + second + third + fourth + last / 2) / 4
+
+**A worked example: Eli Lilly in Japan, 2025.** Revenue went from $1,815m to
+$2,132m, up $317m.
+
+| Quarter end | Yen per dollar | | Quarter end | Yen per dollar |
+|---|---|---|---|---|
+| 2023-12-31 | 141.47 | | 2024-12-31 | 156.85 |
+| 2024-03-31 | 151.34 | | 2025-03-31 | 149.36 |
+| 2024-06-30 | 160.63 | | 2025-06-30 | 144.30 |
+| 2024-09-30 | 142.47 | | 2025-09-30 | 148.00 |
+| 2024-12-31 | 156.85 | | 2025-12-31 | 156.61 |
+| **2024 average** | **150.90** | | **2025 average** | **149.60** |
+
+1. Sales in yen: $1,815m x 150.90 = 273,884m yen, then $2,132m x 149.5975 =
+   318,942m yen.
+2. The growth in yen, turned into dollars at the *old* rate:
+   (318,942 - 273,884) / 150.90 = **$298.6m**. This is what the change would
+   have been had the yen not moved: the local-currency effect.
+3. The rest, $317m - $298.6m = **$18.4m**, is the exchange rate. The yen was a
+   little stronger in 2025, so it helped.
+
+A simpler case to check the idea: sales are 90,000 yen in both years, and a
+dollar goes from 90 yen to 100, so a yen is worth 10% less. Dollar revenue
+falls from $1,000 to $900, sales in yen are flat, and the whole -$100 is the
+exchange rate.
+
+**When it is not available.** The split needs one country with one currency.
+Which currency belongs to which line is a list written by hand
+(`data/reference/country_currencies.csv`), read by the tag in the 10-K and not
+by the printed name, because AMD's 10-K for fiscal 2024 prints "Japan" next to
+the tag for Europe. Everything else says why it has no split:
+
+- Europe, EMEA, Asia Pacific and "other countries" mix many currencies;
+- the United States has no exchange rate to the dollar;
+- a line can cover more than its name: Apple's China includes Hong Kong and
+  Taiwan by its own note, so it has three currencies;
+- a country that is not in the list is never given a guessed currency;
+- the first stored year has no year before to compare with.
+
+Two more rules cover rarer cases. **Amended rates:** when a currency moves 10%
+or more, the Treasury publishes a second rate for the same quarter with a
+later start date. It counts from that date on, not before. AMD's quarter
+that ended on 25 June 2022 reads 134.46 yen, the amendment of 15 June, and not
+the 121.61 of 31 March. **A country that changes its currency:** Croatia took
+the euro on 1 January 2023. Sales in kuna and in euros cannot be subtracted, so
+2022 to 2023 is not split, and 2023 to 2024 is split in euros. (No stored 10-K
+has a Croatia line yet, so this rule is tested on a made-up company.)
+
+**What it does not say.** This is arithmetic on published rates. It assumes
+every sale was made in the country's own currency. A company that prices in
+dollars, or that protected itself with currency contracts (*hedges*), felt
+less of the move than the bar shows. So it is not the "constant currency"
+growth a company prints itself, and the card says so. Four rates a year are
+also coarse. A fiscal year that ends on 25 December reads the September rate,
+as December's is not out yet, and one that ends in May reads March's. In 66 of
+the 280 stored company-years at least one of the five rates is more than 45
+days old. The hover lists all ten rates with their dates, so this can be seen.
+
+**How it is checked.** `tests/test_currency_effects.py` works Lilly's and AMD's
+Japan by hand and runs the toy case, the amendment, Croatia and every "not
+available" reason. dbt schema tests hold the keys, positive rates, and the two
+effects adding up to the change within $1. The evaluation suite works every
+value out again from the raw files, and the Company view trace reads each bar,
+hover and table cell back.
+
 ### Segment profit: which business earns the money
 
 A company's margin is an average. Microsoft's operating margin for fiscal
@@ -5265,7 +5357,7 @@ segment's sales, goes to the passage search.
   2025, while its revenue was read from a tag that covers commissions and
   fees only; reading its net revenue instead (section 2) cleared them.
 
-## 14. The evaluation suite: 2,472,231 checks and 540 questions
+## 14. The evaluation suite: 2,523,796 checks and 540 questions
 
 Section 13 lists tests written for one case at a time. The evaluation suite
 (`python -m equity_desk.evaluation`) checks everything at once, and its
@@ -5277,7 +5369,7 @@ with `--freeze`.
 
 To see this for yourself, run `python -m equity_desk.evaluation --check`. It
 takes about three minutes and prints, among other lines, "Financial checks:
-2,472,187 of 2,472,231 pass" and "Questions: 540", then "No score below
+2,523,752 of 2,523,796 pass" and "Questions: 540", then "No score below
 results/eval_scores.json." Those totals are the `counts` at the top of that
 file. The automatic build runs the same command in the step called
 "Evaluation suite" in `.github/workflows/ci.yml`. If any score, or the number
@@ -5502,6 +5594,14 @@ database, and compare.
   it is counted, with the measure, subtotals and reconciling items chosen
   again) and four checks on each of the 2,325 lines of `segment_profit`: the
   line, its margin, its two shares and the reconciliation.
+- **Exchange rates (18,947 checks, all pass).** Each of the 8,509 rates in the
+  warehouse against its line of the Treasury file. Then, for each of the 2,642
+  geography parts of every year, the currency from the written list, the
+  quarter ends from the 10-Q periods in the raw facts, the rate in force on
+  each, the average, the year before from the 10-K, and both effects in exact
+  fractions, with code that shares nothing with the dbt models. For the 617
+  parts that are split both effects must match and add up to the change; for
+  the other 2,025 the reason must match and no number may be stored.
 - **Warranted multiples (4,108 checks, all pass).** For every company, both
   bases and both multiples, the multiple, its explanatory figures, the
   reason for leaving it out, the fitted multiple, the residual and the value
@@ -5517,7 +5617,7 @@ database, and compare.
   then, the split factor from the price data's split file, the enterprise
   value and the three multiples. Four checks a month end: the inputs, P/E,
   EV/EBIT and EV/revenue, "not available" ones included.
-- **Every figure on the Company view (908,647 checks, all pass).** The
+- **Every figure on the Company view (941,265 checks, all pass).** The
   checks above test the database. This one tests the page a reader sees.
   For each of the 100 companies it draws the Company view exactly as the app
   does: the four statements with every stored year and the TTM column, the
@@ -5525,7 +5625,7 @@ database, and compare.
   TTM), the valuation snapshot, the DCF card at its default sliders with the
   waterfall, beta panel (with the Blume switch off and on), scenarios, tornado, Monte Carlo panel, football field,
   terminal value check, credit section, 3D view and projection
-  (for a bank, the residual income card and its waterfall instead), the DuPont card, the quality card, the capital allocation card, the Trends card by quarter, its income flow for the latest fiscal year (every box and band against the raw 10-K lines and the derived boxes worked again from them), the Segments card on every axis the company has (every bar, revenue marker, gap point, hover and table cell against the staged parts and the raw 10-K revenue; every segment margin, share and reconciling line against the stored profit facts), and the valuation history on P/E,
+  (for a bank, the residual income card and its waterfall instead), the DuPont card, the quality card, the capital allocation card, the Trends card by quarter, its income flow for the latest fiscal year (every box and band against the raw 10-K lines and the derived boxes worked again from them), the Segments card on every axis the company has (every bar, revenue marker, gap point, hover and table cell against the staged parts and the raw 10-K revenue; every segment margin, share and reconciling line against the stored profit facts; the exchange rate block for every year it offers, both effects worked again from the parts and the rate rows), and the valuation history on P/E,
   EV/EBIT and EV/revenue. Then it reads every number off the page, in the
   text, in the hover notes and in the charts, and asks where each one came
   from.

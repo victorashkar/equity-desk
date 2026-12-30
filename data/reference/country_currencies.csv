@@ -1,0 +1,53 @@
+ticker,member,country,currency,valid_from,valid_to,note
+,country:US,United States,USD,,,
+,country:PR,Puerto Rico,USD,,,
+,country:JP,Japan,JPY,,,
+,country:CN,China,CNY,,,
+,country:GB,United Kingdom,GBP,,,
+,country:CA,Canada,CAD,,,
+,country:BR,Brazil,BRL,,,
+,country:MX,Mexico,MXN,,,
+,country:DE,Germany,EUR,,,
+,country:FR,France,EUR,,,
+,country:IT,Italy,EUR,,,
+,country:ES,Spain,EUR,,,
+,country:NL,Netherlands,EUR,,,
+,country:IE,Ireland,EUR,,,
+,country:BE,Belgium,EUR,,,
+,country:CH,Switzerland,CHF,,,
+,country:SE,Sweden,SEK,,,
+,country:NO,Norway,NOK,,,
+,country:AU,Australia,AUD,,,
+,country:IN,India,INR,,,
+,country:TW,Taiwan,TWD,,,
+,country:KR,South Korea,KRW,,,
+,country:SG,Singapore,SGD,,,
+,country:HK,Hong Kong,HKD,,,
+,country:MY,Malaysia,MYR,,,
+,country:PH,Philippines,PHP,,,
+,country:IL,Israel,ILS,,,
+,country:AR,Argentina,ARS,,,
+,country:CL,Chile,CLP,,,
+,country:CO,Colombia,COP,,,
+,country:CR,Costa Rica,CRC,,,
+,country:PE,Peru,PEN,,,
+,country:PY,Paraguay,PYG,,,
+,country:ZA,South Africa,ZAR,,,
+,country:KE,Kenya,KES,,,
+,country:UG,Uganda,UGX,,,
+,country:NG,Nigeria,NGN,,,
+,country:GH,Ghana,GHS,,,
+,country:BF,Burkina Faso,XOF,,,
+,country:NE,Niger,XOF,,,
+,country:HR,Croatia,HRK,,2022-12-31,kuna until the euro was adopted on 2023-01-01
+,country:HR,Croatia,EUR,2023-01-01,,euro from 2023-01-01
+,hd:InsidetheU.S.Member,United States,USD,,,
+,axp:UnitedStatesGeographicRegionMember,United States,USD,,,
+,mu:MainlandChinaMember,China,CNY,,,Micron's own member for mainland China without Hong Kong
+,avgo:ChinaincludingHongKongMember,China,,,,renminbi and Hong Kong dollar: the member includes Hong Kong
+,intc:ChinaIncludingHongKongMember,China,,,,renminbi and Hong Kong dollar: the member includes Hong Kong
+,nvda:ChinaIncludingHongKongMember,China,,,,renminbi and Hong Kong dollar: the member includes Hong Kong
+AAPL,country:CN,China,,,,"renminbi, Hong Kong dollar and Taiwan dollar: the 10-K's note says China includes Hong Kong and Taiwan"
+AMD,country:CN,China,,,,renminbi and Hong Kong dollar: the 10-K's table prints China (including Hong Kong)
+NVDA,country:CN,China,,,,renminbi and Hong Kong dollar: the 10-K's table prints China (including Hong Kong)
+GE,country:CN,China,,,,more than one currency possible: the 10-K's table prints China region

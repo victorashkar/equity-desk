@@ -5,7 +5,8 @@ are cached under `data/raw/` (not committed). A trimmed extract is committed
 under `data/extract/` so tests and CI run offline. `data/extract/manifest.json`
 lists every extract file with its exact source URL and retrieval timestamp.
 
-The committed extract was retrieved on **2026-12-22**.
+The committed extract was retrieved on **2026-12-22**; the exchange rates were
+added on 2026-12-30.
 
 | Source | URL pattern | Licence / terms | What is kept in the extract |
 |---|---|---|---|
@@ -13,6 +14,7 @@ The committed extract was retrieved on **2026-12-22**.
 | SEC EDGAR submissions | `https://data.sec.gov/submissions/CIK##########.json` | US government public data, free reuse | Company name, SIC code and description, fiscal year end, and the 40 most recent 10-K and 10-Q filings (accession number, dates, primary document). |
 | SEC ticker map | `https://www.sec.gov/files/company_tickers.json` | US government public data, free reuse | Rows for the universe tickers. The full map is used to choose the universe. |
 | US Treasury daily par yield curve | `https://home.treasury.gov/resource-center/data-chart-center/interest-rates/daily-treasury-rates.csv/{year}/all?type=daily_treasury_yield_curve&field_tdr_date_value={year}&page&_format=csv` | US government public data, free reuse | The full CSV for each year from 2017 to the year of the run date (the committed extract, fetched in December 2026, ends with 2026), every maturity as published; a new year whose file has no rows yet is skipped and listed. The years before 2025 give the 10-year yield on the filing date of each 10-K in the valuation backtest; `python -m equity_desk.fetch --treasury-only` fetches just these files. |
+| US Treasury Reporting Rates of Exchange (Fiscal Data API) | `https://api.fiscaldata.treasury.gov/services/api/fiscal_service/v1/accounting/od/rates_of_exchange?fields=...&filter=record_date:gte:2015-06-30&sort=...&page[number]=1&page[size]=10000` | US government public data, free reuse, no key | One rate per country and currency at each calendar quarter end, in units of foreign currency per US dollar, as published: every country from 2015-06-30 to 2026-09-30 in `data/extract/fx/rates_of_exchange.csv` (8,509 rows, 202 of them amendments with a later effective date, 409 KB), retrieved 2026-12-30 by `python -m equity_desk.fetch --exchange-rates` in one request. The number of rows is checked against the count the API gives. See "Exchange rates" below. |
 | Yahoo Finance chart endpoint | `https://query1.finance.yahoo.com/v8/finance/chart/{symbol}?range=10y&interval=1d&events=div|split` | Unofficial endpoint for personal, non-commercial use. Not a licensed feed. | Ten years of daily open, high, low, close, split-adjusted close and volume for all 100 companies in `data/universe.csv`, SPY and QQQ, and split events (41 in 25 companies, among them AAPL 4-for-1 on 2020-08-31, WMT 3-for-1 on 2024-02-26 and BKNG 25-for-1 on 2026-04-06; Yahoo also records spin-offs, GE's reverse split and SCCO's stock dividends as fractional splits). All retrieved 2026-12-24, each series ending on the date in its manifest entry's "until"; `python -m equity_desk.fetch --prices` fetches just these files. The same responses carry the cash dividends, written to `prices/{symbol}_dividends.json` (ex-date and amount per share on the closes' split basis; 3,149 dividends of 85 symbols); the request asked for `events=div|split` from 2026-12-28, when all 102 series were fetched again with `--hold-end`, every close unchanged (the dividend-adjusted `adj_close` of 85 series and the volume of the last rows of 22 moved slightly, as Yahoo restates them). |
 | SEC EDGAR 10-Q XBRL instances | `https://www.sec.gov/Archives/edgar/data/{cik}/{accession without dashes}/{primary document}_htm.xml` | US government public data, free reuse; same fair-access policy | Only where a company's company facts stop at an earlier 10-Q: the 10-Qs of its submissions list filed after the latest filing in the company facts (`src/equity_desk/xbrl_instance.py`). From each filing's extracted XBRL instance, the US dollar facts of the quarterly concepts' tags that describe the registrant as a whole (no segment, so no subsidiary or business-segment figures), with the filing's accession number and filing date. 13 filings of 7 companies (Citigroup 3, Duke Energy, NextEra, Prologis and Southern 2 each, Constellation and Williams 1 each), retrieved 2026-12-24 by `python -m equity_desk.fetch --instances` in 26 requests (the filing folder's index.json and the instance each), written to `data/extract/sec/xbrl10q_<ticker>_<accession>.json` (89 KB in all) with a manifest entry naming the instance URL. |
 | SEC EDGAR 10-K and 10-Q XBRL instances, cover page per share class | `https://www.sec.gov/Archives/edgar/data/{cik}/{accession without dashes}/{instance}.xml`, the filings found through `https://data.sec.gov/submissions/CIK##########.json` and its older pages | US government public data, free reuse; same fair-access policy | Only for the 15 companies whose cover page gives one share count per class, which the company facts drop (`python -m equity_desk.fetch --cover-classes`, retrieved 2026-12-26): for every 10-K, 10-KT and 10-Q filed since 2016 (579 filings), each `dei:EntityCommonStockSharesOutstanding` fact with its class member, context and date, and Visa's tagged `CommonStockConversionRate` facts, kept with the accession, form, filing date and instance URL in `data/extract/sec/coverclasses_{ticker}.json`. One Airbnb 10-K (0001559720-21-000010) has no XBRL instance and gives no count. `share_classes.py` sums the classes on the basis each company's rule states. |
@@ -102,6 +104,46 @@ responses added 3,149 cash dividends of 85 symbols, written to
 bytes, which is the run `fetch_stats.json` records (102 from the cache, 0
 requests, 4.2 seconds).
 
+## Exchange rates
+
+Used for one thing: splitting the change in a country's dollar revenue into the
+exchange rate and sales in local currency (`mart.fiscal_year_rates`,
+`mart.currency_effects`; the rules are at the top of
+`src/equity_desk/exchange_rates.py`, a worked example in docs/HOW_IT_WORKS.md,
+section 2).
+
+- **Which currency.** `data/reference/country_currencies.csv`, written by hand,
+  gives the currency of each single-country XBRL member, with the dates it
+  holds for and company-specific rows where a company's line covers more than
+  the country (Apple, AMD, NVIDIA and GE for China). A member that is not
+  listed gets no currency.
+- **Which Treasury row.** `data/reference/treasury_rate_names.csv` lists the
+  Treasury's names for each currency. All euro countries read the Euro Zone row.
+- **Amendments.** The Treasury amends a rate when a currency moves 10% or more
+  within a quarter. The amended row has the same `record_date` and a later
+  `effective_date`; a rate is read only for days on or after its
+  `effective_date`.
+- **Average.** Five quarter ends bound a fiscal year; the first and last have half
+  weight, and each reads the latest rate on or before it. The dates are those of the
+  10-Qs where all four quarters are stored (138 of 280 company-years), else
+  month ends (97), else 13-week steps back from the year end (45).
+- **Lag.** There is one rate a quarter, so a 52 or 53 week year that ends a few
+  days before a calendar quarter end reads the rate of the quarter before. In
+  66 of the 280 company-years at least one of the five rates is more than 45 days
+  old, at most 91.
+- **What is published oddly.** Zimbabwe's rate of 2019-09-30 is printed as 0.0 and
+  the Czech koruna of 2018-12-31 twice, with the same rate. Both are kept as
+  published; no stored 10-K has a line for either country, and the schema test
+  on positive rates covers the currencies that are read.
+- **Coverage.** Of 2,642 geography parts in the 10-Ks of 76 companies, 617 (29
+  companies) are split. The others are regions or groups (1,334), US dollars (512), without
+  a year before (104), more than one currency (53) or eliminations and
+  corporate items (22).
+- **Age.** The rates were added on 2026-12-30, after the rest of the extract
+  (2026-12-22), and change once a quarter, so they are not in the freshness
+  report, whose limits are days. The validate step prints the latest quarter
+  end instead.
+
 ## Refreshing
 
 ```bash
@@ -114,6 +156,7 @@ python -m equity_desk.fetch --retrim   # after a concept dictionary change: re-t
 python -m equity_desk.fetch --prices   # ten years of Yahoo prices for every company, 2 per second
 python -m equity_desk.fetch --prices --hold-end  # the same, each series ending where the stored one does
 python -m equity_desk.fetch --prices --offline  # rebuild them from data/raw only, no network
+python -m equity_desk.fetch --exchange-rates  # only the Treasury exchange rates, one request
 python -m equity_desk.library          # latest 10-K and 10-Q text, passages for all companies
 python -m equity_desk.average_balances # banks' average interest-earning assets from that text
 python -m equity_desk.refresh --scope market --force        # what the daily Airflow DAG does

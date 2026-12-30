@@ -205,6 +205,16 @@ CHARTS: dict[str, ChartSpec] = {
         "year (SEC EDGAR XBRL). The share, growth, XBRL tag and accession of each value are in "
         "the extra columns.", "Fiscal year", "US$ millions", 0,
         extras=((2, "Share"), (3, "Growth or parts"), (4, "Source"))),
+    "seg-fx": ChartSpec(
+        "Change in each country's revenue: exchange rate and local-currency sales",
+        "mart.currency_effects: the geography revenue of each 10-K's own XBRL instance (SEC EDGAR) "
+        "times the fiscal year's average of the US Treasury Reporting Rates of Exchange (Fiscal Data "
+        "API, mart.fiscal_year_rates). Local-currency sales are the change in local revenue at the "
+        "earlier year's average rate; the exchange rate is the rest. Arithmetic on published rates, "
+        "assuming sales in the local currency; not the company's own constant-currency figure.",
+        "Country", "US$ millions", 1, base_label="From", length_label="Part of the change",
+        extras=((2, "Change in revenue"), (3, "Average rates"), (4, "Rates, year before"),
+                (5, "Rates, this year"), (6, "Source"))),
     "seg-margin": ChartSpec(
         "Segment margin by fiscal year", "mart.segment_profit: each business segment's profit "
         "(operating income, else income before tax, else net income) over its revenue, both as "

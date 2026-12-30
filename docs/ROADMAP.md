@@ -1121,6 +1121,19 @@ step adds trading, broker connections or investment advice.
   tries, so **timing the weekly run stays open**. Preparing it showed the
   weekly fetch asking for every filed document again; it now asks for 587
   documents instead of 5,055, counted on the stored responses.
+- After 1.0.0 (issue #186): how much of a country's revenue change is the
+  exchange rate. The Treasury Reporting Rates of Exchange (Fiscal Data API) are
+  fetched with the market data into `fx/rates_of_exchange.csv`.
+  `mart.fiscal_year_rates` averages the five quarter ends that bound each
+  fiscal year and `mart.currency_effects` splits each single-country change into
+  a currency and a local effect, under 25 schema tests (470 in all); a written
+  map gives the currency, and every other part has a reason. 617 changes of 29
+  companies are split. The Segments card shows them on the geography split.
+  Eli Lilly's and AMD's Japan are worked by hand in
+  tests/test_currency_effects.py, the `currency` family recomputes 18,947
+  values and the view trace covers the chart, hover and table. Left out: daily or
+  monthly average rates (the source is quarterly) and the companies' own
+  constant-currency figures (not tagged in XBRL).
 
 ## Design changes
 

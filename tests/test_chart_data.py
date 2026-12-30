@@ -307,6 +307,11 @@ def figures(wh) -> dict:
     for ticker in ("AAPL", "META"):
         got = profit_panel(wh, ticker, ticker == "AAPL")
         out[f"seg-margin {ticker}"], out[f"seg-mix {ticker}"] = got[0], got[2]
+    # The exchange rate block: Amazon (three countries) and Southern Copper
+    # (ten, with a restated year before from another 10-K in some years).
+    from equity_desk.views.segments import fx_panel
+    for ticker in ("AMZN", "SCCO"):
+        out[f"seg-fx {ticker}"] = fx_panel(wh, ticker, "geography", None, ticker == "AMZN")[4]
     # Credit: Coca-Cola (every coverage inside the axis) and Nvidia (coverage
     # above 12x drawn at the edge, its own value in the Coverage column).
     from equity_desk.views.credit import credit_block

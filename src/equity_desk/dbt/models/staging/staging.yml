@@ -355,3 +355,27 @@ models:
         data_tests: [not_null]
       - name: accession
         data_tests: [not_null]
+  - name: stg_exchange_rates
+    description: >
+      One rate per currency and date it took effect, in foreign currency per
+      US dollar, from the Treasury rows named in raw.treasury_rate_names;
+      amendments are rows of their own, dated when they took effect.
+    data_tests:
+      - unique_combination:
+          name: exchange_rate_one_per_currency_and_effective_date
+          arguments:
+            columns: [currency, effective_date]
+      - expression_is_true:
+          name: exchange_rate_is_positive
+          arguments:
+            expression: rate > 0
+      - expression_is_true:
+          name: every_mapped_currency_has_exchange_rates
+          arguments:
+            expression: >
+              (select count(*) from {{ source('raw', 'country_currencies') }} m
+               where m.currency is not null and m.currency <> 'USD'
+               and m.currency not in (select e.currency from {{ ref('stg_exchange_rates') }} e)) = 0
+    columns:
+      - name: rate
+        data_tests: [not_null]

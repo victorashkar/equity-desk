@@ -6,7 +6,7 @@ import socket
 import pytest
 
 from equity_desk import config, pipeline, transform
-from equity_desk.fetch import merge_manifest
+from equity_desk.fetch import MARKET_PREFIXES, merge_manifest
 from equity_desk.ingest import FetchError
 
 
@@ -28,10 +28,12 @@ def test_validate_passes_on_the_committed_extract():
     # 104 price files (100 companies, SPY, QQQ, two crypto pairs) + 25 split
     # files (one per stock with a split event in its ten years) + 85 dividend
     # files (one per stock or ETF with a cash dividend in its ten years) + 100
-    # files of revenue by segment (one per company) = 558.
-    assert out["manifest_files"] == 1 + 200 + 13 + 5 + 15 + 10 + 104 + 25 + 85 + 100
+    # files of revenue by segment (one per company) + 1 file of Treasury
+    # exchange rates = 559.
+    assert out["manifest_files"] == 1 + 200 + 13 + 5 + 15 + 10 + 104 + 25 + 85 + 100 + 1
     assert out["companies"] == 100
     assert out["treasury_files"] == 10
+    assert out["exchange_rates_to"] == "2026-09-30"
     assert out["price_symbols"] == 104
     # 102 Yahoo series of ten years (2,510 rows each for the seven that end on
     # 2026-12-21, 248,999 in all) + 999 closed daily candles per crypto pair.
@@ -126,10 +128,10 @@ def test_validate_stops_on_an_unreadable_manifest(extract_copy):
 def test_merge_manifest_replaces_only_its_own_part(extract_copy):
     """A market run must keep the 334 SEC entries (201, the 13 10-Q XBRL
     instance files, Citigroup's five 10-K extension files, the 15 per-class
-    cover-page files and the 100 segment files) and drop the old price
-    and Treasury entries it replaces."""
+    cover-page files and the 100 segment files) and drop the old price,
+    Treasury and exchange rate entries it replaces."""
     new = [{"file": "prices/SPY.csv", "url": "u", "retrieved_at": "2026-12-23T23:00:00Z", "licence": "l"}]
-    m = merge_manifest(extract_copy, ("prices/", "treasury/"), new)
+    m = merge_manifest(extract_copy, MARKET_PREFIXES, new)
     names = [f["file"] for f in m["files"]]
     assert sum(n.startswith("sec/") for n in names) == 334
     assert [n for n in names if not n.startswith("sec/")] == ["prices/SPY.csv"]
@@ -380,16 +382,20 @@ def test_schema_tests_pass_on_the_extract(tmp_path):
     figure or a named reason (and a reason only then, an 'untagged' one only
     with a gap of its sign), the sums those of the lines, margin = profit /
     revenue, margins and shares for segments only and the shares adding up
-    to one."""
+    to one. 25 on the exchange rates (issue #186) make 470: the key of
+    fiscal_year_rates and of currency_effects, positive rates in force on
+    their date, weights adding up to one, the reason vocabulary, an effect
+    exactly where there is no reason, and the two effects summing to the
+    reported change within $1."""
     db = _computed_warehouse(tmp_path)
     out = pipeline.schema_tests(db, "2026-12-22", tmp_path / "dbt")
     assert out["ran"] is True
-    assert (out["tests"], out["pass"], out["warn"], out["fail"], out["error"]) == (445, 443, 2, 0, 0)
+    assert (out["tests"], out["pass"], out["warn"], out["fail"], out["error"]) == (470, 468, 2, 0, 0)
     assert out["failed"] == []
     assert out["warned"] == ["buybacks_negative_for_review (1 rows)",
                             "net_margin_above_1_for_review (1 rows)"]
     assert pipeline.format_schema_tests(out).startswith(
-        "dbt schema tests: 445 run, 443 pass, 2 warn, 0 fail, 0 error")
+        "dbt schema tests: 470 run, 468 pass, 2 warn, 0 fail, 0 error")
 
 
 @needs_dbt

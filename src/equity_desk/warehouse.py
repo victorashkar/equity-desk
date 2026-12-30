@@ -1,7 +1,8 @@
 """Build the DuckDB warehouse from the committed extract.
 
 Schemas:
-  raw      what the sources published, one row per fact, price or yield,
+  raw      what the sources published, one row per fact, price, yield or
+           exchange rate,
            the filing passages (library.py) and the revenue facts on the
            segment, product and geography axes and the segment profit of each
            10-K (segments.py)
@@ -35,6 +36,7 @@ import pandas as pd
 
 from . import config
 from . import average_balances
+from . import exchange_rates
 from . import point_in_time
 from . import segments
 from . import share_classes
@@ -328,6 +330,32 @@ def _load_segments(con, extract_dir: Path) -> None:
                 "CAST(retrieved_at AS VARCHAR) AS retrieved_at) FROM segments_df")
 
 
+def _load_exchange_rates(con, extract_dir: Path, manifest: dict) -> None:
+    """The Treasury Reporting Rates of Exchange as published
+    (raw.exchange_rates; no rows when the extract has no file), and the two
+    written tables that say which currency a geography member's sales are in
+    and which Treasury rows are that currency (exchange_rates.py, rules 1 and 2)."""
+    info = manifest.get(exchange_rates.FILE)
+    rows = [{**r, "source_url": info["url"], "retrieved_at": info["retrieved_at"]}
+            for r in exchange_rates.read(extract_dir / exchange_rates.FILE)] if info else []
+    con.register("fx_df", pd.DataFrame(rows, columns=[*exchange_rates.FIELDS, "source_url",
+                                                      "retrieved_at"], dtype=str))
+    con.execute("CREATE OR REPLACE TABLE raw.exchange_rates AS SELECT "
+                "CAST(record_date AS DATE) AS record_date, "
+                "CAST(effective_date AS DATE) AS effective_date, CAST(country AS VARCHAR) AS country, "
+                "CAST(currency AS VARCHAR) AS currency, CAST(exchange_rate AS DOUBLE) AS exchange_rate, "
+                "CAST(src_line_nbr AS INTEGER) AS source_line, CAST(source_url AS VARCHAR) AS source_url, "
+                "CAST(retrieved_at AS VARCHAR) AS retrieved_at FROM fx_df")
+    con.register("country_df", pd.DataFrame(exchange_rates.read(exchange_rates.COUNTRY_FILE), dtype=str))
+    con.execute("CREATE OR REPLACE TABLE raw.country_currencies AS SELECT "
+                "nullif(ticker, '') AS ticker, member, country, nullif(currency, '') AS currency, "
+                "CAST(coalesce(nullif(valid_from, ''), '1900-01-01') AS DATE) AS valid_from, "
+                "CAST(coalesce(nullif(valid_to, ''), '9999-12-31') AS DATE) AS valid_to, "
+                "nullif(note, '') AS note FROM country_df")
+    con.register("rate_names_df", pd.DataFrame(exchange_rates.read(exchange_rates.NAMES_FILE), dtype=str))
+    con.execute("CREATE OR REPLACE TABLE raw.treasury_rate_names AS SELECT * FROM rate_names_df")
+
+
 def _load_ratings(con, path: Path = config.RATINGS_FILE) -> None:
     """The published coverage-to-rating table (data/reference), one row per
     rating band as printed, with its position from the lowest coverage up."""
@@ -354,6 +382,7 @@ def load(con: duckdb.DuckDBPyConnection, extract_dir: Path = config.EXTRACT_DIR,
     _load_treasury(con, extract_dir, manifest)
     _load_average_balances(con, extract_dir)
     _load_segments(con, extract_dir)
+    _load_exchange_rates(con, extract_dir, manifest)
     _load_ratings(con)
     _load_filing_text(con, [extract_dir / "filings"] + ([library_dir] if library_dir else []))
 
