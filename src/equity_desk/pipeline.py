@@ -119,7 +119,8 @@ def _printed_requests(clients):
     finally:
         r = count_requests(clients)
         print(f"requests: {r['network']} sent ({r['failed']} failed), {r['cached']} documents "
-              f"from the cache, at most {r['max_in_any_second']} in any one second; {r['by_host']}")
+              f"from the cache, at most {r['max_in_any_second']} in any one second; "
+              + json.dumps(r))      # scripts/airflow_run.py reads this part from the task log
 
 
 def fetch(scope: str, extract_dir: Path = config.EXTRACT_DIR, raw_dir: Path = config.RAW_DIR,

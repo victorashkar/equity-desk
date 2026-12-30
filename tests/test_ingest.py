@@ -127,3 +127,14 @@ def test_counts_requests_failures_and_cache_reads_per_host(tmp_path):
     assert client.by_host == {"a.org": {"network": 2, "failed": 1, "cached": 1},
                               "b.org": {"network": 1, "failed": 1, "cached": 0}}
     assert client.network_calls == 3
+
+
+def test_a_refusal_carries_the_title_of_the_error_page(tmp_path):
+    """The page SEC answered the scheduled run of 2026-12-27 with (its title)."""
+    page = b"<html><head><title>SEC.gov | Request Rate\n Threshold Exceeded</title></head></html>"
+    client, session, _ = make_client(tmp_path, [FakeResponse(403, page)])
+    with pytest.raises(FetchError) as e:
+        client.get("https://www.sec.gov/files/company_tickers.json")
+    assert str(e.value) == ("GET https://www.sec.gov/files/company_tickers.json failed: "
+                            "HTTP 403 (SEC.gov | Request Rate Threshold Exceeded)")
+    assert len(session.calls) == 1        # refused: not tried again within the task

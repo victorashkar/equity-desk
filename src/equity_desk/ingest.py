@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import time
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -51,6 +52,15 @@ class Fetched:
 
 class FetchError(RuntimeError):
     pass
+
+
+def _why(resp: _Response) -> str:
+    """The status and, from an HTML error page, its title. SEC answers 403 both
+    to a missing contact and to an address over its rate limit; only the page
+    says which."""
+    m = re.search(rb"<title[^>]*>(.*?)</title>", resp.content or b"", re.I | re.S)
+    title = " ".join(m.group(1).decode("utf-8", "replace").split())[:120] if m else ""
+    return f"HTTP {resp.status_code}" + (f" ({title})" if title else "")
 
 
 class PoliteClient:
@@ -174,7 +184,7 @@ class PoliteClient:
                     self._write_cache(fetched, resp.status_code)
                     self._downloaded.add(url)
                     return fetched
-                last_error = f"HTTP {resp.status_code}"
+                last_error = _why(resp)
                 if resp.status_code not in RETRYABLE_STATUS:
                     self._count(url, "failed")
                     break
