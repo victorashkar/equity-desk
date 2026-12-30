@@ -135,6 +135,8 @@ raw Treasury files and its values against full DCF runs).
 
 Run:  python -m equity_desk.view_trace            (all 100 companies)
       python -m equity_desk.view_trace --tickers KO JPM
+      python -m equity_desk.view_trace --screener   (the Screener, its scatter and Compare:
+                                                     screener_trace.py)
 """
 
 from __future__ import annotations
@@ -3325,9 +3327,12 @@ def check_company(ledger: Ledger, ctx: Context, ticker: str) -> None:
 def run(con, extract_dir: Path = config.EXTRACT_DIR, tickers: list[str] | None = None,
         raw=None, facts=None) -> Ledger:
     """Check the Company view of every company (or `tickers`)."""
-    ctx = context(con, extract_dir, raw, facts)
+    return run_context(context(con, extract_dir, raw, facts), tickers)
+
+
+def run_context(ctx: Context, tickers: list[str] | None = None) -> Ledger:
     ledger = Ledger()
-    for t in tickers or [r[0] for r in con.execute("SELECT ticker FROM raw.companies ORDER BY 1").fetchall()]:
+    for t in tickers or [r[0] for r in ctx.con.execute("SELECT ticker FROM raw.companies ORDER BY 1").fetchall()]:
         check_company(ledger, ctx, t)
     return ledger
 
@@ -3350,6 +3355,8 @@ def report(s: dict) -> str:
 def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(description="Trace every figure of the Company view to its source")
     ap.add_argument("--tickers", nargs="*", help="only these companies (default: all)")
+    ap.add_argument("--screener", action="store_true",
+                    help="trace the Screener, its scatter and the Compare tab instead (screener_trace.py)")
     ap.add_argument("--out", type=Path, help="write the full result as JSON here")
     ap.add_argument("--max-failures", type=int, default=60)
     args = ap.parse_args(argv)
@@ -3357,13 +3364,19 @@ def main(argv: list[str] | None = None) -> None:
     from .warehouse import build
     con = build(":memory:", config.EXTRACT_DIR, today=EVAL_TODAY)
     t0 = time.perf_counter()
-    ledger = run(con, tickers=args.tickers)
-    s = ledger.summary(args.max_failures)
-    print(report(s))
+    if args.screener:
+        from . import screener_trace
+        result = screener_trace.run(context(con))
+        text = screener_trace.report(result.summary(args.max_failures))
+    else:
+        result = run(con, tickers=args.tickers)
+        text = report(result.summary(args.max_failures))
+    print(text)
     print(f"Time: {time.perf_counter() - t0:.1f} s")
+    s = result.summary(10 ** 6)
     if args.out:
-        args.out.write_text(json.dumps(ledger.summary(10 ** 6), indent=2, default=str) + "\n")
-    if ledger.failures:
+        args.out.write_text(json.dumps(s, indent=2, default=str) + "\n")
+    if s["failures"]:
         raise SystemExit(1)
 
 

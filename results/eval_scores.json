@@ -1,7 +1,7 @@
 {
   "run": {
     "command": "python -m equity_desk.evaluation --freeze",
-    "started_at": "2026-12-29T14:14:43-08:00",
+    "started_at": "2026-12-29T17:10:03-08:00",
     "machine": {
       "os": "macOS 26.5.1",
       "arch": "arm64",
@@ -17,7 +17,7 @@
       "scikit-learn": "1.9.1",
       "networkx": "3.6.1"
     },
-    "commit": "24ec350ae068",
+    "commit": "4eb6d175c0eb",
     "uncommitted_code_or_data": false
   },
   "extract_retrieved": "2026-12-22",
@@ -26,7 +26,7 @@
     "answer_accuracy": 0.964481,
     "refusal_accuracy": 0.863636,
     "unanswerable_accuracy": 1.0,
-    "check_pass_rate": 0.999976,
+    "check_pass_rate": 0.999982,
     "check_pass_rate_fact": 1.0,
     "check_pass_rate_provision": 1.0,
     "check_pass_rate_table": 1.0,
@@ -49,13 +49,15 @@
     "check_pass_rate_segments": 1.0,
     "check_pass_rate_multiples_history": 1.0,
     "check_pass_rate_warranted": 1.0,
-    "check_pass_rate_company_view": 1.0
+    "check_pass_rate_company_view": 1.0,
+    "check_pass_rate_screener_view": 1.0
   },
   "counts": {
     "questions": 540,
-    "checks": 1847540,
-    "checks_passed": 1847496,
-    "company_view_figures": 901242
+    "checks": 2463430,
+    "checks_passed": 2463386,
+    "company_view_figures": 901242,
+    "screener_view_figures": 615890
   },
   "checks": {
     "fact": {
@@ -2347,6 +2349,421 @@
         "working capital": {
           "checked": 25209,
           "passed": 25209
+        }
+      },
+      "failures": []
+    },
+    "screener_view": {
+      "checked": 615890,
+      "passed": 615890,
+      "pass_rate": 1.0,
+      "by_card": {
+        "compare charts": {
+          "checked": 22698,
+          "passed": 22698
+        },
+        "compare dcf": {
+          "checked": 900,
+          "passed": 900
+        },
+        "compare ratios": {
+          "checked": 38040,
+          "passed": 38040
+        },
+        "scatter": {
+          "checked": 176830,
+          "passed": 176830
+        },
+        "screener table": {
+          "checked": 377422,
+          "passed": 377422
+        }
+      },
+      "companies": 100,
+      "screens": {
+        "compare": 60,
+        "scatter": 459,
+        "screener table": 231
+      },
+      "not_available": {
+        "cells": 173262,
+        "by_figure": {
+          "DCF against the close": {
+            "no default DCF value": 48
+          },
+          "cal cash_conversion_cycle": {
+            "fiscal-year measure, no version on this period": 5600
+          },
+          "cal cash_flow_accrual_ratio": {
+            "fiscal-year measure, no version on this period": 5600
+          },
+          "cal current_ratio": {
+            "current assets and current liabilities not tagged at the last quarter end": 42
+          },
+          "cal debt_to_equity": {
+            "long term debt and short term debt not tagged at the last quarter end": 464,
+            "long term debt not tagged at the last quarter end": 294,
+            "short term debt not tagged at the last quarter end": 522
+          },
+          "cal ev_ebit": {
+            "a multiple of the latest close, no calendar-year version": 5600
+          },
+          "cal ev_ebit_residual": {
+            "a multiple of the latest close, no calendar-year version": 5600
+          },
+          "cal f_score": {
+            "fiscal-year measure, no version on this period": 5600
+          },
+          "cal fcf_margin": {
+            "capital expenditure missing in one of the four quarters": 36,
+            "revenue missing in one of the four quarters": 2
+          },
+          "cal fcf_yield": {
+            "a multiple of the latest close, no calendar-year version": 5600
+          },
+          "cal gross_margin": {
+            "gross profit and cost of revenue missing in one of the four quarters": 2624,
+            "revenue missing in one of the four quarters": 58
+          },
+          "cal m_score": {
+            "fiscal-year measure, no version on this period": 5600
+          },
+          "cal net_income_growth": {
+            "net income a year earlier is zero or a loss": 224,
+            "net income missing in one of the four quarters": 56
+          },
+          "cal net_margin": {
+            "net income missing in one of the four quarters": 58,
+            "revenue missing in one of the four quarters": 58
+          },
+          "cal operating_income_growth": {
+            "operating income a year earlier is zero or a loss": 224,
+            "operating income missing in one of the four quarters": 1400
+          },
+          "cal operating_margin": {
+            "operating income and revenue missing in one of the four quarters": 58,
+            "operating income missing in one of the four quarters": 1398
+          },
+          "cal pe": {
+            "a multiple of the latest close, no calendar-year version": 5600
+          },
+          "cal pe_residual": {
+            "a multiple of the latest close, no calendar-year version": 5600
+          },
+          "cal percentile": {
+            "no ratio chosen to rank": 2200,
+            "percentiles rank the latest fiscal year and TTM only": 3400
+          },
+          "cal revenue_cagr_3y": {
+            "fiscal-year measure, no version on this period": 5600
+          },
+          "cal revenue_growth": {
+            "revenue missing in one of the four quarters": 58
+          },
+          "cal roe": {
+            "net income missing in one of the four quarters": 58
+          },
+          "cal roic": {
+            "income tax and pretax income missing in one of the four quarters; short term debt not tagged at the last quarter end": 58,
+            "long term debt and short term debt not tagged at the last quarter end": 290,
+            "long term debt not tagged at the last quarter end": 116,
+            "operating income and pretax income missing in one of the four quarters": 58,
+            "operating income and pretax income missing in one of the four quarters; short term debt not tagged at the last quarter end": 58,
+            "operating income missing in one of the four quarters": 930,
+            "operating income missing in one of the four quarters; long term debt and short term debt not tagged at the last quarter end": 116,
+            "operating income missing in one of the four quarters; long term debt not tagged at the last quarter end": 178,
+            "operating income missing in one of the four quarters; short term debt not tagged at the last quarter end": 116,
+            "pretax income missing in one of the four quarters": 236,
+            "pretax income missing in one of the four quarters; long term debt and short term debt not tagged at the last quarter end": 58,
+            "short term debt not tagged at the last quarter end": 290
+          },
+          "cal shareholder_yield": {
+            "fiscal-year measure, no version on this period": 5600
+          },
+          "cal z_score": {
+            "fiscal-year measure, no version on this period": 5600
+          },
+          "default DCF": {
+            "no default for: operating margin, reinvestment rate": 10,
+            "no default for: operating margin, reinvestment rate, working capital to revenue": 8,
+            "no default for: reinvestment rate": 4,
+            "the latest 10-K lacks: long term debt": 8,
+            "the latest 10-K lacks: long term debt, short term debt": 8,
+            "the latest 10-K lacks: short term debt": 10
+          },
+          "fy cash_conversion_cycle": {
+            "a SIC code in finance, insurance or real estate": 1142,
+            "needs DSO, DIO and DPO: no accounts receivable tagged at the end of a fiscal year; no inventory tagged at the end of a fiscal year": 98,
+            "needs DSO, DIO and DPO: no accounts receivable tagged at the end of a fiscal year; no inventory tagged at the end of a fiscal year; no cost of revenue tagged in a fiscal year": 40,
+            "needs DSO, DIO and DPO: no cost of revenue tagged in a fiscal year; no accounts payable tagged at the end of a fiscal year": 49,
+            "needs DSO, DIO and DPO: no cost of revenue tagged in a fiscal year; no cost of revenue tagged in a fiscal year": 605,
+            "needs DSO, DIO and DPO: no inventory tagged at the end of a fiscal year": 587,
+            "needs DSO, DIO and DPO: no inventory tagged at the end of a fiscal year; no accounts payable tagged at the end of a fiscal year": 41,
+            "needs DSO, DIO and DPO: no inventory tagged at the end of a fiscal year; no cost of revenue tagged in a fiscal year": 421
+          },
+          "fy cash_flow_accrual_ratio": {
+            "net income not tagged in a fiscal year": 53
+          },
+          "fy current_ratio": {
+            "current assets and current liabilities not tagged in the 10-K": 42
+          },
+          "fy debt_to_equity": {
+            "long term debt and short term debt not tagged in the 10-K": 402,
+            "long term debt not tagged in the 10-K": 314,
+            "short term debt not tagged in the 10-K": 525
+          },
+          "fy ev_ebit": {
+            "long term debt and operating income not tagged in the 10-K": 158,
+            "long term debt and short term debt and operating income not tagged in the 10-K": 90,
+            "long term debt and short term debt not tagged in the 10-K": 296,
+            "long term debt not tagged in the 10-K": 140,
+            "operating income not tagged in the 10-K": 810,
+            "short term debt and operating income not tagged in the 10-K": 149,
+            "short term debt not tagged in the 10-K": 356
+          },
+          "fy ev_ebit_residual": {
+            "ROIC not available": 47,
+            "ROIC on invested capital that is not positive": 53,
+            "debt or cash not available": 415,
+            "finance company (SIC 6000 to 6799)": 1142,
+            "multiple beyond eight interquartile ranges": 80,
+            "operating income not available": 478,
+            "operating income not positive": 178
+          },
+          "fy fcf_margin": {
+            "capital expenditure not tagged in the 10-K": 32
+          },
+          "fy fcf_yield": {
+            "capital expenditure not tagged in the 10-K": 637
+          },
+          "fy gross_margin": {
+            "gross profit and cost of revenue not tagged in the 10-K": 2232
+          },
+          "fy interest_cover": {
+            "interest expense is zero": 2,
+            "interest expense not tagged in the 10-K": 28,
+            "operating income and interest expense not tagged in the 10-K": 32,
+            "operating income not tagged in the 10-K": 24
+          },
+          "fy m_score": {
+            "DEPI: depreciation not tagged in a fiscal year": 599,
+            "DSRI: receivables not tagged in a fiscal year": 138,
+            "GMI: gross margin not available in a fiscal year (gross profit or cost of revenue not tagged, or no revenue)": 1075,
+            "LVGI: long-term debt not tagged in a fiscal year": 247,
+            "SGAI: SG&A not tagged in a fiscal year": 183,
+            "a SIC code in finance, insurance or real estate": 1142
+          },
+          "fy net_income_growth": {
+            "TTM and calendar-year measure, no fiscal-year version": 4657
+          },
+          "fy net_margin": {
+            "net income not tagged in the 10-K": 55
+          },
+          "fy operating_income_growth": {
+            "TTM and calendar-year measure, no fiscal-year version": 4657
+          },
+          "fy operating_margin": {
+            "operating income not tagged in the 10-K": 1263
+          },
+          "fy pe": {
+            "diluted EPS not tagged in the 10-K": 146
+          },
+          "fy pe_residual": {
+            "diluted EPS not available": 100,
+            "finance company (SIC 6000 to 6799)": 1142,
+            "loss: earnings not positive": 178,
+            "multiple beyond eight interquartile ranges": 137,
+            "payout not available": 53
+          },
+          "fy percentile": {
+            "equity zero or negative": 34,
+            "invested capital zero or negative": 2,
+            "no ratio chosen to rank": 2224,
+            "the only company of its division with the ratio": 24,
+            "the ratio has no version on this period": 400,
+            "the ratio is not available": 968
+          },
+          "fy roe": {
+            "net income not tagged in the 10-K": 55
+          },
+          "fy roic": {
+            "long term debt and short term debt not tagged in the 10-K": 308,
+            "long term debt not tagged in the 10-K": 146,
+            "operating income and long term debt and short term debt not tagged in the 10-K": 94,
+            "operating income and long term debt not tagged in the 10-K": 168,
+            "operating income and pretax income and short term debt not tagged in the 10-K": 51,
+            "operating income and short term debt not tagged in the 10-K": 104,
+            "operating income not tagged in the 10-K": 846,
+            "pretax income and short term debt not tagged in the 10-K": 52,
+            "pretax income not tagged in the 10-K": 49,
+            "short term debt not tagged in the 10-K": 318
+          },
+          "fy shareholder_yield": {
+            "no dividends, buybacks or shares issued tagged in a fiscal year": 95
+          },
+          "fy z_score": {
+            "a SIC code in finance, insurance or real estate": 1142,
+            "operating income (EBIT) not tagged in a fiscal year (X3)": 478
+          },
+          "gross_margin by fiscal year": {
+            "gross profit and cost of revenue not tagged in the 10-K": 477,
+            "no 10-K stored for that fiscal year": 16,
+            "revenue not tagged in the 10-K": 1
+          },
+          "net_margin by fiscal year": {
+            "net income not tagged in the 10-K": 13,
+            "no 10-K stored for that fiscal year": 16,
+            "revenue not tagged in the 10-K": 1
+          },
+          "operating_margin by fiscal year": {
+            "no 10-K stored for that fiscal year": 16,
+            "operating income not tagged in the 10-K": 272,
+            "revenue not tagged in the 10-K": 1
+          },
+          "revenue by fiscal year": {
+            "no revenue tagged in that fiscal year": 17
+          },
+          "roe by fiscal year": {
+            "equity not tagged in the 10-K": 4,
+            "equity not tagged in the 10-K a year earlier": 105,
+            "left out: equity or invested capital is zero or negative": 95,
+            "net income not tagged in the 10-K": 13,
+            "no 10-K stored for that fiscal year": 16
+          },
+          "roic by fiscal year": {
+            "equity and long term debt and short term debt not tagged in the 10-K": 1,
+            "income tax and pretax income and short term debt not tagged in the 10-K": 7,
+            "income tax and pretax income not tagged in the 10-K": 5,
+            "left out: equity or invested capital is zero or negative": 14,
+            "long term debt and short term debt not tagged in the 10-K": 50,
+            "long term debt not tagged in the 10-K": 22,
+            "no 10-K stored for that fiscal year": 16,
+            "operating income and equity and short term debt not tagged in the 10-K": 2,
+            "operating income and long term debt and short term debt not tagged in the 10-K": 15,
+            "operating income and long term debt not tagged in the 10-K": 52,
+            "operating income and pretax income and equity not tagged in the 10-K": 1,
+            "operating income and pretax income and short term debt not tagged in the 10-K": 1,
+            "operating income and pretax income not tagged in the 10-K": 5,
+            "operating income and short term debt not tagged in the 10-K": 24,
+            "operating income not tagged in the 10-K": 172,
+            "pretax income and short term debt not tagged in the 10-K": 3,
+            "pretax income not tagged in the 10-K": 8,
+            "short term debt not tagged in the 10-K": 76
+          },
+          "ttm cash_conversion_cycle": {
+            "fiscal-year measure, no version on this period": 4763
+          },
+          "ttm cash_flow_accrual_ratio": {
+            "fiscal-year measure, no version on this period": 4763
+          },
+          "ttm current_ratio": {
+            "current assets and current liabilities not tagged at the last quarter end": 42
+          },
+          "ttm debt_to_equity": {
+            "long term debt and short term debt not tagged at the last quarter end": 565,
+            "long term debt not tagged at the last quarter end": 212,
+            "short term debt not tagged at the last quarter end": 649
+          },
+          "ttm ev_ebit": {
+            "long term debt and short term debt not tagged at the last quarter end": 395,
+            "long term debt not tagged at the last quarter end": 45,
+            "operating income missing in one of the four quarters": 739,
+            "operating income missing in one of the four quarters; long term debt and short term debt not tagged at the last quarter end": 148,
+            "operating income missing in one of the four quarters; long term debt not tagged at the last quarter end": 155,
+            "operating income missing in one of the four quarters; short term debt not tagged at the last quarter end": 211,
+            "short term debt not tagged at the last quarter end": 412
+          },
+          "ttm ev_ebit_residual": {
+            "ROIC not available": 127,
+            "ROIC on invested capital that is not positive": 103,
+            "debt or cash not available": 455,
+            "finance company (SIC 6000 to 6799)": 1197,
+            "multiple beyond eight interquartile ranges": 75,
+            "operating income not available": 482,
+            "operating income not positive": 147
+          },
+          "ttm f_score": {
+            "fiscal-year measure, no version on this period": 4763
+          },
+          "ttm fcf_margin": {
+            "capital expenditure missing in one of the four quarters": 38,
+            "operating cash flow missing in one of the four quarters": 2,
+            "revenue missing in one of the four quarters": 2
+          },
+          "ttm fcf_yield": {
+            "capital expenditure missing in one of the four quarters": 807,
+            "operating cash flow missing in one of the four quarters": 47
+          },
+          "ttm gross_margin": {
+            "gross profit and cost of revenue missing in one of the four quarters": 2249,
+            "revenue missing in one of the four quarters": 55
+          },
+          "ttm m_score": {
+            "fiscal-year measure, no version on this period": 4763
+          },
+          "ttm net_income_growth": {
+            "net income a year earlier is zero or a loss": 147,
+            "net income missing in one of the four quarters": 54
+          },
+          "ttm net_margin": {
+            "net income missing in one of the four quarters": 56,
+            "revenue missing in one of the four quarters": 55
+          },
+          "ttm operating_income_growth": {
+            "operating income a year earlier is zero or a loss": 186,
+            "operating income missing in one of the four quarters": 1253
+          },
+          "ttm operating_margin": {
+            "operating income and revenue missing in one of the four quarters": 55,
+            "operating income missing in one of the four quarters": 1254
+          },
+          "ttm pe": {
+            "net income missing in one of the four quarters": 54
+          },
+          "ttm pe_residual": {
+            "finance company (SIC 6000 to 6799)": 1197,
+            "loss: earnings not positive": 136,
+            "multiple beyond eight interquartile ranges": 130,
+            "net income not available": 54
+          },
+          "ttm percentile": {
+            "equity zero or negative": 32,
+            "invested capital zero or negative": 4,
+            "no ratio chosen to rank": 2200,
+            "the only company of its division with the ratio": 21,
+            "the ratio has no version on this period": 1200,
+            "the ratio is not available": 432
+          },
+          "ttm revenue_cagr_3y": {
+            "fiscal-year measure, no version on this period": 4763
+          },
+          "ttm revenue_growth": {
+            "revenue missing in one of the four quarters": 55
+          },
+          "ttm roe": {
+            "net income missing in one of the four quarters": 56
+          },
+          "ttm roic": {
+            "income tax and pretax income missing in one of the four quarters; short term debt not tagged at the last quarter end": 56,
+            "long term debt and short term debt not tagged at the last quarter end": 360,
+            "long term debt not tagged at the last quarter end": 47,
+            "operating income and pretax income missing in one of the four quarters": 55,
+            "operating income and pretax income missing in one of the four quarters; short term debt not tagged at the last quarter end": 52,
+            "operating income missing in one of the four quarters": 716,
+            "operating income missing in one of the four quarters; long term debt and short term debt not tagged at the last quarter end": 154,
+            "operating income missing in one of the four quarters; long term debt not tagged at the last quarter end": 165,
+            "operating income missing in one of the four quarters; short term debt not tagged at the last quarter end": 167,
+            "pretax income missing in one of the four quarters": 135,
+            "pretax income missing in one of the four quarters; long term debt and short term debt not tagged at the last quarter end": 51,
+            "pretax income missing in one of the four quarters; short term debt not tagged at the last quarter end": 54,
+            "short term debt not tagged at the last quarter end": 320
+          },
+          "ttm shareholder_yield": {
+            "fiscal-year measure, no version on this period": 4763
+          },
+          "ttm z_score": {
+            "fiscal-year measure, no version on this period": 4763
+          }
         }
       },
       "failures": []

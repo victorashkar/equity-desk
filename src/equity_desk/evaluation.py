@@ -207,6 +207,14 @@ tables, and compares them with what the warehouse holds.
              scenarios and tornado, football field, 3D view, projection and
              valuation history. One check a printed figure; its count is
              frozen as company_view_figures.
+  screener_view
+             Every figure of the Screener's table, its scatter and the Compare
+             tab (screener_trace.py), on the latest fiscal year, the TTM and
+             the calendar year: every cell, hover and drawn point against its
+             mart row or raw 10-K value, the companies that pass and their
+             order, medians, axis cuts and best and worst marks worked out
+             again, and every 'not available' under its missing input. Its
+             count is frozen as screener_view_figures.
 
 Part 2, questions. data/eval_questions.json holds questions generated from
 templates over the committed extract (python -m equity_desk.evaluation
@@ -444,6 +452,7 @@ class Family:
     passed: int = 0
     groups: dict[str, list[int]] = field(default_factory=dict)   # group -> [checked, passed]
     failures: list[dict] = field(default_factory=list)
+    extra: dict = field(default_factory=dict)                    # further counts to report
 
     def add(self, ok: bool, **detail) -> None:
         self.checked += 1
@@ -460,7 +469,7 @@ class Family:
                 "pass_rate": self.passed / self.checked if self.checked else None,
                 "by_" + self.group_key: {k: {"checked": c, "passed": p}
                                          for k, (c, p) in sorted(self.groups.items())},
-                "failures": self.failures[:max_failures]}
+                **self.extra, "failures": self.failures[:max_failures]}
 
 
 def _facts(con) -> list[dict]:
@@ -2936,6 +2945,8 @@ def run_checks(con, extract_dir: Path = config.EXTRACT_DIR) -> dict[str, Family]
     quarter, q_values = quarter_checks(con, raw, extract_dir)
     valuation = valuation_checks(con, values, raw, extract_dir, facts)
     ttm_valuation_checks(con, valuation, q_values, extract_dir, raw, values)
+    from . import view_trace
+    ctx = view_trace.context(con, extract_dir, raw, facts)
     return {"fact": fact_checks(facts, raw),
             "provision": provision_checks(facts, raw, extract_dir),
             "table": table,
@@ -2958,17 +2969,30 @@ def run_checks(con, extract_dir: Path = config.EXTRACT_DIR) -> dict[str, Family]
             "segments": segment_checks(con, values, extract_dir),
             "multiples_history": multiples_history_checks(con, extract_dir),
             "warranted": warranted_checks(con, values, q_values, facts, raw, extract_dir),
-            "company_view": company_view_checks(con, extract_dir, raw, facts)}
+            "company_view": company_view_checks(ctx),
+            "screener_view": screener_view_checks(ctx)}
 
 
-def company_view_checks(con, extract_dir: Path = config.EXTRACT_DIR, raw=None, facts=None) -> Family:
+def company_view_checks(ctx) -> Family:
     """Every figure the Company view prints, for every company, traced to its
     source (view_trace.py), as a family counted by card."""
     from . import view_trace
-    ledger = view_trace.run(con, extract_dir, raw=raw, facts=facts)
+    ledger = view_trace.run_context(ctx)
     fam = Family("company_view", "card", ledger.checked, ledger.passed,
                  {k: list(v) for k, v in ledger.by_card.items()}, ledger.failures)
     return fam
+
+
+def screener_view_checks(ctx) -> Family:
+    """Every figure of the Screener, its scatter and the Compare tab traced to
+    its source (screener_trace.py), counted by card, with the screens read and
+    the 'not available' cells by figure and missing input."""
+    from . import screener_trace
+    tr = screener_trace.run(ctx)
+    s = tr.summary()
+    return Family("screener_view", "card", tr.ledger.checked, tr.ledger.passed,
+                  {k: list(v) for k, v in tr.ledger.by_card.items()}, tr.ledger.failures,
+                  {k: s[k] for k in ("companies", "screens", "not_available")})
 
 
 # ============================================================ question set
@@ -3277,8 +3301,8 @@ GATED = ("faithfulness", "answer_accuracy", "refusal_accuracy", "unanswerable_ac
          "check_pass_rate_economic_profit",
          "check_pass_rate_price", "check_pass_rate_total_return",
          "check_pass_rate_multiples_history", "check_pass_rate_segments",
-         "check_pass_rate_company_view")
-GATED_COUNTS = ("questions", "checks", "company_view_figures")
+         "check_pass_rate_company_view", "check_pass_rate_screener_view")
+GATED_COUNTS = ("questions", "checks", "company_view_figures", "screener_view_figures")
 
 
 def run(con, extract_dir: Path = config.EXTRACT_DIR, questions_file: Path = QUESTIONS_FILE) -> dict:
@@ -3300,7 +3324,8 @@ def run(con, extract_dir: Path = config.EXTRACT_DIR, questions_file: Path = QUES
         "extract_retrieved": EVAL_TODAY.isoformat(),
         "scores": {k: round(v, 6) for k, v in scores.items()},
         "counts": {"questions": qr["questions"], "checks": checked, "checks_passed": passed,
-                   "company_view_figures": fams["company_view"].checked},
+                   "company_view_figures": fams["company_view"].checked,
+                   "screener_view_figures": fams["screener_view"].checked},
         "checks": {k: f.summary() for k, f in fams.items()},
         "questions": {k: v for k, v in qr.items() if k != "median_ms"},
         "timing": {"checks_s": round(checks_s, 2), "median_ms_per_question": qr["median_ms"]},
@@ -3323,7 +3348,7 @@ def gate(current: dict, frozen: dict) -> list[str]:
         if current["scores"][k] < frozen["scores"][k] - 1e-9:
             drops.append(f"{k} fell from {frozen['scores'][k]:.4%} to {current['scores'][k]:.4%}")
     for k in GATED_COUNTS:
-        if current["counts"][k] < frozen["counts"][k]:
+        if k in frozen["counts"] and current["counts"][k] < frozen["counts"][k]:
             drops.append(f"number of {k} fell from {frozen['counts'][k]} to {current['counts'][k]}")
     return drops
 
@@ -3341,7 +3366,11 @@ def report(r: dict) -> str:
     cv = r["checks"]["company_view"]
     lines.append(f"Company view figures traced to their source: {cv['passed']:,} of "
                  f"{cv['checked']:,}, every company")
-    for f in cv["failures"][:20]:
+    sv = r["checks"]["screener_view"]
+    lines.append(f"Screener, scatter and Compare figures traced to their source: {sv['passed']:,} of "
+                 f"{sv['checked']:,}, {sv['not_available']['cells']:,} of them 'not available' with "
+                 "the missing input found")
+    for f in cv["failures"][:20] + sv["failures"][:20]:
         lines.append(f"    failed: {f['ticker']} | {f['card']} | {f['where']} | {f['printed']} | "
                      f"{f['reason']}")
     lines += [f"Questions: {q['questions']} ({q['answerable']} answerable)",

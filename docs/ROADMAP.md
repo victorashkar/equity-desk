@@ -1074,6 +1074,18 @@ step adds trading, broker connections or investment advice.
   elimination and a corporate line, the `segments` family recomputes 112,570
   values and the view trace covers both charts. Segment assets and
   company-defined measures (adjusted EBITDA) are still not read.
+- After 1.0.0 (issue #176): every figure of the Screener, its scatter and
+  the Compare tab traced to its source. `screener_trace.py` renders 231
+  tables (three periods, no filter, each metric's minimum and maximum, each
+  percentile filter), 459 scatters (every pair of metrics, linear and log)
+  and 60 comparisons (ten fixed pairs and every company once), and matches
+  each cell, hover, point, line and mark to its mart row or raw 10-K value,
+  with the filters, order, medians and marks worked out again. 615,890 of
+  615,890 figures trace, 173,262 of them 'not available' with the missing
+  input found; frozen as the `screener_view` family, run by CI and timed by
+  the benchmark. tests/test_view_trace.py shows a cell $1m off, a wrong
+  'not available', a mis-sorted row, a moved scatter point and a wrong
+  median line each fail. The app itself did not change: no figure was wrong.
 
 ## Design changes
 
