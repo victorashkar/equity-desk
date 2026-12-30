@@ -409,3 +409,37 @@ def test_charts_mark_the_limit_and_the_day_it_was_reached(wh):
     assert [s.y0 for s in fig.layout.shapes if s.y0 == s.y1] == [-5]
     assert len(view.equity_figure(r).layout.shapes) == 1
     assert f"reached at the close of {r.stopped}" in view.limits_sentence(r)
+
+
+# ------------------------------------------------------------------ the view trace
+
+@pytest.fixture(scope="module")
+def ctx(wh):
+    return vt.context(wh)
+
+
+def traced(ctx, symbol: str, panel) -> vt.Ledger:
+    ledger = vt.Ledger()
+    vt.check_rule_test(vt.Card(ledger, symbol, "rule test"), ctx.sources(symbol), *panel)
+    return ledger
+
+
+@pytest.mark.parametrize("symbol", ["KO", "CVNA", "AMZN"])
+def test_the_view_trace_replays_the_default_rule_from_the_raw_file(wh, ctx, symbol):
+    panel = view.rule_test_panel(wh, symbol)
+    ledger = traced(ctx, symbol, panel)
+    assert ledger.failures == []
+    assert ledger.checked > 4 * len(panel[2].data[0].x) + 12 * len(rb.run(wh, symbol).trades)
+
+
+def test_the_view_trace_catches_a_moved_point_and_a_changed_cell(wh, ctx):
+    panel = view.rule_test_panel(wh, "KO")
+    line = panel[2].data[1]
+    ys = list(line.y)
+    ys[700] += 0.01
+    line.y = ys
+    assert [f["where"] for f in traced(ctx, "KO", panel).failures] == [f"rule equity {line.x[700]}"]
+    panel = view.rule_test_panel(wh, "KO")
+    row = panel[4][1].children.children[1].children[4]
+    row.children[-1].children = "$0.01"
+    assert [f["where"] for f in traced(ctx, "KO", panel).failures] == ["trade 5 profit or loss"]

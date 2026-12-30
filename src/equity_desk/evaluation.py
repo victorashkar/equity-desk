@@ -216,7 +216,7 @@ tables, and compares them with what the warehouse holds.
              traces and matched to its source at the rounding of its format
              (view_trace.py): statements, ratios, TTM column, percentile
              strips, valuation snapshot, DCF card (or residual income card),
-             scenarios and tornado, football field, 3D view, projection and
+             scenarios and tornado, football field, 3D view, projection, the rule test and
              valuation history. One check a printed figure; its count is
              frozen as company_view_figures.
   screener_view
