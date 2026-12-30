@@ -47,18 +47,21 @@ def test_no_graph_tab_playback_or_vendored_3d_library(wh):
     assets = SRC / "assets"
     # Two stylesheets (the design tokens and the styles built on them), the
     # accessibility repairs of assets/a11y.js, the navbar search's keys
-    # (assets/company_search.js), the charts' resizing (assets/charts.js) and
-    # the Company view's section menu (assets/sections.js).
-    assert sorted(p.name for p in assets.iterdir()) == ["a11y.js", "charts.js", "company_search.js",
-                                                        "sections.js", "style.css", "tokens.css"]
+    # (assets/company_search.js), the charts' resizing (assets/charts.js), the
+    # Company view's section menu (assets/sections.js) and the sliders'
+    # address (assets/address.js).
+    assert sorted(p.name for p in assets.iterdir()) == ["a11y.js", "address.js", "charts.js",
+                                                        "company_search.js", "sections.js",
+                                                        "style.css", "tokens.css"]
     app = create_app(wh, llm=None)
     tabs = next(c for c in app.layout._traverse() if getattr(c, "id", None) == "main-tab")
     assert "graph" not in [t.tab_id for t in tabs.children]
     assert not [i for i in _ids(app.layout) if i.startswith("graph-")]
-    # The app's only scripts are those four short files, written for it;
+    # The app's only scripts are those five short files, written for it;
     # nothing like three.js is shipped.
     scripts = sorted(SRC.rglob("*.js"))
-    assert [p.name for p in scripts] == ["a11y.js", "charts.js", "company_search.js", "sections.js"]
+    assert [p.name for p in scripts] == ["a11y.js", "address.js", "charts.js", "company_search.js",
+                                         "sections.js"]
     for script in scripts:
         text = script.read_text(encoding="utf-8")
         assert len(text.splitlines()) < 250 and "three" not in text.lower()

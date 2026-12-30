@@ -3,6 +3,11 @@ figures): a standalone HTML page at /summary/<TICKER>, served by the app's
 own web server, that prints on one A4 or Letter page and reads on a 375,
 768 or 1280 px screen.
 
+At the sliders: the Company view's link carries every moved slider and switch
+(?g=0.04&m=0.3, views/address.py); the page then values the company there and
+lists each changed assumption against its default. A value it cannot use is
+left out and named.
+
 The page is plain HTML so that it can be printed, saved or filed as it is:
 its styles (the design tokens, summary.css and the print block below) are
 inlined, and its two charts are inline SVG drawn here, so they print as
@@ -26,9 +31,10 @@ from html import escape
 from pathlib import Path
 
 from .. import summary as sm
+from .. import valuation as val
 from ..percentiles import as_percent_rank
 from ..queries import NOT_AVAILABLE, fmt
-from . import theme
+from . import address, theme
 
 SUMMARY_CSS = Path(__file__).with_name("summary.css")
 THEMES = ("light", "dark")
@@ -144,7 +150,7 @@ def _scale(rows: tuple, extra: list[float | None]) -> tuple[float, float]:
 def football(s: sm.Summary) -> str:
     """One row per method: its name and range in text, then a bar from low to
     high with the median (base case for the DCF) as a tick. The dashed line
-    is the DCF at the default assumptions, the solid one the latest close."""
+    is the DCF at the page's assumptions, the solid one the latest close."""
     v = s.valuation
     lo, hi = _scale(s.football, [v.dcf, v.price])
 
@@ -198,7 +204,8 @@ def football(s: sm.Summary) -> str:
 
 # ---------------------------------------------------------------- cards
 
-def header(s: sm.Summary, theme_name: str) -> str:
+def header(s: sm.Summary, theme_name: str, query: str = "") -> str:
+    more = escape("&" + query) if query else ""
     c, v = s.company, s.valuation
     other = "dark" if theme_name == "light" else "light"
     division = (f' &middot; SIC division <span class="sum-strong">{escape(c.division_name)}</span>'
@@ -208,15 +215,28 @@ def header(s: sm.Summary, theme_name: str) -> str:
     return f"""
 <header class="sum-head">
   <nav class="sum-controls" aria-label="Summary controls">
-    <a href="/?ticker={escape(c.ticker)}">Back to the app</a>
+    <a href="/?ticker={escape(c.ticker)}{more}">Back to the app</a>
     <button type="button" onclick="window.print()">Print or save as PDF</button>
-    <a href="?theme={other}">{other.capitalize()} theme</a>
+    <a href="?theme={other}{more}">{other.capitalize()} theme</a>
   </nav>
   <h1>{escape(c.name)} <span class="sum-ticker">{escape(c.ticker)}</span></h1>
   <p class="sum-line">Business line (SEC SIC code): {fig("sic", c.sic)}
     <span class="sum-strong">{escape(c.sic_description or NOT_AVAILABLE)}</span>{division}
     &middot; CIK {fig("cik", str(c.cik))} &middot; {close}</p>
 </header>"""
+
+
+def assumptions_line(found: tuple[address.Change, ...], dropped: tuple[str, ...]) -> str:
+    """Each changed assumption against its default, and what the address asked
+    for and did not get; nothing at the defaults."""
+    out = ""
+    if found:
+        items = "; ".join(f'{escape(c.label)} {fig(f"changed:{c.key}", c.value)} '
+                          f'(default {fig(f"changed-default:{c.key}", c.default)})' for c in found)
+        out += f'<p class="sum-changed"><span class="sum-strong">Changed from the defaults:</span> {items}.</p>'
+    if dropped:
+        out += f'<p class="sum-dropped" role="note">{fig("dropped", address.dropped_line(dropped))}</p>'
+    return out
 
 
 def history_card(s: sm.Summary) -> str:
@@ -268,8 +288,9 @@ def ratios_card(s: sm.Summary) -> str:
 </section>"""
 
 
-def valuation_card(s: sm.Summary) -> str:
+def valuation_card(s: sm.Summary, changed: bool = False) -> str:
     v = s.valuation
+    which = "changed" if changed else "default"
     items = [("DCF value per share", fig("dcf", _ps(v.dcf)))]
     if v.dcf is not None:
         items += [("Sensitivity grid", f'{fig("grid-low", _ps(v.grid_low))} to '
@@ -317,10 +338,12 @@ def valuation_card(s: sm.Summary) -> str:
               + "</dl>" + (f'<p class="sum-note">Residual income not available: '
                            f'{escape(v.ri_reason)}.</p>' if v.ri_reason else
                            '<p class="sum-note">A finance filer: the Company view values it by '
-                           'residual income on book equity instead of free cash flow.</p>'))
+                           'residual income on book equity instead of free cash flow.'
+                           + (" The changed assumptions are the residual income model's; the "
+                              "DCF stays at its defaults." if changed else "") + '</p>'))
     return f"""
 <section class="sum-card" id="sum-valuation" aria-labelledby="h-valuation">
-  <h2 id="h-valuation">Valuation at the default assumptions,
+  <h2 id="h-valuation">Valuation at the {which} assumptions,
     {fig("valuation-fy", f"FY{v.fiscal_year}" if v.fiscal_year else NOT_AVAILABLE)}</h2>
   <dl class="sum-dl">{dl}</dl>{why}
   <div class="sum-scroll" role="region" aria-label="Scenarios, table" tabindex="0">
@@ -368,8 +391,10 @@ def sources_card(s: sm.Summary) -> str:
 </section>"""
 
 
-def page(s: sm.Summary, theme_name: str = DEFAULT_THEME) -> str:
-    """The whole page as one HTML document."""
+def page(s: sm.Summary, theme_name: str = DEFAULT_THEME, found: tuple[address.Change, ...] = (),
+         dropped: tuple[str, ...] = (), query: str = "") -> str:
+    """The whole page as one HTML document; `found`, `dropped` and `query` are
+    the changed assumptions, the unusable ones and the keys its links carry."""
     if theme_name not in THEMES:
         theme_name = DEFAULT_THEME
     c = s.company
@@ -385,11 +410,12 @@ def page(s: sm.Summary, theme_name: str = DEFAULT_THEME) -> str:
 </head>
 <body class="summary-page">
 <div class="sum-wrap">
-{header(s, theme_name)}
+{header(s, theme_name, query)}
+{assumptions_line(found, dropped)}
 <main class="sum-grid">
 {history_card(s)}
 <div class="sum-col">{ratios_card(s)}{sources_card(s)}</div>
-<div class="sum-col">{valuation_card(s)}{football_card(s)}</div>
+<div class="sum-col">{valuation_card(s, bool(found))}{football_card(s)}</div>
 </main>
 <footer class="sum-foot">{escape(NOTICE)}</footer>
 </div>
@@ -405,26 +431,33 @@ def not_found(ticker: str) -> str:
             f'<a href="/">Back to the app</a></p></main></body></html>')
 
 
-def link_href(ticker: str, light: bool | None) -> str:
-    """The Company view's link to the summary, in the theme on screen."""
-    return f"/summary/{ticker}?theme={theme.theme_name(light)}"
+def link_href(ticker: str, light: bool | None, written: dict | None = None) -> str:
+    """The Company view's link to the summary, in the theme on screen and at
+    the sliders on screen (`written`: address.written)."""
+    query = (written or {}).get("query")
+    return f"/summary/{ticker}?theme={theme.theme_name(light)}" + (f"&{query}" if query else "")
 
 
 def register(app, db, peer_tickers) -> None:
-    """GET /summary/<TICKER>?theme=light|dark on the app's server, and the
-    callback that points the Company view's link at the chosen company.
+    """GET /summary/<TICKER>?theme=light|dark&<slider keys> on the app's
+    server, and the callback that points the Company view's link at the chosen
+    company and its sliders.
     peer_tickers(ticker) gives the nearest peers (the app's fitted model)."""
     from dash import Input, Output
     from flask import request
 
     app.callback(Output("summary-link", "href"), Input("ticker", "value"),
-                 Input("theme-light", "value"))(link_href)
+                 Input("theme-light", "value"), Input("valuation-query", "data"))(link_href)
 
     @app.server.route("/summary/<ticker>")
     def _summary(ticker: str):
         ticker = ticker.upper()
-        s = sm.build(db.cursor(), ticker, peer_tickers(ticker))
-        if s is None:
+        con = db.cursor()
+        if sm.company(con, ticker) is None:
             return not_found(ticker), 404, {"Content-Type": "text/html; charset=utf-8"}
-        return (page(s, request.args.get("theme", DEFAULT_THEME)), 200,
+        inputs = val.company_inputs(con, ticker)
+        p = address.read(inputs, request.query_string.decode("utf-8", "replace"))
+        s = sm.build(con, ticker, peer_tickers(ticker), address.overrides(inputs, p))
+        return (page(s, request.args.get("theme", DEFAULT_THEME), address.changes(inputs, p),
+                     p.dropped, address.query(inputs, p)), 200,
                 {"Content-Type": "text/html; charset=utf-8"})

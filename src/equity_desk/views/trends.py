@@ -362,10 +362,12 @@ def mode_from_search(search: str | None) -> str:
     return QUARTER if QUARTER in values else "fy"
 
 
-def search_for(ticker: str | None, mode: str) -> str:
-    """The query string that reopens this company in this mode."""
+def search_for(ticker: str | None, mode: str, valuation: str = "") -> str:
+    """The query string that reopens this company in this mode, with the moved
+    sliders' keys (views/address.py) when there are any."""
     parts = ([f"ticker={ticker}"] if ticker else []) + ([f"{URL_KEY}={QUARTER}"]
                                                         if mode == QUARTER else [])
+    parts += [valuation] if valuation else []
     return "?" + "&".join(parts) if parts else ""
 
 

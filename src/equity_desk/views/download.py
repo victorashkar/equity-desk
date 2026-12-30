@@ -25,14 +25,15 @@ def download_button(prefix: str, what: str) -> html.Div:
 
 
 def download_model(con, ticker: str, overrides: dict, kind: str,
-                   peer_tickers: list[str] | None = None) -> tuple:
+                   peer_tickers: list[str] | None = None, changed: str | None = None) -> tuple:
     """(what dcc.Download sends, the note under the button) for one click.
     kind is 'dcf' or 'ri'. Nothing is sent when the card shows no value.
     The DCF workbook's exit multiple comes from peer_tickers (the fitted
-    peer model's when None)."""
+    peer model's when None); `changed` is the line of changed assumptions
+    under the Inputs sheet's title (address.changed_line)."""
     try:
-        data = (xw.company_dcf_xlsx(con, ticker, overrides, peer_tickers) if kind == "dcf"
-                else xw.company_ri_xlsx(con, ticker, overrides))
+        data = (xw.company_dcf_xlsx(con, ticker, overrides, peer_tickers, changed) if kind == "dcf"
+                else xw.company_ri_xlsx(con, ticker, overrides, changed))
     except xw.NotAvailable as e:
         return None, f"No model to download: {e}."
     name = xw.filename(ticker, "dcf" if kind == "dcf" else "residual-income")
@@ -45,22 +46,22 @@ def register(app, db, peer_tickers=None) -> None:
     """The two buttons' callbacks. The workbook holds the values the card
     shows at the sliders and switches as they are; peer_tickers(ticker)
     gives the peers of the exit multiple (the app's fitted model)."""
-    # Imported here: the two cards import download_button from this module.
-    from .dcf import overrides_from_sliders
-    from .residual import overrides_from_ri_sliders
+    # Imported here: the two cards, which address.py reads, import download_button from this module.
+    from . import address
 
     @app.callback(Output("dcf-download", "data"), Output("dcf-download-note", "children"),
                   Input("dcf-download-btn", "n_clicks"), State("ticker", "value"),
-                  State({"type": "dcf", "key": ALL}, "value"), State("dcf-mid-year", "value"),
-                  State("dcf-sbc", "value"), State("dcf-synthetic", "value"),
-                  prevent_initial_call=True)
-    def _dcf_download(n, ticker, values, mid, sbc, synth):
+                  State({"type": "dcf", "key": ALL}, "value"),
+                  *(State(s.element, "value") for s in address.SWITCHES), prevent_initial_call=True)
+    def _dcf_download(n, ticker, values, *switches):
         if not n:
             return no_update, no_update
         con = db.cursor()
-        over = overrides_from_sliders(values, mid, sbc, val.company_inputs(con, ticker), synth)
-        data, note = download_model(con, ticker, over,
-                                    "dcf", peer_tickers(ticker) if peer_tickers else None)
+        inputs = val.company_inputs(con, ticker)
+        p = address.position_from(values, [], switches)
+        data, note = download_model(con, ticker, address.overrides(inputs, p), "dcf",
+                                    peer_tickers(ticker) if peer_tickers else None,
+                                    address.changed_line(address.changes(inputs, p)))
         return (data if data is not None else no_update), note
 
     @app.callback(Output("ri-download", "data"), Output("ri-download-note", "children"),
@@ -70,6 +71,8 @@ def register(app, db, peer_tickers=None) -> None:
         if not n:
             return no_update, no_update
         con = db.cursor()
-        overrides = overrides_from_ri_sliders(values, val.company_inputs(con, ticker))
-        data, note = download_model(con, ticker, overrides, "ri")
+        inputs = val.company_inputs(con, ticker)
+        p = address.position_from([], values, [])
+        data, note = download_model(con, ticker, address.overrides(inputs, p), "ri",
+                                    changed=address.changed_line(address.changes(inputs, p)))
         return (data if data is not None else no_update), note
