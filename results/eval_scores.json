@@ -1,7 +1,7 @@
 {
   "run": {
     "command": "python -m equity_desk.evaluation --freeze",
-    "started_at": "2026-12-29T17:10:03-08:00",
+    "started_at": "2026-12-29T23:31:21-08:00",
     "machine": {
       "os": "macOS 26.5.1",
       "arch": "arm64",
@@ -17,7 +17,7 @@
       "scikit-learn": "1.9.1",
       "networkx": "3.6.1"
     },
-    "commit": "4eb6d175c0eb",
+    "commit": "65df2b82ecb7",
     "uncommitted_code_or_data": false
   },
   "extract_retrieved": "2026-12-22",
@@ -54,15 +54,15 @@
   },
   "counts": {
     "questions": 540,
-    "checks": 2463430,
-    "checks_passed": 2463386,
-    "company_view_figures": 901242,
+    "checks": 2472231,
+    "checks_passed": 2472187,
+    "company_view_figures": 908647,
     "screener_view_figures": 615890
   },
   "checks": {
     "fact": {
-      "checked": 32564,
-      "passed": 32564,
+      "checked": 33262,
+      "passed": 33262,
       "pass_rate": 1.0,
       "by_concept": {
         "acquisitions": {
@@ -124,6 +124,10 @@
         "interest_expense": {
           "checked": 864,
           "passed": 864
+        },
+        "interest_income": {
+          "checked": 698,
+          "passed": 698
         },
         "inventory": {
           "checked": 546,
@@ -1138,8 +1142,8 @@
       "failures": []
     },
     "revision": {
-      "checked": 30482,
-      "passed": 30482,
+      "checked": 31180,
+      "passed": 31180,
       "pass_rate": 1.0,
       "by_concept": {
         "acquisitions": {
@@ -1201,6 +1205,10 @@
         "interest_expense": {
           "checked": 864,
           "passed": 864
+        },
+        "interest_income": {
+          "checked": 698,
+          "passed": 698
         },
         "inventory": {
           "checked": 546,
@@ -2246,8 +2254,8 @@
       "failures": []
     },
     "company_view": {
-      "checked": 901242,
-      "passed": 901242,
+      "checked": 908647,
+      "passed": 908647,
       "pass_rate": 1.0,
       "by_card": {
         "beta": {
@@ -2295,8 +2303,8 @@
           "passed": 22902
         },
         "projection": {
-          "checked": 13751,
-          "passed": 13751
+          "checked": 18421,
+          "passed": 18421
         },
         "quality": {
           "checked": 27547,
@@ -2331,8 +2339,8 @@
           "passed": 1125
         },
         "statements": {
-          "checked": 145592,
-          "passed": 145592
+          "checked": 148327,
+          "passed": 148327
         },
         "terminal value": {
           "checked": 5232,

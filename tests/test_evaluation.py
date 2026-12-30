@@ -382,22 +382,22 @@ def test_frozen_scores_are_produced_by_this_code(wh):
 def test_check_command_prints_the_totals_and_exits_1_when_a_score_drops(tmp_path, capsys):
     # The command CI runs, against a copy of the frozen file in which one score
     # (answer accuracy 0.964481, i.e. 353 of 366) has been raised to 1.0, the
-    # number of checks to 2,463,431, one more than the suite has, and the number
-    # of Company view figures to 901,243. All three must be reported as drops
+    # number of checks to 2,472,232, one more than the suite has, and the number
+    # of Company view figures to 908,648. All three must be reported as drops
     # and the command must exit 1, which fails the CI step.
     frozen = json.loads(E.SCORES_FILE.read_text())
-    assert frozen["counts"] == {"questions": 540, "checks": 2463430, "checks_passed": 2463386,
-                                "company_view_figures": 901242, "screener_view_figures": 615890}
+    assert frozen["counts"] == {"questions": 540, "checks": 2472231, "checks_passed": 2472187,
+                                "company_view_figures": 908647, "screener_view_figures": 615890}
     frozen["scores"]["answer_accuracy"] = 1.0
-    frozen["counts"]["checks"] = 2463431
-    frozen["counts"]["company_view_figures"] = 901243
+    frozen["counts"]["checks"] = 2472232
+    frozen["counts"]["company_view_figures"] = 908648
     raised = tmp_path / "raised.json"
     raised.write_text(json.dumps(frozen))
     with pytest.raises(SystemExit) as e:
         E.main(["--check", "--scores", str(raised)])
     assert e.value.code == 1
     out, err = capsys.readouterr()
-    assert "Financial checks: 2,463,386 of 2,463,430 pass (100.00%)" in out
+    assert "Financial checks: 2,472,187 of 2,472,231 pass (100.00%)" in out
     # 248,999 daily rows + 102 sources + 102 end dates + 41 splits
     assert "  price: 249,244 of 249,244 (100.00%)" in out
     # 2,297 calendar quarters + 31,177 quarterly values + 13 fallback 10-Qs
@@ -430,7 +430,7 @@ def test_check_command_prints_the_totals_and_exits_1_when_a_score_drops(tmp_path
     # 100 companies x 2 bases x 2 multiples x 10 measures + 12 fits x 9 statistics
     assert "  warranted: 4,108 of 4,108 (100.00%)" in out
     # every printed figure of the Company view of the 100 companies
-    assert "  company_view: 901,242 of 901,242 (100.00%)" in out
+    assert "  company_view: 908,647 of 908,647 (100.00%)" in out
     # every figure of the Screener, its scatter and the Compare tab
     assert "  screener_view: 615,890 of 615,890 (100.00%)" in out
     # 579 instance URLs + 1,461 class rows + 1,461 factors + 579 sums + 15 latest counts
@@ -442,8 +442,8 @@ def test_check_command_prints_the_totals_and_exits_1_when_a_score_drops(tmp_path
     assert "  segments: 112,570 of 112,570 (100.00%)" in out
     assert "Questions: 540 (366 answerable)" in out
     assert "answer_accuracy fell from 100.0000% to 96.4481%" in err
-    assert "number of checks fell from 2463431 to 2463430" in err
-    assert "number of company_view_figures fell from 901243 to 901242" in err
+    assert "number of checks fell from 2472232 to 2472231" in err
+    assert "number of company_view_figures fell from 908648 to 908647" in err
     assert "No score below" not in out
 
 
@@ -465,10 +465,10 @@ def test_readme_and_ci_quote_the_frozen_file_and_the_gate():
 
 def test_every_revision_row_traces_to_the_raw_files(wh):
     """The revision family rebuilds each mart.revisions row from the raw facts
-    and split files; all 30,482 hold. A changed latest value is caught."""
+    and split files; all 31,180 hold. A changed latest value is caught."""
     raw = E.load_raw()
     fam = E.revision_checks(wh, raw, config.EXTRACT_DIR)
-    assert (fam.checked, fam.passed) == (30_482, 30_482)
+    assert (fam.checked, fam.passed) == (31_180, 31_180)
     con = wh.cursor()
     con.execute("CREATE TEMP TABLE rev_copy AS SELECT * FROM mart.revisions")
     con.execute("UPDATE rev_copy SET latest_value = latest_value + 1 "
