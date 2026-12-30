@@ -90,14 +90,15 @@ def test_readme_summary_names_the_dbt_marts_and_their_tests():
              "fundamentals_quarterly", "ttm", "ratios_ttm", "ttm_growth", "ratio_percentiles",
              "multiples_history", "fundamentals_calendar", "ratios_calendar", "ratios_dupont",
              "quality_scores", "working_capital", "capital_allocation", "credit_metrics",
-             "economic_profit", "total_return_index", "segment_revenue", "segment_profit", "warranted_sample",
+             "economic_profit", "total_return_index", "segment_revenue", "segment_profit",
+             "fiscal_year_rates", "currency_effects", "warranted_sample",
              "warranted_fits", "warranted_multiples")
     for mart in marts:
         assert f"`{mart}`" in summary
         assert (dbt_dir / "models" / "marts" / f"{mart}.sql").exists()
     assert len(list((dbt_dir / "models" / "marts").glob("*.sql"))) == len(marts)
-    assert len(list((dbt_dir / "models" / "staging").glob("stg_*.sql"))) == 11
-    assert "eleven staging views and twenty-five marts" in " ".join(summary.split())
+    assert len(list((dbt_dir / "models" / "staging").glob("stg_*.sql"))) == 12
+    assert "twelve staging views and twenty-seven marts" in " ".join(summary.split())
 
     def count(node: dict) -> int:
         n = len(node.get("data_tests", []))
@@ -110,7 +111,7 @@ def test_readme_summary_names_the_dbt_marts_and_their_tests():
             tests += count(model)
         for source in doc.get("sources", []):
             tests += sum(count(t) for t in source.get("tables", []))
-    assert tests == 445
+    assert tests == 470
     assert f"checked by {tests} dbt schema tests" in summary.replace("\n", " ")
     assert "`schema_tests` step" in summary
     assert "dbt build --project-dir src/equity_desk/dbt" in CI

@@ -3,6 +3,7 @@
 Sources (see docs/DATA.md for licences):
   * SEC EDGAR XBRL company facts and submissions, and the ticker-to-CIK map
   * US Treasury daily par yield curve (risk-free rate)
+  * US Treasury Reporting Rates of Exchange (Fiscal Data API, quarterly)
   * Yahoo Finance public chart endpoint (daily stock and ETF prices)
   * Binance public market data (daily crypto candles)
 
@@ -35,6 +36,8 @@ Run:  python -m equity_desk.fetch
                                              of the multi-class companies (cache first)
       python -m equity_desk.fetch --segments   only the revenue by segment, product and
                                              geography of every 10-K since 2019 (cache first)
+      python -m equity_desk.fetch --exchange-rates  only the Treasury Reporting Rates of
+                                             Exchange (cache first)
 """
 
 from __future__ import annotations
@@ -50,7 +53,7 @@ from pathlib import Path
 from . import config
 from .concepts import ALL_TAGS, EXTENSION_TAGS, PROVISION_PART_TAGS, QUARTERLY_TAGS, TOTAL_PROVISION
 from .ingest import Fetched, FetchError, PoliteClient
-from . import segments, share_classes, xbrl_instance
+from . import exchange_rates, segments, share_classes, xbrl_instance
 
 SEC_FACTS = "https://data.sec.gov/api/xbrl/companyfacts/CIK{cik:010d}.json"
 SEC_SUBMISSIONS = "https://data.sec.gov/submissions/CIK{cik:010d}.json"
@@ -327,12 +330,35 @@ def fetch_treasury(years: tuple[int, ...] | None = None, extract_dir: Path = con
     return m
 
 
+def _fetch_exchange_rates(client: PoliteClient, extract_dir: Path,
+                          use_cache: bool) -> tuple[dict, dict]:
+    """Every Treasury Reporting Rate of Exchange since
+    exchange_rates.FIRST_RECORD_DATE, all countries, to
+    fx/rates_of_exchange.csv: its manifest entry and the download figures."""
+    rows, url, retrieved_at = exchange_rates.download(client, use_cache)
+    p = extract_dir / exchange_rates.FILE
+    exchange_rates.write(p, rows)
+    stats = {"rows": len(rows), "first_record_date": min(r["record_date"] for r in rows),
+             "last_record_date": max(r["record_date"] for r in rows),
+             "amended": sum(r["effective_date"] != r["record_date"] for r in rows)}
+    return _entry(extract_dir, p, url, retrieved_at, "treasury"), stats
+
+
+def fetch_exchange_rates(extract_dir: Path = config.EXTRACT_DIR, raw_dir: Path = config.RAW_DIR,
+                         refresh: bool = False, client: PoliteClient | None = None) -> dict:
+    """Only the Treasury exchange rates; their manifest entry is replaced."""
+    entry, stats = _fetch_exchange_rates(client or _other_client(raw_dir), extract_dir, not refresh)
+    _update_stats(extract_dir, "exchange_rates", stats)
+    return merge_manifest(extract_dir, ("fx/",), [entry])
+
+
 # The two scheduled parts. Fundamentals (SEC company facts and submissions)
 # change when a company files, so they are fetched weekly; prices and the
-# Treasury curve change every trading day. Each part writes the files it owns
+# Treasury curve change every trading day, and the quarterly exchange rates
+# (one request) can be amended on any day. Each part writes the files it owns
 # under extract_dir and returns their manifest entries.
 FUNDAMENTALS_PREFIXES = ("sec/",)
-MARKET_PREFIXES = ("prices/", "treasury/")
+MARKET_PREFIXES = ("prices/", "treasury/", "fx/")
 
 
 def _entry(extract_dir: Path, path: Path, url: str, retrieved_at: str, source: str) -> dict:
@@ -795,8 +821,10 @@ def _fetch_yahoo(client: PoliteClient, extract_dir: Path, symbols: list[str],
 
 
 def _fetch_market(other: PoliteClient, extract_dir: Path, years: tuple[int, ...],
-                  use_cache: bool, yahoo: PoliteClient) -> tuple[list[dict], dict, dict]:
+                  use_cache: bool, yahoo: PoliteClient) -> tuple[list[dict], dict, dict, dict]:
     entries, treasury = _fetch_treasury_years(other, years, extract_dir, use_cache)
+    rates, rate_stats = _fetch_exchange_rates(other, extract_dir, use_cache)
+    entries.append(rates)
 
     yahoo_entries, stats = _fetch_yahoo(yahoo, extract_dir, yahoo_symbols(), use_cache)
     entries += yahoo_entries
@@ -807,7 +835,7 @@ def _fetch_market(other: PoliteClient, extract_dir: Path, years: tuple[int, ...]
         p = extract_dir / "prices" / f"{symbol}.csv"
         _write_csv(p, binance_rows(got.json()))
         entries.append(_entry(extract_dir, p, url, got.retrieved_at, "binance"))
-    return entries, stats, treasury
+    return entries, stats, treasury, rate_stats
 
 
 def _update_stats(extract_dir: Path, key: str, stats: dict) -> None:
@@ -906,12 +934,14 @@ def fetch_market(extract_dir: Path = config.EXTRACT_DIR, raw_dir: Path = config.
                  years: tuple[int, ...] | None = None, refresh: bool = False,
                  other: PoliteClient | None = None, yahoo: PoliteClient | None = None) -> dict:
     """The daily part: Treasury yield curves (`years`, default 2017 to this
-    year), stock, ETF and crypto prices."""
+    year), Treasury exchange rates, stock, ETF and crypto prices."""
     years = treasury_years() if years is None else years
-    entries, stats, treasury = _fetch_market(other or _other_client(raw_dir), extract_dir, years,
-                                             not refresh, yahoo or _yahoo_client(raw_dir))
+    entries, stats, treasury, rates = _fetch_market(
+        other or _other_client(raw_dir), extract_dir, years, not refresh,
+        yahoo or _yahoo_client(raw_dir))
     _update_stats(extract_dir, "yahoo", stats)
     _update_stats(extract_dir, "treasury", treasury)
+    _update_stats(extract_dir, "exchange_rates", rates)
     return merge_manifest(extract_dir, MARKET_PREFIXES, entries)
 
 
@@ -930,13 +960,14 @@ def fetch_all(extract_dir: Path = config.EXTRACT_DIR, raw_dir: Path = config.RAW
     cov, cov_stats = _fetch_cover_classes(sec, extract_dir, use_cache)
     seg, seg_stats = _fetch_segments(sec, extract_dir, use_cache)
     entries += more + ext + cov + seg
-    market, yahoo, treasury = _fetch_market(other or _other_client(raw_dir), extract_dir, years,
-                                            use_cache, yahoo or _yahoo_client(raw_dir))
+    market, yahoo, treasury, rates = _fetch_market(
+        other or _other_client(raw_dir), extract_dir, years, use_cache,
+        yahoo or _yahoo_client(raw_dir))
     _write_json(extract_dir / "fetch_stats.json", {"sec": stats, "sec_instances": inst,
                                                    "sec_extensions": ext_stats,
                                                    "sec_cover_classes": cov_stats,
                                                    "sec_segments": seg_stats, "yahoo": yahoo,
-                                                   "treasury": treasury})
+                                                   "treasury": treasury, "exchange_rates": rates})
     return _write_manifest(extract_dir, entries + market)
 
 
@@ -961,6 +992,8 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--segments", nargs="*", metavar="TICKER",
                     help="fetch only the revenue by segment, product and geography of each "
                          "10-K since 2019 (cache first); optionally only these tickers")
+    ap.add_argument("--exchange-rates", action="store_true",
+                    help="fetch only the Treasury Reporting Rates of Exchange (cache first)")
     ap.add_argument("--hold-end", action="store_true",
                     help="with --prices: end each series on the last date of the series it replaces")
     ap.add_argument("--offline", action="store_true",
@@ -1000,6 +1033,12 @@ def main(argv: list[str] | None = None) -> None:
               f"{s['with_parts']} with revenue on a segment, product or geography axis; "
               f"none for {', '.join(s['none']) or 'no company'}; {s['network_requests']} network "
               f"requests, at most {s['max_requests_in_any_second']} in any one second (SEC limit: 10)")
+        return
+    if args.exchange_rates:
+        fetch_exchange_rates(refresh=args.refresh)
+        s = json.loads((config.EXTRACT_DIR / "fetch_stats.json").read_text())["exchange_rates"]
+        print(f"Treasury Reporting Rates of Exchange: {s['rows']:,} rows, quarter ends "
+              f"{s['first_record_date']} to {s['last_record_date']}, {s['amended']} of them amendments")
         return
     if args.extensions:
         fetch_extensions(refresh=args.refresh, offline=args.offline)

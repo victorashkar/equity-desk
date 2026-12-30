@@ -1791,6 +1791,121 @@ models:
                 min_value: 0
                 max_value: 60
 
+  - name: fiscal_year_rates
+    description: >
+      The five quarter ends that bound each fiscal year's quarters, for every
+      company with a geography split and every currency its countries use, with
+      the Treasury rate in force on each, its weight and the year's average
+      rate (exchange_rates.py, rules 3 and 4).
+    data_tests:
+      - unique_combination:
+          name: fiscal_year_rate_one_row_per_quarter_end
+          arguments:
+            columns: [ticker, fiscal_year, currency, bound]
+      - expression_is_true:
+          name: fiscal_year_rate_is_in_force_on_its_quarter_end
+          arguments:
+            expression: >
+              rate is null or (effective_date <= quarter_end
+              and not exists (select 1 from {{ ref('stg_exchange_rates') }} e
+                              where e.currency = fiscal_year_rates.currency
+                              and e.effective_date > fiscal_year_rates.effective_date
+                              and e.effective_date <= fiscal_year_rates.quarter_end))
+      - expression_is_true:
+          name: fiscal_year_rate_quarter_ends_bound_the_year
+          arguments:
+            expression: >
+              (bound <> 0 or quarter_end = period_start - 1)
+              and (bound <> 4 or quarter_end = period_end)
+              and quarter_end between period_start - 1 and period_end
+      - expression_is_true:
+          name: fiscal_year_average_rate_is_the_weighted_mean
+          arguments:
+            expression: >
+              average_rate is null or abs(average_rate - (
+                  select sum(o.weight * o.rate) from {{ ref('fiscal_year_rates') }} o
+                  where o.ticker = fiscal_year_rates.ticker
+                  and o.fiscal_year = fiscal_year_rates.fiscal_year
+                  and o.currency = fiscal_year_rates.currency)) < 1e-9 * average_rate
+    columns:
+      - name: rate
+        data_tests:
+          - accepted_range:
+              name: fiscal_year_rate_positive
+              arguments: {min_value: 0.000001}
+      - name: dates_from
+        data_tests:
+          - accepted_values:
+              name: fiscal_year_rate_dates_vocabulary
+              arguments:
+                values: [10-Q dates, month ends, 13-week steps]
+  - name: currency_effects
+    description: >
+      Each geography part's change in dollar revenue on the year before, split
+      into a currency effect and a local-currency effect for a part that is
+      one country with one currency, else the reason it is not available.
+      Arithmetic on published rates that assumes sales in the local currency;
+      not the company's own constant-currency figure.
+    data_tests:
+      - unique_combination:
+          name: currency_effect_one_row_per_company_year_and_member
+          arguments:
+            columns: [ticker, fiscal_year, member]
+      - expression_is_true:
+          name: every_geography_part_has_a_currency_effect_row
+          arguments:
+            expression: >
+              (select count(*) from {{ ref('currency_effects') }})
+              = (select count(*) from {{ ref('stg_segment_revenue') }} where axis = 'geography')
+      # The issue's test: the two effects add up to the reported change.
+      - expression_is_true:
+          name: currency_and_local_effects_sum_to_the_change_within_a_dollar
+          arguments:
+            expression: >
+              reason is not null
+              or coalesce(abs(currency_effect + local_effect - (revenue - prior_revenue)) < 1, false)
+      - expression_is_true:
+          name: local_effect_is_the_change_in_local_revenue_at_the_earlier_rate
+          arguments:
+            expression: >
+              reason is not null
+              or coalesce(abs(local_effect * prior_average_rate
+                              - (revenue * average_rate - prior_revenue * prior_average_rate))
+                          < prior_average_rate, false)
+      - expression_is_true:
+          name: currency_effect_missing_exactly_when_it_has_a_reason
+          arguments:
+            expression: >
+              (currency_effect is null) = (reason is not null)
+              and (local_effect is null) = (reason is not null)
+              and (average_rate is null) = (reason is not null)
+              and (prior_average_rate is null) = (reason is not null)
+      - expression_is_true:
+          name: currency_effect_only_for_a_foreign_currency_of_a_country
+          arguments:
+            expression: >
+              reason is not null
+              or (country is not null and currency is not null and currency <> 'USD'
+                  and kind = 'segment')
+    columns:
+      - name: average_rate
+        data_tests:
+          - accepted_range:
+              name: currency_effect_average_rate_positive
+              arguments: {min_value: 0.000001}
+      - name: prior_average_rate
+        data_tests:
+          - accepted_range:
+              name: currency_effect_prior_average_rate_positive
+              arguments: {min_value: 0.000001}
+      - name: reason
+        data_tests:
+          - accepted_values:
+              name: currency_effect_reason_vocabulary
+              arguments:
+                values: [US dollars, not one country, more than one currency,
+                         country not in the currency map, elimination or corporate item,
+                         currency changed, no prior year, no exchange rate]
   - name: segment_profit
     description: >
       Each company's profit by business segment per fiscal year (operating

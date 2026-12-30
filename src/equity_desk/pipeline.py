@@ -3,7 +3,8 @@ Airflow DAGs in dags/equity_desk_dag.py.
 
   fetch      download one part of the public data into the extract
              ("fundamentals": SEC facts, submissions and the latest 10-K and
-             10-Q text; "market": Treasury curves, stock, ETF and crypto prices)
+             10-Q text; "market": Treasury curves and exchange rates, stock,
+             ETF and crypto prices)
   validate   check the extract before anything is loaded; a broken file stops
              the run here and the warehouse keeps its last good tables
   load       (re)load the raw and staging tables from the extract
@@ -242,6 +243,42 @@ def validate(extract_dir: Path = config.EXTRACT_DIR, as_of: str | None = None) -
         return _validate(extract_dir, as_of)
 
 
+def _check_exchange_rates(listed, extract_dir: Path, errors: list[str]) -> str | None:
+    """The Treasury exchange rate file: listed, with its columns, and for each
+    currency the geography map uses, rows with positive rates and real dates
+    (Treasury itself prints 0 for Zimbabwe once, which no one reads). Returns
+    the latest quarter end."""
+    from . import exchange_rates as er
+    path = extract_dir / er.FILE
+    if er.FILE not in listed:
+        errors.append(f"{er.FILE} is not in the manifest")
+        return None
+    if not path.exists():
+        return None                  # already reported as in the manifest but missing
+    rows = er.read(path)
+    if not rows or any(c not in rows[0] for c in er.FIELDS):
+        errors.append(f"{er.FILE} has no rows or lacks one of the columns {', '.join(er.FIELDS)}")
+        return None
+    by_name: dict[tuple[str, str], list[dict]] = {}
+    for r in rows:
+        by_name.setdefault((r["country"], r["currency"]), []).append(r)
+    for n in er.read(er.NAMES_FILE):
+        got = by_name.get((n["treasury_country"], n["treasury_currency"]), [])
+        what = f"{er.FILE}: {n['treasury_country']} {n['treasury_currency']}"
+        if not got:
+            errors.append(f"{what} has no row")
+        bad = 0
+        for r in got:
+            try:
+                date.fromisoformat(r["record_date"]), date.fromisoformat(r["effective_date"])
+                bad += not 0 < float(r["exchange_rate"]) < float("inf")
+            except (TypeError, ValueError):
+                bad += 1
+        if bad:
+            errors.append(f"{what} has {bad} rows with an unreadable date or a rate that is not positive")
+    return max(r["record_date"] or "" for r in rows)
+
+
 def missing_treasury_years(listed, as_of: str | None = None) -> list[int]:
     """The years from 2017 to the year of `as_of` whose curve file is not listed."""
     from .fetch import treasury_years
@@ -306,12 +343,14 @@ def _validate(extract_dir: Path, as_of: str | None = None) -> dict:
         header = (extract_dir / name).read_text().splitlines()[:1]
         if not header or not header[0].startswith("Date") or "10 Yr" not in header[0]:
             errors.append(f"{name} has no Date and 10 Yr columns")
+    rates_to = _check_exchange_rates(listed, extract_dir, errors)
 
     if errors:
         raise ValidationError(errors)
     return {"manifest_files": len(listed), "companies": len(config.COMPANIES),
             "price_symbols": len(symbols), "price_rows": rows, "latest_close": latest,
             "treasury_files": len(treasury), "price_warnings": warnings,
+            "exchange_rates_to": rates_to,
             "treasury_missing_years": missing_treasury_years(listed, as_of)}
 
 
@@ -319,7 +358,8 @@ def format_validation(summary: dict) -> str:
     """One line on what validate checked, and any Treasury year with no file."""
     text = (f"validate: {summary['manifest_files']} files, {summary['companies']} companies, "
             f"{summary['price_rows']:,} price rows; price warnings "
-            f"{summary['price_warnings'] or 'none'}")
+            f"{summary['price_warnings'] or 'none'}; exchange rates to quarter end "
+            f"{summary['exchange_rates_to']}")
     missing = summary.get("treasury_missing_years")
     if missing:
         text += ("; no Treasury curve file for " + ", ".join(map(str, missing))
