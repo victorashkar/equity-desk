@@ -36,14 +36,11 @@ A student or junior analyst researching a company usually moves between a screen
 - Past figures change. Each 10-K repeats earlier years, and 2,045 of 31,180 reported figures (6.6%) differ between the first filing and the latest, through stock splits, restatements and corrected errors.
 - Lines are missing. On the latest fiscal year only 83.3% of 25 core concepts are reported or derivable, and only 4 of 100 companies have all 25; a gap filled with zero looks like a real figure.
 
-This project answers that with one local tool where every figure keeps its tag, accession
-number and retrieval date, a missing figure reads "not available", and every ratio,
-valuation input and assistant answer is checked against the original SEC files.
+This project answers that with one local tool where every figure keeps its tag, accession number and retrieval date, a missing figure reads "not available", and every ratio, valuation input and assistant answer is checked against the original SEC files.
 
 ## Approach
 
-One rule for each of the three problems, then a check that goes back to the SEC files
-rather than to the app's own output.
+One rule for each of the three problems, then a check that goes back to the SEC files rather than to the app's own output.
 
 - Tag changes: a dictionary maps 45 concepts to 102 us-gaap tags in priority order (revenue
   alone has 6). For each fiscal year the first tag with a value wins and is shown as the
@@ -218,7 +215,8 @@ flowchart LR
         Q[queries<br/>read-only queries, formatting]
         SCR[screener<br/>filters, missing kept, sort last]
         SCAT[scatter<br/>screener rows on two metrics,<br/>division medians, not plotted]
-        IND[indicators<br/>SMA, EMA, RSI, MACD, Bollinger]
+        IND[indicators<br/>SMA, EMA, RSI, MACD, Bollinger, ATR]
+        RBT[rules_backtest<br/>an indicator rule on past prices:<br/>costs, stops, limits, ledger]
         VAL[valuation<br/>DCF at the WACC, sensitivity grid,<br/>scenarios, tornado;<br/>residual income for banks]
         PROJ[projection<br/>three statements behind<br/>the DCF, balance check]
         XLS[workbook<br/>the model as an .xlsx<br/>of live formulas]
@@ -296,6 +294,7 @@ flowchart LR
     BRG --> VAL & MULT
     DB --> CRD --> VAL & BT & XLS & APP
     DB --> DIV --> BT & WL & VAL & RISK
+    DB & IND --> RBT --> APP
     BC --> PR & VAL & EVAL
     VAL & MULT & PCT --> SUMM
     SRCH --> ASK

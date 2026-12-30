@@ -112,3 +112,22 @@ def test_sma50_on_real_closes_matches_sql_window(wh):
         assert ours[49:] == pytest.approx(sql[49:], rel=1e-9)
         r = [x for x in ind.rsi(closes) if x is not None]
         assert len(r) == len(closes) - 14 and all(0 <= x <= 100 for x in r)
+
+
+def test_atr_hand_checked():
+    # ATR(3). Bars (high, low, close): (10, 8, 9), (11, 9, 10), (12, 10, 11.5),
+    # (14, 13, 13.5), (13, 11, 11), (11.5, 9.5, 10).
+    # True range = the largest of high - low, |high - previous close| and
+    # |low - previous close|; none for the first bar.
+    #   bar 1: 2, |11 - 9| = 2, 0                 -> 2
+    #   bar 2: 2, |12 - 10| = 2, 0                -> 2
+    #   bar 3: 1, |14 - 11.5| = 2.5, 1.5          -> 2.5   (a gap up)
+    #   bar 4: 2, |13 - 13.5| = 0.5, 2.5          -> 2.5   (a fall from the close)
+    #   bar 5: 2, |11.5 - 11| = 0.5, 1.5          -> 2
+    # ATR at bar 3 = (2 + 2 + 2.5) / 3 = 2.166667; bar 4 = (2 x 2.166667 + 2.5) / 3
+    # = 2.277778; bar 5 = (2 x 2.277778 + 2) / 3 = 2.185185.
+    h, lo, c = [10, 11, 12, 14, 13, 11.5], [8, 9, 10, 13, 11, 9.5], [9, 10, 11.5, 13.5, 11, 10]
+    got = ind.atr(h, lo, c, 3)
+    assert got[:3] == [None] * 3
+    assert got[3:] == pytest.approx([2.166667, 2.277778, 2.185185], abs=1e-6)
+    assert ind.atr(h[:3], lo[:3], c[:3], 3) == [None] * 3
