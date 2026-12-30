@@ -41,8 +41,11 @@ import duckdb
 import pytest
 
 from equity_desk import config, pipeline
+from equity_desk import evaluation as E
 from equity_desk import exchange_rates as er
+from equity_desk import view_trace as vt
 from equity_desk.transform import load_models, render
+from equity_desk.views import segments as sgv
 
 
 def effect(con, ticker, year, country):
@@ -344,3 +347,95 @@ def test_validate_names_a_bad_or_unlisted_rate_file(extract_copy):
     text = " | ".join(e.value.errors)
     assert "Japan Yen has 2 rows with an unreadable date or a rate that is not positive" in text
     assert "Brazil Real has no row" in text
+
+
+# ------------------------------------------------------------------- the card
+def text(node) -> str:
+    if node is None or isinstance(node, (str, int, float)):
+        return "" if node is None else str(node)
+    if isinstance(node, (list, tuple)):
+        return " ".join(text(n) for n in node)
+    return text(getattr(node, "children", None))
+
+
+def test_the_block_draws_two_bars_a_country_with_the_rates_in_the_hover(wh):
+    style, options, year, control, fig, box, summary, table = sgv.fx_panel(
+        wh, "LLY", "geography", None, True)
+    assert (style, control, box, year) == ({}, {}, {}, 2025)
+    assert options[0] == {"label": "FY2025", "value": 2025}
+    bars = {t.name: dict(zip(t.y, t.x)) for t in fig.data}
+    assert bars[sgv.CURRENCY_TRACE]["Japan"] == pytest.approx(18.4025, abs=1e-4)
+    assert bars[sgv.LOCAL_TRACE]["Japan"] == pytest.approx(298.5975, abs=1e-4)
+    hover = fig.data[0].customdata[list(fig.data[0].y).index("Japan")]
+    assert hover[3] == "yen per US$: average 150.90 in FY2024, 149.60 in FY2025"
+    assert hover[4] == ("FY2024: 141.47 (2023-12-31), 151.34 (2024-03-31), 160.63 (2024-06-30), "
+                        "142.47 (2024-09-30), 156.85 (2024-12-31)")
+    assert summary.startswith("FY2025 against FY2024: revenue in ")
+    printed = text(table)
+    assert "Japan" in printed and "not available" in printed and er.REASONS["US dollars"] in printed
+
+
+def test_the_block_shows_only_with_the_geography_split(wh):
+    for ticker, axis in (("LLY", "product"), ("LLY", None), (None, "geography")):
+        assert sgv.fx_panel(wh, ticker, axis, None, True)[0] == {"display": "none"}
+
+
+def test_a_company_with_nothing_to_split_gets_reasons_and_no_chart(wh):
+    style, options, year, control, _, box, summary, table = sgv.fx_panel(
+        wh, "AAPL", "geography", None, False)
+    hide = {"display": "none"}
+    assert (style, options, year, control, box) == ({}, [], None, hide, hide)
+    assert summary.startswith("No change here can be split")
+    assert "Hong Kong and Taiwan" in text(table)
+
+
+def test_the_card_says_what_the_arithmetic_leaves_out():
+    note = " ".join(text(sgv.fx_section()).split())
+    for words in ("arithmetic on published exchange rates", "assumes every sale was made in the "
+                  "country's own currency", "ignores hedges and sales priced in US dollars",
+                  "not the company's own constant-currency figure"):
+        assert words in note
+
+
+@pytest.mark.parametrize("value,want", [(149.5975, "149.60"), (0.885125, "0.88513"),
+                                        (4117.26, "4,117.3"), (None, "not available")])
+def test_rate_text(value, want):
+    assert sgv.rate_text(value) == want
+
+
+# ------------------------------------------------ the checks catch a wrong value
+def test_the_view_trace_catches_a_moved_bar_and_a_changed_cell(wh):
+    ctx = vt.context(wh, config.EXTRACT_DIR, E.load_raw(), None)
+
+    def failures(panel):
+        ledger = vt.Ledger()
+        vt.check_currency(vt.Card(ledger, "LLY", "exchange rate"), ctx.sources("LLY"), *panel)
+        assert ledger.checked > 50
+        return [f["where"] for f in ledger.failures]
+    panel = list(sgv.fx_panel(wh, "LLY", "geography", 2025, True))
+    assert failures(panel) == []
+    bar = panel[4].data[1]
+    bar.x = [x + 1 if y == "Japan" else x for x, y in zip(bar.x, bar.y)]
+    assert failures(panel) == ["exchange rate FY2025 Exchange rate Japan"]
+    panel = list(sgv.fx_panel(wh, "LLY", "geography", 2025, True))
+    row = next(r for r in panel[7].children[1].children if text(r.children[0]) == "Japan")
+    row.children[3].children = "$19m"
+    assert failures(panel) == ["exchange rate FY2025 table Japan currency_effect"]
+
+
+def test_the_evaluation_catches_an_altered_effect_and_rate(wh):
+    con, raw = wh.cursor(), E.load_raw()
+    before = E.currency_checks(con, raw, config.EXTRACT_DIR)
+    assert before.checked == before.passed == 18_947
+    con.execute("BEGIN")
+    try:
+        # Moved between the two effects, so their sum still holds.
+        con.execute("UPDATE mart.currency_effects SET currency_effect = currency_effect + 1e6, "
+                    "local_effect = local_effect - 1e6 WHERE ticker = 'LLY' AND fiscal_year = 2025 "
+                    "AND country = 'Japan'")
+        con.execute("UPDATE raw.exchange_rates SET exchange_rate = 1 WHERE country = 'Japan' "
+                    "AND effective_date = '2024-12-31'")
+        after = E.currency_checks(con, raw, config.EXTRACT_DIR)
+    finally:
+        con.execute("ROLLBACK")
+    assert after.checked - after.passed == 3

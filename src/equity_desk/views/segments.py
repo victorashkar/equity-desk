@@ -22,16 +22,25 @@ dashed; the latest year's share of revenue beside its share of profit; and a
 table of that year's segments and reconciling items down to the consolidated
 figure. A margin beyond 100% either way runs off the chart and is named in
 the sentence, with its value in the hover and the 'Show data' table.
+
+With the geography split chosen, a block between the two splits each
+country's change in revenue between two fiscal years into the exchange rate
+and the sales in local currency (mart.currency_effects, exchange_rates.py):
+two bars per country, the ten quarter-end rates in the hover, and a table of
+every part of that year with its effects or the reason it has none. It opens
+on the latest year with a country to split.
 """
 
 from __future__ import annotations
 
+import math
 import textwrap
 
 import dash_bootstrap_components as dbc
 import plotly.graph_objects as go
-from dash import Input, Output, html
+from dash import Input, Output, ctx, dcc, html
 
+from .. import exchange_rates as er
 from .. import segments as sg
 from ..queries import NOT_AVAILABLE, fmt
 from . import theme
@@ -59,6 +68,8 @@ REASONS = {
                        "untagged intersegment eliminations, or a different revenue measure)",
     "no consolidated revenue": "no consolidated revenue is stored for the year",
 }
+FX_ID = "seg-fx"
+CURRENCY_TRACE, LOCAL_TRACE = "Exchange rate", "Local-currency sales"
 MARGIN_ID, MIX_ID = "seg-margin", "seg-mix"
 MARGIN_HEIGHT = 360
 COMPANY_TRACE = "Whole company"
@@ -263,6 +274,181 @@ def parts_table(parts: list[dict], year: dict | None) -> dbc.Table | html.P:
                                html.Th("XBRL tag and accession", scope="col")]))
     return dbc.Table([head, html.Tbody(body)], size="sm", className="mb-1 seg-table",
                      responsive=True)
+
+
+# ------------------------------------------------------------ exchange rates
+def rate_text(v: float | None) -> str:
+    """An exchange rate to five significant digits: 149.60, 0.88513, 4,117.3."""
+    if v is None:
+        return NOT_AVAILABLE
+    return f"{v:,.{max(0, 4 - math.floor(math.log10(v)))}f}"
+
+
+def fx_years(rows: list[dict]) -> list[int]:
+    """The fiscal years with at least one country split, newest first."""
+    return sorted({r["fiscal_year"] for r in rows if r["reason"] is None}, reverse=True)
+
+
+def reason_text(r: dict) -> str:
+    """Why a part has no effect: the reason in words, with the map's note."""
+    text = er.REASONS[r["reason"]]
+    if r["reason"] == "more than one currency" and r["note"]:
+        text += f" ({r['note']})"
+    if r["reason"] == "not one country":
+        text += f" (tagged {sg.local(r['member'])})"      # the printed label can be wrong
+    return text
+
+
+def average_text(r: dict) -> str:
+    """The two average rates of a split part, in the currency's name."""
+    y = r["fiscal_year"]
+    return (f"{r['currency_plural']} per US$: average {rate_text(r['prior_average_rate'])} in "
+            f"FY{y - 1}, {rate_text(r['average_rate'])} in FY{y}")
+
+
+def quarter_text(rates: dict, year: int, currency: str) -> str:
+    """The five rates of a year's average, each with the date it took effect."""
+    return f"FY{year}: " + ", ".join(
+        f"{q['rate']:g} ({q['effective_date']})" for q in rates.get((year, currency), []))
+
+
+def rates_hover(average: str, *years: str) -> str:
+    """The average and quarter-end rates over short lines, so the hover fits
+    a phone: a year's first rate, then two to a line."""
+    lines = average.split(": ")
+    for text in years:
+        q = text.split(", ")
+        lines += [", ".join(q[i:j]) for i, j in ((0, 1), (1, 3), (3, 5))]
+    return "<br>".join(lines)
+
+
+def fx_figure(rows: list[dict], rates: dict, dark: bool = True) -> go.Figure:
+    """Two bars per country, in US$ millions: what the exchange rate did to
+    the change in revenue and what sales in local currency did."""
+    t = theme.theme_tokens(theme.figure_theme(dark))
+    rows = sorted((r for r in rows if r["reason"] is None), key=lambda r: (r["revenue"], r["member"]))
+    text = {}
+    for r in rows:
+        cells = (average_text(r), quarter_text(rates, r["fiscal_year"] - 1, r["currency"]),
+                 quarter_text(rates, r["fiscal_year"], r["currency"]))
+        text[r["member"]] = (*cells, f"10-K {r['accession']}" + (
+            "" if r["prior_accession"] == r["accession"]
+            else f"<br>year before from 10-K {r['prior_accession']}"), rates_hover(*cells))
+    fig = go.Figure()
+    # Horizontal groups are drawn from the bottom up: the last trace is on top.
+    for key, name, colour in (("local_effect", LOCAL_TRACE, "chart-alloc-1"),
+                              ("currency_effect", CURRENCY_TRACE, "chart-alloc-2")):
+        fig.add_trace(go.Bar(
+            orientation="h", y=[_wrap(r["country"], 14) for r in rows], x=[_m(r[key]) for r in rows],
+            name=name, marker=dict(color=t[colour], line=dict(color=t["raised"], width=1)),
+            customdata=[[_period(r["fiscal_year"]), fmt(r[key], "usd"),
+                         f"{fmt(r['change'], 'usd')} ({fmt(r['prior_revenue'], 'usd')} to "
+                         f"{fmt(r['revenue'], 'usd')})", *text[r["member"]]] for r in rows],
+            hovertemplate="<b>%{customdata[0]}</b> " + name.lower() + " %{customdata[1]}<br>of a change "
+                          "of %{customdata[2]}<br>%{customdata[7]}<br>%{customdata[6]}<extra></extra>"))
+    _profit_layout(fig, t, dark, max(240, 90 + 42 * len(rows)))
+    fig.update_layout(barmode="group", bargap=0.3, legend_traceorder="reversed")
+    fig.update_xaxes(tickprefix="$", ticksuffix="m", tickformat=",.0f", zeroline=True, nticks=6,
+                     zerolinecolor=t["border-strong"])
+    return fig
+
+
+def fx_summary(rows: list[dict], year: int | None) -> str:
+    """The year in words: the countries together, then the one whose
+    exchange rate mattered most."""
+    if not rows:
+        return ""
+    if year is None:
+        return ("No change here can be split: it takes a part that is one country with one "
+                "currency other than the US dollar, with revenue in two years running. The table "
+                "gives the reason for each part.")
+    got = [r for r in rows if r["reason"] is None]
+    change, cur, loc = (sum(r[k] for r in got) for k in ("change", "currency_effect", "local_effect"))
+    many = len(got) > 1
+    who = f"the {len(got)} countries with one currency" if many else got[0]["country"]
+    text = (f"FY{year} against FY{year - 1}: revenue in {who} changed by {fmt(change, 'usd')}: "
+            f"{fmt(cur, 'usd')} from the exchange rate and {fmt(loc, 'usd')} from sales in local "
+            "currency.")
+    if many:
+        r = max(got, key=lambda r: (abs(r["currency_effect"]), r["member"]))
+        text += (f" The exchange rate mattered most in {r['country']}: {fmt(r['currency_effect'], 'usd')} "
+                 f"of a change of {fmt(r['change'], 'usd')}.")
+    left = len(rows) - len(got)
+    if left:
+        text += (f" {left} other {'part is' if left == 1 else 'parts are'} not available, each with "
+                 "its reason in the table.")
+    return text
+
+
+def fx_table(rows: list[dict]) -> dbc.Table | html.P:
+    """Every geography part of the year: its change split in two, or 'not
+    available' and why. A part is named by the map's country where it has
+    one, since a 10-K's label can be wrong (AMD's FY2024 10-K)."""
+    if not rows:
+        return html.P("")
+    right, y = "text-end", rows[0]["fiscal_year"]
+    body = []
+    for r in rows:
+        split = r["reason"] is None
+        na = "" if split else " na-value"
+        body.append(html.Tr([
+            html.Th(r["country"] or r["label"], scope="row", className="fw-normal"),
+            html.Td(fmt(r["revenue"], "usd"), className=right),
+            html.Td(fmt(r["change"], "usd"),
+                    className=right + ("" if r["change"] is not None else " na-value")),
+            html.Td(fmt(r["currency_effect"], "usd"), className=right + na),
+            html.Td(fmt(r["local_effect"], "usd"), className=right + na),
+            html.Td(average_text(r) if split else reason_text(r), className="small text-muted")]))
+    heads = [(f"FY{y}", None), ("Revenue", right), (f"Change on FY{y - 1}", right),
+             (CURRENCY_TRACE, right), (LOCAL_TRACE, right), ("Rates used, or why not available", None)]
+    # The last column holds a sentence: kept wide so that a phone scrolls to it.
+    cells = [html.Th(h, scope="col", className=c) for h, c in heads]
+    cells[-1].style = {"minWidth": "18rem"}
+    return dbc.Table([html.Thead(html.Tr(cells)),
+                      html.Tbody(body)], size="sm", className="mb-1 seg-table", responsive=True)
+
+
+def fx_panel(con, ticker: str | None, axis: str | None, year: int | None, dark: bool) -> tuple:
+    """(the block's style, the year options, the year, its control's style,
+    figure, the figure box's style, the sentence, the table). Shown only on
+    the geography axis; a year the company has no country for opens on its
+    latest, or, with none at all, the table explains the latest year."""
+    hide = {"display": "none"}
+    rows = er.effects(con, ticker) if ticker and axis == "geography" else []
+    if not rows:
+        return hide, [], None, hide, empty_figure(dark), hide, "", html.P("")
+    years_ = fx_years(rows)
+    options = [{"label": f"FY{y}", "value": y} for y in years_]
+    if not years_:
+        last = max(r["fiscal_year"] for r in rows)
+        shown = [r for r in rows if r["fiscal_year"] == last]
+        return {}, [], None, hide, empty_figure(dark), hide, fx_summary(shown, None), fx_table(shown)
+    if year not in years_:
+        year = years_[0]
+    shown = [r for r in rows if r["fiscal_year"] == year]
+    return ({}, options, year, {}, fx_figure(shown, er.year_rates(con, ticker), dark), {},
+            fx_summary(shown, year), fx_table(shown))
+
+
+def fx_section() -> html.Div:
+    return html.Div(id="segment-fx", className="seg-profit", style={"display": "none"}, children=[
+        html.H3("How much of each country's change is the exchange rate", className="h6 mt-3 mb-1"),
+        dbc.Row(id="segment-fx-control", className="g-2 align-items-center mb-1", children=[
+            dbc.Col(html.Label("Change on the year before, for", htmlFor="segment-fx-year",
+                               className="small"), width="auto"),
+            dbc.Col(dcc.Dropdown(id="segment-fx-year", clearable=False, searchable=False),
+                    xs=5, md=3, lg=2)]),
+        html.P(id="segment-fx-summary", className="small mb-2"),
+        html.Div(id="segment-fx-box", children=graph_with_data(FX_ID, GRAPH_CONFIG)),
+        html.P(["This is arithmetic on published exchange rates. It assumes every sale was made in "
+                "the country's own currency, so it ignores hedges and sales priced in US dollars, and "
+                "it is not the company's own constant-currency figure. A year's rate is the average "
+                "of the US Treasury's rates at the five quarter ends that bound its quarters, the "
+                "first and last at half weight. The Treasury sets a rate once a quarter, so a fiscal "
+                "year that ends a few days before the calendar quarter reads the quarter before; the "
+                "hover gives every rate with the date it took effect."],
+               className="small text-muted mb-2 mt-1"),
+        html.Div(id="segment-fx-table")])
 
 
 # ------------------------------------------------------------ segment profit
@@ -540,6 +726,7 @@ def segment_card() -> dbc.Card:
                     "Hover a bar for its share, growth, XBRL tag and accession."],
                    className="small text-muted mb-2 mt-1"),
             html.Div(id="segment-table"),
+            fx_section(),
             html.Div(className="seg-profit", children=[
                 html.H3("Profit by business segment", className="h6 mt-3 mb-1"),
                 html.P(id="segment-profit-summary", className="small mb-2"),
@@ -581,6 +768,18 @@ def register(app, db) -> None:
                   Input("theme-light", "value"))
     def _segments(ticker, axis, light):
         return segment_panel(db.cursor(), ticker, axis, theme_name(light) == "dark")
+
+    @app.callback(Output("segment-fx", "style"), Output("segment-fx-year", "options"),
+                  Output("segment-fx-year", "value"), Output("segment-fx-control", "style"),
+                  Output(FX_ID, "figure"), Output("segment-fx-box", "style"),
+                  Output("segment-fx-summary", "children"), Output("segment-fx-table", "children"),
+                  Input("ticker", "value"), Input("segment-axis", "value"),
+                  Input("segment-fx-year", "value"), Input("theme-light", "value"))
+    def _currency(ticker, axis, year, light):
+        # A new company opens on its own latest year.
+        if ctx.triggered_id == "ticker":
+            year = None
+        return fx_panel(db.cursor(), ticker, axis, year, theme_name(light) == "dark")
 
     @app.callback(Output(MARGIN_ID, "figure"), Output("segment-margin-box", "style"),
                   Output(MIX_ID, "figure"), Output("segment-mix-box", "style"),
