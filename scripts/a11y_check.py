@@ -130,6 +130,41 @@ def order_faults(items: list[dict], width: int) -> list[str]:
     return faults
 
 
+# Counts the requests Dash's callbacks have open, from before the page's own
+# scripts run, and notes when the last one was sent or answered.
+CALLBACKS_JS = r"""(() => {
+  const net = window.__edCallbacks = {open: 0, last: performance.now()};
+  const send = window.fetch;
+  window.fetch = function (input) {
+    const answer = send.apply(this, arguments);
+    if (!String((input && input.url) || input).includes('_dash-update-component')) return answer;
+    net.open += 1;
+    net.last = performance.now();
+    const done = () => { net.open -= 1; net.last = performance.now(); };
+    answer.then((r) => r.clone().text()).then(done, done);
+    return answer;
+  };
+})();"""
+# Longer than the 350 ms assets/address.js waits before it writes the address.
+QUIET_MS = 600
+
+
+def watch_callbacks(page: Page) -> None:
+    """Count callbacks on every page loaded from here on, for settled()."""
+    page.call("Page.enable")        # the script below runs only with the Page domain on
+    page.call("Page.addScriptToEvaluateOnNewDocument", source=CALLBACKS_JS)
+
+
+def settled(page: Page, seconds: float = 60) -> None:
+    """Wait until every callback is answered and none has started for
+    QUIET_MS, so what is read next is the answer to the last key or click. A
+    fixed sleep is not enough on a slow machine: the answer to one slider's
+    move then arrives while the next slider is being checked."""
+    page.wait("window.__edCallbacks.open === 0"
+              f" && performance.now() - window.__edCallbacks.last >= {QUIET_MS}",
+              "the callbacks to finish", seconds)
+
+
 def set_width(page: Page, width: int) -> None:
     page.call("Emulation.setDeviceMetricsOverride", width=width, height=900,
               deviceScaleFactor=1, mobile=width < 768)
@@ -145,6 +180,9 @@ def set_theme(page: Page, theme: str) -> None:
 
 
 def open_tab(page: Page, label: str, ready: str) -> None:
+    # A click made while a page load's callbacks still run can be undone by
+    # them: the address sets the tab.
+    settled(page)
     page.js(f"[...document.querySelectorAll('#main-tab a, #main-tab button')]"
             f".find(e => e.innerText.trim() === {json.dumps(label)}).click()")
     # The app hides the other views when the server answers; until then the old
@@ -242,6 +280,7 @@ def keyboard_walk(page: Page) -> dict:
     if after_skip.get("role") != "tab" or after_skip.get("text") != "Company":
         faults.append(f"after the skip link, Tab reached {after_skip}, not the Company tab")
     n_sliders = page.js("document.querySelectorAll('#dcf-card-box [role=slider]').length")
+    settled(page)
     # Each slider's value on load: Tab alone must never change one.
     loaded = page.js("[...document.querySelectorAll('#dcf-card-box [role=slider]')]"
                      ".map(e => e.getAttribute('aria-valuenow'))")
@@ -258,6 +297,7 @@ def keyboard_walk(page: Page) -> dict:
             faults.append(f"slider '{a['name']}' was {loaded[len(sliders)]} on load and "
                           f"{before_value} after Tab reached it")
         arrow(page, "ArrowRight")
+        time.sleep(0.4)     # the key's own callback has started before settled() looks
         try:
             page.wait(f"document.activeElement.getAttribute('aria-valuenow') !== "
                       f"{json.dumps(before_value)}", "the slider to move", 10)
@@ -274,9 +314,12 @@ def keyboard_walk(page: Page) -> dict:
         except RuntimeError as e:
             moved = waterfall = False
             faults.append(f"slider '{a['name']}': {e}")
-        after = page.js(ACTIVE_JS) or {}
+        settled(page)
+        after, after_result = page.js(ACTIVE_JS) or {}, page.js(RESULT_JS)
         arrow(page, "ArrowLeft")
+        # The next slider is compared with the value after this move.
         time.sleep(0.4)
+        settled(page)
         back = page.js(ACTIVE_JS) or {}
         if not a["name"]:
             faults.append(f"slider {len(sliders) + 1} has no label")
@@ -284,8 +327,9 @@ def keyboard_walk(page: Page) -> dict:
         # loaded value when that is off the grid, as most defaults are).
         if moved and not float(back.get("now")) < float(after.get("now")):
             faults.append(f"slider '{a['name']}' did not move down on the left arrow")
-        # By now the waterfall has redrawn, so an idle slider's value had time to change.
-        recomputed = moved and page.js(RESULT_JS) != before_result if label == IDLE_SLIDER else moved
+        # Every callback of the move was answered before after_result was read,
+        # so an idle slider's value had time to change.
+        recomputed = moved and after_result != before_result if label == IDLE_SLIDER else moved
         if label == IDLE_SLIDER and recomputed:
             faults.append(f"slider '{a['name']}' changed the value with stock pay already in the margin")
         sliders.append({"label": a["name"], "value": before_value, "after_right": after.get("now"),
@@ -322,7 +366,7 @@ def address_walk(page: Page, base: str) -> dict:
         page.wait(f"window.location.search === {json.dumps(address)}"
                   + (f" && {RESULT_JS} === {json.dumps(result)}" if result else ""),
                   f"the address {address}", 30)
-        time.sleep(0.8)
+        settled(page)
         return state()
 
     def expect(ok: bool, what: str, st: dict) -> None:
@@ -335,7 +379,7 @@ def address_walk(page: Page, base: str) -> dict:
         page.call("Page.navigate", url=f"{base}/{search}")
         page.wait(f"{RESULT_JS} !== '' && document.querySelector('#dcf-tornado .main-svg') !== null",
                   "the DCF card", 120)
-        time.sleep(2.0)
+        settled(page)
         return state()
 
     start = f"?ticker={TICKER}"
@@ -348,7 +392,7 @@ def address_walk(page: Page, base: str) -> dict:
             arrow(page, "ArrowRight")
             page.wait(f"new URLSearchParams(window.location.search).has({json.dumps(k)})"
                       f" && {RESULT_JS} !== {json.dumps(shots[-1]['result'])}", f"{k} in the address", 30)
-            time.sleep(0.8)
+            settled(page)
             shots.append(state())
             expect(shots[-1]["entries"] == shots[-2]["entries"] + 1 and k + "=" in shots[-1]["summary"],
                    f"moving slider {i + 1} adds {k} to the address and the summary link, one history entry",
@@ -371,7 +415,7 @@ def address_walk(page: Page, base: str) -> dict:
         page.js("[...document.querySelectorAll('#main-tab a, #main-tab button')]"
                 ".find(e => e.innerText.trim() === 'Learn').click(); true")
         page.wait("new URLSearchParams(window.location.search).has('m')", "m in the address", 30)
-        time.sleep(1.5)
+        settled(page)
         st = state()
         expect(page.js("document.getElementById('learn-view').offsetParent !== null"),
                "a move followed at once by another tab leaves that tab open", st)
@@ -450,6 +494,7 @@ def company_shown(page: Page, ticker: str, name_start: str) -> None:
               " && (document.getElementById('company-meta') || {}).innerText"
               f" && document.getElementById('company-meta').innerText.toUpperCase().includes({json.dumps(name_start)})",
               f"{ticker} in the Company view", 60)
+    settled(page)
 
 
 def search_walk(page: Page) -> dict:
@@ -669,6 +714,7 @@ def main() -> int:
     try:
         url = f"{base}/?ticker={TICKER}"
         page = first_page(cdp)
+        watch_callbacks(page)
         set_width(page, 1280)
         theme_check = system_theme_check(page, base)
         report["system_theme"] = theme_check

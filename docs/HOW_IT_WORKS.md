@@ -4907,7 +4907,14 @@ its value (Coca-Cola's revenue growth went from 3.689% to 3.5%, which
 changed the DCF), so the box was removed. A second walk checks the sliders'
 address (section 8): two moves, Back, Back, Forward and a reload. It found a fault
 too: the address is written a moment after the last move, and a reader who had
-opened another tab by then was pulled back to the Company tab. What this does not prove: no person
+opened another tab by then was pulled back to the Company tab. The walk once
+blamed the app for its own haste, too. It moved a slider back, waited a fixed
+0.4 seconds and went on to the stock pay slider, which must leave Coca-Cola's
+value alone. On a slow machine the answer to the move before arrived only
+then, the value changed, and the stock pay slider was blamed. The script now
+counts the requests the page has open and reads a value only once all of them
+are answered and none has started for 0.6 seconds, like waiting for a
+calculator to finish before pressing the next key. What this does not prove: no person
 has used the app with a real screen reader, and an automatic checker catches
 only part of what makes a page hard to use.
 
