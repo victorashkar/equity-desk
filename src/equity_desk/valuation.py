@@ -220,6 +220,10 @@ COUNT_SBC = "count_sbc"
 # the WACC's cost of debt is the 10-year Treasury plus the default spread of
 # the rating the latest interest coverage maps to (credit.py), not the slider.
 SYNTHETIC_DEBT = "synthetic_debt"
+# The projection's other non-operating income switch (projection.py): it moves
+# net income and cash below operating income, never the DCF.
+OTHER_INCOME = "other_income"
+BILL_TENOR = "3 Mo"           # the Treasury bill the projection's cash earns when untagged
 
 
 @dataclass(frozen=True)
@@ -1882,6 +1886,10 @@ class Inputs:
     # The latest fiscal year's synthetic rating from mart.credit_metrics
     # (credit.Rating), or None when the company has no row there.
     credit: "credit.Rating | None" = None
+    # The latest 3-month Treasury bill yield (a fraction) and its date: what
+    # the projection's cash earns where no interest income is tagged.
+    bill_yield: float | None = None
+    bill_date: str | None = None
 
     @property
     def synthetic_cost_of_debt(self) -> float | None:
@@ -2483,10 +2491,11 @@ ORDER BY f.fiscal_year
 """
 
 
-def risk_free_rate(con) -> tuple[float, str] | None:
-    """Latest stored 10-year Treasury par yield, as a fraction, and its date."""
+def risk_free_rate(con, tenor: str = "10 Yr") -> tuple[float, str] | None:
+    """Latest stored Treasury par yield of a maturity (the 10-year, unless
+    asked for another), as a fraction, and its date."""
     row = con.execute("SELECT arg_max(yield_pct, date), max(date) FROM raw.treasury_yields "
-                      "WHERE tenor = '10 Yr'").fetchone()
+                      "WHERE tenor = ?", [tenor]).fetchone()
     if row is None or row[0] is None:
         return None
     return row[0] / 100, str(row[1])
@@ -2559,7 +2568,7 @@ def company_inputs(con, ticker: str) -> Inputs:
                          [ticker]).fetchone()
     price = con.execute("SELECT arg_max(close, date), max(date) FROM raw.prices "
                         "WHERE symbol = ? AND asset_class = 'stock'", [ticker]).fetchone()
-    rf = risk_free_rate(con)
+    rf, bill = risk_free_rate(con), risk_free_rate(con, BILL_TENOR)
     last = rows[-1] if rows else {}
     # The stored closes are restated for every later split, so a cover-page
     # count dated before a split is put on their basis.
@@ -2599,4 +2608,5 @@ def company_inputs(con, ticker: str) -> Inputs:
                   sbc_in_margin=sbc_in_margin(rows), record=three_year_record(rows),
                   share_classes=cover_share_classes(con, ticker),
                   da_share=da_share_default(rows),
-                  credit=credit.latest_rating(con, ticker, last.get("fiscal_year")))
+                  credit=credit.latest_rating(con, ticker, last.get("fiscal_year")),
+                  bill_yield=bill[0] if bill else None, bill_date=bill[1] if bill else None)

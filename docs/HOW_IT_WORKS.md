@@ -270,8 +270,8 @@ downloaded files without a new download.
 **How often rules 3 and 4 matter.** `python -m equity_desk.xbrl_normalise`
 counts both on the committed extract. Tag changes are common: 41 of the 100
 companies filed revenue under more than one tag over the years. Changed
-figures are common too: for 2,002 of 30,482 company-concept-years (6.6%) the
-latest 10-K shows a different number from the one first filed. 1,398 of them move by
+figures are common too: for 2,045 of 31,180 company-concept-years (6.6%) the
+latest 10-K shows a different number from the one first filed. 1,423 of them move by
 less than 5%. Some are large and have a plain reason: after
 Amazon's 20-for-1 split in 2022, its FY2021 diluted share count went from
 515m to 10,296m, because every earlier share count is restated for a split.
@@ -321,8 +321,8 @@ mistake. Two examples, both checked by hand against the printed 10-Ks in
 | Walmart FY2023 diluted EPS | $4.27, FY2023 10-K (0000104169-23-000020), page 54 | $1.42, FY2025 10-K (0000104169-25-000021), page 53 | -$2.85 (-66.7%) | stock split, 3-for-1 (4.27 / 3 = 1.4233, printed 1.42) |
 | Walmart FY2023 diluted shares | 2,734m, same 10-K, page 54 | 8,202m, same 10-K, page 53 | +5,468m (+200%) | stock split, 3-for-1 (2,734 x 3 = 8,202) |
 
-Across the 100 companies, 2,002 of the 30,482 reported figures changed: 78
-are split effects and 1,924 other revisions. The dbt build checks the table
+Across the 100 companies, 2,045 of the 31,180 reported figures changed: 78
+are split effects and 1,967 other revisions. The dbt build checks the table
 with 13 rules, among them one row per company, line and year, a known ticker
 for every row, and change = latest - first on every row.
 
@@ -4058,8 +4058,12 @@ DCF's sliders and switches.
 
 1. *The income statement.* Revenue and operating income are the DCF's
    (revenue growing at the growth slider, times the operating margin).
-   Interest is the cost of debt slider times the debt at the start of the
-   year. Tax is the tax rate on what is left. What remains is net income.
+   Interest paid is the cost of debt slider times the debt at the start of
+   the year. Interest earned is a rate from the filings times the cash and
+   short-term investments at the start of the year. Other non-operating
+   income (stakes in other companies, investment gains, pension items) is
+   its usual share of revenue. Tax is the tax rate on what is left. What
+   remains is net income.
 2. *The cash flow statement starts from net income.* It adds back
    depreciation, because depreciation is a cost on the income statement
    but no cash leaves that year; subtracts the extra cash tied up in
@@ -4078,9 +4082,27 @@ of net income that reached equity but not cash, or capex that left cash
 but never reached PP&E, would show as a gap. The card prints the gap for
 every year, and the tests require it to be under $1.
 
+**Why interest is on the opening balance.** Try it the other way. Suppose
+interest were earned on the average of the year's opening and closing cash.
+The closing cash depends on net income, net income depends on interest, and
+interest depends on the closing cash. Each number needs the other two first:
+a circular reference. Excel refuses such a formula unless "iterative
+calculation" is switched on, and then it guesses, recalculates and guesses
+again until the numbers stop moving. That can hide mistakes (one #REF! in the
+loop feeds itself and stays after the cause is fixed), it can settle on a
+different number on another machine, and nobody can follow it with a pencil.
+
+The opening balance is known before the year starts, so every line can be
+worked once, top to bottom: interest, net income, cash. Coca-Cola's FY2026
+interest income is 7.84% x the $13,872m it opened with = $1,087m, whatever
+happens during the year. The price is a small delay: cash that arrives
+during FY2026 starts earning in FY2027. Coca-Cola's cash grows by $2,669m
+that year, so averaging would add about 7.84% x half of that, $105m before
+tax or 0.7% of income before tax. The same rule holds for interest on the debt.
+
 **Where each assumption comes from.** Seven are the DCF's sliders
 (growth, margin, tax, reinvestment, working capital, stock pay, cost of
-debt), so a slider move changes the DCF and the statements together. Three
+debt), so a slider move changes the DCF and the statements together. Six
 are read from the filings by stated rules:
 
 - depreciation is its share of revenue over the last three fiscal years,
@@ -4091,7 +4113,34 @@ are read from the filings by stated rules:
   (dividends paid / net income; none in a loss year; 0%, said so, when no
   dividends are tagged, as at Amazon or Netflix);
 - debt stays at its last ratio to revenue, so the company borrows more as
-  it grows, and pays interest on the debt it starts each year with.
+  it grows, and pays interest on the debt it starts each year with;
+- the interest rate on cash is interest income / the average of the year's
+  opening and closing cash and short-term investments, the middle value of
+  the last three years. The middle value (the median) ignores one odd year:
+  Williams's three rates are 6.9%, 6.1% and 65%, the last because its cash
+  had run down to almost nothing. Short-term investments count because the
+  interest comes from them too: Alphabet's $4,337m over its cash alone would
+  be 16%, over both it is 3.90%. A company that no longer tags interest
+  income (Apple since fiscal 2024) earns the 3-month Treasury bill yield,
+  4.45% on 21 December 2026;
+- other non-operating income is what is left between operating income and
+  income before tax once both interest lines are taken out, as a share of
+  revenue over three years. Where interest income or expense is not tagged
+  the two cannot be separated from the rest, so the share is 0% and says
+  so: holding the lump would count interest twice;
+- buybacks are the share of net income spent on repurchases over three years
+  (from the capital allocation table of section 3's card), none in a loss
+  year and never more than the cash there is.
+
+Other income is the least predictable line. Alphabet's FY2025 has $26,186m of
+it, of which $24,080m are gains on shares it owns in other companies, and a
+three-year share spreads that over every future year. The switch above the chart sets the line to zero, to
+see net income without it; it goes into the address (`other=0`) and the
+workbook with the sliders.
+
+CVS and UnitedHealth own insurers and book their investment income in
+revenue, so operating income already holds it. They get no interest line:
+adding one would count the same dollars twice.
 
 Everything else on the balance sheet (goodwill, brands, investments,
 leases, deferred taxes, minority interests, other liabilities) is one line,
@@ -4110,22 +4159,52 @@ and shareholders, unlevered free cash flow, is NOPAT + depreciation - capex
 - the increase in working capital - stock pay. With capex built as above,
 that is NOPAT - capex beyond depreciation - working capital - stock pay:
 the DCF's free cash flow, line for line, and the tests require the two to
-be equal exactly, not just close. Net income is NOPAT less the after-tax
-interest, so the change in cash is unlevered free cash flow - interest x
-(1 - tax rate) + new debt - dividends.
+be equal exactly, not just close. Interest income and other income are not
+operating, and buybacks are financing, so none of the three can touch it or
+the value per share. Net income is NOPAT plus the after-tax interest and
+other income, so the change in cash is unlevered free cash flow + (interest
+income + other income - interest) x (1 - tax rate) + new debt - dividends -
+buybacks.
+
+**Buybacks, the share count and earnings per share.** A buyback does three
+things: cash falls, equity falls by the same amount, and there are fewer
+shares. How many fewer depends on the price paid, so the card needs a price
+for each year. It takes the latest close and grows it at the cost of equity
+less the dividend, which is the return the DCF says shareholders require: a
+consistent assumption, not a forecast. Earnings per share is net income over
+the average of the opening and closing count.
+
+Part of every buyback only undoes the shares given to staff. The statements
+already charge that stock pay as if it were cash, so the buyback line is the
+total less the stock pay, and only that part shrinks the count. Apple in
+FY2027: 80.5% of $135,673m of net income is $109,226m; stock pay is $15,375m;
+the other $93,851m at $376.02 a share retires 249.6m of 14,532.2m shares.
+Earnings per share come out at $9.42, against $8.98 filed for FY2026.
+
+The last per-share line is the DCF value per share at each year end: the
+value of the DCF's remaining years, less the debt and plus the cash then on
+the balance sheet, over the shares then left. It starts at the DCF card's
+value. It shows what a buyback does to those who stay: Apple's DCF value is
+$144.73 and the projected price $376.02, so each share retired costs more
+than twice what the model says it is worth, and the value per share grows
+more slowly than it would have with the cash kept. Bought below value, the
+same buyback would raise it.
 
 **What it shows.** For Coca-Cola on the defaults (WORKED_EXAMPLE.md, step
-13), FY2026 net income is $8,796m against $13,107m filed for FY2025,
-because the projection carries forward only operating income and not the
-$3,890m of interest income, bottler profits and other income between
-operating income and income before tax in FY2025. Return on opening equity
-starts at 27.3% and drifts to 24.1% by FY2030, and cash climbs from 21.4% of
-revenue to 47.4%: debt grows with revenue and 72.83% of profit is paid out,
-so the cash the business makes has nowhere to go. A real Coca-Cola would
-buy back shares or repay debt. The DCF value does not depend on that,
-since it values the free cash flow, but the statements show what the
-defaults leave idle. McDonald's, whose equity is negative, gets no return
-on equity until the projected profits make its opening equity positive.
+13), FY2026 net income is $12,336m against $13,107m filed for FY2025. Without
+interest on cash and other income it would be $8,796m, because $3,890m of
+FY2025's income before tax came from interest, bottler profits and other
+income. Return on opening equity starts at 38.3% and drifts to 36.8% by
+FY2030, and cash climbs from 21.4% of revenue to 43.2%: debt grows with
+revenue and 86.8% of profit is paid out in dividends and buybacks, so part of
+the cash the business makes still has nowhere to go. The DCF value does not
+depend on that, since it values the free cash flow, but the statements show
+what the defaults leave idle. Other companies show the opposite: Lowe's and
+CSX spend all their cash on buybacks and the card says the buyback was cut,
+and Duke Energy's cash turns negative, because it builds more than it earns
+and its debt is only allowed to grow with revenue. McDonald's, whose equity
+is negative, gets no return on equity until the projected profits make its
+opening equity positive.
 
 **Stock pay, counted once.** The operating margin the DCF starts from is
 GAAP operating income / revenue, and GAAP operating income is already after
@@ -4145,12 +4224,16 @@ buyback for every company, counting stock pay twice for the first group;
 these statements, by showing the operating income the margin comes from,
 are where the double count was found.
 
-**What it leaves out.** Cash earns no interest (so interest does not
-depend on cash and nothing has to be solved in a loop); income between
-operating income and income before tax is not projected; buybacks beyond
-the stock pay line, acquisitions and other investing are not projected;
-net income is to all owners, minority interests included; and a projected
-loss earns a tax credit at the tax rate, as the DCF's NOPAT does.
+**What it leaves out.** Acquisitions and other investing are not projected.
+Long-term securities (Apple's $80,213m, more than its cash) earn nothing
+here, since only cash and short-term investments are counted; where a company
+tags the interest on them the rate comes out too high instead (Philip Morris
+14.8%, Marriott 10.9%), and the card flags a rate above twice the Treasury
+bill's. All buybacks are made at the year-end price. Net income is to all
+owners, minority interests included, so earnings per share are slightly high
+where those are large. The share count starts from the latest cover page,
+which can be up to a year newer than the balance sheet. A projected loss
+earns a tax credit at the tax rate, as the DCF's NOPAT does.
 
 **How it is checked.** A toy company is worked by hand for two years in
 `tests/test_projection.py`: revenue 1,000 growing 10%, margin 20%, tax 25%,
@@ -4160,7 +4243,11 @@ depreciation 55, capex 88, working capital 10, dividends 75, new debt 40,
 and no stock pay line, as the margin already holds it; cash up 72 to 222;
 net assets 222 + 110 + 333 + 350 = 1,015 = debt 440 + equity 575; unlevered
 free cash flow 122, the DCF's. With the switch off the 11 of stock pay
-(1.0% of revenue) is added back: operating cash flow 206, equity 586. Then
+(1.0% of revenue) is added back: operating cash flow 206, equity 586. The
+same company is worked again with 200 of cash and investments earning 4%,
+other income of 1% of revenue and 40% of profit spent on buybacks: net income
+164.25, cash 174.425, 97.39 shares left of 100, earnings per share 1.664, and
+free cash flow still 122. Apple's FY2027 is worked from its three 10-Ks. Then
 all 55 companies with a full default DCF: every projected year balances
 (the largest gap is $0.0002, a rounding of the floating point), each year's
 cash is last year's plus the cash flow total, and the unlevered free cash
@@ -4179,9 +4266,10 @@ as numbers: it contains the calculation.
 **What is in it.**
 
 - *Inputs.* One row per input: the eleven slider assumptions, the 10-year
-  Treasury yield, the two switches (1 = on), the latest 10-K's revenue,
+  Treasury yield, the switches (1 = on), the latest 10-K's revenue,
   debt, cash, the other bridge lines and the share count, and the
-  projection's two rules (depreciation to revenue, payout ratio). Each row
+  projection's rules (depreciation to revenue, payout ratio, interest rate
+  on cash, other income to revenue with its switch, buybacks to net income). Each row
   says where the number comes from: whether it is the company default or a
   value you set, the rule and the figures it used, the XBRL tags, and the
   accession numbers of the 10-Ks behind it. Inputs are blue, and each has
@@ -4190,7 +4278,8 @@ as numbers: it contains the calculation.
   document.
 - *Projection.* Revenue, NOPAT, capex beyond depreciation, working capital,
   stock pay and free cash flow for years 1 to 5, then the three statements
-  of the section above, every cell a formula on the Inputs.
+  and per-share lines of the section above, every cell a formula on the
+  Inputs. No cell depends on itself, so iterative calculation stays off.
 - *DCF.* Cost of equity, the WACC, each year's discount factor and present
   value, the terminal value, the bridge from enterprise value to equity
   value, and the value per share.
@@ -4210,16 +4299,16 @@ workbook disagree, one of them is wrong. `tests/test_workbook.py` runs every
 formula of the exported file through the `formulas` package, a Python
 program that calculates Excel formulas the way Excel does and shares no
 code with this project, and compares the results with the app. For
-Coca-Cola at the card's default sliders the workbook has 310 formula cells;
-its value per share ($58.35), all 25 grid cells and all 170 projected
-numbers equal the app's to the cent (the largest difference is $0.00004, on
+Coca-Cola at the card's default sliders the workbook has 520 formula cells;
+its value per share ($58.35), all 25 grid cells and all 220 projected
+numbers equal the app's to the cent (the largest difference is $0.00008, on
 lines of billions of dollars, from the order a computer adds decimals in).
 Typing 6% into the growth cell gives $65.63, which is what the card shows
 with the growth slider at 6.0. JPMorgan's residual income workbook gives
 $179.34, and $191.43 with ROE typed as 15%, both the card's. A toy company
 is worked by hand in the test: revenue 1,000 growing 10% gives 1,100 in
-year 1, NOPAT 1,100 x 20% x 75% = 165, free cash flow 165 - 33 - 10 - 11 =
-111, the WACC 4% + 1 x 5% = 9%. The test also checks that no cell outside
+year 1, NOPAT 1,100 x 20% x 75% = 165, free cash flow 165 - 33 - 10 =
+122, the WACC 4% + 1 x 5% = 9%. The test also checks that no cell outside
 Inputs holds a typed number, so no result has been pasted in.
 
 **What it does not do.** The rules behind the defaults (a three-year sum,
@@ -4315,6 +4404,7 @@ slider you did not touch is not written, so a plain `?ticker=KO` always means
 | `wacc_erp` | equity risk premium | `tr` | beta on total returns (1 on) |
 | `wacc_kd` | cost of debt | `roe`, `payout` | banks: ROE, payout ratio |
 | `wacc_debt` | debt weight | `coe`, `fade` | banks: cost of equity, fade |
+| `other` | projection's other income (0 off) | | |
 
 **What is refused.** `g=4` is the easy mistake: 4 means 400%, far outside the
 slider's -10% to 25%. The app could quietly use 25%, but then you would read
@@ -4817,7 +4907,14 @@ its value (Coca-Cola's revenue growth went from 3.689% to 3.5%, which
 changed the DCF), so the box was removed. A second walk checks the sliders'
 address (section 8): two moves, Back, Back, Forward and a reload. It found a fault
 too: the address is written a moment after the last move, and a reader who had
-opened another tab by then was pulled back to the Company tab. What this does not prove: no person
+opened another tab by then was pulled back to the Company tab. The walk once
+blamed the app for its own haste, too. It moved a slider back, waited a fixed
+0.4 seconds and went on to the stock pay slider, which must leave Coca-Cola's
+value alone. On a slow machine the answer to the move before arrived only
+then, the value changed, and the stock pay slider was blamed. The script now
+counts the requests the page has open and reads a value only once all of them
+are answered and none has started for 0.6 seconds, like waiting for a
+calculator to finish before pressing the next key. What this does not prove: no person
 has used the app with a real screen reader, and an automatic checker catches
 only part of what makes a page hard to use.
 
@@ -5168,7 +5265,7 @@ segment's sales, goes to the passage search.
   2025, while its revenue was read from a tag that covers commissions and
   fees only; reading its net revenue instead (section 2) cleared them.
 
-## 14. The evaluation suite: 2,463,430 checks and 540 questions
+## 14. The evaluation suite: 2,472,231 checks and 540 questions
 
 Section 13 lists tests written for one case at a time. The evaluation suite
 (`python -m equity_desk.evaluation`) checks everything at once, and its
@@ -5180,7 +5277,7 @@ with `--freeze`.
 
 To see this for yourself, run `python -m equity_desk.evaluation --check`. It
 takes about three minutes and prints, among other lines, "Financial checks:
-2,463,386 of 2,463,430 pass" and "Questions: 540", then "No score below
+2,472,187 of 2,472,231 pass" and "Questions: 540", then "No score below
 results/eval_scores.json." Those totals are the `counts` at the top of that
 file. The automatic build runs the same command in the step called
 "Evaluation suite" in `.github/workflows/ci.yml`. If any score, or the number
@@ -5195,7 +5292,7 @@ the checks that fail.
 The checks read the SEC files as downloaded (the committed extract), not the
 database, and compare.
 
-- **Facts (32,564 checks, all pass).** For every figure in the database: does
+- **Facts (33,262 checks, all pass).** For every figure in the database: does
   the SEC file contain exactly this value, under this tag, for this period,
   in this 10-K? Is a revenue or cash flow figure a full year (350 to 380 days,
   not a quarter)? Has no later 10-K restated it (section 2's "latest filing
@@ -5312,7 +5409,7 @@ database, and compare.
   close, and must agree with the database within one part in a billion
   (the database takes the product as the exponential of a sum of
   logarithms, so the two differ only by rounding).
-- **Revisions (30,482 checks, all pass).** Every row of the revisions table
+- **Revisions (31,180 checks, all pass).** Every row of the revisions table
   (section 2) is rebuilt from the SEC file: all the 10-K rows of that tag
   and fiscal year are collected again, the earliest gives the first value,
   accession and date, the newest the latest value, and their count the
@@ -5420,7 +5517,7 @@ database, and compare.
   then, the split factor from the price data's split file, the enterprise
   value and the three multiples. Four checks a month end: the inputs, P/E,
   EV/EBIT and EV/revenue, "not available" ones included.
-- **Every figure on the Company view (901,242 checks, all pass).** The
+- **Every figure on the Company view (908,647 checks, all pass).** The
   checks above test the database. This one tests the page a reader sees.
   For each of the 100 companies it draws the Company view exactly as the app
   does: the four statements with every stored year and the TTM column, the
@@ -5909,7 +6006,7 @@ be checked.
 | File | Command | What it holds |
 |---|---|---|
 | `results/benchmark.json` | `python -m equity_desk.bench` | ratio reconciliation, concept coverage, DCF and backtest, search, assistant, peers, data freshness, timings |
-| `results/benchmark_local.json` | `python -m equity_desk.bench --local` | the same search and assistant measures on the filing text of all 100 companies, and the 6,000 explanations |
+| `results/benchmark_local.json` | `python -m equity_desk.bench --local` | the same search and assistant measures on the filing text of all 100 companies, and the 6,100 explanations |
 | `results/eval_scores.json` | `python -m equity_desk.evaluation --freeze` | the evaluation suite's frozen scores (section 14) |
 
 Each file starts with a `run` block. For the run behind the current README

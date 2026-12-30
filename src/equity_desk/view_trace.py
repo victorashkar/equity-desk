@@ -45,8 +45,12 @@ read back and matched to the record it came from:
                table by position), the DCF grid and the 52-week
                range recomputed from the raw price file; the bridge table to
                the peers' points; each peer's close to its raw price file
-  projection   the statements and chart to projection.project, the
-               assumptions to the defaults and their raw 10-K inputs
+  projection   the statements, per-share lines and chart to
+               projection.project, the assumptions to the defaults and their
+               raw 10-K inputs; the interest rate on cash, the other income
+               share and the buyback share worked out again here from the raw
+               10-K values, and each year's enterprise value as the present
+               value of the DCF's later years
   quality      the headline and each signal, Altman term, accrual ratio and
                history cell by position to its mart.quality_scores row; the
                source figures to the same row; the weights and cut-offs to
@@ -187,7 +191,7 @@ FORMATS = {
 
 # Fixed wording with digits, removed before the numbers are read: not figures.
 STATIC = [
-    r"10-year", r"\b10-[KQ]s?\b", r"\b10-K's\b", r"52-week", r"\b8-K\b",
+    r"10-year", r"\b3-month\b", r"\b10-[KQ]s?\b", r"\b10-K's\b", r"52-week", r"\b8-K\b",
     r"\(1 \+ WACC\)\^\(t - 0\.5\)", r"\(1 \+ WACC\)\^t", r"\(1 \+ WACC\)\^0\.5",
     r"years 1-5", r"\bYear [1-5]\b", r"0 = lowest value, 100 = highest",
     r"0 the lowest month end, 100 the highest", r"ASC 842", r"section 8",
@@ -2154,13 +2158,55 @@ def check_surface(card: Card, src: Sources, inputs: val.Inputs, ov: dict, view: 
     card.prose(note, p, f"surface note {view}")
 
 
+def below_operating_income(years: dict[int, dict[str, float]], in_revenue: bool,
+                           bill: float | None) -> tuple[dict[str, float], Pool]:
+    """The projection's interest rate on cash, other income share and buyback
+    share worked out from the raw 10-K values (written again from the rules in
+    projection.py, sharing none of its code), and the figures their sentences
+    print. `bill` is the Treasury bill yield used where no year gives a rate."""
+    p, fy = Pool(), max(years)
+    last3 = [y for y in (fy - 2, fy - 1, fy) if y in years]
+    rates, other, spent = [], [], []
+    for y in last3:
+        v, o = years[y], years.get(y - 1, {})
+        income = v.get("interest_income")
+        st, st0 = v.get("short_term_investments"), o.get("short_term_investments")
+        one_end = (st is None and bool(st0)) or (st0 is None and bool(st))
+        if income is not None and v.get("cash") is not None and o.get("cash") is not None and not one_end:
+            average = (v["cash"] + (st or 0) + o["cash"] + (st0 or 0)) / 2
+            rates.append(income / average)
+            p.add("usd", average, f"raw 10-K average cash and short-term investments FY{y}")
+            p.add("pct", income / average, f"raw 10-K interest income / that average FY{y}")
+        need = [v.get(k) for k in ("pretax_income", "operating_income", "interest_expense")]
+        part = (v.get("income_tax") or 0) > 0 and (v.get("net_income") or 0) > (need[0] or 0)
+        if None not in need and (in_revenue or income is not None) and v.get("revenue") and not part:
+            other.append((need[0] - need[1] + abs(need[2]) - (0 if in_revenue else income), v["revenue"]))
+        ni = v.get("net_income")
+        if ni is None and need[0] is not None and v.get("income_tax") is not None:
+            ni = need[0] - v["income_tax"]
+        if v.get("buybacks") is not None and ni is not None:
+            spent.append((v["buybacks"], ni))
+    want = {"interest_rate": 0.0 if in_revenue else (percentile_inc(rates, 0.5) if rates else bill or 0.0)}
+    for key, pairs in (("other_income_rate", other), ("buyback_ratio", spent)):
+        a, b = sum(x for x, _ in pairs), sum(x for _, x in pairs)
+        usable = bool(pairs) and b > 0 and (key == "other_income_rate" or a >= 0)
+        want[key] = a / b if usable else 0.0
+        p.add("usd", a, f"raw 10-K numerator of the {key} rule")
+        p.add("usd", b, f"raw 10-K denominator of the {key} rule")
+        p.add("pct", want[key], f"raw 10-K {key}")
+    p.add("count", len(rates), "years with a filed interest rate on cash")
+    p.add("pct", 0, "a rule with nothing to read: 0%")
+    return want, p
+
+
 def check_projection(card: Card, src: Sources, inputs: val.Inputs, ov: dict, body, fig,
                      pool: Pool) -> None:
     from .views import projection as pv
     if inputs.is_financial:
         return
     con = src.con
-    proj = pj.project(pj.company_rows(con, src.ticker), inputs.base, inputs.assumptions(ov))
+    a = inputs.assumptions(ov)
+    proj = pj.for_inputs(inputs, pj.company_rows(con, src.ticker), ov)
     p = Pool().extend(pool)
     add_object(p, proj, "projection.project")
     p.add("usd", proj.max_balance_gap, "projection.project largest balance gap")
@@ -2169,6 +2215,24 @@ def check_projection(card: Card, src: Sources, inputs: val.Inputs, ov: dict, bod
     p.add("usd", 1, "the balance check's limit, $1 (projection.py)")
     skip: set[int] = set()
     if proj.available:
+        bill = con.execute("SELECT yield_pct / 100, date FROM raw.treasury_yields WHERE tenor = '3 Mo' "
+                           "ORDER BY date DESC LIMIT 1").fetchone()
+        if bill:
+            p.add("pct", bill[0], "raw.treasury_yields, 3-month par yield")
+            p.add("date", bill[1], "raw.treasury_yields, date of the 3-month yield")
+        want, rule_pool = below_operating_income(src.years, src.ticker in pj.INCOME_IN_REVENUE,
+                                                 bill[0] if bill else None)
+        p.extend(rule_pool)
+        for key, v in want.items():
+            if key == "other_income_rate" and not proj.terms.other_income:
+                v = 0.0
+            card.value(proj.driver(key).value, v, 1e-12, f"raw 10-K {key}", f"projection rule {key}", "pct")
+        r, half = val.dcf(inputs.base, a), 0.5 if a.mid_year else 0.0
+        for c in proj.columns:
+            left = sum(y.fcf / (1 + r.discount_rate) ** (y.t - c.t - half) for y in r.years if y.t > c.t)
+            left += r.terminal_value / (1 + r.discount_rate) ** (val.YEARS - c.t - half)
+            card.value(c.enterprise_value, left, 1.0, f"present value at the end of year {c.t} of the "
+                       "DCF's later cash flows", f"projection enterprise value year {c.t}", "usd")
         for tbl in tables(body):
             if getattr(tbl, "id", None) != "projection-table":
                 continue
@@ -2181,10 +2245,11 @@ def check_projection(card: Card, src: Sources, inputs: val.Inputs, ov: dict, bod
                 if label not in rows_by:
                     continue
                 attr, how = rows_by[label]
-                kind = {"m": "shares", "m2": "shares", "pct": "pct", "x": "x"}[how]
+                kind = {"m": "shares", "m2": "shares", "n": "shares", "d": "usd", "pct": "pct",
+                        "x": "x"}[how]
                 for c, cell in zip(proj.columns, row[1:]):
                     text = text_of(cell)
-                    if how in ("m", "m2") and text != NA:
+                    if how in ("m", "m2", "n") and text != NA:
                         text = text + "m"
                     card.cell(text, getattr(c, attr), f"projection.project FY{c.fiscal_year} {attr}",
                               f"projection: {label} FY{c.fiscal_year}", kind)

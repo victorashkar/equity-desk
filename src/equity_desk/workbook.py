@@ -19,11 +19,12 @@ DCF workbook (valuation.dcf, projection.project):
                coverage, rating and spread as LOOKUP formulas, the synthetic
                cost of debt and DebtCost, the pre-tax cost of debt the WACC
                and the projected interest use), the latest 10-K's starting figures and
-               bridge lines, the projection's two rules from the filings and
-               the sensitivity grid's steps
+               bridge lines, the projection's rules from the filings (with
+               the other income switch) and the sensitivity grid's steps
   Projection   the free cash flow build (revenue, NOPAT, capex beyond
                depreciation, working capital, stock pay) and, when the
-               balance sheet can start, the three statements
+               balance sheet can start, the three statements with interest on
+               opening balances, buybacks and the per-share lines
   DCF          cost of equity, WACC, discount factors, present values, the
                terminal value, the bridge from enterprise to equity value and
                the value per share
@@ -126,7 +127,8 @@ BASE_CONCEPTS = ("revenue", "cash", "long_term_debt", "short_term_debt", "curren
                  "current_liabilities", "ppe_net", "equity", "preferred_stock",
                  "noncontrolling_interests", "redeemable_noncontrolling_interests",
                  "short_term_investments", "operating_lease_liability", "depreciation",
-                 "dividends_paid", "net_income")
+                 "dividends_paid", "net_income", "interest_income", "interest_expense",
+                 "pretax_income", "operating_income", "buybacks")
 
 # Defined names of the DCF assumptions, in the order of valuation.SPECS.
 DCF_NAMES = {
@@ -433,7 +435,9 @@ FCF_ROWS = (
 )
 STATEMENT_ROWS = (
     ("Income statement", None, None),
+    ("interest_income", "Interest income on opening cash", USD_M),
     ("interest", "Interest on opening debt", USD_M),
+    ("other_income", "Other non-operating income", USD_M),
     ("pretax_income", "Income before tax", USD_M),
     ("income_tax", "Income tax", USD_M),
     ("net_income", "Net income", USD_M),
@@ -446,6 +450,7 @@ STATEMENT_ROWS = (
     ("new_debt", "New debt", USD_M),
     ("dividends", "Dividends", USD_M),
     ("buyback", "Shares bought back (stock pay)", USD_M),
+    ("repurchases", "Shares bought back (beyond stock pay)", USD_M),
     ("financing_cash_flow", "Financing cash flow", USD_M),
     ("change_in_cash", "Change in cash", USD_M),
     ("Balance sheet (end of year)", None, None),
@@ -458,8 +463,16 @@ STATEMENT_ROWS = (
     ("equity", "Shareholders' equity", USD_M),
     ("total_debt_and_equity", "Debt + equity", USD_M),
     ("balance_gap", "Assets - (debt + equity)", USD_M1),
+    ("Per share", None, None),
+    ("dividend_per_share", "Dividends per share", PER_SHARE),
+    ("price", "Share price", PER_SHARE),
+    ("shares", "Shares outstanding", SHARES),
+    ("eps", "Earnings per share", PER_SHARE),
+    ("value_per_share", "DCF value per share", PER_SHARE),
     ("The link to the DCF", None, None),
     ("unlevered_fcf", "Unlevered free cash flow", USD_M),
+    ("enterprise_value", "Enterprise value (end of year)", USD_M),
+    ("equity_value", "Equity value (end of year)", USD_M),
     ("Ratios", None, None),
     ("roe", "Return on opening equity", PCT),
     ("debt_to_equity", "Debt to equity", MULTIPLE),
@@ -713,7 +726,7 @@ def _dcf_inputs(wb: Workbook, inputs: val.Inputs, a: val.Assumptions, rows: list
 
     if proj.available:
         last = rows[-1]
-        inp.section(f"Projection: the FY{fy} balance sheet and two rules from the filings")
+        inp.section(f"Projection: the FY{fy} balance sheet and the rules from the filings")
         for concept, name, label in (("current_assets", "CurrentAssets0", "Current assets"),
                                      ("current_liabilities", "CurrentLiabilities0", "Current liabilities"),
                                      ("short_term_debt", "ShortTermDebt0", "Short-term debt"),
@@ -741,6 +754,24 @@ def _dcf_inputs(wb: Workbook, inputs: val.Inputs, a: val.Assumptions, rows: list
         inp.add("PayoutRatio", pay.label, pay.value, PCT4, "%", pay.how + (
             f". Lines: {pay_tags}" if pay_tags else ""), pay_accs,
             "Rule 2: dividends as a share of net income (none in a loss year).")
+        filed_other = pj.filed_other_income(rows, proj.terms)
+        for name, r, concepts, years, explain in (
+                ("InterestRate", d["interest_rate"], ["interest_income", "cash", "short_term_investments"],
+                 val.HISTORY_YEARS + 1, "Rule 4: earned on the cash and short-term investments the year "
+                                        "opened with, so no cell depends on itself."),
+                ("OtherIncomeRate", filed_other, ["pretax_income", "operating_income", "interest_expense",
+                                                  "interest_income", "revenue"], val.HISTORY_YEARS,
+                 "Rule 5: what is left between operating income and income before tax after the two "
+                 "interest lines."),
+                ("BuybackRatio", d["buyback_ratio"], ["buybacks", "net_income"], val.HISTORY_YEARS,
+                 "Rule 6: the share of net income spent on the company's own shares, stock pay "
+                 "included.")):
+            tags, accs = sources.behind(concepts, fy, years) if sources else ("", "")
+            inp.add(name, r.label, r.value, PCT4, "%", r.how + (f". Lines: {tags}" if tags else ""), accs,
+                    explain)
+        inp.add("ProjectOtherIncome", "Project other non-operating income (1 = on)",
+                _yes(proj.terms.other_income), FLAG, "switch", "the Projection card's switch", "",
+                "1: OtherIncomeRate x revenue each year; 0: none, for gains that will not repeat.")
     else:
         inp.section("Projection")
         inp.note(f"The three statements are not projected: {proj.reason}.")
@@ -819,8 +850,13 @@ def _projection_sheet(wb: Workbook, inputs: val.Inputs, proj: pj.Projection) -> 
     split = proj.depreciation_split
     write("interest", "Interest on opening debt (cost of debt x last year's debt)", USD_M, None,
           lambda c, p: f"=DebtCost*{R('debt', p)}")
+    write("interest_income", "Interest income (rate x opening cash and short-term investments)",
+          USD_M, None, lambda c, p: f"=InterestRate*({R('cash', p)}+ShortTermInvestments)")
+    write("other_income", "Other non-operating income (share x revenue; 0 with the switch off)",
+          USD_M, None, lambda c, p: f"=ProjectOtherIncome*OtherIncomeRate*{R('revenue', c)}")
     write("pretax_income", "Income before tax", USD_M, None,
-          lambda c, p: f"={R('operating_income', c)}-{R('interest', c)}")
+          lambda c, p: f"={R('operating_income', c)}+{R('interest_income', c)}-{R('interest', c)}"
+                       f"+{R('other_income', c)}")
     write("income_tax", "Income tax", USD_M, None, lambda c, p: f"=TaxRate*{R('pretax_income', c)}")
     write("net_income", "Net income", USD_M, None,
           lambda c, p: f"={R('pretax_income', c)}-{R('income_tax', c)}", total=True)
@@ -845,8 +881,15 @@ def _projection_sheet(wb: Workbook, inputs: val.Inputs, proj: pj.Projection) -> 
           lambda c, p: f"=IF({R('net_income', c)}>0,PayoutRatio*{R('net_income', c)},0)")
     write("buyback", "Shares bought back (stock pay; when the line is positive)", USD_M, None,
           lambda c, p: f"=MAX({R('stock_pay', c)},0)")
+    write("repurchases", "Shares bought back beyond stock pay (share of net income - stock pay "
+                         "charged, at most the cash there is)", USD_M, None,
+          lambda c, p: f"=MAX(0,MIN(BuybackRatio*MAX({R('net_income', c)},0)"
+                       f"-CountSBC*SBCRate*{R('revenue', c)},{R('cash', p)}+{R('net_income', c)}"
+                       f"+{R('sbc_addback', c)}-{R('net_capex', c)}-{R('change_wc', c)}"
+                       f"+{R('new_debt', c)}-{R('dividends', c)}-{R('buyback', c)}))")
     write("financing_cash_flow", "Financing cash flow", USD_M, None,
-          lambda c, p: f"={R('new_debt', c)}-{R('dividends', c)}-{R('buyback', c)}")
+          lambda c, p: f"={R('new_debt', c)}-{R('dividends', c)}-{R('buyback', c)}"
+                       f"-{R('repurchases', c)}")
     write("change_in_cash", "Change in cash", USD_M, None,
           lambda c, p: f"={R('net_income', c)}+{R('sbc_addback', c)}-{R('net_capex', c)}"
                        f"-{R('change_wc', c)}+{R('financing_cash_flow', c)}", total=True)
@@ -866,7 +909,8 @@ def _projection_sheet(wb: Workbook, inputs: val.Inputs, proj: pj.Projection) -> 
           lambda c, p: f"=DebtToRevenue*{R('revenue', c)}")
     write("equity", "Shareholders' equity", USD_M, "=Equity0",
           lambda c, p: f"={R('equity', p)}+{R('net_income', c)}+{R('sbc_addback', c)}"
-                       f"-{R('dividends', c)}-{R('buyback', c)}")
+                       f"-{R('dividends', c)}-{R('buyback', c)}-{R('repurchases', c)}")
+    _per_share_rows(write, R, "Close" in wb.defined_names)
     write("total_debt_and_equity", "Debt + equity", USD_M, f"={R('debt', Y0)}+{R('equity', Y0)}",
           lambda c, p: f"={R('debt', c)}+{R('equity', c)}", total=True)
     write("balance_gap", "Assets - (debt + equity): 0 when the statements link", USD_M1,
@@ -888,6 +932,40 @@ def _projection_sheet(wb: Workbook, inputs: val.Inputs, proj: pj.Projection) -> 
     s.name("DebtToRevenue", f"{Y0}{r}")
     s.ws.freeze_panes = "B5"
     return rows
+
+
+def _per_share_rows(write, R, priced: bool) -> None:
+    """The per-share block and the DCF's value at each year end. A row reads
+    'not available' without a close, and from the year the price or the count
+    is no longer positive."""
+    def number(ref, then):
+        return f'IF(ISNUMBER({ref}),{then},"{NA}")'
+
+    def positive(x):
+        return f'IF({x}>0,{x},"{NA}")'
+
+    write("dividend_per_share", "Dividends per share (dividends / opening shares)", PER_SHARE, None,
+          (lambda c, p: "=" + number(R("shares", p), f"{R('dividends', c)}/{R('shares', p)}"))
+          if priced else (lambda c, p: NA))
+    write("price", "Share price (last year's x (1 + cost of equity) - dividends per share)", PER_SHARE,
+          "=Close" if priced else None, lambda c, p: "=" + number(R("dividend_per_share", c), number(
+              R("price", p), positive(f"({R('price', p)}*(1+CostOfEquity)-{R('dividend_per_share', c)})"))))
+    write("shares", "Shares outstanding (less buybacks / price, plus stock pay issued / price)", SHARES,
+          "=Shares", lambda c, p: "=" + number(R("price", c), positive(
+              f"({R('shares', p)}-{R('repurchases', c)}/{R('price', c)}"
+              f"+(1-CountSBC)*SBCRate*{R('revenue', c)}/{R('price', c)})")))
+    write("eps", "Earnings per share (net income / average shares)", PER_SHARE, None,
+          lambda c, p: "=" + number(R("shares", c),
+                                    f"{R('net_income', c)}/(({R('shares', p)}+{R('shares', c)})/2)"))
+    write("enterprise_value", "Enterprise value (last year's x (1 + WACC) - free cash flow x "
+                              "(1 + WACC)^shift)", USD_M, "=EnterpriseValue",
+          lambda c, p: f"={R('enterprise_value', p)}*(1+WACC)-{R('dcf_fcf', c)}*(1+WACC)^Shift")
+    write("equity_value", "Equity value (less debt, preferred and minority interests, plus cash)", USD_M,
+          "=EquityValue", lambda c, p: f"={R('enterprise_value', c)}-({R('debt', c)}+Preferred+NCI"
+                                       f"+RedeemableNCI-{R('cash', c)}-ShortTermInvestments)")
+    write("value_per_share", "DCF value per share (equity value / shares)", PER_SHARE,
+          "=ValuePerShare", lambda c, p: "=" + number(R("shares", c),
+                                                      f"{R('equity_value', c)}/{R('shares', c)}"), total=True)
 
 
 def _dcf_sheet(wb: Workbook, inputs: val.Inputs, prows: dict[str, int]) -> None:
@@ -1129,7 +1207,7 @@ def dcf_workbook(inputs: val.Inputs, overrides: dict | None, rows: list[dict],
                                               inputs.missing_assumptions(overrides)))
     if a.discount_rate <= a.terminal_growth:
         raise NotAvailable("the WACC must be above terminal growth")
-    proj = pj.project(rows, inputs.base, a)
+    proj = pj.for_inputs(inputs, rows, overrides)
     wb = Workbook()
     _dcf_inputs(wb, inputs, a, rows, proj, sources, peer_exit, changed)
     prows = _projection_sheet(wb, inputs, proj)

@@ -51,7 +51,7 @@ RI_KEYS = {"roe": "roe", "payout": "payout_ratio", "coe": "cost_of_equity", "fad
 class Switch:
     key: str            # in the address, 1 for on and 0 for off
     name: str           # in Position.switches
-    element: str        # the switch's id on the DCF card
+    element: str        # the switch's id on the DCF or Projection card
     label: str
     default: bool
 
@@ -62,6 +62,8 @@ SWITCHES = (
     Switch("synth", val.SYNTHETIC_DEBT, "dcf-synthetic", "Synthetic cost of debt", False),
     Switch("blume", BLUME, "dcf-blume", "Blume-adjusted beta", False),
     Switch("tr", TOTAL_RETURN, "dcf-total-return", "Beta on total returns", False),
+    Switch("other", val.OTHER_INCOME, "projection-other-income",
+           "Other non-operating income projected", True),
 )
 OTHER_KEYS = ("ticker", "trends", "compare", "theme")     # the address's keys that are no assumption
 NUMBER = re.compile(r"-?[0-9]+(\.[0-9]+)?")
@@ -198,9 +200,10 @@ def overrides(inputs: val.Inputs, p: Position) -> dict:
     own callbacks take from the sliders."""
     if inputs.is_financial:
         return ri_view.overrides_from_ri_sliders(list(p.ri), inputs)
-    return dcf_view.overrides_from_sliders(list(p.dcf), p.switches[val.MID_YEAR],
-                                           p.switches[val.COUNT_SBC], inputs,
-                                           p.switches[val.SYNTHETIC_DEBT])
+    return {**dcf_view.overrides_from_sliders(list(p.dcf), p.switches[val.MID_YEAR],
+                                              p.switches[val.COUNT_SBC], inputs,
+                                              p.switches[val.SYNTHETIC_DEBT]),
+            val.OTHER_INCOME: p.switches[val.OTHER_INCOME]}
 
 
 def changes(inputs: val.Inputs, p: Position) -> tuple[Change, ...]:

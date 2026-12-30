@@ -212,6 +212,16 @@ def test_the_committed_browser_run_passed():
     assert digest in readme
 
 
+def test_the_browser_walk_waits_longer_than_the_address_does():
+    # address.js writes the address WAIT ms after the last move. The walk
+    # counts the page as settled after QUIET_MS without a callback; were that
+    # shorter, it could read the page before the address is written.
+    wait = re.search(r"const WAIT = (\d+);", (ASSETS / "address.js").read_text(encoding="utf-8"))
+    quiet = re.search(r"^QUIET_MS = (\d+)$",
+                      (ROOT / "scripts" / "a11y_check.py").read_text(encoding="utf-8"), re.M)
+    assert int(wait[1]) == 350 and int(quiet[1]) == 600
+
+
 def test_readme_quotes_the_committed_run():
     r = json.loads((ROOT / "results" / "a11y.json").read_text())
     readme = " ".join((ROOT / "README.md").read_text(encoding="utf-8").split())

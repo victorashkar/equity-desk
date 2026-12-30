@@ -1098,6 +1098,21 @@ step adds trading, broker connections or investment advice.
   summaries with every slider moved. The switches now reset with a new
   company, as the sliders did. The older keyboard walk compared the value
   line without brackets, so its "recomputed" check always passed; fixed.
+- After 1.0.0 (issue #178): the projected statements completed below
+  operating income. `projection.py` earns interest on the opening cash and
+  short-term investments (a new concept, `interest_income`; three-year median
+  rate, or the 3-month Treasury bill yield where untagged), holds other
+  non-operating income at its three-year share of revenue behind a switch
+  (`other=0` in the address), and buys back shares at the three-year share of
+  net income from `mart.capital_allocation`, less the stock pay already
+  charged and at most the cash there is, which lowers equity and the share
+  count at a projected price. Earnings per share and the DCF value per share
+  are projected; the free cash flow and today's value do not move. Interest
+  reads opening balances, so nothing is circular. Apple's FY2027 and
+  Coca-Cola's FY2026 are worked by hand in tests/test_projection.py, all 55
+  companies with a default DCF balance within $1, the workbook has the new
+  rows as formulas equal to Python within 1e-9, and the view trace works the
+  three rates out again from the raw 10-K values.
 
 ## Design changes
 

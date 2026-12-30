@@ -648,7 +648,7 @@ The last line is everything else on the balance sheet (goodwill, trademarks,
 equity-method stakes in bottlers, deferred taxes, the noncontrolling
 interests of step 7), held at its FY2025 amount.
 
-**Three rules from the filings**, beside the step 4 sliders:
+**Six rules from the filings**, beside the step 4 sliders. The first three:
 
     depreciation to revenue = (1,128 + 1,075 + 1,050) / (45,754 + 47,061 + 47,941)
                             = 3,253 / 140,756 = 2.31%
@@ -659,70 +659,112 @@ interests of step 7), held at its FY2025 amount.
 (`PaymentsOfDividends` and `NetIncomeLoss`, FY2023 to FY2025, all from the
 same 10-K.)
 
+The other three read what happens below operating income and to the shares.
+Interest income is `InvestmentIncomeInterest`; cash here means cash plus
+short-term investments (9,519 + 1,043 at the end of FY2022, 9,366 + 2,997,
+10,828 + 2,020 and 10,270 + 3,602 after it):
+
+    interest rate on cash   = the middle one of
+        FY2023   907 / average(10,562, 12,363) = 907 / 11,462 = 7.91%
+        FY2024   988 / average(12,363, 12,848) = 988 / 12,606 = 7.84%
+        FY2025   786 / average(12,848, 13,872) = 786 / 13,360 = 5.88%      -> 7.84%
+    other income to revenue = income before tax - operating income
+                              + interest expense - interest income
+        FY2023   12,952 - 11,311 + 1,527 - 907 = 2,261
+        FY2024   13,086 -  9,992 + 1,656 - 988 = 3,762
+        FY2025   15,998 - 13,762 + 1,654 - 786 = 3,104
+                 9,127 / 140,756                                           = 6.48%
+    buybacks to net income  = (2,289 + 1,795 + 746) / 34,452
+                            = 4,830 / 34,452                               = 14.02%
+
 **Income statement, FY2026:**
 
     revenue             = 47,941 x 1.0369             = 49,710   (step 6)
     operating income    = 49,710 x 24.91%             = 12,384
+    interest income     = 7.84% x opening cash and short-term investments
+                          (10,270 + 3,602 = 13,872)   =  1,087
     interest            = 3.67% x opening debt 45,492 =  1,672
-    income before tax   = 12,384 - 1,672              = 10,712
-    income tax          = 17.88% x 10,712             =  1,916
-    net income          = 10,712 - 1,916              =  8,796
+    other income        = 6.48% x 49,710              =  3,223
+    income before tax   = 12,384 + 1,087 - 1,672 + 3,223 = 15,022
+    income tax          = 17.88% x 15,022             =  2,687
+    net income          = 15,022 - 2,687              = 12,336   (12,335.8)
 
 **Cash flow statement, FY2026:**
 
     depreciation        = 2.31% x 49,710              =  1,149
     capex               = 1,149 + 981 (step 6's capex beyond depreciation) = 2,129
     working capital     = -3.38% x (49,710 - 47,941)  =    -60   (released)
-    operating cash flow = 8,796 + 1,149 - (-60)       = 10,005
+    operating cash flow = 12,336 + 1,149 - (-60)      = 13,544
     investing cash flow = -2,129
     new debt            = 94.89% x 49,710 - 45,492 = 47,170 - 45,492 = 1,678
-    dividends           = 72.83% x 8,796              =  6,406
-    financing cash flow = 1,678 - 6,406               = -4,728
-    change in cash      = 10,005 - 2,129 - 4,728      =  3,148
+    dividends           = 72.83% x 12,336             =  8,984
+    buybacks            = 14.02% x 12,336 = 1,729, less the 289 of stock pay
+                          (0.58% x 49,710) the margin already charges = 1,440
+    financing cash flow = 1,678 - 8,984 - 1,440       = -8,746
+    change in cash      = 13,544 - 2,129 - 8,746      =  2,669
 
 **Balance sheet, end of FY2026:**
 
-    cash                = 10,270 + 3,148              = 13,418
+    cash                = 10,270 + 2,669              = 12,939
     working capital     = 2,866 - 60                  =  2,806
     net PP&E            = 9,613 + 2,129 - 1,149       = 10,594   (9,613 + 980.5)
     other, held                                       = 54,912
-    net assets          = 13,418 + 2,806 + 10,594 + 54,912 = 81,729   (81,730 from the rounded lines)
+    net assets          = 12,939 + 2,806 + 10,594 + 54,912 = 81,251
 
     debt                                              = 47,170
-    equity              = 32,169 + 8,796 - 6,406      = 34,559
-    debt + equity       = 47,170 + 34,559             = 81,729
+    equity              = 32,169 + 12,336 - 8,984 - 1,440 = 34,081
+    debt + equity       = 47,170 + 34,081             = 81,251
 
 The two sides agree; the app's gap is $0.00. Nothing forced them to: cash
 came only from the cash flow statement.
 
+**Per share, FY2026** (share count 4,301.9m from the cover page, close
+$92.78 on 21 December 2026, cost of equity 6.21% from step 5):
+
+    dividend a share    = 8,984 / 4,301.9             = $2.09
+    projected price     = 92.78 x 1.0621 - 2.09       = $96.45
+    shares              = 4,301.9 - 1,440 / 96.45     = 4,287.0m
+    earnings per share  = 12,336 / average(4,301.9, 4,287.0) = $2.87   ($3.04 filed for FY2025)
+
+    enterprise value    = 284,739 x 1.05883 - 9,248   = 292,243
+    equity value        = 292,243 - 47,170 - 2,106 (minority interests)
+                          + 12,939 + 3,602            = 259,509   (259,508.5)
+    DCF value per share = 259,509 / 4,287.0           = $60.53   ($58.35 today)
+
+The enterprise value line rolls step 7's forward: a year later every future
+cash flow is a year closer (x 1 + WACC) and the first one has been received.
+
 **The link to the DCF.** Unlevered free cash flow = NOPAT 10,169 - capex
 beyond depreciation 981 - working capital (-60) = 9,248, step 6's year 1
-free cash flow. Net income differs from NOPAT by the after-tax interest, so
+free cash flow. The new lines sit below operating income or in financing, so
+it did not move, and neither did the $58.35. Net income differs from NOPAT by
+the interest and other income after tax, so
 
-    change in cash = 9,248 - 1,672 x (1 - 17.88%) + 1,678 - 6,406
-                   = 9,248 - 1,373 + 1,678 - 6,406 = 3,148   (3,147 from the rounded lines)
+    change in cash = 9,248 + (1,087 + 3,223 - 1,672) x (1 - 17.88%) + 1,678 - 8,984 - 1,440
+                   = 9,248 + 2,167 + 1,678 - 8,984 - 1,440 = 2,669
 
-**What the projection says about the assumptions.** Return on opening
-equity is 8,796 / 32,169 = 27.3%, against FY2025's net income of 13,107:
-the projection carries forward only operating income, and Coca-Cola's
-FY2025 income before tax (15,998) was 3,890 above operating income less
-interest expense (13,762 - 1,654 = 12,108), from the other lines between
-them on its income statement (interest income, equity income from bottlers
-and other income), which the projection does not carry. Cash piles up: with
-debt growing with revenue and 72.83% of profit paid out, cash reaches
-27,213 by FY2030, 47.4% of revenue, from 21.4% in FY2025. A real Coca-Cola
-spends that on buybacks (746 in FY2025, 2,289 in FY2023) or pays down
-debt; the DCF value would not change, since it is the free cash flow that
-is valued, but the statements show the defaults leave that cash idle.
+**What the projection says about the assumptions.** Net income of 12,336
+follows on from FY2025's 13,107. Other income is a large part of it: of
+FY2025's 3,104, 2,031 is Coca-Cola's share of the profits of the bottlers it
+partly owns (`IncomeLossFromEquityMethodInvestments`). Before issue #178 the
+projection stopped at operating income less interest and showed 8,796, as if
+the bottlers paid nothing. FY2026 is lower than FY2025 because the margin
+(24.91%, three years) is below FY2025's 28.7%. Return on opening equity is
+12,336 / 32,169 = 38.3%. Cash still piles up: with debt growing with revenue
+and 72.83% + 14.02% of profit paid out, it reaches 24,830 by FY2030, 43.2% of
+revenue, from 21.4% in FY2025. The DCF value does not depend on that, since
+it is the free cash flow that is valued, but the statements show the
+defaults leave that cash idle.
 
 There is no stock pay line. Coca-Cola's operating margin of 24.91% is
 already after its stock pay expense (279 in FY2025), so with the switch on
 stock pay is counted once, inside operating income, as if the shares given
-to staff were bought back with cash. With the switch off the card adds 289
-back to operating cash flow (0.58% x 49,710) and equity rises by the same
-289 of shares issued to staff. Before issue #113 the projection followed the
-DCF in also buying back 289 of shares, so cash rose by only 2,858 in FY2026
-and stock pay was counted twice.
+to staff were bought back with cash. That is why the buyback line takes 289
+off: those shares only replace the ones issued, and paying for them again
+would count stock pay twice. With the switch off the card adds 289 back to
+operating cash flow (0.58% x 49,710), buys back the whole 1,729 and issues
+289 of shares to staff; cash, equity and the share count end where they do
+with it on.
 
 ## Step 14. The terminal value against an exit multiple
 
