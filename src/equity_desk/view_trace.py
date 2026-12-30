@@ -129,7 +129,16 @@ read back and matched to the record it came from:
                a second simulation (replay_rule: the 50-day mean and Wilder's
                ATR written again, whole cents), then every point of both
                equity curves and drawdowns, every decision, the table and
-               every ledger cell by position, every hover and sentence
+               every ledger cell by position, every hover and sentence. All
+               of it on the closes before the holdout, the raw file's first
+               three quarters
+  chance test  the block under it: the rule and two of its 1,000 random rules
+               played again by replay_rule at both costs, their Sharpe ratios
+               and the rule's moments and deflated ratio worked out again
+               with scipy, the counts of random rules from the chart's bars,
+               every bar, table cell and sentence. The shuffled orders are
+               recounted from their Sharpe ratios, not played again (the tests
+               hold them equal to rules_backtest.simulate)
   waterfall    on either card, each bar's start and end to
                valuation.attribution or ri_attribution (the default value
                and the value at the sliders) and its labels and sentence to
@@ -3406,11 +3415,19 @@ def raw_bars(extract_dir: Path, ticker: str) -> list[tuple[str, float, float, fl
                       for r in csv.DictReader(fh) if r["close"])
 
 
-def replay_rule(bars, dividends: dict[str, float]) -> dict | None:
+def open_bars(extract_dir: Path, ticker: str) -> list[tuple[str, float, float, float, float]]:
+    """The raw rows before the holdout: the first three quarters, cut down."""
+    bars = raw_bars(extract_dir, ticker)
+    return bars[:len(bars) * 3 // 4]
+
+
+def replay_rule(bars, dividends: dict[str, float], bps: float = 10, says=None) -> dict | None:
     """The default rule test played again, apart from rules_backtest.py: the
     close against the mean of the last 50 closes, 10 basis points a side, a stop
     2 x ATR(14) under the fill, 1% of equity at risk, a 2% daily loss limit and a
-    20% drawdown limit on $10,000, in whole cents. None with under 302 closes."""
+    20% drawdown limit on $10,000, in whole cents. None with under 302 closes.
+    `says` (1 in, -1 out, from the 50th close on) replaces the comparison with
+    the mean for a random rule."""
     if len(bars) < 302:
         return None
     day, opens, highs, lows, closes = map(list, zip(*bars))
@@ -3429,12 +3446,12 @@ def replay_rule(bars, dividends: dict[str, float]) -> dict | None:
         return int(n * 1e6 + 1e-6) / 1e6
 
     def fee(amount: int) -> int:
-        return c(amount / 100 * 0.001)
+        return c(amount / 100 * bps / 10_000)
 
     def most(cash: int, price: float) -> float:
-        n = six(cash / 100 / (price * 1.001))
+        n = six(cash / 100 / (price * (1 + bps / 10_000)))
         if c(n * price) + fee(c(n * price)) > cash:
-            n = six((cash - 1) / 100 / (price * 1.001))
+            n = six((cash - 1) / 100 / (price * (1 + bps / 10_000)))
         return n
 
     end = len(bars) - 1
@@ -3475,7 +3492,7 @@ def replay_rule(bars, dividends: dict[str, float]) -> dict | None:
                 elif lows[i] <= open_trade["stop"]:
                     exit_price, reason = open_trade["stop"], "Stop"
                 elif i == end:
-                    exit_price, reason = closes[i], "End of stored prices"
+                    exit_price, reason = closes[i], "End of the test"
             if reason:
                 value = c(units * exit_price)
                 cash += value - fee(value)
@@ -3493,13 +3510,14 @@ def replay_rule(bars, dividends: dict[str, float]) -> dict | None:
             hold, hold_fee = hold - last, hold_fee + last
         hold_top = max(hold_top, hold)
         wants, said = None, ""
+        enter = closes[i] > mean[i] if says is None else says[i - 49] == 1
         if i < end and out["stopped"] is None:
             if equity <= 0.8 * top:
                 out["stopped"], said = day[i], "test stopped: drawdown limit"
                 wants = "Drawdown limit" if open_trade else None
-            elif open_trade and closes[i] <= mean[i]:
+            elif open_trade and not enter:
                 wants, said = "Rule says leave", "sell at the next open"
-            elif not open_trade and closes[i] > mean[i]:
+            elif not open_trade and enter:
                 if equity <= 0.98 * before:
                     out["refused"].append(day[i])
                     said = "entry refused: daily loss limit"
@@ -3515,7 +3533,7 @@ def replay_rule(bars, dividends: dict[str, float]) -> dict | None:
 def check_rule_test(card: Card, src: Sources, live: str, box, equity, drawdown, ledger) -> None:
     """The 'Test this rule' section at its defaults against replay_rule."""
     t_, dollars = src.ticker, 100
-    bars = raw_bars(src.extract_dir, t_)
+    bars = open_bars(src.extract_dir, t_)
     paid = dict(src.con.execute("SELECT CAST(ex_date AS VARCHAR), sum(amount) FROM raw.dividends "
                                 "WHERE symbol = ? GROUP BY ex_date", [t_]).fetchall())
     w = replay_rule(bars, paid)
@@ -3626,6 +3644,102 @@ def check_rule_test(card: Card, src: Sources, live: str, box, equity, drawdown, 
                      (final - 10_000, "the change in equity")):
         ap.add("usd", v, label)
     card.prose(text_of(rest[-1]), ap, "ledger sum")
+
+
+def check_chance(card: Card, src: Sources, chance, live: str, box, fig) -> None:
+    """The chance test at its defaults, one setting tried. `chance` holds the
+    draws the panel was made from."""
+    import numpy as np
+    from scipy import stats
+    t_ = src.ticker
+    bars = open_bars(src.extract_dir, t_)
+    paid = dict(src.con.execute("SELECT CAST(ex_date AS VARCHAR), sum(amount) FROM raw.dividends "
+                                "WHERE symbol = ? GROUP BY ex_date", [t_]).fetchall())
+
+    def returns(bps: float, says=None):
+        w = replay_rule(bars, paid, bps, says)
+        e = np.array([d["equity"] for d in w["days"]])
+        return w, np.diff(e) / e[:-1]
+
+    w, r = returns(10)
+    _, dear = returns(20)
+    year = 252 ** 0.5
+    sharpes, deflated, counts, shuffled = [], [], [], []
+    for x, placed, bps in ((r, chance.base, 10), (dear, chance.stress, 20)):
+        sr = x.mean() / x.std(ddof=1)
+        sharpes.append(sr)
+        deflated.append(stats.norm.cdf(sr * (len(x) - 1) ** 0.5 / (
+            1 - stats.skew(x) * sr + (stats.kurtosis(x, fisher=False) - 1) / 4 * sr ** 2) ** 0.5))
+        for j in (0, 500):
+            _, y = returns(bps, chance.signals[:, j])
+            card.value(placed.random[j], y.mean() / y.std(ddof=1) if y.any() else 0.0, 1e-12,
+                       f"replayed random rule {j}", f"random rule {j} at {bps} bps")
+        counts.append(sum(v >= sr - 1e-12 for v in placed.random))
+        shuffled.append(sum(v >= sr - 1e-12 for v in placed.shuffled))
+    # The chart: 1,000 rules in its bars, those from the rule's line on as many
+    # as the table counts, each bar the draws between its edges.
+    (bar,) = fig.data
+    width = bar.width / 0.92
+    drawn = sorted(v * year for v in chance.base.random)
+    line = sharpes[0] * year
+    card.value(sum(bar.y), len(drawn), 0, "the random rules", "chance chart total")
+    card.value(sum(y for y, cd in zip(bar.y, bar.customdata) if cd[1].startswith("at or above")),
+               counts[0], 0, "random rules at or above the rule", "chance chart at or above")
+    first = round((bar.x[0] - width / 2 - line) / width)
+    for i, (x, y, cd) in enumerate(zip(bar.x, bar.y, bar.customdata)):
+        low = line + (first + i) * width
+        card.value(x, low + width / 2, 1e-4, "the bin's centre", f"chance bin {i}")
+        near = [sum(low - e <= v < low + width - e for v in drawn) for e in (1e-9, 0.0, -1e-9)]
+        card.ledger.add(min(near) <= y <= max(near), t_, card.card, f"chance bin {i} count", str(y),
+                        "trace", f"{near[1]} random rules between its edges")
+        bp = Pool()
+        bp.add("number", low, "the bin's lower edge")
+        bp.add("number", low + width, "the bin's upper edge")
+        card.prose(cd[0], bp, f"chance bin {i} range")
+    (mark,) = [s.x0 for s in fig.layout.shapes]
+    card.value(mark, line, 1e-9, "the rule's Sharpe ratio", "chance chart line")
+    lp = Pool()
+    lp.add("number", line, "the rule's Sharpe ratio")
+    card.prose(fig.layout.annotations[0].text, lp, "chance chart label")
+    # The table by position.
+    table, note = box
+    _, body = rows_of(table)
+    middle = [statistics.median(p.random) * year for p in (chance.base, chance.stress)]
+    want = {"Cost per side": (10, 20), "Sharpe ratio, a year": [s * year for s in sharpes],
+            "Middle random rule": middle, "Random rules that did as well": counts,
+            "Shuffled orders in which it did as well": shuffled, "Deflated Sharpe ratio": deflated}
+    card.ledger.add([text_of(row[0]) for row in body] == list(want), t_, card.card, "chance rows",
+                    str(len(body)), "count", "the six measures")
+    for row in body:
+        label = text_of(row[0])
+        for cell, v in zip(row[1:], want.get(label, (None, None))):
+            pool = Pool()
+            for kind in ("number", "count"):
+                pool.add(kind, v, label)
+                pool.add(kind, 1_000, "draws")
+            pool.add("pct", v, label)
+            card.prose(text_of(cell), pool, f"chance table {label}")
+    tp = Pool()
+    for v, label in ((len(w["trades"]), "trades"), (sum(d["in"] for d in w["days"]), "closes held"),
+                     (chance.random_trades, "the middle random rule's trades"),
+                     (chance.random_held, "the middle random rule's closes"), (30, "the warning's limit"),
+                     (counts[0], "random rules"), (counts[1], "random rules at twice the cost"),
+                     (shuffled[0], "orders"), (shuffled[1], "orders at twice the cost"),
+                     (1_000, "draws"), (50, "the SMA's days")):
+        tp.add("count", v, label)
+        tp.add("number", v, label)
+    for v in deflated:
+        tp.add("pct", v, "deflated Sharpe ratio")
+    tp.add("pct", 0.95, "the level")
+    card.prose(text_of(note), tp, "chance note")
+    card.prose(live, tp, "chance sentence")
+    passes = [max(1 + a, 1 + b) / 1_001 <= 0.05 and d >= 0.95
+              for a, b, d in zip(counts, shuffled, deflated)]
+    says = ("cannot be told apart" not in live, "but not at twice the cost" not in live)
+    card.ledger.add(says[0] == passes[0] and (not passes[0] or says[1] == passes[1]), t_, card.card,
+                    "chance verdict", live[:60], "not available", f"passes at each cost: {passes}")
+    card.ledger.add(("too few" in live) == (len(w["trades"]) < 30), t_, card.card, "few trades",
+                    live[-60:], "not available", "the warning under 30 trades")
 
 
 @dataclass
@@ -3782,6 +3896,11 @@ def check_company(ledger: Ledger, ctx: Context, ticker: str) -> None:
         check_history(Card(ledger, ticker, "valuation history"), src, multiple, fig, text)
     from .views import rules_backtest as rbv
     check_rule_test(Card(ledger, ticker, "rule test"), src, *rbv.rule_test_panel(con, ticker))
+    from .views import chance as chv
+    kept = chv.chance_of(con, ticker, rbv.rb.DEFAULT_RULE, rbv.rb.Settings(), rbv.rb.DEFAULT_PERIOD)
+    if kept[1] is not None:
+        check_chance(Card(ledger, ticker, "chance test"), src, kept[1],
+                     *chv.chance_panel(con, ticker, of=lambda *_: kept))
 
 
 def run(con, extract_dir: Path = config.EXTRACT_DIR, tickers: list[str] | None = None,

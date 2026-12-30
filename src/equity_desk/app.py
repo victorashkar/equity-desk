@@ -32,7 +32,7 @@ import duckdb
 from dash import ALL, Dash, Input, Output, State, clientside_callback, ctx, dcc, html, no_update
 from dash.exceptions import PreventUpdate
 
-from . import assistant as asst, compare as cmp, config, learn, queries
+from . import assistant as asst, compare as cmp, config, holdout, learn, queries
 from . import peers as pr, search as srch, valuation as val, watchlist as wl
 from . import company_search as finder_mod
 from .views import company_search as search_view, risk as risk_view, simulation as sim_view, theme as theme_view
@@ -118,10 +118,11 @@ def layout(con, companies: list[dict], cov: queries.Coverage, symbol_options: li
 
 
 def create_app(db: duckdb.DuckDBPyConnection, watchlists: wl.WatchlistStore | None = None,
-               llm="auto") -> Dash:
+               llm="auto", rule_log: holdout.RuleLog | None = None) -> Dash:
     """Build the app. Callbacks run on server threads, so each one opens its own
     DuckDB cursor (a connection refuses concurrent calls). Watchlists are kept
-    in `watchlists`, by default the SQLite file at config.WATCHLIST_DB. The Ask tab uses a
+    in `watchlists`, by default the SQLite file at config.WATCHLIST_DB, and
+    the rule settings tried and holdouts opened in `rule_log` (config.RULE_LOG_DB). The Ask tab uses a
     local Ollama model when one is running (llm="auto"), else none."""
     con = db.cursor()
     # The viewport tag makes a phone lay the page out at its own width (375 px)
@@ -147,10 +148,11 @@ def create_app(db: duckdb.DuckDBPyConnection, watchlists: wl.WatchlistStore | No
     app.layout = layout(con, companies, cov, symbol_options, assistant.mode, default)
     chart_data.register(app)
     address_view.register(app, db)
-    for view in (projection_view, history_view, scatter_view, attribution_view, sim_view, dupont_view, quality_view, wc_view, ca_view, beta_view, rates_view, credit_view, ep_view, flow_view, seg_view, rules_view):
+    for view in (projection_view, history_view, scatter_view, attribution_view, sim_view, dupont_view, quality_view, wc_view, ca_view, beta_view, rates_view, credit_view, ep_view, flow_view, seg_view):
         view.register(app, db)
     for view in (download, summary_view, terminal_view):      # these also need each company's peers
         view.register(app, db, lambda t: [p.ticker for p in peer_model.peers.get(t, [])])
+    rules_view.register(app, db, rule_log or holdout.RuleLog(config.RULE_LOG_DB))
     search_view.register(app, finder_mod.CompanyFinder(companies, queries.latest_closes(con)))
     _navigation_callbacks(app, {c["ticker"] for c in companies})
     _compare_callbacks(app, db, {c["ticker"]: c["name"] for c in companies})

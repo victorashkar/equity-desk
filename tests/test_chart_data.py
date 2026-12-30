@@ -343,6 +343,8 @@ def figures(wh) -> dict:
     out["rb-equity KO"], out["rb-drawdown KO"] = rule_test_panel(wh, "KO")[2:4]
     out["rb-equity BTC"], out["rb-drawdown BTC"] = rule_test_panel(
         wh, "BTCUSDT", "macd", Settings(drawdown_pct=5), dark=False)[2:4]
+    from equity_desk.views.chance import chance_panel
+    out["rb-chance KO"] = chance_panel(wh, "KO")[2]
     return {k: as_browser(f) for k, f in out.items()}
 
 
@@ -362,7 +364,7 @@ def test_every_chart_with_a_toggle_is_checked(figures):
                                  "rates-history KO", "rates-history AAPL", "history-chart KO", "history-chart INTC",
                                  "dupont-chart KO", "dupont-chart JPM", "dupont-chart MCD",
                                  *COMPARE_FIGURES,
-                                 "scr-scatter", "wl-corr", "wl-drawdown JPM", "wl-drawdown KO"])
+                                 "rb-chance KO", "scr-scatter", "wl-corr", "wl-drawdown JPM", "wl-drawdown KO"])
 def test_data_table_equals_the_traces_value_for_value(figures, key):
     fig = figures[key]
     n = check(fig, cd.CHARTS[key.split(" ")[0]])

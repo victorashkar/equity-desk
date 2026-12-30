@@ -206,6 +206,9 @@ def test_every_colour_in_the_figures_comes_from_the_tokens(wh, name):
     from equity_desk.views.rules_backtest import rule_test_panel
     figs["rule equity"], figs["rule drawdown"] = rule_test_panel(
         wh, "KO", settings=Settings(drawdown_pct=5), dark=dark)[2:4]
+    # The random rules' Sharpe ratios, the bars on both sides of the rule.
+    from equity_desk.views.chance import chance_panel
+    figs["chance"] = chance_panel(wh, "KO", dark=dark)[2]
     allowed = _allowed(name)
     for key, fig in figs.items():
         used = _colours(fig.to_plotly_json())
