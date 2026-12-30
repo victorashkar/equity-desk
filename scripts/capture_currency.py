@@ -6,8 +6,10 @@ Opens Amazon in the Company view, picks "Geography" on the card's axis
 control, waits for the paired bars, checks that the block is hidden on the
 other splits, hovers Japan's exchange rate bar (the ten quarter-end rates
 show) and saves the block under docs/currency-{dark,light}-{1280,375}.png. It
-also opens the chart's 'Show data' table and counts its rows. At 375 px the
-script checks that the page does not scroll sideways.
+also opens the chart's 'Show data' table and counts its rows. At both widths
+and in both themes it runs axe-core on the block, which scripts/a11y_check.py
+does not see (its company opens on another split), and checks that the page
+does not scroll sideways.
 
     pip install -e ".[shots]"
     python -m equity_desk.refresh --offline      # a warehouse with the marts
@@ -27,6 +29,7 @@ import urllib.request
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from a11y_check import AXE, FAILING  # noqa: E402
 from capture_screenshots import CHROME_CANDIDATES, Page, free_port, wait_http  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -50,6 +53,15 @@ HOVER = """((name, country) => {
     return Array.from(document.querySelectorAll('#seg-fx .hoverlayer .hovertext'))
         .map((e) => e.textContent).join(' ');
 })"""
+
+
+def axe_faults(page: Page) -> list[str]:
+    """axe-core's serious and critical violations inside the block."""
+    if not page.js("typeof window.axe !== 'undefined'"):
+        page.js(AXE.read_text(encoding="utf-8") + "\n;true")
+    got = page.js("axe.run(document.getElementById('segment-fx'), {resultTypes: ['violations']})"
+                  ".then(r => r.violations.map(v => ({id: v.id, impact: v.impact, count: v.nodes.length})))")
+    return [f"{v['id']} ({v['count']})" for v in got if v["impact"] in FAILING]
 
 
 def card_clip(page: Page) -> dict:
@@ -112,6 +124,9 @@ def main() -> int:
                                  captureBeyondViewport=True)["data"]
                 path.write_bytes(base64.b64decode(data))
                 print(f"wrote {path.relative_to(ROOT)}")
+                faults = axe_faults(page)
+                print(f"axe-core, {theme}, {width} px: {', '.join(faults) or 'no serious or critical fault'}")
+                failed |= bool(faults)
             page_wide = page.js("document.documentElement.scrollWidth > window.innerWidth")
             print(f"{width} px: page scrolls sideways {page_wide}")
             failed |= bool(page_wide)

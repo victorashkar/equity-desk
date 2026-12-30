@@ -1,7 +1,7 @@
 {
   "run": {
     "command": "python -m equity_desk.evaluation --freeze",
-    "started_at": "2026-12-29T23:31:21-08:00",
+    "started_at": "2026-12-30T09:24:10-08:00",
     "machine": {
       "os": "macOS 26.5.1",
       "arch": "arm64",
@@ -17,7 +17,7 @@
       "scikit-learn": "1.9.1",
       "networkx": "3.6.1"
     },
-    "commit": "65df2b82ecb7",
+    "commit": "f9c834349e75",
     "uncommitted_code_or_data": false
   },
   "extract_retrieved": "2026-12-22",
@@ -26,7 +26,7 @@
     "answer_accuracy": 0.964481,
     "refusal_accuracy": 0.863636,
     "unanswerable_accuracy": 1.0,
-    "check_pass_rate": 0.999982,
+    "check_pass_rate": 0.999983,
     "check_pass_rate_fact": 1.0,
     "check_pass_rate_provision": 1.0,
     "check_pass_rate_table": 1.0,
@@ -47,6 +47,7 @@
     "check_pass_rate_total_return": 1.0,
     "check_pass_rate_cover_classes": 1.0,
     "check_pass_rate_segments": 1.0,
+    "check_pass_rate_currency": 1.0,
     "check_pass_rate_multiples_history": 1.0,
     "check_pass_rate_warranted": 1.0,
     "check_pass_rate_company_view": 1.0,
@@ -54,9 +55,9 @@
   },
   "counts": {
     "questions": 540,
-    "checks": 2472231,
-    "checks_passed": 2472187,
-    "company_view_figures": 908647,
+    "checks": 2523796,
+    "checks_passed": 2523752,
+    "company_view_figures": 941265,
     "screener_view_figures": 615890
   },
   "checks": {
@@ -2141,6 +2142,50 @@
       },
       "failures": []
     },
+    "currency": {
+      "checked": 18947,
+      "passed": 18947,
+      "pass_rate": 1.0,
+      "by_item": {
+        "Treasury row": {
+          "checked": 8509,
+          "passed": 8509
+        },
+        "average rate": {
+          "checked": 617,
+          "passed": 617
+        },
+        "currency effect": {
+          "checked": 617,
+          "passed": 617
+        },
+        "effects sum to the change": {
+          "checked": 617,
+          "passed": 617
+        },
+        "local effect": {
+          "checked": 617,
+          "passed": 617
+        },
+        "not available": {
+          "checked": 2025,
+          "passed": 2025
+        },
+        "quarter-end rates": {
+          "checked": 661,
+          "passed": 661
+        },
+        "reason": {
+          "checked": 2642,
+          "passed": 2642
+        },
+        "revenue": {
+          "checked": 2642,
+          "passed": 2642
+        }
+      },
+      "failures": []
+    },
     "multiples_history": {
       "checked": 47012,
       "passed": 47012,
@@ -2254,8 +2299,8 @@
       "failures": []
     },
     "company_view": {
-      "checked": 908647,
-      "passed": 908647,
+      "checked": 941265,
+      "passed": 941265,
       "pass_rate": 1.0,
       "by_card": {
         "beta": {
@@ -2285,6 +2330,10 @@
         "economic profit": {
           "checked": 17340,
           "passed": 17340
+        },
+        "exchange rate": {
+          "checked": 32618,
+          "passed": 32618
         },
         "football field": {
           "checked": 10602,
