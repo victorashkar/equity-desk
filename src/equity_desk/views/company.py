@@ -30,6 +30,7 @@ from .history import history_card
 from .projection import projection_card
 from .learn import EXPLAIN_HINT, explain_result
 from .residual import ri_card
+from .rules_backtest import rule_test_section
 from .segments import segment_card
 from .revisions import revision_detail, revision_marker
 from .trends import trends_card
@@ -360,6 +361,7 @@ def price_figure(rows: list[tuple], symbol: str, dark: bool = True,
 # replaces the DCF and Projection cards for a finance filer; assets/sections.js
 # hides the links of whichever is not shown.
 SECTIONS = [("statements-section", "Statements"), ("price-section", "Price"),
+            ("rule-test", "Rule test"),
             ("seg-card", "Segments"), ("dupont-card", "DuPont"), ("quality-card", "Quality"),
             ("wc-card", "Working capital"), ("ca-card", "Capital allocation"),
             ("ep-card", "Return on capital"),
@@ -380,7 +382,7 @@ def section_menu() -> html.Nav:
 
 def company_view(companies: list[dict], symbol_options: list[dict]) -> html.Div:
     """The Company tab: statements and ratios on the left, the price chart and
-    valuation snapshot on the right, then the DuPont parts of ROE, the earnings quality and
+    valuation snapshot on the right, the rule test under them, then the DuPont parts of ROE, the earnings quality and
     distress scores, the working capital cycle, the capital allocation, the trends and bridge, the
     valuation history, the nearest peers and the DCF card, under a sticky menu
     of jump links to each of them."""
@@ -437,6 +439,8 @@ def company_view(companies: list[dict], symbol_options: list[dict]) -> html.Div:
                 ], className="mt-2"),
             ], lg=7, id="price-section", className="ed-section"),
         ]),
+        # Under the price chart and across the page: its ledger needs the width.
+        rule_test_section(),
         # One column below 1200 px, two from there, the wide cards across both
         # (style.css .ed-cards).
         html.Div(className="ed-cards", children=[

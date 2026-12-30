@@ -1,4 +1,4 @@
-"""The rule test (rules_backtest.py).
+"""The rule test (rules_backtest.py) and its section (views/rules_backtest.py).
 
 A ten-day series is worked by hand below, to the cent; then the promises the
 section makes are tested one by one: no decision uses a later price, a gap
@@ -9,6 +9,7 @@ to the change in equity, and a symbol with too little history says why.
 from __future__ import annotations
 
 import random
+import re
 from dataclasses import replace
 from datetime import date, timedelta
 
@@ -17,6 +18,9 @@ import pytest
 from equity_desk import indicators as ind
 from equity_desk import queries
 from equity_desk import rules_backtest as rb
+from equity_desk import view_trace as vt
+from equity_desk.app import create_app
+from equity_desk.views import rules_backtest as view
 
 E, L = rb.ENTER, rb.LEAVE
 
@@ -298,6 +302,9 @@ def test_too_little_history_gives_the_reason_and_no_result(wh):
         assert r.problem.startswith("Not enough history: BTCUSDT has 999 stored closes, 2024-03-28 to "
                                     "2026-12-21")
         assert starts in r.problem
+        live, box, equity, drawdown, ledger = view.rule_test_panel(wh, "BTCUSDT", period=period)
+        assert live == r.problem and box is None and ledger is None
+        assert len(equity.data) == len(drawdown.data) == 0
     assert rb.run(wh, "BTCUSDT", period="all").problem is None
     # The SMA is defined at the 50th close; a year of closes must follow it.
     bars, dividends = rb.load(wh, "KO")
@@ -319,3 +326,86 @@ def test_settings_out_of_range_or_empty_are_named_not_replaced(wh):
     assert r.problem == ("Cost per side must be a number from 0 to 200 basis points. "
                          "Risk per trade must be a number from 0.1 to 10% of equity.")
     assert rb.Settings(stop_atr=float("nan")).problems() and rb.Settings().problems() == []
+
+
+# ------------------------------------------------------------------ the section
+
+def _walk(c):
+    if c is None:
+        return
+    yield c
+    kids = getattr(c, "children", None)
+    for k in kids if isinstance(kids, (list, tuple)) else [kids]:
+        if k is not None:
+            yield from _walk(k)
+
+
+def test_the_ledger_table_prints_every_trade(wh):
+    r = rb.run(wh, "KO")
+    table = view.ledger_table(r).children
+    assert vt.text_of(table.children[0]).startswith("Trade Signal Bought Price Size Stop Sold Price "
+                                                    "Exit reason Dividends Cost Profit or loss")
+    rows = table.children[1].children
+    assert len(rows) == len(r.trades) > 20
+    t, cells = r.trades[0], [vt.text_of(c) for c in rows[0].children]
+    assert cells == ["1", str(t.signal_date), str(t.fill_date), f"${t.fill_price:,.2f}",
+                     f"{t.units:,.4f}", f"${t.stop:,.2f}", str(t.exit_date), f"${t.exit_price:,.2f}",
+                     t.reason, f"${t.dividends:,.2f}", f"${t.cost:,.2f}", view.usd(t.profit)]
+    assert view.usd(-1234.5) == "-$1,234.50"
+
+
+def test_the_section_shows_no_hit_rate_no_current_signal_and_no_advice(wh):
+    """docs/ROADMAP.md, Design changes: what the removed Memory tab did must
+    not come back through this section."""
+    parts = [view.rule_test_section()]
+    for symbol in ("KO", "BTCUSDT", "CVNA"):
+        for rule in rb.RULES:
+            parts += [p for p in view.rule_test_panel(wh, symbol, rule) if not vt.is_figure(p)]
+    text = " ".join(vt.text_of(p) for p in parts).lower()
+    for phrase in ("hit rate", "win rate", "winning", "winners", "% of trades", "you should",
+                   "recommend", "outperform", "beats", "buy now", "currently", "signal today"):
+        assert phrase not in text, phrase
+    assert "it is not advice" in text and "not connected to a broker" in text
+    # Nothing is decided at the last close, and that is all the data can show.
+    for rule in rb.RULES:
+        r = rb.run(wh, "KO", rule)
+        assert r.days[-1].decision == "" and r.days[-1].units == 0
+        assert r.trades[-1].signal_date < r.days[-1].date
+
+
+def test_the_callback_answers_and_shows_the_rsi_levels_with_the_rsi_rule(wh):
+    app = create_app(wh, llm=None)
+    client = app.server.test_client()
+    client.get("/")
+    key = next(k for k in app.callback_map if "rb-live.children" in k)
+    outputs = [{"id": i, "property": p} for i, p in re.findall(r"([\w-]+)\.(\w+)", key)]
+    values = dict(zip(view.INPUT_IDS, (10, 2, 1, 2, 20, 30, 70)))
+
+    def ask(**change):
+        now = {"symbol": "KO", "rb-rule": "sma", "rb-period": "all", **values, "theme-light": True,
+               "reduced-motion": True, **change}
+        inputs = [{"id": i, "property": "data" if i == "reduced-motion" else "value", "value": v}
+                  for i, v in now.items()]
+        got = client.post("/_dash-update-component", json={
+            "output": key, "outputs": outputs, "changedPropIds": ["symbol.value"], "inputs": inputs})
+        assert got.status_code == 200
+        return got.get_json()["response"]
+    out = ask()
+    assert out["rb-live"]["children"].startswith("KO on 'Close above its 50-day SMA'")
+    assert [t["name"] for t in out["rb-equity"]["figure"]["data"]] == [view.HOLD_TRACE, view.RULE_TRACE]
+    assert out["rb-equity"]["figure"]["layout"]["transition"]["duration"] == 0
+    assert out["rb-rsi-low-col"]["style"] == {"display": "none"}
+    out = ask(**{"rb-rule": "rsi"})
+    assert out["rb-rsi-low-col"]["style"] is None and "RSI(14)" in out["rb-live"]["children"]
+    assert ask(**{"rb-stop-atr": None})["rb-live"]["children"].startswith("Stop distance must be")
+    assert ask(symbol=None)["rb-live"]["children"].startswith("No stored price")
+
+
+def test_charts_mark_the_limit_and_the_day_it_was_reached(wh):
+    r = rb.run(wh, "KO", settings=rb.Settings(drawdown_pct=5))
+    assert r.stopped is not None
+    fig = view.drawdown_figure(r)
+    assert sorted(str(s.x0) for s in fig.layout.shapes if s.x0 == s.x1) == [str(r.stopped)]
+    assert [s.y0 for s in fig.layout.shapes if s.y0 == s.y1] == [-5]
+    assert len(view.equity_figure(r).layout.shapes) == 1
+    assert f"reached at the close of {r.stopped}" in view.limits_sentence(r)

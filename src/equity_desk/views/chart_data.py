@@ -279,6 +279,15 @@ CHARTS: dict[str, ChartSpec] = {
         "close; the running high is MAX over every earlier close in the window and the drawdown "
         "is index / running high - 1 (risk.py).", "Date", "index, first close = 100",
         units_by_name={"Drawdown": "%"}),
+    "rb-equity": ChartSpec(
+        "Rule test: equity of the rule and of buy and hold", "rules_backtest.py on the stored daily "
+        "prices and cash dividends (raw.prices, raw.dividends: Yahoo Finance for stocks and ETFs, "
+        "Binance for crypto pairs, in USDT): cash plus the position at each close, after costs. "
+        "Both start with the same cash; both are sold at the last close.",
+        "Date", "US$", extras=((0, "Decided at this close"),)),
+    "rb-drawdown": ChartSpec(
+        "Rule test: drawdown of the rule and of buy and hold", "The equity of the chart above over "
+        "its highest earlier close, minus 1 (rules_backtest.py).", "Date", "%"),
     "cmp-index": ChartSpec("Revenue, indexed to the first common year", RATIO_SOURCE,
                            "Fiscal year", "index, first common year = 100", 1,
                            extras=((0, "Revenue"),)),
