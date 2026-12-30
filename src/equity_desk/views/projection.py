@@ -5,7 +5,8 @@ free cash flow is the DCF's) and a chart of cash, debt and equity with its
 'Show data' table.
 
 The card follows the DCF sliders and switches: one slider move redraws the
-DCF and this card from the same assumptions.
+DCF and this card from the same assumptions. Its own switch holds other
+non-operating income at zero; it moves nothing in the DCF.
 """
 
 from __future__ import annotations
@@ -30,12 +31,15 @@ SERIES = (("Cash", "cash", "chart-3"), ("Debt", "debt", "chart-4"),
           ("Shareholders' equity", "equity", "chart-2"))
 
 # The statement table: (label, Column attribute or None for a section head,
-# how a row is shown). "m": US$ millions; "pct": a percent; "x": times.
+# how a row is shown). "m": US$ millions; "pct": a percent; "x": times;
+# "n": millions of shares; "d": dollars a share.
 ROWS = (
     ("Income statement", None, ""),
     ("Revenue", "revenue", "m"),
     ("Operating income", "operating_income", "m"),
+    ("Interest income on opening cash", "interest_income", "m"),
     ("Interest on opening debt", "interest", "m"),
+    ("Other non-operating income", "other_income", "m"),
     ("Income before tax", "pretax_income", "m"),
     ("Income tax", "income_tax", "m"),
     ("Net income", "net_income", "m"),
@@ -49,6 +53,7 @@ ROWS = (
     ("New debt", "new_debt", "m"),
     ("Dividends", "dividends", "m"),
     ("Shares bought back (stock pay)", "buyback", "m"),
+    ("Shares bought back (beyond stock pay)", "repurchases", "m"),
     ("Financing cash flow", "financing_cash_flow", "m"),
     ("Change in cash", "change_in_cash", "m"),
     ("Balance sheet (end of year)", None, ""),
@@ -61,23 +66,36 @@ ROWS = (
     ("Shareholders' equity", "equity", "m"),
     ("Debt + equity", "total_debt_and_equity", "m"),
     ("Assets - (debt + equity)", "balance_gap", "m2"),
+    ("Per share", None, ""),
+    ("Shares outstanding (millions)", "shares", "n"),
+    ("Earnings per share", "eps", "d"),
+    ("Dividends per share", "dividend_per_share", "d"),
+    ("Share price (close, then projected)", "price", "d"),
+    ("DCF value per share", "value_per_share", "d"),
     ("The link to the DCF", None, ""),
     ("NOPAT (operating income after tax)", "nopat", "m"),
     ("Unlevered free cash flow", "unlevered_fcf", "m"),
     ("DCF free cash flow", "dcf_fcf", "m"),
+    ("Enterprise value (DCF, end of year)", "enterprise_value", "m"),
+    ("Equity value (DCF, end of year)", "equity_value", "m"),
     ("Ratios", None, ""),
     ("Return on opening equity", "roe", "pct"),
     ("Debt to equity", "debt_to_equity", "x"),
     ("Cash to revenue", "cash_to_revenue", "pct"),
 )
-TOTALS = {"net_income", "change_in_cash", "total_assets", "total_debt_and_equity", "unlevered_fcf"}
+TOTALS = {"net_income", "change_in_cash", "total_assets", "total_debt_and_equity", "eps",
+          "value_per_share", "unlevered_fcf"}
 
 
 def _cell(v, how: str) -> str:
     if v is None:
         return NOT_AVAILABLE
     if how == "m":
-        return f"{v / 1e6:,.0f}"
+        return f"{round(v / 1e6) + 0:,.0f}"      # + 0: a cash balance of -$0.0000001 prints 0
+    if how == "n":
+        return f"{v / 1e6:,.1f}"
+    if how == "d":
+        return f"-${-v:,.2f}" if v < 0 else f"${v:,.2f}"
     if how == "m2":
         return f"{v / 1e6:,.2f}"
     if how == "pct":
@@ -193,10 +211,46 @@ def notes(p: pj.Projection, inputs: val.Inputs) -> list[str]:
     else:
         out.append("No stock pay line: the switch is off and the reinvestment rate comes from "
                    "reported free cash flow, which already adds stock pay back.")
-    out.append(f"FY{fy} is the 10-K as filed: its net income includes other income and costs "
-               "below operating income that the projection does not carry forward, its shares "
-               "bought back are all the repurchases it reports, and the subtotals it does not "
-               "tag are not available. Interest is not earned on cash.")
+    out += _below_operating_notes(p)
+    out.append(f"FY{fy} is the 10-K as filed: its other non-operating income is what is left "
+               "between operating income and income before tax after the two interest lines, its "
+               "shares bought back are all the repurchases it reports, its share count is the "
+               "cover page's and the subtotals it does not tag are not available.")
+    return out
+
+
+def _below_operating_notes(p: pj.Projection) -> list[str]:
+    """What the interest, other income, buyback and per-share lines assume."""
+    t = p.terms
+    rate = p.driver("interest_rate").value
+    out = ["Interest is earned on the cash and short-term investments, and paid on the debt, the "
+           "year opened with. Interest on the closing cash would depend on net income, which "
+           "depends on the interest: a circular reference."]
+    if t.bill_yield is not None and rate > pj.HIGH_RATE * t.bill_yield:
+        out.append(f"The interest rate of {pct(rate, 2)} is more than twice the Treasury bill yield "
+                   f"of {pct(t.bill_yield, 2)}: the filed interest income also comes from assets "
+                   "outside cash and short-term investments, so interest on the cash that piles up "
+                   "is overstated.")
+    if any(c.cash < -pj.BALANCE_TOLERANCE for c in p.projected):
+        out.append("Cash turns negative: on these assumptions the company would have to borrow more "
+                   "or pay out less. The shortfall is charged the same interest rate.")
+    if any(c.cash_limited for c in p.projected):
+        out.append("Buybacks are cut in at least one year: the filed share of net income asks for "
+                   "more than the cash left after dividends.")
+    if p.driver("buyback_ratio").value:
+        out.append("Buybacks first cover the stock pay the statements already charge; only the rest "
+                   "is a new cash outflow and shrinks the share count, at the projected price.")
+    if t.price is None:
+        out.append("No close is stored, so the share count, price and earnings per share are not "
+                   "projected.")
+    else:
+        out.append(f"The projected price starts at the ${t.price:,.2f} close of {t.price_date} and "
+                   "grows at the cost of equity less the dividend: an assumption that sets how many "
+                   "shares a buyback retires, not a forecast. Shares bought above the DCF value "
+                   "lower the value per share of those left; below it they raise it.")
+        if p.projected[-1].shares is None:
+            out.append("The per-share lines stop where these assumptions pay out more than the "
+                       "company's market value.")
     return out
 
 
@@ -234,7 +288,7 @@ def projection_outputs(inputs: val.Inputs, rows: list[dict], overrides: dict,
         return (html.P("Finance filers get the residual income card, whose book equity "
                        "roll-forward is their projection.", className="small"),
                 none_figure(dark, GROUND))
-    p = pj.project(rows, inputs.base, inputs.assumptions(overrides))
+    p = pj.for_inputs(inputs, rows, overrides)
     if not p.available:
         return (html.P(f"Projection not available: {p.reason}.", className="small",
                        id="projection-na"), none_figure(dark, GROUND))
@@ -256,6 +310,11 @@ def projection_card() -> dbc.Card:
                    "latest 10-K. Cash comes only from the cash flow statement, so the balance "
                    "sheet balances only if every dollar is counted on both sides.",
                    className="small text-muted mb-2"),
+            dbc.Switch(
+                id="projection-other-income", value=True, className="small",
+                label="Project other non-operating income at its three-year share of revenue (on by "
+                      "default; off holds it at zero, for a company whose past gains will not "
+                      "repeat)"),
             html.H6("Cash, debt and equity by year"),
             graph_with_data("projection-chart", {"displaylogo": False}),
             html.Div(id="projection-result", className="mt-2"),
@@ -267,10 +326,12 @@ def register(app, db) -> None:
     """The card's callback: it follows the company, the DCF sliders and
     switches, and the theme."""
     @app.callback(Output("projection-result", "children"), Output("projection-chart", "figure"),
-                  Input("ticker", "value"), *DCF_IN, Input("theme-light", "value"))
-    def _projection(ticker, values, mid, sbc, synth, light):
+                  Input("ticker", "value"), *DCF_IN,
+                  Input("projection-other-income", "value"), Input("theme-light", "value"))
+    def _projection(ticker, values, mid, sbc, synth, other, light):
         con = db.cursor()
         inputs = val.company_inputs(con, ticker)
         return projection_outputs(inputs, pj.company_rows(con, ticker),
-                                  overrides_from_sliders(values, mid, sbc, inputs, synth),
+                                  {**overrides_from_sliders(values, mid, sbc, inputs, synth),
+                                   val.OTHER_INCOME: other is not False},
                                   dark=theme.theme_name(light) == "dark")

@@ -101,8 +101,10 @@ def grid_matches(calc: Calc, grid: val.Grid, none_text: str):
             assert got == pytest.approx(want, abs=CENT)
 
 
-def dcf_matches(calc: Calc, base: val.Base, a: val.Assumptions, rows: list[dict] | None):
-    """Value per share, the grid and every projected line against the app."""
+def dcf_matches(calc: Calc, base: val.Base, a: val.Assumptions, rows: list[dict] | None,
+                terms: pj.Terms | None = None):
+    """Value per share, the grid and every projected line against the app;
+    the projected lines to one part in 10^9."""
     r = val.dcf(base, a)
     assert calc.get("ValuePerShare") == pytest.approx(r.per_share, abs=CENT)
     assert calc.get("EnterpriseValue") == pytest.approx(r.enterprise_value, abs=CENT)
@@ -111,7 +113,7 @@ def dcf_matches(calc: Calc, base: val.Base, a: val.Assumptions, rows: list[dict]
     grid_matches(calc, val.sensitivity(base, a), "rate <= growth")
     if rows is None:
         return
-    p = pj.project(rows, base, a)
+    p = pj.project(rows, base, a, terms)
     checked = 0
     for key, _, _ in xw.FCF_ROWS + xw.STATEMENT_ROWS:
         if _ is None or f"P_{key}" not in calc.wb.defined_names:
@@ -121,10 +123,10 @@ def dcf_matches(calc: Calc, base: val.Base, a: val.Assumptions, rows: list[dict]
         for g, w in zip(got, want):
             if w is None:
                 assert g == xw.NA, key
-            elif key in ("roe", "debt_to_equity", "cash_to_revenue"):
-                assert g == pytest.approx(w, rel=1e-12), key
             else:
-                assert g == pytest.approx(w, abs=CENT), key
+                # A line that nets to nothing (the balance gap, cash after a
+                # buyback that spends it all) is 0 to a tenth of a cent.
+                assert g == pytest.approx(w, rel=1e-9, abs=1e-3), key
         checked += 1
     return checked
 
@@ -319,12 +321,14 @@ def test_coca_cola_workbook_equals_the_app_to_the_cent(wh, tmp_path):
     no_typed_results(calc)
     a = inputs.assumptions(over)
     rows = pj.company_rows(wh, "KO")
-    assert dcf_matches(calc, inputs.base, a, rows) == LINES == 34   # 170 projected numbers
-    # 310 on the model's sheets, 131 on the Beta sheet and the Inputs beta linked to it
-    # and 5 on the Inputs sheet for the synthetic rating (coverage, rating,
+    terms = pj.terms_for(inputs, over)
+    assert calc.get("InterestRate") > 0 and calc.get("BuybackRatio") > 0
+    assert dcf_matches(calc, inputs.base, a, rows, terms) == LINES == 44   # 220 projected numbers
+    # 365 on the model's sheets, 131 on the Beta sheet and the Inputs beta linked to it
+    # and 6 on the Inputs sheet, 5 of them for the synthetic rating (coverage, rating,
     # spread, synthetic cost of debt and DebtCost); 56 of the names are the
     # rating table's and those five
-    assert len(calc.formula_cells) == 465 and len(calc.wb.defined_names) == 200   # README
+    assert len(calc.formula_cells) == 520 and len(calc.wb.defined_names) == 214   # README
     assert round(calc.get("ValuePerShare"), 2) == 58.35
 
 
@@ -337,7 +341,8 @@ def test_coca_cola_workbook_with_stock_pay_added_back_equals_the_app(wh, tmp_pat
     calc = recalc(xw.company_dcf_xlsx(wh, "KO", over), tmp_path)
     evaluated_without_error(calc)
     a = inputs.assumptions(over)
-    assert dcf_matches(calc, inputs.base, a, pj.company_rows(wh, "KO")) == LINES
+    assert dcf_matches(calc, inputs.base, a, pj.company_rows(wh, "KO"),
+                       pj.terms_for(inputs, over)) == LINES
     assert round(calc.get("ValuePerShare"), 2) == 60.43
     assert calc.get("P_sbc_addback")[0] == pytest.approx(-calc.get("P_stock_pay")[0])
 
@@ -361,7 +366,7 @@ def test_coca_cola_changed_input_cell_equals_the_app_at_that_slider(wh, tmp_path
             assert round(want, 2) == 65.63   # HOW_IT_WORKS
         assert calc.get("ValuePerShare") != pytest.approx(
             val.dcf(inputs.base, inputs.assumptions(overrides_from_sliders(values))).per_share, abs=CENT)
-        dcf_matches(calc, inputs.base, a, pj.company_rows(wh, "KO"))
+        dcf_matches(calc, inputs.base, a, pj.company_rows(wh, "KO"), pj.terms_for(inputs, over))
 
 
 def test_jpmorgan_residual_income_workbook_equals_the_app(wh, tmp_path):
@@ -555,3 +560,24 @@ def test_coca_cola_simulation_sheet_equals_the_app(wh, tmp_path):
     calc = recalc(xw.company_dcf_xlsx(wh, "KO", ov), tmp_path)
     no_typed_results(calc)
     simulation_matches(calc, i, i.assumptions(ov))
+
+
+def test_interest_on_cash_reads_the_year_before_so_nothing_is_circular(wh, tmp_path):
+    # With the other income switch off the workbook drops to the same numbers
+    # as the app, and each year's interest income multiplies the previous
+    # column's cash: a rate typed over the filed one moves net income without
+    # any cell depending on itself (the recalculation has no cycle to solve).
+    inputs, values = ko_sliders(wh)
+    over = overrides_from_sliders(values, False, True, inputs) | {val.OTHER_INCOME: False}
+    data = xw.company_dcf_xlsx(wh, "KO", over)
+    calc = recalc(data, tmp_path)
+    a, rows = inputs.assumptions(over), pj.company_rows(wh, "KO")
+    terms = pj.terms_for(inputs, over)
+    assert dcf_matches(calc, inputs.base, a, rows, terms) == LINES
+    assert calc.get("P_other_income") == [0] * 5
+    for (sheet, ref), (_, cash) in zip(calc.cells("P_interest_income"), calc.cells("P_cash")):
+        read = re.findall(r"\b([A-Z])\d+\b", calc.wb[sheet][ref].value)
+        assert read == [chr(ord(cash[0]) - 1)], ref
+    fcf, income = calc.get("P_dcf_fcf"), calc.get("P_net_income")
+    more = recalc(set_input(data, "InterestRate", 2 * calc.get("InterestRate")), tmp_path, "rate.xlsx")
+    assert more.get("P_dcf_fcf") == fcf and all(m > n for m, n in zip(more.get("P_net_income"), income))

@@ -264,7 +264,8 @@ def test_the_workbook_with_the_switch_on_equals_the_app(wh, tmp_path):
         evaluated_without_error(calc)
         no_typed_results(calc)
         a = inputs.assumptions(over)
-        assert dcf_matches(calc, inputs.base, a, pj.company_rows(wh, ticker)) == LINES
+        assert dcf_matches(calc, inputs.base, a, pj.company_rows(wh, ticker),
+                           pj.terms_for(inputs, over)) == LINES
         assert calc.get("UseSyntheticDebt") == 1
         assert calc.get("Coverage") == pytest.approx(inputs.credit.coverage)
         assert calc.get("SyntheticRating") == inputs.credit.rating

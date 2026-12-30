@@ -237,8 +237,8 @@ def test_load_move_back_and_a_new_company_through_the_app(wh, client):
     ko = val.company_inputs(wh, "KO")
     default = list(ad.default_position(ko).dcf)
     # A page load (empty sliders) of an address with a slider and a switch.
-    at, sw = restore(client, "KO", "?ticker=KO&g=0.04&mid=1", [None] * 11, [None] * 5)
-    assert at == [4.0, *default[1:]] and sw == [True, True, False, False, False]
+    at, sw = restore(client, "KO", "?ticker=KO&g=0.04&mid=1", [None] * 11, [None] * 6)
+    assert at == [4.0, *default[1:]] and sw == [True, True, False, False, False, True]
     # On screen as the address says: nothing to write.
     assert write(client, "KO", at, "?ticker=KO&g=0.04&mid=1", sw) == {"query": "g=0.04&mid=1", "search": None}
     # Move the margin: the address follows, the Trends mode stays in it.
@@ -265,7 +265,7 @@ def test_a_beta_switch_moves_only_beta_and_a_restored_one_brings_its_default(wh,
     ko = val.company_inputs(wh, "KO")
     at = [4.0, *ad.default_position(ko).dcf[1:]]
     blume = round(val.switched_beta_default(ko, True).value, 4)
-    on = [False, True, False, True, False]
+    on = [False, True, False, True, False, True]
     got, _ = restore(client, "KO", "?ticker=KO&g=0.04", at, on, "dcf-blume.value")
     assert got == [*at[:5], blume, *at[6:]]
     assert write(client, "KO", got, "?ticker=KO&g=0.04", on)["query"] == "g=0.04&blume=1"
