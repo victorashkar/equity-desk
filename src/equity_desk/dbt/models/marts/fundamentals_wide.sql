@@ -16,6 +16,7 @@ SELECT
     max(value) FILTER (WHERE concept = 'sga')                          AS sga,
     max(value) FILTER (WHERE concept = 'operating_income')             AS operating_income,
     max(value) FILTER (WHERE concept = 'interest_expense')             AS interest_expense,
+    max(value) FILTER (WHERE concept = 'interest_income')              AS interest_income,
     max(value) FILTER (WHERE concept = 'pretax_income')                AS pretax_income,
     max(value) FILTER (WHERE concept = 'income_tax')                   AS income_tax,
     max(value) FILTER (WHERE concept = 'net_income')                   AS net_income,

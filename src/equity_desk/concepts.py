@@ -405,6 +405,27 @@ CONCEPTS: tuple[Concept, ...] = (
             ("InterestExpense", "InterestExpenseNonoperating", "InterestExpenseDebt",
              "InterestAndDebtExpense"),
             "Cost of the company's borrowings in the year."),
+    # Interest income (issue 178): the rate the projection (projection.py)
+    # earns on its opening cash. The tags and their order come from a scan of
+    # the company facts cached in data/raw (annual reports, fiscal 2023 and
+    # later) for the companies with a default DCF: InvestmentIncomeInterest
+    # (Coca-Cola, Amazon, NVIDIA), InterestIncomeOther (Alphabet, Broadcom,
+    # AT&T) and InvestmentIncomeInterestAndDividend (Cisco, AbbVie, Home Depot)
+    # name the line; InvestmentIncomeNet (Microsoft's "Interest and dividends
+    # income", Mastercard) and InvestmentIncomeNonoperating (ICE) are the same
+    # line under a wider tag, and InterestAndOtherIncome (Costco, Starbucks,
+    # Royal Caribbean) also holds small other items. Left out: the net tags
+    # (InterestIncomeExpenseNonoperatingNet, InterestIncomeExpenseNet), which
+    # mix it with interest expense, and InterestIncomeOperating, a lender's
+    # tag. Not core: many companies fold it into other income (Apple since
+    # fiscal 2024).
+    Concept("interest_income", "Interest income", "income", "duration", "USD",
+            ("InvestmentIncomeInterest", "InterestIncomeOther",
+             "InvestmentIncomeInterestAndDividend", "InvestmentIncomeNet",
+             "InvestmentIncomeNonoperating", "InterestAndOtherIncome"),
+            "What the company earned on its cash and securities: below operating income for most "
+            "companies, so the operating margin leaves it out, and in revenue for an insurer.",
+            core=False),
     Concept("pretax_income", "Income before tax", "income", "duration", "USD",
             ("IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest",
              "IncomeLossFromContinuingOperationsBeforeIncomeTaxesMinorityInterestAndIncomeLossFromEquityMethodInvestments",
@@ -645,10 +666,11 @@ BRIDGE_CONCEPTS = ("short_term_investments", "operating_lease_liability", "prefe
                    "operating_lease_cost")
 
 # Lines read only by the DCF's assumptions (stock-based compensation, issue
-# 103) and the three-statement projection (net PP&E, issue 104). Like the
-# bridge lines they came after the evaluation question set was frozen, so
-# they are traced by the fact family, not asked about.
-DCF_CONCEPTS = ("share_based_compensation", "ppe_net")
+# 103) and the three-statement projection (net PP&E, issue 104; interest
+# income, issue 178). Like the bridge lines they came after the evaluation
+# question set was frozen, so they are traced by the fact family, not asked
+# about.
+DCF_CONCEPTS = ("share_based_compensation", "ppe_net", "interest_income")
 
 # Lines read only by the quality scores (issue 138): retained earnings for
 # Altman's Z-score. Traced by the fact family, not asked about.

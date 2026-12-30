@@ -301,10 +301,10 @@ def test_model_explanation_is_used_only_when_it_passes_the_check(wh):
 def test_explain_all_counts_every_line_and_ratio(wh, bot):
     r = learn.explain_all(wh, bot, tickers=["AAPL", "JNJ"])
     # 25 core lines, 3 bank lines, 6 bridge lines, stock-based compensation,
-    # net PP&E, retained earnings, receivables, inventory, payables, the four
+    # net PP&E, retained earnings, receivables, inventory, payables, interest income, the four
     # capital allocation lines and 16 ratios for each of the two companies.
-    assert (r["lines_and_ratios"], r["explanations"]) == (60, 120)
-    assert r["passing_source_check"] == 120 and r["failures"] == []
+    assert (r["lines_and_ratios"], r["explanations"]) == (61, 122)
+    assert r["passing_source_check"] == 122 and r["failures"] == []
     # Apple does not tag interest expense and J&J has no operating income line
     # (results/coverage.md), so each has 24 of 25 lines with a stored figure; every
     # ratio but one cites at least one stored input, even when the ratio itself
@@ -316,8 +316,9 @@ def test_explain_all_counts_every_line_and_ratio(wh, bot):
     # compensation (2), both tag net PP&E (2) and both retained earnings (2),
     # and both tag receivables, inventory and payables (6). Of the capital
     # allocation lines Apple has net debt issued and the change in cash (2),
-    # J&J those and acquisitions (3); neither tags shares issued:
-    # 2 x 38 + 3 + 4 + 2 + 2 + 2 + 6 + 2 + 3 = 100.
-    assert r["citing_the_figure"] == 2 * 38 + 3 + 4 + 2 + 2 + 2 + 6 + 2 + 3
+    # J&J those and acquisitions (3); neither tags shares issued.
+    # J&J tags its interest income and Apple's FY2026 10-K does not (1):
+    # 2 x 38 + 3 + 4 + 2 + 2 + 2 + 6 + 2 + 3 + 1 = 101.
+    assert r["citing_the_figure"] == 2 * 38 + 3 + 4 + 2 + 2 + 2 + 6 + 2 + 3 + 1
     # Only lines in US dollars of at least $100m can be found printed in the 10-K.
     assert 0 < r["citing_the_printed_passage"] <= r["citing_the_figure"]

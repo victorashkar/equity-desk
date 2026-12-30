@@ -270,8 +270,8 @@ downloaded files without a new download.
 **How often rules 3 and 4 matter.** `python -m equity_desk.xbrl_normalise`
 counts both on the committed extract. Tag changes are common: 41 of the 100
 companies filed revenue under more than one tag over the years. Changed
-figures are common too: for 2,002 of 30,482 company-concept-years (6.6%) the
-latest 10-K shows a different number from the one first filed. 1,398 of them move by
+figures are common too: for 2,045 of 31,180 company-concept-years (6.6%) the
+latest 10-K shows a different number from the one first filed. 1,423 of them move by
 less than 5%. Some are large and have a plain reason: after
 Amazon's 20-for-1 split in 2022, its FY2021 diluted share count went from
 515m to 10,296m, because every earlier share count is restated for a split.
@@ -321,8 +321,8 @@ mistake. Two examples, both checked by hand against the printed 10-Ks in
 | Walmart FY2023 diluted EPS | $4.27, FY2023 10-K (0000104169-23-000020), page 54 | $1.42, FY2025 10-K (0000104169-25-000021), page 53 | -$2.85 (-66.7%) | stock split, 3-for-1 (4.27 / 3 = 1.4233, printed 1.42) |
 | Walmart FY2023 diluted shares | 2,734m, same 10-K, page 54 | 8,202m, same 10-K, page 53 | +5,468m (+200%) | stock split, 3-for-1 (2,734 x 3 = 8,202) |
 
-Across the 100 companies, 2,002 of the 30,482 reported figures changed: 78
-are split effects and 1,924 other revisions. The dbt build checks the table
+Across the 100 companies, 2,045 of the 31,180 reported figures changed: 78
+are split effects and 1,967 other revisions. The dbt build checks the table
 with 13 rules, among them one row per company, line and year, a known ticker
 for every row, and change = latest - first on every row.
 
@@ -5312,7 +5312,7 @@ database, and compare.
   close, and must agree with the database within one part in a billion
   (the database takes the product as the exponential of a sum of
   logarithms, so the two differ only by rounding).
-- **Revisions (30,482 checks, all pass).** Every row of the revisions table
+- **Revisions (31,180 checks, all pass).** Every row of the revisions table
   (section 2) is rebuilt from the SEC file: all the 10-K rows of that tag
   and fiscal year are collected again, the earliest gives the first value,
   accession and date, the newest the latest value, and their count the
