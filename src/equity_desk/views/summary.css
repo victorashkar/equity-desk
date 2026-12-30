@@ -97,6 +97,9 @@
   .sum-changed, .sum-dropped { font-size: var(--ed-text-xs); margin-bottom: var(--ed-space-2); }
   .sum-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--ed-space-2); }
   .sum-col { gap: var(--ed-space-2); }
+  /* The line of changed assumptions takes up to five rows: closer lines below
+     it keep the longest pages (AMT, UNH) on one sheet of Letter. */
+  .sum-changed ~ .sum-grid { line-height: 1.2; }
   #sum-history { grid-column: 1 / -1; }
   .sum-card { padding: var(--ed-space-2); border-radius: var(--ed-radius-md); }
   .sum-scroll { overflow: visible; }
