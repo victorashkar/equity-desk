@@ -3,8 +3,9 @@ section of the Company view for Coca-Cola, in the dark and the light theme,
 at 1280 px and 375 px (docs/rule-test-{dark,light}-{1280,375}.png).
 
 On the way it uses the controls and checks what they do: the RSI rule shows its
-two level boxes, an emptied box names the setting, and both 'Show data' tables open and close. In
-both themes it runs axe-core on the section (scripts/a11y_check.py runs it with
+two level boxes, an emptied box names the setting, the 'Show data' tables open
+and close, and the holdout opens on the button only, is cleared by another rule
+and is labelled as no longer unseen the second time. In both themes it runs axe-core on the section (scripts/a11y_check.py runs it with
 the tables open) and it checks that the page does not scroll sideways. The two
 widths run side by side. Exits 1 on any fault.
 
@@ -35,6 +36,9 @@ WIDTHS = (1280, 375)
 TICKER = "KO"
 LIVE = "(document.getElementById('rb-live')?.innerText || '')"
 DRAWN = "!!document.querySelector('#rb-equity .scatterlayer .trace')"
+VERDICT = "(document.getElementById('rb-verdict')?.innerText || '')"
+HOLDOUT = "(document.getElementById('rb-holdout')?.innerText || '')"
+SEAL = "(document.getElementById('rb-seal')?.innerText || '')"
 PICK = """((box, value) => {
     const i = [...document.querySelectorAll(`#${box} input`)].find((e) => e.value === value);
     if (i && !i.checked) i.click();
@@ -90,12 +94,34 @@ def walk_the_controls(page: Page) -> None:
         page.wait(f"document.querySelectorAll('#{g}-details tbody tr').length > 1000",
                   f"the 'Show data' table of {g}", 20)
         page.js(f"document.getElementById('{g}-summary').click()")
+    page.wait(f"{VERDICT}.includes('chance') && "
+              "!!document.querySelector('#rb-chance .barlayer .trace')", "the chance test", 30)
+    page.js("document.getElementById('rb-chance-summary').click()")
+    page.wait("document.querySelectorAll('#rb-chance-details tbody tr').length >= 40",
+              "the 'Show data' table of rb-chance", 20)
+    page.js("document.getElementById('rb-chance-summary').click()")
+    page.wait(f"{SEAL}.includes('They have not been opened')", "the seal", 20)
+    # Open it, change the rule (the result goes), come back and open it again.
+    page.js("document.getElementById('rb-lock').click()")
+    page.wait(f"{HOLDOUT}.startsWith('Unseen until now')", "the first opening", 30)
+    page.js(PICK + "('rb-rule', 'macd')")
+    page.wait(f"{HOLDOUT} === '' && {SEAL}.includes('opened once')", "the result cleared", 20)
+    page.js(PICK + "('rb-rule', 'sma')")
+    page.wait(f"{LIVE}.includes('Close above') && {VERDICT}.includes('Close above')",
+              "the SMA rule again", 30)
+    page.js("document.getElementById('rb-lock').click()")
+    page.wait(f"{HOLDOUT}.startsWith('No longer unseen')", "the second opening labelled", 30)
     page.js("document.activeElement.blur()")
 
 
-def capture(chrome: str, base: str, tmp: Path, width: int) -> tuple[bool, list[str]]:
-    """One width in its own browser: (fault found, what to print)."""
+def capture(chrome: str, tmp: Path, width: int) -> tuple[bool, list[str]]:
+    """One width in its own browser and app, so each starts with a sealed
+    holdout: (fault found, what to print)."""
     out, failed = [], False
+    env = {**os.environ, "EQUITY_DESK_WATCHLISTS": str(tmp / f"watchlists-{width}.sqlite"),
+           "EQUITY_DESK_RULE_LOG": str(tmp / f"rule_tests-{width}.sqlite"),
+           "EQUITY_DESK_ASSISTANT": "extractive"}
+    app, base = start_app(env, tmp / f"app-{width}.log")
     browser, cdp = start_chrome(chrome, tmp / f"chrome-{width}")
     try:
         page = first_page(cdp)
@@ -121,11 +147,14 @@ def capture(chrome: str, base: str, tmp: Path, width: int) -> tuple[bool, list[s
             path.write_bytes(base64.b64decode(data))
             out.append(f"wrote {path.relative_to(ROOT)}")
         wide = page.js("document.documentElement.scrollWidth > window.innerWidth")
-        out += [f"{width} px: page scrolls sideways {wide}", f"result: {page.js(LIVE)}"]
+        out += [f"{width} px: page scrolls sideways {wide}", f"result: {page.js(LIVE)}",
+                f"chance: {page.js(VERDICT)}", f"holdout: {page.js(HOLDOUT)[:120]}"]
         return failed or bool(wide), out
     finally:
         browser.terminate()
         browser.wait(10)
+        app.terminate()
+        app.wait(10)
 
 
 def main() -> int:
@@ -134,15 +163,8 @@ def main() -> int:
         print("Google Chrome not found; set CHROME to its path", file=sys.stderr)
         return 1
     tmp = Path(tempfile.mkdtemp(prefix="equity-desk-rules-"))
-    env = {**os.environ, "EQUITY_DESK_WATCHLISTS": str(tmp / "watchlists.sqlite"),
-           "EQUITY_DESK_ASSISTANT": "extractive"}
-    app, base = start_app(env, tmp / "app.log")
-    try:
-        with ThreadPoolExecutor(len(WIDTHS)) as pool:
-            results = list(pool.map(lambda w: capture(chrome, base, tmp, w), WIDTHS))
-    finally:
-        app.terminate()
-        app.wait(10)
+    with ThreadPoolExecutor(len(WIDTHS)) as pool:
+        results = list(pool.map(lambda w: capture(chrome, tmp, w), WIDTHS))
     for _, lines in results:
         print("\n".join(lines))
     return 1 if any(failed for failed, _ in results) else 0

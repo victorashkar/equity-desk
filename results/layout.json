@@ -1,6 +1,6 @@
 {
   "run": {
-    "commit": "0465aa2e53842e88f3afd13e131545b5636ae329",
+    "commit": "fc047bb2afd26525e98340e96c31ae8c50a90801",
     "uncommitted_changes": false,
     "browser": "Chrome/159.0.8154.113",
     "tickers": [
@@ -20,127 +20,127 @@
   },
   "pages": {
     "KO 375 dark": {
-      "texts_checked": 3547,
-      "charts": 30,
+      "texts_checked": 3294,
+      "charts": 31,
       "widest_chart_px": 351,
       "scroll_width": 375,
       "faults": []
     },
     "KO 375 light": {
-      "texts_checked": 3547,
-      "charts": 30,
+      "texts_checked": 3294,
+      "charts": 31,
       "widest_chart_px": 351,
       "scroll_width": 375,
       "faults": []
     },
     "KO 768 dark": {
-      "texts_checked": 3619,
-      "charts": 30,
+      "texts_checked": 3370,
+      "charts": 31,
       "widest_chart_px": 744,
       "scroll_width": 768,
       "faults": []
     },
     "KO 768 light": {
-      "texts_checked": 3619,
-      "charts": 30,
+      "texts_checked": 3370,
+      "charts": 31,
       "widest_chart_px": 744,
       "scroll_width": 768,
       "faults": []
     },
     "KO 1280 dark": {
-      "texts_checked": 3616,
-      "charts": 30,
+      "texts_checked": 3367,
+      "charts": 31,
       "widest_chart_px": 1222,
       "scroll_width": 1280,
       "faults": []
     },
     "KO 1280 light": {
-      "texts_checked": 3616,
-      "charts": 30,
+      "texts_checked": 3367,
+      "charts": 31,
       "widest_chart_px": 1222,
       "scroll_width": 1280,
       "faults": []
     },
     "JPM 375 dark": {
-      "texts_checked": 2306,
-      "charts": 19,
+      "texts_checked": 2064,
+      "charts": 20,
       "widest_chart_px": 351,
       "scroll_width": 375,
       "faults": []
     },
     "JPM 375 light": {
-      "texts_checked": 2306,
-      "charts": 19,
+      "texts_checked": 2064,
+      "charts": 20,
       "widest_chart_px": 351,
       "scroll_width": 375,
       "faults": []
     },
     "JPM 768 dark": {
-      "texts_checked": 2353,
-      "charts": 19,
+      "texts_checked": 2113,
+      "charts": 20,
       "widest_chart_px": 744,
       "scroll_width": 768,
       "faults": []
     },
     "JPM 768 light": {
-      "texts_checked": 2353,
-      "charts": 19,
+      "texts_checked": 2113,
+      "charts": 20,
       "widest_chart_px": 744,
       "scroll_width": 768,
       "faults": []
     },
     "JPM 1280 dark": {
-      "texts_checked": 2346,
-      "charts": 19,
+      "texts_checked": 2106,
+      "charts": 20,
       "widest_chart_px": 1222,
       "scroll_width": 1280,
       "faults": []
     },
     "JPM 1280 light": {
-      "texts_checked": 2346,
-      "charts": 19,
+      "texts_checked": 2106,
+      "charts": 20,
       "widest_chart_px": 1222,
       "scroll_width": 1280,
       "faults": []
     },
     "BRK-B 375 dark": {
-      "texts_checked": 2160,
-      "charts": 18,
+      "texts_checked": 1895,
+      "charts": 19,
       "widest_chart_px": 351,
       "scroll_width": 375,
       "faults": []
     },
     "BRK-B 375 light": {
-      "texts_checked": 2160,
-      "charts": 18,
+      "texts_checked": 1895,
+      "charts": 19,
       "widest_chart_px": 351,
       "scroll_width": 375,
       "faults": []
     },
     "BRK-B 768 dark": {
-      "texts_checked": 2191,
-      "charts": 18,
+      "texts_checked": 1930,
+      "charts": 19,
       "widest_chart_px": 744,
       "scroll_width": 768,
       "faults": []
     },
     "BRK-B 768 light": {
-      "texts_checked": 2191,
-      "charts": 18,
+      "texts_checked": 1930,
+      "charts": 19,
       "widest_chart_px": 744,
       "scroll_width": 768,
       "faults": []
     },
     "BRK-B 1280 dark": {
-      "texts_checked": 2191,
-      "charts": 18,
+      "texts_checked": 1930,
+      "charts": 19,
       "widest_chart_px": 1222,
       "scroll_width": 1280,
       "faults": []
     },
     "BRK-B 1280 light": {
-      "texts_checked": 2191,
-      "charts": 18,
+      "texts_checked": 1930,
+      "charts": 19,
       "widest_chart_px": 1222,
       "scroll_width": 1280,
       "faults": []
@@ -208,7 +208,7 @@
         {
           "link": "Capital allocation",
           "target": "ca-card",
-          "top": 59,
+          "top": 56,
           "menu_bottom": 38,
           "focused": true,
           "current": "true"
@@ -240,7 +240,7 @@
         {
           "link": "Peers",
           "target": "peers",
-          "top": 71,
+          "top": 50,
           "menu_bottom": 38,
           "focused": true,
           "current": "true"
@@ -293,7 +293,7 @@
         {
           "link": "Segments",
           "target": "seg-card",
-          "top": 50,
+          "top": 67,
           "menu_bottom": 38,
           "focused": true,
           "current": "true"
@@ -317,7 +317,7 @@
         {
           "link": "Working capital",
           "target": "wc-card",
-          "top": 52,
+          "top": 50,
           "menu_bottom": 38,
           "focused": true,
           "current": "true"
@@ -341,7 +341,7 @@
         {
           "link": "Trends",
           "target": "trends-card",
-          "top": 76,
+          "top": 69,
           "menu_bottom": 38,
           "focused": true,
           "current": "true"
@@ -482,7 +482,7 @@
         {
           "link": "DCF",
           "target": "dcf-card",
-          "top": 57,
+          "top": 54,
           "menu_bottom": 38,
           "focused": true,
           "current": "true"
@@ -535,7 +535,7 @@
         {
           "link": "DuPont",
           "target": "dupont-card",
-          "top": 66,
+          "top": 71,
           "menu_bottom": 38,
           "focused": true,
           "current": "true"
@@ -583,7 +583,7 @@
         {
           "link": "Valuation history",
           "target": "history-card",
-          "top": 70,
+          "top": 76,
           "menu_bottom": 38,
           "focused": true,
           "current": "true"
@@ -591,7 +591,7 @@
         {
           "link": "Peers",
           "target": "peers",
-          "top": 75,
+          "top": 63,
           "menu_bottom": 38,
           "focused": true,
           "current": "true"
@@ -636,7 +636,7 @@
         {
           "link": "Segments",
           "target": "seg-card",
-          "top": 50,
+          "top": 73,
           "menu_bottom": 38,
           "focused": true,
           "current": "true"
@@ -963,7 +963,7 @@
         {
           "link": "Segments",
           "target": "seg-card",
-          "top": 50,
+          "top": 67,
           "menu_bottom": 38,
           "focused": true,
           "current": "true"
@@ -1171,14 +1171,14 @@
     "KO 375": {
       "no-preference": {
         "target": "projection-card",
-        "scroll_after_50ms": 108,
-        "scroll_settled": 42468,
+        "scroll_after_50ms": 112,
+        "scroll_settled": 43882,
         "view_animation": "ed-fade-in"
       },
       "reduce": {
         "target": "projection-card",
-        "scroll_after_50ms": 42468,
-        "scroll_settled": 42468,
+        "scroll_after_50ms": 43882,
+        "scroll_settled": 43882,
         "view_animation": "none"
       },
       "faults": []
@@ -1186,14 +1186,14 @@
     "JPM 375": {
       "no-preference": {
         "target": "ri-card",
-        "scroll_after_50ms": 99,
-        "scroll_settled": 21086,
+        "scroll_after_50ms": 106,
+        "scroll_settled": 22521,
         "view_animation": "ed-fade-in"
       },
       "reduce": {
         "target": "ri-card",
-        "scroll_after_50ms": 21086,
-        "scroll_settled": 21086,
+        "scroll_after_50ms": 22521,
+        "scroll_settled": 22521,
         "view_animation": "none"
       },
       "faults": []
@@ -1201,14 +1201,14 @@
     "BRK-B 375": {
       "no-preference": {
         "target": "ri-card",
-        "scroll_after_50ms": 55,
-        "scroll_settled": 21400,
+        "scroll_after_50ms": 25,
+        "scroll_settled": 22835,
         "view_animation": "ed-fade-in"
       },
       "reduce": {
         "target": "ri-card",
-        "scroll_after_50ms": 21400,
-        "scroll_settled": 21400,
+        "scroll_after_50ms": 22835,
+        "scroll_settled": 22835,
         "view_animation": "none"
       },
       "faults": []
@@ -1216,43 +1216,43 @@
   },
   "resize": {
     "KO 1280 -> 375": {
-      "texts_checked": 3547,
-      "charts": 30,
+      "texts_checked": 3294,
+      "charts": 31,
       "widest_chart_px": 351,
       "scroll_width": 375,
       "faults": []
     },
     "KO 375 -> 1280": {
-      "texts_checked": 3548,
-      "charts": 30,
+      "texts_checked": 3295,
+      "charts": 31,
       "widest_chart_px": 1222,
       "scroll_width": 1280,
       "faults": []
     },
     "JPM 1280 -> 375": {
-      "texts_checked": 2306,
-      "charts": 19,
+      "texts_checked": 2064,
+      "charts": 20,
       "widest_chart_px": 351,
       "scroll_width": 375,
       "faults": []
     },
     "JPM 375 -> 1280": {
-      "texts_checked": 2305,
-      "charts": 19,
+      "texts_checked": 2063,
+      "charts": 20,
       "widest_chart_px": 1222,
       "scroll_width": 1280,
       "faults": []
     },
     "BRK-B 1280 -> 375": {
-      "texts_checked": 2160,
-      "charts": 18,
+      "texts_checked": 1895,
+      "charts": 19,
       "widest_chart_px": 351,
       "scroll_width": 375,
       "faults": []
     },
     "BRK-B 375 -> 1280": {
-      "texts_checked": 2160,
-      "charts": 18,
+      "texts_checked": 1895,
+      "charts": 19,
       "widest_chart_px": 1222,
       "scroll_width": 1280,
       "faults": []

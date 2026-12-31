@@ -288,6 +288,12 @@ CHARTS: dict[str, ChartSpec] = {
     "rb-drawdown": ChartSpec(
         "Rule test: drawdown of the rule and of buy and hold", "The equity of the chart above over "
         "its highest earlier close, minus 1 (rules_backtest.py).", "Date", "%"),
+    "rb-chance": ChartSpec(
+        "Rule test: Sharpe ratios of 1,000 random rules", "chance.py: random long-or-cash rules "
+        "(seed 188) with about the rule's trades and closes held, run through rules_backtest.py's "
+        "simulation on the same stored prices before the holdout, at the cost set. One bin starts "
+        "exactly at the rule's own Sharpe ratio.", "Bin centre (Sharpe ratio a year)",
+        "random rules", 0, extras=((0, "Bin"), (1, "Against the rule"))),
     "cmp-index": ChartSpec("Revenue, indexed to the first common year", RATIO_SOURCE,
                            "Fiscal year", "index, first common year = 100", 1,
                            extras=((0, "Revenue"),)),

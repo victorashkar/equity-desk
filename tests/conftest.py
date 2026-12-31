@@ -58,6 +58,7 @@ def extract_copy(tmp_path) -> Path:
 
 @pytest.fixture(autouse=True)
 def _watchlists_in_tmp(tmp_path, monkeypatch):
-    """create_app opens the watchlist file at config.WATCHLIST_DB; keep tests
-    from writing into data/."""
+    """create_app opens the watchlist file at config.WATCHLIST_DB and the rule
+    log at config.RULE_LOG_DB; keep tests from writing into data/."""
     monkeypatch.setattr(config, "WATCHLIST_DB", tmp_path / "watchlists.sqlite")
+    monkeypatch.setattr(config, "RULE_LOG_DB", tmp_path / "rule_tests.sqlite")

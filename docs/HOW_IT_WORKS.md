@@ -2525,17 +2525,18 @@ cannot go past them and only report it.
    at risk. Costs $10.11. Profit or loss: **-$112.85**. Equity is now
    $10,274.36 - $112.85 = $10,161.51.
 
-**Reading the result.** Coca-Cola on this rule turned $10,000 into $11,239.98
-between 9 March 2017 and 21 December 2026, over 88 trades: price changes of
-$1,105.61, plus dividends of $801.70, less costs of $667.33, is $1,239.98.
-Holding it with dividends reinvested gave $29,813.09. The worst fall was 7.0%
+**Reading the result.** Coca-Cola on this rule turned $10,000 into $10,524.55
+between 9 March 2017 and 20 June 2024, over 63 trades: price changes of
+$416.97, plus dividends of $595.02, less costs of $487.44, is $524.55.
+Holding it with dividends reinvested gave $18,657.77. The worst fall was 7.0%
 for the rule and 37.0% for holding. Both differences have the same main cause:
-on average only 23.6% of the money was in the stock, because a 1% risk with a
+on average only 24.2% of the money was in the stock, because a 1% risk with a
 stop this close buys a small position, and cash earns nothing here. So a
-smaller fall is not proof that the rule chose its days well.
+smaller fall is not proof that the rule chose its days well. The test ends in
+June 2024 because the last quarter of the prices is kept back (next heading).
 
-Across all 104 stored symbols the first rule ended above holding on 3, and
-the other three rules on 4, 2 and 3
+Across all 104 stored symbols the first rule ended above holding on 5, and
+the other three rules on 8, 5 and 3
 (`python -m equity_desk.rules_backtest`). That comparison is itself tilted
 towards holding: the companies are large ones chosen in 2026, so the ones that
 failed on the way are not in the list.
@@ -2543,16 +2544,16 @@ failed on the way are not in the list.
 **When there is no result.** The test needs the rule's averages to be defined
 at its first close and at least 252 closes after it. Bitcoin and Ether are
 stored from 28 March 2024, so "3 years" and "5 years" show that reason, and
-only "All stored" gives a result.
+only "All of it" gives a result.
 
 **What it leaves out.** Taxes, the bid-ask spread beyond the cost you set, the
 weeks between an ex-date and the payment, and the order of prices within a day:
 daily data gives only a high and a low, so a day that touches the stop is always
-counted as a sale. A position still open at the last close is sold there, with
+counted as a sale. A position still open at the last close of the test is sold there, with
 its cost, so both curves end in cash. The share of trades that made money is
 not shown: a rule can be right often and still lose, and such a number next to
 a ticker reads like a tip. Trying the four rules and keeping the best one also
-makes that one look better than it is.
+makes that one look better than it is, which the next part deals with.
 
 How it is checked: ten days are worked on paper in
 `tests/test_rules_backtest.py`, to the cent, with a dividend, a stop, a gap and a
@@ -2560,6 +2561,122 @@ refused entry. For all 104 symbols and four rules the ledger's price changes,
 dividends and costs add up to the change in equity exactly. The view trace
 (section 14) plays the default rule again from the raw price files with a second
 simulation and compares every day and every ledger cell of the 100 companies.
+
+### Could it be luck? The sealed holdout and 1,000 random rules
+
+Try enough rules on one price history and one of them will look good, whether
+or not any of them knows something. The block "Could this be luck?" under the
+rule test takes that excuse away. It does four things.
+
+**1. It hides the last quarter of the prices.** Think of a student who has
+seen the exam: a good mark then says nothing. So the last 25% of every price
+history is sealed. For Coca-Cola that is the last 628 of 2,510 closes, from 21
+June 2024. Everything in the rule test, and every setting you try, uses the
+first 75% only. When you are done choosing, "Lock this rule and open the
+holdout" runs that one rule on the sealed part. The app writes down the
+symbol, the rule, its settings and the date before it reads a single sealed
+price. A fresh exam works once: open the same symbol again, with any rule, and
+the result is labelled "No longer unseen", because by then you may be choosing
+with the answer in mind. The record is a small file on your own computer
+(`data/rule_tests.sqlite`). It cannot know what you saw elsewhere, and the price
+chart above still draws the sealed months.
+
+**2. It lets 1,000 random rules play the same game.** Each random rule is in
+the stock for about as many days and makes about as many trades as yours, on
+the same prices, with the same costs, stops and limits. Only the timing is
+random. If 781 of 1,000 of them do as well as your rule, as for Coca-Cola above
+its 50-day average, the rule's timing added nothing. To count as more than
+luck, at most 5% may do as well.
+
+**3. It shuffles the days.** Random rules turned out not to be enough. The RSI
+rule sells after a rise, so it collects many small gains, and that flatters it:
+on 400 made-up price series with no pattern in them at all it landed in the
+top 5% of the random rules 72 of 400 times, where 20 would be fair. So your
+rule is also run on the same days in 1,000 random orders. Every order has the
+same good and bad days and ends at the same price; only a rule that
+truly reads the order can do better on the real one. With both hurdles
+the RSI rule passed 27 of 400, the other three 1, 2 and 9: within sampling error of 5%,
+or below it.
+
+**4. It charges you for trying.** The **Sharpe ratio** is the average daily
+return divided by how much the daily returns jump around: reward per unit of
+bumpiness. The best of ten useless settings has a better Sharpe ratio than a
+single useless one, just as the best of ten coin-flippers has more heads. The
+**deflated Sharpe ratio** asks: how sure can we be that the true Sharpe ratio is above
+what the luckiest of the settings tried would show? It wants more proof when
+more settings were tried, when the history is short, and when the returns have
+fat tails or a lean towards large losses. The app counts the distinct settings you
+have tried on each symbol. Below 95%, the result is not told apart from luck.
+
+All of it is then done again at twice the cost, since a rule that only works
+when trading is cheap is fragile. The card ends in one sentence: whether the
+result can be told apart from chance, why, and on how many trades, with a
+warning below 30.
+
+The random rules and the deflated ratio ask different things. Most of these
+shares rose, so even a random rule made money: the deflated ratio, which only
+compares with zero, can be high for a rule whose timing is worthless. The
+random rules held the same rising share, so they catch that. A result has to pass both.
+
+**The formulas.** All on daily figures; to print a Sharpe ratio a year it is
+multiplied by sqrt(252), or sqrt(365) for crypto.
+
+    SR  = mean of the daily returns / their standard deviation
+    p   = (1 + number of draws with SR at or above the rule's) / (1 + 1,000)
+    SR0 = sqrt(V) x (0.5772 x z(1 - 1/(N x 2.7183)) + 0.4228 x z(1 - 1/N))
+    DSR = Z( (SR - SR0) x sqrt(T - 1) / sqrt(1 - skew x SR + (kurtosis - 1)/4 x SR^2) )
+
+p is worked out against the random rules and against the shuffled orders, and
+the larger counts. N is the number of settings tried, V the variance of their
+Sharpe ratios, T the number of daily returns, Z the share of a normal
+distribution below a value and z the reverse. With one setting tried, SR0 is 0,
+and the DSR is what the same authors call the probabilistic Sharpe ratio. The
+method is from Bailey and Lopez de Prado, "The Deflated Sharpe Ratio", *Journal
+of Portfolio Management* 40(5), 2014.
+
+**One case by hand.** Try the four rules on Coca-Cola at the default settings.
+The best is MACD: $10,000 became $10,714.54 before the holdout.
+
+1. Its SR is 0.017786 a day (0.28 a year) on 1,848 returns, with skew -0.449
+   and kurtosis 14.09.
+2. The four rules' daily Sharpe ratios are 0.011470, 0.004623, 0.009863 and
+   0.017786; their standard deviation, sqrt(V), is 0.005423.
+3. N = 4: z(0.75) = 0.6745 and z(1 - 1/10.873) = 1.3287. SR0 = 0.005423 x
+   (0.5772 x 1.3287 + 0.4228 x 0.6745) = 0.005705.
+4. The spread is sqrt(1 + 0.449 x 0.017786 + 13.09 / 4 x 0.017786^2) = 1.0045.
+5. (0.017786 - 0.005705) x sqrt(1,847) / 1.0045 = 0.517, and Z(0.517) =
+   69.7%. Had it been the only rule tried, SR0 would be 0 and the answer 77.7%.
+   Neither reaches 95%.
+
+**What the benchmark found.** `python -m equity_desk.chance` runs the four
+default rules on all 104 stored symbols, before the holdout: 416 runs.
+7 of the 416 runs pass the 5% test at 10 basis points a side, and 8 at twice
+the cost. Luck alone would give about 21, so this is fewer than useless rules
+are allowed. Correcting for 416 tests, by the method of Benjamini and Hochberg (the
+k-th smallest p must be at most 5% x k / 416) or with N = 416 in the
+deflated ratio, leaves none. One run, Apple on MACD, passes everything on its own card
+when four settings are counted, and fails once all 416 are: with this many
+tries one such card is what luck looks like. 124 of the 416 runs have fewer
+than 30 trades. The finding is that these rules show nothing on these
+prices that can be told apart from chance. It is not proof that no rule works: a weak
+effect would be missed on seven years of data.
+
+**What it leaves out.** Shuffling the days also breaks up calm and rough
+stretches, which real prices have. The runs are not independent, since shares
+move together, so "about 21" is an average and not a limit. With 1,000 draws p cannot
+be below 0.001, so a single excellent run among 416 would need the deflated ratio to
+show it. The settings tried are counted in this app only. And the seal is newer
+than the rule test: its first version ran on every stored close, so summaries of the default rules
+over the sealed months were published before they were sealed, and the
+pictures in the README show Coca-Cola's holdout opened.
+
+How it is checked: the paper's own example (0.9004) and a four-return series are
+worked by hand in `tests/test_chance.py`. The fast simulation that runs 1,000
+rules at once equals the one behind the ledger to the cent. A test
+overwrites every sealed price with nonsense and finds nothing on the card
+changed; another checks that the opening is on record before the first
+sealed price is read. A planted trend passes. The view trace plays the rule and
+two of its random rules again for all 100 companies.
 
 ## 7. The screener
 
@@ -5453,7 +5570,7 @@ segment's sales, goes to the passage search.
   2025, while its revenue was read from a tag that covers commissions and
   fees only; reading its net revenue instead (section 2) cleared them.
 
-## 14. The evaluation suite: 3,683,949 checks and 540 questions
+## 14. The evaluation suite: 3,409,256 checks and 540 questions
 
 Section 13 lists tests written for one case at a time. The evaluation suite
 (`python -m equity_desk.evaluation`) checks everything at once, and its
@@ -5465,7 +5582,7 @@ with `--freeze`.
 
 To see this for yourself, run `python -m equity_desk.evaluation --check`. It
 takes about three minutes and prints, among other lines, "Financial checks:
-3,683,905 of 3,683,949 pass" and "Questions: 540", then "No score below
+3,409,212 of 3,409,256 pass" and "Questions: 540", then "No score below
 results/eval_scores.json." Those totals are the `counts` at the top of that
 file. The automatic build runs the same command in the step called
 "Evaluation suite" in `.github/workflows/ci.yml`. If any score, or the number
@@ -5713,7 +5830,7 @@ database, and compare.
   then, the split factor from the price data's split file, the enterprise
   value and the three multiples. Four checks a month end: the inputs, P/E,
   EV/EBIT and EV/revenue, "not available" ones included.
-- **Every figure on the Company view (2,101,418 checks, all pass).** The
+- **Every figure on the Company view (1,826,725 checks, all pass).** The
   checks above test the database. This one tests the page a reader sees.
   For each of the 100 companies it draws the Company view exactly as the app
   does: the four statements with every stored year and the TTM column, the
@@ -5721,7 +5838,7 @@ database, and compare.
   TTM), the valuation snapshot, the DCF card at its default sliders with the
   waterfall, beta panel (with the Blume switch off and on), scenarios, tornado, Monte Carlo panel, football field,
   terminal value check, credit section, 3D view and projection
-  (for a bank, the residual income card and its waterfall instead), the rule test at its default settings (played again from the raw price file by separate code: every day of both curves and drawdowns, every decision and every ledger cell), the DuPont card, the quality card, the capital allocation card, the Trends card by quarter, its income flow for the latest fiscal year (every box and band against the raw 10-K lines and the derived boxes worked again from them), the Segments card on every axis the company has (every bar, revenue marker, gap point, hover and table cell against the staged parts and the raw 10-K revenue; every segment margin, share and reconciling line against the stored profit facts; the exchange rate block for every year it offers, both effects worked again from the parts and the rate rows), and the valuation history on P/E,
+  (for a bank, the residual income card and its waterfall instead), the rule test at its default settings (played again from the raw price file by separate code: every day of both curves and drawdowns, every decision and every ledger cell), the chance test under it (the rule and two of its random rules played again at both costs, the deflated Sharpe ratio worked again, every bar and sentence), the DuPont card, the quality card, the capital allocation card, the Trends card by quarter, its income flow for the latest fiscal year (every box and band against the raw 10-K lines and the derived boxes worked again from them), the Segments card on every axis the company has (every bar, revenue marker, gap point, hover and table cell against the staged parts and the raw 10-K revenue; every segment margin, share and reconciling line against the stored profit facts; the exchange rate block for every year it offers, both effects worked again from the parts and the rate rows), and the valuation history on P/E,
   EV/EBIT and EV/revenue. Then it reads every number off the page, in the
   text, in the hover notes and in the charts, and asks where each one came
   from.
@@ -6267,7 +6384,8 @@ It does not show what happened after "similar" past moments. Version
 check on its own data found no edge, and a win rate next to a ticker reads
 like a signal whatever the warning says, so it was removed. The rule test under
 the price chart (section 6) is a simulation of a stated rule with its costs,
-shown beside buy and hold; it gives no such rate and no current signal.
+shown beside buy and hold and 1,000 random rules; it gives no such rate and no
+current signal.
 
 It has no user accounts, sign-in or discussion boards, and no animated 3D
 map. It is a tool for one person checking numbers on their own computer, so

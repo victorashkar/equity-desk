@@ -98,6 +98,7 @@ def main() -> int:
     tmp = Path(tempfile.mkdtemp(prefix="equity-desk-trends-"))
     app_port, cdp_port = free_port(), free_port()
     env = {**os.environ, "EQUITY_DESK_WATCHLISTS": str(tmp / "watchlists.sqlite"),
+           "EQUITY_DESK_RULE_LOG": str(tmp / "rule_tests.sqlite"),
            "EQUITY_DESK_ASSISTANT": "extractive"}
     app = subprocess.Popen([sys.executable, "-m", "equity_desk.app", "--port", str(app_port)],
                            env=env, cwd=ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)

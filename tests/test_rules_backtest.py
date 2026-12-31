@@ -245,7 +245,7 @@ def test_signals_read_the_indicators_the_chart_draws(wh):
     s = rb.Settings(rsi_low=35, rsi_high=60)
     sma50, sma20, rsi, macd = (ind.sma(closes, 50), ind.sma(closes, 20), ind.rsi(closes),
                                ind.macd(closes))
-    for i in (60, 500, 1500, 2509):
+    for i in (60, 500, 1500, 1881):
         assert rb.signals(bars, rb.RULES["sma"], s).says[i] == (E if closes[i] > sma50[i] else L)
         assert rb.signals(bars, rb.RULES["cross"], s).says[i] == (E if sma20[i] > sma50[i] else L)
         assert rb.signals(bars, rb.RULES["macd"], s).says[i] == (
@@ -335,12 +335,13 @@ def test_the_trade_explained_in_how_it_works_is_the_one_in_the_ledger(wh):
 # ------------------------------------------------------------------ too little history
 
 def test_too_little_history_gives_the_reason_and_no_result(wh):
-    # Bitcoin's stored prices start on 2024-03-28.
-    for period, starts in (("5y", "2021-12-21"), ("3y", "2023-12-21")):
+    # Bitcoin's stored prices start on 2024-03-28; 749 of its 999 closes come
+    # before the holdout.
+    for period, starts in (("5y", "2021-04-15"), ("3y", "2023-04-15")):
         r = rb.run(wh, "BTCUSDT", period=period)
         assert r.days == [] and r.trades == []
-        assert r.problem.startswith("Not enough history: BTCUSDT has 999 stored closes, 2024-03-28 to "
-                                    "2026-12-21")
+        assert r.problem.startswith("Not enough history: BTCUSDT has 749 closes before its holdout, "
+                                    "2024-03-28 to 2026-04-15")
         assert starts in r.problem
         live, box, equity, drawdown, ledger = view.rule_test_panel(wh, "BTCUSDT", period=period)
         assert live == r.problem and box is None and ledger is None
@@ -357,7 +358,8 @@ def test_too_little_history_gives_the_reason_and_no_result(wh):
 
 def test_a_period_starts_on_the_last_close_on_or_before_its_first_day(wh):
     r = rb.run(wh, "KO", period="3y")
-    assert r.days[0].date == date(2023, 12, 21) and r.days[0].equity == rb.START_CASH
+    assert r.days[-1].date == date(2024, 6, 20)      # the last close before the holdout
+    assert r.days[0].date == date(2021, 6, 18) and r.days[0].equity == rb.START_CASH
 
 
 def test_settings_out_of_range_or_empty_are_named_not_replaced(wh):

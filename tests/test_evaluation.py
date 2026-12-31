@@ -382,22 +382,22 @@ def test_frozen_scores_are_produced_by_this_code(wh):
 def test_check_command_prints_the_totals_and_exits_1_when_a_score_drops(tmp_path, capsys):
     # The command CI runs, against a copy of the frozen file in which one score
     # (answer accuracy 0.964481, i.e. 353 of 366) has been raised to 1.0, the
-    # number of checks to 3,683,950, one more than the suite has, and the number
-    # of Company view figures to 2,101,419. All three must be reported as drops
+    # number of checks to 3,409,257, one more than the suite has, and the number
+    # of Company view figures to 1,826,726. All three must be reported as drops
     # and the command must exit 1, which fails the CI step.
     frozen = json.loads(E.SCORES_FILE.read_text())
-    assert frozen["counts"] == {"questions": 540, "checks": 3683949, "checks_passed": 3683905,
-                                "company_view_figures": 2101418, "screener_view_figures": 615890}
+    assert frozen["counts"] == {"questions": 540, "checks": 3409256, "checks_passed": 3409212,
+                                "company_view_figures": 1826725, "screener_view_figures": 615890}
     frozen["scores"]["answer_accuracy"] = 1.0
-    frozen["counts"]["checks"] = 3683950
-    frozen["counts"]["company_view_figures"] = 2101419
+    frozen["counts"]["checks"] = 3409257
+    frozen["counts"]["company_view_figures"] = 1826726
     raised = tmp_path / "raised.json"
     raised.write_text(json.dumps(frozen))
     with pytest.raises(SystemExit) as e:
         E.main(["--check", "--scores", str(raised)])
     assert e.value.code == 1
     out, err = capsys.readouterr()
-    assert "Financial checks: 3,683,905 of 3,683,949 pass (100.00%)" in out
+    assert "Financial checks: 3,409,212 of 3,409,256 pass (100.00%)" in out
     # 248,999 daily rows + 102 sources + 102 end dates + 41 splits
     assert "  price: 249,244 of 249,244 (100.00%)" in out
     # 2,297 calendar quarters + 31,177 quarterly values + 13 fallback 10-Qs
@@ -430,7 +430,7 @@ def test_check_command_prints_the_totals_and_exits_1_when_a_score_drops(tmp_path
     # 100 companies x 2 bases x 2 multiples x 10 measures + 12 fits x 9 statistics
     assert "  warranted: 4,108 of 4,108 (100.00%)" in out
     # every printed figure of the Company view of the 100 companies
-    assert "  company_view: 2,101,418 of 2,101,418 (100.00%)" in out
+    assert "  company_view: 1,826,725 of 1,826,725 (100.00%)" in out
     # every figure of the Screener, its scatter and the Compare tab
     assert "  screener_view: 615,890 of 615,890 (100.00%)" in out
     # 579 instance URLs + 1,461 class rows + 1,461 factors + 579 sums + 15 latest counts
@@ -446,8 +446,8 @@ def test_check_command_prints_the_totals_and_exits_1_when_a_score_drops(tmp_path
     assert "  currency: 18,947 of 18,947 (100.00%)" in out
     assert "Questions: 540 (366 answerable)" in out
     assert "answer_accuracy fell from 100.0000% to 96.4481%" in err
-    assert "number of checks fell from 3683950 to 3683949" in err
-    assert "number of company_view_figures fell from 2101419 to 2101418" in err
+    assert "number of checks fell from 3409257 to 3409256" in err
+    assert "number of company_view_figures fell from 1826726 to 1826725" in err
     assert "No score below" not in out
 
 

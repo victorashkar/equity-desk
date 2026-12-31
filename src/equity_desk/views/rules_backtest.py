@@ -3,7 +3,8 @@
 The reader picks a rule built from the chart's indicators, a period, the cost
 and the risk limits. The section shows the equity of the rule beside buy and
 hold on total return, both drawdowns, a table of the two, and the ledger of
-every simulated trade.
+every simulated trade, all before the sealed holdout. views/chance.py adds the
+chance test and the holdout under them.
 
 What it leaves out on purpose: no share of winning trades, no statement of
 what the rule reads at the last close, no suggestion to do anything
@@ -17,6 +18,7 @@ import plotly.graph_objects as go
 from dash import html
 
 from .. import rules_backtest as rb
+from . import chance as chance_view
 from . import theme
 from .chart_data import graph_with_data
 from .common import FIN_TABLE, field_label, live_region, none_figure
@@ -30,7 +32,8 @@ RULE_TRACE, HOLD_TRACE = "The rule", "Buy and hold, total return"
 NOTICE = ("A simulation on stored past prices, for study. It is not advice, it is not connected "
           "to a broker, and it does not say what the rule reads today. One past path says little "
           "about the next one, and trying several rules and keeping the best makes that one look "
-          "better than it is.")
+          "better than it is. The last quarter of the stored closes is left out until the rule is "
+          "locked.")
 HOW = ("Long or in cash. The rule is read at each close and filled at the next stored open; each "
        "purchase and sale pays the cost (100 bps is 1%); dividends are credited on the ex-date; nothing is "
        "borrowed and cash earns nothing. The size of a trade is set so that a sale at its stop "
@@ -199,7 +202,7 @@ def ledger_table(r: rb.Result) -> html.Div | html.P:
         decided = (f"Decided at the close of {t.exit_decided}" if t.exit_decided else
                    "Filled during the day, with no signal" if t.reason == rb.STOP else
                    "The open was at or below the stop" if t.reason == rb.STOP_GAP else
-                   "The last stored close")
+                   "The last close of the test")
         cells = [html.Th(str(t.number), scope="row"), html.Td(str(t.signal_date), title=signal),
                  html.Td(str(t.fill_date)), html.Td(usd(t.fill_price)),
                  html.Td(_size(t.units), title=f"{size}. Worth {usd(t.entry_value)}"),
@@ -273,6 +276,7 @@ def rule_test_section() -> html.Section:
         dbc.Row([dbc.Col(choices, lg=5, className="ed-section"),
                  dbc.Col(charts, lg=7, className="ed-section")]),
         html.Div(id="rb-ledger", className="small"),
+        chance_view.chance_block(),
     ], id="rule-test", className="card ed-card mt-3 p-3", **{"aria-labelledby": "rule-test-title"})
 
 
@@ -282,7 +286,8 @@ def settings_from_inputs(values) -> rb.Settings:
     return rb.Settings(**{key: v for (key, _), v in zip(INPUTS, values)})
 
 
-def register(app, db) -> None:
+def register(app, db, log) -> None:
+    """`log`: the holdout.RuleLog of settings tried and holdouts opened."""
     from dash import Input, Output
 
     from .theme import theme_name
@@ -300,3 +305,5 @@ def register(app, db) -> None:
         return (*rule_test_panel(db.cursor(), symbol, rule or rb.DEFAULT_RULE,
                                  settings_from_inputs(values), period or rb.DEFAULT_PERIOD,
                                  theme_name(light) == "dark", bool(reduced)), shown, shown)
+
+    chance_view.register(app, db, INPUT_IDS, settings_from_inputs, log)
