@@ -30,7 +30,8 @@ from .. import compare as cmp
 from .. import queries
 from ..queries import NOT_AVAILABLE, RATIO_LABELS, fmt
 from . import theme
-from .common import FIN_TABLE, company_options, field_label, none_figure
+from .common import (FIN_TABLE, company_options, empty_state, field_label, none_figure, notes,
+                     view_head)
 from .chart_data import graph_with_data
 
 GROUND = "raised"                       # every chart sits in a card
@@ -252,13 +253,15 @@ def compare_view(companies: list[dict], default: list[str]) -> html.Div:
     """The tab's frame; one callback fills it from the selection."""
     graph = lambda i: graph_with_data(i, GRAPH_CONFIG)  # noqa: E731
     return html.Div(id="compare-view", className="ed-view", children=[
-        dbc.Row([
-            dbc.Col([field_label("Companies to compare (two to four)", "compare-select"),
-                     dcc.Dropdown(id="compare-select", multi=True, value=default,
-                                  options=company_options(companies),
-                                  placeholder="Pick two to four companies")], lg=6),
-            dbc.Col(html.P(INTRO, className="small text-muted mb-0"), lg=6),
-        ], className="mb-2 g-2"),
+        view_head("Compare", "Two to four companies side by side on the same twelve months: ratios, "
+                  "growth, returns and the default DCF."),
+        html.Div(className="ed-toolbar", children=[
+            html.Div([field_label("Companies to compare (two to four)", "compare-select"),
+                      dcc.Dropdown(id="compare-select", multi=True, value=default,
+                                   options=company_options(companies),
+                                   placeholder="Pick two to four companies")],
+                     className="ed-toolbar-field ed-toolbar-wide"),
+            notes("How the companies are put on the same footing", [html.P(INTRO)])]),
         dcc.Store(id="reduced-motion", data=False),
         html.Div(id="compare-message", className="small mb-2", role="status"),
         dbc.Card(className="mb-3", children=[

@@ -9,6 +9,15 @@ bases and the valuation history on all three multiples. Every number in the
 rendered text (visible text and hover titles) and in the chart traces is
 read back and matched to the record it came from:
 
+  header       the band above the cards: the close and its 1-day change to the
+               last two rows of the raw price file, each of the six figures by
+               its tile to the mart row or valuation function behind it and,
+               for market cap, revenue growth, operating margin, ROIC and P/E,
+               to the figure worked again here from the raw close and the raw
+               10-K values; the valuation's distance from the close; every
+               hover's period, accession and inputs; 'not available' exactly
+               where the source has no value, with a reason that names every
+               line the 10-K lacks
   statements   each cell to the raw SEC 10-K value behind the stored fact
                (evaluation.traced_values) by line and fiscal year; the TTM
                column to its mart.ttm row; each revision marker to its
@@ -177,7 +186,10 @@ from dataclasses import dataclass, field, fields, is_dataclass
 from datetime import date, timedelta
 from pathlib import Path
 
+from dash import html
+
 from . import config
+from . import headline as hl
 from . import multiples as mu
 from . import segments as sgm
 from . import multiples_history as mh
@@ -1347,6 +1359,138 @@ def check_strip(card: Card, src: Sources, cell, ratio: str, kind: str, basis: st
     for x in _children(cell):
         if type(x).__name__ == "Div" and "strip-text" in (getattr(x, "className", "") or ""):
             card.prose(text_of(x), p, f"{where} text")
+
+
+HEADER_KEYS = ("market_cap", "revenue_growth", "operating_margin", "roic", "pe")
+# The lines a missing header figure must name, as the page words them.
+HEADER_LINES = {
+    "revenue_growth": {"revenue": "revenue"},
+    "operating_margin": {"operating_income": "operating income", "revenue": "revenue"},
+    "roic": {"operating_income": "operating income", "income_tax": "income tax expense",
+             "pretax_income": "income before tax", "equity": "shareholders' equity",
+             "long_term_debt": "long-term debt", "short_term_debt": "short-term debt",
+             "cash": "cash"},
+}
+
+
+def header_worked(src: Sources, year: int, snap: dict | None, wide: dict) -> dict[str, float | None]:
+    """The five figures with a formula, worked again from the raw 10-K values
+    (the stored line where the 10-K states it only through others, such as a
+    bank's revenue) and the raw close."""
+    now = {**wide.get(year, {}), **src.years.get(year, {})}
+    before = {**wide.get(year - 1, {}), **src.years.get(year - 1, {})}
+    out: dict[str, float | None] = dict.fromkeys(HEADER_KEYS)
+    rev, op = now.get("revenue"), now.get("operating_income")
+    if rev is not None and before.get("revenue"):
+        out["revenue_growth"] = rev / before["revenue"] - 1
+    if op is not None and rev:
+        out["operating_margin"] = op / rev
+    lines = [now.get(k) for k in HEADER_LINES["roic"]]
+    if None not in lines:
+        op, tax, pretax, equity, long, short, cash = lines
+        capital = equity + long + short - cash
+        out["roic"] = op * (1 - tax / pretax) / capital if pretax and capital else None
+    close = raw_close_on_or_before(src.extract_dir, src.ticker, None)
+    if snap is not None and close is not None:
+        if snap["shares"] is not None:
+            out["market_cap"] = close[0] * snap["shares"] * snap["shares_split_factor"]
+        if snap["eps_diluted"]:
+            out["pe"] = close[0] / (snap["eps_diluted"] / snap["eps_split_factor"])
+    return out
+
+
+def check_header(card: Card, src: Sources, inputs: val.Inputs, comp) -> None:
+    """The band above the cards (views/headline.py)."""
+    con, t = src.con, src.ticker
+    cur = con.execute("SELECT * FROM mart.valuation_snapshot WHERE ticker = ?", [t])
+    row = cur.fetchone()
+    snap = dict(zip([d[0] for d in cur.description], row)) if row else None
+    cur = con.execute("SELECT * FROM mart.fundamentals_wide WHERE ticker = ?", [t])
+    names = [d[0] for d in cur.description]
+    wide = {r["fiscal_year"]: r for r in (dict(zip(names, x)) for x in cur.fetchall())}
+    year = max(wide)
+    marts = dict(con.execute("SELECT ratio, value FROM mart.ratios WHERE ticker = ? AND "
+                             "fiscal_year = ?", [t, year]).fetchall())
+    source = {k: (snap or {}).get(k) if k in ("market_cap", "pe") else marts.get(k)
+              for k in HEADER_KEYS}
+
+    p = src.base_pool()
+    _fy_pool(p, (year, year - 1))
+    if snap:
+        for k in ("shares_as_of", "price_date"):
+            p.add("date", snap[k], f"mart.valuation_snapshot.{k}")
+        p.add("shares", snap["shares"], "mart.valuation_snapshot.shares")
+        p.add("usd", snap["eps_diluted"], "mart.valuation_snapshot.eps_diluted")
+        p.add("fy", snap["fiscal_year"], "mart.valuation_snapshot.fiscal_year")
+        for k in ("shares_split_factor", "eps_split_factor"):
+            p.add("number", snap[k], f"mart.valuation_snapshot.{k}")
+
+    # The valuation at the defaults, worked by the functions the cards use.
+    if inputs.is_financial:
+        key, a = "ri", inputs.ri_assumptions({})
+        run_it = lambda: val.residual_income(inputs.book_equity, inputs.shares, a).per_share  # noqa: E731
+        ready = a is not None and not inputs.ri_missing
+    else:
+        key, a = "dcf", inputs.assumptions({}) if inputs.base is not None else None
+        run_it = lambda: val.dcf(inputs.base, a).per_share  # noqa: E731
+        ready = a is not None
+    try:
+        source[key] = run_it() if ready else None
+    except ValueError:                     # no value at these assumptions
+        source[key] = None
+    if a is not None:
+        for f in fields(a):
+            v = getattr(a, f.name)
+            if isinstance(v, float):
+                p.add("pct", v, f"default assumption {f.name}")
+        p.add("pct", getattr(a, "discount_rate", None), "the WACC at the defaults")
+
+    # The close, its date and the change on the stored close before it.
+    bars = raw_bars(src.extract_dir, t)
+    block = next(c for c in walk(comp) if getattr(c, "id", None) == "company-close")
+    spans = [c for c in walk(block) if "ed-band-close" in (getattr(c, "className", "") or "")]
+    card.cell(text_of(spans[0]), bars[-1][4] if bars else None, "raw price file, last close",
+              "header close", "usd" if bars else None)
+    placed = {id(spans[0])}                # checked by position, so not read again as prose
+    if bars:
+        change = next(c for c in walk(block) if "ed-band-change" in (getattr(c, "className", "") or ""))
+        card.cell(text_of(change).lstrip("+"), bars[-1][4] / bars[-2][4] - 1,
+                  "raw price file, last close on the one before", "header 1-day change", "pct")
+        placed.add(id(change))
+        p.add("usd", bars[-2][4], "raw price file, the close before the last")
+        p.add("date", bars[-2][0], "raw price file, the date before the last")
+        if source[key] is not None:
+            p.add("pct", abs(source[key] / bars[-1][4] - 1), f"{key} value on the last close")
+
+    tiles = {c.to_plotly_json()["props"]["data-figure"]: c for c in walk(comp)
+             if getattr(c, "className", None) == "ed-kpi"}
+    card.ledger.add(list(tiles) == list(source), t, card.card, "header tiles", str(list(tiles)),
+                    "number", f"six figures: {list(source)}")
+    worked = header_worked(src, year, snap, wide)
+    for k, want in source.items():
+        if k not in tiles:
+            continue
+        _, value, period = tiles[k].children
+        placed.add(id(value))
+        where = f"header {k}"
+        card.cell(text_of(value), want, f"the source of {k}", where)
+        if k in worked:
+            tol = 1e-6 * max(1.0, abs(want or 0))
+            card.value(want, worked[k], tol, f"{k} from the raw figures", f"{where}, worked again")
+        note, hover = text_of(period), tiles[k].title or ""
+        if want is None:
+            low = note.lower()
+            named = [w for line, w in HEADER_LINES.get(k, {}).items() if wide[year].get(line) is None]
+            card.ledger.add(bool(note.strip()) and NA in hover and all(w in low for w in named),
+                            t, card.card, f"{where} reason", note, "not available",
+                            f"the reason must name {named}")
+        else:
+            card.ledger.add(bool(note.strip()) and len(hover) > len(note), t, card.card,
+                            f"{where} source", note, "number", "a period and a source in the hover")
+    for where, text in texts(comp, placed):
+        card.prose(text, p, f"header{where}")
+    if bars:
+        card.prose(change.title, p, "header 1-day change@title")
 
 
 def check_snapshot(card: Card, src: Sources, comp) -> None:
@@ -3809,6 +3953,9 @@ def check_company(ledger: Ledger, ctx: Context, ticker: str) -> None:
     check_snapshot(Card(ledger, ticker, "snapshot"), src,
                    cv.snapshot_card(queries.valuation_snapshot(con, ticker)))
     inputs = val.company_inputs(con, ticker)
+    from .views import headline as hlv
+    check_header(Card(ledger, ticker, "header"), src, inputs,
+                 html.Div(hlv.band(hl.headline(con, ticker, inputs))))
     peers = [p.ticker for p in ctx.peer_model.peers.get(ticker, [])]
     # A finance filer gets the residual income card instead of the DCF card
     # (views/residual.card_styles), so that is the card it is checked on.

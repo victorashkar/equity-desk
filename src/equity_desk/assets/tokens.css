@@ -18,7 +18,8 @@
   --ed-text-md: 0.875rem;    /* 14px: notes, controls */
   --ed-text-base: 1rem;      /* 16px: body */
   --ed-text-lg: 1.125rem;    /* 18px: card titles */
-  --ed-text-xl: 1.375rem;    /* 22px: brand */
+  --ed-text-xl: 1.375rem;    /* 22px: tab titles, key figures */
+  --ed-text-2xl: 1.75rem;    /* 28px: the company's name and its close */
 
   /* Spacing steps. */
   --ed-space-1: 0.25rem;
@@ -53,6 +54,7 @@
   /* Motion. Switched off under prefers-reduced-motion in style.css. */
   --ed-duration-fast: 120ms;
   --ed-duration: 200ms;
+  --ed-duration-pulse: 1200ms;  /* a loading skeleton, one way */
   --ed-ease: cubic-bezier(0.2, 0, 0, 1);
 }
 
@@ -70,6 +72,7 @@
   --ed-na: #97a3b0;              /* 'not available' cells */
   --ed-hover: #5aa9ff1f;         /* row and option hover, 12% accent */
   --ed-shadow: #00000080;
+  --ed-skeleton: #243140;        /* shapes of a part still loading */
   --ed-focus: #ffc857;           /* keyboard focus ring: amber, apart from the blue accent */
 
   /* Charts. */
@@ -132,6 +135,7 @@
   --ed-na: #5f6973;
   --ed-hover: #0b5cba14;         /* 8% accent */
   --ed-shadow: #1f232829;
+  --ed-skeleton: #e1e6eb;
   --ed-focus: #b54708;           /* keyboard focus ring: burnt orange, apart from the accent */
 
   --ed-chart-grid: #e6eaee;

@@ -154,7 +154,7 @@ def test_ci_runs_the_layout_check():
 
 def page(**kw):
     base = {"width": 375, "scroll_width": 375, "min_text_px": 12.0, "texts": 10,
-            "overflow": [], "charts": [], "small_text": []}
+            "overflow": [], "charts": [], "tables": [], "small_text": []}
     return {**base, **kw}
 
 
@@ -198,6 +198,14 @@ def test_text_rule():
     small = {"el": "span.strip-text in ratios at 10px", "size": 10.0, "text": "62nd pct", "count": 3}
     assert lc.text_faults(page(small_text=[small])) == [
         "3 text(s) at 10 px, under 12 px: span.strip-text in ratios at 10px ('62nd pct')"]
+
+
+def test_table_rule_applies_from_1200_px():
+    cut = [{"table": "statement", "shown": 524, "needed": 611}, {"table": "ratios", "shown": 616, "needed": 616}]
+    assert lc.table_faults(page(width=1440, tables=cut)) == [
+        "the statement table needs 611 px and shows 524 px at 1440 px"]
+    # On a phone or a tablet a wide table scrolls inside its own box.
+    assert lc.table_faults(page(width=768, tables=cut)) == []
 
 
 def after(**kw):
@@ -267,7 +275,7 @@ def test_the_committed_browser_run_passed():
     for v in r["motion"].values():
         assert v["faults"] == [] and v["reduce"]["view_animation"] == "none"
         assert v["reduce"]["scroll_after_50ms"] == v["reduce"]["scroll_settled"] > 0
-    assert len(r["resize"]) == 6 and all(v["faults"] == [] for v in r["resize"].values())
+    assert len(r["resize"]) == 9 and all(v["faults"] == [] for v in r["resize"].values())
     # The Watchlist tab with its Risk card at the three widths in both themes:
     # the heatmap, the drawdown chart and the sparklines inside their cards.
     assert sorted(r["watchlist"]) == sorted(f"Watchlist {w} {t}" for w in (375, 768, 1280)

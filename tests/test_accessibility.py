@@ -174,7 +174,9 @@ def test_the_committed_browser_run_passed():
     # Tab alone left Coca-Cola's revenue growth at its default, 3.689%.
     assert walk_["sliders"][0]["label"] == "Revenue growth per year (percent)"
     assert walk_["sliders"][0]["value"] == "3.689"
-    assert walk_["after_skip_link"] == "Company"
+    # The skip link passes the header (search, switch, tabs): the next stop is
+    # the Company view's first control, its dropdown.
+    assert walk_["after_skip_link"].split()[0] == "KO"
     # The sliders' address: each move a key and a history entry, Back and
     # Forward restore the sliders, a reload keeps them, a bad value is noted.
     address = r["address_walk"]

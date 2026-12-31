@@ -17,7 +17,8 @@ from .. import queries
 from .. import working_capital as wc
 from ..queries import fmt
 from . import theme
-from .common import (FIN_TABLE, company_options, definition_list, field_label, none_figure,
+from .common import (FIN_TABLE, company_options, definition_list, empty_state, field_label,
+                     none_figure, notes,
                      tab_bar)
 from .chart_data import graph_with_data
 from .dcf import dcf_card
@@ -26,6 +27,7 @@ from .quality import quality_card
 from .working_capital import working_capital_card
 from .capital_allocation import capital_allocation_card
 from .economic_profit import economic_profit_card
+from .headline import BAND_ID
 from .history import history_card
 from .projection import projection_card
 from .learn import EXPLAIN_HINT, explain_result
@@ -193,10 +195,9 @@ def _value_cell(value: str) -> html.Td:
 _SIC_RELATION_TEXT = {"sic4": "same SIC code", "sic2": "same SIC major group", None: "different"}
 
 
-def company_meta(company: dict, years: list[int]) -> str:
-    """The line under the ticker dropdown: name, SIC and the years shown."""
-    return (f"{company['name']} | SIC {company['sic']} {company['sic_description']} | "
-            f"fiscal years {years[0]}-{years[-1]} shown")
+def years_line(years: list[int]) -> str:
+    """The years the statements and ratios show, beside the company dropdown."""
+    return f"Fiscal years {years[0]}-{years[-1]} shown."
 
 
 def filing_links(filings: list[dict]) -> list[html.Li]:
@@ -215,10 +216,12 @@ def peers_card(model: pr.PeerModel, ticker: str) -> dbc.Card:
     rows = pr.peer_table(model, ticker)
     if not rows:
         n = len(model.z.get(ticker, {}))
-        return dbc.Card([header, dbc.CardBody(
-            f"No peers: the filings give {n} of the {len(model.scales)} ratios for this company's "
-            f"latest fiscal year, and a comparison needs at least {model.min_shared} that both "
-            "companies report. Missing ratios are not filled in.", className="small")])
+        return dbc.Card([header, dbc.CardBody(empty_state(
+            "No peers for this company",
+            f"The filings give {n} of the {len(model.scales)} ratios for its latest fiscal year, "
+            f"and a comparison needs at least {model.min_shared} that both companies report. "
+            "Missing ratios are not filled in.",
+            "Pick companies by hand in the Compare tab."), id="peers-none")])
     head = html.Thead(html.Tr([html.Th(h) for h in
                                ("#", "Peer", "Industry (SIC)", "SIC", "Similarity", "Most alike on")]))
     body = [html.Tr([html.Td(r["rank"]),
@@ -237,14 +240,17 @@ def peers_card(model: pr.PeerModel, ticker: str) -> dbc.Card:
         link])])
 
 
-def snapshot_card(snap: dict | None, cov: queries.Coverage | None = None) -> dbc.Card:
+def snapshot_card(snap: dict | None, cov: queries.Coverage | None = None,
+                  ticker: str = "") -> dbc.Card:
     if snap is None:
-        text = "No price for this company in the stored data, so its close, market cap, P/E, " \
-               "EV/EBIT and free cash flow yield are not available."
+        why = "None is in the stored data, so its close, market cap, P/E, EV/EBIT and free " \
+              "cash flow yield are not available."
         if cov is not None:
-            text += " " + cov.price_sentence()
-        return dbc.Card([dbc.CardHeader("Valuation snapshot"),
-                         dbc.CardBody(text, className="small", id="snapshot-none")])
+            why += " " + cov.price_sentence()
+        return dbc.Card([dbc.CardHeader("Valuation snapshot"), dbc.CardBody(empty_state(
+            f"No price for this company{f' ({ticker})' if ticker else ''}", why,
+            "Pick a company with a stored price for these, or read its filed figures in the "
+            "statements and ratios."), id="snapshot-none")])
     shares = f"{fmt(snap['shares'], 'shares')} (cover page, {snap['shares_as_of']})"
     if snap.get("shares_split_factor", 1.0) != 1.0:
         shares += f", x {snap['shares_split_factor']:.4g} for the splits since"
@@ -294,7 +300,8 @@ def no_price_figure(ticker: str, cov: queries.Coverage, dark: bool = True) -> go
     fig = none_figure(dark)
     fig.update_layout(height=160, annotations=[dict(
         text=f"No stored price for {ticker}.<br>" + cov.price_sentence().replace(" and for ", "<br>and for "),
-        xref="paper", yref="paper", x=0.5, y=0.5, showarrow=False, font_size=13)])
+        xref="paper", yref="paper", x=0.5, y=0.5, showarrow=False,
+        font_size=theme.px(theme.theme_tokens(theme.figure_theme(dark))["text-sm"]))])
     return fig
 
 
@@ -387,19 +394,20 @@ def company_view(companies: list[dict], symbol_options: list[dict]) -> html.Div:
     valuation history, the nearest peers and the DCF card, under a sticky menu
     of jump links to each of them."""
     return html.Div(id="company-view", className="ed-view", children=[
-        dbc.Row([
-            dbc.Col([field_label("Company", "ticker"),
-                     dcc.Dropdown(id="ticker", clearable=False, value=companies[0]["ticker"],
-                                  options=company_options(companies))], md=4),
-            dbc.Col([html.Div(id="company-meta", className="small text-muted pt-2"),
-                     html.Div(id="company-data", className="small text-muted"),
-                     # The printable one-page summary; its href follows the
-                     # ticker and the theme (app._summary_link).
-                     html.A("Printable one-page summary", id="summary-link", href="/summary/",
-                            target="_blank", className="small"),
-                     # What the address asked for and did not get (address.py).
-                     html.Div(id="address-note", role="status", **{"aria-live": "polite"})], md=8),
-        ], className="mb-3"),
+        # Who the company is and its six key figures (views/headline.py).
+        html.Section(html.Div(id=BAND_ID), className="ed-band", **{"aria-label": "Company summary"}),
+        html.Div(className="ed-toolbar", children=[
+            html.Div([field_label("Company", "ticker"),
+                      dcc.Dropdown(id="ticker", clearable=False, value=companies[0]["ticker"],
+                                   options=company_options(companies))], className="ed-toolbar-field"),
+            html.Div([html.Span(id="company-years"), " ", html.Span(id="company-data"), " ",
+                      # The printable one-page summary; its href follows the
+                      # ticker and the theme (app._summary_link).
+                      html.A("Printable one-page summary", id="summary-link", href="/summary/",
+                             target="_blank")], className="ed-toolbar-note"),
+        ]),
+        # What the address asked for and did not get (address.py).
+        html.Div(id="address-note", role="status", **{"aria-live": "polite"}),
         section_menu(),
         dbc.Row([
             dbc.Col([
@@ -415,15 +423,16 @@ def company_view(companies: list[dict], symbol_options: list[dict]) -> html.Div:
                 html.H6("Ratios (hover a name for its formula)", className="mt-3"),
                 dbc.RadioItems(id="ratio-rank-basis", value="fy", inline=True,
                                className="small", options=RANK_BASES),
-                html.P("Each strip is the company's SIC division: one dot per company, "
+                notes("How to read the industry strips", [html.P(
+                       "Each strip is the company's SIC division: one dot per company, "
                        "lowest value left, highest right (a ring at an end is a value far "
                        "beyond the rest), the tick the median, this company the larger dot. "
                        "The percentile is where its value sits (0 lowest, 100 highest), not "
-                       "whether it is good.", className="small text-muted mb-1"),
+                       "whether it is good.")]),
                 html.Div(id="ratios"),
                 html.Div(explain_result(None, EXPLAIN_HINT), id="explain-result",
                          className="mt-2"),
-            ], lg=5, id="statements-section", className="ed-section"),
+            ], xl=6, id="statements-section", className="ed-section"),
             dbc.Col([
                 field_label("Symbol on the price chart", "symbol"),
                 dcc.Dropdown(id="symbol", options=symbol_options, clearable=False,
@@ -437,7 +446,7 @@ def company_view(companies: list[dict], symbol_options: list[dict]) -> html.Div:
                     dbc.Col([html.H6("Recent filings"),
                              html.Ul(id="filings", className="small")], md=6),
                 ], className="mt-2"),
-            ], lg=7, id="price-section", className="ed-section"),
+            ], xl=6, id="price-section", className="ed-section"),
         ]),
         # Under the price chart and across the page: its ledger needs the width.
         rule_test_section(),

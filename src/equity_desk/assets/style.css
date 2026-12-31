@@ -76,27 +76,153 @@ h6 { font-size: var(--ed-text-md); font-weight: 600; }
   --bs-btn-hover-color: var(--ed-on-accent); --bs-btn-active-bg: var(--ed-negative);
   --bs-btn-active-color: var(--ed-on-accent);
 }
+.form-check-input:checked { background-color: var(--ed-accent); border-color: var(--ed-accent); }
 .form-control, .form-select { background-color: var(--ed-surface); border-color: var(--ed-border); }
 .dash-dropdown { background: var(--ed-raised); border: 1px solid var(--ed-border);
   border-radius: var(--ed-radius-sm); color: var(--ed-text); }
 
-/* ------------------------------------------------ navbar, tabs, cards */
-.ed-navbar { background: var(--ed-raised); }
+/* ------------------------------------------------ app shell: header, tabs, tab heads
+   One header on every tab (app.header): the name, the theme switch and the
+   search in a row, the tabs under them as an underlined bar. Each tab then
+   starts with the same head (common.view_head) or, on Company, the company
+   band; its controls sit in one kind of panel (.ed-panel beside the results,
+   .ed-toolbar above them); long method notes wait behind a <details>. */
+.ed-header { background: var(--ed-raised); border-bottom: 1px solid var(--ed-border);
+  margin-bottom: var(--ed-space-5); }
+.ed-header-row { display: flex; flex-wrap: wrap; align-items: center;
+  gap: var(--ed-space-2) var(--ed-space-4); padding-top: var(--ed-space-3);
+  padding-bottom: var(--ed-space-2); }
+.ed-brand { display: flex; align-items: baseline; gap: var(--ed-space-3); margin-right: auto; }
+.ed-brand h1 { margin: 0; font-size: var(--ed-text-lg); font-weight: 700; }
+.ed-theme .form-check { display: flex; align-items: center; gap: var(--ed-space-2); min-height: 0; }
+.ed-theme .form-check-input { margin-top: 0; }
+.ed-theme .form-check-label { margin: 0; }
+.ed-tagline { color: var(--ed-muted); font-size: var(--ed-text-sm); }
+.nav-tabs { flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; scrollbar-width: thin;
+  border-bottom: 1px solid var(--ed-border); }
+.nav-tabs .nav-link { white-space: nowrap; color: var(--ed-muted); font-size: var(--ed-text-md);
+  padding: var(--ed-space-2) var(--ed-space-3); margin: 0; border: 0; border-radius: 0;
+  background: none; box-shadow: inset 0 -2px 0 transparent; }
+.nav-tabs .nav-link:hover { color: var(--ed-text); background: var(--ed-hover); }
+.nav-tabs .nav-link.active { color: var(--ed-accent); background: none; font-weight: 600;
+  box-shadow: inset 0 -2px 0 var(--ed-accent); }
+/* The bar clips what overflows it, so the ring is drawn inside the tab. */
+[data-bs-theme] .nav-tabs .nav-link:focus-visible { outline-offset: -2px; }
+.ed-header .nav-tabs { border-bottom: 0; }
+.ed-view-head { margin-bottom: var(--ed-space-4); }
+.ed-view-title { margin: 0; font-size: var(--ed-text-xl); font-weight: 600; }
+.ed-view-lead { margin: var(--ed-space-1) 0 0; color: var(--ed-muted); font-size: var(--ed-text-md); }
+.ed-panel, .ed-toolbar { background: var(--ed-raised); border: 1px solid var(--ed-border);
+  border-radius: var(--ed-radius-lg); padding: var(--ed-space-4); }
+.ed-panel > :first-child { margin-top: 0; }
+.ed-panel > :last-child { margin-bottom: 0; }
+.ed-panel h6 { margin-top: var(--ed-space-4); margin-bottom: var(--ed-space-2); }
+.ed-panel h6:first-child { margin-top: 0; }
+.ed-columns { row-gap: var(--ed-space-4); }
+.ed-toolbar { display: flex; flex-wrap: wrap; align-items: center; margin-bottom: var(--ed-space-4);
+  gap: var(--ed-space-2) var(--ed-space-4); padding: var(--ed-space-2) var(--ed-space-3); }
+.ed-toolbar-field { flex: 0 1 22rem; min-width: 0; }
+.ed-toolbar-field.ed-toolbar-wide { flex-basis: 36rem; }
+.ed-toolbar-note { flex: 1 1 20rem; min-height: 3em; margin: 0; color: var(--ed-muted); font-size: var(--ed-text-sm); }
+.ed-count { min-height: 1.5em; margin-bottom: var(--ed-space-2); color: var(--ed-muted); font-size: var(--ed-text-md); }
+.ed-notes { margin: var(--ed-space-2) 0; font-size: var(--ed-text-sm); color: var(--ed-muted); }
+.ed-notes > summary { width: fit-content; cursor: pointer; }
+.ed-notes > summary:hover { color: var(--ed-text); }
+.ed-notes-body { padding-top: var(--ed-space-2); }
+.ed-notes-body > p { margin-bottom: var(--ed-space-2); }
+.ed-chip { display: inline-block; padding: 0 var(--ed-space-2); vertical-align: middle;
+  border: 1px solid var(--ed-border-strong); border-radius: var(--ed-radius-sm);
+  color: var(--ed-muted); font-size: var(--ed-text-sm); font-weight: 600; }
 /* A label whose tooltip explains a rule (the screener's calendar year). */
 .ed-help { text-decoration: underline dotted; text-underline-offset: 2px; cursor: help; }
-.ed-navbar .container-fluid { justify-content: space-between; flex-wrap: nowrap;
-  gap: var(--ed-space-2); }
-.ed-navbar .navbar-brand { font-size: var(--ed-text-xl); color: var(--ed-text); }
-.ed-navbar h1 { font-size: inherit; font-weight: inherit; margin: 0; }
-/* Six tabs do not fit a phone's width: the bar scrolls instead of wrapping. */
-.nav-tabs { flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; }
-.nav-tabs .nav-link { white-space: nowrap; color: var(--ed-muted); }
-.nav-tabs .nav-link.active { color: var(--ed-accent); background: var(--ed-surface);
-  border-color: var(--ed-border) var(--ed-border) var(--ed-surface); }
+
+/* Company view: the band (views/headline.py). Six figures in one row from
+   1200 px, three across below it and two on a phone. A figure that is not
+   available says why where its period would stand. */
+.ed-band { margin-bottom: var(--ed-space-3); }
+.ed-band-top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start;
+  gap: var(--ed-space-2) var(--ed-space-5); margin-bottom: var(--ed-space-3); }
+.ed-band-name { margin: 0; font-size: var(--ed-text-2xl); font-weight: 600; }
+.ed-band-note { color: var(--ed-muted); font-size: var(--ed-text-sm); }
+.ed-band-price { text-align: right; }
+.ed-band-close { font-size: var(--ed-text-2xl); font-weight: 600; font-variant-numeric: tabular-nums; }
+.ed-band-change { font-size: var(--ed-text-base); font-weight: 600; font-variant-numeric: tabular-nums; }
+.ed-kpis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--ed-space-2);
+  margin: 0; }
+.ed-kpi { min-width: 0; padding: var(--ed-space-2) var(--ed-space-3); background: var(--ed-raised);
+  border: 1px solid var(--ed-border); border-radius: var(--ed-radius-md); }
+.ed-kpi dt { color: var(--ed-muted); font-size: var(--ed-text-sm); font-weight: 500; }
+.ed-kpi dd { margin: 0; }
+.ed-kpi-value { font-size: var(--ed-text-xl); font-weight: 600; font-variant-numeric: tabular-nums; }
+.ed-kpi-value.na-value { font-size: var(--ed-text-base); font-weight: 500; }
+.ed-kpi-period { color: var(--ed-muted); font-size: var(--ed-text-xs); }
+@media (min-width: 768px) { .ed-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (min-width: 1200px) { .ed-kpis { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+
+/* ------------------------------------------------ empty state (common.empty_state)
+   What is missing, why, and what to do next. The dashed edge and the text say
+   'nothing to show'; a skeleton (below) is solid and moves. */
+.ed-empty { padding: var(--ed-space-5) var(--ed-space-4); text-align: center;
+  border: 1px dashed var(--ed-border-strong); border-radius: var(--ed-radius-lg); }
+.ed-empty p { margin: 0 auto var(--ed-space-1); max-width: 38rem; }
+.ed-empty-what { font-size: var(--ed-text-lg); font-weight: 600; }
+.ed-empty-why { color: var(--ed-muted); font-size: var(--ed-text-md); }
+.ed-empty-next { font-size: var(--ed-text-md); }
+.ed-empty-action { margin-top: var(--ed-space-3); }
+.ed-search-empty .ed-empty { border: 0; padding: var(--ed-space-2); text-align: left; }
+.ed-search-empty .ed-empty-what { font-size: var(--ed-text-md); }
+
+/* ------------------------------------------------ loading (views/loading.py, assets/loading.js)
+   A box holds the height its content will take (--load-*, set by the
+   server from measured heights) and draws the skeleton over it until the
+   content is there, so nothing below it moves. */
+.ed-load { position: relative; min-width: 0; }
+.ed-skel { display: none; }
+.ed-load[data-load=pending] { min-height: var(--load-narrow); }
+.ed-load[data-load=pending] > :first-child { position: absolute; inset: 0; overflow: hidden;
+  visibility: hidden; }
+.ed-load[data-load=pending] > .ed-skel, .ed-load-cover[data-load=busy] > .ed-skel { display: block;
+  position: absolute; inset: 0; overflow: hidden; border-radius: var(--ed-radius-sm);
+  animation: ed-pulse var(--ed-duration-pulse) ease-in-out infinite alternate; }
+.ed-load-cover[data-load=busy] > :first-child { visibility: hidden; }
+.ed-load[data-load=busy]:not(.ed-load-cover) > :first-child { opacity: 0.6; }
+.ed-load[data-load=busy]:not(.ed-load-cover)::after { content: ""; position: absolute; top: 0; left: 0;
+  width: 30%; height: 2px; background: var(--ed-accent);
+  animation: ed-slide var(--ed-duration-pulse) ease-in-out infinite alternate; }
+/* An address that names a company or a comparison opens on that tab at once,
+   while the callback that switches the tabs is still to answer. */
+[data-opening=company] #screener-view, [data-opening=compare] #screener-view { display: none; }
+[data-opening=company] #company-view, [data-opening=compare] #compare-view { display: block !important; }
+[data-opening] .ed-header .nav-link.active { color: var(--ed-muted); box-shadow: none; font-weight: 400; }
+[data-opening=company] .ed-header .ed-tab-company, [data-opening=compare] .ed-header .ed-tab-compare {
+  color: var(--ed-accent); font-weight: 600; box-shadow: inset 0 -2px 0 var(--ed-accent); }
+/* Lines of text, rows of a table, a chart's frame, the band's tiles. */
+.ed-skel-text { background: repeating-linear-gradient(var(--ed-skeleton) 0 var(--ed-space-3),
+  transparent var(--ed-space-3) var(--ed-space-5)); }
+.ed-skel-table { background: repeating-linear-gradient(var(--ed-skeleton) 0 var(--ed-space-4),
+  transparent var(--ed-space-4) calc(var(--ed-space-5) + var(--ed-space-1))); }
+.ed-skel-chart { border: 1px solid var(--ed-skeleton);
+  background: repeating-linear-gradient(transparent 0 calc(2 * var(--ed-space-6)),
+  var(--ed-skeleton) calc(2 * var(--ed-space-6)) calc(2 * var(--ed-space-6) + 1px)); }
+.ed-skel-title { width: 40%; height: calc(2 * var(--ed-space-6)); margin-bottom: var(--ed-space-3);
+  border-radius: var(--ed-radius-sm); background: var(--ed-skeleton); }
+.ed-skel-tile { height: calc(3 * var(--ed-space-6)); border-radius: var(--ed-radius-md);
+  background: var(--ed-skeleton); }
+.ed-load-failed { margin: 0; padding: var(--ed-space-3); color: var(--ed-na);
+  font-size: var(--ed-text-md); }
+@media (min-width: 768px) {
+  .ed-load[data-load=pending] { min-height: var(--load-wide); }
+}
+@keyframes ed-pulse { from { opacity: 1; } to { opacity: 0.5; } }
+@keyframes ed-slide { from { left: 0; } to { left: 70%; } }
+
+/* ------------------------------------------------ cards */
 .card { background: var(--ed-raised); border-color: var(--ed-border);
   border-radius: var(--ed-radius-lg); }
 .card-header { background: var(--ed-raised); border-color: var(--ed-border);
-  font-size: var(--ed-text-md); font-weight: 600; }
+  padding: var(--ed-space-3) var(--ed-space-4); font-size: var(--ed-text-base); font-weight: 600; }
+/* A header's note stands under its title, in every card. */
+.card-header > .text-muted { display: block; font-size: var(--ed-text-sm); font-weight: 400; }
 
 /* ------------------------------------------------ tables */
 .fin-table { font-size: var(--ed-text-sm); --bs-table-bg: var(--ed-surface);
@@ -111,6 +237,12 @@ h6 { font-size: var(--ed-text-md); font-weight: 600; }
 .card .fin-table { --bs-table-bg: var(--ed-raised); }
 .fin-table th:first-child, .fin-table td:first-child { position: sticky; left: 0; z-index: 1;
   background-color: var(--bs-table-bg); }
+/* The statement and ratio tables stand side by side with the price chart: the
+   line's name wraps, so three years, the TTM and the industry strip fit
+   without scrolling sideways (scripts/layout_check.py, rule 7). */
+#ratios .fin-table .na-value { white-space: normal; }
+#statement .fin-table td:first-child, #ratios .fin-table td:first-child { white-space: normal;
+  min-width: 8rem; }
 .watchlist td { vertical-align: middle; }
 /* The screener's DataTable: hold the ticker column the same way. */
 #scr-table .dash-spreadsheet-inner th:first-child,
@@ -129,11 +261,11 @@ h6 { font-size: var(--ed-text-md); font-weight: 600; }
 .strip { position: relative; height: 1.1rem; margin: 0 var(--ed-space-1);
   border-bottom: 1px solid var(--ed-border-strong); }
 .strip-dot { position: absolute; bottom: -0.25rem; width: 0.5rem; height: 0.5rem;
-  margin-left: -0.25rem; border-radius: 50%; background: var(--ed-chart-band); opacity: 0.55;
+  margin-left: calc(-1 * var(--ed-space-1)); border-radius: 50%; background: var(--ed-chart-band); opacity: 0.55;
   transition: left var(--ed-duration) var(--ed-ease); }
 .strip-dot:hover { opacity: 1; }
 .strip-beyond { background: transparent; border: 2px solid var(--ed-chart-band); opacity: 0.8; }
-.strip-self { width: 0.75rem; height: 0.75rem; margin-left: -0.375rem; bottom: -0.375rem;
+.strip-self { width: 0.75rem; height: 0.75rem; margin-left: calc(-0.5 * var(--ed-space-3)); bottom: -0.375rem;
   background: var(--ed-accent); opacity: 1; z-index: 2; box-shadow: 0 0 0 2px var(--bs-table-bg); }
 .strip-median { position: absolute; bottom: -0.4rem; width: 2px; height: 0.8rem;
   margin-left: -1px; background: var(--ed-text); z-index: 1; }
@@ -141,9 +273,11 @@ h6 { font-size: var(--ed-text-md); font-weight: 600; }
 
 /* ------------------------------------------------ explain, library, learn */
 .explain { border-bottom: 1px dotted var(--ed-muted); cursor: help; }
-.explain-btn { border: 0; background: none; padding: 0 0 0 var(--ed-space-1);
-  font-size: var(--ed-text-xs); color: var(--ed-accent); text-decoration: underline dotted;
-  cursor: pointer; }
+/* Quiet until pointed at or focused, but always labelled in text. */
+.explain-btn { border: 0; border-radius: var(--ed-radius-sm); background: none;
+  padding: 0 var(--ed-space-1); font-size: var(--ed-text-xs); color: var(--ed-muted); cursor: pointer; }
+.explain-btn:hover, .explain-btn:focus-visible { color: var(--ed-accent); background: var(--ed-hover);
+  text-decoration: underline; }
 .explain-sources, .learn-source { overflow-wrap: anywhere; }
 .snapshot dt { font-weight: 500; font-size: var(--ed-text-sm); color: var(--ed-muted); }
 .snapshot dd { font-variant-numeric: tabular-nums; margin-bottom: var(--ed-space-2); }
@@ -272,7 +406,13 @@ h6 { font-size: var(--ed-text-md); font-weight: 600; }
 /* ------------------------------------------------ phone and tablet */
 @media (max-width: 767.98px) {
   .container-fluid { padding-left: var(--ed-space-3); padding-right: var(--ed-space-3); }
-  .ed-navbar .form-check-label { font-size: var(--ed-text-sm); }
+  .ed-theme .form-check { display: flex; align-items: center; gap: var(--ed-space-2); min-height: 0; }
+.ed-theme .form-check-input { margin-top: 0; }
+.ed-theme .form-check-label { margin: 0; }
+.ed-tagline { display: none; }
+  .ed-header { margin-bottom: var(--ed-space-4); }
+  .ed-band-price { text-align: left; }
+  .ed-toolbar-note { min-height: 4.5em; }
   .card-body { padding: var(--ed-space-3); }
   /* The row names wrap so at least two years fit beside them. */
   .fin-table th:first-child, .fin-table td:first-child { white-space: normal;
@@ -285,7 +425,7 @@ h6 { font-size: var(--ed-text-md); font-weight: 600; }
    Short and functional: the theme change fades colours, a tab fades in, a
    card lifts its border on hover and the explain panel slides open. All of
    it is switched off under prefers-reduced-motion (last rule in this file). */
-body, .ed-navbar, .card, .card-header, .nav-tabs .nav-link, .fin-table td, .fin-table th,
+body, .ed-header, .ed-panel, .ed-toolbar, .ed-kpi, .card, .card-header, .nav-tabs .nav-link, .fin-table td, .fin-table th,
 .form-control, .dash-dropdown, .btn {
   transition: background-color var(--ed-duration) var(--ed-ease),
               color var(--ed-duration) var(--ed-ease),
@@ -393,8 +533,6 @@ body, .ed-navbar, .card, .card-header, .nav-tabs .nav-link, .fin-table td, .fin-
    The popup opens and closes with the standard motion (a fade and a short
    slide, --ed-duration); the prefers-reduced-motion rule above switches it
    off. */
-.ed-navbar .container-fluid { flex-wrap: wrap; }
-.ed-brand { margin-right: auto; }
 .ed-search { position: relative; width: 18rem; }
 /* dcc.Input puts the classes on a wrapper around the <input>: the wrapper
    is the visible box and carries the focus ring, the input fills it. */
@@ -433,10 +571,10 @@ body, .ed-navbar, .card, .card-header, .nav-tabs .nav-link, .fin-table td, .fin-
 .ed-search-ticker { font-weight: 600; color: var(--ed-accent); min-width: 3.5rem; }
 .ed-search-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ed-search-meta { justify-content: space-between; font-size: var(--ed-text-xs); color: var(--ed-muted);
-  padding-left: calc(3.5rem + var(--ed-space-2)); }
+  padding-left: calc(2 * var(--ed-space-6)); }
 .ed-search-close { font-variant-numeric: tabular-nums; color: var(--ed-text); white-space: nowrap; }
 .ed-search-close.text-na { color: var(--ed-na); font-style: italic; }
-.ed-search-empty { margin: 0; padding: var(--ed-space-3); font-size: var(--ed-text-md); color: var(--ed-text); }
+.ed-search-empty { padding: var(--ed-space-2); }
 @media (max-width: 767.98px) {
   .ed-search { width: 100%; flex-basis: 100%; }
   .ed-search-panel { width: 100%; }

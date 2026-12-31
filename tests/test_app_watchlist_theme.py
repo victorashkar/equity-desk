@@ -59,7 +59,8 @@ def test_page_picks_its_theme_in_the_head_before_the_stylesheets(wh):
         assert piece in THEME_HEAD_SCRIPT, piece
     # The navbar has no colour of its own: style.css paints it from the tokens.
     nav = _find(app.layout, "navbar")
-    assert nav.color is None and "ed-navbar" in nav.className
+    assert type(nav).__name__ == "Header" and nav.className == "ed-header"
+    assert not getattr(nav, "style", None)
 
 
 def test_page_has_a_viewport_tag_for_phones(wh):
@@ -156,9 +157,13 @@ def test_table_shows_close_changes_and_sparkline(wh, store):
 
 
 def test_table_says_what_to_do_when_empty(wh, store):
-    assert "Type a name and press Create" in str(watchlist_table(wh, store, None))
+    none = watchlist_table(wh, store, None)
+    assert none.className == "ed-empty" and none.id == "wl-empty"
+    assert "Type a name and press Create" in str(none)
     store.create("Empty")
-    assert "Empty is empty" in str(watchlist_table(wh, store, "Empty"))
+    empty = watchlist_table(wh, store, "Empty")
+    assert empty.className == "ed-empty" and empty.children[0].children == "Empty is empty"
+    assert "press Add" in empty.children[2].children
 
 
 def test_short_history_reads_not_available(wh, store, monkeypatch):

@@ -22,8 +22,8 @@ from __future__ import annotations
 from dash import ALL, Input, Output, State, ctx, dcc, html
 from dash.exceptions import PreventUpdate
 
-from ..company_search import CompanyFinder, Result
-from .common import per_share
+from ..company_search import NO_MATCH_HINT, CompanyFinder, Result
+from .common import empty_state, per_share
 
 BOX_ID, PANEL_ID, LIST_ID, STATUS_ID, PICK_ID = (
     "nav-search", "nav-search-panel", "nav-search-list", "nav-search-status", "nav-pick")
@@ -75,8 +75,10 @@ def panel_children(result: Result | None) -> list:
         html.Ul([option(m, i) for i, m in enumerate(matches)], id=LIST_ID, role="listbox",
                 className="ed-search-list", hidden=state != "matches",
                 **{"aria-label": "Matching companies"}),
-        html.P(result.message if state == "none" else "", className="ed-search-empty",
-               hidden=state != "none"),
+        html.Div(empty_state(f"No company matches “{result.query.strip()}”.",
+                             "The search reads the ticker, the name and the SIC business line of "
+                             "the stored companies.", NO_MATCH_HINT) if state == "none" else None,
+                 className="ed-search-empty", hidden=state != "none"),
     ]
 
 

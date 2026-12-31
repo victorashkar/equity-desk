@@ -8,7 +8,7 @@ from dash import dash_table, dcc, html
 from .. import queries
 from .. import percentiles as pct
 from .. import screener as scr
-from .common import field_label
+from .common import empty_state, field_label, notes, view_head
 
 
 UNIT_HINT = {"pct": "%", "x": "x", "score": "0-9", "z": "Z", "m": "M", "days": "days"}
@@ -36,8 +36,8 @@ def screener_filters() -> html.Div:
             dbc.Col(html.Span(UNIT_HINT[m.kind], className="small text-muted"), width=1),
         ], className="g-1 mb-1 align-items-center"))
     blocks = [html.Div([html.H6(g, className="mt-2 mb-1")] + rows) for g, rows in groups.items()]
-    blocks.append(html.P(QUALITY_NOTE, className="small text-muted mb-1", id="scr-quality-note"))
-    blocks.append(html.P(WARRANTED_NOTE, className="small text-muted mb-1", id="scr-warranted-note"))
+    blocks.append(notes("What the quality and warranted metrics measure", [
+        html.P(QUALITY_NOTE, id="scr-quality-note"), html.P(WARRANTED_NOTE, id="scr-warranted-note")]))
     return html.Div(blocks + [percentile_filter(),
         field_label("Missing values", "scr-exclude-missing"),
         dbc.Checklist(id="scr-exclude-missing", className="small mt-2",
@@ -45,6 +45,8 @@ def screener_filters() -> html.Div:
                                          "filtered metric", "value": "exclude"}], value=[]),
         html.P("Otherwise a missing value never fails a filter: the company stays in the list "
                "and the cell reads 'not available'.", className="small text-muted mt-1"),
+        dbc.Button("Clear filters", id={"type": "scr-clear", "at": "panel"}, size="sm",
+                   color="secondary", outline=True, n_clicks=0),
     ])
 
 
@@ -94,11 +96,11 @@ def percentile_filter() -> html.Div:
                 placeholder="max", className="form-control form-control-sm")), width=3),
             dbc.Col(html.Span("0-100", className="small text-muted"), width=1),
         ], className="g-1 mb-1 align-items-center"),
-        html.P("Where the ratio sits among the companies ranked on the same period: 0 is the "
+        notes("How the percentile is ranked", [html.P("Where the ratio sits among the companies ranked on the same period: 0 is the "
                "lowest value, 100 the highest, whether high is good or not (a high debt to "
                "equity has a high percentile). A missing ratio, ROE or debt to equity on "
                "negative equity, ROIC on negative capital and a company alone in its division "
-               "have no percentile.", className="small text-muted mb-0"),
+               "have no percentile.")]),
     ])
 
 
@@ -122,20 +124,20 @@ def period_choice(calendar_year: int | None = None) -> html.Div:
     return html.Div([
         dbc.RadioItems(id="scr-period", value="fy", inline=True, className="small", options=options),
         dbc.Tooltip(queries.CALENDAR_RULE, target="scr-period-cal-label", placement="bottom"),
-        html.P("Fiscal years end in different months, up to a year apart; the trailing twelve "
+        notes("How the three periods differ", [html.P("Fiscal years end in different months, up to a year apart; the trailing twelve "
                "months add each company's latest four quarters (the fourth quarter derived as "
                "the year minus three 10-Qs). TTM growth compares with the TTM four quarters "
                "earlier, so it needs eight contiguous quarters and a positive figure a year "
                "earlier. A missing or non-contiguous quarter gives 'not available'; the 3-year "
                "CAGR has no TTM version, and operating and net income growth are TTM and "
-               "calendar year only.", className="small text-muted mt-1 mb-0"),
+               "calendar year only."),
         html.P(f"{period_label('cal', calendar_year)} puts every company on the same twelve "
                "months: its four contiguous fiscal quarters whose last one ends within 46 days "
                "of 31 December (the nearer one if two do), growth against the calendar year "
                "before. The Period column names the fiscal quarters used (CY2025 is calendar "
                "2025, and growth marked 'TTM, CY' exists on those two periods). Multiples and "
                "the percentile have no calendar version and read 'not available'.",
-               className="small text-muted mt-1 mb-0", id="scr-period-cal-note"),
+               id="scr-period-cal-note")]),
     ])
 
 
@@ -232,6 +234,40 @@ def screener_result(con, mins: list, maxs: list, exclude: list | None,
     return scr.display_rows(rows), summary + ". Click a ticker for its Company view."
 
 
+def filter_text(f: scr.Filter) -> str:
+    """A filter in words: 'ROE at least 90.0%'."""
+    if f.metric == scr.PERCENTILE:
+        label, show = "Percentile", lambda v: f"{v * 100:.0f}"
+    else:
+        m = scr.BY_KEY[f.metric]
+        label, show = m.label, lambda v: (queries.fmt(v, m.kind) if m.kind in ("pct", "x", "days")
+                                          else f"{v:g}")
+    parts = ([f"at least {show(f.low)}"] if f.low is not None else []) + (
+        [f"at most {show(f.high)}"] if f.high is not None else [])
+    return f"{label} {' and '.join(parts)}"
+
+
+def screener_empty(con, mins: list, maxs: list, exclude: list | None, period: str | None = "fy",
+                   pct_ratio: str | None = None, pct_scope: str | None = "division",
+                   pct_min=None, pct_max=None) -> html.Div | None:
+    """The empty state of a screen no company passes: how many each filter
+    lets through alone, so the reader sees which one to widen. None while
+    any company passes."""
+    all_rows, passed, filters = screened_rows(con, mins, maxs, exclude, period, pct_ratio,
+                                              pct_scope, pct_min, pct_max)
+    if passed:
+        return None
+    alone = [f"{filter_text(f)} leaves {len(scr.apply_filters(all_rows, [f], bool(exclude)))}"
+             for f in filters if f.active]
+    dropped = " Companies without a value for a filtered metric are dropped." if exclude else ""
+    return empty_state(
+        "No company passes this screen",
+        f"Each filter alone, over the {len(all_rows)} companies: {'; '.join(alone)}.{dropped}",
+        "Widen the filter that leaves the fewest, or clear them all and start again.",
+        dbc.Button("Clear all filters", id={"type": "scr-clear", "at": "empty"}, size="sm",
+                   color="primary", n_clicks=0))
+
+
 def price_note(cov: queries.Coverage) -> str:
     """What the three market columns need, and who lacks a price."""
     text = ("P/E needs a close and diluted EPS; EV/EBIT and free cash flow yield also need a "
@@ -249,12 +285,19 @@ def screener_view(cov: queries.Coverage, calendar_year: int | None = None) -> ht
     """The Screener tab: filters on the left; on the right the scatter of the
     filtered companies above the results table."""
     from .scatter import scatter_card       # views.scatter imports this module
-    return html.Div(id="screener-view", className="ed-view", children=dbc.Row([
-        dbc.Col([html.H6("Period"), period_choice(calendar_year), html.H6("Filters", className="mt-2"),
-                 screener_filters()], lg=3),
-        dbc.Col([scatter_card(),
-                 html.Div(id="scr-count", className="small text-muted mb-2"),
-                 screener_table(),
-                 html.P(price_note(cov), className="small text-muted mt-2", id="scr-price-note")],
-                lg=9),
-    ]))
+    head = view_head("Screener", f"Filter the {cov.companies} stored companies on growth, margins, "
+                     "returns, leverage, valuation and quality.")
+    return html.Div(id="screener-view", className="ed-view", children=[head, dbc.Row([
+        dbc.Col(html.Div([html.H6("Period"), period_choice(calendar_year), html.H6("Filters"),
+                          screener_filters()], className="ed-panel"), lg=3),
+        dbc.Col([html.Div(id="scr-count", className="ed-count", role="status"),
+                 # Filled only when nothing passes; the scatter and the table
+                 # are hidden then (app._screen).
+                 html.Div(id="scr-empty"),
+                 html.Div(id="scr-found", children=[
+                     scatter_card(),
+                     screener_table(),
+                     notes("Which companies have a price and a share count",
+                           [html.P(price_note(cov), id="scr-price-note")])])],
+                lg=9, className="ed-section"),
+    ], className="ed-columns")])

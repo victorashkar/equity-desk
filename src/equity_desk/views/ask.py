@@ -6,7 +6,7 @@ import dash_bootstrap_components as dbc
 from dash import dcc, html
 
 from .. import assistant as asst
-from .common import company_options, field_label
+from .common import company_options, empty_state, field_label, notes
 from .library import excerpt
 
 
@@ -30,12 +30,12 @@ def ask_controls(companies: list[dict], mode: str) -> html.Div:
                      options=company_options(companies)),
         dbc.Button("Ask", id="ask-go", color="primary", size="sm", className="mt-2 me-2"),
         html.Div(f"Mode: {mode}", id="ask-mode", className="small text-muted mt-2"),
-        html.P("Answers come only from the stored XBRL figures and filing passages. Every "
-               "sentence cites its source: a figure by its XBRL tag (or ratio formula) and "
-               "accession number, a passage by its accession number and section. An answer whose "
-               "numbers or quotations are not in the cited sources is rejected. Questions about "
-               "guidance, forecasts or investment advice get a fixed refusal.",
-               className="small text-muted mt-3"),
+        notes("How an answer is checked", [html.P(
+            "Answers come only from the stored XBRL figures and filing passages. Every "
+            "sentence cites its source: a figure by its XBRL tag (or ratio formula) and "
+            "accession number, a passage by its accession number and section. An answer whose "
+            "numbers or quotations are not in the cited sources is rejected. Questions about "
+            "guidance, forecasts or investment advice get a fixed refusal.")]),
         html.H6("Try", className="mt-3"),
         html.Ul([html.Li(q) for q in ASK_EXAMPLES], className="small ps-3"),
     ])
@@ -65,7 +65,8 @@ def ask_result(ans: asst.Answer) -> html.Div:
     """The answer, one paragraph per sentence with its full citation, then the
     sources it was allowed to use and what the check found."""
     if not ans.question:
-        return html.Div("Type a question and press Ask.", className="text-muted")
+        return empty_state("No question yet", "Type a question and press Ask.",
+                           "The examples beside this show what the stored filings can answer.")
     badge = {"answered": ("answered", "success"), "refused": ("out of scope", "warning"),
              "not_found": ("not in the stored data", "secondary")}[ans.status]
     head = html.Div([dbc.Badge(badge[0], color=badge[1], className="me-2"),
