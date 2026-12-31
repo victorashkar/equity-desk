@@ -1,7 +1,7 @@
 {
   "run": {
     "command": "python -m equity_desk.evaluation --freeze",
-    "started_at": "2026-12-30T18:55:10-08:00",
+    "started_at": "2026-12-31T13:13:26-08:00",
     "machine": {
       "os": "macOS 26.5.1",
       "arch": "arm64",
@@ -17,7 +17,7 @@
       "scikit-learn": "1.9.1",
       "networkx": "3.6.1"
     },
-    "commit": "25369ff7aa7e",
+    "commit": "5ff119315d71",
     "uncommitted_code_or_data": false
   },
   "extract_retrieved": "2026-12-22",
@@ -49,14 +49,15 @@
     "check_pass_rate_segments": 1.0,
     "check_pass_rate_currency": 1.0,
     "check_pass_rate_multiples_history": 1.0,
+    "check_pass_rate_screen": 1.0,
     "check_pass_rate_warranted": 1.0,
     "check_pass_rate_company_view": 1.0,
     "check_pass_rate_screener_view": 1.0
   },
   "counts": {
     "questions": 540,
-    "checks": 3409256,
-    "checks_passed": 3409212,
+    "checks": 3482987,
+    "checks_passed": 3482943,
     "company_view_figures": 1826725,
     "screener_view_figures": 615890
   },
@@ -2206,6 +2207,42 @@
         "pe": {
           "checked": 11753,
           "passed": 11753
+        }
+      },
+      "failures": []
+    },
+    "screen": {
+      "checked": 73731,
+      "passed": 73731,
+      "pass_rate": 1.0,
+      "by_item": {
+        "difference": {
+          "checked": 18,
+          "passed": 18
+        },
+        "drawdown": {
+          "checked": 36,
+          "passed": 36
+        },
+        "holding return": {
+          "checked": 33483,
+          "passed": 33483
+        },
+        "member": {
+          "checked": 36000,
+          "passed": 36000
+        },
+        "monthly value": {
+          "checked": 4068,
+          "passed": 4068
+        },
+        "turnover": {
+          "checked": 36,
+          "passed": 36
+        },
+        "year": {
+          "checked": 90,
+          "passed": 90
         }
       },
       "failures": []
