@@ -204,7 +204,8 @@ TABLES_JS = r"""(() => {
     if (!t.checkVisibility({visibilityProperty: true})) continue;
     const box = t.closest('.table-responsive, .chart-data-scroll') || t.parentElement;
     const card = t.closest('.card, .ed-section');
-    const first = t.querySelector('tbody tr > :first-child');
+    // A section head may span the whole table (the projection's): not the held column.
+    const first = [...t.querySelectorAll('tbody tr > :first-child')].find(c => c.colSpan === 1);
     const held = first && getComputedStyle(first).position === 'sticky' ? first.getBoundingClientRect().width : 0;
     const cut = [], broad = [];
     for (const c of t.querySelectorAll('th, td')) {
