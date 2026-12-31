@@ -20,7 +20,7 @@ from .. import multiples_history as mh
 from ..queries import NOT_AVAILABLE
 from . import theme
 from .chart_data import graph_with_data
-from .common import none_figure
+from .common import empty_state, none_figure
 from .theme import theme_name
 
 GROUND = "raised"
@@ -158,12 +158,14 @@ def above_axis_text(rows: list[dict], multiple: str, top: float | None) -> str:
             f"to {above[-1]['month_end'].strftime('%b %Y')}).")
 
 
-def history_panel(con, ticker: str, multiple: str, dark: bool) -> tuple[go.Figure, str]:
-    """The figure and summary sentence for the app's callback."""
+def history_panel(con, ticker: str, multiple: str, dark: bool) -> tuple:
+    """The figure and summary sentence (or the empty state) for the app's callback."""
     multiple = multiple if multiple in mh.LABELS else "pe"
     rows = mh.history(con, ticker)
     if not rows:
-        return none_figure(dark, GROUND), "No stored prices for this company, so no history."
+        return none_figure(dark, GROUND), empty_state(
+            "No stored prices for this company, so no history.",
+            "the net income, operating income and revenue the multiples would use, under Statements.")
     s = mh.summarise(rows, multiple)
     return (history_figure(rows, multiple, s, dark),
             summary_text(s, mh.LABELS[multiple], rows)
@@ -179,7 +181,7 @@ def history_card() -> dbc.Card:
         dbc.CardBody([
             dbc.RadioItems(id="history-multiple", value="pe", inline=True, options=OPTIONS,
                            className="small mb-1"),
-            html.P(id="history-summary", className="small mb-2"),
+            html.Div(id="history-summary", className="small mb-2"),
             graph_with_data("history-chart", GRAPH_CONFIG),
             html.P(["Each point uses the trailing twelve months to the latest quarter filed by "
                     "that month end (the latest fiscal year before four quarters are filed), the "

@@ -269,6 +269,11 @@ h6 { font-size: var(--ed-text-md); font-weight: 600; }
    width changes. */
 .dash-graph, .js-plotly-plot { max-width: 100%; }
 
+/* The one empty state (views/common.empty_state). */
+.ed-empty { padding: var(--ed-space-3); border: 1px dashed var(--ed-border-strong);
+  border-radius: var(--ed-radius-md); }
+.ed-empty > strong { color: var(--ed-na); }
+
 /* Table text is never cut off at a card's edge: names, notes and sentences
    wrap, figures stay whole. Where the columns still do not fit (a phone),
    the table scrolls and the edge with more behind it fades. */

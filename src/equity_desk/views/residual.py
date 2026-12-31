@@ -14,7 +14,7 @@ from .. import valuation as val
 from ..queries import fmt
 from .dcf import attribution_block
 from .download import download_button
-from .common import (FIN_TABLE, definition_list, live_region, pct, per_share, risk_free_line,
+from .common import (FIN_TABLE, definition_list, empty_state, live_region, pct, per_share, risk_free_line,
                      slider_label)
 
 
@@ -83,18 +83,20 @@ def ri_panel(inputs: val.Inputs, overrides: dict[str, float | None]) -> html.Div
         "not financing and working capital has no meaning.", className="small mb-2")]
     missing = inputs.ri_missing
     if missing:
-        parts.append(html.P(f"The residual income value is {queries.NOT_AVAILABLE}: "
-                            + "; ".join(missing) + ". Nothing is filled in.",
-                            className="small", id="ri-missing"))
+        parts.append(empty_state(f"The residual income value is {queries.NOT_AVAILABLE}: "
+                                 + "; ".join(missing) + ". Nothing is filled in.",
+                                 "the figures its filings do give, under Statements and Ratios.",
+                                 "ri-missing"))
         return html.Div(parts)
     parts.append(risk_free_line(inputs, "ri-risk-free"))
     a = inputs.ri_assumptions(overrides)
     if a is None:
         need = [(s.label, inputs.ri_defaults[s.key].how) for s in val.RI_SPECS
                 if inputs.ri_defaults[s.key].value is None and overrides.get(s.key) is None]
-        parts.append(html.P(f"The residual income value is {queries.NOT_AVAILABLE} until "
-                            + "; ".join(f"{label.lower()} is set ({how})" for label, how in need)
-                            + ".", className="small", id="ri-missing"))
+        parts.append(empty_state(
+            f"The residual income value is {queries.NOT_AVAILABLE} until "
+            + "; ".join(f"{label.lower()} is set ({how})" for label, how in need) + ".",
+            "a default for every other assumption, on its slider.", "ri-missing"))
         return html.Div(parts)
     try:
         r = val.residual_income(inputs.book_equity, inputs.shares, a)

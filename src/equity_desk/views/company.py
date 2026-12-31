@@ -17,7 +17,7 @@ from .. import queries
 from .. import working_capital as wc
 from ..queries import fmt
 from . import theme
-from .common import (FIN_TABLE, company_options, definition_list, field_label, none_figure,
+from .common import (FIN_TABLE, company_options, definition_list, empty_state, field_label, none_figure,
                      tab_bar)
 from .chart_data import graph_with_data
 from .dcf import dcf_card
@@ -215,10 +215,11 @@ def peers_card(model: pr.PeerModel, ticker: str) -> dbc.Card:
     rows = pr.peer_table(model, ticker)
     if not rows:
         n = len(model.z.get(ticker, {}))
-        return dbc.Card([header, dbc.CardBody(
+        return dbc.Card([header, dbc.CardBody(empty_state(
             f"No peers: the filings give {n} of the {len(model.scales)} ratios for this company's "
             f"latest fiscal year, and a comparison needs at least {model.min_shared} that both "
-            "companies report. Missing ratios are not filled in.", className="small")])
+            "companies report. Missing ratios are not filled in.",
+            "its statements and the ratios its 10-Ks do give, above."))])
     head = html.Thead(html.Tr([html.Th(h) for h in
                                ("#", "Peer", "Industry (SIC)", "SIC", "Similarity", "Most alike on")]))
     body = [html.Tr([html.Td(r["rank"]),
@@ -238,13 +239,16 @@ def peers_card(model: pr.PeerModel, ticker: str) -> dbc.Card:
 
 
 def snapshot_card(snap: dict | None, cov: queries.Coverage | None = None) -> dbc.Card:
+    """The multiples at the latest close; `year` is the close's change over
+    one year (watchlist.quote), the figure the overview prints."""
     if snap is None:
         text = "No price for this company in the stored data, so its close, market cap, P/E, " \
                "EV/EBIT and free cash flow yield are not available."
         if cov is not None:
             text += " " + cov.price_sentence()
         return dbc.Card([dbc.CardHeader("Valuation snapshot"),
-                         dbc.CardBody(text, className="small", id="snapshot-none")])
+                         dbc.CardBody(empty_state(text, "XBRL fundamentals: the statements and ratios.",
+                                                  "snapshot-none"))])
     shares = f"{fmt(snap['shares'], 'shares')} (cover page, {snap['shares_as_of']})"
     if snap.get("shares_split_factor", 1.0) != 1.0:
         shares += f", x {snap['shares_split_factor']:.4g} for the splits since"
@@ -252,7 +256,7 @@ def snapshot_card(snap: dict | None, cov: queries.Coverage | None = None) -> dbc
     if snap.get("eps_split_factor", 1.0) != 1.0:
         eps += f" / {snap['eps_split_factor']:.4g} for the splits since the 10-K"
     items = [
-        ("Close", f"${snap['price']:.2f} on {snap['price_date']}"),
+        ("Close", f"${snap['price']:,.2f} on {snap['price_date']}"),
         ("Shares outstanding", shares),
         ("Market cap", fmt(snap["market_cap"], "usd")),
         ("Enterprise value", fmt(snap["enterprise_value"], "usd")),
@@ -368,6 +372,8 @@ SECTIONS = [("statements-section", "Statements"), ("price-section", "Price"),
             ("trends-card", "Trends"),
             ("history-card", "Valuation history"), ("peers", "Peers"), ("dcf-card", "DCF"),
             ("projection-card", "Projection"), ("ri-card", "Residual income")]
+
+
 def section_menu() -> html.Nav:
     """The sticky menu of jump links to each section. assets/sections.js moves
     the focus to the section a link names, scrolls to it (smoothly unless the
@@ -381,8 +387,8 @@ def section_menu() -> html.Nav:
 
 
 def company_view(companies: list[dict], symbol_options: list[dict]) -> html.Div:
-    """The Company tab: statements and ratios on the left, the price chart and
-    valuation snapshot on the right, the rule test under them, then the DuPont parts of ROE, the earnings quality and
+    """The Company tab: statements and ratios on the left,
+    the price chart and valuation snapshot on the right, the rule test under them, then the DuPont parts of ROE, the earnings quality and
     distress scores, the working capital cycle, the capital allocation, the trends and bridge, the
     valuation history, the nearest peers and the DCF card, under a sticky menu
     of jump links to each of them."""
@@ -412,15 +418,17 @@ def company_view(companies: list[dict], symbol_options: list[dict]) -> html.Div:
                 html.Div(id="statement", className="mt-2"),
                 dcc.Store(id="revision-open"),
                 html.Div(revision_detail(None, []), id="revision-detail", className="mt-2"),
-                html.H6("Ratios (hover a name for its formula)", className="mt-3"),
-                dbc.RadioItems(id="ratio-rank-basis", value="fy", inline=True,
-                               className="small", options=RANK_BASES),
-                html.P("Each strip is the company's SIC division: one dot per company, "
-                       "lowest value left, highest right (a ring at an end is a value far "
-                       "beyond the rest), the tick the median, this company the larger dot. "
-                       "The percentile is where its value sits (0 lowest, 100 highest), not "
-                       "whether it is good.", className="small text-muted mb-1"),
-                html.Div(id="ratios"),
+                html.Div(id="ratios-section", children=[
+                    html.H6("Ratios (hover a name for its formula)", className="mt-3"),
+                    dbc.RadioItems(id="ratio-rank-basis", value="fy", inline=True,
+                                   className="small", options=RANK_BASES),
+                    html.P("Each strip is the company's SIC division: one dot per company, "
+                           "lowest value left, highest right (a ring at an end is a value far "
+                           "beyond the rest), the tick the median, this company the larger dot. "
+                           "The percentile is where its value sits (0 lowest, 100 highest), not "
+                           "whether it is good.", className="small text-muted mb-1"),
+                    html.Div(id="ratios"),
+                ]),
                 html.Div(explain_result(None, EXPLAIN_HINT), id="explain-result",
                          className="mt-2"),
             ], lg=5, xl=6, id="statements-section", className="ed-section"),
