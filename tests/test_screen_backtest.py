@@ -1,5 +1,5 @@
 """The Screener's 'Test this screen': mart.screen_ranks, screen_holdings and
-screen_months (dbt SQL) and screen_backtest.py.
+screen_months (dbt SQL), screen_backtest.py and its section.
 
 The first tests run the real SQL on six made-up companies whose ranks,
 weights, dividend, turnover, cost and values are worked by hand in the
@@ -9,6 +9,7 @@ comments; the others use the committed extract.
 import csv
 import json
 import random
+import re
 from datetime import date
 
 import duckdb
@@ -16,6 +17,9 @@ import pytest
 
 from equity_desk import screen_backtest as sb
 from equity_desk import transform as tf
+from equity_desk import view_trace as vt
+from equity_desk.app import create_app
+from equity_desk.views import screen_backtest as view
 from equity_desk.warehouse import build
 
 from conftest import FIXED_TODAY
@@ -167,7 +171,7 @@ def test_a_short_rebalance_restarts_the_test_with_a_full_purchase():
     r = sb.run(con, "pe", "monthly", 100)
     assert [d for d, _ in r.skipped] == [date(2020, 1, 28), date(2020, 2, 28)]
     assert r.rebalances == [date(2020, 3, 28)] and r.value("1") == pytest.approx(99.0)
-    assert r.gap.t is None
+    assert r.gap.t is None and view.verdict(r).startswith("One month gives no t-statistic")
 
 
 @pytest.mark.parametrize("args, words", [
@@ -262,3 +266,84 @@ def test_later_prices_and_filings_do_not_change_earlier_members(tmp_path, extrac
                        "rank_date = '2024-06-28' ORDER BY ticker").fetchall() for c in (wh, con)]
     assert later[0] != later[1]
     con.close()
+
+
+# ---------------------------------------------------------------- the section
+
+def test_the_section_prints_the_result(wh):
+    r = sb.run(wh, "pe", "monthly", 10)
+    live, box, values, gap, days = view.screen_panel(wh)
+    assert live == view.sentence(r) and days[0] == "2017-02-28" and len(days) == 117
+    text = " ".join(vt.text_of(b) for b in box)
+    for g in sb.GROUP_NAMES:
+        for shown in (f"{r.value(g):,.1f}", f"{r.per_year(g) * 100:.1f}%", f"{r.drawdown(g)[0] * 100:.1f}%",
+                      f"{r.turnover(g) * 100:.1f}%"):
+            assert shown in text, (g, shown)
+    for x in (r.gap, r.gap_double):
+        assert f"{x.cost_bps:g} bps per side" in text and f"{x.mean * 100:+.2f} points" in text
+        assert f"{x.t:.2f}" in text and str(x.n) in text
+    assert "twice the cost" in text and "cannot be told apart from zero" in text
+    assert [t.name for t in values.data] == [label for _, label in sb.GROUPS]
+    for t, g in zip(values.data, sb.GROUP_NAMES):
+        assert list(t.y) == [100.0] + [m.values[g] for m in r.months]
+    assert list(gap.data[0].y) == [y.gap * 100 for y in r.years]
+
+
+def test_the_verdict_follows_the_t_statistic(wh):
+    r = sb.run(wh)
+    def with_t(t, t2):
+        return sb.Result("pe", "monthly", 10.0, None, r.months, [], sb.Gap(10, 117, 0.01, 0.05, t),
+                         sb.Gap(20, 117, 0.01, 0.05, t2))
+    assert "cannot be told apart from zero" in view.verdict(with_t(-1.99, -1.9))
+    clear = view.verdict(with_t(-2.5, -2.4))
+    assert "cannot" not in clear and "nine tests" in clear and "hindsight" in clear
+    assert "At twice the cost it cannot be told apart from zero" in view.verdict(with_t(2.1, 1.9))
+
+
+def test_members_show_the_multiple_and_filing_dates_behind_each(wh):
+    text = vt.text_of(view.html.Div(view.members_panel(wh, "pe", "monthly", "2025-04-30")))
+    assert "bought at the close of 2025-05-01, held to the close of 2025-06-02" in text
+    assert re.search(r"KO\s+29\.35x\s+2025-02-20\s+2025-02-20", text)
+    assert "Left out: 5 without a P/E" in text and "loss: net income not positive" in text
+    assert "No finished holding" in vt.text_of(view.members_panel(wh, "pe", "monthly", None))
+
+
+def test_the_notice_stands_above_the_chart_and_nothing_is_recommended(wh):
+    section = view.screen_section()
+    ids = [getattr(c, "id", None) for c in section._traverse()]
+    assert ids.index("sb-notice") < ids.index("sb-values") < ids.index("sb-members")
+    parts = [section]
+    for multiple in sb.LABELS:
+        for frequency, _ in sb.FREQUENCIES:
+            live, box, *_ = view.screen_panel(wh, multiple, frequency)
+            parts += [live, *box, *view.members_panel(wh, multiple, frequency, "2024-03-28")]
+    text = " ".join(vt.text_of(p) for p in parts).lower()
+    assert "survivorship and selection bias" in text and "chosen in 2026" in text
+    for phrase in ("best", "you should", "recommend", "outperform", "beats", "buy now", "currently",
+                   "hit rate", "win rate", "winner"):
+        assert phrase not in text, phrase
+
+
+def test_the_callbacks_answer_and_keep_the_date_when_it_is_still_a_rebalance(wh):
+    app = create_app(wh, llm=None)
+    client = app.server.test_client()
+    client.get("/")
+    key = next(k for k in app.callback_map if "sb-live.children" in k)
+    outputs = [{"id": i, "property": p} for i, p in re.findall(r"([\w-]+)\.(\w+)", key)]
+
+    def ask(date_shown=None, **change):
+        now = {"sb-multiple": "pe", "sb-frequency": "monthly", "sb-cost": 10, "theme-light": True,
+               "reduced-motion": True, **change}
+        got = client.post("/_dash-update-component", json={
+            "output": key, "outputs": outputs, "changedPropIds": ["sb-multiple.value"],
+            "inputs": [{"id": i, "property": "data" if i == "reduced-motion" else "value", "value": v}
+                       for i, v in now.items()],
+            "state": [{"id": "sb-date", "property": "value", "value": date_shown}]})
+        assert got.status_code == 200
+        return got.get_json()["response"]
+    assert ask()["sb-date"]["value"] == "2017-02-28"
+    assert ask("2020-03-31", **{"sb-frequency": "yearly"})["sb-date"]["value"] == "2020-03-31"
+    assert ask("2020-04-30", **{"sb-frequency": "yearly"})["sb-date"]["value"] == "2017-03-31"
+    empty = ask("2020-03-31", **{"sb-cost": None})
+    assert empty["sb-live"]["children"].startswith("Cost per side must be")
+    assert empty["sb-date"]["value"] is None

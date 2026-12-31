@@ -294,6 +294,17 @@ CHARTS: dict[str, ChartSpec] = {
         "simulation on the same stored prices before the holdout, at the cost set. One bin starts "
         "exactly at the rule's own Sharpe ratio.", "Bin centre (Sharpe ratio a year)",
         "random rules", 0, extras=((0, "Bin"), (1, "Against the rule"))),
+    "sb-values": ChartSpec(
+        "Screen test: value of each third and of all ranked companies", "mart.screen_months (dbt: the "
+        "ranking of mart.multiples_history and the total returns of mart.total_return_index, so SEC "
+        "filings and Yahoo Finance prices and dividends) compounded from 100 less the cost by "
+        "screen_backtest.py; one mark a month, on the first trading day.", "Date",
+        "start = 100", 1),
+    "sb-gap": ChartSpec(
+        "Screen test: cheapest third less most expensive third by year", "The returns after costs of "
+        "the chart above, compounded over the months that start in each year; the gap is one less "
+        "the other.", "Year", "percentage points", 1,
+        extras=((0, "Cheapest third"), (1, "Most expensive third"), (2, "Months"))),
     "cmp-index": ChartSpec("Revenue, indexed to the first common year", RATIO_SOURCE,
                            "Fiscal year", "index, first common year = 100", 1,
                            extras=((0, "Revenue"),)),
