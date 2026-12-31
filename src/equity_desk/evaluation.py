@@ -210,6 +210,15 @@ tables, and compares them with what the warehouse holds.
              (unchanged, stock split, other) with the split ratio, recomputed
              by the mart's rules from the raw split files of the price
              responses (prices/*_splits.json).
+  screen     The Screener's 'Test this screen' again, apart from its SQL and
+             screen_backtest.py: the multiples recomputed from the raw
+             company facts and prices (as in multiples_history), every
+             company's rank and third at every month end or its place among
+             the companies left out, every holding return from the raw closes
+             and dividends, and, for three multiples and three frequencies,
+             the four groups played in dollars month by month, with the gap,
+             its t-statistic at the cost and at twice the cost, turnover,
+             drawdown and the yearly gap.
   company_view
              Every figure the Company view prints for each of the 100
              companies, read back from the rendered page and its chart
@@ -263,6 +272,7 @@ import csv
 import json
 import random
 import re
+import statistics
 import sys
 import time
 from dataclasses import dataclass, field
@@ -2211,12 +2221,17 @@ HISTORY_INPUTS = ("close", "revenue", "operating_income", "net_income", "total_d
                   "other_claims", "shares", "split_factor", "market_cap", "enterprise_value")
 
 
-def multiples_history_checks(con, extract_dir: Path = config.EXTRACT_DIR) -> Family:
+def raw_histories(extract_dir: Path = config.EXTRACT_DIR) -> dict[str, list[dict]]:
+    """Every company's month-end multiples recomputed from the raw files."""
+    return {t: mh.recompute(t, extract_dir) for t in config.COMPANIES}
+
+
+def multiples_history_checks(con, histories: dict[str, list[dict]]) -> Family:
     """mart.multiples_history against multiples_history.recompute, row by row."""
     fam = Family("multiples_history", "item")
     for t in config.COMPANIES:
         stored = {r["month_end"].isoformat(): r for r in mh.history(con, t)}
-        raw_rows = mh.recompute(t, extract_dir)
+        raw_rows = histories[t]
         for extra in sorted(set(stored) - {r["month_end"] for r in raw_rows}):
             fam.add(False, item="inputs", ticker=t, month_end=extra,
                     problem="month end in the mart, not in the raw price file")
@@ -2239,6 +2254,167 @@ def multiples_history_checks(con, extract_dir: Path = config.EXTRACT_DIR) -> Fam
                 ok = _close_enough(m[key], r[key], 0.0)
                 fam.add(ok, item=key, **where,
                         problem=None if ok else f"mart {m[key]!r}, raw {r[key]!r}")
+    return fam
+
+
+# ============================================================ the screen test
+SCREEN_TOL = 1e-9           # relative
+SCREEN_MONTHS = {"monthly": range(1, 13), "quarterly": (3, 6, 9, 12), "yearly": (3,)}
+
+
+def raw_total_return(ticker: str, extract_dir: Path) -> dict[str, float]:
+    """The total return index on every raw close, dividends reinvested at the
+    ex-date close, multiplied up day by day."""
+    paid: dict[str, float] = {}
+    for d, amount in raw_ex_dividends(ticker, extract_dir):
+        paid[d] = paid.get(d, 0.0) + amount
+    index, level, previous = {}, 1.0, None
+    for d, close in _raw_closes(extract_dir / "prices" / f"{ticker}.csv"):
+        if previous is not None:
+            level *= (close + paid.get(d, 0.0)) / previous
+        index[d], previous = level, close
+    return index
+
+
+def raw_thirds(values: dict[str, float]) -> dict[str, tuple[int, int]]:
+    """ticker -> (rank, third), cheapest first; a remainder of one or two
+    companies goes to the cheaper thirds."""
+    order = sorted(values, key=lambda t: (values[t], t))
+    size, over = divmod(len(order), 3)
+    first = size + (over > 0)
+    second = first + size + (over > 1)
+    return {t: (i + 1, 1 if i < first else 2 if i < second else 3) for i, t in enumerate(order)}
+
+
+def raw_screen(ranks: dict[str, dict[str, tuple[int, int]]], index: dict[str, dict[str, float]],
+               after: dict[str, str], frequency: str, cost_bps: float, min_ranked: int
+               ) -> tuple[list[tuple[str, dict[str, float]]], dict[str, list[float]]]:
+    """The four groups played in dollars from 100 each: at a rebalance each
+    group is sold down or bought up to equal dollar amounts and pays the cost
+    on every dollar traded; between rebalances each holding follows its own
+    index. Returns the values at each mark after the first (before that day's
+    trading) and the share of each group replaced at each rebalance but the first."""
+    days = sorted(ranks)
+    turns = [d for d in days if int(d[5:7]) in SCREEN_MONTHS[frequency]]
+    short = [d for d in turns if len(ranks[d]) < min_ranked]
+    turns = [d for d in turns if not short or d > short[-1]]
+    held: dict[str, dict[str, float]] = {g: {} for g in ("1", "2", "3", "all")}
+    value = {g: 100.0 for g in held}
+    marks, replaced = [], {g: [] for g in held}
+    for d, following in zip(days, days[1:]):
+        if d < turns[0] or d >= turns[-1]:
+            continue
+        if d in turns:
+            for g in held:
+                group = [t for t, (_, third) in ranks[d].items() if g in ("all", str(third))]
+                target = value[g] / len(group)
+                dollars = sum(abs((target if t in group else 0.0) - held[g].get(t, 0.0))
+                              for t in {*group, *held[g]})
+                if held[g]:
+                    replaced[g].append(dollars / value[g] / 2)
+                left = value[g] - cost_bps / 10_000 * dollars
+                held[g] = {t: left / len(group) for t in group}
+        for g in held:
+            held[g] = {t: usd * index[t][after[following]] / index[t][after[d]]
+                       for t, usd in held[g].items()}
+            value[g] = sum(held[g].values())
+        marks.append((after[following], dict(value)))
+    return marks, replaced
+
+
+def _screen_gap(marks: list[tuple[str, dict[str, float]]]) -> tuple[float, float]:
+    """The average monthly return of the cheapest third less the most
+    expensive third's, and its t-statistic."""
+    def returns(g: str) -> list[float]:
+        v = [100.0] + [m[g] for _, m in marks]
+        return [b / a - 1 for a, b in zip(v, v[1:])]
+    gaps = [a - b for a, b in zip(returns("1"), returns("3"))]
+    mean = statistics.fmean(gaps)
+    return mean, mean / (statistics.stdev(gaps) / len(gaps) ** 0.5)
+
+
+def screen_checks(con, histories: dict[str, list[dict]],
+                  extract_dir: Path = config.EXTRACT_DIR) -> Family:
+    """The Screener's 'Test this screen' again from the raw files, apart from
+    its SQL and screen_backtest.py: every company's place at every ranking
+    date, every holding return, every monthly value of the four groups on the
+    three multiples and three frequencies, and the figures printed from them."""
+    from . import screen_backtest as sb
+    fam = Family("screen", "item")
+
+    def near(a, b) -> bool:
+        return a is not None and b is not None and abs(a - b) <= SCREEN_TOL * max(1.0, abs(b))
+
+    index = {t: raw_total_return(t, extract_dir) for t in histories}
+    trading = sorted({d for days in index.values() for d in days})
+    after = {a: b for a, b in zip(trading, trading[1:]) if a[:7] != b[:7]}    # month end -> next day
+    by_day = {(t, r["month_end"]): r for t, rows in histories.items() for r in rows}
+    stored = {(m, d, t): rest for m, d, t, *rest in con.execute(
+        "SELECT multiple, CAST(rank_date AS VARCHAR), ticker, value, rank, third, ranked_companies, "
+        "CAST(start_date AS VARCHAR), reason FROM mart.screen_ranks").fetchall()}
+    held = {(m, f, d, t): rest for m, f, d, t, *rest in con.execute(
+        "SELECT multiple, frequency, CAST(rank_date AS VARCHAR), ticker, CAST(end_date AS VARCHAR), "
+        "third, holding_return FROM mart.screen_holdings").fetchall()}
+    for multiple, _ in mh.MULTIPLES:
+        ranks: dict[str, dict[str, tuple[int, int]]] = {}
+        for d in after:
+            values = {t: v for t in histories
+                      if (v := by_day.get((t, d), {}).get(multiple)) is not None}
+            ranks[d] = raw_thirds(values)
+            for t in histories:
+                value, rank, third, n, start, reason = stored.pop((multiple, d, t), [None] * 6)
+                ok = ((rank, third) == ranks[d].get(t, (None, None)) and n == len(values)
+                      and start == after[d] and (reason is None) == (t in values)
+                      and (t not in values or near(value, values[t]))
+                      and str(reason).startswith("not listed yet") == (min(index[t], default="") > d))
+                fam.add(ok, item="member", multiple=multiple, date=d, ticker=t,
+                        app=[value, rank, third, reason], raw=ranks[d].get(t))
+        for frequency, _ in sb.FREQUENCIES:
+            turns = [d for d in sorted(ranks) if int(d[5:7]) in SCREEN_MONTHS[frequency]]
+            for d, following in zip(turns, turns[1:]):
+                for t, (_, third) in ranks[d].items():
+                    want = index[t][after[following]] / index[t][after[d]] - 1
+                    end, got_third, got = held.pop((multiple, frequency, d, t), [None] * 3)
+                    fam.add(end == after[following] and got_third == third and near(got, want),
+                            item="holding return", multiple=multiple, frequency=frequency, date=d,
+                            ticker=t, app=got, raw=want)
+            r = sb.run(con, multiple, frequency)
+            marks, replaced = raw_screen(ranks, index, after, frequency, sb.DEFAULT_COST, sb.MIN_RANKED)
+            where = {"multiple": multiple, "frequency": frequency}
+            app = {(str(m.end), g): v for m in r.months for g, v in m.values.items()}
+            for d, values in marks:
+                for g, v in values.items():
+                    got = app.pop((d, g), None)
+                    fam.add(near(got, v), item="monthly value", **where, date=d, group=g, app=got, raw=v)
+            for (d, g), got in app.items():
+                fam.add(False, item="monthly value", **where, date=d, group=g, app=got, raw=None)
+            double, _ = raw_screen(ranks, index, after, frequency, 2 * sb.DEFAULT_COST, sb.MIN_RANKED)
+            for gap, played in ((r.gap, marks), (r.gap_double, double)):
+                mean, t = _screen_gap(played)
+                fam.add(near(gap.mean, mean) and near(gap.t, t) and gap.n == len(played),
+                        item="difference", **where, app=[gap.mean, gap.t, gap.n],
+                        raw=[mean, t, len(played)])
+            for g in replaced:
+                curve = [100.0] + [v[g] for _, v in marks]
+                fall = min(v / max(curve[:i + 1]) - 1 for i, v in enumerate(curve))
+                turnover = statistics.fmean(replaced[g])
+                fam.add(near(r.drawdown(g)[0], fall), item="drawdown", **where, group=g,
+                        app=r.drawdown(g)[0], raw=fall)
+                fam.add(near(r.turnover(g), turnover), item="turnover", **where, group=g,
+                        app=r.turnover(g), raw=turnover)
+            # A month ends on the mark that opens the next one, so a year runs
+            # from the last mark up to its January's to the next January's.
+            opened = [{g: 100.0 for g in replaced}, *(v for _, v in marks)]
+            starts = [after[max(d for d in ranks if after[d] < marks[0][0])], *(d for d, _ in marks)][:-1]
+            for y in r.years:
+                inside = [i for i, s in enumerate(starts) if s[:4] == str(y.year)]
+                first, last = opened[inside[0]], opened[inside[-1] + 1]
+                want = last["1"] / first["1"] - last["3"] / first["3"]
+                fam.add(near(y.gap, want), item="year", **where, date=str(y.year), app=y.gap, raw=want)
+    for key in stored:
+        fam.add(False, item="member", key=str(key), problem="row in the mart, not in the raw files")
+    for key in held:
+        fam.add(False, item="holding return", key=str(key), problem="row in the mart, not in the raw files")
     return fam
 
 
@@ -3145,6 +3321,7 @@ def run_checks(con, extract_dir: Path = config.EXTRACT_DIR) -> dict[str, Family]
     quarter, q_values = quarter_checks(con, raw, extract_dir)
     valuation = valuation_checks(con, values, raw, extract_dir, facts)
     ttm_valuation_checks(con, valuation, q_values, extract_dir, raw, values)
+    histories = raw_histories(extract_dir)
     from . import view_trace
     ctx = view_trace.context(con, extract_dir, raw, facts)
     return {"fact": fact_checks(facts, raw),
@@ -3168,7 +3345,8 @@ def run_checks(con, extract_dir: Path = config.EXTRACT_DIR) -> dict[str, Family]
             "cover_classes": cover_class_checks(con, extract_dir),
             "segments": segment_checks(con, values, extract_dir),
             "currency": currency_checks(con, raw, extract_dir),
-            "multiples_history": multiples_history_checks(con, extract_dir),
+            "multiples_history": multiples_history_checks(con, histories),
+            "screen": screen_checks(con, histories, extract_dir),
             "warranted": warranted_checks(con, values, q_values, facts, raw, extract_dir),
             "company_view": company_view_checks(ctx),
             "screener_view": screener_view_checks(ctx)}
@@ -3501,7 +3679,8 @@ GATED = ("faithfulness", "answer_accuracy", "refusal_accuracy", "unanswerable_ac
          "check_pass_rate_working_capital", "check_pass_rate_capital_allocation",
          "check_pass_rate_economic_profit",
          "check_pass_rate_price", "check_pass_rate_total_return",
-         "check_pass_rate_multiples_history", "check_pass_rate_segments", "check_pass_rate_currency",
+         "check_pass_rate_multiples_history", "check_pass_rate_screen",
+         "check_pass_rate_segments", "check_pass_rate_currency",
          "check_pass_rate_company_view", "check_pass_rate_screener_view")
 GATED_COUNTS = ("questions", "checks", "company_view_figures", "screener_view_figures")
 
