@@ -85,6 +85,99 @@ def test_empty_or_unknown_query_returns_nothing():
     assert srch.PassageIndex([]).search("suppliers") == []
 
 
+# ------------------------------------------------- BM25 and the Ask tab's ranking
+
+# Three short passages of a company called "A" (one letter, so the name adds no
+# word), with no section label. Words that count, after the stop words "and",
+# "over" and the endings are taken off:
+#   0  employ join union                        3 words
+#   1  employ employ union strike pay rise      6 words
+#   2  fuel price rose                          3 words      average length 4
+BM25_TOY = [
+    _p(0, "A", "10-K", "1", "Employees joined unions."),
+    _p(1, "A", "10-K", "1A", "Employees and employees, unions strike over pay rises."),
+    _p(2, "A", "10-K", "7", "Fuel prices rose."),
+]
+
+
+def test_bm25_worked_by_hand():
+    """Question: "fuel employees". k1 = 1.2, b = 0.75, N = 3 passages.
+
+    idf = ln(1 + (N - n + 0.5) / (n + 0.5)), n = passages with the word
+      employ  n = 2:  ln(1 + 1.5 / 2.5) = ln(1.6)    = 0.470004
+      fuel    n = 1:  ln(1 + 2.5 / 1.5) = ln(2.6667) = 0.980829
+    length part K = k1 x (1 - b + b x length / average)
+      3 words:  1.2 x (0.25 + 0.75 x 0.75) = 0.975
+      6 words:  1.2 x (0.25 + 0.75 x 1.50) = 1.650
+    score = idf x tf x (k1 + 1) / (tf + K)
+      passage 0:  0.470004 x 1 x 2.2 / 1.975 = 0.523549
+      passage 1:  0.470004 x 2 x 2.2 / 3.650 = 0.566580
+      passage 2:  0.980829 x 1 x 2.2 / 1.975 = 1.092569
+    The rare word wins, and saying "employees" twice in a passage twice as
+    long is worth only a little more than saying it once."""
+    index = srch.PassageIndex(BM25_TOY)
+    assert index.length.tolist() == [3, 6, 3]
+    assert index.idf("employ") == pytest.approx(0.470004, abs=1e-6)
+    assert index.idf("fuel") == pytest.approx(0.980829, abs=1e-6)
+    words = srch.query_words("fuel employees")
+    assert words == ["fuel", "employ"]
+    assert index.bm25(words) == pytest.approx([0.523549, 0.566580, 1.092569], abs=1e-6)
+    ranked = index.rank("fuel employees", srch.Ranking("bm25"))
+    assert [i for i, _ in ranked] == [2, 1, 0]
+
+
+def test_section_boost_multiplies_only_the_section_the_question_points_to():
+    index = srch.PassageIndex(BM25_TOY)
+    q = "How do employees and fuel affect risks?"           # risks -> Item 1A, passage 1
+    plain = dict(index.rank(q, srch.Ranking("bm25")))
+    boosted = dict(index.rank(q, srch.Ranking("bm25", sections=True)))
+    assert boosted[1] == pytest.approx(plain[1] * 1.5)
+    assert boosted[0] == plain[0] and boosted[2] == plain[2]
+    assert srch.section_hint("How many people work for Amazon?")[0] == ("1",)
+    assert srch.section_hint("What risks come from losing employees?")[0] == ("1A", "II-1A")
+    assert srch.section_hint("How much can it borrow?")[0] == ("7", "I-2")
+    assert srch.section_hint("Where is Caterpillar headquartered?")[0] == ("2",)
+    assert srch.section_hint("What is Copilot?") == ((), "", set())
+
+
+def test_neighbours_are_scored_as_one_text():
+    """Passages 0 and 1 follow each other in one section, passage 2 stands in
+    another: the pair scores as the passage made by joining them would."""
+    a = [{**_p(0, "A", "10-K", "1", t), "seq": n} for n, t in enumerate(
+        ["Fuel prices rose.", "Employees joined unions."])]
+    index = srch.PassageIndex(a + [_p(5, "A", "10-K", "7", "Fuel fuel.")])
+    assert [index.neighbours(i) for i in range(3)] == [[0, 1], [1, 0], [2]]
+    # lengths of the merged texts 6, 6, 2 (average 14/3); fuel: tf 1, 1, 2, n = 2 of 3
+    idf = math.log(1.6)
+    want = [idf * tf * 2.2 / (tf + 1.2 * (0.25 + 0.75 * n / (14 / 3)))
+            for tf, n in ((1, 6), (1, 6), (2, 2))]
+    assert index.bm25(["fuel"], neighbours=True) == pytest.approx(want, abs=1e-6)
+    # TF-IDF: the cosine with the sum of the two unit vectors
+    m = index.matrix.toarray()
+    q = index.vectorizer.transform(["fuel"]).toarray()[0]
+    both = m[0] + m[1]
+    got = index.tfidf("fuel", neighbours=True)
+    assert got[:2] == pytest.approx([q @ both / math.sqrt(both @ both)] * 2, abs=1e-6)
+    assert got[2] == pytest.approx(q @ m[2], abs=1e-6)
+
+
+def test_window_norm_of_three_passages_in_a_row():
+    rows = [{**_p(0, "A", "10-K", "1", t), "seq": n} for n, t in enumerate(
+        ["Fuel prices rose.", "Fuel unions joined.", "Unions prices strike."])]
+    index = srch.PassageIndex(rows)
+    m = index.matrix.toarray()
+    windows = [m[0] + m[1], m[0] + m[1] + m[2], m[1] + m[2]]
+    assert index._window_norm() == pytest.approx([math.sqrt(w @ w) for w in windows], abs=1e-6)
+
+
+@pytest.mark.parametrize("word,expected", [
+    ("employ", "employ"), ("employs", "employ"), ("employed", "employ"), ("employees", "employ"),
+    ("countries", "country"), ("shipped", "ship"), ("treatment", "treat"), ("operating", "operat"),
+    ("operate", "operat"), ("business", "business"), ("2025", "2025"), ("fee", "fee")])
+def test_stem(word, expected):
+    assert srch.stem(word) == expected
+
+
 # ---------------------------------------------------------------- real extract
 
 @pytest.fixture(scope="module")

@@ -201,8 +201,9 @@ def test_passage_answer_quotes_the_filing_and_cites_accession_and_section(bot):
     assert ans.status == "answered" and ans.check.ok
     first = ans.sources[0]
     assert first.kind == "passage" and first.ticker == "JNJ"
-    assert "76,500 plaintiffs" in ans.text
-    assert ("[P1: 10-Q 0000200406-26-000197, Part I, Item 1. Financial Statements]"
+    assert ("The claims encompassed by the Proposed Plan constituted 99.75% of then-pending "
+            "lawsuits against the Company relating to its talc powder products.") in ans.text
+    assert ("[P2: 10-K 0000200406-26-000016, Item 8. Financial Statements and Supplementary Data]"
             in ans.rendered)
     for s in ans.sources:   # every quotation is word for word from its passage
         assert s.sentence.split("“")[1].split("”")[0] in s.passage_text
@@ -237,7 +238,33 @@ def test_every_extractive_answer_on_the_question_set_passes_the_check(bot):
     assert r["by_label"]["refuse"] == {"n": 10, "correct": 10}
     assert r["by_label"]["not_found"] == {"n": 8, "correct": 8}
     assert r["by_label"]["figure"] == {"n": 12, "correct": 12}
-    assert r["by_label"]["passage"]["correct"] >= 5
+    assert r["by_label"]["passage"]["correct"] >= 6      # 5 with the old TF-IDF ranking
+
+
+def test_employee_counts_are_found_whatever_the_question_calls_them(bot):
+    # Item 1 of each 10-K: "employed approximately 223,000 people", "approximately 65,900"
+    for q, count in (("How many people does Microsoft employ full time?", "223,000"),
+                     ("How many employees did Coca-Cola have at the end of 2025?", "65,900")):
+        ans = bot.ask(q)
+        assert ans.check.ok and count in ans.text
+        assert any(s.section == "1" and s.form == "10-K" and count in s.sentence for s in ans.sources)
+
+
+def test_figure_rule():
+    many, paid = "How many stores does Toy Co run?", "What did Toy Co pay for Acme?"
+    assert A.answers_with_figure(many, "Toy Co operated 2,359 stores.")
+    # dates, years, form names and item numbers are not an answer to "how many"
+    assert not A.answers_with_figure(many, "As of December 31, 2025, Item 2 of the 10-K lists our stores.")
+    assert A.answers_with_figure(paid, "Toy Co acquired Acme for $4.4 billion.")
+    assert not A.answers_with_figure(paid, "Toy Co acquired 100% of Acme.")
+    assert A.answers_with_figure("What does Toy Co sell?", "Toy Co sells toys.")
+
+
+def test_a_question_about_nothing_in_the_filings_stays_unanswered_under_the_new_ranking(bot):
+    assert A.RANKING != A.OLD_RANKING and bot.ranking == A.RANKING
+    for q in ("Who won the 2018 World Cup?", "What is the weather in Cupertino today?",
+              "What does Coca-Cola say about lunar mining operations?"):
+        assert bot.ask(q).status == "not_found"
 
 
 # -- the Ollama path, with a stand-in model ----------------------------------

@@ -9,7 +9,9 @@ import pytest
 
 from equity_desk import assistant as A
 from equity_desk import config
+from equity_desk import passage_benchmark as B
 from equity_desk.library import passage_files, read_passage_file
+from equity_desk.search import Ranking
 
 EVERY = json.loads((config.DATA_DIR / "passage_questions.json").read_text())["questions"]
 QUESTIONS = [q for q in EVERY if q["expect"] == "passage"]
@@ -62,3 +64,47 @@ def test_twenty_unanswerable_questions_name_something_no_stored_filing_mentions(
         found = [p["passage_id"] for rows in filings.values() for p in rows
                  if p["ticker"] == q["ticker"] and word.search(p["text"])]
         assert found == [], q["id"]
+
+
+# -- the comparison -----------------------------------------------------------
+def test_every_combination_is_compared_and_the_old_ranking_is_one_of_them():
+    assert len(B.RANKINGS) == len(set(B.RANKINGS)) == 16
+    assert A.OLD_RANKING in B.RANKINGS and A.RANKING in B.RANKINGS
+
+
+def test_best_takes_most_right_then_most_quoted_then_the_simplest():
+    plain, boost, all_ = Ranking("bm25"), Ranking("bm25", True), Ranking("bm25", True, True, True)
+    row = lambda c, q: {"correct": c, "quoted": q}  # noqa: E731
+    assert B.best([(plain, row(5, 5)), (boost, row(6, 1))]) == boost
+    assert B.best([(plain, row(5, 5)), (boost, row(5, 4))]) == plain
+    assert B.best([(all_, row(5, 5)), (boost, row(5, 5))]) == boost
+
+
+def test_sign_test_by_hand():
+    # 5 gained, 0 lost: 2 x (1/2)^5 = 0.0625
+    assert B.sign_test(5, 0) == pytest.approx(0.0625)
+    # 6 gained, 1 lost: 2 x (7 + 1) / 128 = 0.125
+    assert B.sign_test(6, 1) == pytest.approx(0.125)
+    assert B.sign_test(1, 1) == 1.0 and B.sign_test(0, 0) == 1.0
+
+
+def test_a_label_with_an_accession_is_not_met_by_another_filing():
+    text = "We employed 57,000 people."
+    src = A.Source("P1", "passage", "AAA", "Toy", "t", "c", text, None, set(), ["acc-1"],
+                   section="1", form="10-K", passage_text=text)
+    ans = A.Answer("q", "answered", "extractive", "It says so [P1].", [src], check=A.Check(True))
+    q = {"id": "x", "expect": "passage", "ticker": "AAA", "form": "10-K", "sections": ["1"],
+         "contains": "57,000", "accession": "acc-1"}
+    assert A.grade(ans, q)["correct"]
+    assert not A.grade(ans, {**q, "accession": "acc-2"})["correct"]
+    assert not A.grade(ans, {**q, "sections": ["7"]})["correct"]
+
+
+def test_check_reports_a_drop_and_an_unfaithful_answer():
+    row = {"ranking": "BM25", "correct": 5, "unanswerable_correct": 2, "faithful": 6, "answered": 6}
+    r = {"development": {"rankings": [row], "app_uses": "BM25"}, "original": {"chosen": row}}
+    assert B.drops(r, r) == []
+    low = {**row, "correct": 4, "faithful": 5}
+    worse = {"development": {"rankings": [low], "app_uses": "BM25"}, "original": {"chosen": row}}
+    assert B.drops(worse, r) == ["development: correct fell from 5 to 4",
+                                 "development: 1 answers fail the source check"]
