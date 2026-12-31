@@ -1,6 +1,6 @@
 {
   "run": {
-    "commit": "fc047bb2afd26525e98340e96c31ae8c50a90801",
+    "commit": "dec0a937cc6eeb8517a7cd21ea1efb48b1ce9594",
     "uncommitted_changes": false,
     "browser": "Chrome/159.0.8154.113",
     "ticker": "KO",
@@ -19,7 +19,7 @@
     "Screener dark": {
       "violations": 1,
       "serious_or_critical": 0,
-      "data_tables_open": 1,
+      "data_tables_open": 3,
       "by_rule": {
         "heading-order": "moderate"
       }
@@ -80,7 +80,7 @@
     "Screener light": {
       "violations": 1,
       "serious_or_critical": 0,
-      "data_tables_open": 1,
+      "data_tables_open": 3,
       "by_rule": {
         "heading-order": "moderate"
       }
@@ -141,7 +141,7 @@
   },
   "tab_order": {
     "Screener 375": {
-      "stops": 95,
+      "stops": 199,
       "faults": []
     },
     "Company 375": {
@@ -173,7 +173,7 @@
       "faults": []
     },
     "Screener 768": {
-      "stops": 181,
+      "stops": 283,
       "faults": []
     },
     "Company 768": {
@@ -205,7 +205,7 @@
       "faults": []
     },
     "Screener 1280": {
-      "stops": 95,
+      "stops": 197,
       "faults": []
     },
     "Company 1280": {
@@ -727,8 +727,8 @@
         "theme": "dark",
         "source": "system",
         "body_background": "rgb(15, 20, 25)",
-        "at": 23.40000009536743,
-        "first_paint": 40,
+        "at": 13.899999856948853,
+        "first_paint": 32,
         "switch_light": false,
         "theme_after_load": "dark"
       },
@@ -736,8 +736,8 @@
         "theme": "light",
         "source": "system",
         "body_background": "rgb(255, 255, 255)",
-        "at": 173.89999985694885,
-        "first_paint": 184,
+        "at": 25.5,
+        "first_paint": 44,
         "switch_light": true,
         "theme_after_load": "light"
       },
@@ -745,8 +745,8 @@
         "theme": "dark",
         "source": "saved",
         "body_background": "rgb(15, 20, 25)",
-        "at": 44.09999990463257,
-        "first_paint": 56,
+        "at": 17.200000047683716,
+        "first_paint": 28,
         "switch_light": false,
         "theme_after_load": "dark",
         "saved": "dark"
@@ -755,8 +755,8 @@
         "theme": "light",
         "source": "saved",
         "body_background": "rgb(255, 255, 255)",
-        "at": 30,
-        "first_paint": 40,
+        "at": 27.200000047683716,
+        "first_paint": 44,
         "switch_light": true,
         "theme_after_load": "light"
       }

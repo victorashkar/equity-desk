@@ -382,14 +382,14 @@ def test_frozen_scores_are_produced_by_this_code(wh):
 def test_check_command_prints_the_totals_and_exits_1_when_a_score_drops(tmp_path, capsys):
     # The command CI runs, against a copy of the frozen file in which one score
     # (answer accuracy 0.964481, i.e. 353 of 366) has been raised to 1.0, the
-    # number of checks to 3,409,257, one more than the suite has, and the number
+    # number of checks to 3,482,988, one more than the suite has, and the number
     # of Company view figures to 1,826,726. All three must be reported as drops
     # and the command must exit 1, which fails the CI step.
     frozen = json.loads(E.SCORES_FILE.read_text())
-    assert frozen["counts"] == {"questions": 540, "checks": 3409256, "checks_passed": 3409212,
+    assert frozen["counts"] == {"questions": 540, "checks": 3482987, "checks_passed": 3482943,
                                 "company_view_figures": 1826725, "screener_view_figures": 615890}
     frozen["scores"]["answer_accuracy"] = 1.0
-    frozen["counts"]["checks"] = 3409257
+    frozen["counts"]["checks"] = 3482988
     frozen["counts"]["company_view_figures"] = 1826726
     raised = tmp_path / "raised.json"
     raised.write_text(json.dumps(frozen))
@@ -427,6 +427,9 @@ def test_check_command_prints_the_totals_and_exits_1_when_a_score_drops(tmp_path
     assert "  table: 105 of 105 (100.00%)" in out
     # 11,753 month ends x (inputs, P/E, EV/EBIT, EV/revenue)
     assert "  multiples_history: 47,012 of 47,012 (100.00%)" in out
+    # 120 month ends x 100 companies x 3 multiples + 33,483 holding returns
+    # + 4,068 monthly values + 180 differences, drawdowns, turnovers and years
+    assert "  screen: 73,731 of 73,731 (100.00%)" in out
     # 100 companies x 2 bases x 2 multiples x 10 measures + 12 fits x 9 statistics
     assert "  warranted: 4,108 of 4,108 (100.00%)" in out
     # every printed figure of the Company view of the 100 companies
@@ -446,7 +449,7 @@ def test_check_command_prints_the_totals_and_exits_1_when_a_score_drops(tmp_path
     assert "  currency: 18,947 of 18,947 (100.00%)" in out
     assert "Questions: 540 (366 answerable)" in out
     assert "answer_accuracy fell from 100.0000% to 96.7213%" in err
-    assert "number of checks fell from 3409257 to 3409256" in err
+    assert "number of checks fell from 3482988 to 3482987" in err
     assert "number of company_view_figures fell from 1826726 to 1826725" in err
     assert "No score below" not in out
 

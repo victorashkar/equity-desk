@@ -2765,7 +2765,7 @@ number can look absurd while the arithmetic is right:
   want profitable companies only.
 
 **Speed.** One screener refresh (read the 100 companies, apply the filters,
-sort, format the table) takes a median 4.1 ms on the machine used for the
+sort, format the table) takes a median 5.1 ms on the machine used for the
 benchmark (section 18), measured over 200 refreshes of five different screens.
 
 ### The scatter: quality against price
@@ -5448,9 +5448,8 @@ words: "how many employees" finds the table "number of employees was
 approximately" before the sentence that says "138,200 employees". The tool is
 a fast way to the right page, not an answer.
 
-A search over the five companies takes a median 0.89 ms; over all 100,206
-passages of the 100 companies (the four Exhibit 13 documents included) a
-median 22 ms, after a one-off index build of about 10 seconds when the app
+A search over the five companies takes a median 0.80 ms; over all 100,206
+passages of the 100 companies (the four Exhibit 13 documents included) a median 19 ms, after a one-off index build of about 9 seconds when the app
 starts.
 
 ## 12. The Ask tab: an assistant that has to show its sources
@@ -5750,7 +5749,7 @@ unnoticed. A better score is allowed; it is kept by running the command again
 with `--freeze`.
 
 To see this for yourself, run `python -m equity_desk.evaluation --check`. It
-takes about three minutes and prints, among other lines, "Financial checks:
+takes about four minutes and prints, among other lines, "Financial checks:
 3,482,943 of 3,482,987 pass" and "Questions: 540", then "No score below
 results/eval_scores.json." Those totals are the `counts` at the top of that
 file. The automatic build runs the same command in the step called
@@ -6512,9 +6511,9 @@ be checked.
 | `results/passage_benchmark.json` | `python -m equity_desk.passage_benchmark --held-back` | the 16 passage rankings on the development half, and the old and the chosen one on the held-back half (section 12) |
 
 Each file starts with a `run` block. For the run behind the current README
-it says: command `python -m equity_desk.bench`, started 30 December 2026 at
-19:16, an Apple M3 Ultra with 28 cores and 96 GB of memory, macOS 26.5.1,
-Python 3.11.16, and commit `25369ff` with no uncommitted changes. That last
+it says: command `python -m equity_desk.bench`, started 31 December 2026 at
+13:10, an Apple M3 Ultra with 28 cores and 96 GB of memory, macOS 26.5.1,
+Python 3.11.16, and commit `5ff1193` with no uncommitted changes. That last
 part matters: if someone edits the code and measures before saving the edit
 in git, the record says so and a test fails.
 
