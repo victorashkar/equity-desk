@@ -5511,6 +5511,21 @@ two halves of 30. One half, the *development* half, was used to try things. The
 other was *held back*, like an exam paper kept in an envelope. If you practise
 on the exam itself, a good mark proves nothing.
 
+| Ranking, development half | Right | Quoted | Unanswerable left unanswered |
+|---|---|---|---|
+| TF-IDF cosine (the old ranking) | 7 of 30 | 4 | 10 of 10 |
+| TF-IDF + section boost | 13 of 30 | 11 | 10 of 10 |
+| TF-IDF + neighbouring passages merged | 8 of 30 | 7 | 10 of 10 |
+| BM25 | 17 of 30 | 14 | 10 of 10 |
+| BM25 + neighbouring passages merged | 14 of 30 | 12 | 9 of 10 |
+| BM25 + section boost | 19 of 30 | 17 | 10 of 10 |
+| BM25 + section boost + figure rule (chosen) | 21 of 30 | 18 | 10 of 10 |
+| All of these together | 15 of 30 | 14 | 9 of 10 |
+
+"Right" means the answer cites a passage of the labelled filing and section
+with the expected words; "quoted" that the quoted sentence itself has them.
+`python -m equity_desk.passage_benchmark` prints all 16.
+
 On the development half 16 rankings were compared. The old one got 7 of 30,
 plain BM25 17, BM25 with the section boost 19, and with the figure rule as well
 21. Scoring a passage together with its neighbours, which sounded sensible,

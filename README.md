@@ -149,11 +149,7 @@ The DCF, compare, football field and tornado captures were taken before the stoc
 4. **Model and check** (`warehouse.py`, `dbt/`, `transform.py`): DuckDB with `raw`, `staging` and `mart` schemas; ratios, multiples, TTM sums and growth (window functions over four and eight quarters) are SQL with their formula text, and a NULL input gives a NULL ratio. `point_in_time.py` keeps every value each figure a multiple reads has had with the day it was filed, so the month-end multiples (`multiples_history`) take only what was public on each day.
 5. **Show** (`app.py` wires the tabs; `views/` builds each tab's tables, cards and charts): the screener keeps missing values as "not available" (sorted last, dropped only on request); the DCF discounts five years of free cash flow at a WACC (end- or mid-year), bridges enterprise value to equity value (`bridge.py`), with defaults from the filings and prices, a 3D view against the close (`surface.py`), a football field beside peer multiples (`multiples.py`), scenarios, a tornado, a seeded Monte Carlo of the value over the assumption ranges (`valuation.simulate`, computed as arrays with NumPy) and a reverse DCF solved by bisection; the stored Treasury curves behind the discount rate, with the month-end yields (SQL window functions over the bond market's business days) and the value at each; `summary.py` gathers the printable one-page summary.
 6. **Backtest** (`backtest.py`): the default DCF on each past 10-K, with only what was public on the filing date, against the close 2 years later and against that close plus the dividends paid in between; `dividends.py` and the dbt model `total_return_index` reinvest each dividend at its ex-date close for the backtest, the watchlist's total return columns and the DCF card's optional total return beta, and check the dividends against each 10-K.
-7. **Search and answer** (`search.py`, `assistant.py`): TF-IDF over the
-   passages for the Library's search; the assistant ranks them by BM25 with a
-   boost for the section the question points to, cites every sentence and a
-   check rejects any number or quotation not in its sources.
-   `passage_benchmark.py` compares the rankings on hand-labelled questions.
+7. **Search and answer** (`search.py`, `assistant.py`): TF-IDF over the passages for the Library's search; the assistant ranks them by BM25 with a boost for the section the question points to, cites every sentence, and a check rejects any number or quotation not in its sources. `passage_benchmark.py` compares the rankings on hand-labelled questions.
 8. **Schedule and measure** (`pipeline.py`, `dags/`, `bench.py`,
    `evaluation.py`): the refresh as steps that both the one-command refresh
    and Airflow run; the benchmark and evaluation write `results/`.
@@ -406,32 +402,10 @@ Apple's defaults give $144.73 (WACC 10.24%) against a $342.01 close, Coca-Cola's
 | Library search latency, committed extract | median 0.89 ms, p95 1.08 ms |
 | Library search latency, all 100 companies (100,206 passages, the four Exhibit 13 documents included) | median 21.8 ms, p95 26.3 ms |
 | 40 hand-written questions, no model: figures, refusals, not found | 12 of 12, 10 of 10, 8 of 8 |
-| 40 hand-written questions: passage questions answered from the labelled section | 6 of 10 (5 with the old ranking) |
+| 40 hand-written questions: passage questions answered from the labelled section | 6 of 10, 5 with the old TF-IDF ranking (3 gained, 2 lost, sign test p = 1.0: too few to tell from luck) |
+| 30 held-back passage questions on companies not used to choose the ranking, scored after the choice was committed | 19 of 30, 10 with the old ranking (10 gained, 1 lost, sign test p = 0.012); 27 of 27 answers pass the source check; 10 of 10 unanswerable questions left unanswered under both. Ranking all 100 companies' passages for one question takes a median 1.3 ms, 20.6 ms with the old ranking |
 
-**Which ranking finds the right passage.** 60 more passage questions on 30 other companies, each labelled by hand with the 10-K's accession number, section and expected words, were split by company into a development half and a held-back half before any new ranking was written; 20 questions those filings cannot answer were added, ten to each half, after BM25's first run on the development half answered off-topic questions and before any threshold was changed. The figure rule and the employee wording came from reading the misses on the development half. Sixteen rankings were compared on the development half, over all 100,206 passages. An answer is right when it cites a passage of the labelled filing and section with the expected words; "quoted" means the quoted sentence itself has them.
-
-| Ranking (`python -m equity_desk.passage_benchmark`), development half | Right | Quoted | Unanswerable left unanswered |
-|---|---|---|---|
-| TF-IDF cosine (the old ranking) | 7 of 30 | 4 | 10 of 10 |
-| TF-IDF + section boost | 13 of 30 | 11 | 10 of 10 |
-| TF-IDF + neighbouring passages merged | 8 of 30 | 7 | 10 of 10 |
-| BM25 | 17 of 30 | 14 | 10 of 10 |
-| BM25 + neighbouring passages merged | 14 of 30 | 12 | 9 of 10 |
-| BM25 + section boost | 19 of 30 | 17 | 10 of 10 |
-| BM25 + section boost + figure rule (chosen) | 21 of 30 | 18 | 10 of 10 |
-| All of these together | 15 of 30 | 14 | 9 of 10 |
-
-The section boost multiplies the score of Item 1 for employees, 1A for risks, 7 for borrowing and 2 for headquarters by 1.5, and for employees also searches for the filings' own words ("employed full-time"). The figure rule quotes only a sentence with a figure when the question asks "how many" or what was paid. Merging neighbouring passages made BM25 worse and is not used.
-
-| Old ranking against the chosen one | Old | Chosen | Gained, lost |
-|---|---|---|---|
-| Held-back half, scored after the choice was committed | 10 of 30 | 19 of 30 | 10, 1 (sign test p = 0.012) |
-| Held-back half, unanswerable questions left unanswered | 10 of 10 | 10 of 10 | |
-| The ten original questions | 5 of 10 | 6 of 10 | 3, 2 (p = 1.0: too few to tell from luck) |
-| Answers passing the source check, held-back half | 17 of 17 | 27 of 27 | |
-| Median time to rank the passages of all 100 companies | 20.6 ms | 1.3 ms | |
-
-Eleven of the 30 held-back questions are still missed, among them how many stores Home Depot runs and how many people Meta and Uber employ. The two original questions lost are Microsoft's price for Activision Blizzard and Apple on the Section 232 tariffs. No question is newly refused; one development question that used to get a wrong passage (Alphabet's leases that have not started) now gets "Not in the stored data."
+**Which ranking finds the right passage.** 60 more passage questions on 30 other companies, each labelled by hand with the 10-K's accession number, section and expected words, were split by company into a development half and a held-back half before any new ranking was written; 20 questions those filings cannot answer were added, ten to each half, after BM25's first run on the development half answered off-topic questions and before any threshold was changed. Sixteen rankings were compared on the development half: TF-IDF got 7 of 30, BM25 17, BM25 with a section boost (employees to Item 1, risks to 1A, borrowing to 7, headquarters to 2) 19, and with a rule that a "how many" question gets a sentence with a figure 21, the one chosen; the employee wording and the figure rule came from reading the misses on that half. Merging neighbouring passages lowered BM25 to 14 and is not used ([every ranking](docs/HOW_IT_WORKS.md#12-the-ask-tab-an-assistant-that-has-to-show-its-sources)). Eleven held-back questions are still missed, among them how many stores Home Depot runs and how many people Meta and Uber employ; the two original questions lost are Microsoft's price for Activision Blizzard and Apple on the Section 232 tariffs. No question is newly refused; one development question that used to get a wrong passage (Alphabet's leases that have not started) now gets "Not in the stored data."
 
 Explanations of the 45 lines and 16 ratios for each of the 100 companies (6,100) all pass the source check; 4,739 cite a stored figure of the company and 2,328 also cite the 10-K passage (or its Exhibit 13 passage) that prints it.
 

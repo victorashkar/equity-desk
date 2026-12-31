@@ -168,6 +168,7 @@ def test_passage_ranking_numbers_match_results_passage_benchmark_json():
     assert r["run"]["command"] in RESULTS
     rows = {x["ranking"]: x for x in r["development"]["rankings"]}
     assert len(rows) == 16
+    how = (ROOT / "docs" / "HOW_IT_WORKS.md").read_text(encoding="utf-8")
     named = {"TF-IDF cosine (the old ranking)": "TF-IDF",
              "TF-IDF + section boost": "TF-IDF + section boost",
              "TF-IDF + neighbouring passages merged": "TF-IDF + neighbours merged",
@@ -178,19 +179,23 @@ def test_passage_ranking_numbers_match_results_passage_benchmark_json():
     for shown, name in named.items():
         x = rows[name]
         assert (f"| {shown} | {x['correct']} of {x['passage_questions']} | {x['quoted']} | "
-                f"{x['unanswerable_correct']} of {x['unanswerable']} |") in RESULTS, shown
+                f"{x['unanswerable_correct']} of {x['unanswerable']} |") in how, shown
     # the app's ranking is the best of the development half
     assert r["development"]["best"] == r["development"]["app_uses"] == \
         "BM25 + section boost + figure rule"
     h, o = r["held_back"], r["original"]
-    assert (f"| {h['old']['correct']} of 30 | {h['chosen']['correct']} of 30 | {len(h['gained'])}, "
-            f"{len(h['lost'])} (sign test p = {h['sign_test_p']:.3f}) |") in RESULTS
-    assert (f"| {o['old']['correct']} of 10 | {o['chosen']['correct']} of 10 | {len(o['gained'])}, "
-            f"{len(o['lost'])} (p = {o['sign_test_p']:.1f}") in RESULTS
-    assert (f"| {h['old']['faithful']} of {h['old']['answered']} | {h['chosen']['faithful']} of "
-            f"{h['chosen']['answered']} |") in RESULTS
+    dev = [rows[n]["correct"] for n in ("TF-IDF", "BM25", "BM25 + section boost", r["development"]["best"])]
+    assert f"TF-IDF got {dev[0]} of 30, BM25 {dev[1]}, BM25 with a section boost" in RESULTS
+    assert f"headquarters to 2) {dev[2]}, and" in RESULTS and f"a figure {dev[3]}, the one chosen" in RESULTS
+    assert f"lowered BM25 to {rows['BM25 + neighbours merged']['correct']} and" in RESULTS
+    assert (f"{h['chosen']['correct']} of 30, {h['old']['correct']} with the old ranking "
+            f"({len(h['gained'])} gained, {len(h['lost'])} lost, sign test p = {h['sign_test_p']:.3f}); "
+            f"{h['chosen']['faithful']} of {h['chosen']['answered']} answers pass") in RESULTS
+    assert (f"{o['chosen']['correct']} of 10, {o['old']['correct']} with the old TF-IDF ranking "
+            f"({len(o['gained'])} gained, {len(o['lost'])} lost, sign test p = {o['sign_test_p']:.1f}") in RESULTS
     t = r["search_time"]
-    assert f"| {t['old']['median_ms']:.1f} ms | {t['chosen']['median_ms']:.1f} ms |" in RESULTS
+    assert (f"median {t['chosen']['median_ms']:.1f} ms, {t['old']['median_ms']:.1f} ms with the old "
+            "ranking") in RESULTS
 
 
 def test_the_new_ranking_meets_the_conditions_it_was_adopted_on():
