@@ -1,6 +1,6 @@
 """The data behind the screenshots and the full-library results is committed.
 
-The README's Library screenshot searched 97,203 passages: the text of the
+The README's Library screenshot searched 100,206 passages: the text of the
 latest 10-K and 10-Q of all 100 companies in data/library. Since then the
 library also holds the Exhibit 13 (annual report) of four of those 10-Ks,
 3,003 passages more, 100,206 in all. The counts are recomputed here from
@@ -91,7 +91,7 @@ def test_fixture_only_warehouse_has_the_same_filings(wh):
 def test_readme_names_the_committed_sources_of_the_counts():
     shots = README[README.index("## Screenshots"):README.index("## How it works")]
     assert "data/library" in shots
-    assert "97,203 passages" in shots
+    assert "100,206 passages" in shots
     assert "not committed" not in shots
 
 

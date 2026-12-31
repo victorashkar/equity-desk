@@ -78,7 +78,7 @@ def main() -> int:
         page.call("Page.navigate", url=base + "?ticker=AAPL")
         btn = ("[...document.querySelectorAll('button.explain-btn')]"
                ".find(b => JSON.parse(b.id).key === 'revenue')")
-        page.wait(f"{btn} !== undefined && {text('company-meta')}.startsWith('Apple')",
+        page.wait(f"{btn} !== undefined && {text('company-head')}.startsWith('Apple')",
                   "Apple's statements", 60)
         time.sleep(3)   # let the link's ticker change and its reset of the panel finish
         page.js(f"{btn}.click()")

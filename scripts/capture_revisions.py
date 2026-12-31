@@ -69,8 +69,8 @@ def main() -> int:
         page.call("Emulation.setDeviceMetricsOverride", width=1440, height=900,
                   deviceScaleFactor=1, mobile=False)
         page.call("Page.navigate", url=url)
-        page.wait("(document.getElementById('company-meta') || {}).innerText"
-                  " && document.getElementById('company-meta').innerText.startsWith('MICROSOFT')",
+        page.wait("(document.getElementById('company-head') || {}).innerText"
+                  " && document.getElementById('company-head').innerText.startsWith('MICROSOFT')",
                   "Microsoft in the Company view", 90)
         page.js("document.querySelector('#statement-years input[value=\"10\"]').click()")
         page.wait(f"!!document.getElementById({MARKER})", "the FY2017 net income marker", 30)

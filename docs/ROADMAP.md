@@ -1164,6 +1164,15 @@ step adds trading, broker connections or investment advice.
   left out. The ten original passage questions go from 5 to 6, and all 88
   advice and forecast questions are refused (76 before). Still open: 11 of the
   30 held-back questions, and new questions for the next change.
+- After 1.0.0 (issue #198): a redesign of what a reader sees first, in code and
+  on the tokens. One header with the name, the search, the tabs and the theme
+  switch; one page title, control card and note style on the eight tabs; a band
+  on the Company view with the close and six key figures, each traced to its
+  mart or valuation function for all 100 companies; the statements with their
+  TTM column in full from 1200 px. Skeletons of about the final height while a
+  callback runs, and one empty state. A browser check delays the callbacks and
+  measures the layout shift. Still open: a part's reserved height is measured on
+  Coca-Cola, so a company with shorter or longer tables still moves a little.
 
 ## Design changes
 

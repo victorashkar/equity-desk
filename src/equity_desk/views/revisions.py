@@ -12,7 +12,7 @@ from dash import dash_table, dcc, html
 from .. import queries
 from ..queries import NOT_AVAILABLE, REVISION_KINDS, UNIT_KIND, fmt
 from . import theme
-from .common import FIN_TABLE
+from .common import FIN_TABLE, view_head
 
 REVISION_HINT = ("A marked figure was changed by a later 10-K: 'split' for a stock split, "
                  "'rev' for any other revision. Press the marker for its history.")
@@ -186,10 +186,13 @@ def revisions_view() -> html.Div:
             "textOverflow": "ellipsis"}],
     )
     return html.Div(id="revisions-view", className="ed-view", children=[
-        html.P(id="rev-summary", className="small text-muted"),
-        dbc.RadioItems(id="rev-kind", value="other", inline=True, className="small mb-2",
-                       options=[{"label": label, "value": k}
-                                for k, label in REVISION_KINDS.items()]),
-        html.Div(id="rev-count", className="small text-muted mb-2"),
+        view_head("Revisions", "Figures a later 10-K changed: what was first filed, what stands now "
+                  "and by how much."),
+        html.Div(className="ed-toolbar", children=[
+            dbc.RadioItems(id="rev-kind", value="other", inline=True, className="small",
+                           options=[{"label": label, "value": k}
+                                    for k, label in REVISION_KINDS.items()]),
+            html.P(id="rev-summary", className="ed-toolbar-note")]),
+        html.Div(id="rev-count", className="ed-count"),
         table,
     ])

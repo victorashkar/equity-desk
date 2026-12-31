@@ -74,8 +74,8 @@ def main() -> int:
         page = Page(target["webSocketDebuggerUrl"])
         set_width(page, DESKTOP)
         page.call("Page.navigate", url=url)
-        page.wait("(document.getElementById('company-meta') || {}).innerText"
-                  " && document.getElementById('company-meta').innerText.startsWith('JPMORGAN')",
+        page.wait("(document.getElementById('company-head') || {}).innerText"
+                  " && document.getElementById('company-head').innerText.startsWith('JPMORGAN')",
                   "JPMorgan in the Company view", 120)
         page.wait("(document.getElementById('ri-summary') || {}).innerText"
                   " && document.getElementById('ri-grid') !== null",

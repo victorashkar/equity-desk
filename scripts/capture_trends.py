@@ -115,8 +115,8 @@ def main() -> int:
         page = Page(target["webSocketDebuggerUrl"])
         set_width(page, DESKTOP)
         page.call("Page.navigate", url=url)
-        page.wait("(document.getElementById('company-meta') || {}).innerText"
-                  " && document.getElementById('company-meta').innerText.startsWith('COCA')",
+        page.wait("(document.getElementById('company-head') || {}).innerText"
+                  " && document.getElementById('company-head').innerText.startsWith('COCA')",
                   "Coca-Cola in the Company view", 120)
         page.wait("document.querySelectorAll('#trend-revenue .point').length > 0"
                   " && document.querySelectorAll('#bridge .point').length > 0"

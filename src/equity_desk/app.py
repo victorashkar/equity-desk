@@ -1,7 +1,7 @@
 """Dash app: lays out the tabs and wires their callbacks; views/ builds each tab's parts:
 
 - Screener: range filters over every company and a scatter of the ones that pass, by SIC division.
-- Company: statements, ratios, snapshot, price chart, a costed test of an indicator rule on past prices, ROE split into its DuPont parts, quality scores, the working capital cycle, where the cash went, ROIC against the WACC, trends and a revenue to free cash flow
+- Company: a band with the company, its close and six key figures (headline.py), statements, ratios, snapshot, price chart, a costed test of an indicator rule on past prices, ROE split into its DuPont parts, quality scores, the working capital cycle, where the cash went, ROIC against the WACC, trends and a revenue to free cash flow
   bridge, each multiple against its own month-end history, peers with reasons, and a DCF with
   sliders, the return on new capital they imply, the Treasury yield curve behind its rate, its beta regression, a waterfall of what moved the value, grid, football field, exit-multiple check, scenarios,
   tornado, a Monte Carlo of the value, 3D view, the credit rating behind its cost of debt, the statements projected behind it (finance filers: residual income); print: /summary/<T>.
@@ -14,10 +14,12 @@
 - Ask: the cited assistant (assistant.py).
 - Learn: six lessons worked on the stored data and checked against the app
   (learn.py), and an 'explain' action on every statement line and ratio.
-- A navbar search on every tab that opens a company by ticker, name or
+- One header on every tab (views/shell.py) with the name, the tabs and a search that opens a company by ticker, name or
   business line from the keyboard ('/' focuses it), the company in the URL.
 - A dark/light theme switch the browser remembers; a first visit follows the
   system's light or dark setting.
+- A skeleton in every part until its callback answers (views/loading.py) and one
+  empty state (views/common.empty_state).
 
 Run:  python -m equity_desk.app   then open http://127.0.0.1:8050
 """
@@ -33,43 +35,34 @@ from dash import ALL, Dash, Input, Output, State, clientside_callback, ctx, dcc,
 from dash.exceptions import PreventUpdate
 
 from . import assistant as asst, compare as cmp, config, holdout, learn, queries
-from . import peers as pr, search as srch, valuation as val, watchlist as wl
+from . import peers as pr, screener as scr, search as srch, valuation as val, watchlist as wl
 from . import company_search as finder_mod
+from .headline import headline
 from .views import company_search as search_view, risk as risk_view, simulation as sim_view, theme as theme_view
 from .views import income_flow as flow_view
 from .views import address as address_view
 from .views import attribution as attribution_view, beta as beta_view, chart_data, download, dupont as dupont_view, history as history_view, projection as projection_view, quality as quality_view, rates as rates_view, scatter as scatter_view, summary as summary_view, terminal as terminal_view, working_capital as wc_view, capital_allocation as ca_view, credit as credit_view, economic_profit as ep_view, segments as seg_view, rules_backtest as rules_view
 from .views.ask import ask_controls, ask_result
-from .views.common import controls_and_result, page, tab_bar
+from .views.common import controls_and_result, page, view_head
 from .views.compare import COMPARE_FIGURES, COMPARE_OUTPUTS, compare_panel, compare_view
-from .views.theme import theme_name, theme_switch
-from .views.company import (company_data_line, company_meta, company_view, filing_links,
+from .views.theme import theme_name
+from .views.company import (company_data_line, company_view, filing_links, years_line,
                             no_price_figure, peers_card, price_figure, ratios_panel, snapshot_card,
                             statement_table)
+from .views.headline import BAND_ID, band
 from .views.football import football
 from .views.dcf import DCF_IN, dcf_outputs, dcf_surface, overrides_from_sliders
 from .views.learn import EXPLAIN_HINT, explain_result, learn_content, learn_controls
 from .views.library import library_controls, library_filing_list, library_results
 from .views.revisions import revision_detail, revisions_result, revisions_summary, revisions_view
 from .views.residual import overrides_from_ri_sliders, ri_outputs
+from .views.shell import HEADS, footer, header
 from .views.scenarios import dcf_scenarios
-from .views.screener import screener_result, screener_view
+from .views.screener import screener_empty, screener_result, screener_view
+from .views.loading import with_skeletons
 from .views.navigation import open_from_link, trigger_of
 from .views.trends import TREND_FIGURES, register_quarter_mode, trends_panel
 from .views.watchlist import watchlist_action, watchlist_controls, watchlist_table, watchlist_view
-
-NOTICE = ("Research and education only. Not investment advice. Figures come from SEC filings "
-          "and public price feeds as of the retrieval dates below; missing figures are shown as "
-          "missing, never estimated.")
-
-
-def footer(con) -> html.Footer:
-    fresh = queries.freshness(con)
-    parts = [f"{t}: {n:,} rows, retrieved {r[:10]} ({a} days old)" for t, n, r, a in fresh]
-    return html.Footer([html.Div(NOTICE, className="fw-semibold"),
-                        html.Div(" | ".join(parts), className="small text-muted")],
-                       className="mt-4 pt-3 border-top")
-
 
 VIEWPORT = {"name": "viewport", "content": "width=device-width, initial-scale=1"}
 
@@ -81,22 +74,11 @@ TABS = [("screener", "Screener"), ("company", "Company"), ("compare", "Compare")
 
 def layout(con, companies: list[dict], cov: queries.Coverage, symbol_options: list[dict],
            ask_mode: str, compare_default: list[str]) -> html.Div:
-    """A skip link, the navbar with the theme switch and the company search,
-    the tab bar, one view per tab (only the active one is shown) and the
-    footer."""
+    """A skip link, the header with the search, the theme switch and the tab
+    bar, one view per tab (only the active one is shown) and the footer."""
+    head = {key: view_head(*text) for key, text in HEADS.items()}
     return page([
-        # The navbar takes its colours from the design tokens (style.css), so
-        # it follows the theme without a colour prop of its own.
-        dbc.Navbar(dbc.Container([
-            html.Div([dbc.NavbarBrand(html.H1("equity-desk"), className="fw-bold"),
-                      html.Span("research terminal over SEC filings",
-                                className="text-muted small d-none d-sm-inline")],
-                     className="d-flex align-items-center ed-brand"),
-            html.Div(theme_switch(), className="ed-theme"),
-            # After the switch in the page order, so on a phone, where it
-            # takes its own row below them, Tab still moves down the page.
-            search_view.search_box(),
-        ], fluid=True), id="navbar", color=None, className="mb-3 border-bottom ed-navbar"),
+        header(TABS),
         dcc.Store(id="wl-version", data={"n": 0, "show": None}),
         dcc.Location(id="url", refresh=False),
         # The sliders' address on its way in and out (views/address.py).
@@ -104,13 +86,12 @@ def layout(con, companies: list[dict], cov: queries.Coverage, symbol_options: li
         dcc.Store(id="valuation-query"),
         dcc.Store(id="valuation-own"),
     ], [
-        tab_bar(TABS, "main-tab", "screener", className="mb-3"),
         screener_view(cov, queries.calendar_year(con)),
         revisions_view(),
         watchlist_view(symbol_options),
-        controls_and_result("library-view", library_controls(companies), "lib-results", 4),
-        controls_and_result("ask-view", ask_controls(companies, ask_mode), "ask-result", 4),
-        controls_and_result("learn-view", learn_controls(companies), "learn-content", 3),
+        controls_and_result("library-view", head["library"], library_controls(companies), "lib-results", 4),
+        controls_and_result("ask-view", head["ask"], ask_controls(companies, ask_mode), "ask-result", 4),
+        controls_and_result("learn-view", head["learn"], learn_controls(companies), "learn-content", 3),
         company_view(companies, symbol_options),
         compare_view(companies, compare_default),
         footer(con),
@@ -145,7 +126,7 @@ def create_app(db: duckdb.DuckDBPyConnection, watchlists: wl.WatchlistStore | No
 
     first = companies[0]["ticker"]
     default = [first, *[p.ticker for p in peer_model.peers.get(first, [])]][:cmp.MAX_COMPANIES]
-    app.layout = layout(con, companies, cov, symbol_options, assistant.mode, default)
+    app.layout = with_skeletons(layout(con, companies, cov, symbol_options, assistant.mode, default))
     chart_data.register(app)
     address_view.register(app, db)
     for view in (projection_view, history_view, scatter_view, attribution_view, sim_view, dupont_view, quality_view, wc_view, ca_view, beta_view, rates_view, credit_view, ep_view, flow_view, seg_view):
@@ -257,13 +238,29 @@ def _library_and_ask_callbacks(app: Dash, db, passage_index: srch.PassageIndex,
 
 def _screener_callbacks(app: Dash, db) -> None:
     @app.callback(Output("scr-table", "data"), Output("scr-count", "children"),
+                  Output("scr-empty", "children"), Output("scr-found", "style"),
                   Input({"type": "scr-min", "metric": ALL}, "value"),
                   Input({"type": "scr-max", "metric": ALL}, "value"),
                   Input("scr-exclude-missing", "value"), Input("scr-table", "sort_by"),
                   Input("scr-period", "value"),
                   *(Input(f"scr-pct-{k}", "value") for k in ("ratio", "scope", "min", "max")))
     def _screen(mins, maxs, exclude, sort_by, period, *percentile):
-        return screener_result(db.cursor(), mins, maxs, exclude, sort_by, period, *percentile)
+        con = db.cursor()
+        rows, count = screener_result(con, mins, maxs, exclude, sort_by, period, *percentile)
+        empty = None if rows else screener_empty(con, mins, maxs, exclude, period, *percentile)
+        return rows, count, empty, {"display": "none"} if empty else None
+
+    @app.callback(Output({"type": "scr-min", "metric": ALL}, "value"),
+                  Output({"type": "scr-max", "metric": ALL}, "value"),
+                  Output("scr-exclude-missing", "value"),
+                  *(Output(f"scr-pct-{k}", "value") for k in ("ratio", "min", "max")),
+                  Input({"type": "scr-clear", "at": ALL}, "n_clicks"), prevent_initial_call=True)
+    def _clear_filters(clicks):
+        # The empty state's button is drawn with n_clicks 0, which is no press.
+        if not any(t["value"] for t in ctx.triggered):
+            raise PreventUpdate
+        blank = [None] * len(scr.METRICS)
+        return blank, blank, [], None, None, None
 
 
 def _revisions_callbacks(app: Dash, db) -> None:
@@ -289,6 +286,10 @@ def _company_callbacks(app: Dash, db, companies: list[dict], cov: queries.Covera
         # says so, rather than keep showing the previous symbol.
         return ticker if ticker in priced else None
 
+    @app.callback(Output(BAND_ID, "children"), Input("ticker", "value"))
+    def _company_head(ticker):
+        return band(headline(db.cursor(), ticker))
+
     @app.callback(Output("company-data", "children"), Input("ticker", "value"))
     def _company_data(ticker):
         return company_data_line(ticker, cov, queries.has_filing_text(db.cursor(), ticker))
@@ -297,17 +298,17 @@ def _company_callbacks(app: Dash, db, companies: list[dict], cov: queries.Covera
                   Output("peers", "children"), Input("ticker", "value"))
     def _company(ticker):
         con = db.cursor()
-        return (snapshot_card(queries.valuation_snapshot(con, ticker), cov),
+        return (snapshot_card(queries.valuation_snapshot(con, ticker), cov, ticker),
                 filing_links(queries.filings(con, ticker)),
                 peers_card(peer_model, ticker))
 
-    @app.callback(Output("company-meta", "children"), Output("ratios", "children"),
+    @app.callback(Output("company-years", "children"), Output("ratios", "children"),
                   Input("ticker", "value"), Input("statement-years", "value"),
                   Input("ratio-rank-basis", "value"))
     def _company_years(ticker, last, basis):
         con = db.cursor()
         years = queries.fiscal_years(con, ticker, last or 3)
-        return (company_meta(by_ticker[ticker], years),
+        return (years_line(years),
                 ratios_panel(con, ticker, years, by_ticker[ticker]["name"], basis or "fy"))
 
     @app.callback(Output("dcf-result", "children"), Output("dcf-live", "children"),

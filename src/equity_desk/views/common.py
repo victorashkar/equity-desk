@@ -44,6 +44,33 @@ def risk_free_line(inputs, element_id: str):
     return html.P(text, className="small mb-2", id=element_id)
 
 
+def view_head(title: str, lead: str) -> html.Div:
+    """The head of a tab: its name as the page's second-level heading and one
+    line on what the tab answers. Every tab starts with it, except Company,
+    whose head is the company itself (views/headline.py)."""
+    return html.Div([html.H2(title, className="ed-view-title"),
+                     html.P(lead, className="ed-view-lead")], className="ed-view-head")
+
+
+def notes(summary: str, children: list, **kwargs) -> html.Details:
+    """Method notes that would push the figures down the page, behind a
+    native <details> that names what they explain."""
+    return html.Details([html.Summary(summary), html.Div(children, className="ed-notes-body")],
+                        className="ed-notes", **kwargs)
+
+
+def empty_state(what: str, why: str, next_step=None, action=None, **kwargs) -> html.Div:
+    """The one way the app says there is nothing to show: what is missing, why,
+    and what to do next (text or a link), with an optional button. It reads
+    'not available', never 'loading': views/loading.py draws the latter."""
+    parts = [html.P(what, className="ed-empty-what"), html.P(why, className="ed-empty-why")]
+    if next_step is not None:
+        parts.append(html.P(next_step, className="ed-empty-next"))
+    if action is not None:
+        parts.append(html.Div(action, className="ed-empty-action"))
+    return html.Div(parts, className="ed-empty", **kwargs)
+
+
 def field_label(text: str, for_id: str, visible: bool = False) -> html.Label:
     """A <label for=...> naming a control. Hidden ones are read by screen
     readers only, where a heading or the layout already names the control
@@ -74,13 +101,14 @@ def company_options(companies: list[dict]) -> list[dict]:
     return [{"label": f"{c['ticker']}  {c['name']}", "value": c["ticker"]} for c in companies]
 
 
-def controls_and_result(view_id: str, controls, result_id: str, controls_width: int) -> html.Div:
-    """A tab laid out as its controls on the left and, on the right, the
-    element a callback fills (Watchlist, Library, Ask and Learn)."""
-    return html.Div(id=view_id, className="ed-view", children=dbc.Row([
-        dbc.Col(controls, lg=controls_width),
+def controls_and_result(view_id: str, head, controls, result_id: str,
+                        controls_width: int) -> html.Div:
+    """A tab laid out as its head, then its controls in a panel on the left and, on the right, the
+    element a callback fills (Library, Ask and Learn)."""
+    return html.Div(id=view_id, className="ed-view", children=[head, dbc.Row([
+        dbc.Col(html.Div(controls, className="ed-panel"), lg=controls_width),
         dbc.Col(html.Div(id=result_id), lg=12 - controls_width),
-    ]))
+    ], className="ed-columns")])
 
 
 def live_region(region_id: str) -> html.P:
@@ -101,8 +129,8 @@ def tab_bar(tabs: list[tuple[str, str]], bar_id: str, active: str, **kwargs) -> 
 
 def page(top: list, main: list, tab_keys: list[str]) -> html.Div:
     """The page: a skip link (the first Tab stop, to <main>), what sits above
-    the content (navbar), and <main> holding the tab bar and views, each view
-    made the tab panel of its tab."""
+    the content (the header with the tab bar), and <main> holding the views,
+    each made the tab panel of its tab."""
     return tab_panels(html.Div([
         html.A("Skip to main content", href="#main", className="skip-link"),
         *top,
@@ -119,6 +147,9 @@ def tab_panels(root, keys: list[str]):
         c = stack.pop()
         if isinstance(getattr(c, "id", None), str) and c.id in views:
             c.role = "tabpanel"
+            # Only the first tab's view is shown until the tab callback answers.
+            if views[c.id] != keys[0]:
+                c.style = {"display": "none"}
             setattr(c, "aria-labelledby", f"main-tab-{views[c.id]}")
         kids = getattr(c, "children", None)
         stack.extend(kids if isinstance(kids, list) else [kids] if hasattr(kids, "children") else [])

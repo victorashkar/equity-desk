@@ -9,7 +9,7 @@ from dash import dcc, html
 
 from .. import library as lib
 from .. import search as srch
-from .common import company_options, field_label
+from .common import company_options, empty_state, field_label, notes
 
 
 LIBRARY_RESULTS = 10
@@ -41,10 +41,10 @@ def library_controls(companies: list[dict]) -> html.Div:
         dcc.Dropdown(id="lib-section", placeholder="All sections", className="mt-2",
                      options=[{"label": label, "value": key}
                               for key, (label, _) in lib.SECTION_GROUPS.items()]),
-        html.P("Passages are ranked by TF-IDF cosine similarity: words the query shares with "
-               "a passage count more when they are rare across all filings. The score is "
-               "between 0 and 1. Text comes from the latest 10-K and 10-Q of each company.",
-               className="small text-muted mt-3"),
+        notes("How passages are ranked", [html.P(
+            "Passages are ranked by TF-IDF cosine similarity: words the query shares with "
+            "a passage count more when they are rare across all filings. The score is "
+            "between 0 and 1. Text comes from the latest 10-K and 10-Q of each company.")]),
         html.H6("Filings", className="mt-3"),
         html.Div(id="lib-filings", className="small library-filings"),
     ])
@@ -68,8 +68,8 @@ def library_filing_list(rows: list[dict]) -> html.Div:
 def library_results(index: srch.PassageIndex, query: str | None, ticker: str | None,
                     form: str | None, group: str | None) -> html.Div:
     if not query or not query.strip():
-        return html.Div(f"Type a question or some words to search {len(index):,} passages.",
-                        className="text-muted")
+        return empty_state("No search yet", f"Type a question or some words to search {len(index):,} "
+                           "passages.", "For example: supply chain concentration.", id="lib-empty")
     sections = lib.SECTION_GROUPS[group][1] if group else None
     t = time.perf_counter()
     hits = index.search(query, k=LIBRARY_RESULTS, ticker=ticker,
@@ -78,8 +78,15 @@ def library_results(index: srch.PassageIndex, query: str | None, ticker: str | N
     head = html.Div(f"{len(hits)} best of {len(index):,} passages, searched in {ms:.1f} ms",
                     id="lib-count", className="small text-muted mb-2")
     if not hits:
-        return html.Div([head, html.Div("No passage shares a word with this search. Try other "
-                                        "words or remove a filter.")])
+        narrowed = [w for w, on in (("company", ticker), ("form", form not in (None, "all")),
+                                    ("section", group)) if on]
+        return html.Div([head, empty_state(
+            "No passage matches this search",
+            "No passage shares a word with this search"
+            + (f" within the chosen {' and '.join(narrowed)}." if narrowed else "."),
+            "Try other words" + (f", or clear the {' and '.join(narrowed)} filter." if narrowed
+                                 else ", such as a term the filing itself would use."),
+            id="lib-empty")])
     cards = []
     for h in hits:
         p = h.passage

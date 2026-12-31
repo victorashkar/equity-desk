@@ -62,6 +62,15 @@
         if (panel) set(tab, "aria-controls", panel.id);
         else tab.removeAttribute("aria-controls");
       });
+      // On a phone the bar scrolls: a newly active tab is brought into it.
+      if (activeId && list.dataset.edActive !== activeId) {
+        list.dataset.edActive = activeId;
+        const tab = document.getElementById(activeId).getBoundingClientRect();
+        const bar = list.getBoundingClientRect();
+        if (tab.left < bar.left || tab.right > bar.right) {
+          list.scrollLeft += tab.left - bar.left - (bar.width - tab.width) / 2;
+        }
+      }
       // A panel shared by all tabs (the statement table) is named by the active one.
       if (panelOf && activeId) {
         const shared = document.getElementById(panelOf(""));

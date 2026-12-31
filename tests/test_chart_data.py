@@ -478,7 +478,7 @@ def test_every_graph_in_the_layout_has_a_show_data_toggle(wh):
     nodes = list(_walk(app.layout))
     graphs = [n.id for n in nodes if isinstance(n, dcc.Graph)]
     assert sorted(graphs) == sorted(cd.CHARTS)
-    details = {n.id: n for n in nodes if isinstance(n, html.Details)}
+    details = {n.id: n for n in nodes if isinstance(n, html.Details) and getattr(n, "id", None)}
     for g in graphs:
         d = details[f"{g}-details"]
         assert d.className == "chart-data" and d.open is False

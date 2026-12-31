@@ -1,7 +1,7 @@
-"""Capture the Company, Screener, Watchlist, Library, Ask and Learn views
-in the dark and the light theme, as docs/screenshots/<view>-<theme>.png, and
-the Company and Screener views on a 375 px wide phone screen as
-docs/screenshots/<view>-phone-<theme>.png.
+"""Capture the Library, Ask and Learn views in the dark and the light theme,
+as docs/screenshots/<view>-<theme>.png, and measure the page width of six
+views at three screen widths. The Company, Screener and Watchlist views are
+captured by scripts/capture_redesign.py, before and after the redesign.
 
 Each view is opened in headless Chrome on the running app, filled through its
 own controls (a search in the Library, a question in the Ask tab, a lesson in
@@ -41,10 +41,7 @@ OUT = ROOT / "docs" / "screenshots"
 WIDTH = 1440
 MAX_HEIGHT = 1700          # long pages are cut here so every picture stays readable
 THEMES = ("dark", "light")
-# Phone captures: an iPhone-sized screen (375 CSS px) at 2 device pixels per
-# CSS pixel, so the PNG is 750 px wide; the page is cut after 1400 CSS px.
-PHONE_WIDTH, PHONE_SCALE, PHONE_MAX_HEIGHT = 375, 2, 1400
-PHONE_VIEWS = ("company", "screener")
+SHOT_VIEWS = ("library", "ask", "learn")   # the other three are only measured
 CHECK_WIDTHS = (375, 768, 1280)
 WATCHLIST = "Core and crypto"
 WATCHLIST_SYMBOLS = ["AAPL", "MSFT", "KO", "SPY", "QQQ", "BTCUSDT", "ETHUSDT"]
@@ -67,7 +64,7 @@ class View:
 VIEWS = [
     View("company", "Company",
          "document.querySelector('#chart .main-svg') !== null && "
-         f"{text('company-meta')}.length > 0"),
+         f"{text('company-head')}.length > 0"),
     View("screener", "Screener", f"{text('scr-count')}.length > 0"),
     View("watchlist", "Watchlist",
          "document.querySelectorAll('#wl-entries tbody tr').length === "
@@ -82,8 +79,16 @@ def shot_path(view: View, theme: str) -> Path:
     return OUT / f"{view.key}-{theme}.png"
 
 
-def phone_path(view: View, theme: str) -> Path:
-    return OUT / f"{view.key}-phone-{theme}.png"
+def settle(page: "Page") -> None:
+    """Wait until no callback has run for half a second: a theme switch redraws
+    every chart, which holds up the next tab for two to three seconds."""
+    page.wait("""new Promise(done => {
+        let quiet = 0;
+        const timer = setInterval(() => {
+            quiet = document.querySelector('[data-dash-is-loading="true"]') ? 0 : quiet + 1;
+            if (quiet >= 5) { clearInterval(timer); done(true); }
+        }, 100);
+    })""", "the callbacks to finish", 60)
 
 
 def set_width(page: "Page", width: int, height: int = 900, scale: int = 1) -> None:
@@ -109,6 +114,7 @@ def page_width(page: "Page", width: int) -> int:
     """The page's own width at a screen width (more than the screen means the
     page scrolls sideways as a whole)."""
     set_width(page, width)
+    settle(page)
     return int(page.js("Math.max(document.documentElement.scrollWidth, document.body.scrollWidth)"))
 
 
@@ -137,7 +143,7 @@ def fill(page: "Page", view: View) -> None:
 
 def summary(page: "Page", view: View) -> str:
     """One line read back from the page, printed so the run shows what was drawn."""
-    ids = {"company": "company-meta", "screener": "scr-count", "watchlist": "wl-message",
+    ids = {"company": "company-head", "screener": "scr-count", "watchlist": "wl-message",
            "library": "lib-count", "ask": "ask-status",
            "learn": "learn-checks"}
     if view.key == "watchlist":
@@ -192,6 +198,9 @@ def main() -> int:
         too_wide = []
         for view in VIEWS:
             tab(page, view.tab)
+            page.wait(f"document.getElementById('{view.key}-view').style.display !== 'none'",
+                      f"the {view.tab} tab", 60)
+            settle(page)
             fill(page, view)
             page.wait(view.ready, f"the {view.tab} view", 90)
             widths = {w: page_width(page, w) for w in CHECK_WIDTHS}
@@ -199,16 +208,12 @@ def main() -> int:
             print(f"{view.tab}: page width " + ", ".join(
                 f"{pw} px on a {w} px screen" for w, pw in widths.items()))
             set_width(page, WIDTH)
-            for theme in THEMES:
+            for theme in THEMES if view.key in SHOT_VIEWS else ():
                 set_theme(page, theme)
                 time.sleep(1.5)
                 w, h = capture(page, shot_path(view, theme))
                 print(f"wrote {shot_path(view, theme).relative_to(ROOT)} ({w}x{h}): "
                       f"{summary(page, view)}")
-                if view.key in PHONE_VIEWS:
-                    w, h = capture(page, phone_path(view, theme), PHONE_WIDTH, PHONE_MAX_HEIGHT,
-                                   PHONE_SCALE)
-                    print(f"wrote {phone_path(view, theme).relative_to(ROOT)} ({w}x{h})")
             set_theme(page, "dark")
         if too_wide:
             print(f"wider than the screen: {too_wide}", file=sys.stderr)

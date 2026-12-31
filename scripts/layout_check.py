@@ -28,7 +28,11 @@ fails (exit code 1) on:
 6. reduced motion: with prefers-reduced-motion emulated, a section link must
    jump (the page at the section 50 ms after Enter, and still there 600 ms
    later) and the view's fade-in animation must be off; without it the same
-   link scrolls smoothly (recorded, not a fault).
+   link scrolls smoothly (recorded, not a fault);
+7. whole tables: from 1200 px, where the statement and the ratios stand
+   beside the price chart, neither may be cut off: every column, the TTM and
+   the industry strip included, shows without scrolling sideways (checked at
+   1280 px, and at 1440 px when the page is widened).
 
 The Watchlist tab, opened on a list of stocks, ETFs and crypto written
 before the app starts, is checked for rules 1 to 3 at the same widths in
@@ -72,6 +76,7 @@ TICKERS = ("KO", "JPM", "BRK-B")
 WIDTHS = (375, 768, 1280)
 THEMES = ("dark", "light")
 HEIGHT = 900
+WIDE = 1200         # --ed-bp-xl: the statements beside the price chart
 SLACK = 1.0          # px: sub-pixel rounding of the layout
 
 # True once the Company view of `ticker` has drawn: the view shown, its
@@ -81,7 +86,7 @@ READY_JS = r"""((ticker) => {
   const view = document.getElementById('company-view');
   if (!view || !view.checkVisibility()) return false;
   if (window.location.search !== '?ticker=' + ticker) return false;
-  const meta = document.getElementById('company-meta');
+  const meta = document.getElementById('company-head');
   if (!meta || !meta.innerText) return false;
   if (!document.querySelector('#dcf-result dl, #ri-result p')) return false;
   if (document.querySelector('[data-dash-is-loading="true"]')) return false;
@@ -135,6 +140,11 @@ MEASURE_JS = r"""((view) => {
     charts.push({chart: (gd.closest('.dash-graph') || gd).id, box: name(box), left: s.left, right: s.right,
                  width: s.width, box_left: b.left, box_right: b.right, legend: legend, nticks: ticks});
   }
+  const tables = [];
+  for (const id of ['statement', 'ratios']) {
+    const box = document.querySelector('#' + id + ' .table-responsive');
+    if (box && seen(box)) tables.push({table: id, shown: box.clientWidth, needed: box.scrollWidth});
+  }
   const minText = tok('text-xs');
   const small = {};
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
@@ -154,7 +164,7 @@ MEASURE_JS = r"""((view) => {
     }
   }
   return {width: vw, scroll_width: html.scrollWidth, min_text_px: minText, texts: texts,
-          overflow: overflow, charts: charts, small_text: Object.values(small)};
+          overflow: overflow, charts: charts, tables: tables, small_text: Object.values(small)};
 })"""
 
 SLIDERS_JS = r"""(() => {
@@ -230,6 +240,14 @@ def text_faults(m: dict) -> list[str]:
     """Part 3: no text under the token minimum."""
     return [f"{s['count']} text(s) at {s['size']:g} px, under {m['min_text_px']:g} px: {s['el']} "
             f"('{s['text']}')" for s in m["small_text"]]
+
+
+def table_faults(m: dict) -> list[str]:
+    """Part 7: no column of the statement or the ratios cut off on a wide page."""
+    if m["width"] < WIDE:
+        return []
+    return [f"the {t['table']} table needs {t['needed']} px and shows {t['shown']} px at {m['width']} px"
+            for t in m["tables"] if t["needed"] > t["shown"] + SLACK]
 
 
 def link_faults(link: dict, after: dict) -> list[str]:
@@ -430,7 +448,8 @@ def watchlist_motion(page: Page, base: str) -> tuple[dict, list[str]]:
 def check_page(page: Page, key: str, width: int, report: dict,
                view: str = "company-view") -> list[str]:
     m = page.js(f"{MEASURE_JS}({json.dumps(view)})")
-    faults = overflow_faults(m) + chart_faults(m) + compact_faults(m, width < 768) + text_faults(m)
+    faults = overflow_faults(m) + chart_faults(m) + compact_faults(m, width < 768) + text_faults(m)\
+        + table_faults(m)
     report[key] = {"texts_checked": m["texts"], "charts": len(m["charts"]),
                    "widest_chart_px": round(max((c["width"] for c in m["charts"]), default=0)),
                    "scroll_width": m["scroll_width"], "faults": faults}
@@ -504,11 +523,14 @@ def main() -> int:
                     print(f"{ticker} {width} px: reduced motion {motion['reduce']}, smooth "
                           f"{motion['no-preference']}, {len(faults)} faults")
                     fail(faults)
-            # The same page made narrow and wide again: the charts follow.
-            for width in (375, 1280):
+            # The same page made narrow and wide again, then wider: the charts
+            # and the tables follow.
+            before = 1280
+            for width in (375, 1280, 1440):
                 set_width(page, width)
                 settle(page, 2.5)
-                key = f"{ticker} 1280 -> {width}" if width == 375 else f"{ticker} 375 -> 1280"
+                key = f"{ticker} {before} -> {width}"
+                before = width
                 faults = check_page(page, key, width, report["resize"])
                 r = report["resize"][key]
                 print(f"resized {key}: {r['charts']} charts (widest {r['widest_chart_px']} px), "

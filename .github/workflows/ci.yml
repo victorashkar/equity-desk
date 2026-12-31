@@ -83,6 +83,8 @@ jobs:
         run: python scripts/a11y_check.py
       - name: Company view of KO, JPM and BRK-B at 375, 768 and 1280 px in both themes (fails on sideways overflow, a chart wider than its card, text under the token minimum, or a section link that does not move focus)
         run: python scripts/layout_check.py
+      - name: Loading and empty states with every callback answer held back 500 ms (fails on a part without a skeleton and aria-busy, a layout shift over 0.1, or an empty state that does not show)
+        run: python scripts/states_check.py
       - name: Print all 100 summaries to PDF, one page each on A4 and Letter (fails on a second page)
         run: python scripts/print_summaries.py
       - uses: actions/upload-artifact@v4
@@ -92,6 +94,7 @@ jobs:
           path: |
             results/a11y.json
             results/layout.json
+            results/states.json
             results/summary_print.json
 
   airflow:

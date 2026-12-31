@@ -10,7 +10,7 @@ from dash import dcc, html
 from .. import queries
 from .. import watchlist as wl
 from . import theme as th
-from .common import FIN_TABLE, field_label
+from .common import FIN_TABLE, empty_state, field_label, notes, view_head
 from .theme import DEFAULT_THEME
 
 
@@ -70,11 +70,15 @@ def watchlist_table(con, store: wl.WatchlistStore, name: str | None,
                     theme: str = DEFAULT_THEME, company_names: dict | None = None):
     """The entries of one list with last close, changes and sparkline."""
     if not name:
-        return html.P("No watchlist yet. Type a name and press Create.", className="text-muted")
+        return empty_state("No watchlist yet", "Lists are kept on this computer, and none has been "
+                           "made here.", "Type a name and press Create, then add stocks, ETFs or "
+                           "crypto pairs to it.", id="wl-empty")
     symbols = store.symbols(name)
     if not symbols:
-        return html.P(f"{name} is empty. Pick a stock, ETF or crypto pair and press Add.",
-                      className="text-muted")
+        return empty_state(f"{name} is empty", "A list shows the last close, changes and risk of "
+                           "the symbols added to it, and this one has none.",
+                           "Pick a stock, ETF or crypto pair under 'Add a symbol' and press Add.",
+                           id="wl-empty")
     names = company_names or {}
     rows = []
     for s in symbols:
@@ -142,7 +146,7 @@ def watchlist_controls(symbol_options: list[dict]) -> html.Div:
         dbc.InputGroup([
             dbc.Input(id="wl-name", placeholder="Name", maxLength=wl.MAX_NAME_LENGTH),
             dbc.Button("Create", id="wl-create", color="primary"),
-            dbc.Button("Rename", id="wl-rename", color="secondary"),
+            dbc.Button("Rename", id="wl-rename", color="secondary", outline=True),
         ], size="sm", className="mt-2"),
         dbc.Button("Delete this list", id="wl-delete", color="danger", outline=True, size="sm",
                    className="mt-2"),
@@ -151,12 +155,12 @@ def watchlist_controls(symbol_options: list[dict]) -> html.Div:
         dcc.Dropdown(id="wl-symbol", options=symbol_options, placeholder="Stock, ETF or crypto"),
         dbc.Button("Add", id="wl-add", color="primary", size="sm", className="mt-2"),
         html.Div(id="wl-message", className="small mt-2", role="status"),
-        html.P(["Changes compare the last stored close with the previous close (1 day), the "
-                "close one calendar month and one year earlier, or the last close before that "
-                "date when markets were shut. Prices are split-adjusted, not dividend-adjusted. "
-                "The total columns add the dividends paid over the same dates, each reinvested "
-                "at its ex-date close. Hover a change for the close it compares with."],
-               className="small text-muted mt-3"),
+        notes("How the changes are measured", [html.P(
+            "Changes compare the last stored close with the previous close (1 day), the "
+            "close one calendar month and one year earlier, or the last close before that "
+            "date when markets were shut. Prices are split-adjusted, not dividend-adjusted. "
+            "The total columns add the dividends paid over the same dates, each reinvested "
+            "at its ex-date close. Hover a change for the close it compares with.")]),
     ])
 
 
@@ -164,7 +168,10 @@ def watchlist_view(symbol_options: list[dict]) -> html.Div:
     """The tab: the list controls on the left; on the right the table of
     changes and, under it, the Risk card (views/risk.py)."""
     from .risk import risk_card
-    return html.Div(id="watchlist-view", className="ed-view", children=dbc.Row([
-        dbc.Col(watchlist_controls(symbol_options), lg=3),
-        dbc.Col([html.Div(id="wl-table"), risk_card()], lg=9, className="ed-section"),
-    ]))
+    return html.Div(id="watchlist-view", className="ed-view", children=[
+        view_head("Watchlist", "Your lists of stocks, ETFs and crypto pairs: how each has moved, "
+                  "and how the list behaves together."),
+        dbc.Row([
+            dbc.Col(html.Div(watchlist_controls(symbol_options), className="ed-panel"), lg=3),
+            dbc.Col([html.Div(id="wl-table"), risk_card()], lg=9, className="ed-section"),
+        ], className="ed-columns")])

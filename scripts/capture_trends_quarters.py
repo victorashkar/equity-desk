@@ -123,8 +123,8 @@ def main() -> int:
         page = Page(target["webSocketDebuggerUrl"])
         set_width(page, 1280)
         page.call("Page.navigate", url=url)
-        page.wait("(document.getElementById('company-meta') || {}).innerText"
-                  " && document.getElementById('company-meta').innerText.toUpperCase().startsWith('WALMART')",
+        page.wait("(document.getElementById('company-head') || {}).innerText"
+                  " && document.getElementById('company-head').innerText.toUpperCase().startsWith('WALMART')",
                   "Walmart in the Company view", 120)
         page.wait("document.querySelectorAll('#qtrend-revenue .point').length > 0"
                   " && document.querySelectorAll('#qtrend-growth .hm, #qtrend-growth image')"

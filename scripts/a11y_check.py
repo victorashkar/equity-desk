@@ -21,7 +21,8 @@ Three parts, each of which fails the run (exit code 1) when it finds a fault:
    the live region must change after the move (except for stock pay, which
    Coca-Cola's margin already holds: it must not), and the waterfall from the
    default value must redraw with a bar for that slider. Before that, Enter on the
-   skip link must move focus so that the next Tab lands on the active tab.
+   skip link must move focus past the header, so that the next Tab lands on
+   the shown view's first control (the company dropdown).
 4. The navbar's company search by keyboard alone: '/' focuses the box from
    the page, typing lists the matches (the combobox says it is expanded and
    the live region gives the count), the down and up arrows move the active
@@ -269,7 +270,8 @@ def keyboard_walk(page: Page) -> dict:
     first = page.js(ACTIVE_JS) or {}
     if "skip-link" not in str(first.get("cls")):
         faults.append(f"the first Tab stop is {first}, not the skip link")
-    # Enter follows the skip link to <main>; the next Tab is the active tab.
+    # Enter follows the skip link to <main>; the next Tab is the first control
+    # of the shown view, past the header's search and tabs.
     for kind in ("rawKeyDown", "char", "keyUp"):
         page.call("Input.dispatchKeyEvent", type=kind, key="Enter", code="Enter",
                   windowsVirtualKeyCode=13, **({"text": "\r"} if kind == "char" else {}))
@@ -277,8 +279,9 @@ def keyboard_walk(page: Page) -> dict:
     tab_key(page)
     presses += 1
     after_skip = page.js(ACTIVE_JS) or {}
-    if after_skip.get("role") != "tab" or after_skip.get("text") != "Company":
-        faults.append(f"after the skip link, Tab reached {after_skip}, not the Company tab")
+    if not page.js("document.getElementById('ticker').contains(document.activeElement)"
+                   " || document.activeElement.id === 'ticker'"):
+        faults.append(f"after the skip link, Tab reached {after_skip}, not the company dropdown")
     n_sliders = page.js("document.querySelectorAll('#dcf-card-box [role=slider]').length")
     settled(page)
     # Each slider's value on load: Tab alone must never change one.
@@ -445,7 +448,7 @@ SEARCH_STATE_JS = r"""(() => {
           empty: (panel.querySelector('.ed-search-empty:not([hidden])') || {}).innerText || '',
           address: window.location.search,
           tab: (document.querySelector('#main-tab .nav-link.active') || {}).innerText,
-          company: (document.getElementById('company-meta') || {}).innerText || ''};
+          company: (document.getElementById('company-head') || {}).innerText || ''};
 })()"""
 
 
@@ -491,8 +494,8 @@ def type_query(page: Page, text: str) -> dict:
 
 def company_shown(page: Page, ticker: str, name_start: str) -> None:
     page.wait(f"window.location.search === {json.dumps('?ticker=' + ticker)}"
-              " && (document.getElementById('company-meta') || {}).innerText"
-              f" && document.getElementById('company-meta').innerText.toUpperCase().includes({json.dumps(name_start)})",
+              " && (document.getElementById('company-head') || {}).innerText"
+              f" && document.getElementById('company-head').innerText.toUpperCase().includes({json.dumps(name_start)})",
               f"{ticker} in the Company view", 60)
     settled(page)
 
@@ -578,7 +581,8 @@ def search_walk(page: Page) -> dict:
     slash(page)
     st = type_query(page, "qqqq")
     expect(st["options"] == [] and st["expanded"] == "false" and st["open"]
-           and st["empty"].startswith("No company matches") and st["status"] == st["empty"],
+           and st["empty"].startswith("No company matches")
+           and st["status"].startswith("No company matches"),
            "'qqqq' shows the no-match message", st)
     escape(page)
     return {"steps": steps, "faults": faults}

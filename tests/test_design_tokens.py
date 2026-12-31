@@ -31,7 +31,7 @@ TOKENS = (ASSETS / "tokens.css").read_text(encoding="utf-8")
 STYLE = (ASSETS / "style.css").read_text(encoding="utf-8")
 
 COLOURS = ("surface", "raised", "border", "border-strong", "text", "muted", "accent",
-           "on-accent", "positive", "negative", "na", "hover", "shadow", "focus",
+           "on-accent", "positive", "negative", "na", "hover", "shadow", "skeleton", "focus",
            "chart-grid", "chart-1", "chart-2", "chart-3", "chart-4", "chart-band",
            "chart-plane", "chart-implied", "chart-marker", "chart-gross", "chart-operating",
            "chart-net", "chart-nim", "chart-alloc-1", "chart-alloc-2", "chart-alloc-3",
@@ -104,6 +104,53 @@ def test_the_pattern_catches_the_colours_it_should():
         assert COLOUR_LITERAL.search(s), s
     for s in ('color="secondary"', "var(--ed-muted)", 'f"rgba({r},{g},{b},{alpha})"', "S#1"):
         assert not COLOUR_LITERAL.search(s), s
+
+
+# A font size, margin, padding or gap is built from the token steps, zero,
+# auto, inherit or a hairline of 1 to 3 px; anything else is a size of its own.
+SPACED = re.compile(r"(?:^|;)\s*(font-size|(?:margin|padding)(?:-\w+)*|(?:row-|column-)?gap)\s*:\s*([^;}]+)")
+STEP = re.compile(r"var\(--ed-(?:text|space|touch)-[\w-]+\)")
+
+
+def off_the_scale(css: str) -> list[str]:
+    """Every font size and spacing in the rules that is not on the tokens."""
+    found = []
+    for selector, body in re.findall(r"([^{}]+)\{([^{}]*)\}", strip_comments(css)):
+        if selector.strip().startswith("@page"):           # the printed sheet's edge
+            continue
+        for prop, value in SPACED.findall(body):
+            rest = STEP.sub("", value.replace("!important", ""))
+            rest = re.sub(r"(?<![\w.])-?[1-3]px\b|\b(?:calc|auto|inherit)\b", "", rest)
+            if re.search(r"[a-z%]", rest):
+                found.append(f"{selector.strip()}: {prop}: {value.strip()}")
+    return found
+
+
+def test_no_font_size_or_spacing_is_written_outside_the_tokens():
+    # The page's stylesheet and the printed summary's.
+    assert off_the_scale(STYLE) == []
+    # Styles in Python: a size there is a token (a chart's through theme.px),
+    # never a number.
+    size = re.compile(r"[\"'](?:fontSize|(?:padding|margin)(?:Top|Right|Bottom|Left)?|gap)\"\s*:\s*\"(?!var\(--ed-)"
+                      r"|\b(?:\w+_)?font_size\s*=\s*\d|font=dict\([^)]*size=\d")
+    offenders = [f"{p.relative_to(SRC)}: {m.group(0)}" for p in sorted(SRC.rglob("*.py"))
+                 for m in size.finditer(p.read_text(encoding="utf-8"))]
+    assert offenders == []
+    # Bootstrap's spacing classes 0 to 4 are 0, 0.25, 0.5, 1 and 1.5rem, the
+    # tokens' own steps; its class 5 (3rem) is not one.
+    big = [f"{p.name}: {m}" for p in SRC.rglob("*.py")
+           for m in re.findall(r"\b[mpg][tbsexy]?-5\b", p.read_text(encoding="utf-8"))]
+    assert big == []
+    assert [ROOT_TOKENS[f"space-{n}"] for n in (1, 2, 4, 5)] == ["0.25rem", "0.5rem", "1rem", "1.5rem"]
+
+
+def test_the_spacing_check_catches_what_it_should():
+    bad = (".a { margin: 5px 0; } .b { padding-left: 0.4rem; } .c { font-size: 15px; } "
+           ".d { gap: calc(var(--ed-space-2) + 7px); } .e { font-size: 90%; }")
+    assert len(off_the_scale(bad)) == 5
+    good = (".a { margin: 0 auto var(--ed-space-1); padding: calc(-1 * var(--ed-space-2)) 1px; } "
+            ".b { font-size: var(--ed-text-sm); gap: 0; border-top-width: 9px; }")
+    assert off_the_scale(good) == []
 
 
 def test_every_token_used_is_defined():

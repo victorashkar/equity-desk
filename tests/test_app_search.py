@@ -47,7 +47,12 @@ def test_no_match_shows_the_message_and_hides_the_listbox(toy):
     (count, listbox, empty), live = view.search_update(toy, "pepsi")
     assert count.to_plotly_json()["props"]["data-state"] == "none"
     assert listbox.hidden and listbox.children == []
-    assert not empty.hidden and empty.children == live and live.startswith("No company matches")
+    assert not empty.hidden and live.startswith("No company matches")
+    # The shared empty state: what is missing, why, what to try.
+    state = empty.children
+    assert state.className == "ed-empty"
+    what, why, step = (p.children for p in state.children)
+    assert live == f"{what} {step}" and "business line" in why
     (count, listbox, empty), live = view.search_update(toy, "")
     assert count.to_plotly_json()["props"]["data-state"] == "idle" and live == ""
 

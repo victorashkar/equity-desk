@@ -13,8 +13,8 @@ from equity_desk import queries
 from equity_desk import valuation as val
 from equity_desk.app import TABS, create_app
 from equity_desk.views.ask import check_and_notes
-from equity_desk.views.common import company_options, controls_and_result, definition_list
-from equity_desk.views.company import company_meta, filing_links
+from equity_desk.views.common import company_options, controls_and_result, definition_list, view_head
+from equity_desk.views.company import filing_links, years_line
 from equity_desk.views.dcf import dcf_live_text, dcf_panel, overrides_from_sliders
 from equity_desk.views.library import EXCERPT_CHARS, excerpt
 
@@ -115,15 +115,15 @@ def test_definition_list_alternates_terms_and_values():
 def test_company_options_and_two_column_tabs():
     opts = company_options([{"ticker": "KO", "name": "Coca Cola Co"}])
     assert opts == [{"label": "KO  Coca Cola Co", "value": "KO"}]
-    view = controls_and_result("ask-view", html.P("controls"), "ask-result", 4)
-    left, right = view.children.children
+    view = controls_and_result("ask-view", view_head("Ask", "Questions."), html.P("controls"), "ask-result", 4)
+    head, row = view.children
+    assert head.children[0].children == "Ask"
+    left, right = row.children
     assert (left.lg, right.lg) == (4, 8) and right.children.id == "ask-result"
 
 
-def test_company_meta_and_filing_links_for_apple(wh):
-    apple = next(c for c in queries.companies(wh) if c["ticker"] == "AAPL")
-    assert company_meta(apple, [2024, 2025, 2026]) == \
-        "Apple Inc. | SIC 3571 Electronic Computers | fiscal years 2024-2026 shown"
+def test_years_line_and_filing_links_for_apple(wh):
+    assert years_line([2024, 2025, 2026]) == "Fiscal years 2024-2026 shown."
     links = filing_links(queries.filings(wh, "AAPL"))
     assert len(links) == len(queries.filings(wh, "AAPL"))
     first = links[0].children

@@ -1,0 +1,237 @@
+{
+  "run": {
+    "commit": "d39de176e071b6233df4b35dc60df07f00d27949",
+    "uncommitted_changes": false,
+    "callback_answers_held_ms": 500,
+    "max_layout_shift": 0.1
+  },
+  "loading": {
+    "KO 1280": {
+      "parts_loading": 77,
+      "parts_ready": 77,
+      "layout_shift": 0.0162,
+      "parts_at_their_reserved_height": 77,
+      "reserved_and_final_height_px": {},
+      "faults": []
+    },
+    "KO 375": {
+      "parts_loading": 77,
+      "parts_ready": 77,
+      "layout_shift": 0.0374,
+      "parts_at_their_reserved_height": 77,
+      "reserved_and_final_height_px": {},
+      "faults": []
+    },
+    "JPM 1280": {
+      "parts_loading": 77,
+      "parts_ready": 54,
+      "layout_shift": 0.0204,
+      "parts_at_their_reserved_height": 30,
+      "reserved_and_final_height_px": {
+        "company-head": [
+          180,
+          189
+        ],
+        "statement": [
+          418,
+          475
+        ],
+        "ratios": [
+          942,
+          1211
+        ],
+        "filings": [
+          210,
+          168
+        ],
+        "segment-summary": [
+          42,
+          63
+        ],
+        "segment-table": [
+          235,
+          202
+        ],
+        "segment-profit-summary": [
+          63,
+          42
+        ],
+        "seg-mix": [
+          300,
+          216
+        ],
+        "segment-profit-table": [
+          475,
+          541
+        ],
+        "dupont-attribution": [
+          84,
+          63
+        ],
+        "quality-headline": [
+          63,
+          147
+        ],
+        "quality-tables": [
+          2249,
+          1364
+        ],
+        "wc-summary": [
+          63,
+          42
+        ],
+        "ca-summary": [
+          63,
+          84
+        ],
+        "ep-chart": [
+          320,
+          80
+        ],
+        "ep-box": [
+          550,
+          63
+        ],
+        "bridge": [
+          634,
+          566
+        ],
+        "bridge-check": [
+          42,
+          84
+        ],
+        "income-flow-note": [
+          42,
+          21
+        ],
+        "history-summary": [
+          84,
+          63
+        ]
+      },
+      "faults": []
+    },
+    "Screener 1280": {
+      "parts_loading": 3,
+      "parts_ready": 3,
+      "layout_shift": 0.0026,
+      "parts_at_their_reserved_height": 2,
+      "reserved_and_final_height_px": {},
+      "faults": []
+    }
+  },
+  "refresh": {
+    "seen": {
+      "statement": {
+        "part": "statement",
+        "state": "busy",
+        "busy": "true",
+        "skeleton": true,
+        "content": false,
+        "filled": true,
+        "text": false,
+        "height": 418
+      },
+      "statement after": {
+        "part": "statement",
+        "state": "ready",
+        "busy": "false",
+        "skeleton": false,
+        "content": true,
+        "filled": true,
+        "text": false,
+        "height": 532
+      },
+      "chart": {
+        "part": "chart",
+        "state": "busy",
+        "busy": "true",
+        "skeleton": false,
+        "content": true,
+        "filled": true,
+        "text": false,
+        "height": 740
+      },
+      "chart after": {
+        "part": "chart",
+        "state": "ready",
+        "busy": "false",
+        "skeleton": false,
+        "content": true,
+        "filled": true,
+        "text": false,
+        "height": 740
+      }
+    },
+    "skeleton_animation": {
+      "no-preference": "ed-pulse",
+      "reduce": "none"
+    },
+    "faults": []
+  },
+  "failure": {
+    "shown": {
+      "text": "This part did not load. Reload the page to try again.",
+      "part": "company-head",
+      "busy": "false",
+      "role": "status"
+    },
+    "faults": []
+  },
+  "empty": {
+    "states": {
+      "header search with no hits": {
+        "what": "No company matches \u201cqqqq\u201d.",
+        "why": "The search reads the ticker, the name and the SIC business line of the stored companies.",
+        "next": "Try a ticker (KO), part of a name (coca) or a business line (bank).",
+        "button": ""
+      },
+      "a screen no company passes": {
+        "what": "No company passes this screen",
+        "why": "Each filter alone, over the 100 companies: ROE at least 99999.0% leaves 0. Companies without a value for a filtered metric are dropped.",
+        "next": "Widen the filter that leaves the fewest, or clear them all and start again.",
+        "button": "Clear all filters"
+      },
+      "no watchlist": {
+        "what": "No watchlist yet",
+        "why": "Lists are kept on this computer, and none has been made here.",
+        "next": "Type a name and press Create, then add stocks, ETFs or crypto pairs to it.",
+        "button": ""
+      },
+      "an empty watchlist": {
+        "what": "Mine is empty",
+        "why": "A list shows the last close, changes and risk of the symbols added to it, and this one has none.",
+        "next": "Pick a stock, ETF or crypto pair under 'Add a symbol' and press Add.",
+        "button": ""
+      },
+      "a Library search with no hits": {
+        "what": "No passage matches this search",
+        "why": "No passage shares a word with this search.",
+        "next": "Try other words, such as a term the filing itself would use.",
+        "button": ""
+      },
+      "a company without a figure": {
+        "what": "Operating margin\nnot available\nThe FY2025 10-K does not tag operating income",
+        "why": "Operating margin: not available, the FY2025 10-K does not tag operating income."
+      }
+    },
+    "faults": [],
+    "after_clearing_the_filters": "100 of 100 companies. Click a ticker for its Company view."
+  },
+  "before": {
+    "commit": "fd6f36d4a115eca2156889af9020191a0c35b9ab",
+    "KO 1280": {
+      "layout_shift": 1.0834
+    },
+    "KO 375": {
+      "layout_shift": 0.8122
+    },
+    "JPM 1280": {
+      "layout_shift": 1.0834
+    },
+    "Screener 1280": {
+      "layout_shift": 0.2081
+    }
+  },
+  "passed": true
+}
