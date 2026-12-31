@@ -203,7 +203,7 @@ def test_passage_answer_quotes_the_filing_and_cites_accession_and_section(bot):
     assert first.kind == "passage" and first.ticker == "JNJ"
     assert ("The claims encompassed by the Proposed Plan constituted 99.75% of then-pending "
             "lawsuits against the Company relating to its talc powder products.") in ans.text
-    assert ("[P2: 10-K 0000200406-26-000016, Item 8. Financial Statements and Supplementary Data]"
+    assert ("[P1: 10-K 0000200406-26-000016, Item 8. Financial Statements and Supplementary Data]"
             in ans.rendered)
     for s in ans.sources:   # every quotation is word for word from its passage
         assert s.sentence.split("“")[1].split("”")[0] in s.passage_text
@@ -261,7 +261,7 @@ def test_figure_rule():
 
 
 def test_a_question_about_nothing_in_the_filings_stays_unanswered_under_the_new_ranking(bot):
-    assert A.RANKING != A.OLD_RANKING and bot.ranking == A.RANKING
+    assert A.RANKING not in (A.OLD_RANKING, A.PREVIOUS_RANKING) and bot.ranking == A.RANKING
     for q in ("Who won the 2018 World Cup?", "What is the weather in Cupertino today?",
               "What does Coca-Cola say about lunar mining operations?"):
         assert bot.ask(q).status == "not_found"

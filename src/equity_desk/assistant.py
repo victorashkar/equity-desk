@@ -11,8 +11,11 @@ Steps for one question
               mart.ratios for ratios). Passages: the filing library ranked by
               BM25 with a boost for the section the question points to
               (search.py), kept only when a passage holds at least half of the
-              question's words, each counted by its rarity (MIN_WORD_COVERAGE).
-              A question that asks for a figure gets a sentence with a figure.
+              question's words, each counted by its rarity (MIN_WORD_COVERAGE)
+              and also found as one of its written synonyms (search.SYNONYMS).
+              The best 50 are then ordered again by their best sentence
+              (sentence_pass). A question that asks for a figure gets a
+              sentence with a figure.
               Every item gets an id: F1, F2 ... for facts, P1, P2 ... for passages.
   4. answer   Extractive mode (no model): one sentence per fact built from a
               template, and for each passage its sentence closest to the
@@ -66,13 +69,17 @@ NOT_FOUND = "Not in the stored data."
 
 MIN_PASSAGE_SCORE = 0.10    # TF-IDF cosine of question and passage
 MIN_TERM_COVERAGE = 0.6     # share of the question's own words found in the passage
-OLD_RANKING = srch.Ranking("tfidf")     # kept as the baseline of the comparison
-# Chosen on the development half of data/passage_questions.json
-# (passage_benchmark.py); the held-back half was scored after this was set.
-RANKING = srch.Ranking("bm25", sections=True, figures=True)
+OLD_RANKING = srch.Ranking("tfidf")     # the first one, kept as a baseline
+PREVIOUS_RANKING = srch.Ranking("bm25", sections=True, figures=True)     # until issue #197
+# Chosen on the two old halves of data/passage_questions.json (passage_benchmark.py);
+# the new held-back set was scored after this was set.
+RANKING = srch.Ranking("bm25", sections=True, figures=True, synonyms=True, sentences=True)
 MIN_WORD_COVERAGE = 0.5     # the same share with each word counted by its rarity
 MIN_UNNAMED_COVERAGE = 0.75  # the same for a question that names no company
 CANDIDATES = 10             # passages looked at for each company
+SENTENCE_CANDIDATES = 50    # passages whose sentences the sentence pass scores
+SENTENCE_WEIGHT = 0.5       # of the sentence's score beside the passage's
+FORM_BONUS = 1.0            # for a sentence with the count or price asked for (answer_form)
 PASSAGES_PER_COMPANY = 2
 MAX_PASSAGES = 3
 MAX_QUOTE_WORDS = 70
@@ -448,6 +455,10 @@ _QUESTION_WORDS = {"say", "says", "said", "does", "did", "describe", "describes"
                    "filings", "10", "annual", "quarterly"}
 
 
+# "at the end of 2025": the year is checked on its own, so "end" says nothing more
+FILLER_WORDS = {"end"}
+
+
 def _stem(w: str) -> str:
     return w[:-1] if len(w) > 3 and w.endswith("s") and not w.endswith("ss") else w
 
@@ -505,12 +516,14 @@ def best_sentence(index: srch.PassageIndex, question: str, text: str) -> str | N
     return cands[i] if scores[i] > 0 else None
 
 
-def word_coverage(index: srch.PassageIndex, words: list[str], text: str) -> float:
+def word_coverage(index: srch.PassageIndex, words: list, text: str) -> float:
     """Share of the question's words found in the text, each word counted by
-    its rarity (BM25's idf), so that finding "Zepbound" outweighs missing "approved"."""
-    total = sum(index.idf(w) for w in words)
+    its rarity (BM25's idf), so that finding "Zepbound" outweighs missing "approved".
+    A word given with its synonyms (search.word_forms) is found in any form."""
+    forms = [(w,) if isinstance(w, str) else w for w in words]
+    total = sum(index.forms_idf(f) for f in forms)
     found = {srch.stem(w) for w in re.findall(r"(?u)\b\w\w+\b", text.lower())}
-    return sum(index.idf(w) for w in words if w in found) / total if total else 0.0
+    return sum(index.forms_idf(f) for f in forms if found.intersection(f)) / total if total else 0.0
 
 
 # "How many", "how large" and "what did ... pay" ask for a figure.
@@ -545,6 +558,83 @@ def closest_sentence(index: srch.PassageIndex, words: list[str], texts: list[str
             if score > best_score + 1e-9:
                 best, best_score = (n, s), score
     return best
+
+
+_HOW_MANY = re.compile(r"\bhow\s+many\s+((?:[\w'-]+\s*){1,3})", re.I)
+_COUNT_OF = re.compile(r"(?<![\w.,$€£])\d[\d,.]*(?:\s+(?:million|billion))?((?:[\s-]+[A-Za-z][\w'’-]*){1,3})")
+
+
+def counted_thing(question: str, synonyms: bool = False) -> set[str]:
+    """The stems of what a "how many ..." question counts: the up to three words
+    after it, as far as the first small word. People who work somewhere are
+    employees. Empty for any other question."""
+    m = _HOW_MANY.search(question)
+    if not m:
+        return set()
+    words = []
+    for w in re.findall(r"\w\w+", m.group(1).lower()):
+        if w in ENGLISH_STOP_WORDS or w in _QUESTION_WORDS:
+            break
+        words.append(w)
+    _, hint, extra = srch.section_hint(question)
+    stems = srch.query_words(" ".join(words) + (" employees" if hint else ""), extra)
+    return {f for forms in srch.word_forms(stems, synonyms) for f in forms}
+
+
+def counts_the_thing(things: set[str], sentence: str) -> bool:
+    """True when a number stands at most three words before one of `things`:
+    "operated 2,359 stores", "34,000 employees", "253 solid waste landfills"."""
+    text = _NAMES_WITH_DIGITS.sub(" ", _DATE.sub(" ; ", sentence))
+    return any(srch.stem(w) in things for m in _COUNT_OF.finditer(text)
+               for w in re.findall(r"\w\w+", m.group(1).lower()))
+
+
+# "What did X pay for Y?" and a sentence that gives a price: "for $62.00 per
+# share", "for approximately $9.6 billion", "a purchase price of $4.4 billion".
+_ASKS_PRICE = re.compile(r"\bp(?:ay|aid)\b.{0,40}\bfor\b", re.I)
+_PRICE = re.compile(r"\b(?:for|paid|price\s+of|consideration\s+of)\s+(?:(?:a|an|total|aggregate|"
+                    r"approximately|about)\s+)*[$€£]\s?\d", re.I)
+
+
+def answer_form(question: str, synonyms: bool = False):
+    """A test for sentences of the form the question asks for: a count of the
+    thing after "how many", a price after "what did ... pay for". None when the
+    question asks for neither."""
+    things = counted_thing(question, synonyms)
+    if things:
+        return lambda s: counts_the_thing(things, s)
+    if _ASKS_PRICE.search(question):
+        return lambda s: bool(_PRICE.search(s))
+    return None
+
+
+def sentence_score(index: srch.PassageIndex, words: list, sentence: str, form=None) -> float:
+    """How well one sentence answers: the share of the question's words it
+    holds, by rarity, plus FORM_BONUS when it has the form asked for (answer_form)."""
+    return word_coverage(index, words, sentence) + (FORM_BONUS if form and form(sentence) else 0.0)
+
+
+def sentence_pass(index: srch.PassageIndex, question: str, words: list,
+                  ranked: list[tuple[int, float]], synonyms: bool = False,
+                  figures: bool = True) -> list[tuple[int, str]]:
+    """(passage, its best sentence) for `ranked`, ordered again: the passage's score as
+    a share of the best passage's, plus SENTENCE_WEIGHT times the score of its best quotable sentence.
+    A passage without one (a table, or no figure when one is asked for) is left out."""
+    if not ranked:
+        return []
+    form, top, out = answer_form(question, synonyms), ranked[0][1], []
+    for i, score in ranked:
+        best, best_score = None, 0.0
+        for s in quotable_sentences(index.passages[i]["text"]):
+            if figures and not answers_with_figure(question, s):
+                continue
+            x = sentence_score(index, words, s, form)
+            if x > best_score + 1e-9:
+                best, best_score = s, x
+        if best is not None:
+            out.append((score / top + SENTENCE_WEIGHT * best_score, i, best))
+    out.sort(key=lambda x: -x[0])       # stable: a tie keeps the passage order
+    return [(i, s) for _, i, s in out]
 
 
 def _passage_source(p: dict, company: str, quote: str | None) -> Source:
@@ -775,6 +865,8 @@ class Assistant:
         for t in parsed.tickers:
             drop |= _terms(f"{self.companies[t]['name']} {self.names[t]} {t}")
         drop |= {a for a, t in self.aliases.items() if t in parsed.tickers}
+        if self.ranking.synonyms:
+            drop |= FILLER_WORDS
         if self.ranking != OLD_RANKING:
             return self._ranked_passages(question, parsed, drop)
         groups = [[t] for t in parsed.tickers] or [[None]]
@@ -806,18 +898,24 @@ class Assistant:
         its neighbours, if they are merged) holds at least MIN_WORD_COVERAGE of
         the question's words by rarity and every year asked about. The passage
         cited is always the one the quoted sentence stands in."""
-        index, words = self.index, srch.query_words(question, drop)
-        _, hint, extra = srch.section_hint(question) if self.ranking.sections else ((), "", set())
-        looked_for = srch.query_words(f"{question} {hint}", drop | extra)
+        index, rk = self.index, self.ranking
+        words = srch.word_forms(srch.query_words(question, drop), rk.synonyms)
+        looked_for = srch.word_forms(srch.looked_for(question, rk, drop), rk.synonyms)
         floor = MIN_WORD_COVERAGE if parsed.tickers else MIN_UNNAMED_COVERAGE
         out, seen, quotes = [], set(), set()
         for t in parsed.tickers or [None]:
             kept = 0
-            for i, score in index.rank(question, self.ranking, k=CANDIDATES, ticker=t, drop=drop):
-                near = index.neighbours(i) if self.ranking.neighbours else [i]
+            ranked = index.rank(question, rk, k=SENTENCE_CANDIDATES if rk.sentences else CANDIDATES,
+                                ticker=t, drop=drop)
+            best = {}
+            if rk.sentences:
+                best = dict(sentence_pass(index, question, looked_for, ranked, rk.synonyms, rk.figures))
+                ranked = [(i, 0.0) for i in list(best)[:CANDIDATES]]
+            for i, score in ranked:
+                near = index.neighbours(i) if rk.neighbours and not best else [i]
                 if seen.intersection(near):
                     continue
-                if self.ranking.weighting == "tfidf" and score < MIN_PASSAGE_SCORE:
+                if rk.weighting == "tfidf" and not best and score < MIN_PASSAGE_SCORE:
                     break
                 text = "\n".join(index.passages[n]["text"] for n in near)
                 shown = f"{index.passages[i]['section_label']} {text}"
@@ -826,8 +924,9 @@ class Assistant:
                     continue
                 if any(str(y) not in text for y in parsed.years):
                     continue
-                found = closest_sentence(index, looked_for, [index.passages[n]["text"] for n in near],
-                                         question if self.ranking.figures else None)
+                found = (0, best[i]) if best else closest_sentence(
+                    index, looked_for, [index.passages[n]["text"] for n in near],
+                    question if rk.figures else None)
                 if found is None or found[1] in quotes:    # a 10-Q often repeats the 10-K
                     continue
                 quotes.add(found[1])

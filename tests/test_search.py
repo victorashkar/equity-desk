@@ -126,6 +126,24 @@ def test_bm25_worked_by_hand():
     assert [i for i, _ in ranked] == [2, 1, 0]
 
 
+def test_synonyms_are_counted_as_the_question_word():
+    """"employees" also finds "associates". The three passages have three words
+    that count each, so K is 1.2 and one mention is worth 2.2 / 2.2 = 1. Two of
+    the three hold the word in some form: idf = ln(1 + 1.5 / 2.5) = 0.470004."""
+    index = srch.PassageIndex([
+        _p(0, "ZZ", "10-K", "1", "Associates stock shelves.", name="a"),
+        _p(1, "ZZ", "10-K", "1", "Employees joined unions.", name="a"),
+        _p(2, "ZZ", "10-K", "1", "Fuel prices rose.", name="a")])
+    words = srch.query_words("How many employees?")
+    assert list(index.bm25(srch.word_forms(words)) > 0) == [False, True, False]
+    forms = srch.word_forms(words, synonyms=True)
+    assert forms[0][:2] == ("employ", "associat")
+    assert index.forms_idf(forms[0]) == pytest.approx(0.470004, abs=1e-6)
+    assert index.bm25(forms) == pytest.approx([0.470004, 0.470004, 0.0], abs=1e-6)
+    # one way only: "headcount" in a question is not searched for "employees"
+    assert srch.word_forms(["headcount"], synonyms=True) == [("headcount",)]
+
+
 def test_section_boost_multiplies_only_the_section_the_question_points_to():
     index = srch.PassageIndex(BM25_TOY)
     q = "How do employees and fuel affect risks?"           # risks -> Item 1A, passage 1

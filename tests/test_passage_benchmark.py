@@ -12,7 +12,7 @@ from equity_desk import assistant as A
 from equity_desk import config
 from equity_desk import passage_benchmark as B
 from equity_desk.library import passage_files, read_passage_file
-from equity_desk.search import Ranking
+from equity_desk.search import SYNONYMS, PassageIndex, Ranking, stem
 
 EVERY = json.loads((config.DATA_DIR / "passage_questions.json").read_text())["questions"]
 OLD_HALVES = ("development", "held_back")
@@ -89,8 +89,15 @@ def test_unanswerable_questions_name_something_no_stored_filing_mentions(filings
 
 # -- the comparison -----------------------------------------------------------
 def test_every_combination_is_compared_and_the_old_ranking_is_one_of_them():
-    assert len(B.RANKINGS) == len(set(B.RANKINGS)) == 16
-    assert A.OLD_RANKING in B.RANKINGS and A.RANKING in B.RANKINGS
+    assert len(B.RANKINGS) == len(set(B.RANKINGS)) == 19
+    assert {A.OLD_RANKING, A.PREVIOUS_RANKING, A.RANKING} <= set(B.RANKINGS)
+
+
+def test_development_is_both_old_halves_and_the_new_set_is_kept_out():
+    dev = B.load_questions(*B.DEVELOPMENT)
+    assert len(dev) == 80 and {q["half"] for q in dev} == set(OLD_HALVES)
+    assert B.load_questions(B.HELD_BACK) == NEW
+    assert not {q["id"] for q in dev} & {q["id"] for q in NEW}
 
 
 def test_best_takes_most_right_then_most_quoted_then_the_simplest():
@@ -129,3 +136,47 @@ def test_check_reports_a_drop_and_an_unfaithful_answer():
     worse = {"development": {"rankings": [low], "app_uses": "BM25"}, "original": {"chosen": row}}
     assert B.drops(worse, r) == ["development: correct fell from 5 to 4",
                                  "development: 1 answers fail the source check"]
+
+
+def test_every_synonym_starts_from_a_word_of_the_old_questions():
+    """The list may not be written from the set it is scored on: each word it
+    expands is in a development question."""
+    asked = {stem(w) for q in B.load_questions(*B.DEVELOPMENT)
+             for w in re.findall(r"\w\w+", q["question"].lower())}
+    assert [w for w in SYNONYMS if stem(w) not in asked] == []
+
+
+def test_answer_form_is_a_count_or_a_price():
+    many = A.answer_form("How many landfills does Toy Co own or operate?")
+    assert many("We own or operate 257 landfill sites.")
+    assert many("We operated 253 solid waste landfills.")
+    assert not many("Landfills generated 12% of revenue.")
+    assert not many("As of December 31, 2025, landfills were open.")     # a date is not a count
+    staff = A.answer_form("How many people work for Toy Co?", synonyms=True)
+    assert staff("We had 34,000 employees.") and staff("We have 1,200 associates.")
+    assert not staff("We serve 34,000 towns.")
+    paid = A.answer_form("What did Toy Co pay for Acme?")
+    assert paid("We bought Acme for approximately $9.6 billion.")
+    assert paid("We acquired Acme for a total consideration of $62.00 per share.")
+    assert not paid("We borrowed $6.0 billion to finance a portion of the price.")
+    assert A.answer_form("Where is Toy Co based?") is None
+
+
+def test_sentence_pass_by_hand():
+    """Three passages of one word each in common with "How many stores": the
+    first ranks best (score 2.0) but only talks about stores, the second (1.0)
+    counts them. Every sentence holds the only question word, so coverage is 1:
+    first 2/2 + 0.5 x 1 = 1.5, second 1/2 + 0.5 x (1 + 1) = 1.5. A tie, so the
+    first stays ahead until the second's passage score is above 1.0."""
+    passages = [{"passage_id": str(i), "ticker": "AAA", "name": "AAA", "form": "10-K",
+                 "accession": str(i), "section": "1", "section_label": "", "seq": 0, "text": t}
+                for i, t in enumerate(["Our stores are open on 7 days and sell many tools.",
+                                       "At the year end we operated 2,359 stores in Canada.",
+                                       "Stores | 12 | 14"])]
+    index = PassageIndex(passages)
+    q = "How many stores does Toy Co operate?"
+    run = lambda second: A.sentence_pass(index, q, ["stor"], [(0, 2.0), (1, second), (2, 0.5)])  # noqa: E731
+    assert [i for i, _ in run(1.0)] == [0, 1]       # a tie keeps the passage order; no table row
+    assert [i for i, _ in run(1.2)] == [1, 0]       # 1.2/2 + 0.5 x 2 = 1.6 against 1.5
+    assert run(1.2)[0][1] == passages[1]["text"]
+    assert A.sentence_pass(index, q, ["stor"], []) == []

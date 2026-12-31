@@ -12,7 +12,8 @@ factors" finds Apple's Item 1A even where the text itself does not say so.
 
 The Library tab searches this way. The Ask tab ranks passages for a question
 with PassageIndex.rank, which can also use BM25, a boost for the section a
-question points to and neighbouring passages; passage_benchmark.py compares them.
+question points to, neighbouring passages and synonyms; assistant.py can then
+order the best ones by their sentences. passage_benchmark.py compares them.
 
 Run:  python -m equity_desk.search "supply chain concentration" [--ticker AAPL]
       python -m equity_desk.search --evaluate   (hand-labelled queries and latency)
@@ -65,18 +66,25 @@ class Ranking:
     question points to by SECTION_BOOST and searches for the filing's words for
     its subject; `neighbours` scores a passage together with the one before and
     the one after it in the same section; `figures` quotes only a sentence with
-    a figure when the question asks for one (assistant.answers_with_figure)."""
+    a figure when the question asks for one (assistant.answers_with_figure);
+    `synonyms` counts the filing's words for a question word as that word
+    (SYNONYMS); `sentences` orders the best passages again by their best
+    sentence (assistant.sentence_score)."""
     weighting: str = "tfidf"
     sections: bool = False
     neighbours: bool = False
     figures: bool = False
+    synonyms: bool = False
+    sentences: bool = False
 
     @property
     def name(self) -> str:
         return ({"tfidf": "TF-IDF", "bm25": "BM25"}[self.weighting]
                 + (" + section boost" if self.sections else "")
                 + (" + neighbours merged" if self.neighbours else "")
-                + (" + figure rule" if self.figures else ""))
+                + (" + figure rule" if self.figures else "")
+                + (" + synonyms" if self.synonyms else "")
+                + (" + sentence pass" if self.sentences else ""))
 
 
 BM25_K1 = 1.2      # how quickly repeating a word stops adding to the score
@@ -133,6 +141,55 @@ def query_words(text: str, drop: set[str] = frozenset()) -> list[str]:
     return [w for w in out if w not in dropped]
 
 
+# Words a filing uses where a reader's question says something else. Every word on
+# the left is in one of the 60 questions of the two old halves of
+# data/passage_questions.json (a test checks it); none was taken from the set
+# the list was scored on. A word filings use as often as readers do ("lawsuits")
+# is left out: its synonyms only bring in other subjects. One way only: a question
+# that says "headcount" is not searched for "employees".
+SYNONYMS = {
+    "employees": "associates headcount workforce personnel",
+    "associates": "employees",
+    "pay": "price consideration",
+    "owe": "payments obligations",
+    "start": "commence commenced",
+    "borrow": "draw",
+    "draw": "borrow",
+    "big": "size square",
+    "main": "primary principal",
+    "run": "operate operated",
+    "rent": "lease occupy",
+    "manufactures": "produce foundries fabricate",
+    "chips": "semiconductor wafers",
+    "compete": "competitor competition",
+    "relying": "depend dependent reliance",
+    "dependent": "depend rely reliance",
+    "accusing": "allege alleging",
+    "decide": "ruled ruling decision",
+    "teenagers": "youth adolescent minors",
+    "insured": "insurance indemnities",
+    "accident": "incident",
+    "experience": "expertise",
+    "volatile": "volatility fluctuation",
+    "expire": "expiration",
+}
+_FORMS = {stem(k): tuple(dict.fromkeys([stem(k), *(stem(w) for w in v.split())]))
+          for k, v in SYNONYMS.items()}
+
+
+def looked_for(question: str, ranking: Ranking, drop: set[str] | frozenset = frozenset()) -> list[str]:
+    """The stemmed words searched for: the question's, with the filing's words
+    for its subject when the ranking uses sections."""
+    _, hint, extra = section_hint(question) if ranking.sections else ((), "", set())
+    return query_words(f"{question} {hint}", set(drop) | extra)
+
+
+def word_forms(words: list[str], synonyms: bool = False) -> list[tuple[str, ...]]:
+    """Each stemmed question word with the stems that count as it: only itself,
+    or also its SYNONYMS."""
+    return [_FORMS.get(w, (w,)) if synonyms else (w,) for w in words]
+
+
 class PassageIndex:
     def __init__(self, passages: list[dict]) -> None:
         self.passages = passages
@@ -159,6 +216,7 @@ class PassageIndex:
     def _count_stems(self, counts, vocabulary: dict[str, int]) -> None:
         """Word counts for BM25: the single words of the vocabulary, added up by stem."""
         self.stems: dict[str, int] = {}
+        self._forms_idf: dict[tuple[str, ...], float] = {}
         cols, to = [], []
         for term, col in vocabulary.items():
             if " " not in term:
@@ -199,25 +257,47 @@ class PassageIndex:
         j = self.stems.get(word)
         return self.unseen_idf if j is None else float(self.word_idf[j])
 
-    def bm25(self, words: list[str], neighbours: bool = False) -> np.ndarray:
+    def _count(self, forms: tuple[str, ...]) -> np.ndarray | None:
+        """How often a word, in any of its forms, occurs in each passage; None
+        when no passage has it."""
+        cols = [self.stems[f] for f in forms if f in self.stems]
+        if not cols:
+            return None
+        tf = np.zeros(len(self.passages))
+        for j in cols:
+            lo, hi = self.counts.indptr[j], self.counts.indptr[j + 1]
+            tf[self.counts.indices[lo:hi]] += self.counts.data[lo:hi]
+        return tf
+
+    def forms_idf(self, forms: tuple[str, ...]) -> float:
+        """idf of a word and its synonyms taken as one word: n is the number of
+        passages with any of them."""
+        if len(forms) == 1:
+            return self.idf(forms[0])
+        if forms not in self._forms_idf:
+            tf = self._count(forms)
+            n, df = len(self.passages), 0 if tf is None else np.count_nonzero(tf)
+            self._forms_idf[forms] = float(np.log(1 + (n - df + 0.5) / (df + 0.5)))
+        return self._forms_idf[forms]
+
+    def bm25(self, words: list, neighbours: bool = False) -> np.ndarray:
         """Okapi BM25 of every passage: the sum over the question's words of
         idf x tf x (k1 + 1) / (tf + k1 x (1 - b + b x length / average length)),
         where tf is how often the word occurs and lengths are in words that are
         not stop words. With `neighbours`, tf and length are those of the
-        passage and its neighbours taken as one text."""
+        passage and its neighbours taken as one text. A word given as a tuple
+        of forms (word_forms) is counted in any of them."""
         length = self._window(self.length) if neighbours else self.length
         norm = BM25_K1 * (1 - BM25_B + BM25_B * length / length.mean())
         scores = np.zeros(len(self.passages))
         for w in words:
-            j = self.stems.get(w)
-            if j is None:
+            forms = (w,) if isinstance(w, str) else w
+            tf = self._count(forms)
+            if tf is None:
                 continue
-            lo, hi = self.counts.indptr[j], self.counts.indptr[j + 1]
-            tf = np.zeros(len(self.passages))
-            tf[self.counts.indices[lo:hi]] = self.counts.data[lo:hi]
             if neighbours:
                 tf = self._window(tf)
-            scores += self.word_idf[j] * tf * (BM25_K1 + 1) / (tf + norm)
+            scores += self.forms_idf(forms) * tf * (BM25_K1 + 1) / (tf + norm)
         return scores
 
     def tfidf(self, query: str, neighbours: bool = False) -> np.ndarray:
@@ -253,7 +333,8 @@ class PassageIndex:
             return []
         sections, word, extra = section_hint(question) if ranking.sections else ((), "", set())
         if ranking.weighting == "bm25":
-            scores = self.bm25(query_words(f"{question} {word}", drop | extra), ranking.neighbours)
+            words = looked_for(question, ranking, drop)
+            scores = self.bm25(word_forms(words, ranking.synonyms), ranking.neighbours)
         else:
             scores = self.tfidf(f"{question} {word}", ranking.neighbours)
         if sections:
