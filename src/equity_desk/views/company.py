@@ -4,6 +4,8 @@ the DCF card (residual income card for finance filers)."""
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import dash_bootstrap_components as dbc
 import plotly.graph_objects as go
 from dash import dcc, html
@@ -16,9 +18,10 @@ from .. import percentiles as pct
 from .. import queries
 from .. import working_capital as wc
 from ..queries import fmt
+from ..watchlist import Change
 from . import theme
-from .common import (FIN_TABLE, company_options, definition_list, field_label, none_figure,
-                     tab_bar)
+from .common import (FIN_TABLE, company_options, definition_list, empty_state, field_label, none_figure,
+                     signed_pct, tab_bar)
 from .chart_data import graph_with_data
 from .dcf import dcf_card
 from .dupont import dupont_card
@@ -29,6 +32,7 @@ from .economic_profit import economic_profit_card
 from .history import history_card
 from .projection import projection_card
 from .learn import EXPLAIN_HINT, explain_result
+from .overview import overview_section
 from .residual import ri_card
 from .rules_backtest import rule_test_section
 from .segments import segment_card
@@ -64,7 +68,7 @@ def _ttm_cell(value: str | None, source: str | None) -> html.Td:
 def _ttm_th(header: str) -> html.Th:
     """'TTM to 2026-10-02' as 'TTM' over 'to 2026-10-02', so the column stays narrow."""
     head, _, date = header.rpartition(" ")
-    return html.Th([head, html.Br(), date] if head else header, className="text-end ttm-col")
+    return html.Th([head, html.Br(), html.Span(date, className="text-nowrap")] if head else header, className="text-end ttm-col")
 
 
 def statement_table(lines: list[queries.Line], years: list[int],
@@ -215,10 +219,11 @@ def peers_card(model: pr.PeerModel, ticker: str) -> dbc.Card:
     rows = pr.peer_table(model, ticker)
     if not rows:
         n = len(model.z.get(ticker, {}))
-        return dbc.Card([header, dbc.CardBody(
+        return dbc.Card([header, dbc.CardBody(empty_state(
             f"No peers: the filings give {n} of the {len(model.scales)} ratios for this company's "
             f"latest fiscal year, and a comparison needs at least {model.min_shared} that both "
-            "companies report. Missing ratios are not filled in.", className="small")])
+            "companies report. Missing ratios are not filled in.",
+            "its statements and the ratios its 10-Ks do give, above."))])
     head = html.Thead(html.Tr([html.Th(h) for h in
                                ("#", "Peer", "Industry (SIC)", "SIC", "Similarity", "Most alike on")]))
     body = [html.Tr([html.Td(r["rank"]),
@@ -237,14 +242,18 @@ def peers_card(model: pr.PeerModel, ticker: str) -> dbc.Card:
         link])])
 
 
-def snapshot_card(snap: dict | None, cov: queries.Coverage | None = None) -> dbc.Card:
+def snapshot_card(snap: dict | None, cov: queries.Coverage | None = None,
+                  year: Change | None = None) -> dbc.Card:
+    """The multiples at the latest close; `year` is the close's change over
+    one year (watchlist.quote), the figure the overview prints."""
     if snap is None:
         text = "No price for this company in the stored data, so its close, market cap, P/E, " \
                "EV/EBIT and free cash flow yield are not available."
         if cov is not None:
             text += " " + cov.price_sentence()
         return dbc.Card([dbc.CardHeader("Valuation snapshot"),
-                         dbc.CardBody(text, className="small", id="snapshot-none")])
+                         dbc.CardBody(empty_state(text, "XBRL fundamentals: the statements and ratios.",
+                                                  "snapshot-none"))])
     shares = f"{fmt(snap['shares'], 'shares')} (cover page, {snap['shares_as_of']})"
     if snap.get("shares_split_factor", 1.0) != 1.0:
         shares += f", x {snap['shares_split_factor']:.4g} for the splits since"
@@ -252,7 +261,9 @@ def snapshot_card(snap: dict | None, cov: queries.Coverage | None = None) -> dbc
     if snap.get("eps_split_factor", 1.0) != 1.0:
         eps += f" / {snap['eps_split_factor']:.4g} for the splits since the 10-K"
     items = [
-        ("Close", f"${snap['price']:.2f} on {snap['price_date']}"),
+        ("Close", f"${snap['price']:,.2f} on {snap['price_date']}"),
+        ("Change in 1 year", f"{signed_pct(year.pct)} from ${year.base_close:,.2f} on {year.base_date}"
+         if year else queries.NOT_AVAILABLE),
         ("Shares outstanding", shares),
         ("Market cap", fmt(snap["market_cap"], "usd")),
         ("Enterprise value", fmt(snap["enterprise_value"], "usd")),
@@ -360,7 +371,7 @@ def price_figure(rows: list[tuple], symbol: str, dark: bool = True,
 # of the section menu moves to, and the link's text. The residual income card
 # replaces the DCF and Projection cards for a finance filer; assets/sections.js
 # hides the links of whichever is not shown.
-SECTIONS = [("statements-section", "Statements"), ("price-section", "Price"),
+SECTIONS = [("overview", "Overview"), ("statements-section", "Statements"), ("price-section", "Price"),
             ("rule-test", "Rule test"),
             ("seg-card", "Segments"), ("dupont-card", "DuPont"), ("quality-card", "Quality"),
             ("wc-card", "Working capital"), ("ca-card", "Capital allocation"),
@@ -368,6 +379,8 @@ SECTIONS = [("statements-section", "Statements"), ("price-section", "Price"),
             ("trends-card", "Trends"),
             ("history-card", "Valuation history"), ("peers", "Peers"), ("dcf-card", "DCF"),
             ("projection-card", "Projection"), ("ri-card", "Residual income")]
+
+
 def section_menu() -> html.Nav:
     """The sticky menu of jump links to each section. assets/sections.js moves
     the focus to the section a link names, scrolls to it (smoothly unless the
@@ -380,13 +393,20 @@ def section_menu() -> html.Nav:
                     **{"aria-label": "Sections of the Company view"})
 
 
+def card_heights() -> str:
+    """The height of every section for every company at 375, 768 and 1280 px
+    (scripts/measure_heights.py), for the skeletons of assets/loading.js."""
+    path = Path(__file__).with_name("card_heights.json")
+    return path.read_text(encoding="utf-8").strip() if path.exists() else ""
+
+
 def company_view(companies: list[dict], symbol_options: list[dict]) -> html.Div:
-    """The Company tab: statements and ratios on the left, the price chart and
-    valuation snapshot on the right, the rule test under them, then the DuPont parts of ROE, the earnings quality and
+    """The Company tab: the overview (views/overview.py), then statements and ratios on the left,
+    the price chart and valuation snapshot on the right, the rule test under them, then the DuPont parts of ROE, the earnings quality and
     distress scores, the working capital cycle, the capital allocation, the trends and bridge, the
     valuation history, the nearest peers and the DCF card, under a sticky menu
     of jump links to each of them."""
-    return html.Div(id="company-view", className="ed-view", children=[
+    return html.Div(id="company-view", className="ed-view", **{"data-heights": card_heights()}, children=[
         dbc.Row([
             dbc.Col([field_label("Company", "ticker"),
                      dcc.Dropdown(id="ticker", clearable=False, value=companies[0]["ticker"],
@@ -401,7 +421,10 @@ def company_view(companies: list[dict], symbol_options: list[dict]) -> html.Div:
                      html.Div(id="address-note", role="status", **{"aria-live": "polite"})], md=8),
         ], className="mb-3"),
         section_menu(),
-        dbc.Row([
+        overview_section(),
+        html.P(id="company-loading", role="status", className="visually-hidden",
+               **{"aria-live": "polite"}),
+        dbc.Row(className="mt-3", children=[
             dbc.Col([
                 tab_bar(STATEMENTS, "statement-tab", "income"),
                 # Later 10-Ks mostly revise older years, so more years show more
@@ -412,18 +435,20 @@ def company_view(companies: list[dict], symbol_options: list[dict]) -> html.Div:
                 html.Div(id="statement", className="mt-2"),
                 dcc.Store(id="revision-open"),
                 html.Div(revision_detail(None, []), id="revision-detail", className="mt-2"),
-                html.H6("Ratios (hover a name for its formula)", className="mt-3"),
-                dbc.RadioItems(id="ratio-rank-basis", value="fy", inline=True,
-                               className="small", options=RANK_BASES),
-                html.P("Each strip is the company's SIC division: one dot per company, "
-                       "lowest value left, highest right (a ring at an end is a value far "
-                       "beyond the rest), the tick the median, this company the larger dot. "
-                       "The percentile is where its value sits (0 lowest, 100 highest), not "
-                       "whether it is good.", className="small text-muted mb-1"),
-                html.Div(id="ratios"),
+                html.Div(id="ratios-section", children=[
+                    html.H6("Ratios (hover a name for its formula)", className="mt-3"),
+                    dbc.RadioItems(id="ratio-rank-basis", value="fy", inline=True,
+                                   className="small", options=RANK_BASES),
+                    html.P("Each strip is the company's SIC division: one dot per company, "
+                           "lowest value left, highest right (a ring at an end is a value far "
+                           "beyond the rest), the tick the median, this company the larger dot. "
+                           "The percentile is where its value sits (0 lowest, 100 highest), not "
+                           "whether it is good.", className="small text-muted mb-1"),
+                    html.Div(id="ratios"),
+                ]),
                 html.Div(explain_result(None, EXPLAIN_HINT), id="explain-result",
                          className="mt-2"),
-            ], lg=5, id="statements-section", className="ed-section"),
+            ], lg=5, xl=6, id="statements-section", className="ed-section"),
             dbc.Col([
                 field_label("Symbol on the price chart", "symbol"),
                 dcc.Dropdown(id="symbol", options=symbol_options, clearable=False,
@@ -437,7 +462,7 @@ def company_view(companies: list[dict], symbol_options: list[dict]) -> html.Div:
                     dbc.Col([html.H6("Recent filings"),
                              html.Ul(id="filings", className="small")], md=6),
                 ], className="mt-2"),
-            ], lg=7, id="price-section", className="ed-section"),
+            ], lg=7, xl=6, id="price-section", className="ed-section"),
         ]),
         # Under the price chart and across the page: its ledger needs the width.
         rule_test_section(),

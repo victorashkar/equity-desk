@@ -260,7 +260,7 @@ h6 { font-size: var(--ed-text-md); font-weight: 600; }
 .ed-cards > * { min-width: 0; }
 /* The grid's gap spaces the cards; their own top margin would add to it. */
 .ed-cards > .mt-3, .ed-cards > * > .card:first-child { margin-top: 0 !important; }
-.ed-cards > :empty { display: none; }
+.ed-cards > :empty:not([aria-busy="true"]) { display: none; }
 @media (min-width: 1200px) {
   .ed-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .ed-cards > .ed-wide { grid-column: 1 / -1; }
@@ -268,6 +268,87 @@ h6 { font-size: var(--ed-text-md); font-weight: 600; }
 /* Every chart fits its card; assets/charts.js redraws it when the card's
    width changes. */
 .dash-graph, .js-plotly-plot { max-width: 100%; }
+
+/* The overview (views/overview.py): who the company is and its close, then
+   six tiles, two in a row on a phone, three from 768 px and six from 1200.
+   Each tile is one link. A trend is a mask painted in a token, so it changes
+   with the theme; the value wears the text colour. */
+.ed-overview { padding: var(--ed-space-4); background: var(--ed-raised);
+  border: 1px solid var(--ed-border); border-radius: var(--ed-radius-lg); }
+.ed-overview-head { display: flex; flex-wrap: wrap; justify-content: space-between;
+  align-items: flex-start; gap: var(--ed-space-3) var(--ed-space-5); margin-bottom: var(--ed-space-4); }
+.ed-overview-head > div { flex: 1 1 60%; min-width: 0; }
+.ed-overview-name { margin: 0 0 var(--ed-space-1); font-size: var(--ed-text-xl); font-weight: 600; }
+.ed-overview-meta { display: flex; flex-wrap: wrap; gap: 0 var(--ed-space-4); margin: 0;
+  font-size: var(--ed-text-md); color: var(--ed-muted); }
+.ed-jump { color: var(--ed-text); text-decoration: none; border-radius: var(--ed-radius-md);
+  transition: background-color var(--ed-duration) var(--ed-ease), border-color var(--ed-duration) var(--ed-ease); }
+.ed-close { display: flex; align-items: center; gap: var(--ed-space-4); }
+.ed-close:hover .ed-close-value { text-decoration: underline; }
+.ed-close-text { display: flex; flex-direction: column; }
+.ed-close-value { font-size: var(--ed-text-xl); font-weight: 600; line-height: 1.2;
+  font-variant-numeric: tabular-nums; }
+.ed-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--ed-space-3); }
+.ed-tiles-part { display: contents; }
+.ed-tile { display: flex; flex-direction: column; min-width: 0; padding: var(--ed-space-3);
+  background: var(--ed-surface); border: 1px solid var(--ed-border); }
+.ed-tile:hover { border-color: var(--ed-border-strong); background: var(--ed-hover); }
+.ed-tile-moved { border-color: var(--ed-accent); }
+.ed-tile-label { display: flex; flex-wrap: wrap; justify-content: space-between;
+  gap: 0 var(--ed-space-2); font-size: var(--ed-text-sm); color: var(--ed-muted); }
+.ed-tile-changed { padding: 0 var(--ed-space-1); border: 1px solid var(--ed-accent);
+  border-radius: var(--ed-radius-sm); color: var(--ed-accent); font-size: var(--ed-text-xs); }
+.ed-tile-value { font-size: var(--ed-text-xl); font-weight: 600; overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums; }
+.ed-tile-value.na-value { font-size: var(--ed-text-base); }
+.ed-tile-note { font-size: var(--ed-text-xs); color: var(--ed-muted); overflow-wrap: anywhere; }
+.ed-spark { position: relative; display: block; height: var(--ed-space-5); }
+.ed-tile > .ed-spark { margin-top: auto; }
+.ed-tile > .ed-tile-note { margin-bottom: var(--ed-space-2); }
+.ed-close > .ed-spark { width: calc(3 * var(--ed-space-6)); margin: 0; }
+.ed-spark-line { position: absolute; inset: 0; background: var(--ed-accent);
+  -webkit-mask-size: 100% 100%; mask-size: 100% 100%; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; }
+.ed-spark-against { background: var(--ed-muted); }
+.ed-spark-up { background: var(--ed-positive); }
+.ed-spark-down { background: var(--ed-negative); }
+@media (min-width: 768px) { .ed-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (min-width: 1200px) { .ed-tiles { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+
+/* The one loading state (assets/loading.js): a section with aria-busy keeps
+   its card header and shows grey lines where its content will be, at the
+   content's height. */
+#company-view [aria-busy="true"] { position: relative; overflow: hidden; }
+#company-view [aria-busy="true"] *:not(.card-header, .card-header *) { visibility: hidden !important; }
+#company-view [aria-busy="true"]::after { content: ""; position: absolute;
+  inset: var(--ed-space-4); border-radius: var(--ed-radius-sm);
+  background: repeating-linear-gradient(to bottom, var(--ed-border) 0 var(--ed-space-4),
+    transparent var(--ed-space-4) calc(2 * var(--ed-space-4)));
+  animation: ed-wait calc(6 * var(--ed-duration)) var(--ed-ease) infinite alternate; }
+#company-view .card[aria-busy="true"]::after,
+#company-view [aria-busy="true"]:has(> .card)::after { top: calc(2 * var(--ed-space-6)); }
+@keyframes ed-wait { from { opacity: 1; } to { opacity: 0.4; } }
+
+/* The one empty state (views/common.empty_state). */
+.ed-empty { padding: var(--ed-space-3); border: 1px dashed var(--ed-border-strong);
+  border-radius: var(--ed-radius-md); }
+.ed-empty > strong { color: var(--ed-na); }
+
+/* Table text is never cut off at a card's edge: names, notes and sentences
+   wrap, figures stay whole. Where the columns still do not fit (a phone),
+   the table scrolls and the edge with more behind it fades. */
+#company-view .fin-table th, #company-view .fin-table td { white-space: normal; }
+#company-view .fin-table td.text-end, #company-view .fin-table .text-nowrap { white-space: nowrap; }
+#company-view .fin-table td.na-value, #company-view #mult-bridge td.text-end,
+#company-view .quality-table td.text-end { white-space: normal; }
+#company-view .rb-ledger td { white-space: nowrap; }
+#company-view .fin-table td.small, #company-view .seg-table td.small, #company-view .seg-why {
+  min-width: calc(3 * var(--ed-space-6)); overflow-wrap: anywhere; }
+@media (min-width: 1200px) {
+  #company-view .fin-table td.quality-source { min-width: calc(5 * var(--ed-space-6)); }
+}
+#company-view .table-responsive[data-ed-more] {
+  -webkit-mask-image: linear-gradient(to left, transparent, black var(--ed-space-6));
+  mask-image: linear-gradient(to left, transparent, black var(--ed-space-6)); }
 
 /* ------------------------------------------------ phone and tablet */
 @media (max-width: 767.98px) {

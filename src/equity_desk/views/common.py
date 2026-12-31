@@ -20,6 +20,22 @@ def per_share(x: float | None) -> str:
     return queries.NOT_AVAILABLE if x is None else f"${x:,.2f}"
 
 
+def signed_pct(x: float) -> str:
+    """A change with its sign: '+32.4%'."""
+    return f"{x * 100:+.1f}%"
+
+
+def empty_state(reason: str, stored: str, element_id: str | None = None) -> html.Div:
+    """What a card shows when it has no figure: 'Not available', the reason,
+    and what is stored for the company instead. The one form every card of
+    the Company view uses."""
+    kwargs = {"id": element_id} if element_id else {}
+    return html.Div([html.Strong("Not available"),
+                     html.P(reason, className="mb-1"),
+                     html.P(f"Stored instead: {stored}", className="mb-0 text-muted")],
+                    className="ed-empty small", **kwargs)
+
+
 def definition_list(items: list[tuple[str, str]], className: str, **kwargs) -> html.Dl:
     """Label and value pairs as a <dl> (the valuation snapshot, DCF summary
     and peer check)."""

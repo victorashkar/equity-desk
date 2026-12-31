@@ -184,6 +184,15 @@ def test_the_committed_browser_run_passed():
     assert back["address"] == "?ticker=KO&g=0.04" and back["values"][0] == "4"
     # The navbar search by keyboard alone ('/', the arrows, Enter, Escape,
     # Back), and axe-core on its open list and its no-match message.
+    # The overview: the close and the six tiles in order by Tab, each with a
+    # focus ring and followed by Enter; what a screen reader hears as JPM loads.
+    overview = r["overview_walk"]
+    assert overview["faults"] == []
+    assert [t["tile"] for t in overview["tiles"]] == ["close", "revenue", "margin", "return", "fcf", "pe", "value"]
+    assert all(t["ok"] and t["ring"] >= 2 and t["moved_to"] == t["target"] and t["title"] for t in overview["tiles"])
+    assert overview["said"] == ["Loading JPM.", "JPMORGAN CHASE & CO (JPM) is loaded."]
+    # Every section but the DCF and Projection cards, which a bank does not have.
+    assert overview["busy_sections"] == 14
     search = r["search_walk"]
     assert search["faults"] == [] and len(search["steps"]) == 16
     assert all(s["ok"] for s in search["steps"])

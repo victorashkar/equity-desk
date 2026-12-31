@@ -27,7 +27,7 @@ from .. import valuation as val
 from ..queries import NOT_AVAILABLE
 from . import theme
 from .chart_data import graph_with_data
-from .common import FIN_TABLE, definition_list, none_figure, pct
+from .common import FIN_TABLE, definition_list, empty_state, none_figure, pct
 
 GROUND = "raised"
 HEIGHT = 320
@@ -185,11 +185,14 @@ def economic_profit_panel(con, ticker: str, dark: bool = True) -> tuple[go.Figur
     """The chart and the text and table under it."""
     rows = ep.rows(con, ticker)
     shown = [r for r in rows if r["excluded_reason"] is None]
+    if not shown:
+        return ep_figure(rows, dark), [empty_state(
+            summary(rows), "its return on equity, split in the DuPont card, and the residual "
+            "income value under Residual income.", "ep-summary")]
     box = [html.P(summary(rows), className="small mb-1", id="ep-summary")]
-    if shown:
-        last = next((r for r in reversed(shown) if r["wacc"] is not None), shown[-1])
-        box += [html.P(wacc_text(last), className="small text-muted mb-2", id="ep-wacc"),
-                html.H3("Every fiscal year", className="h6 mt-2"), history_table(shown)]
+    last = next((r for r in reversed(shown) if r["wacc"] is not None), shown[-1])
+    box += [html.P(wacc_text(last), className="small text-muted mb-2", id="ep-wacc"),
+            html.H3("Every fiscal year", className="h6 mt-2"), history_table(shown)]
     return ep_figure(rows, dark), box
 
 

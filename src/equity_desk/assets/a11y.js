@@ -18,7 +18,9 @@
       Space opens the list, as before).
    4. DataTable pager: the four arrow buttons get names, the page box a label.
    5. A table wider or taller than its box scrolls; the scrolling box gets
-      tabindex 0 and a name so it can be scrolled with the arrow keys. */
+      tabindex 0 and a name so it can be scrolled with the arrow keys, and
+      data-ed-more while columns are hidden to its right (style.css fades
+      that edge). */
 (function () {
   "use strict";
 
@@ -154,6 +156,10 @@
   function scrollers() {
     const used = {};
     document.querySelectorAll(".table-responsive").forEach((box) => {
+      const more = box.scrollWidth - box.clientWidth - box.scrollLeft > 1;
+      if (more !== "edMore" in box.dataset) {
+        if (more) box.dataset.edMore = "1"; else delete box.dataset.edMore;
+      }
       if (box.scrollWidth > box.clientWidth + 1 || box.scrollHeight > box.clientHeight + 1) {
         let name = "Scrolling table: " + tableName(box).trim().replace(/\s+/g, " ").slice(0, 80);
         used[name] = (used[name] || 0) + 1;
@@ -190,6 +196,10 @@
       childList: true, subtree: true, attributes: true, attributeFilter: ["class", "open"],
     });
     window.addEventListener("resize", schedule);
+    // A scroll event does not bubble; it is caught on its way down.
+    document.addEventListener("scroll", (e) => {
+      if (e.target.classList && e.target.classList.contains("table-responsive")) schedule();
+    }, {capture: true, passive: true});
   }
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);

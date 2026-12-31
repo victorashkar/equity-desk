@@ -401,9 +401,9 @@ def fx_table(rows: list[dict]) -> dbc.Table | html.P:
             html.Td(average_text(r) if split else reason_text(r), className="small text-muted")]))
     heads = [(f"FY{y}", None), ("Revenue", right), (f"Change on FY{y - 1}", right),
              (CURRENCY_TRACE, right), (LOCAL_TRACE, right), ("Rates used, or why not available", None)]
-    # The last column holds a sentence: kept wide so that a phone scrolls to it.
+    # The last column holds a sentence: wide enough to read (style.css .seg-why).
     cells = [html.Th(h, scope="col", className=c) for h, c in heads]
-    cells[-1].style = {"minWidth": "18rem"}
+    cells[-1].className = "seg-why"
     return dbc.Table([html.Thead(html.Tr(cells)),
                       html.Tbody(body)], size="sm", className="mb-1 seg-table", responsive=True)
 

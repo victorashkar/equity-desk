@@ -116,14 +116,15 @@ def test_apple_latest_ttm_is_fiscal_2026_and_the_company_view_shows_it(wh):
     rnd = next(line for line in lines if line.concept == "rnd")
     assert rnd.ttm is None                       # no quarterly figure for R&D
     table = str(statement_table(lines, years, None, ttm.header("income")))
-    assert "'TTM to', Br(None), '2026-09-26'" in table and "$478,834m" in table
+    head = "'TTM to', Br(None), Span(children='2026-09-26', className='text-nowrap')"
+    assert head in table and "$478,834m" in table
     balance = queries.statement(wh, "AAPL", "balance", years, ttm)
     equity = next(line for line in balance if line.concept == "equity")
     assert equity.ttm == "$112,093m" and ttm.header("balance") == "At 2026-09-26"
     rows = queries.ratios(wh, "AAPL", years, ttm)
     cagr = next(r for r in rows if r["ratio"] == "revenue_cagr_3y")
     assert cagr["ttm"] is None                   # no TTM version
-    assert "'TTM to', Br(None), '2026-09-26'" in str(ratio_table(rows, years, ttm.header("ratios")))
+    assert head in str(ratio_table(rows, years, ttm.header("ratios")))
 
 
 def test_ttm_puts_the_screen_on_a_common_recent_window(wh):

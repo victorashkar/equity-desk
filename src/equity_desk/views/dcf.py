@@ -19,7 +19,7 @@ from .. import surface as sf
 from .. import valuation as val
 from ..queries import fmt
 from . import theme
-from .common import (FIN_TABLE, definition_list, live_region, none_figure, pct, per_share,
+from .common import (FIN_TABLE, definition_list, empty_state, live_region, none_figure, pct, per_share,
                      risk_free_line, slider_label)
 from .chart_data import graph_with_data
 from .download import download_button
@@ -175,18 +175,20 @@ def dcf_panel(inputs: val.Inputs, overrides: dict[str, float | None]) -> html.Di
     a = inputs.assumptions(overrides)
     parts.append(html.P(wacc_text(inputs, overrides), className="small mb-2", id="dcf-wacc"))
     if inputs.base is None:
-        parts.append(html.P("The DCF is not available: the latest filing lacks "
-                            + ", ".join(m.replace("_", " ") for m in inputs.missing_base)
-                            + ". These are never filled in with zero.", className="small"))
+        parts.append(empty_state("The DCF is not available: the latest filing lacks "
+                                 + ", ".join(m.replace("_", " ") for m in inputs.missing_base)
+                                 + ". These are never filled in with zero.",
+                                 "the figures its filings do give, under Statements and Ratios."))
         return html.Div(parts)
     if a is None:
         need = [s.label.lower() for s in inputs.missing_assumptions(overrides)]
         extra = (" Stock-based compensation is needed here because it is a separate line "
                  "(see the switch under the sliders)."
                  if "sbc_rate" in {s.key for s in inputs.missing_assumptions(overrides)} else "")
-        parts.append(html.P("Set " + ", ".join(need) + " with the slider to run the DCF; the "
-                            "filings give no default (see the note under the slider)." + extra,
-                            className="small"))
+        parts.append(empty_state(
+            "Set " + ", ".join(need) + " with the slider to run the DCF; the "
+            "filings give no default (see the note under the slider)." + extra,
+            "a default for every other assumption, on its slider."))
         return html.Div(parts)
     try:
         r = val.dcf(inputs.base, a)

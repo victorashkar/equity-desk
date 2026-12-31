@@ -5092,12 +5092,60 @@ off. `python scripts/capture_views.py` opens every tab at 375, 768 and 1280
 px wide and measures the page: in the run that made the README pictures no
 tab was wider than its screen.
 
+### The overview: what to look at first
+
+The Company view is long, so it opens with the figures an analyst asks for
+first. Coca-Cola's reads: closed at $92.78 on 2026-12-21, +32.4% in a year,
+and then six tiles.
+
+| Tile | Coca-Cola | The question it answers |
+|---|---|---|
+| Revenue | $47,941m, growth 1.9% on FY2024 | How big is it, and is it growing? |
+| Operating margin | 28.7% | How much of each dollar of sales is left after running the business? |
+| ROIC and WACC | 17.9% against 5.7% | Does it earn more on its capital than the capital costs? |
+| Free cash flow | $5,296m | How much cash is left after the investment it needs? |
+| P/E | 27.3x, 46th percentile of its own 119 month ends | Is the price high or low for this company? |
+| DCF value per share | $58.35, -37.1% from the close | What is it worth on the default assumptions? |
+
+The small line under a figure is its own history (bars for free cash flow, a
+dashed line for the WACC). A missing year is a gap. The line has no scale: it
+shows the shape, and the card behind the tile gives the numbers. Hovering a
+tile names the 10-K tag and filing the figure came from, and pressing it moves
+to its card.
+
+**A bank needs other figures.** Lending is a bank's business, so "operating
+margin" and "invested capital" do not describe it. JPMorgan's tiles show the
+net interest margin (2.5%: interest earned less interest paid, over the assets
+that earn it), the return on equity (16.1%) and the residual income value
+($179.34) in their place. Its free cash flow reads "not available" because the
+10-K tags no capital expenditure, and the tile says so.
+
+**Your assumptions show.** Move a DCF slider and the value tile follows,
+marked "Changed" with the default beside it ("default $58.35"), so nobody
+takes a value from moved sliders for the model's own.
+
+**While a company loads.** Each card shows grey lines at the height it will
+have, so nothing jumps when the figures arrive. The heights cannot be guessed
+(Coca-Cola's DCF card is about 11,300 px high on a laptop, its peers card
+700), so a script measured all 16 sections for the 100 companies at three
+widths and the page carries the list. A screen reader hears "Loading KO." and
+then "COCA COLA CO (KO) is loaded." A card with nothing to show says "Not
+available", why, and what is stored instead.
+
+How this is checked: the view trace (section 14) compares every tile, word for
+word, with the figure printed in the card it links to, for all 100 companies,
+and again with each slider moved one step. `scripts/layout_check.py` measures
+each card before and after its content arrives and allows 15% of its height:
+the same text is wider in another system's font. On the machine that measured
+the heights the difference was 0 px. A window between the three measured
+widths gets a height worked out between them, which is only close.
+
 ### Reading the Company view on a phone or a half screen
 
 The Company view has grown to more than a dozen cards, and on a phone that is
 a very long page. Three things keep it readable at any width.
 
-**A menu of sections.** A bar of links (Statements, Price, DuPont, Quality,
+**A menu of sections.** A bar of links (Overview, Statements, Price, DuPont, Quality,
 Trends, Valuation history, Peers, DCF, Projection, or Residual income for a
 bank or insurer) stays at the top of the screen while you scroll. Pressing one
 takes you to that card, and the keyboard focus goes with it, so pressing Tab
@@ -5110,10 +5158,12 @@ instead of scrolling smoothly.
 `tokens.css`: below 768 px (a phone) everything is one column; from 992 px the
 statements sit beside the price chart; from 1200 px the smaller cards (DuPont,
 quality, valuation history, peers) pair up two to a row, while the Trends and
-DCF cards keep the whole width because their charts need it. A table that is
-wider than its card, such as ten years of an income statement, scrolls sideways
-inside the card with the line names held on the left, so the page itself never
-scrolls sideways.
+DCF cards keep the whole width because their charts need it. Names and
+sentences in a table wrap onto a second line and figures stay whole, so on a
+laptop every table of the default view fits its card. On a phone, or with ten
+years of an income statement, a table scrolls sideways inside the card with the
+line names held on the left and the edge with more behind it faded, so the page
+itself never scrolls sideways.
 
 **Charts that fit their card.** A chart is drawn at the width of its card, and
 redrawn when the card gets narrower or wider (turning a phone on its side, or
@@ -5125,9 +5175,9 @@ and handle, sized for a finger.
 How this is checked: `python scripts/layout_check.py` opens Coca-Cola,
 JPMorgan and Berkshire Hathaway at 375, 768 and 1280 px in both themes and
 fails if anything runs past the side of the page, if a chart is wider than its
-card, if any text is smaller than 12 px, or if a menu link does not move the
-focus to its card. In the committed run that was 18 pages and 19,744 pieces of
-text with no fault.
+card, if table text is cut off, if any text is smaller than 12 px, or if a menu
+link does not move the focus to its card. In the committed run that was 18
+pages and 44,696 pieces of text with no fault.
 
 ### Finding a company from the top bar
 
@@ -5362,9 +5412,9 @@ words: "how many employees" finds the table "number of employees was
 approximately" before the sentence that says "138,200 employees". The tool is
 a fast way to the right page, not an answer.
 
-A search over the five companies takes a median 0.89 ms; over all 100,206
+A search over the five companies takes a median 0.90 ms; over all 100,206
 passages of the 100 companies (the four Exhibit 13 documents included) a
-median 22 ms, after a one-off index build of about 10 seconds when the app
+median 21 ms, after a one-off index build of about 10 seconds when the app
 starts.
 
 ## 12. The Ask tab: an assistant that has to show its sources
@@ -5653,7 +5703,7 @@ segment's sales, goes to the passage search.
   2025, while its revenue was read from a tag that covers commissions and
   fees only; reading its net revenue instead (section 2) cleared them.
 
-## 14. The evaluation suite: 3,409,256 checks and 540 questions
+## 14. The evaluation suite: 3,438,056 checks and 540 questions
 
 Section 13 lists tests written for one case at a time. The evaluation suite
 (`python -m equity_desk.evaluation`) checks everything at once, and its
@@ -5665,7 +5715,7 @@ with `--freeze`.
 
 To see this for yourself, run `python -m equity_desk.evaluation --check`. It
 takes about three minutes and prints, among other lines, "Financial checks:
-3,409,212 of 3,409,256 pass" and "Questions: 540", then "No score below
+3,438,012 of 3,438,056 pass" and "Questions: 540", then "No score below
 results/eval_scores.json." Those totals are the `counts` at the top of that
 file. The automatic build runs the same command in the step called
 "Evaluation suite" in `.github/workflows/ci.yml`. If any score, or the number
@@ -5913,12 +5963,13 @@ database, and compare.
   then, the split factor from the price data's split file, the enterprise
   value and the three multiples. Four checks a month end: the inputs, P/E,
   EV/EBIT and EV/revenue, "not available" ones included.
-- **Every figure on the Company view (1,826,725 checks, all pass).** The
+- **Every figure on the Company view (1,855,525 checks, all pass).** The
   checks above test the database. This one tests the page a reader sees.
   For each of the 100 companies it draws the Company view exactly as the app
   does: the four statements with every stored year and the TTM column, the
   ratios with their industry strips (ranked on the fiscal year and on the
-  TTM), the valuation snapshot, the DCF card at its default sliders with the
+  TTM), the overview (each tile against its card, and the value again with
+  each slider moved a step), the valuation snapshot, the DCF card at its default sliders with the
   waterfall, beta panel (with the Blume switch off and on), scenarios, tornado, Monte Carlo panel, football field,
   terminal value check, credit section, 3D view and projection
   (for a bank, the residual income card and its waterfall instead), the rule test at its default settings (played again from the raw price file by separate code: every day of both curves and drawdowns, every decision and every ledger cell), the chance test under it (the rule and two of its random rules played again at both costs, the deflated Sharpe ratio worked again, every bar and sentence), the DuPont card, the quality card, the capital allocation card, the Trends card by quarter, its income flow for the latest fiscal year (every box and band against the raw 10-K lines and the derived boxes worked again from them), the Segments card on every axis the company has (every bar, revenue marker, gap point, hover and table cell against the staged parts and the raw 10-K revenue; every segment margin, share and reconciling line against the stored profit facts; the exchange rate block for every year it offers, both effects worked again from the parts and the rate rows), and the valuation history on P/E,
@@ -5955,7 +6006,8 @@ database, and compare.
   one company). It does not cover the price chart, the Trends card, the
   peers table, the filings list or the DCF card's Rates section (whose
   yields `tests/test_rates.py` finds in the raw Treasury files), and the
-  DCF card is read at the default sliders only.
+  DCF card is read at the default sliders only (its value per share also at
+  each slider moved one step, against the overview's tile).
 - **Every figure on the Screener and the Compare tab (615,890 checks, all
   pass).** These are the tabs a reader compares companies on, so they get
   the same treatment. The program sets the Screener's controls the way a
@@ -6418,9 +6470,9 @@ be checked.
 | `results/passage_benchmark.json` | `python -m equity_desk.passage_benchmark --held-back` | the 16 passage rankings on the development half, and the old and the chosen one on the held-back half (section 12) |
 
 Each file starts with a `run` block. For the run behind the current README
-it says: command `python -m equity_desk.bench`, started 30 December 2026 at
-19:16, an Apple M3 Ultra with 28 cores and 96 GB of memory, macOS 26.5.1,
-Python 3.11.16, and commit `25369ff` with no uncommitted changes. That last
+it says: command `python -m equity_desk.bench`, started 31 December 2026 at
+00:36, an Apple M3 Ultra with 28 cores and 96 GB of memory, macOS 26.5.1,
+Python 3.11.16, and commit `2f36c8f` with no uncommitted changes. That last
 part matters: if someone edits the code and measures before saving the edit
 in git, the record says so and a test fails.
 

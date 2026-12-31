@@ -43,6 +43,13 @@ Three parts, each of which fails the run (exit code 1) when it finds a fault:
    that theme and the body the theme's surface colour; once the switch is
    used, a reload keeps the switched theme whatever the system says.
 
+7. The overview by keyboard, and its loading: Tab from the last link of the
+   section menu must reach the close and then the six tiles in order, each
+   with a focus ring; Enter on each must put the focus on the section it
+   names, on screen. Then JPM is opened from the navbar search: the sections
+   must turn aria-busy, and #company-loading, a polite live region, must say
+   'Loading JPM.' and then that the company is loaded, once each.
+
     pip install -e ".[shots]"
     python -m equity_desk.refresh --offline      # a warehouse with the marts
     python scripts/a11y_check.py                 # needs Google Chrome
@@ -160,7 +167,7 @@ def settled(page: Page, seconds: float = 60) -> None:
     QUIET_MS, so what is read next is the answer to the last key or click. A
     fixed sleep is not enough on a slow machine: the answer to one slider's
     move then arrives while the next slider is being checked."""
-    page.wait("window.__edCallbacks.open === 0"
+    page.wait("window.__edCallbacks.open === 0 && !document.querySelector('#company-view [aria-busy=\"true\"]')"
               f" && performance.now() - window.__edCallbacks.last >= {QUIET_MS}",
               "the callbacks to finish", seconds)
 
@@ -425,6 +432,66 @@ def address_walk(page: Page, base: str) -> dict:
     except RuntimeError as e:
         expect(False, str(e), state())
     return {"steps": steps, "faults": faults}
+
+
+# ------------------------------------------------------------------ the overview and its loading
+
+TILE_JS = r"""(() => {
+  const e = document.activeElement, s = getComputedStyle(e);
+  return {tile: e.dataset.tile || null, target: e.dataset.target || null, title: e.title || '',
+          text: e.innerText.trim().replace(/\s+/g, ' ').slice(0, 80),
+          ring: s.outlineStyle !== 'none' ? parseFloat(s.outlineWidth) : 0};
+})()"""
+
+SAID_JS = r"""(() => {
+  const live = document.getElementById('company-loading');
+  window.__edSaid = []; window.__edBusy = 0;
+  new MutationObserver(() => window.__edSaid.push(live.textContent))
+    .observe(live, {childList: true, characterData: true, subtree: true});
+  new MutationObserver(() => { window.__edBusy = Math.max(window.__edBusy,
+      document.querySelectorAll('#company-view [aria-busy="true"]').length); })
+    .observe(document.getElementById('company-view'), {subtree: true, attributes: true, attributeFilter: ['aria-busy']});
+  return {role: live.getAttribute('role'), live: live.getAttribute('aria-live')};
+})()"""
+
+
+def overview_walk(page: Page) -> dict:
+    """Part 7 of the module docstring."""
+    faults, tiles = [], []
+    page.js("[...document.querySelectorAll('#company-sections a.ed-sections-link')]"
+            ".filter(a => a.checkVisibility()).at(-1).focus(); true")
+    for want in ("close", "revenue", "margin", "return", "fcf", "pe", "value"):
+        tab_key(page)
+        t = page.js(TILE_JS)
+        if t["tile"] != want:
+            faults.append(f"Tab reached {t}, not the tile '{want}'")
+            break
+        if t["ring"] < 2:
+            faults.append(f"the tile '{want}' shows a {t['ring']} px focus ring")
+        enter(page)
+        time.sleep(1.5)
+        there = page.js("(() => { const r = document.activeElement.getBoundingClientRect();"
+                        " return {id: document.activeElement.id, top: r.top, bottom: r.bottom}; })()")
+        ok = there["id"] == t["target"] and there["top"] < 900 and there["bottom"] > 0
+        if not ok:
+            faults.append(f"Enter on the tile '{want}' put the focus on #{there['id']} at {there['top']:.0f} px, "
+                          f"not #{t['target']}")
+        tiles.append({**t, "moved_to": there["id"], "ok": ok})
+        page.js(f"document.querySelector('#overview [data-tile={want}]').focus(); true")
+    region = page.js(SAID_JS)
+    slash(page)
+    type_query(page, "JPM")
+    down(page)
+    enter(page)
+    company_shown(page, "JPM", "JPMORGAN")
+    said, busy = page.js("window.__edSaid"), page.js("window.__edBusy")
+    if region != {"role": "status", "live": "polite"}:
+        faults.append(f"#company-loading is {region}, not a polite status")
+    if said != ["Loading JPM.", "JPMORGAN CHASE & CO (JPM) is loaded."]:
+        faults.append(f"the live region said {said}")
+    if not busy:
+        faults.append("no section turned aria-busy while JPM loaded")
+    return {"tiles": tiles, "said": said, "busy_sections": busy, "faults": faults}
 
 
 # ------------------------------------------------------------------ the navbar search
@@ -710,7 +777,7 @@ def main() -> int:
         app.terminate()
         raise
     report: dict = {"run": None, "axe_version": None, "axe": {}, "tab_order": {}, "keyboard_walk": None,
-                    "address_walk": None, "search_axe": {}, "search_walk": None, "system_theme": None}
+                    "address_walk": None, "overview_walk": None, "search_axe": {}, "search_walk": None, "system_theme": None}
     failed = False
     try:
         url = f"{base}/?ticker={TICKER}"
@@ -787,6 +854,14 @@ def main() -> int:
             print(f"  {s['label']}: {s['value']} -> {s['after_right']} -> {s['after_left']} (DCF recomputed: "
                   f"{s['recomputed']}, waterfall bar: {s['waterfall_bar']})")
         for f in walk["faults"]:
+            failed = True
+            print("  fault: " + f)
+
+        owalk = overview_walk(page)
+        report["overview_walk"] = owalk
+        print(f"overview walk: {sum(t['ok'] for t in owalk['tiles'])} links reached by Tab and followed by Enter; "
+              f"{owalk['busy_sections']} sections busy while JPM loaded; the live region said {owalk['said']}")
+        for f in owalk["faults"]:
             failed = True
             print("  fault: " + f)
 

@@ -62,8 +62,9 @@ jobs:
     # The app in the headless Chrome the screenshot scripts use: vendored
     # axe-core over every tab in both themes (a serious or critical violation
     # fails the job), the Tab order at 375, 768 and 1280 px and a keyboard-only
-    # walk through the DCF sliders; the Company view's layout at the same
-    # three widths (scripts/layout_check.py); then every company's printable summary
+    # walk through the DCF sliders and the overview's tiles, with what is
+    # announced while a company loads; the Company view's layout, tables and
+    # loading skeletons at the same three widths (scripts/layout_check.py); then every company's printable summary
     # printed to PDF on A4 and Letter, failing if one runs to a second page.
     # Google Chrome comes with ubuntu-latest.
     runs-on: ubuntu-latest
@@ -81,7 +82,7 @@ jobs:
         run: python -m equity_desk.refresh --offline
       - name: axe-core, tab order and keyboard walk (fails on a fault)
         run: python scripts/a11y_check.py
-      - name: Company view of KO, JPM and BRK-B at 375, 768 and 1280 px in both themes (fails on sideways overflow, a chart wider than its card, text under the token minimum, or a section link that does not move focus)
+      - name: Company view of KO, JPM and BRK-B at 375, 768 and 1280 px in both themes (fails on sideways overflow, a chart wider than its card, cut-off table text, text under the token minimum, a section link that does not move focus, a card whose height jumps as it loads, or a value tile that does not follow a slider)
         run: python scripts/layout_check.py
       - name: Print all 100 summaries to PDF, one page each on A4 and Letter (fails on a second page)
         run: python scripts/print_summaries.py

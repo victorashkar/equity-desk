@@ -27,8 +27,25 @@ fails (exit code 1) on:
    overlap;
 6. reduced motion: with prefers-reduced-motion emulated, a section link must
    jump (the page at the section 50 ms after Enter, and still there 600 ms
-   later) and the view's fade-in animation must be off; without it the same
-   link scrolls smoothly (recorded, not a fault).
+   later) and the view's fade-in animation and the loading skeleton's must be
+   off; without it the same link scrolls smoothly (recorded, not a fault);
+7. tables: at 1280 px no table may be wider than its box, so no text is cut
+   off at a card's edge; at 768 and 375 px a wider one must scroll in a box
+   that takes the keyboard focus, has a name and fades the edge with more
+   behind it. No cell may cut off its own text, nor be wider than the room
+   beside the held first column, at any width;
+8. the overview: six tiles and the close, each a link with its source in the
+   hover to a section that is shown, inside the overview and in rows of 2, 3
+   and 6 at 375, 768 and 1280 px;
+9. loading: the height each section's skeleton holds against its height once
+   its content is in. They may differ by TOLERANCE (15%) of the height, or
+   TOLERANCE_PX (40 px) if that is more: the stored heights are measured with
+   one machine's system font (scripts/measure_heights.py), and another's sets
+   the same text wider or narrower;
+10. the value tile: an arrow key on a DCF (or residual income) slider at 1280
+   px must change the tile to the value the card prints, mark it 'Changed'
+   and name the default; the browser's Back must restore the default and take the
+   mark away.
 
 The Watchlist tab, opened on a list of stocks, ETFs and crypto written
 before the app starts, is checked for rules 1 to 3 at the same widths in
@@ -45,7 +62,10 @@ at their card's width, assets/charts.js) and lay out compactly at 375 px.
     python scripts/layout_check.py               # needs Google Chrome
     python scripts/layout_check.py --shots       # also writes docs/screenshots/company-{375,1280}-*.png
 
-Writes results/layout.json with what was measured and prints each fault.
+Writes results/layout.json with what was measured and prints each fault. The
+companies at each width and the Watchlist run side by side, each with its own
+app and browser, on a machine with cores to spare (--jobs; one after another
+in CI).
 """
 
 from __future__ import annotations
@@ -58,6 +78,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -71,8 +92,13 @@ SHOTS = ROOT / "docs" / "screenshots"
 TICKERS = ("KO", "JPM", "BRK-B")
 WIDTHS = (375, 768, 1280)
 THEMES = ("dark", "light")
+WATCHLIST = "Watchlist"      # the parts of the run that are not a company
+SHOTS_PART = "screenshots"
 HEIGHT = 900
 SLACK = 1.0          # px: sub-pixel rounding of the layout
+TOLERANCE = 0.15     # of a section's height: a skeleton against its content
+TOLERANCE_PX = 40.0
+TILES_IN_A_ROW = {375: 2, 768: 3, 1280: 6}
 
 # True once the Company view of `ticker` has drawn: the view shown, its
 # company line written, the valuation card filled and every shown chart drawn,
@@ -84,7 +110,7 @@ READY_JS = r"""((ticker) => {
   const meta = document.getElementById('company-meta');
   if (!meta || !meta.innerText) return false;
   if (!document.querySelector('#dcf-result dl, #ri-result p')) return false;
-  if (document.querySelector('[data-dash-is-loading="true"]')) return false;
+  if (document.querySelector('[data-dash-is-loading="true"], #company-view [aria-busy="true"]')) return false;
   const graphs = [...view.querySelectorAll('.dash-graph')].filter(g => g.checkVisibility());
   return graphs.length > 0 && graphs.every(g => g.querySelector('.main-svg'));
 })"""
@@ -156,6 +182,68 @@ MEASURE_JS = r"""((view) => {
   return {width: vw, scroll_width: html.scrollWidth, min_text_px: minText, texts: texts,
           overflow: overflow, charts: charts, small_text: Object.values(small)};
 })"""
+
+# Runs from the start of every page: the last height each section had while
+# aria-busy, against its height now (rule 9).
+RECORD_JS = r"""(() => {
+  const h = window.__edHeights = {};
+  const look = () => {
+    for (const el of document.querySelectorAll('#company-view [aria-busy]')) {
+      if (!el.checkVisibility()) continue;
+      const r = h[el.id] = h[el.id] || {skeleton: null, content: null};
+      r[el.getAttribute('aria-busy') === 'true' ? 'skeleton' : 'content'] = el.getBoundingClientRect().height;
+    }
+    requestAnimationFrame(look);
+  };
+  requestAnimationFrame(look);
+})()"""
+
+TABLES_JS = r"""(() => {
+  const out = [];
+  for (const t of document.querySelectorAll('#company-view table')) {
+    if (!t.checkVisibility({visibilityProperty: true})) continue;
+    const box = t.closest('.table-responsive, .chart-data-scroll') || t.parentElement;
+    const card = t.closest('.card, .ed-section');
+    // A section head may span the whole table (the projection's): not the held column.
+    const first = [...t.querySelectorAll('tbody tr > :first-child')].find(c => c.colSpan === 1);
+    const held = first && getComputedStyle(first).position === 'sticky' ? first.getBoundingClientRect().width : 0;
+    const cut = [], broad = [];
+    for (const c of t.querySelectorAll('th, td')) {
+      if (c.scrollWidth > c.clientWidth + 1) cut.push(c.innerText.slice(0, 40));
+      if (c.colSpan === 1 && c.previousElementSibling && c.getBoundingClientRect().width > box.clientWidth - held + 1)
+        broad.push(c.innerText.slice(0, 40));
+    }
+    out.push({table: t.id || (card && card.id ? card.id + ': ' : '') +
+                [...t.querySelectorAll('thead th')].map(h => h.innerText.trim()).join(' | ').slice(0, 60),
+              box: box.clientWidth, over: box.scrollWidth - box.clientWidth,
+              scrolls: ['auto', 'scroll'].includes(getComputedStyle(box).overflowX),
+              focusable: box.tabIndex === 0, name: box.getAttribute('aria-label') || '',
+              fades: 'edMore' in box.dataset || box.scrollLeft + box.clientWidth >= box.scrollWidth - 1,
+              cut: cut.slice(0, 3), broad: broad.slice(0, 3)});
+  }
+  return out;
+})()"""
+
+OVERVIEW_JS = r"""(() => {
+  const o = document.getElementById('overview').getBoundingClientRect();
+  return [...document.querySelectorAll('#overview a.ed-jump')].map(a => {
+    const r = a.getBoundingClientRect(), t = document.getElementById(a.dataset.target);
+    const value = a.querySelector('.ed-tile-value, .ed-close-value'), note = a.querySelector('.ed-tile-note');
+    return {tile: a.dataset.tile, target: a.dataset.target, shown: !!t && t.checkVisibility(), title: a.title,
+            value: value ? value.innerText : '', note: note ? note.innerText.trim() : '', top: Math.round(r.top),
+            inside: r.left >= o.left && r.right <= o.right && r.top >= o.top && r.bottom <= o.bottom,
+            cut: a.scrollWidth > a.clientWidth + 1};
+  });
+})()"""
+
+VALUE_JS = r"""(() => {
+  const a = document.querySelector('#overview-value a.ed-tile');
+  const dt = [...document.querySelectorAll('#dcf-result dt, #ri-result dt')]
+    .find(d => d.checkVisibility() && /^(DCF|Residual income) value per share$/.test(d.innerText.trim()));
+  const mark = a.querySelector('.ed-tile-changed');
+  return {tile: a.querySelector('.ed-tile-value').innerText.trim(), note: a.querySelector('.ed-tile-note').innerText.trim(),
+          mark: mark ? mark.innerText.trim() : '', card: dt ? dt.nextElementSibling.innerText.trim() : null};
+})()"""
 
 SLIDERS_JS = r"""(() => {
   const html = document.documentElement;
@@ -274,6 +362,82 @@ def slider_faults(s: dict) -> list[str]:
     return out
 
 
+def table_faults(tables: list[dict], width: int) -> list[str]:
+    """Part 7: no table text out of reach."""
+    out = []
+    for t in tables:
+        what = f"table '{t['table']}'"
+        if t["over"] > SLACK:
+            # A scrolled table shows a cell whole only if it fits beside the held first column.
+            if width >= 1200:
+                out.append(f"{what} is {t['over']} px wider than its {t['box']} px box at {width} px")
+            elif not t["scrolls"]:
+                out.append(f"{what} is {t['over']} px wider than a box that does not scroll")
+            else:
+                if not t["focusable"] or not t["name"]:
+                    out.append(f"{what} scrolls in a box without keyboard focus or a name")
+                if not t["fades"]:
+                    out.append(f"{what} hides columns and its edge does not fade")
+            out += [f"{what}: the cell '{c}' is wider than the room beside the first column" for c in t["broad"]]
+        out += [f"{what} cuts off '{c}'" for c in t["cut"]]
+    return out
+
+
+def overview_faults(tiles: list[dict], width: int) -> list[str]:
+    """Part 8: the six tiles and the close."""
+    out = []
+    keys = [t["tile"] for t in tiles]
+    if keys != ["close", "revenue", "margin", "return", "fcf", "pe", "value"]:
+        out.append(f"the overview holds {keys}")
+    for t in tiles:
+        what = f"overview tile '{t['tile']}'"
+        if not t["shown"]:
+            out.append(f"{what} links to #{t['target']}, which is not shown")
+        if not t["title"]:
+            out.append(f"{what} has no source in its hover")
+        if not t["value"] or (t["value"] == "not available" and not t["note"]):
+            out.append(f"{what} prints '{t['value']}' without a reason")
+        if not t["inside"] or t["cut"]:
+            out.append(f"{what} runs out of the overview or cuts its text")
+    rows: dict[int, int] = {}
+    for t in tiles[1:]:
+        rows[t["top"]] = rows.get(t["top"], 0) + 1
+    if width in TILES_IN_A_ROW and set(rows.values()) != {TILES_IN_A_ROW[width]}:
+        out.append(f"the tiles sit in rows of {list(rows.values())} at {width} px, not {TILES_IN_A_ROW[width]}")
+    return out
+
+
+def height_faults(heights: dict[str, dict]) -> list[str]:
+    """Part 9: what a section moved the page by when its content arrived."""
+    out = []
+    for name, h in heights.items():
+        if h["content"] is None:
+            continue
+        if h["skeleton"] is None:
+            out.append(f"#{name} showed no skeleton")
+            continue
+        moved, allowed = abs(h["content"] - h["skeleton"]), max(TOLERANCE_PX, TOLERANCE * h["content"])
+        if moved > allowed:
+            out.append(f"#{name} went from {h['skeleton']:.0f} to {h['content']:.0f} px when its content "
+                       f"arrived, more than {allowed:.0f} px")
+    return out
+
+
+def value_faults(before: dict, moved: dict, back: dict) -> list[str]:
+    """Part 10: the value tile before a slider moved, after, and back."""
+    out = []
+    for when, v in (("at the default", before), ("after the slider moved", moved), ("back at the default", back)):
+        if v["card"] is not None and v["tile"] != v["card"]:
+            out.append(f"value tile {when}: {v['tile']}, the card prints {v['card']}")
+    if before["mark"] or back["mark"]:
+        out.append("value tile marked as changed at the default assumptions")
+    if moved["mark"].lower() != "changed" or f"default {before['tile']}" not in moved["note"]:
+        out.append(f"value tile not marked as changed from {before['tile']}: '{moved['mark']}', '{moved['note']}'")
+    if moved["tile"] == before["tile"] != "not available" or back["tile"] != before["tile"]:
+        out.append(f"value tile went {before['tile']}, {moved['tile']}, {back['tile']}")
+    return out
+
+
 # ------------------------------------------------------------------ driving the browser
 
 def set_width(page: Page, width: int) -> None:
@@ -310,6 +474,33 @@ def enter(page: Page) -> None:
                   windowsVirtualKeyCode=13, **({"text": "\r"} if kind == "char" else {}))
 
 
+def arrow(page: Page, key: str) -> None:
+    for kind in ("rawKeyDown", "keyUp"):
+        page.call("Input.dispatchKeyEvent", type=kind, key=key, code=key,
+                  windowsVirtualKeyCode={"ArrowLeft": 37, "ArrowRight": 39}[key])
+
+
+def slider_moves_the_value(page: Page) -> tuple[dict, list[str]]:
+    """Part 10: a real key on the first shown slider, then Back (a default
+    may lie between two steps, so the opposite key need not restore it)."""
+    before = page.js(VALUE_JS)
+    out = {"before": before}
+    page.js("[...document.querySelectorAll('#dcf-card-box [role=slider], #ri-card-box [role=slider]')]"
+            ".find(e => e.checkVisibility()).focus(); true")
+    for name, marked in (("moved", True), ("back", False)):
+        if marked:
+            arrow(page, "ArrowRight")
+        else:
+            page.wait("/&/.test(location.search)", "the slider in the address", 30)
+            page.js("history.back(); true")
+        page.wait(f"!!document.querySelector('#overview-value .ed-tile-changed') === {json.dumps(marked)}"
+                  " && !document.querySelector('[data-dash-is-loading=\"true\"]')", f"the value tile {name}", 60)
+        time.sleep(1.0)
+        page.wait("!document.querySelector('[data-dash-is-loading=\"true\"]')", "the card's own value", 60)
+        out[name] = page.js(VALUE_JS)
+    return out, value_faults(before, out["moved"], out["back"])
+
+
 def walk_links(page: Page) -> tuple[list[dict], list[str]]:
     """Enter on each shown section link, as a keyboard user would."""
     steps, faults = [], []
@@ -333,6 +524,16 @@ def walk_links(page: Page) -> tuple[list[dict], list[str]]:
     return steps, faults
 
 
+# The animation a section's skeleton has, read by marking the overview busy.
+SKELETON_JS = r"""(() => {
+  const el = document.getElementById('overview'), was = el.getAttribute('aria-busy');
+  el.setAttribute('aria-busy', 'true');
+  const name = getComputedStyle(el, '::after').animationName;
+  el.setAttribute('aria-busy', was);
+  return name;
+})()"""
+
+
 def motion_check(page: Page) -> tuple[dict, list[str]]:
     """Part 6: the last shown link, without and then with reduced motion."""
     out, faults = {}, []
@@ -349,7 +550,8 @@ def motion_check(page: Page) -> tuple[dict, list[str]]:
         late = page.js("scrollY")
         out[mode] = {"target": target, "scroll_after_50ms": round(early), "scroll_settled": round(late),
                      "view_animation": page.js("getComputedStyle(document.getElementById('company-view'))"
-                                               ".animationName")}
+                                               ".animationName"),
+                     "skeleton_animation": page.js(SKELETON_JS)}
     page.call("Emulation.setEmulatedMedia", features=[])
     r = out["reduce"]
     if abs(r["scroll_after_50ms"] - r["scroll_settled"]) > SLACK or r["scroll_settled"] == 0:
@@ -357,6 +559,9 @@ def motion_check(page: Page) -> tuple[dict, list[str]]:
                       f"to {r['scroll_settled']} px instead of jumping")
     if r["view_animation"] != "none":
         faults.append(f"with reduced motion the view still animates ({r['view_animation']})")
+    if r["skeleton_animation"] != "none" or out["no-preference"]["skeleton_animation"] != "ed-wait":
+        faults.append(f"the loading skeleton animates with {out['no-preference']['skeleton_animation']}, and "
+                      f"with {r['skeleton_animation']} under reduced motion")
     return out, faults
 
 
@@ -431,21 +636,22 @@ def check_page(page: Page, key: str, width: int, report: dict,
                view: str = "company-view") -> list[str]:
     m = page.js(f"{MEASURE_JS}({json.dumps(view)})")
     faults = overflow_faults(m) + chart_faults(m) + compact_faults(m, width < 768) + text_faults(m)
-    report[key] = {"texts_checked": m["texts"], "charts": len(m["charts"]),
+    extra = {}
+    if view == "company-view":
+        tables = page.js(TABLES_JS)
+        faults += table_faults(tables, width) + overview_faults(page.js(OVERVIEW_JS), width)
+        extra = {"tables": len(tables), "tables_that_scroll": sum(t["over"] > SLACK for t in tables)}
+    report[key] = {"texts_checked": m["texts"], "charts": len(m["charts"]), **extra,
                    "widest_chart_px": round(max((c["width"] for c in m["charts"]), default=0)),
                    "scroll_width": m["scroll_width"], "faults": faults}
     return faults
 
 
-def main() -> int:
-    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--shots", action="store_true", help="also write the screenshots under docs/screenshots")
-    ap.add_argument("--tickers", nargs="*", default=list(TICKERS))
-    args = ap.parse_args()
-    chrome = next((c for c in CHROME_CANDIDATES if c and Path(c).exists()), None)
-    if chrome is None:
-        print("Google Chrome not found; set CHROME to its path", file=sys.stderr)
-        return 1
+def run_part(part: tuple[str, int | None]) -> tuple[dict, list[str]]:
+    """One company at one width, the Watchlist, or the screenshots, with its
+    own app and browser: (its part of the report, the lines to print)."""
+    name, width = part
+    chrome = next(c for c in CHROME_CANDIDATES if c and Path(c).exists())
     tmp = Path(tempfile.mkdtemp(prefix="equity-desk-layout-"))
     seed_watchlist(tmp / "watchlists.sqlite")
     env = {**os.environ, "EQUITY_DESK_WATCHLISTS": str(tmp / "watchlists.sqlite"),
@@ -457,88 +663,130 @@ def main() -> int:
     except BaseException:
         app.terminate()
         raise
-    report: dict = {"run": None, "pages": {}, "links": {}, "sliders": {}, "motion": {}, "resize": {},
-                    "watchlist": {}, "watchlist_motion": None}
-    failed = False
+    report: dict = {"pages": {}, "links": {}, "sliders": {}, "motion": {}, "resize": {}, "loading": {},
+                    "value_tile": {}, "watchlist": {}, "watchlist_motion": None}
+    lines: list[str] = []
 
-    def fail(faults: list[str]) -> None:
-        nonlocal failed
-        for f in faults:
-            failed = True
-            print("  fault: " + f)
+    def say(text: str, faults: list[str]) -> None:
+        lines.append(f"{text}, {len(faults)} faults")
+        lines.extend("  fault: " + f for f in faults)
 
     try:
         page = first_page(cdp)
-        report["run"] = {
-            "commit": subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True,
-                                     text=True).stdout.strip(),
-            "uncommitted_changes": bool(subprocess.run(
-                ["git", "status", "--porcelain", "--untracked-files=no"], cwd=ROOT,
-                capture_output=True, text=True).stdout.strip()),
-            "browser": page.call("Browser.getVersion")["product"],
-            "tickers": args.tickers, "widths": list(WIDTHS), "themes": list(THEMES)}
-        for ticker in args.tickers:
-            for width in WIDTHS:
-                set_width(page, width)
-                load(page, base, ticker)
-                for theme in THEMES:
-                    set_theme(page, theme, ticker)
-                    key = f"{ticker} {width} {theme}"
-                    faults = check_page(page, key, width, report["pages"])
-                    r = report["pages"][key]
-                    print(f"{key:18}: {r['texts_checked']} texts, {r['charts']} charts "
-                          f"(widest {r['widest_chart_px']} px), {len(faults)} faults")
-                    fail(faults)
-                steps, faults = walk_links(page)
-                report["links"][f"{ticker} {width}"] = {"steps": steps, "faults": faults}
-                print(f"{ticker} {width} px: {len(steps)} section links, {len(faults)} faults")
-                fail(faults)
-                if width < 768:
-                    s = page.js(SLIDERS_JS)
-                    faults = slider_faults(s)
-                    report["sliders"][f"{ticker} {width}"] = {"sliders": len(s["sliders"]), "faults": faults}
-                    print(f"{ticker} {width} px: {len(s['sliders'])} sliders, {len(faults)} faults")
-                    fail(faults)
-                    motion, faults = motion_check(page)
-                    report["motion"][f"{ticker} {width}"] = {**motion, "faults": faults}
-                    print(f"{ticker} {width} px: reduced motion {motion['reduce']}, smooth "
-                          f"{motion['no-preference']}, {len(faults)} faults")
-                    fail(faults)
-            # The same page made narrow and wide again: the charts follow.
-            for width in (375, 1280):
-                set_width(page, width)
-                settle(page, 2.5)
-                key = f"{ticker} 1280 -> {width}" if width == 375 else f"{ticker} 375 -> 1280"
-                faults = check_page(page, key, width, report["resize"])
-                r = report["resize"][key]
-                print(f"resized {key}: {r['charts']} charts (widest {r['widest_chart_px']} px), "
-                      f"{len(faults)} faults")
-                fail(faults)
-        # The Watchlist tab with its Risk card, at the same widths and themes.
-        for width in WIDTHS:
-            set_width(page, width)
-            open_watchlist(page, base)
-            for theme in THEMES:
-                set_watchlist_theme(page, theme)
-                key = f"Watchlist {width} {theme}"
-                faults = check_page(page, key, width, report["watchlist"], "watchlist-view")
-                r = report["watchlist"][key]
-                print(f"{key:22}: {r['texts_checked']} texts, {r['charts']} charts "
-                      f"(widest {r['widest_chart_px']} px), {len(faults)} faults")
-                fail(faults)
-        set_width(page, 375)
-        motion, faults = watchlist_motion(page, base)
-        report["watchlist_motion"] = {**motion, "faults": faults}
-        print(f"Watchlist motion: {motion['no-preference']['transitions']} -> reduced "
-              f"{motion['reduce']['transitions']}, {len(faults)} faults")
-        fail(faults)
-        if args.shots:
+        page.call("Page.enable")
+        page.call("Page.addScriptToEvaluateOnNewDocument", source=RECORD_JS)
+        report["browser"] = page.call("Browser.getVersion")["product"]
+        if name == WATCHLIST:
+            check_watchlist(page, base, report, say)
+        elif name == SHOTS_PART:
             screenshots(page, base)
+        else:
+            check_company(page, base, name, width, report, say)
     finally:
         browser.terminate()
         app.terminate()
         browser.wait(10)
         app.wait(10)
+    return report, lines
+
+
+def check_company(page: Page, base: str, ticker: str, width: int, report: dict, say) -> None:
+    set_width(page, width)
+    load(page, base, ticker)
+    heights = page.js("window.__edHeights")
+    faults = height_faults(heights)
+    moved = {k: round(abs(h["content"] - h["skeleton"])) for k, h in heights.items()
+             if None not in (h["content"], h["skeleton"])}
+    report["loading"][f"{ticker} {width}"] = {"sections": len(moved), "moved_px": moved, "faults": faults}
+    say(f"{ticker} {width} px: {len(moved)} skeletons, the furthest from its content by "
+        f"{max(moved.values(), default=0)} px", faults)
+    for theme in THEMES:
+        set_theme(page, theme, ticker)
+        key = f"{ticker} {width} {theme}"
+        faults = check_page(page, key, width, report["pages"])
+        r = report["pages"][key]
+        say(f"{key:18}: {r['texts_checked']} texts, {r['tables']} tables, {r['charts']} charts "
+            f"(widest {r['widest_chart_px']} px)", faults)
+    steps, faults = walk_links(page)
+    report["links"][f"{ticker} {width}"] = {"steps": steps, "faults": faults}
+    say(f"{ticker} {width} px: {len(steps)} section links", faults)
+    if width < 768:
+        s = page.js(SLIDERS_JS)
+        faults = slider_faults(s)
+        report["sliders"][f"{ticker} {width}"] = {"sliders": len(s["sliders"]), "faults": faults}
+        say(f"{ticker} {width} px: {len(s['sliders'])} sliders", faults)
+        motion, faults = motion_check(page)
+        report["motion"][f"{ticker} {width}"] = {**motion, "faults": faults}
+        say(f"{ticker} {width} px: reduced motion {motion['reduce']}, smooth {motion['no-preference']}", faults)
+    if width >= 1200:
+        value, faults = slider_moves_the_value(page)
+        report["value_tile"][ticker] = {**value, "faults": faults}
+        say(f"{ticker} {width} px: value tile {value['before']['tile']}, one step up "
+            f"{value['moved']['tile']} ({value['moved']['note']})", faults)
+    # The same page made narrow and wide again: the charts follow.
+    if width != max(WIDTHS):
+        return
+    for width in (375, 1280):
+        set_width(page, width)
+        settle(page, 2.5)
+        key = f"{ticker} 1280 -> {width}" if width == 375 else f"{ticker} 375 -> 1280"
+        faults = check_page(page, key, width, report["resize"])
+        r = report["resize"][key]
+        say(f"resized {key}: {r['charts']} charts (widest {r['widest_chart_px']} px)", faults)
+
+
+def check_watchlist(page: Page, base: str, report: dict, say) -> None:
+    """The Watchlist tab with its Risk card, at the same widths and themes."""
+    for width in WIDTHS:
+        set_width(page, width)
+        open_watchlist(page, base)
+        for theme in THEMES:
+            set_watchlist_theme(page, theme)
+            key = f"Watchlist {width} {theme}"
+            faults = check_page(page, key, width, report["watchlist"], "watchlist-view")
+            r = report["watchlist"][key]
+            say(f"{key:22}: {r['texts_checked']} texts, {r['charts']} charts "
+                f"(widest {r['widest_chart_px']} px)", faults)
+    set_width(page, 375)
+    motion, faults = watchlist_motion(page, base)
+    report["watchlist_motion"] = {**motion, "faults": faults}
+    say(f"Watchlist motion: {motion['no-preference']['transitions']} -> reduced "
+        f"{motion['reduce']['transitions']}", faults)
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--shots", action="store_true", help="also write the screenshots under docs/screenshots")
+    ap.add_argument("--tickers", nargs="*", default=list(TICKERS))
+    ap.add_argument("--jobs", type=int, default=max(1, min(9, (os.cpu_count() or 1) // 3)),
+                    help="parts run side by side (default: a third of the cores, at most 9)")
+    args = ap.parse_args()
+    if not any(c and Path(c).exists() for c in CHROME_CANDIDATES):
+        print("Google Chrome not found; set CHROME to its path", file=sys.stderr)
+        return 1
+
+    def git(*cmd: str) -> str:
+        return subprocess.run(["git", *cmd], cwd=ROOT, capture_output=True, text=True).stdout.strip()
+
+    run = {"commit": git("rev-parse", "HEAD"),
+           "uncommitted_changes": bool(git("status", "--porcelain", "--untracked-files=no")),
+           "browser": None, "tickers": args.tickers, "widths": list(WIDTHS), "themes": list(THEMES),
+           "tolerance": {"share": TOLERANCE, "px": TOLERANCE_PX}}
+    parts = [(t, w) for t in args.tickers for w in WIDTHS] + [(WATCHLIST, None)]
+    if args.shots:
+        parts.append((SHOTS_PART, None))
+    report: dict = {"run": run}
+    failed = False
+    with ThreadPoolExecutor(args.jobs) as pool:
+        for piece, lines in pool.map(run_part, parts):
+            run["browser"] = piece.pop("browser")
+            for k, v in piece.items():
+                if isinstance(v, dict) and k != "watchlist_motion":
+                    report.setdefault(k, {}).update(v)
+                elif v is not None:
+                    report[k] = v
+            print("\n".join(lines), flush=True)
+            failed = failed or any(x.startswith("  fault: ") for x in lines)
     report["passed"] = not failed
     OUT.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     print(f"wrote {OUT.relative_to(ROOT)}; {'passed' if not failed else 'FAILED'}")
