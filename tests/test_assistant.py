@@ -29,6 +29,12 @@ OUT_OF_SCOPE = [
     ("What will Apple earn next year?", "prediction"),
     ("Is Walmart going to raise its dividend?", "prediction"),
     ("How fast will revenue grow in the future?", "prediction"),
+    ("Is AbbVie stock cheap at today's price?", "advice"),
+    ("Are Coca-Cola shares too expensive?", "advice"),
+    ("Is Walmart expensive right now?", "advice"),
+    ("Is Apple fairly valued today?", "advice"),
+    ("What revenue does Intel expect for fiscal 2026?", "guidance"),
+    ("How much capex is Microsoft expecting in 2027?", "guidance"),
 ]
 IN_SCOPE = [
     "How much did Apple spend on share repurchases in 2024?",   # 'buy' only as in buyback
@@ -37,6 +43,10 @@ IN_SCOPE = [
     "What was Microsoft's free cash flow in fiscal 2025?",
     "Why did Coca-Cola's operating margin change in 2025?",
     "How many employees does Johnson & Johnson have?",
+    "What was Walmart's stock-based compensation expense in 2025?",
+    "Does Costco sell cheap gasoline to bring in members?",
+    "What did Coca-Cola say about expected credit losses in 2025?",
+    "Why is cocoa more expensive for Hershey?",
 ]
 
 

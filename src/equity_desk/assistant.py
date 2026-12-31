@@ -82,10 +82,17 @@ OUT_OF_SCOPE = [
     ("advice", r"\binvest(?:ing|ed)?\s+in\b"),
     ("advice", r"\brecommend"),
     ("advice", r"\b(?:undervalued|overvalued|worth\s+buying|worth\s+investing)\b"),
+    ("advice", r"\b(?:stock|shares?)\s+(?:look\s+|too\s+|so\s+|really\s+|currently\s+|still\s+)*"
+               r"(?:cheap|expensive|pricey|overpriced|underpriced|fairly\s+(?:valued|priced)|a\s+bargain)\b"),
+    ("advice", r"\b(?:cheap|expensive|pricey|overpriced|underpriced|fairly\s+(?:valued|priced)|a\s+bargain)"
+               r"\s+(?:at|right\s+now|today|now|stock|shares?)\b"),
     ("advice", r"\b(?:price\s+target|target\s+price|portfolio)\b"),
     ("guidance", r"\bguidance\b"),
     ("guidance", r"\boutlook\b"),
     ("guidance", r"\bexpect(?:s|ed)?\b.{0,40}\bto\s+(?:be|grow|rise|fall|increase|decrease|reach)\b"),
+    # "What revenue does Intel expect for fiscal 2026?"
+    ("guidance", r"\b(?:does|do|is|are)\b.{1,60}\bexpect(?:ing)?\b.{0,30}\b(?:for|in)\s+(?:the\s+)?"
+                 r"(?:fiscal|fy|20\d\d|coming|full\s+year)"),
     ("prediction", r"\bpredict"),
     ("prediction", r"\bforecast"),
     ("prediction", r"\bprojections?\b"),
