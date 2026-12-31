@@ -159,7 +159,7 @@ def run(bot: asst.Assistant, held_back: bool = False) -> dict:
                            "app_uses": asst.RANKING.name, **{
                                k: v for k, v in pair(bot, dev).items() if k not in ("old", "chosen")}},
            "original": pair(bot, original_questions()),
-           # the comparison issue #189 made on its held-back half, for the record
+           # the comparison issue 189 made on its held-back half, for the record
            "first_held_back": pair(bot, load_questions("held_back"), asst.OLD_RANKING,
                                    asst.PREVIOUS_RANKING)}
     if held_back:
@@ -178,7 +178,7 @@ def report(r: dict) -> str:
                      f"{x['unanswerable_correct']:8d} of {x['unanswerable']}  {x['median_ms']:10.1f}")
     lines.append(f"  best: {d['best']}; the app uses: {d['app_uses']}")
     for key, title in (("original", "Ten original passage questions and eight unanswerable ones"),
-                       ("first_held_back", "Held-back half of issue #189, part of development now"),
+                       ("first_held_back", "Held-back half of issue 189, part of development now"),
                        ("held_back", "New held-back set")):
         if key not in r:
             continue

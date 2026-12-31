@@ -70,7 +70,7 @@ NOT_FOUND = "Not in the stored data."
 MIN_PASSAGE_SCORE = 0.10    # TF-IDF cosine of question and passage
 MIN_TERM_COVERAGE = 0.6     # share of the question's own words found in the passage
 OLD_RANKING = srch.Ranking("tfidf")     # the first one, kept as a baseline
-PREVIOUS_RANKING = srch.Ranking("bm25", sections=True, figures=True)     # until issue #197
+PREVIOUS_RANKING = srch.Ranking("bm25", sections=True, figures=True)     # until issue 197
 # Chosen on the two old halves of data/passage_questions.json (passage_benchmark.py);
 # the new held-back set was scored after this was set.
 RANKING = srch.Ranking("bm25", sections=True, figures=True, synonyms=True, sentences=True)
