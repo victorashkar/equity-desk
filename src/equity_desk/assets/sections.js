@@ -1,4 +1,5 @@
-/* The Company view's section menu (views/company.section_menu).
+/* The Company view's section menu (views/company.section_menu) and the
+   overview's tiles (views/overview.tile), which move the page the same way.
 
    1. A link moves the page to its section and the keyboard focus with it:
       the section gets tabindex -1 and focus(), so the next Tab continues
@@ -99,17 +100,21 @@
     const t = target(link);
     if (!t) return;
     const smooth = !reduced.matches;
+    // A tile may name a block inside a section: the nearest menu entry is the
+    // one to mark.
+    const entry = links().find((a) => a === link || a.dataset.target === link.dataset.target) ||
+      links().find((a) => target(a) && target(a).contains(t));
     const top = t.getBoundingClientRect().top + window.scrollY - offset();
     if (!t.hasAttribute("tabindex")) t.setAttribute("tabindex", "-1");
-    pinned = link;
+    pinned = entry || null;
     pinnedUntil = Date.now() + (smooth ? 1200 : 100);
-    mark(link);
+    if (entry) mark(entry);
     window.scrollTo({top: Math.max(top, 0), behavior: smooth ? "smooth" : "auto"});
     t.focus({preventScroll: true});
   }
 
   document.addEventListener("click", (e) => {
-    const a = e.target.closest && e.target.closest("#" + MENU + " a.ed-sections-link");
+    const a = e.target.closest && e.target.closest("#" + MENU + " a.ed-sections-link, a.ed-jump");
     if (!a || e.defaultPrevented || e.button > 0 || e.metaKey || e.ctrlKey || e.shiftKey) return;
     e.preventDefault();      // no #hash in the address: the URL keeps ?ticker= only
     go(a);

@@ -17,6 +17,12 @@ read back and matched to the record it came from:
                mart.ratios_ttm; every percentile strip (rank, count, median,
                each company's dot) to mart.ratio_percentiles, the median
                recomputed in Python
+  overview     each tile's figure, word for word, to the cell or sentence of
+               the card it links to, and to the raw 10-K values, the mart row
+               or the valuation behind that; every point of its trend; 'not
+               available' with a reason exactly where the source has none; the
+               close and its 1-year change to the raw price file and the
+               snapshot; the value tile again after each slider is moved
   snapshot     to mart.valuation_snapshot, the close to the raw Yahoo file
   dcf          the cash flow table, sensitivity grid and reverse DCF by
                position to valuation.dcf, sensitivity and reverse_dcf; the
@@ -187,6 +193,7 @@ from . import queries
 from . import surface as sf
 from . import trends as trends_mod
 from . import valuation as val
+from . import watchlist
 from . import working_capital as wc
 from . import capital_allocation as ca
 from . import credit as cr
@@ -540,6 +547,18 @@ def raw_close_on_or_before(extract_dir: Path, ticker: str, day: str | None) -> t
             if r["close"] and (day is None or r["date"] <= day) and (best is None or r["date"] > best[1]):
                 best = (float(r["close"]), r["date"])
     return best
+
+
+def raw_year_change(extract_dir: Path, ticker: str) -> tuple[float, float, str] | None:
+    """(change, earlier close, its date): the latest raw close over the raw
+    close on or before the same day a year earlier; None when there is none."""
+    last = raw_close_on_or_before(extract_dir, ticker, None)
+    if last is None:
+        return None
+    y, m, d = (int(x) for x in last[1].split("-"))
+    day = f"{y - 1}-{m:02d}-{28 if (m, d) == (2, 29) else d:02d}"
+    base = raw_close_on_or_before(extract_dir, ticker, day)
+    return None if base is None else (last[0] / base[0] - 1, base[0], base[1])
 
 
 def raw_range(extract_dir: Path, ticker: str, weeks: int = 52) -> tuple[float, float, str, str] | None:
@@ -1367,6 +1386,11 @@ def check_snapshot(card: Card, src: Sources, comp) -> None:
         p.add("date", snap["shares_as_of"], "mart.valuation_snapshot.shares_as_of")
         p.add("date", snap["price_date"], "mart.valuation_snapshot.price_date")
         p.add("fy", snap["fiscal_year"], "mart.valuation_snapshot.fiscal_year")
+        year = raw_year_change(src.extract_dir, t)
+        if year:
+            p.add("pct", year[0], "1-year change recomputed from the raw Yahoo file")
+            p.add("usd", year[1], "raw Yahoo close one calendar year earlier")
+            p.add("date", year[2], "date of the raw Yahoo close one calendar year earlier")
         close = raw_close_on_or_before(src.extract_dir, t, str(snap["price_date"]))
         if close is None or abs(close[0] - snap["price"]) > 1e-9 or close[1] != str(snap["price_date"]):
             card.ledger.add(False, t, card.card, "snapshot close", str(snap["price"]), "usd",
@@ -1376,6 +1400,217 @@ def check_snapshot(card: Card, src: Sources, comp) -> None:
                     "mart.valuation_snapshot row" if row is not None else "no snapshot row")
     for where, text in texts(comp, set()):
         card.prose(text, p, f"snapshot{where}")
+
+
+def _printed(table, label: str, column: str) -> str | None:
+    """The figure a table prints in the row `label` under the head `column`."""
+    head, body = rows_of(table)
+    at = [text_of(h) for h in head].index(column)
+    for cells in body:
+        if re.sub(r" explain$", "", text_of(cells[0])) == label:
+            return own_text(cells[at]) or text_of(cells[at])
+    return None
+
+
+def check_overview(card: Card, src: Sources, head, tiles: list, value, shown: dict,
+                   inputs: val.Inputs, panel) -> None:
+    """The overview against the rendered cards it links to (`shown`, `panel`)
+    and against the sources behind them."""
+    con, t = src.con, src.ticker
+    by = {x.key: x for x in [*tiles, value]}
+    last = con.execute("SELECT max(fiscal_year) FROM mart.ratios WHERE ticker = ?", [t]).fetchone()[0]
+    fy = f"FY{last}"
+    raw = {y: src.years.get(y, {}) for y in range(last - 60, last + 1)}
+
+    def over(y, a, b, sign=None):
+        x, z = raw[y].get(a), raw[y].get(b)
+        if x is None or z is None:
+            return None
+        return x - z if sign else (x / z if z else None)
+
+    def same(key: str, where: str, printed: str | None) -> None:
+        """The tile prints exactly what its card prints."""
+        tile = by[key]
+        ok = printed is not None and tile.value == (printed or NA)
+        card.ledger.add(ok, t, card.card, f"{key} against {where}", tile.value, "same text",
+                        f"{where} prints it" if ok else f"{where} prints {printed!r}")
+
+    def figure(key: str, source, label: str) -> None:
+        """The tile holds `source`; a missing one says why."""
+        tile = by[key]
+        card.cell(tile.value, source, label, key)
+        card.ledger.add(source is not None or (tile.value == NA and bool(tile.note.strip())), t, card.card,
+                        f"{key} reason", tile.note[:80], "not available", f"{label}: a reason where it is missing")
+
+    def trend(key: str, source: dict, against: dict | None = None) -> None:
+        """Every point of the drawn history, its gaps included."""
+        tr_ = by[key].trend
+        if tr_ is None:
+            return
+        for i, (period, v) in enumerate(tr_.points):
+            card.value(v, source.get(period), 1e-9 * abs(v or 1), f"{key} of {period}", f"{key} trend {period}")
+            if tr_.against:
+                w = tr_.against[i]
+                card.value(w, against.get(period), 1e-9, f"WACC of {period}", f"{key} trend {period} WACC")
+
+    # The two raw-value tiles, the margin and the free cash flow.
+    figure("revenue", raw[last].get("revenue"), f"raw 10-K revenue {fy}")
+    same("revenue", "Statements", _printed(shown["income"], "Revenue", fy))
+    trend("revenue", {f"FY{y}": v.get("revenue") for y, v in raw.items()})
+    growth = _printed(shown["ratios"], "Revenue growth", fy)
+    note = by["revenue"].note
+    ok = note == f"growth {growth} on FY{last - 1}" if growth != NA else note.startswith(f"growth {NA}: ")
+    card.ledger.add(ok, t, card.card, "revenue growth against Ratios", note, "same text",
+                    f"Ratios prints {growth!r}")
+    r0, r1 = raw[last - 1].get("revenue"), raw[last].get("revenue")
+    pool = Pool()
+    pool.add("pct", r1 / r0 - 1 if r0 and r1 is not None and r0 > 0 else None, "raw revenue growth")
+    _fy_pool(pool, (last - 1, last))
+    card.prose(note, pool, "revenue growth")
+
+    nim = by["margin"].label.startswith("Net interest margin")
+    if nim:
+        marts = dict(con.execute("SELECT 'FY' || fiscal_year, value FROM mart.ratios WHERE ticker = ? "
+                                 "AND ratio = 'net_interest_margin'", [t]).fetchall())
+        card.ledger.add(inputs.is_financial, t, card.card, "margin", by["margin"].label, "not available",
+                        "a net interest margin is shown for finance filers only")
+    else:
+        marts = {f"FY{y}": over(y, "operating_income", "revenue") for y in raw}
+    figure("margin", marts.get(fy), f"{'mart.ratios net interest' if nim else 'raw 10-K operating'} margin {fy}")
+    same("margin", "Ratios", _printed(shown["ratios"], by["margin"].label.split(",")[0], fy))
+    trend("margin", marts)
+
+    cash = {f"FY{y}": over(y, "operating_cash_flow", "capex", "-") for y in raw}
+    figure("fcf", cash[fy], f"raw 10-K operating cash flow less capex {fy}")
+    same("fcf", "Ratios", _printed(shown["ratios"], "Free cash flow", fy))
+    trend("fcf", cash)
+
+    # Return on capital, or a finance filer's return on equity.
+    if inputs.is_financial:
+        roe = dict(con.execute("SELECT period, roe_three_step FROM mart.ratios_dupont WHERE ticker = ? "
+                               "AND period_type = 'fiscal_year'", [t]).fetchall())
+        figure("return", roe.get(fy), f"mart.ratios_dupont ROE {fy}")
+        same("return", "DuPont", _printed(tables(shown["dupont"])[0], "Return on equity", fy))
+        trend("return", roe)
+    else:
+        rows = {f"FY{y}": (a, b) for y, a, b in con.execute(
+            "SELECT fiscal_year, roic, wacc FROM mart.economic_profit WHERE ticker = ?", [t]).fetchall()}
+        roic, wacc = rows[fy]
+        figure("return", roic, f"mart.economic_profit ROIC {fy}")
+        table = next((x for x in tables(shown["ep"]) if x.id == "ep-history"), None)
+        cells = ((_printed(table, fy, "ROIC"), _printed(table, fy, "WACC")) if table is not None else (NA, NA))
+        same("return", "Return on capital", cells[0])
+        note = by["return"].note
+        ok = f"against a WACC of {cells[1]}" in note if wacc is not None else f"WACC {NA}: " in note
+        card.ledger.add(ok, t, card.card, "WACC against Return on capital", note, "same text",
+                        f"Return on capital prints {cells[1]!r}")
+        pool = Pool()
+        pool.add("pct", wacc, "mart.economic_profit.wacc")
+        _fy_pool(pool, raw)
+        card.prose(note, pool, "return note")
+        trend("return", {k: v[0] for k, v in rows.items()}, {k: v[1] for k, v in rows.items()})
+
+    # P/E and its place in the company's own month ends.
+    hist = con.execute("SELECT month_end, pe FROM mart.multiples_history WHERE ticker = ? ORDER BY month_end",
+                       [t]).fetchall()
+    pe, vals = hist[-1][1] if hist else None, [v for _, v in hist if v is not None]
+    figure("pe", pe, "mart.multiples_history latest P/E")
+    sentence, note = shown["history"], by["pe"].note
+    if pe is not None:
+        ok = f"P/E {by['pe'].value} at the latest close" in sentence
+        card.ledger.add(ok, t, card.card, "pe against Valuation history", by["pe"].value, "same text", sentence[:120])
+        pool = Pool()
+        pool.add("count", len(vals), "month ends with a P/E in mart.multiples_history")
+        if len(vals) >= mh.MIN_POINTS:
+            below = sum(v < pe for v in vals)
+            pool.add("ordinal", 100 * below / (len(vals) - 1), "PERCENT_RANK of the latest P/E, recomputed")
+            place = note.split(" percentile")[0]
+            card.ledger.add(f"the {place} percentile of its own history" in sentence, t, card.card,
+                            "pe percentile against Valuation history", place, "same text", sentence[:160])
+        card.prose(note, pool, "pe percentile")
+    else:
+        card.ledger.add(note in sentence, t, card.card, "pe reason against Valuation history", note,
+                        "same text", sentence[:160])
+    trend("pe", {d.strftime("%b %Y"): v for d, v in hist})
+
+    # The value per share, at the default and with every slider moved.
+    check_overview_value(card, src, value, inputs, panel, {})
+
+    # The head: name, industry, year end, close and 1-year change.
+    name, industry = con.execute("SELECT name, sic_description FROM raw.companies WHERE ticker = ?", [t]).fetchone()
+    text = text_of(head)
+    card.ledger.add(name in text and (industry or "") in text, t, card.card, "head", text[:80], "same text",
+                    "name and industry in raw.companies")
+    pool = src.base_pool()
+    _fy_pool(pool, (last,))
+    pool.add("number", last, "the latest fiscal year")
+    pool.add("date", con.execute("SELECT max(period_end) FROM mart.economic_profit WHERE ticker = ? "
+                                 "AND fiscal_year = ?", [t, last]).fetchone()[0], "its period end")
+    pool.add("number", 1, "one year")
+    year = raw_year_change(src.extract_dir, t)
+    if year:
+        pool.add("pct", year[0], "1-year change recomputed from the raw Yahoo file")
+        pool.add("usd", year[1], "raw Yahoo close a year earlier")
+        pool.add("date", year[2], "its date")
+    for where, piece in texts(head, set()):
+        if piece not in (name, industry):
+            card.prose(piece, pool, f"head{where}")
+    snap = dict(definitions(shown["snapshot"]))
+    link = next((x for x in walk(head) if type(x).__name__ == "A"), None)
+    prints = text_of(link) if link is not None else ""
+    ok = "Close" in snap and all(x in prints for x in (snap["Close"].split(" on ")[0], snap["Close"].split(" on ")[1]))
+    card.ledger.add(ok, t, card.card, "close against the snapshot", prints, "same text", snap.get("Close", NA))
+    change = snap.get("Change in 1 year", NA).split(" from ")[0]
+    card.ledger.add(change in prints, t, card.card, "1-year change against the snapshot", prints, "same text", change)
+
+    # Each hover: the tag, accession, formula and the trend's two ends.
+    for x in by.values():
+        pool = src.base_pool()
+        _fy_pool(pool, raw)
+        if x.trend is not None:
+            for period, v in x.trend.points:
+                pool.add({"usd": "usd", "pct": "pct", "times": "x"}[x.trend.kind], v, f"{x.key} of {period}")
+                if re.fullmatch(r"\w{3} \d{4}", period):
+                    d = next(m for m, _ in hist if m.strftime("%b %Y") == period)
+                    pool.add("date", d.strftime("%Y-%m"), "a month end in mart.multiples_history")
+        for (d,) in con.execute("SELECT DISTINCT period_end FROM mart.multiples_history WHERE ticker = ? AND "
+                                "period_end IS NOT NULL UNION SELECT period_end FROM mart.economic_profit "
+                                "WHERE ticker = ?", [t, t]).fetchall():
+            pool.add("date", d, "a period end")
+        card.prose(x.hover, pool, f"{x.key} hover")
+
+
+def check_overview_value(card: Card, src: Sources, tile, inputs: val.Inputs, panel, ov: dict) -> None:
+    """The value tile against the definition the DCF (or residual income)
+    card prints at the same sliders, and against the valuation."""
+    t = src.ticker
+    term = "Residual income value per share" if inputs.is_financial else "DCF value per share"
+    printed = dict(definitions(panel)).get(term)
+    card.ledger.add(tile.value == (printed or NA), t, card.card, "value against its card", tile.value,
+                    "same text", f"{term} prints {printed or NA!r}")
+
+    def worth(o: dict) -> float | None:
+        if inputs.is_financial:
+            a = None if inputs.ri_missing else inputs.ri_assumptions(o)
+            return None if a is None else val.residual_income(inputs.book_equity, inputs.shares, a).per_share
+        a = None if inputs.base is None else inputs.assumptions(o)
+        return None if a is None else val.dcf(inputs.base, a).per_share
+
+    value, default = worth(ov), worth({})
+    card.cell(tile.value, value, "the valuation's value per share", "value")
+    card.ledger.add(value is not None or bool(tile.note.strip()), t, card.card, "value reason", tile.note[:80],
+                    "not available", "a reason where it is missing")
+    off = any(v is not None for k, v in ov.items() if k not in (val.MID_YEAR, val.COUNT_SBC, val.SYNTHETIC_DEBT))
+    card.ledger.add(tile.changed == off and (not off or "; default " in tile.note), t, card.card,
+                    "value marked as changed", str(tile.changed), "same text", f"a slider is off its default: {off}")
+    close = raw_close_on_or_before(src.extract_dir, t, None)
+    pool = Pool()
+    pool.add("usd", default, "the default value per share")
+    if close:
+        pool.add("usd", close[0], "raw Yahoo price file, latest close")
+        if value is not None:
+            pool.add("pct", value / close[0] - 1, "the value over the raw close, less one")
+    card.prose(tile.note, pool, "value note")
 
 
 def add_class_rows(p: Pool, src: Sources) -> None:
@@ -3784,6 +4019,7 @@ def check_company(ledger: Ledger, ctx: Context, ticker: str) -> None:
     from .views import quality as qv
     from .views import football as fv
     from .views import history as hv
+    from .views import overview as ovv
     from .views import projection as pv
     from .views import residual as rv
     from .views import scenarios as sv
@@ -3795,19 +4031,24 @@ def check_company(ledger: Ledger, ctx: Context, ticker: str) -> None:
     ttm = queries.latest_ttm(con, ticker)
     ttm_row = latest_ttm_row(con, ticker)
     revs = queries.revisions(con, ticker, years)
+    shown: dict = {}                     # the rendered cards the overview links to
     st = Card(ledger, ticker, "statements")
     for tab, _ in cv.STATEMENTS:
         tt = ttm if tab != "per_share" else None
         table = cv.statement_table(queries.statement(con, ticker, tab, years, tt), years, revs,
                                    tt.header(tab) if tt else None)
         check_statements(st, src, tab, table, years, ttm_row if tt else None, revs)
+        shown.setdefault("income", table)
     name = con.execute("SELECT name FROM raw.companies WHERE ticker = ?", [ticker]).fetchone()[0]
     for basis in ("fy", "ttm"):
         table = cv.ratios_panel(con, ticker, years, name, basis)
+        shown.setdefault("ratios", tables(table)[0])
         check_ratios(Card(ledger, ticker, "ratios" if basis == "fy" else "percentiles"),
                      src, table, years, ttm_row, basis, cells=basis == "fy")
-    check_snapshot(Card(ledger, ticker, "snapshot"), src,
-                   cv.snapshot_card(queries.valuation_snapshot(con, ticker)))
+    quote = watchlist.quote(con, ticker)
+    shown["snapshot"] = cv.snapshot_card(queries.valuation_snapshot(con, ticker),
+                                         year=quote.changes["1y"] if quote else None)
+    check_snapshot(Card(ledger, ticker, "snapshot"), src, shown["snapshot"])
     inputs = val.company_inputs(con, ticker)
     peers = [p.ticker for p in ctx.peer_model.peers.get(ticker, [])]
     # A finance filer gets the residual income card instead of the DCF card
@@ -3881,6 +4122,7 @@ def check_company(ledger: Ledger, ctx: Context, ticker: str) -> None:
     check_quarters(Card(ledger, ticker, "quarterly trends"), con, qfigs, qnote)
     dfig, datt, deq, dtable = dpv.dupont_panel(con, ticker, True)
     check_dupont(Card(ledger, ticker, "dupont"), src, dfig, datt, deq, dtable)
+    shown["dupont"] = dtable
     check_quality(Card(ledger, ticker, "quality"), src, *qv.quality_panel(con, ticker))
     from .views import working_capital as wcv
     check_working_capital(Card(ledger, ticker, "working capital"), src,
@@ -3889,11 +4131,31 @@ def check_company(ledger: Ledger, ctx: Context, ticker: str) -> None:
     check_capital_allocation(Card(ledger, ticker, "capital allocation"), src,
                              *cav.capital_allocation_panel(con, ticker, True))
     from .views import economic_profit as epv
-    check_economic_profit(Card(ledger, ticker, "economic profit"), src,
-                          *epv.economic_profit_panel(con, ticker, True))
+    efig, shown["ep"] = epv.economic_profit_panel(con, ticker, True)
+    check_economic_profit(Card(ledger, ticker, "economic profit"), src, efig, shown["ep"])
     for multiple, _ in mh.MULTIPLES:
         fig, text = hv.history_panel(con, ticker, multiple, True)
+        text = text_of(text)             # a sentence, or the empty state
         check_history(Card(ledger, ticker, "valuation history"), src, multiple, fig, text)
+        shown.setdefault("history", text)
+    overview = Card(ledger, ticker, "overview")
+    company = next(c for c in queries.companies(con) if c["ticker"] == ticker)
+    check_overview(overview, src, ovv.head(con, company), ovv.stored_tiles(con, ticker),
+                   ovv.value_tile(inputs, ov), shown, inputs, panel)
+    # Each slider moved one step up in turn, as the app reads it.
+    for i, spec in enumerate(val.RI_SPECS if inputs.is_financial else val.SPECS):
+        if values[i] is None:
+            continue
+        there = [*values]
+        up = values[i] + spec.step * spec.scale
+        there[i] = up if up <= spec.high * spec.scale else values[i] - spec.step * spec.scale
+        if inputs.is_financial:
+            o = rv.overrides_from_ri_sliders(there, inputs)
+            moved = rv.ri_outputs(inputs, o)[0]
+        else:
+            o = dv.overrides_from_sliders(there, inputs=inputs)
+            moved = dv.dcf_outputs(inputs, o)[0]
+        check_overview_value(overview, src, ovv.value_tile(inputs, o), inputs, moved, o)
     from .views import rules_backtest as rbv
     check_rule_test(Card(ledger, ticker, "rule test"), src, *rbv.rule_test_panel(con, ticker))
     from .views import chance as chv

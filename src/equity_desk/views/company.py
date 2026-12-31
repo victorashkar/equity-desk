@@ -16,9 +16,10 @@ from .. import percentiles as pct
 from .. import queries
 from .. import working_capital as wc
 from ..queries import fmt
+from ..watchlist import Change
 from . import theme
 from .common import (FIN_TABLE, company_options, definition_list, empty_state, field_label, none_figure,
-                     tab_bar)
+                     signed_pct, tab_bar)
 from .chart_data import graph_with_data
 from .dcf import dcf_card
 from .dupont import dupont_card
@@ -29,6 +30,7 @@ from .economic_profit import economic_profit_card
 from .history import history_card
 from .projection import projection_card
 from .learn import EXPLAIN_HINT, explain_result
+from .overview import overview_section
 from .residual import ri_card
 from .rules_backtest import rule_test_section
 from .segments import segment_card
@@ -238,7 +240,8 @@ def peers_card(model: pr.PeerModel, ticker: str) -> dbc.Card:
         link])])
 
 
-def snapshot_card(snap: dict | None, cov: queries.Coverage | None = None) -> dbc.Card:
+def snapshot_card(snap: dict | None, cov: queries.Coverage | None = None,
+                  year: Change | None = None) -> dbc.Card:
     """The multiples at the latest close; `year` is the close's change over
     one year (watchlist.quote), the figure the overview prints."""
     if snap is None:
@@ -257,6 +260,8 @@ def snapshot_card(snap: dict | None, cov: queries.Coverage | None = None) -> dbc
         eps += f" / {snap['eps_split_factor']:.4g} for the splits since the 10-K"
     items = [
         ("Close", f"${snap['price']:,.2f} on {snap['price_date']}"),
+        ("Change in 1 year", f"{signed_pct(year.pct)} from ${year.base_close:,.2f} on {year.base_date}"
+         if year else queries.NOT_AVAILABLE),
         ("Shares outstanding", shares),
         ("Market cap", fmt(snap["market_cap"], "usd")),
         ("Enterprise value", fmt(snap["enterprise_value"], "usd")),
@@ -364,7 +369,7 @@ def price_figure(rows: list[tuple], symbol: str, dark: bool = True,
 # of the section menu moves to, and the link's text. The residual income card
 # replaces the DCF and Projection cards for a finance filer; assets/sections.js
 # hides the links of whichever is not shown.
-SECTIONS = [("statements-section", "Statements"), ("price-section", "Price"),
+SECTIONS = [("overview", "Overview"), ("statements-section", "Statements"), ("price-section", "Price"),
             ("rule-test", "Rule test"),
             ("seg-card", "Segments"), ("dupont-card", "DuPont"), ("quality-card", "Quality"),
             ("wc-card", "Working capital"), ("ca-card", "Capital allocation"),
@@ -387,7 +392,7 @@ def section_menu() -> html.Nav:
 
 
 def company_view(companies: list[dict], symbol_options: list[dict]) -> html.Div:
-    """The Company tab: statements and ratios on the left,
+    """The Company tab: the overview (views/overview.py), then statements and ratios on the left,
     the price chart and valuation snapshot on the right, the rule test under them, then the DuPont parts of ROE, the earnings quality and
     distress scores, the working capital cycle, the capital allocation, the trends and bridge, the
     valuation history, the nearest peers and the DCF card, under a sticky menu
@@ -407,7 +412,8 @@ def company_view(companies: list[dict], symbol_options: list[dict]) -> html.Div:
                      html.Div(id="address-note", role="status", **{"aria-live": "polite"})], md=8),
         ], className="mb-3"),
         section_menu(),
-        dbc.Row([
+        overview_section(),
+        dbc.Row(className="mt-3", children=[
             dbc.Col([
                 tab_bar(STATEMENTS, "statement-tab", "income"),
                 # Later 10-Ks mostly revise older years, so more years show more

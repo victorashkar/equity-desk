@@ -1,7 +1,7 @@
 """Dash app: lays out the tabs and wires their callbacks; views/ builds each tab's parts:
 
 - Screener: range filters over every company and a scatter of the ones that pass, by SIC division.
-- Company: statements, ratios, snapshot, price chart, a costed test of an indicator rule on past prices, ROE split into its DuPont parts, quality scores, the working capital cycle, where the cash went, ROIC against the WACC, trends and a revenue to free cash flow
+- Company: an overview of the key figures, statements, ratios, snapshot, price chart, a costed test of an indicator rule on past prices, ROE split into its DuPont parts, quality scores, the working capital cycle, where the cash went, ROIC against the WACC, trends and a revenue to free cash flow
   bridge, each multiple against its own month-end history, peers with reasons, and a DCF with
   sliders, the return on new capital they imply, the Treasury yield curve behind its rate, its beta regression, a waterfall of what moved the value, grid, football field, exit-multiple check, scenarios,
   tornado, a Monte Carlo of the value, 3D view, the credit rating behind its cost of debt, the statements projected behind it (finance filers: residual income); print: /summary/<T>.
@@ -38,6 +38,7 @@ from . import company_search as finder_mod
 from .views import company_search as search_view, risk as risk_view, simulation as sim_view, theme as theme_view
 from .views import income_flow as flow_view
 from .views import address as address_view
+from .views import overview as overview_view
 from .views import attribution as attribution_view, beta as beta_view, chart_data, download, dupont as dupont_view, history as history_view, projection as projection_view, quality as quality_view, rates as rates_view, scatter as scatter_view, summary as summary_view, terminal as terminal_view, working_capital as wc_view, capital_allocation as ca_view, credit as credit_view, economic_profit as ep_view, segments as seg_view, rules_backtest as rules_view
 from .views.ask import ask_controls, ask_result
 from .views.common import controls_and_result, page, tab_bar
@@ -158,6 +159,7 @@ def create_app(db: duckdb.DuckDBPyConnection, watchlists: wl.WatchlistStore | No
     _compare_callbacks(app, db, {c["ticker"]: c["name"] for c in companies})
     _watchlist_callbacks(app, db, store, {c["ticker"]: c["name"] for c in companies})
     risk_view.register(app, db, store)
+    overview_view.register(app, db, companies)
     _library_and_ask_callbacks(app, db, passage_index, assistant)
     _screener_callbacks(app, db)
     _revisions_callbacks(app, db)
@@ -297,7 +299,9 @@ def _company_callbacks(app: Dash, db, companies: list[dict], cov: queries.Covera
                   Output("peers", "children"), Input("ticker", "value"))
     def _company(ticker):
         con = db.cursor()
-        return (snapshot_card(queries.valuation_snapshot(con, ticker), cov),
+        quote = wl.quote(con, ticker)
+        return (snapshot_card(queries.valuation_snapshot(con, ticker), cov,
+                              quote.changes["1y"] if quote else None),
                 filing_links(queries.filings(con, ticker)),
                 peers_card(peer_model, ticker))
 
