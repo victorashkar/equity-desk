@@ -1156,6 +1156,14 @@ step adds trading, broker connections or investment advice.
   adds the deflated Sharpe ratio for the settings tried and repeats all of it at
   twice the cost. Of 416 runs (four rules, 104 symbols) 7 pass the 5% test, 0
   after the correction for 416 tests, and 8 and 0 at twice the cost.
+- After 1.0.0 (issue #189): the Ask tab ranks passages by BM25 with a boost for
+  the section a question points to and quotes a sentence with a figure when
+  asked for one. The ranking was chosen among 16 on 30 hand-labelled questions
+  (21 right against 7 for TF-IDF) and then scored on 30 held back about other
+  companies: 19 against 10. Merging neighbouring passages did not help and is
+  left out. The ten original passage questions go from 5 to 6, and all 88
+  advice and forecast questions are refused (76 before). Still open: 11 of the
+  30 held-back questions, and new questions for the next change.
 
 ## Design changes
 

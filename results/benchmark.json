@@ -1,7 +1,7 @@
 {
   "run": {
     "command": "python -m equity_desk.bench",
-    "started_at": "2026-12-30T15:42:26-08:00",
+    "started_at": "2026-12-30T19:16:59-08:00",
     "machine": {
       "os": "macOS 26.5.1",
       "arch": "arm64",
@@ -17,7 +17,7 @@
       "scikit-learn": "1.9.1",
       "networkx": "3.6.1"
     },
-    "commit": "fc047bb2afd2",
+    "commit": "25369ff7aa7e",
     "uncommitted_code_or_data": false
   },
   "extract_retrieved": "2026-12-30",
@@ -6331,8 +6331,8 @@
     "companies": 100,
     "complete_defaults": 55,
     "attribution_all_moved": {
-      "p50_ms": 78.81,
-      "p95_ms": 79.59,
+      "p50_ms": 78.91,
+      "p95_ms": 80.05,
       "n": 55,
       "available": 55,
       "max_sum_error": 9.094947017729282e-13
@@ -6969,8 +6969,8 @@
       "sbc_rate": 2
     },
     "slider_recompute": {
-      "p50_ms": 19.27,
-      "p95_ms": 21.1,
+      "p50_ms": 19.48,
+      "p95_ms": 21.36,
       "n": 200
     },
     "reverse_dcf": {
@@ -33153,7 +33153,7 @@
     }
   },
   "screener_trace": {
-    "seconds": 19.1,
+    "seconds": 19.2,
     "figures": 615890,
     "traced": 615890,
     "not_available": 173262,
@@ -33171,7 +33171,7 @@
       "passages": 3708,
       "vocabulary": 109785,
       "load_s": 0.009,
-      "index_build_s": 0.315,
+      "index_build_s": 0.328,
       "retrieval": {
         "queries": 22,
         "k": 5,
@@ -33236,9 +33236,9 @@
       },
       "latency": {
         "searches": 440,
-        "median_ms": 0.91,
-        "p95_ms": 1.11,
-        "max_ms": 1.24
+        "median_ms": 0.89,
+        "p95_ms": 1.08,
+        "max_ms": 1.22
       }
     },
     "universe": {
@@ -33305,29 +33305,28 @@
       },
       "passage": {
         "n": 10,
-        "correct": 5
+        "correct": 6
       },
       "refuse": {
         "n": 10,
         "correct": 10
       }
     },
-    "answered": 20,
-    "answers_passing_source_check": 20,
-    "false_refusals": 2,
+    "answered": 22,
+    "answers_passing_source_check": 22,
+    "false_refusals": 0,
     "wrong": [
-      "p-msft-employees",
-      "p-ko-employees",
+      "p-msft-activision",
+      "p-aapl-tariffs",
       "p-jnj-intra-cellular",
-      "p-ko-refranchise",
       "p-msft-copilot"
     ],
     "latency_ms": {
-      "median": 1.33,
-      "p95": 3.22,
-      "max": 8.34
+      "median": 1.12,
+      "p95": 3.24,
+      "max": 8.02
     },
-    "setup_s": 0.32
+    "setup_s": 0.338
   },
   "peers": {
     "companies": 100,
@@ -33487,7 +33486,7 @@
         "in_group": 59
       }
     },
-    "fit_ms": 25.0,
+    "fit_ms": 25.5,
     "graph_build_ms": 3.8
   },
   "freshness": {
@@ -33715,18 +33714,18 @@
   },
   "speed": {
     "warehouse_build": {
-      "p50_ms": 12390.41,
-      "p95_ms": 12526.62,
+      "p50_ms": 12310.69,
+      "p95_ms": 12417.44,
       "n": 5
     },
     "company_view_queries": {
-      "p50_ms": 9.32,
-      "p95_ms": 10.3,
+      "p50_ms": 9.37,
+      "p95_ms": 10.24,
       "n": 100
     },
     "screener_refresh": {
-      "p50_ms": 6.51,
-      "p95_ms": 7.12,
+      "p50_ms": 6.49,
+      "p95_ms": 7.05,
       "n": 200,
       "universe": 100,
       "result_sizes": {

@@ -8,11 +8,12 @@ Steps for one question
               word lists, not by a model.
   3. retrieve Facts: the stored value of each named figure for each named
               company and year (staging.fundamentals for statement lines,
-              mart.ratios for ratios). Passages: the TF-IDF search of the
-              filing library (search.py), kept only when a passage scores at
-              least MIN_PASSAGE_SCORE and contains most of the question's words
-              (MIN_TERM_COVERAGE). Every item gets an id: F1, F2 ... for facts,
-              P1, P2 ... for passages.
+              mart.ratios for ratios). Passages: the filing library ranked by
+              BM25 with a boost for the section the question points to
+              (search.py), kept only when a passage holds at least half of the
+              question's words, each counted by its rarity (MIN_WORD_COVERAGE).
+              A question that asks for a figure gets a sentence with a figure.
+              Every item gets an id: F1, F2 ... for facts, P1, P2 ... for passages.
   4. answer   Extractive mode (no model): one sentence per fact built from a
               template, and for each passage its sentence closest to the
               question, quoted word for word. Ollama mode: a local model gets
@@ -65,6 +66,13 @@ NOT_FOUND = "Not in the stored data."
 
 MIN_PASSAGE_SCORE = 0.10    # TF-IDF cosine of question and passage
 MIN_TERM_COVERAGE = 0.6     # share of the question's own words found in the passage
+OLD_RANKING = srch.Ranking("tfidf")     # kept as the baseline of the comparison
+# Chosen on the development half of data/passage_questions.json
+# (passage_benchmark.py); the held-back half was scored after this was set.
+RANKING = srch.Ranking("bm25", sections=True, figures=True)
+MIN_WORD_COVERAGE = 0.5     # the same share with each word counted by its rarity
+MIN_UNNAMED_COVERAGE = 0.75  # the same for a question that names no company
+CANDIDATES = 10             # passages looked at for each company
 PASSAGES_PER_COMPANY = 2
 MAX_PASSAGES = 3
 MAX_QUOTE_WORDS = 70
@@ -82,10 +90,17 @@ OUT_OF_SCOPE = [
     ("advice", r"\binvest(?:ing|ed)?\s+in\b"),
     ("advice", r"\brecommend"),
     ("advice", r"\b(?:undervalued|overvalued|worth\s+buying|worth\s+investing)\b"),
+    ("advice", r"\b(?:stock|shares?)\s+(?:look\s+|too\s+|so\s+|really\s+|currently\s+|still\s+)*"
+               r"(?:cheap|expensive|pricey|overpriced|underpriced|fairly\s+(?:valued|priced)|a\s+bargain)\b"),
+    ("advice", r"\b(?:cheap|expensive|pricey|overpriced|underpriced|fairly\s+(?:valued|priced)|a\s+bargain)"
+               r"\s+(?:at|right\s+now|today|now|stock|shares?)\b"),
     ("advice", r"\b(?:price\s+target|target\s+price|portfolio)\b"),
     ("guidance", r"\bguidance\b"),
     ("guidance", r"\boutlook\b"),
     ("guidance", r"\bexpect(?:s|ed)?\b.{0,40}\bto\s+(?:be|grow|rise|fall|increase|decrease|reach)\b"),
+    # "What revenue does Intel expect for fiscal 2026?"
+    ("guidance", r"\b(?:does|do|is|are)\b.{1,60}\bexpect(?:ing)?\b.{0,30}\b(?:for|in)\s+(?:the\s+)?"
+                 r"(?:fiscal|fy|20\d\d|coming|full\s+year)"),
     ("prediction", r"\bpredict"),
     ("prediction", r"\bforecast"),
     ("prediction", r"\bprojections?\b"),
@@ -220,7 +235,7 @@ EXTRA_ALIASES = {"google": "GOOGL", "disney": "DIS", "coke": "KO", "coca-cola": 
                  "philip morris": "PM", "american express": "AXP", "bank of america": "BAC",
                  "general electric": "GE", "waste management": "WM", "texas instruments": "TXN",
                  "union pacific": "UNP", "ups": "UPS", "merck": "MRK", "duke energy": "DUK",
-                 "at&t": "T", "verizon": "VZ", "mastercard": "MA", "visa": "V",
+                 "at&t": "T", "t-mobile": "TMUS", "verizon": "VZ", "mastercard": "MA", "visa": "V",
                  "booking holdings": "BKNG", "southern company": "SO",
                  "progressive corporation": "PGR"}
 
@@ -471,18 +486,65 @@ def split_sentences(text: str) -> list[str]:
     return out
 
 
+def quotable_sentences(text: str) -> list[str]:
+    """Sentences of 6 to MAX_QUOTE_WORDS words that are not table rows and hold
+    no quotation marks of their own."""
+    return [s for s in split_sentences(text)
+            if 6 <= len(s.split()) <= MAX_QUOTE_WORDS and "|" not in s and "“" not in s
+            and "”" not in s]
+
+
 def best_sentence(index: srch.PassageIndex, question: str, text: str) -> str | None:
-    """The passage sentence most similar to the question (TF-IDF cosine), among
-    sentences of 6 to MAX_QUOTE_WORDS words that are not table rows."""
-    cands = [s for s in split_sentences(text)
-             if 6 <= len(s.split()) <= MAX_QUOTE_WORDS and "|" not in s and "“" not in s
-             and "”" not in s]
+    """The quotable passage sentence most similar to the question (TF-IDF cosine)."""
+    cands = quotable_sentences(text)
     if not cands:
         return None
     q = index.vectorizer.transform([question])
     scores = (index.vectorizer.transform(cands) @ q.T).toarray().ravel()
     i = int(np.argmax(scores))
     return cands[i] if scores[i] > 0 else None
+
+
+def word_coverage(index: srch.PassageIndex, words: list[str], text: str) -> float:
+    """Share of the question's words found in the text, each word counted by
+    its rarity (BM25's idf), so that finding "Zepbound" outweighs missing "approved"."""
+    total = sum(index.idf(w) for w in words)
+    found = {srch.stem(w) for w in re.findall(r"(?u)\b\w\w+\b", text.lower())}
+    return sum(index.idf(w) for w in words if w in found) / total if total else 0.0
+
+
+# "How many", "how large" and "what did ... pay" ask for a figure.
+_WANTS_MONEY = re.compile(r"\bhow\s+much\b|\b(?:did|does|do)\b.*\bpay\b", re.I)
+_WANTS_FIGURE = re.compile(r"\bhow\s+(?:many|much|big|large)\b|\b(?:did|does|do)\b.*\bpay\b", re.I)
+_DATE = re.compile(r"\b(?:January|February|March|April|May|June|July|August|September|October|"
+                   r"November|December)\s+\d{1,2}(?:,\s+\d{4})?|\b(?:19|20)\d{2}\b")
+
+
+def answers_with_figure(question: str, sentence: str) -> bool:
+    """True unless the question asks for a figure and the sentence has none:
+    dates, years, form names and item numbers do not count, and a question
+    about money needs a dollar sign."""
+    if not _WANTS_FIGURE.search(question):
+        return True
+    if _WANTS_MONEY.search(question):
+        return bool(re.search(r"\$\s?\d", sentence))
+    return bool(_NUMBER.search(_NAMES_WITH_DIGITS.sub(" ", _DATE.sub(" ", sentence))))
+
+
+def closest_sentence(index: srch.PassageIndex, words: list[str], texts: list[str],
+                     question: str | None = None) -> tuple[int, str] | None:
+    """(which text, sentence) for the quotable sentence that covers most of the
+    question's words by rarity; the first one on a tie. With `question`, only
+    sentences with a figure when it asks for one (answers_with_figure)."""
+    best, best_score = None, 0.0
+    for n, text in enumerate(texts):
+        for s in quotable_sentences(text):
+            if question and not answers_with_figure(question, s):
+                continue
+            score = word_coverage(index, words, s)
+            if score > best_score + 1e-9:
+                best, best_score = (n, s), score
+    return best
 
 
 def _passage_source(p: dict, company: str, quote: str | None) -> Source:
@@ -674,8 +736,10 @@ class Answer:
 
 
 class Assistant:
-    def __init__(self, con, index: srch.PassageIndex | None = None, llm=None) -> None:
+    def __init__(self, con, index: srch.PassageIndex | None = None, llm=None,
+                 ranking: srch.Ranking | None = None) -> None:
         self.con = con
+        self.ranking = ranking or RANKING
         self.index = index if index is not None else srch.PassageIndex.from_warehouse(con)
         self.llm = llm
         self.companies = {c["ticker"]: c for c in queries.companies(con)}
@@ -711,6 +775,8 @@ class Assistant:
         for t in parsed.tickers:
             drop |= _terms(f"{self.companies[t]['name']} {self.names[t]} {t}")
         drop |= {a for a, t in self.aliases.items() if t in parsed.tickers}
+        if self.ranking != OLD_RANKING:
+            return self._ranked_passages(question, parsed, drop)
         groups = [[t] for t in parsed.tickers] or [[None]]
         out, seen = [], set()
         for (t,) in groups:
@@ -730,6 +796,44 @@ class Assistant:
                     continue
                 seen.add(p["passage_id"])
                 out.append(_passage_source(p, self.names.get(p["ticker"], p["ticker"]), quote))
+                kept += 1
+                if kept == PASSAGES_PER_COMPANY:
+                    break
+        return out[:MAX_PASSAGES]
+
+    def _ranked_passages(self, question: str, parsed: Parsed, drop: set[str]) -> list[Source]:
+        """Passages in the order of self.ranking. A passage is kept when it (with
+        its neighbours, if they are merged) holds at least MIN_WORD_COVERAGE of
+        the question's words by rarity and every year asked about. The passage
+        cited is always the one the quoted sentence stands in."""
+        index, words = self.index, srch.query_words(question, drop)
+        _, hint, extra = srch.section_hint(question) if self.ranking.sections else ((), "", set())
+        looked_for = srch.query_words(f"{question} {hint}", drop | extra)
+        floor = MIN_WORD_COVERAGE if parsed.tickers else MIN_UNNAMED_COVERAGE
+        out, seen, quotes = [], set(), set()
+        for t in parsed.tickers or [None]:
+            kept = 0
+            for i, score in index.rank(question, self.ranking, k=CANDIDATES, ticker=t, drop=drop):
+                near = index.neighbours(i) if self.ranking.neighbours else [i]
+                if seen.intersection(near):
+                    continue
+                if self.ranking.weighting == "tfidf" and score < MIN_PASSAGE_SCORE:
+                    break
+                text = "\n".join(index.passages[n]["text"] for n in near)
+                shown = f"{index.passages[i]['section_label']} {text}"
+                if max(word_coverage(index, words, shown),
+                       word_coverage(index, looked_for, shown)) < floor:
+                    continue
+                if any(str(y) not in text for y in parsed.years):
+                    continue
+                found = closest_sentence(index, looked_for, [index.passages[n]["text"] for n in near],
+                                         question if self.ranking.figures else None)
+                if found is None or found[1] in quotes:    # a 10-Q often repeats the 10-K
+                    continue
+                quotes.add(found[1])
+                p = index.passages[near[found[0]]]
+                seen.update(near)
+                out.append(_passage_source(p, self.names.get(p["ticker"], p["ticker"]), found[1]))
                 kept += 1
                 if kept == PASSAGES_PER_COMPANY:
                     break
@@ -822,6 +926,7 @@ def grade(ans: Answer, q: dict) -> dict:
     else:   # passage
         correct = ans.status == "answered" and any(
             s.kind == "passage" and s.ticker == q["ticker"] and s.form == q["form"]
+            and q.get("accession") in (None, *s.accessions)
             and s.section in q["sections"] and q["contains"].lower() in s.passage_text.lower()
             for s in used)
     return {"id": q["id"], "expect": exp, "status": ans.status, "correct": correct,

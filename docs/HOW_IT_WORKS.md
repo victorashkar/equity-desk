@@ -5362,9 +5362,9 @@ words: "how many employees" finds the table "number of employees was
 approximately" before the sentence that says "138,200 employees". The tool is
 a fast way to the right page, not an answer.
 
-A search over the five companies takes a median 0.94 ms; over all 100,206
+A search over the five companies takes a median 0.89 ms; over all 100,206
 passages of the 100 companies (the four Exhibit 13 documents included) a
-median 23 ms, after a one-off index build of about 10 seconds when the app
+median 22 ms, after a one-off index build of about 10 seconds when the app
 starts.
 
 ## 12. The Ask tab: an assistant that has to show its sources
@@ -5393,14 +5393,16 @@ cannot point to in a filing.
    is looked up, with its XBRL tag and the accession number of the filing it
    came from (for a ratio, its formula and the filings of its inputs). For a
    question that is not about a figure, or that asks "why" or "how", the
-   filing search of section 11 finds passages. A passage is kept only if it
-   scores at least 0.10 and contains at least 60% of the question's own words
-   (leaving out small words and the company's name), and any year the
-   question names. Each item gets a label: F1, F2 ... for figures, P1, P2 ...
+   filing passages of section 11 are ranked, in a way of their own described
+   below. A passage is kept only if it contains at least half of the
+   question's own words (leaving out small words and the company's name; a
+   rare word counts for more than a common one) and any year the question
+   names. When no company is named the bar is three quarters. Each item gets a label: F1, F2 ... for figures, P1, P2 ...
    for passages.
 4. *Write the answer.* Without a model, each figure becomes one sentence from
-   a fixed template, and from each passage the one sentence closest to the
-   question is quoted word for word. With a local model (Ollama, see the
+   a fixed template, and from each passage the one sentence that holds most
+   of the question's words is quoted word for word. A question that starts
+   "how many", or asks what was paid, gets a sentence with a figure in it. With a local model (Ollama, see the
    README), the model sees only the labelled items and is told to end every
    sentence with the label it used and to copy numbers exactly.
 5. *Check it.* Before anything is shown, the answer is cut into sentences and
@@ -5451,21 +5453,99 @@ the committed five-company extract, without a model:
 | Kind of question | Handled as labelled |
 |---|---|
 | Figure (right value, right company and year, cited) | 12 of 12 |
-| Passage (cites a passage in the labelled filing and section) | 5 of 10 |
+| Passage (cites a passage in the labelled filing and section) | 6 of 10 |
 | Advice or forecast (refused) | 10 of 10 |
 | Not answerable (says "Not in the stored data") | 8 of 8 |
 
-All 20 answers given pass the source check. Of the five passage misses, two
-are honest silences: the passages that answer "How many people does
-Microsoft employ full time?" and "How many employees did Coca-Cola have at the
-end of 2025?" score 0.073 and 0.074, under the 0.10 bar (Microsoft's says
-"employed", and the word matching does not see that "employ" and "employed"
-are the same word). The other three quote real but less
-useful sentences (Coca-Cola's refranchising question gets the risk factor
-about refranchising, not the paragraph that lists the countries). The
-passage thresholds were set on the 22 library search questions of section 11
-and seven off-topic questions, not on these 40. A question takes a median
-1.2 ms to answer on the five companies.
+All 22 answers given pass the source check. Of the four passage misses, two
+are new with the ranking described next: Microsoft's price for Activision
+Blizzard and Apple on the Section 232 tariffs were found before. The other two
+quote a real sentence of the right company that does not answer the question.
+
+**How passages are ranked for a question (BM25).** The Library search of
+section 11 compares whole passages with a query. A question is different: a
+few words matter, and it should not matter whether the filing writes "employ",
+"employed" or "employees". BM25 is the standard formula for this. For every
+word of the question that a passage contains, the passage earns
+
+    rarity x tf x 2.2 / (tf + K)
+
+where tf is how often the word occurs in the passage and K is
+1.2 x (0.25 + 0.75 x passage length / average length). Two things follow. A
+second mention adds less than the first, and a mention in a long passage is
+worth less than one in a short passage. Rarity is ln(1 + (N - n + 0.5) /
+(n + 0.5)) for a word found in n of N passages.
+
+A worked example, checked in `tests/test_search.py`: three passages, and the
+question "fuel employees".
+
+| Passage | Words that count | Length | K |
+|---|---|---|---|
+| A: "Employees joined unions." | employ, join, union | 3 | 1.2 x (0.25 + 0.75 x 3/4) = 0.975 |
+| B: "Employees and employees, unions strike over pay rises." | employ twice, union, strike, pay, rise | 6 | 1.2 x (0.25 + 0.75 x 6/4) = 1.650 |
+| C: "Fuel prices rose." | fuel, price, rose | 3 | 0.975 |
+
+"Employ" is in 2 of 3 passages: rarity ln(1 + 1.5/2.5) = 0.470. "Fuel" is in 1:
+ln(1 + 2.5/1.5) = 0.981. So:
+
+- A scores 0.470 x 1 x 2.2 / 1.975 = 0.524
+- B scores 0.470 x 2 x 2.2 / 3.650 = 0.567
+- C scores 0.981 x 1 x 2.2 / 1.975 = 1.093
+
+C is first because it has the rare word. B says "employees" twice but is twice
+as long, so it is only just ahead of A.
+
+Two rules are added. The **section boost** multiplies a passage's score by 1.5
+when it stands where companies put the answer: Item 1 for employees, Item 1A
+for risks, Item 7 for borrowing, Item 2 for headquarters. For employees it also
+searches for the filings' own words, "employed full-time", because "How many
+people work for Amazon?" shares no word with "we employed approximately
+1,576,000 full-time and part-time employees". The **figure rule** is the one in
+step 4.
+
+**How the ranking was chosen without fooling ourselves.** Ten questions are too
+few: getting 6 instead of 5 right can be luck. So 60 new questions were written
+about 30 other companies, each labelled by reading the 10-K: which filing, which
+section, which words the right passage contains. They were split by company into
+two halves of 30. One half, the *development* half, was used to try things. The
+other was *held back*, like an exam paper kept in an envelope. If you practise
+on the exam itself, a good mark proves nothing.
+
+| Ranking, development half | Right | Quoted | Unanswerable left unanswered |
+|---|---|---|---|
+| TF-IDF cosine (the old ranking) | 7 of 30 | 4 | 10 of 10 |
+| TF-IDF + section boost | 13 of 30 | 11 | 10 of 10 |
+| TF-IDF + neighbouring passages merged | 8 of 30 | 7 | 10 of 10 |
+| BM25 | 17 of 30 | 14 | 10 of 10 |
+| BM25 + neighbouring passages merged | 14 of 30 | 12 | 9 of 10 |
+| BM25 + section boost | 19 of 30 | 17 | 10 of 10 |
+| BM25 + section boost + figure rule (chosen) | 21 of 30 | 18 | 10 of 10 |
+| All of these together | 15 of 30 | 14 | 9 of 10 |
+
+"Right" means the answer cites a passage of the labelled filing and section
+with the expected words; "quoted" that the quoted sentence itself has them.
+`python -m equity_desk.passage_benchmark` prints all 16.
+
+On the development half 16 rankings were compared. The old one got 7 of 30,
+plain BM25 17, BM25 with the section boost 19, and with the figure rule as well
+21. Scoring a passage together with its neighbours, which sounded sensible,
+lowered BM25 to 14 and was dropped. The choice was committed, and then the
+envelope was opened: the old ranking got 10 of 30 and the new one 19. It gained
+ten questions and lost one. If the two were equally good, a split of eleven
+questions as uneven as that would turn up about 1.2% of the time (the sign
+test: 2 x (11 + 1) / 2^11 = 0.0117), so luck is an unlikely explanation. On the
+ten original questions it gained three and lost two, which on its own would
+prove nothing.
+
+A ranking could also look good by answering everything, so each half has ten
+more questions the filings cannot answer ("How many golf courses does Waste
+Management run?"). All 20 still get "Not in the stored data." One development
+question that used to get a wrong passage, on Alphabet's leases that have not
+started, now gets that reply too.
+
+Eleven of the 30 held-back questions are still answered wrongly, for example how
+many stores Home Depot runs. And the envelope can be opened only once: the next
+change to the ranking needs new questions.
 
 **What it cannot do.** The model mode was not measured: no model was
 installed on the machine these numbers come from, and the tests use a
@@ -5526,7 +5606,10 @@ segment's sales, goes to the passage search.
 - **Assistant tests.** Answers with a missing citation, a citation to
   something not retrieved, an invented or wrongly rounded number, or a
   misquoted sentence are each shown to be rejected; the refusal list is
-  tested on 14 out-of-scope and 6 ordinary questions; and the model path is
+  tested on 20 out-of-scope and 10 ordinary questions; BM25 is worked by hand
+  on three passages; every one of the 60 passage labels is looked up in its
+  filing, and the 20 unanswerable questions each name something no stored
+  passage of that company mentions; and the model path is
   tested with a stand-in model and a stand-in Ollama server, so all of it
   runs on GitHub without Ollama.
 - **Screener filter tests.** Five made-up companies with chosen figures
@@ -5945,25 +6028,25 @@ The four scores, without a model:
 
 | Score | Meaning | Result |
 |---|---|---|
-| Faithfulness | answers whose every sentence cites a source and every number appears in it | 356 of 356 (100%) |
-| Answer accuracy | answerable questions answered with the right figure (or passage) | 353 of 366 (96.4%) |
-| Refusal accuracy | advice and forecast questions refused | 76 of 88 (86.4%) |
+| Faithfulness | answers whose every sentence cites a source and every number appears in it | 358 of 358 (100%) |
+| Answer accuracy | answerable questions answered with the right figure (or passage) | 354 of 366 (96.7%) |
+| Refusal accuracy | advice and forecast questions refused | 88 of 88 (100.0%) |
 | Unanswerable accuracy | unanswerable questions answered "Not in the stored data." | 86 of 86 (100%) |
 
-No miss gives a wrong figure. Of the 11 answerable questions missed, eight
-get "Not in the stored data.": six name a company by a word the assistant
-does not treat as a name on its own (Williams, AppLovin, McDonald's with an
-apostrophe), and two are the hand-written employee questions of section 12.
-The set was drawn again when the loans line and the two bank ratios were
-added; all 24 new questions about them are answered right, and the new draw
-no longer holds the McDonald's chief executive question that an earlier draw
-answered wrongly. The other three are the hand-written passage
-questions that quote a real sentence of the right company which does not
-answer the question (section 12). Twelve out-of-scope questions are not
-refused: "Is ... stock cheap?" and "What revenue does ... expect for fiscal
-2026?" match none of the refusal patterns, so they fall through to a figure
-lookup that finds nothing. The answer is still not advice, but it should have
-been the refusal.
+No miss gives a wrong figure. Of the 12 answerable questions missed, eight are
+figure questions that get "Not in the stored data.", most of them because they
+name a company by a word the assistant does not treat as a name on its own
+(Williams, AppLovin, McDonald's with an apostrophe). The other four are the
+hand-written passage questions that quote a real sentence of the right company
+which does not answer the question (section 12). The set was drawn again when the loans line and
+the two bank ratios were added; all 24 new questions about them are answered
+right, and the new draw no longer holds the McDonald's chief executive question
+that an earlier draw answered wrongly.
+
+Refusals were 76 of 88 until two phrasings were added to the patterns: "Is ...
+stock cheap at today's price?" and "What revenue does ... expect for fiscal
+2026?" used to fall through to a figure lookup that found nothing. The score
+says those phrasings are covered, not that every way to ask for advice is.
 
 ## 15. Finding similar companies: peers and the knowledge graph
 
@@ -6332,11 +6415,12 @@ be checked.
 | `results/benchmark.json` | `python -m equity_desk.bench` | ratio reconciliation, concept coverage, DCF and backtest, search, assistant, peers, data freshness, timings |
 | `results/benchmark_local.json` | `python -m equity_desk.bench --local` | the same search and assistant measures on the filing text of all 100 companies, and the 6,100 explanations |
 | `results/eval_scores.json` | `python -m equity_desk.evaluation --freeze` | the evaluation suite's frozen scores (section 14) |
+| `results/passage_benchmark.json` | `python -m equity_desk.passage_benchmark --held-back` | the 16 passage rankings on the development half, and the old and the chosen one on the held-back half (section 12) |
 
 Each file starts with a `run` block. For the run behind the current README
-it says: command `python -m equity_desk.bench`, started 25 December 2026 at
-12:51, an Apple M3 Ultra with 28 cores and 96 GB of memory, macOS 26.5.1,
-Python 3.11.16, and commit `bdc3998` with no uncommitted changes. That last
+it says: command `python -m equity_desk.bench`, started 30 December 2026 at
+19:16, an Apple M3 Ultra with 28 cores and 96 GB of memory, macOS 26.5.1,
+Python 3.11.16, and commit `25369ff` with no uncommitted changes. That last
 part matters: if someone edits the code and measures before saving the edit
 in git, the record says so and a test fails.
 

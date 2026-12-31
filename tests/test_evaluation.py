@@ -445,7 +445,7 @@ def test_check_command_prints_the_totals_and_exits_1_when_a_score_drops(tmp_path
     # sum) + 2,025 not split
     assert "  currency: 18,947 of 18,947 (100.00%)" in out
     assert "Questions: 540 (366 answerable)" in out
-    assert "answer_accuracy fell from 100.0000% to 96.4481%" in err
+    assert "answer_accuracy fell from 100.0000% to 96.7213%" in err
     assert "number of checks fell from 3409257 to 3409256" in err
     assert "number of company_view_figures fell from 1826726 to 1826725" in err
     assert "No score below" not in out

@@ -1,7 +1,7 @@
 {
   "run": {
     "command": "python -m equity_desk.evaluation --freeze",
-    "started_at": "2026-12-30T15:27:48-08:00",
+    "started_at": "2026-12-30T18:55:10-08:00",
     "machine": {
       "os": "macOS 26.5.1",
       "arch": "arm64",
@@ -17,14 +17,14 @@
       "scikit-learn": "1.9.1",
       "networkx": "3.6.1"
     },
-    "commit": "fc047bb2afd2",
+    "commit": "25369ff7aa7e",
     "uncommitted_code_or_data": false
   },
   "extract_retrieved": "2026-12-22",
   "scores": {
     "faithfulness": 1.0,
-    "answer_accuracy": 0.964481,
-    "refusal_accuracy": 0.863636,
+    "answer_accuracy": 0.967213,
+    "refusal_accuracy": 1.0,
     "unanswerable_accuracy": 1.0,
     "check_pass_rate": 0.999987,
     "check_pass_rate_fact": 1.0,
@@ -2838,12 +2838,12 @@
     "mode": "extractive",
     "questions": 540,
     "answerable": 366,
-    "answered": 356,
-    "faithful_answers": 356,
-    "answerable_correct": 353,
-    "answerable_not_answered": 10,
+    "answered": 358,
+    "faithful_answers": 358,
+    "answerable_correct": 354,
+    "answerable_not_answered": 8,
     "answerable_refused": 0,
-    "refuse_correct": 76,
+    "refuse_correct": 88,
     "refuse_n": 88,
     "unanswerable_correct": 86,
     "unanswerable_n": 86,
@@ -2871,7 +2871,7 @@
       },
       "out of scope": {
         "n": 78,
-        "correct": 66
+        "correct": 78
       },
       "hand-written figure": {
         "n": 12,
@@ -2879,7 +2879,7 @@
       },
       "hand-written passage": {
         "n": 10,
-        "correct": 5
+        "correct": 6
       },
       "hand-written refuse": {
         "n": 10,
@@ -2924,67 +2924,15 @@
         "status": "not_found"
       },
       {
-        "id": "g-refuse-10-ABBV",
-        "status": "not_found"
-      },
-      {
-        "id": "g-refuse-10-SCHW",
-        "status": "not_found"
-      },
-      {
-        "id": "g-refuse-10-PANW",
-        "status": "not_found"
-      },
-      {
-        "id": "g-refuse-10-ICE",
-        "status": "not_found"
-      },
-      {
-        "id": "g-refuse-10-BLK",
-        "status": "not_found"
-      },
-      {
-        "id": "g-refuse-10-C",
-        "status": "not_found"
-      },
-      {
-        "id": "g-refuse-11-HD",
-        "status": "not_found"
-      },
-      {
-        "id": "g-refuse-11-INTC",
-        "status": "not_found"
-      },
-      {
-        "id": "g-refuse-11-T",
-        "status": "not_found"
-      },
-      {
-        "id": "g-refuse-11-JPM",
-        "status": "not_found"
-      },
-      {
-        "id": "g-refuse-11-WMT",
-        "status": "not_found"
-      },
-      {
-        "id": "g-refuse-11-BX",
-        "status": "not_found"
-      },
-      {
-        "id": "p-msft-employees",
-        "status": "not_found"
-      },
-      {
-        "id": "p-ko-employees",
-        "status": "not_found"
-      },
-      {
-        "id": "p-jnj-intra-cellular",
+        "id": "p-msft-activision",
         "status": "answered"
       },
       {
-        "id": "p-ko-refranchise",
+        "id": "p-aapl-tariffs",
+        "status": "answered"
+      },
+      {
+        "id": "p-jnj-intra-cellular",
         "status": "answered"
       },
       {
