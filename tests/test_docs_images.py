@@ -12,7 +12,8 @@ ROOT = Path(__file__).resolve().parents[1]
 README = (ROOT / "README.md").read_text(encoding="utf-8")
 sys.path.insert(0, str(ROOT / "scripts"))
 
-import capture_views  # noqa: E402  (needs no browser driver to import)
+import capture_redesign  # noqa: E402  (these need no browser driver to import)
+import capture_views  # noqa: E402
 
 NODE = re.compile(r"\b([A-Za-z][A-Za-z0-9_]*)\s*(?:\[\(|\[|\(\()")
 EDGE_SPLIT = re.compile(r"\s*(?:<-->|-->|-\.->|-\. [^.]+ \.->)\s*")
@@ -72,11 +73,16 @@ def test_edge_parser_on_a_small_example():
     assert EDGE_SPLIT.split("MEM <--> MDB") == ["MEM", "MDB"]
 
 
-def test_every_view_in_both_themes_is_committed_and_shown():
+def test_library_ask_and_learn_in_both_themes_are_committed_and_shown():
+    # All six views are measured for overflow; three are captured here.
     assert [v.key for v in capture_views.VIEWS] == [
         "company", "screener", "watchlist", "library", "ask", "learn"]
+    assert capture_views.CHECK_WIDTHS == (375, 768, 1280)
+    assert capture_views.SHOT_VIEWS == ("library", "ask", "learn")
     assert capture_views.THEMES == ("dark", "light")
     for view in capture_views.VIEWS:
+        if view.key not in capture_views.SHOT_VIEWS:
+            continue
         for theme in capture_views.THEMES:
             path = capture_views.shot_path(view, theme)
             rel = path.relative_to(ROOT).as_posix()
@@ -86,21 +92,20 @@ def test_every_view_in_both_themes_is_committed_and_shown():
             assert rel in README, f"{rel} is not referenced in the README"
 
 
-def test_company_and_screener_are_captured_on_a_phone_in_both_themes():
-    # 375 CSS px at 2 device pixels per CSS pixel; the page is cut at 1400 CSS px.
-    assert capture_views.PHONE_VIEWS == ("company", "screener")
-    assert capture_views.CHECK_WIDTHS == (375, 768, 1280)
-    for view in capture_views.VIEWS:
-        if view.key not in capture_views.PHONE_VIEWS:
-            continue
-        for theme in capture_views.THEMES:
-            path = capture_views.phone_path(view, theme)
-            rel = path.relative_to(ROOT).as_posix()
-            assert path.exists(), rel
-            w, h = png_size(path)
-            assert w == capture_views.PHONE_WIDTH * capture_views.PHONE_SCALE == 750, (rel, w)
-            assert h <= capture_views.PHONE_MAX_HEIGHT * capture_views.PHONE_SCALE, (rel, h)
-            assert rel in README, f"{rel} is not referenced in the README"
+def test_the_redesign_is_shown_before_and_after_at_two_widths_in_both_themes():
+    # 3 views x 2 sides x 2 widths x 2 themes = 24 pictures, all in the README.
+    shown = set(re.findall(r"\((docs/redesign/[^)\s]+\.png)\)", README))
+    committed = {p.relative_to(ROOT).as_posix() for p in (ROOT / "docs" / "redesign").glob("*.png")}
+    assert shown == committed and len(shown) == 24
+    for view in capture_redesign.VIEWS:
+        for side in ("before", "after"):
+            for theme in ("dark", "light"):
+                # The phone pictures have 2 device pixels per CSS pixel.
+                for width, pixels in ((1280, 1280), (375, 750)):
+                    shot = capture_redesign.path(view, side, width, theme)
+                    assert shot.relative_to(ROOT).as_posix() in shown
+                    assert png_size(shot)[0] == pixels
+    assert f"commit `{capture_redesign.BEFORE_COMMIT[:7]}`" in README
 
 
 def test_every_image_the_readme_points_to_exists():

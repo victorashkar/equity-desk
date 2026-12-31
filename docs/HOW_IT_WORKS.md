@@ -5092,6 +5092,58 @@ off. `python scripts/capture_views.py` opens every tab at 375, 768 and 1280
 px wide and measures the page: in the run that made the README pictures no
 tab was wider than its screen.
 
+### The first screen: the company in one band
+
+The Company view opens with a band that answers three questions before you
+scroll: which company is this, what does it cost, and how is it doing? On the
+left are the name, the ticker and the industry the SEC files it under (its SIC
+line). On the right is the latest stored close, its date and the change on the
+day before. Under them are six figures:
+
+| Figure | What it says | Coca-Cola |
+|---|---|---|
+| Market cap | what the whole company costs at that close | $399,130m |
+| Revenue growth | sales against the year before | 1.9% |
+| Operating margin | what is left of each dollar of sales after running costs | 28.7% |
+| ROIC | yearly profit on the money tied up in the business | 16.8% |
+| P/E | the price of one dollar of yearly earnings | 30.52x |
+| DCF value | what the default valuation (section 8) gives per share, and how far that is from the close | $58.35, 37.1% below |
+
+By hand, from the FY2025 10-K: 47,941 / 47,061 - 1 = 1.9% and 13,762 / 47,941 =
+28.7%; and 58.35 / 92.78 - 1 = -37.1%. None of the six is worked out anew for
+the band: it reads the same table rows and calls the same DCF function as the
+cards further down, so the two can never disagree. Hover a figure to see its
+period and where it comes from. A figure that cannot be given says "not
+available" and why: JPMorgan's 10-K tags no operating income, so its margin and
+ROIC are missing. A bank's sixth figure is its residual income value instead of
+the DCF ($179.34 for JPMorgan, section 8). The evaluation suite reads the band
+of all 100 companies back to those sources (section 14).
+
+### Still loading, or not there?
+
+An empty space on a page can mean two very different things: "wait" or "there
+is nothing". The app now keeps them apart.
+
+**Loading.** Each part of a page that is still being worked out shows grey bars
+(a **skeleton**) where the content will be, at about the height it will take.
+The space is reserved, so the page does not jump when the numbers arrive. For
+a screen reader the part is marked "busy" until it is filled. The grey bars
+pulse slowly, and stand still if your device asks for reduced motion. A part
+that never gets its answer says "This part did not load" after a few seconds.
+
+Browsers measure how much a page jumps as its **layout shift**: 0 is a page
+that does not move, and above 0.1 readers start to notice. `python
+scripts/states_check.py` holds every answer back by half a second, checks that
+the skeletons are there and are then replaced, and adds up the shift, for this
+version and for the one before the redesign. The results are in
+`results/states.json` and quoted in the README.
+
+**Nothing there.** A search without a hit, a screen no company passes, an empty
+watchlist and a figure a company does not have all show the same kind of note:
+what is missing, why, and what to do next. When filters leave no company, the
+note counts how many each filter would leave on its own, so you can see which
+one to widen, and has a button that clears them all.
+
 ### Reading the Company view on a phone or a half screen
 
 The Company view has grown to more than a dozen cards, and on a phone that is
@@ -5108,8 +5160,9 @@ instead of scrolling smoothly.
 
 **Cards that rearrange.** The layout changes at three widths, written once in
 `tokens.css`: below 768 px (a phone) everything is one column; from 992 px the
-statements sit beside the price chart; from 1200 px the smaller cards (DuPont,
-quality, valuation history, peers) pair up two to a row, while the Trends and
+DCF's sliders sit beside its value; from 1200 px the statements sit beside the
+price chart and the smaller cards (DuPont, quality, valuation history, peers)
+pair up two to a row, while the Trends and
 DCF cards keep the whole width because their charts need it. A table that is
 wider than its card, such as ten years of an income statement, scrolls sideways
 inside the card with the line names held on the left, so the page itself never
@@ -5653,7 +5706,7 @@ segment's sales, goes to the passage search.
   2025, while its revenue was read from a tag that covers commissions and
   fees only; reading its net revenue instead (section 2) cleared them.
 
-## 14. The evaluation suite: 3,409,256 checks and 540 questions
+## 14. The evaluation suite: 3,414,608 checks and 540 questions
 
 Section 13 lists tests written for one case at a time. The evaluation suite
 (`python -m equity_desk.evaluation`) checks everything at once, and its
@@ -5665,7 +5718,7 @@ with `--freeze`.
 
 To see this for yourself, run `python -m equity_desk.evaluation --check`. It
 takes about three minutes and prints, among other lines, "Financial checks:
-3,409,212 of 3,409,256 pass" and "Questions: 540", then "No score below
+3,414,564 of 3,414,608 pass" and "Questions: 540", then "No score below
 results/eval_scores.json." Those totals are the `counts` at the top of that
 file. The automatic build runs the same command in the step called
 "Evaluation suite" in `.github/workflows/ci.yml`. If any score, or the number
@@ -5913,10 +5966,11 @@ database, and compare.
   then, the split factor from the price data's split file, the enterprise
   value and the three multiples. Four checks a month end: the inputs, P/E,
   EV/EBIT and EV/revenue, "not available" ones included.
-- **Every figure on the Company view (1,826,725 checks, all pass).** The
+- **Every figure on the Company view (1,832,077 checks, all pass).** The
   checks above test the database. This one tests the page a reader sees.
   For each of the 100 companies it draws the Company view exactly as the app
-  does: the four statements with every stored year and the TTM column, the
+  does: the header band with its close and six key figures, the four statements
+  with every stored year and the TTM column, the
   ratios with their industry strips (ranked on the fiscal year and on the
   TTM), the valuation snapshot, the DCF card at its default sliders with the
   waterfall, beta panel (with the Blume switch off and on), scenarios, tornado, Monte Carlo panel, football field,

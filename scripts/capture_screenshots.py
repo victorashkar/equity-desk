@@ -307,12 +307,10 @@ def main() -> int:
                        ".map(r => [...r.cells].slice(0, 6).map(c => c.innerText.replace(/\\n/g, ' ')))")
         for r in rows:
             print("  " + " | ".join(r))
-        page.shot(DOCS / "watchlist-dark.png")
 
         page.click("#theme-light")
         page.wait("document.documentElement.dataset.bsTheme === 'light'", "light theme")
         time.sleep(1.0)
-        page.shot(DOCS / "watchlist-light.png")
 
         # Reload: the theme comes back from localStorage.
         page.call("Page.reload")
