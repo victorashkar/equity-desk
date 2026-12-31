@@ -2765,7 +2765,7 @@ number can look absurd while the arithmetic is right:
   want profitable companies only.
 
 **Speed.** One screener refresh (read the 100 companies, apply the filters,
-sort, format the table) takes a median 4.1 ms on the machine used for the
+sort, format the table) takes a median 5.1 ms on the machine used for the
 benchmark (section 18), measured over 200 refreshes of five different screens.
 
 ### The scatter: quality against price
@@ -2836,6 +2836,92 @@ below the middle of its division, with a slightly lower return.
 that every point equals the screener's row for the same filters, and that
 removing Apple's operating income tag takes Apple off the chart and adds one
 to the not-plotted count.
+
+### Testing the screen: did cheap companies do better?
+
+The table shows which companies look cheap today. "Test this screen", under
+the table, asks whether sorting on that multiple has separated later returns.
+It covers P/E, EV/EBIT and EV/revenue since 2017.
+
+**Read this first.** The 100 companies were chosen in 2026 because they are
+large in 2026. A company that failed, shrank or was bought since 2017 is not
+among them, and one that grew a hundredfold is. This is **survivorship and
+selection bias**, and it lifts every group: 100 in all ranked companies became
+603.7 in under ten years, which nobody choosing in 2017 could have counted on.
+It may also not lift the groups equally: an expensive company of 2017 that
+disappointed has probably dropped off the list, while one that delivered is
+on it. So only the difference between the groups says anything, and weakly.
+
+**How it works, step by step.**
+
+1. **Rank.** On the last trading day of a month each company gets the multiple
+   known that day (section 4, valuation history): that day's close, and only
+   figures and share counts already filed. The list runs from the lowest
+   multiple to the highest.
+2. **Leave out, and say why.** A company with a loss, a missing line or no
+   listing yet has no multiple. It goes in no third and is counted under its
+   reason. With fewer than 30 ranked companies the rebalance is not drawn: 18
+   and 19 companies had a P/E at the end of December 2016 and January 2017, so
+   the P/E test starts with February 2017.
+3. **Split into thirds.** Cheapest, middle, most expensive. If the count does
+   not divide by three, the cheaper thirds take the extra companies.
+4. **Buy the next day.** The ranking uses the day's closing price, so nobody
+   could trade at it. Each third is bought in equal amounts at the close of
+   the first trading day after.
+5. **Hold.** Nothing is touched until the next rebalance: every month, every
+   quarter (end of March, June, September, December) or every year (end of
+   March, because most fiscal years end in December and those 10-Ks are due by
+   early March). Dividends are reinvested (section 5).
+6. **Rebalance and pay.** Companies that left the third are sold, new ones
+   bought and the rest brought back to equal amounts. The cost, 10 basis
+   points (0.10%) a side unless changed, is paid on everything bought plus
+   everything sold. **Turnover** is half of that sum: the share of the group
+   replaced.
+
+**One month worked.** P/E known on Wednesday 30 April 2025, monthly rebalance,
+10 basis points. 95 companies have a P/E: 32, 32 and 31 a third. Five are left
+out: Intel, Cloudflare and Snowflake (losses), Booking (net income not filed for
+the period) and CrowdStrike (no share count filed). Coca-Cola's P/E is 29.35,
+from its 10-K; the 10-Q filed one day later is not used. That is rank 54, the
+middle third. Bought at $71.29 on 1 May and valued at $72.00 on 2 June, with
+no dividend between, it returned 72.00 / 71.29 - 1 = 1.0%.
+
+| Third | Value on 1 May | Bought plus sold | Cost | Average return of its companies | Value on 2 June |
+|---|---|---|---|---|---|
+| Cheapest | 336.40 | 16.91% | 0.06 | +7.03% | 359.99 |
+| Most expensive | 515.56 | 19.58% | 0.10 | +8.34% | 558.45 |
+
+The cheapest third's line: 336.40 x 16.91% x 0.10% = 0.06 of cost, and
+(336.40 - 0.06) x 1.0703 = 359.99. After costs it made 7.01% and the most
+expensive third 8.32%, a gap of -1.31 points for the month.
+
+**Is the gap more than chance?** The months' gaps jump about, so their average
+is never exactly zero even if the multiple says nothing. The **t-statistic**
+divides the average gap by its standard error, the standard deviation divided
+by the square root of the number of months. Closer to zero than 2, the gap
+cannot be told apart from zero. On P/E, monthly, 100 became 513.5 in the
+cheapest third and 729.7 in the most expensive. That looks large, but the
+average gap is -0.30 points a month with a t-statistic of -0.82 over 117
+months: it cannot be told apart from zero. At twice the cost it is -0.81. The
+three multiples and three frequencies give nine tests, with t-statistics
+from -1.03 to 1.33: none reaches 2. With nine tries one would sometimes pass by luck, so
+the section calls none of them the best.
+
+**What to keep in mind.**
+
+- Drawdown is measured on one mark a month; a fall within a month can be deeper.
+- Until a company's first four quarters are filed (from late 2021) the multiple
+  rests on its latest 10-K, up to a year old.
+- EV/EBIT ranks 40 to 59 companies, because banks and others file no operating
+  income, so a third can be as few as 13 companies.
+- A holding still running at the last stored close is left out. Its result is
+  not known, and its members would be a list of what the screen holds now.
+
+`tests/test_screen_backtest.py` works one rebalance of six companies by hand to
+the cent (ranks, weights, a dividend, turnover, cost, the next value) and
+replaces every price and filing after June 2022 at random to show that the
+earlier rankings do not move. The evaluation suite (section 14) plays the whole test
+again from the raw files.
 
 ## 8. The DCF valuation
 
@@ -5362,9 +5448,8 @@ words: "how many employees" finds the table "number of employees was
 approximately" before the sentence that says "138,200 employees". The tool is
 a fast way to the right page, not an answer.
 
-A search over the five companies takes a median 0.89 ms; over all 100,206
-passages of the 100 companies (the four Exhibit 13 documents included) a
-median 22 ms, after a one-off index build of about 10 seconds when the app
+A search over the five companies takes a median 0.80 ms; over all 100,206
+passages of the 100 companies (the four Exhibit 13 documents included) a median 19 ms, after a one-off index build of about 9 seconds when the app
 starts.
 
 ## 12. The Ask tab: an assistant that has to show its sources
@@ -5653,7 +5738,7 @@ segment's sales, goes to the passage search.
   2025, while its revenue was read from a tag that covers commissions and
   fees only; reading its net revenue instead (section 2) cleared them.
 
-## 14. The evaluation suite: 3,409,256 checks and 540 questions
+## 14. The evaluation suite: 3,482,987 checks and 540 questions
 
 Section 13 lists tests written for one case at a time. The evaluation suite
 (`python -m equity_desk.evaluation`) checks everything at once, and its
@@ -5664,8 +5749,8 @@ unnoticed. A better score is allowed; it is kept by running the command again
 with `--freeze`.
 
 To see this for yourself, run `python -m equity_desk.evaluation --check`. It
-takes about three minutes and prints, among other lines, "Financial checks:
-3,409,212 of 3,409,256 pass" and "Questions: 540", then "No score below
+takes about four minutes and prints, among other lines, "Financial checks:
+3,482,943 of 3,482,987 pass" and "Questions: 540", then "No score below
 results/eval_scores.json." Those totals are the `counts` at the top of that
 file. The automatic build runs the same command in the step called
 "Evaluation suite" in `.github/workflows/ci.yml`. If any score, or the number
@@ -5993,6 +6078,14 @@ database, and compare.
   it alone: `python -m equity_desk.view_trace --screener` (about 20 seconds).
   It does not read the notes under the filters or the text of the multiples'
   formulas, which are definitions.
+
+- **The screen test.** "Test this screen" (section 7) is played again without its
+  SQL. From the multiples recomputed out of the raw SEC and Yahoo files,
+  separate Python ranks the companies at 120 month ends, splits them, and holds
+  each group in dollars, company by company. 73,731 checks: every company's
+  place or reason for being left out (36,000), every holding return (33,483),
+  every monthly value of the four groups on nine combinations (4,068), and the
+  differences, t-statistics, drawdowns, turnover and yearly gaps (180).
 
 ### Part 2: 540 questions for the Ask tab
 
@@ -6418,9 +6511,9 @@ be checked.
 | `results/passage_benchmark.json` | `python -m equity_desk.passage_benchmark --held-back` | the 16 passage rankings on the development half, and the old and the chosen one on the held-back half (section 12) |
 
 Each file starts with a `run` block. For the run behind the current README
-it says: command `python -m equity_desk.bench`, started 30 December 2026 at
-19:16, an Apple M3 Ultra with 28 cores and 96 GB of memory, macOS 26.5.1,
-Python 3.11.16, and commit `25369ff` with no uncommitted changes. That last
+it says: command `python -m equity_desk.bench`, started 31 December 2026 at
+13:10, an Apple M3 Ultra with 28 cores and 96 GB of memory, macOS 26.5.1,
+Python 3.11.16, and commit `5ff1193` with no uncommitted changes. That last
 part matters: if someone edits the code and measures before saving the edit
 in git, the record says so and a test fails.
 
@@ -6469,7 +6562,9 @@ check on its own data found no edge, and a win rate next to a ticker reads
 like a signal whatever the warning says, so it was removed. The rule test under
 the price chart (section 6) is a simulation of a stated rule with its costs,
 shown beside buy and hold and 1,000 random rules; it gives no such rate and no
-current signal.
+current signal. The screen test (section 7) compares thirds of the companies on
+past dates, says when the difference is no more than chance, and does not show
+what the screen would hold now.
 
 It has no user accounts, sign-in or discussion boards, and no animated 3D
 map. It is a tool for one person checking numbers on their own computer, so

@@ -247,9 +247,11 @@ def price_note(cov: queries.Coverage) -> str:
 
 def screener_view(cov: queries.Coverage, calendar_year: int | None = None) -> html.Div:
     """The Screener tab: filters on the left; on the right the scatter of the
-    filtered companies above the results table."""
+    filtered companies above the results table; under both, the screen's test on
+    past prices."""
     from .scatter import scatter_card       # views.scatter imports this module
-    return html.Div(id="screener-view", className="ed-view", children=dbc.Row([
+    from .screen_backtest import screen_section
+    return html.Div(id="screener-view", className="ed-view", children=[dbc.Row([
         dbc.Col([html.H6("Period"), period_choice(calendar_year), html.H6("Filters", className="mt-2"),
                  screener_filters()], lg=3),
         dbc.Col([scatter_card(),
@@ -257,4 +259,4 @@ def screener_view(cov: queries.Coverage, calendar_year: int | None = None) -> ht
                  screener_table(),
                  html.P(price_note(cov), className="small text-muted mt-2", id="scr-price-note")],
                 lg=9),
-    ]))
+    ]), screen_section()])

@@ -226,10 +226,16 @@ h6 { font-size: var(--ed-text-md); font-weight: 600; }
 .chart-data-table td:not(.text-end) { white-space: normal; min-width: 12rem; }
 
 /* The ledger of the rule test (views/rules_backtest.py) scrolls in its own
-   box, its header row held and one row per trade. */
-.rb-ledger { max-height: 24rem; overflow: auto; }
-.rb-ledger thead th { position: sticky; top: 0; z-index: 2; background-color: var(--bs-table-bg); }
+   box, its header row held and one row per trade; so do the members of each
+   third of the screen test (views/screen_backtest.py). */
+.rb-ledger, .ed-scroll-table { max-height: 24rem; overflow: auto; }
+.rb-ledger thead th, .ed-scroll-table thead th { position: sticky; top: 0; z-index: 2;
+  background-color: var(--bs-table-bg); }
 .rb-ledger .fin-table th:first-child { min-width: 0; }     /* a trade's number, not a name */
+.ed-scroll-table .fin-table th:first-child { min-width: 0; }  /* a ticker, not a name */
+.ed-scroll-table .fin-table thead th { white-space: normal; vertical-align: bottom; }
+#sb-table th:first-child, #sb-gap-table th:first-child { min-width: 0; white-space: normal; }
+.sb-date { max-width: 16rem; }
 
 /* ------------------------------------------------ Company view: section menu and cards
    views/company.section_menu and assets/sections.js. The menu sticks to the

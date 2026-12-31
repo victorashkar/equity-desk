@@ -209,6 +209,9 @@ def test_every_colour_in_the_figures_comes_from_the_tokens(wh, name):
     # The random rules' Sharpe ratios, the bars on both sides of the rule.
     from equity_desk.views.chance import chance_panel
     figs["chance"] = chance_panel(wh, "KO", dark=dark)[2]
+    # The screen test's four curves and its yearly gap, bars on both sides of zero.
+    from equity_desk.views.screen_backtest import screen_panel
+    figs["screen values"], figs["screen gap"] = screen_panel(wh, dark=dark)[2:4]
     allowed = _allowed(name)
     for key, fig in figs.items():
         used = _colours(fig.to_plotly_json())

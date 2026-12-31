@@ -1,6 +1,6 @@
 {
   "run": {
-    "commit": "fc047bb2afd26525e98340e96c31ae8c50a90801",
+    "commit": "dec0a937cc6eeb8517a7cd21ea1efb48b1ce9594",
     "uncommitted_changes": false,
     "browser": "Chrome/159.0.8154.113",
     "tickers": [
@@ -208,7 +208,7 @@
         {
           "link": "Capital allocation",
           "target": "ca-card",
-          "top": 56,
+          "top": 53,
           "menu_bottom": 38,
           "focused": true,
           "current": "true"
@@ -240,7 +240,7 @@
         {
           "link": "Peers",
           "target": "peers",
-          "top": 50,
+          "top": 65,
           "menu_bottom": 38,
           "focused": true,
           "current": "true"
@@ -301,7 +301,7 @@
         {
           "link": "DuPont",
           "target": "dupont-card",
-          "top": 57,
+          "top": 58,
           "menu_bottom": 38,
           "focused": true,
           "current": "true"
@@ -341,7 +341,7 @@
         {
           "link": "Trends",
           "target": "trends-card",
-          "top": 69,
+          "top": 50,
           "menu_bottom": 38,
           "focused": true,
           "current": "true"
@@ -349,7 +349,7 @@
         {
           "link": "Valuation history",
           "target": "history-card",
-          "top": 63,
+          "top": 62,
           "menu_bottom": 38,
           "focused": true,
           "current": "true"
@@ -482,7 +482,7 @@
         {
           "link": "DCF",
           "target": "dcf-card",
-          "top": 54,
+          "top": 52,
           "menu_bottom": 38,
           "focused": true,
           "current": "true"
@@ -535,7 +535,7 @@
         {
           "link": "DuPont",
           "target": "dupont-card",
-          "top": 71,
+          "top": 66,
           "menu_bottom": 38,
           "focused": true,
           "current": "true"
@@ -559,7 +559,7 @@
         {
           "link": "Capital allocation",
           "target": "ca-card",
-          "top": 54,
+          "top": 52,
           "menu_bottom": 38,
           "focused": true,
           "current": "true"
@@ -583,7 +583,7 @@
         {
           "link": "Valuation history",
           "target": "history-card",
-          "top": 76,
+          "top": 70,
           "menu_bottom": 38,
           "focused": true,
           "current": "true"
@@ -591,7 +591,7 @@
         {
           "link": "Peers",
           "target": "peers",
-          "top": 63,
+          "top": 68,
           "menu_bottom": 38,
           "focused": true,
           "current": "true"
@@ -636,7 +636,7 @@
         {
           "link": "Segments",
           "target": "seg-card",
-          "top": 73,
+          "top": 67,
           "menu_bottom": 38,
           "focused": true,
           "current": "true"
@@ -644,7 +644,7 @@
         {
           "link": "DuPont",
           "target": "dupont-card",
-          "top": 51,
+          "top": 52,
           "menu_bottom": 38,
           "focused": true,
           "current": "true"
@@ -700,7 +700,7 @@
         {
           "link": "Peers",
           "target": "peers",
-          "top": 52,
+          "top": 51,
           "menu_bottom": 38,
           "focused": true,
           "current": "true"
@@ -971,7 +971,7 @@
         {
           "link": "DuPont",
           "target": "dupont-card",
-          "top": 51,
+          "top": 52,
           "menu_bottom": 38,
           "focused": true,
           "current": "true"
@@ -1019,7 +1019,7 @@
         {
           "link": "Valuation history",
           "target": "history-card",
-          "top": 60,
+          "top": 64,
           "menu_bottom": 38,
           "focused": true,
           "current": "true"
@@ -1171,7 +1171,7 @@
     "KO 375": {
       "no-preference": {
         "target": "projection-card",
-        "scroll_after_50ms": 112,
+        "scroll_after_50ms": 206,
         "scroll_settled": 43882,
         "view_animation": "ed-fade-in"
       },
@@ -1186,7 +1186,7 @@
     "JPM 375": {
       "no-preference": {
         "target": "ri-card",
-        "scroll_after_50ms": 106,
+        "scroll_after_50ms": 58,
         "scroll_settled": 22521,
         "view_animation": "ed-fade-in"
       },
@@ -1201,7 +1201,7 @@
     "BRK-B 375": {
       "no-preference": {
         "target": "ri-card",
-        "scroll_after_50ms": 25,
+        "scroll_after_50ms": 58,
         "scroll_settled": 22835,
         "view_animation": "ed-fade-in"
       },
