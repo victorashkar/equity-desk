@@ -27,7 +27,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from urllib.parse import quote as url_quote
 
-from dash import ALL, Input, Output, html
+from dash import ALL, ClientsideFunction, Input, Output, clientside_callback, html
 
 from .. import dupont as dp
 from .. import economic_profit as ep
@@ -367,6 +367,8 @@ def overview_section() -> html.Section:
 
 def register(app, db, companies: list[dict]) -> None:
     by_ticker = {c["ticker"]: c for c in companies}
+    # Every section shows its skeleton until its own figures are in.
+    clientside_callback(ClientsideFunction("loading", "start"), Input("ticker", "value"))
 
     @app.callback(Output("overview-head", "children"), Output("overview-tiles", "children"),
                   Input("ticker", "value"))

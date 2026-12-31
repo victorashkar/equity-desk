@@ -38,6 +38,8 @@ SYMBOLS = ["AAPL", "MSFT", "KO", "SPY", "QQQ", "BTCUSDT", "ETHUSDT"]
 # Risk card is drawn: stocks, ETFs and crypto together.
 RISK_LIST = "Risk check"
 RISK_SYMBOLS = ["KO", "JPM", "SPY", "QQQ", "BTCUSDT", "ETHUSDT"]
+SKELETON_SHOWN_JS = ("[...document.querySelectorAll('#company-view [aria-busy=\"true\"]')]"
+                     ".some(e => e.checkVisibility())")
 # True once the Watchlist tab shows the list's table and both risk charts.
 WATCHLIST_READY_JS = ("document.getElementById('watchlist-view').checkVisibility()"
                       " && document.getElementById('wl-entries') !== null"
@@ -189,11 +191,17 @@ class Page:
             raise RuntimeError(f"{expr}: {r['exceptionDetails']}")
         return r["result"].get("value")
 
-    def wait(self, expr: str, what: str, seconds: float = 20):
+    def wait(self, expr: str, what: str, seconds: float = 20, loading: bool = False):
+        """Poll until `expr` is true and no section of the Company view still
+        shows its loading skeleton (assets/loading.js shows a section after 30
+        s at the latest), unless `loading` asks for that moment."""
         end = time.time() + seconds
+        met = False
         while time.time() < end:
             v = self.js(expr)
-            if v:
+            if v and not met:
+                met, end = True, end + 40
+            if v and (loading or not self.js(SKELETON_SHOWN_JS)):
                 return v
             time.sleep(0.2)
         raise RuntimeError(f"timed out waiting for {what}")

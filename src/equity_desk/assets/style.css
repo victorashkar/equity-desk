@@ -260,7 +260,7 @@ h6 { font-size: var(--ed-text-md); font-weight: 600; }
 .ed-cards > * { min-width: 0; }
 /* The grid's gap spaces the cards; their own top margin would add to it. */
 .ed-cards > .mt-3, .ed-cards > * > .card:first-child { margin-top: 0 !important; }
-.ed-cards > :empty { display: none; }
+.ed-cards > :empty:not([aria-busy="true"]) { display: none; }
 @media (min-width: 1200px) {
   .ed-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .ed-cards > .ed-wide { grid-column: 1 / -1; }
@@ -313,6 +313,20 @@ h6 { font-size: var(--ed-text-md); font-weight: 600; }
 .ed-spark-down { background: var(--ed-negative); }
 @media (min-width: 768px) { .ed-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (min-width: 1200px) { .ed-tiles { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+
+/* The one loading state (assets/loading.js): a section with aria-busy keeps
+   its card header and shows grey lines where its content will be, at the
+   content's height. */
+#company-view [aria-busy="true"] { position: relative; overflow: hidden; }
+#company-view [aria-busy="true"] *:not(.card-header, .card-header *) { visibility: hidden !important; }
+#company-view [aria-busy="true"]::after { content: ""; position: absolute;
+  inset: var(--ed-space-4); border-radius: var(--ed-radius-sm);
+  background: repeating-linear-gradient(to bottom, var(--ed-border) 0 var(--ed-space-4),
+    transparent var(--ed-space-4) calc(2 * var(--ed-space-4)));
+  animation: ed-wait calc(6 * var(--ed-duration)) var(--ed-ease) infinite alternate; }
+#company-view .card[aria-busy="true"]::after,
+#company-view [aria-busy="true"]:has(> .card)::after { top: calc(2 * var(--ed-space-6)); }
+@keyframes ed-wait { from { opacity: 1; } to { opacity: 0.4; } }
 
 /* The one empty state (views/common.empty_state). */
 .ed-empty { padding: var(--ed-space-3); border: 1px dashed var(--ed-border-strong);

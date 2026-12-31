@@ -4,6 +4,8 @@ the DCF card (residual income card for finance filers)."""
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import dash_bootstrap_components as dbc
 import plotly.graph_objects as go
 from dash import dcc, html
@@ -391,13 +393,20 @@ def section_menu() -> html.Nav:
                     **{"aria-label": "Sections of the Company view"})
 
 
+def card_heights() -> str:
+    """The height of every section for every company at 375, 768 and 1280 px
+    (scripts/measure_heights.py), for the skeletons of assets/loading.js."""
+    path = Path(__file__).with_name("card_heights.json")
+    return path.read_text(encoding="utf-8").strip() if path.exists() else ""
+
+
 def company_view(companies: list[dict], symbol_options: list[dict]) -> html.Div:
     """The Company tab: the overview (views/overview.py), then statements and ratios on the left,
     the price chart and valuation snapshot on the right, the rule test under them, then the DuPont parts of ROE, the earnings quality and
     distress scores, the working capital cycle, the capital allocation, the trends and bridge, the
     valuation history, the nearest peers and the DCF card, under a sticky menu
     of jump links to each of them."""
-    return html.Div(id="company-view", className="ed-view", children=[
+    return html.Div(id="company-view", className="ed-view", **{"data-heights": card_heights()}, children=[
         dbc.Row([
             dbc.Col([field_label("Company", "ticker"),
                      dcc.Dropdown(id="ticker", clearable=False, value=companies[0]["ticker"],
@@ -413,6 +422,8 @@ def company_view(companies: list[dict], symbol_options: list[dict]) -> html.Div:
         ], className="mb-3"),
         section_menu(),
         overview_section(),
+        html.P(id="company-loading", role="status", className="visually-hidden",
+               **{"aria-live": "polite"}),
         dbc.Row(className="mt-3", children=[
             dbc.Col([
                 tab_bar(STATEMENTS, "statement-tab", "income"),

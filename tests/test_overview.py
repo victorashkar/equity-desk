@@ -1,6 +1,7 @@
 """The overview at the top of the Company view: KO, JPM and BRK-B worked by
 hand from their 10-Ks, 'not available' with its reason, the value tile at a
-moved slider, the small trends drawn point by point and the one empty state.
+moved slider, the small trends drawn point by point, the one empty state,
+and the heights the loading skeletons hold.
 
 That every tile equals the figure in the card it links to is checked for all
 100 companies in view_trace.check_overview (tests/test_view_trace.py); here
@@ -9,19 +10,26 @@ that check is shown to fail on a tile that is off.
 
 from __future__ import annotations
 
+import json
+import re
 from dataclasses import replace
+from pathlib import Path
 
 import pytest
 
 from equity_desk import queries
 from equity_desk import valuation as val
 from equity_desk import view_trace as vt
+from equity_desk.app import create_app
 from equity_desk.views import dcf as dv
 from equity_desk.views import overview as ov
 from equity_desk.views.common import empty_state
-from equity_desk.views.company import snapshot_card
+from equity_desk.views.company import SECTIONS, card_heights, snapshot_card
 from equity_desk.views.economic_profit import economic_profit_panel
 from equity_desk.views.history import history_panel
+
+ASSETS = Path(__file__).resolve().parents[1] / "src" / "equity_desk" / "assets"
+
 
 def tiles(wh, ticker: str) -> dict[str, ov.Tile]:
     found = [*ov.stored_tiles(wh, ticker), ov.value_tile(val.company_inputs(wh, ticker), {})]
@@ -181,3 +189,34 @@ def test_every_card_uses_the_one_empty_state(wh, wh_unpriced):
     for name, card in cases.items():
         assert len(empty(card)) == 1, name
         assert "Stored instead: " in vt.text_of(card), name
+
+
+# ---------------------------------------------------------------- the skeletons
+
+def test_every_company_has_a_height_for_every_section(wh):
+    t = json.loads(card_heights())
+    assert t["widths"] == [375, 768, 1280] and t["sections"] == [s for s, _ in SECTIONS]
+    financial = {c["ticker"]: val.company_inputs(wh, c["ticker"]).is_financial for c in queries.companies(wh)}
+    assert sorted(t["heights"]) == sorted(financial)
+    at = {s: i for i, s in enumerate(t["sections"])}
+    for ticker, rows in t["heights"].items():
+        assert len(rows) == 3
+        for row in rows:
+            # Only the valuation card the company does not have is missing.
+            missing = {s for s, i in at.items() if row[i] is None}
+            assert missing == ({"dcf-card", "projection-card"} if financial[ticker] else {"ri-card"}), ticker
+            assert all(h > 100 for h in row if h is not None)
+
+
+def test_the_loading_script_and_the_page_agree(wh):
+    js = (ASSETS / "loading.js").read_text(encoding="utf-8")
+    app = create_app(wh, llm=None)
+    view = next(c for c in vt.walk(app.layout) if getattr(c, "id", None) == "company-view")
+    live = next(c for c in vt.walk(view) if getattr(c, "id", None) == "company-loading")
+    props = live.to_plotly_json()["props"]
+    assert (props["role"], props["aria-live"]) == ("status", "polite")
+    assert "company-loading" in js and "dataset.heights" in js
+    assert json.loads(view.to_plotly_json()["props"]["data-heights"])["widths"] == [375, 768, 1280]
+    # The one-column and two-column widths the script writes are the tokens'.
+    tokens = (ASSETS / "tokens.css").read_text(encoding="utf-8")
+    assert re.search(r"--ed-bp-xl: 1200px", tokens) and "w >= 1200" in js
