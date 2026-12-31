@@ -2,6 +2,7 @@
 comparison made on them (passage_benchmark.py)."""
 
 import json
+import re
 from collections import Counter
 
 import pytest
@@ -10,16 +11,18 @@ from equity_desk import assistant as A
 from equity_desk import config
 from equity_desk.library import passage_files, read_passage_file
 
-QUESTIONS = json.loads((config.DATA_DIR / "passage_questions.json").read_text())["questions"]
+EVERY = json.loads((config.DATA_DIR / "passage_questions.json").read_text())["questions"]
+QUESTIONS = [q for q in EVERY if q["expect"] == "passage"]
+UNANSWERABLE = [q for q in EVERY if q["expect"] == "not_found"]
 
 
 @pytest.fixture(scope="module")
 def filings():
-    """The labelled 10-Ks' stored passages, by accession."""
-    wanted = {q["accession"] for q in QUESTIONS}
+    """The 30 companies' stored passages, by accession."""
+    wanted = {q["ticker"] for q in EVERY}
     out: dict[str, list[dict]] = {}
     for path in passage_files([config.LIBRARY_DIR]):
-        if any(a in path.name for a in wanted):
+        if path.name.split("_")[0] in wanted:
             doc, rows = read_passage_file(path)
             out.setdefault(doc["accession"], []).extend(
                 {**r, "ticker": doc["ticker"], "form": doc["form"]} for r in rows)
@@ -47,3 +50,15 @@ def test_every_label_points_at_a_stored_passage(q, filings):
     assert hits and {(p["ticker"], p["form"]) for p in hits} == {(q["ticker"], q["form"])}
     # and each labelled section does (no section is listed only to be generous)
     assert {p["section"] for p in hits} == set(q["sections"])
+
+
+def test_twenty_unanswerable_questions_name_something_no_stored_filing_mentions(filings):
+    assert Counter(q["half"] for q in UNANSWERABLE) == {"development": 10, "held_back": 10}
+    halves = {q["ticker"]: q["half"] for q in QUESTIONS}
+    for q in UNANSWERABLE:
+        assert halves[q["ticker"]] == q["half"]
+        assert q["absent"] in q["question"].lower()
+        word = re.compile(rf"\b{re.escape(q['absent'])}s?\b", re.I)
+        found = [p["passage_id"] for rows in filings.values() for p in rows
+                 if p["ticker"] == q["ticker"] and word.search(p["text"])]
+        assert found == [], q["id"]
