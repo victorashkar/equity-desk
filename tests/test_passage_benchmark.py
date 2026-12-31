@@ -1,7 +1,8 @@
-"""The 60 passage questions of data/passage_questions.json and the ranking
-comparison made on them (passage_benchmark.py)."""
+"""The hand-labelled passage questions of data/passage_questions.json and the
+ranking comparison made on them (passage_benchmark.py)."""
 
 import json
+import random
 import re
 from collections import Counter
 
@@ -14,13 +15,16 @@ from equity_desk.library import passage_files, read_passage_file
 from equity_desk.search import Ranking
 
 EVERY = json.loads((config.DATA_DIR / "passage_questions.json").read_text())["questions"]
-QUESTIONS = [q for q in EVERY if q["expect"] == "passage"]
+OLD_HALVES = ("development", "held_back")
+LABELLED = [q for q in EVERY if q["expect"] == "passage"]
+QUESTIONS = [q for q in LABELLED if q["half"] in OLD_HALVES]
 UNANSWERABLE = [q for q in EVERY if q["expect"] == "not_found"]
+NEW = [q for q in EVERY if q["half"] == "held_back_2"]
 
 
 @pytest.fixture(scope="module")
 def filings():
-    """The 30 companies' stored passages, by accession."""
+    """The 52 companies' stored passages, by accession."""
     wanted = {q["ticker"] for q in EVERY}
     out: dict[str, list[dict]] = {}
     for path in passage_files([config.LIBRARY_DIR]):
@@ -44,7 +48,23 @@ def test_sixty_questions_in_two_halves_that_share_no_company():
         half["development"] | half["held_back"])
 
 
-@pytest.mark.parametrize("q", QUESTIONS, ids=lambda q: q["id"])
+def test_the_new_held_back_set_uses_no_company_of_the_two_old_halves():
+    assert Counter(q["expect"] for q in NEW) == {"passage": 44, "not_found": 17}
+    assert {q["half"] for q in EVERY} == {*OLD_HALVES, "held_back_2"}
+    assert len({q["id"] for q in EVERY}) == len({q["question"] for q in EVERY}) == len(EVERY)
+    new = {q["ticker"] for q in NEW}
+    old = {q["ticker"] for q in EVERY if q["half"] in OLD_HALVES}
+    assert len(new) == 22 and not new & old
+    # the companies were drawn, not picked: the first 22 of the shuffled rest
+    asked = old | {q["ticker"] for q in A.load_questions() if "ticker" in q}
+    stored = {p.name.split("_")[0] for p in passage_files([config.LIBRARY_DIR])}
+    rest = sorted(stored - asked)
+    assert len(rest) == 65
+    random.Random(197).shuffle(rest)
+    assert new == set(rest[:22])
+
+
+@pytest.mark.parametrize("q", LABELLED, ids=lambda q: q["id"])
 def test_every_label_points_at_a_stored_passage(q, filings):
     """The labelled filing, in one of the labelled sections, prints the words."""
     hits = [p for p in filings[q["accession"]] if p["section"] in q["sections"]
@@ -54,9 +74,10 @@ def test_every_label_points_at_a_stored_passage(q, filings):
     assert {p["section"] for p in hits} == set(q["sections"])
 
 
-def test_twenty_unanswerable_questions_name_something_no_stored_filing_mentions(filings):
-    assert Counter(q["half"] for q in UNANSWERABLE) == {"development": 10, "held_back": 10}
-    halves = {q["ticker"]: q["half"] for q in QUESTIONS}
+def test_unanswerable_questions_name_something_no_stored_filing_mentions(filings):
+    assert Counter(q["half"] for q in UNANSWERABLE) == {"development": 10, "held_back": 10,
+                                                          "held_back_2": 17}
+    halves = {q["ticker"]: q["half"] for q in LABELLED}
     for q in UNANSWERABLE:
         assert halves[q["ticker"]] == q["half"]
         assert q["absent"] in q["question"].lower()
