@@ -1229,6 +1229,169 @@ models:
           - accepted_range:
               arguments: {min_value: 0}
 
+  - name: screen_ranks
+    description: >
+      Every company at every finished month end on P/E, EV/EBIT and EV/revenue
+      as known that day (multiples_history): its rank from cheapest to most
+      expensive, its third, or the reason it has no multiple and is in none;
+      the first trading day after the ranking and the total return index then.
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [multiple, rank_date, ticker]
+      # Every input was public on the ranking date ...
+      - expression_is_true:
+          name: screen_ranks_figures_filed_by_the_ranking_date
+          arguments:
+            expression: "third is null or (figures_known_from is not null and figures_known_from <= rank_date)"
+      - expression_is_true:
+          name: screen_ranks_share_count_filed_by_the_ranking_date
+          arguments:
+            expression: "third is null or (shares_filed is not null and shares_filed <= rank_date)"
+      - expression_is_true:
+          name: screen_ranks_period_ended_before_the_ranking_date
+          arguments:
+            expression: "third is null or (period_end is not null and period_end < rank_date)"
+      # ... and the holding starts on the first trading day after it.
+      - expression_is_true:
+          name: screen_ranks_start_is_the_first_trading_day_after_the_ranking
+          arguments:
+            expression: >
+              start_date > rank_date and not exists (select 1 from {{ ref('stg_prices') }} p
+                where p.asset_class = 'stock' and p.date > screen_ranks.rank_date
+                and p.date < screen_ranks.start_date)
+      - expression_is_true:
+          name: screen_ranks_ranked_with_a_multiple_or_left_out_with_a_reason
+          arguments:
+            expression: >
+              (value is not null and rank is not null and third is not null and reason is null
+               and start_index is not null)
+              or (value is null and rank is null and third is null and reason is not null)
+      - expression_is_true:
+          name: screen_ranks_every_company_is_counted_once
+          arguments:
+            expression: >
+              (select count(*) from {{ ref('stg_companies') }}) = (select count(*) from
+                {{ ref('screen_ranks') }} r where r.multiple = screen_ranks.multiple
+                and r.rank_date = screen_ranks.rank_date)
+      - expression_is_true:
+          name: screen_ranks_no_cheaper_company_is_ranked_behind
+          arguments:
+            expression: >
+              rank is null or rank = 1 + (select count(*) from {{ ref('screen_ranks') }} r
+                where r.multiple = screen_ranks.multiple and r.rank_date = screen_ranks.rank_date
+                and (r.value < screen_ranks.value
+                     or (r.value = screen_ranks.value and r.ticker < screen_ranks.ticker)))
+    columns:
+      - name: multiple
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [pe, ev_ebit, ev_revenue]
+      - name: rank_date
+        data_tests: [not_null]
+      - name: ticker
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_companies')
+                field: ticker
+      - name: value
+        data_tests:
+          - accepted_range:
+              arguments: {min_value: 0}
+      - name: third
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [1, 2, 3]
+                quote: false
+
+  - name: screen_holdings
+    description: >
+      What each ranked company returned while its third was held, dividends
+      included: one row per multiple, rebalancing frequency (monthly,
+      quarterly, yearly at the end of March), rebalance and company. A holding
+      still running at the last stored close is left out.
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [multiple, frequency, rank_date, ticker]
+      - keys_exist_in:
+          arguments:
+            columns: [multiple, rank_date, ticker]
+            to: ref('screen_ranks')
+      - expression_is_true:
+          name: screen_holdings_start_after_the_ranking_and_end_after_the_next
+          arguments:
+            expression: >
+              rank_date < start_date and start_date <= next_rank_date and next_rank_date < end_date
+      - expression_is_true:
+          name: screen_holdings_thirds_differ_by_at_most_one_company
+          arguments:
+            expression: >
+              (select max(n) - min(n) from (select count(*) as n from {{ ref('screen_holdings') }} h
+                where h.multiple = screen_holdings.multiple and h.frequency = screen_holdings.frequency
+                and h.rank_date = screen_holdings.rank_date group by h.third)) <= 1
+      - expression_is_true:
+          name: screen_holdings_return_is_the_index_ratio
+          arguments:
+            expression: "abs(holding_return - (end_index / start_index - 1)) < 1e-12"
+    columns:
+      - name: frequency
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [monthly, quarterly, yearly]
+      - name: holding_return
+        data_tests:
+          - not_null
+          - accepted_range:
+              arguments: {min_value: -1}
+
+  - name: screen_months
+    description: >
+      The month of each third ('1' cheapest to '3' most expensive) and of
+      every ranked company ('all') between two first trading days, before
+      costs, and the share of its value traded at a rebalance (bought plus
+      sold).
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [multiple, frequency, grp, month_start]
+      - expression_is_true:
+          name: screen_months_no_member_is_lost_between_two_marks
+          arguments:
+            expression: >
+              companies = (select count(*) from {{ ref('screen_holdings') }} h
+                where h.multiple = screen_months.multiple and h.frequency = screen_months.frequency
+                and h.rank_date = screen_months.rank_date
+                and (screen_months.grp = 'all' or cast(h.third as varchar) = screen_months.grp))
+      - expression_is_true:
+          name: screen_months_monthly_return_is_the_average_holding_return
+          arguments:
+            expression: >
+              frequency <> 'monthly' or abs(month_return - (select avg(h.holding_return)
+                from {{ ref('screen_holdings') }} h
+                where h.multiple = screen_months.multiple and h.frequency = 'monthly'
+                and h.rank_date = screen_months.rank_date
+                and (screen_months.grp = 'all' or cast(h.third as varchar) = screen_months.grp))) < 1e-9
+    columns:
+      - name: grp
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['1', '2', '3', 'all']
+      - name: month_return
+        data_tests: [not_null]
+      - name: traded
+        data_tests:
+          - not_null
+          - accepted_range:
+              arguments: {min_value: 0, max_value: 2.000001}
+
   - name: valuation_snapshot
     description: >
       Market multiples on the latest stored close against the latest fiscal

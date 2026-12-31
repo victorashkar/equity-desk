@@ -382,7 +382,8 @@ def test_schema_tests_pass_on_the_extract(tmp_path):
     figure or a named reason (and a reason only then, an 'untagged' one only
     with a gap of its sign), the sums those of the lines, margin = profit /
     revenue, margins and shares for segments only and the shares adding up
-    to one. 25 on the exchange rates (issue #186) make 470: the key of
+    to one. 25 on the exchange rates (issue #186) make 470, and 30 on the screen test
+    (issue #199) make 500: the key of
     fiscal_year_rates and of currency_effects, positive rates in force on
     their date, weights adding up to one, the reason vocabulary, an effect
     exactly where there is no reason, and the two effects summing to the
@@ -390,12 +391,12 @@ def test_schema_tests_pass_on_the_extract(tmp_path):
     db = _computed_warehouse(tmp_path)
     out = pipeline.schema_tests(db, "2026-12-22", tmp_path / "dbt")
     assert out["ran"] is True
-    assert (out["tests"], out["pass"], out["warn"], out["fail"], out["error"]) == (470, 468, 2, 0, 0)
+    assert (out["tests"], out["pass"], out["warn"], out["fail"], out["error"]) == (500, 498, 2, 0, 0)
     assert out["failed"] == []
     assert out["warned"] == ["buybacks_negative_for_review (1 rows)",
                             "net_margin_above_1_for_review (1 rows)"]
     assert pipeline.format_schema_tests(out).startswith(
-        "dbt schema tests: 470 run, 468 pass, 2 warn, 0 fail, 0 error")
+        "dbt schema tests: 500 run, 498 pass, 2 warn, 0 fail, 0 error")
 
 
 @needs_dbt
