@@ -239,6 +239,80 @@ def test_slider_rule():
         "no slider is shown on the DCF or residual income card"]
 
 
+def table(**kw):
+    base = {"table": "quality-card: Signal", "box": 586, "over": 0, "scrolls": True, "focusable": False,
+            "name": "", "fades": True, "cut": [], "broad": []}
+    return {**base, **kw}
+
+
+def test_table_rule():
+    assert lc.table_faults([table()], 1280) == []
+    # 'Scores 1 when' ran 89 px past the quality card's edge: a fault at 1280
+    # px, whatever the box does.
+    wide = table(over=89, focusable=True, name="Scrolling table: Signal")
+    assert lc.table_faults([wide], 1280) == [
+        "table 'quality-card: Signal' is 89 px wider than its 586 px box at 1280 px"]
+    # On a phone it may scroll, in a named box with focus and a faded edge.
+    assert lc.table_faults([wide], 375) == []
+    assert lc.table_faults([table(over=89, fades=False)], 375) == [
+        "table 'quality-card: Signal' scrolls in a box without keyboard focus or a name",
+        "table 'quality-card: Signal' hides columns and its edge does not fade"]
+    assert lc.table_faults([table(over=89, scrolls=False)], 768) == [
+        "table 'quality-card: Signal' is 89 px wider than a box that does not scroll"]
+    assert lc.table_faults([{**wide, "broad": ["net income $13,107m"]}], 375) == [
+        "table 'quality-card: Signal': the cell 'net income $13,107m' is wider than the room beside the "
+        "first column"]
+    assert lc.table_faults([table(cut=["Accruals"])], 768) == ["table 'quality-card: Signal' cuts off 'Accruals'"]
+
+
+def tile(key, top, **kw):
+    base = {"tile": key, "target": "dcf-card", "shown": True, "title": "source", "value": "1.0%", "note": "",
+            "top": top, "inside": True, "cut": False}
+    return {**base, **kw}
+
+
+def test_overview_rule():
+    keys = ("revenue", "margin", "return", "fcf", "pe", "value")
+    six = [tile("close", 0)] + [tile(k, 100) for k in keys]
+    assert lc.overview_faults(six, 1280) == []
+    assert lc.overview_faults(six, 768) == ["the tiles sit in rows of [6] at 768 px, not 3"]
+    three = [tile("close", 0)] + [tile(k, 100 + 100 * (i // 3)) for i, k in enumerate(keys)]
+    assert lc.overview_faults(three, 768) == []
+    bad = [*six[:-1], tile("value", 100, value="not available", shown=False)]
+    assert lc.overview_faults(bad, 1280) == [
+        "overview tile 'value' links to #dcf-card, which is not shown",
+        "overview tile 'value' prints 'not available' without a reason"]
+    assert lc.overview_faults(six[:-1], 1280)[0].startswith("the overview holds ['close', 'revenue'")
+
+
+def test_height_rule():
+    # 15% of the content's height, at least 40 px: 1,000 px allows 150.
+    assert lc.height_faults({"dcf-card": {"skeleton": 850, "content": 1000}}) == []
+    assert lc.height_faults({"dcf-card": {"skeleton": 849, "content": 1000}}) == [
+        "#dcf-card went from 849 to 1000 px when its content arrived, more than 150 px"]
+    assert lc.height_faults({"peers": {"skeleton": 160, "content": 200}}) == []
+    assert lc.height_faults({"peers": {"skeleton": 159, "content": 200}}) == [
+        "#peers went from 159 to 200 px when its content arrived, more than 40 px"]
+    # A card the company does not have is never shown; one that skips its
+    # skeleton is a fault.
+    assert lc.height_faults({"ri-card": {"skeleton": None, "content": None}}) == []
+    assert lc.height_faults({"peers": {"skeleton": None, "content": 200}}) == ["#peers showed no skeleton"]
+
+
+def test_value_tile_rule():
+    before = {"tile": "$58.35", "card": "$58.35", "mark": "", "note": "-37.1% from the $92.78 close"}
+    moved = {"tile": "$59.29", "card": "$59.29", "mark": "Changed",
+             "note": "-36.1% from the $92.78 close; default $58.35"}
+    assert lc.value_faults(before, moved, before) == []
+    assert lc.value_faults(before, {**moved, "card": "$59.30"}, before) == [
+        "value tile after the slider moved: $59.29, the card prints $59.30"]
+    assert lc.value_faults(before, before, before) == [
+        "value tile not marked as changed from $58.35: '', '-37.1% from the $92.78 close'",
+        "value tile went $58.35, $58.35, $58.35"]
+    assert lc.value_faults(before, moved, moved) == [
+        "value tile marked as changed at the default assumptions", "value tile went $58.35, $59.29, $59.29"]
+
+
 # ---------------------------------------------------------------- the committed run
 
 def test_the_committed_browser_run_passed():
@@ -251,15 +325,15 @@ def test_the_committed_browser_run_passed():
     # Every chart fitted: at 375 px none is wider than the 351 px inside a card.
     assert all(p["widest_chart_px"] <= 375 for k, p in r["pages"].items() if " 375 " in k)
     # KO has the DCF and Projection links, the two finance filers the
-    # residual income link instead: 14 and 13 of the 15.
+    # residual income link instead: 15 and 14 of the 16.
     assert len(r["links"]) == 9
     for key, v in r["links"].items():
         assert v["faults"] == [] and all(s["focused"] and s["current"] == "true" for s in v["steps"])
         targets = [s["target"] for s in v["steps"]]
         if key.startswith("KO"):
-            assert "dcf-card" in targets and "ri-card" not in targets and len(targets) == 14
+            assert "dcf-card" in targets and "ri-card" not in targets and len(targets) == 15
         else:
-            assert "ri-card" in targets and "dcf-card" not in targets and len(targets) == 13
+            assert "ri-card" in targets and "dcf-card" not in targets and len(targets) == 14
     # The 11 DCF sliders and the 4 residual income sliders at touch size.
     assert {k: v["sliders"] for k, v in r["sliders"].items()} == {"KO 375": 11, "JPM 375": 4,
                                                                   "BRK-B 375": 4}
@@ -267,6 +341,17 @@ def test_the_committed_browser_run_passed():
     for v in r["motion"].values():
         assert v["faults"] == [] and v["reduce"]["view_animation"] == "none"
         assert v["reduce"]["scroll_after_50ms"] == v["reduce"]["scroll_settled"] > 0
+        assert v["reduce"]["skeleton_animation"] == "none" and v["no-preference"]["skeleton_animation"] == "ed-wait"
+    # The skeletons: every shown section at every width, within the tolerance.
+    assert r["run"]["tolerance"] == {"share": 0.15, "px": 40}
+    assert {k: v["sections"] for k, v in r["loading"].items()} == {
+        f"{t} {w}": 15 if t == "KO" else 14 for t in ("KO", "JPM", "BRK-B") for w in (375, 768, 1280)}
+    assert all(v["faults"] == [] for v in r["loading"].values())
+    # No table is wider than its card at 1280 px; the value tile followed a slider and came back.
+    assert all(p["tables"] > 0 and p["tables_that_scroll"] == 0 for k, p in r["pages"].items() if " 1280 " in k)
+    for v in r["value_tile"].values():
+        assert v["faults"] == [] and v["moved"]["mark"] == "Changed" and v["back"] == v["before"]
+    assert (r["value_tile"]["KO"]["before"]["tile"], r["value_tile"]["KO"]["moved"]["tile"]) == ("$58.35", "$59.29")
     assert len(r["resize"]) == 6 and all(v["faults"] == [] for v in r["resize"].values())
     # The Watchlist tab with its Risk card at the three widths in both themes:
     # the heatmap, the drawdown chart and the sparklines inside their cards.
