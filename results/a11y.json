@@ -1,6 +1,6 @@
 {
   "run": {
-    "commit": "fc047bb2afd26525e98340e96c31ae8c50a90801",
+    "commit": "2f36c8fd508c63d28742446e88064450af986aad",
     "uncommitted_changes": false,
     "browser": "Chrome/159.0.8154.113",
     "ticker": "KO",
@@ -145,7 +145,7 @@
       "faults": []
     },
     "Company 375": {
-      "stops": 442,
+      "stops": 447,
       "faults": []
     },
     "Compare 375": {
@@ -177,7 +177,7 @@
       "faults": []
     },
     "Company 768": {
-      "stops": 424,
+      "stops": 422,
       "faults": []
     },
     "Compare 768": {
@@ -209,7 +209,7 @@
       "faults": []
     },
     "Company 1280": {
-      "stops": 427,
+      "stops": 422,
       "faults": []
     },
     "Compare 1280": {
@@ -246,7 +246,7 @@
         "after_left": "3.5",
         "recomputed": true,
         "waterfall_bar": true,
-        "presses": 278
+        "presses": 277
       },
       {
         "label": "Operating margin (percent)",
@@ -255,7 +255,7 @@
         "after_left": "24.5",
         "recomputed": true,
         "waterfall_bar": true,
-        "presses": 279
+        "presses": 278
       },
       {
         "label": "Tax rate (percent)",
@@ -264,7 +264,7 @@
         "after_left": "17.5",
         "recomputed": true,
         "waterfall_bar": true,
-        "presses": 280
+        "presses": 279
       },
       {
         "label": "Reinvestment rate (percent)",
@@ -273,7 +273,7 @@
         "after_left": "10",
         "recomputed": true,
         "waterfall_bar": true,
-        "presses": 281
+        "presses": 280
       },
       {
         "label": "Working capital to revenue (percent)",
@@ -282,7 +282,7 @@
         "after_left": "-3.5",
         "recomputed": true,
         "waterfall_bar": true,
-        "presses": 282
+        "presses": 281
       },
       {
         "label": "Beta",
@@ -291,7 +291,7 @@
         "after_left": "0.2",
         "recomputed": true,
         "waterfall_bar": true,
-        "presses": 283
+        "presses": 282
       },
       {
         "label": "Equity risk premium (percent)",
@@ -300,7 +300,7 @@
         "after_left": "5",
         "recomputed": true,
         "waterfall_bar": true,
-        "presses": 284
+        "presses": 283
       },
       {
         "label": "Cost of debt (before tax) (percent)",
@@ -309,7 +309,7 @@
         "after_left": "3.5",
         "recomputed": true,
         "waterfall_bar": true,
-        "presses": 285
+        "presses": 284
       },
       {
         "label": "Debt weight (percent)",
@@ -318,7 +318,7 @@
         "after_left": "10",
         "recomputed": true,
         "waterfall_bar": true,
-        "presses": 286
+        "presses": 285
       },
       {
         "label": "Terminal growth (percent)",
@@ -327,7 +327,7 @@
         "after_left": "2.5",
         "recomputed": true,
         "waterfall_bar": true,
-        "presses": 287
+        "presses": 286
       },
       {
         "label": "Stock-based compensation to revenue (percent)",
@@ -336,10 +336,10 @@
         "after_left": "0.5",
         "recomputed": false,
         "waterfall_bar": true,
-        "presses": 288
+        "presses": 287
       }
     ],
-    "tab_presses": 288,
+    "tab_presses": 287,
     "after_skip_link": "Company",
     "faults": []
   },
@@ -438,6 +438,79 @@
     ],
     "faults": []
   },
+  "overview_walk": {
+    "tiles": [
+      {
+        "tile": "close",
+        "target": "price-section",
+        "title": "Yahoo daily closes; $70.06 on 2025-12-19, one year earlier. Go to Price.",
+        "text": "$92.78 close 2026-12-21, +32.4% in 1 year",
+        "ring": 2,
+        "moved_to": "price-section",
+        "ok": true
+      },
+      {
+        "tile": "revenue",
+        "target": "statements-section",
+        "title": "XBRL tag Revenues, 10-K 0001628280-26-010047. Trend: FY2016 $41,863m to FY2025 $47,941m. Go to Statements.",
+        "text": "Revenue, FY2025 $47,941m growth 1.9% on FY2024",
+        "ring": 2,
+        "moved_to": "statements-section",
+        "ok": true
+      },
+      {
+        "tile": "margin",
+        "target": "ratios-section",
+        "title": "XBRL tag OperatingIncomeLoss, Revenues, 10-K 0001628280-26-010047; OperatingIncomeLoss / Revenue. Trend: FY2016 20.7% to FY2025 28.7%. Go to Ratios.",
+        "text": "Operating margin, FY2025 28.7% of revenue",
+        "ring": 2,
+        "moved_to": "ratios-section",
+        "ok": true
+      },
+      {
+        "tile": "return",
+        "target": "ep-card",
+        "title": "Fiscal year ended 2025-12-31: after-tax operating profit over average invested capital, from the 10-K lines in the card. Trend: FY2017 2.4% to FY2025 17.9%. Go to Return on capital.",
+        "text": "ROIC and WACC, FY2025 17.9% against a WACC of 5.7%",
+        "ring": 2,
+        "moved_to": "ep-card",
+        "ok": true
+      },
+      {
+        "tile": "fcf",
+        "target": "ratios-section",
+        "title": "XBRL tag NetCashProvidedByUsedInOperatingActivities, PaymentsToAcquirePropertyPlantAndEquipment, 10-K 0001628280-26-010047; operating cash flow - capital expenditure. Trend: FY2016 $6,530m to FY2025 $5,296m. Go to Ratios.",
+        "text": "Free cash flow, FY2025 $5,296m operating cash flow less capital expenditure",
+        "ring": 2,
+        "moved_to": "ratios-section",
+        "ok": true
+      },
+      {
+        "tile": "pe",
+        "target": "history-card",
+        "title": "Close of 2026-12-21 over the net income of the TTM to 2026-10-02. Trend: Feb 2017 27.6x to Dec 2026 27.3x. Go to Valuation history.",
+        "text": "P/E, TTM 27.3x 46th percentile of its own 119 month ends",
+        "ring": 2,
+        "moved_to": "history-card",
+        "ok": true
+      },
+      {
+        "tile": "value",
+        "target": "dcf-card",
+        "title": "At your sliders of the DCF card, from the FY2025 10-K, against the close of 2026-12-21. Go to DCF.",
+        "text": "DCF value per share Changed $60.33 -35.0% from the $92.78 close; default $58.35",
+        "ring": 2,
+        "moved_to": "dcf-card",
+        "ok": true
+      }
+    ],
+    "said": [
+      "Loading JPM.",
+      "JPMORGAN CHASE & CO (JPM) is loaded."
+    ],
+    "busy_sections": 14,
+    "faults": []
+  },
   "search_axe": {
     "navbar search, list open dark": {
       "violations": 0,
@@ -471,7 +544,7 @@
           "active_ticker": null,
           "options": [],
           "status": "",
-          "address": "?ticker=KO&g=0.035&m=0.245&tax=0.175&reinv=0.1&wc=-0.035&wacc_beta=0.2&wacc_kd=0.035&wacc_debt=0.1&sbc=0.005",
+          "address": "?ticker=JPM",
           "tab": "Screener"
         }
       },
@@ -484,7 +557,7 @@
           "active_ticker": null,
           "options": [],
           "status": "",
-          "address": "?ticker=KO&g=0.035&m=0.245&tax=0.175&reinv=0.1&wc=-0.035&wacc_beta=0.2&wacc_kd=0.035&wacc_debt=0.1&sbc=0.005",
+          "address": "?ticker=JPM",
           "tab": "Screener"
         }
       },
@@ -504,7 +577,7 @@
             "WFC"
           ],
           "status": "6 companies match \u201cbank\u201d.",
-          "address": "?ticker=KO&g=0.035&m=0.245&tax=0.175&reinv=0.1&wc=-0.035&wacc_beta=0.2&wacc_kd=0.035&wacc_debt=0.1&sbc=0.005",
+          "address": "?ticker=JPM",
           "tab": "Screener"
         }
       },
@@ -524,7 +597,7 @@
             "WFC"
           ],
           "status": "6 companies match \u201cbank\u201d.",
-          "address": "?ticker=KO&g=0.035&m=0.245&tax=0.175&reinv=0.1&wc=-0.035&wacc_beta=0.2&wacc_kd=0.035&wacc_debt=0.1&sbc=0.005",
+          "address": "?ticker=JPM",
           "tab": "Screener"
         }
       },
@@ -544,7 +617,7 @@
             "WFC"
           ],
           "status": "6 companies match \u201cbank\u201d.",
-          "address": "?ticker=KO&g=0.035&m=0.245&tax=0.175&reinv=0.1&wc=-0.035&wacc_beta=0.2&wacc_kd=0.035&wacc_debt=0.1&sbc=0.005",
+          "address": "?ticker=JPM",
           "tab": "Screener"
         }
       },
@@ -564,7 +637,7 @@
             "WFC"
           ],
           "status": "6 companies match \u201cbank\u201d.",
-          "address": "?ticker=KO&g=0.035&m=0.245&tax=0.175&reinv=0.1&wc=-0.035&wacc_beta=0.2&wacc_kd=0.035&wacc_debt=0.1&sbc=0.005",
+          "address": "?ticker=JPM",
           "tab": "Screener"
         }
       },
@@ -584,7 +657,7 @@
             "WFC"
           ],
           "status": "6 companies match \u201cbank\u201d.",
-          "address": "?ticker=KO&g=0.035&m=0.245&tax=0.175&reinv=0.1&wc=-0.035&wacc_beta=0.2&wacc_kd=0.035&wacc_debt=0.1&sbc=0.005",
+          "address": "?ticker=JPM",
           "tab": "Screener"
         }
       },
@@ -604,7 +677,7 @@
             "WFC"
           ],
           "status": "6 companies match \u201cbank\u201d.",
-          "address": "?ticker=KO&g=0.035&m=0.245&tax=0.175&reinv=0.1&wc=-0.035&wacc_beta=0.2&wacc_kd=0.035&wacc_debt=0.1&sbc=0.005",
+          "address": "?ticker=JPM",
           "tab": "Screener"
         }
       },
@@ -727,8 +800,8 @@
         "theme": "dark",
         "source": "system",
         "body_background": "rgb(15, 20, 25)",
-        "at": 23.40000009536743,
-        "first_paint": 40,
+        "at": 21.700000047683716,
+        "first_paint": 44,
         "switch_light": false,
         "theme_after_load": "dark"
       },
@@ -736,8 +809,8 @@
         "theme": "light",
         "source": "system",
         "body_background": "rgb(255, 255, 255)",
-        "at": 173.89999985694885,
-        "first_paint": 184,
+        "at": 57,
+        "first_paint": 60,
         "switch_light": true,
         "theme_after_load": "light"
       },
@@ -745,7 +818,7 @@
         "theme": "dark",
         "source": "saved",
         "body_background": "rgb(15, 20, 25)",
-        "at": 44.09999990463257,
+        "at": 44.700000047683716,
         "first_paint": 56,
         "switch_light": false,
         "theme_after_load": "dark",
@@ -755,8 +828,8 @@
         "theme": "light",
         "source": "saved",
         "body_background": "rgb(255, 255, 255)",
-        "at": 30,
-        "first_paint": 40,
+        "at": 184.09999990463257,
+        "first_paint": 196,
         "switch_light": true,
         "theme_after_load": "light"
       }

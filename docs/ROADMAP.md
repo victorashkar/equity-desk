@@ -1164,6 +1164,16 @@ step adds trading, broker connections or investment advice.
   left out. The ten original passage questions go from 5 to 6, and all 88
   advice and forecast questions are refused (76 before). Still open: 11 of the
   30 held-back questions, and new questions for the next change.
+- After 1.0.0 (issue #190): the Company view opens with an overview. Six tiles
+  and the last close, each read from the function that fills the card it links
+  to and compared with that card's text for all 100 companies by the view
+  trace (28,400 checks), the value tile again with each slider moved a step.
+  One loading state for the 16 sections, at heights measured for every company
+  at three widths, and one empty state with the reason and what is stored
+  instead. Table text wraps, so no table of the default view is wider than its
+  card at 1280 px; `layout_check.py` fails on one that is. Still open: a table
+  with more columns than a phone is wide scrolls sideways, and the stored
+  heights have to be measured again when a card changes.
 
 ## Design changes
 

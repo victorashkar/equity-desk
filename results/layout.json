@@ -1,6 +1,6 @@
 {
   "run": {
-    "commit": "fc047bb2afd26525e98340e96c31ae8c50a90801",
+    "commit": "2f36c8fd508c63d28742446e88064450af986aad",
     "uncommitted_changes": false,
     "browser": "Chrome/159.0.8154.113",
     "tickers": [
@@ -16,131 +16,171 @@
     "themes": [
       "dark",
       "light"
-    ]
+    ],
+    "tolerance": {
+      "share": 0.15,
+      "px": 40.0
+    }
   },
   "pages": {
     "KO 375 dark": {
-      "texts_checked": 3294,
+      "texts_checked": 3323,
       "charts": 31,
+      "tables": 30,
+      "tables_that_scroll": 26,
       "widest_chart_px": 351,
       "scroll_width": 375,
       "faults": []
     },
     "KO 375 light": {
-      "texts_checked": 3294,
+      "texts_checked": 3323,
       "charts": 31,
+      "tables": 30,
+      "tables_that_scroll": 26,
       "widest_chart_px": 351,
       "scroll_width": 375,
       "faults": []
     },
     "KO 768 dark": {
-      "texts_checked": 3370,
+      "texts_checked": 3399,
       "charts": 31,
+      "tables": 30,
+      "tables_that_scroll": 1,
       "widest_chart_px": 744,
       "scroll_width": 768,
       "faults": []
     },
     "KO 768 light": {
-      "texts_checked": 3370,
+      "texts_checked": 3399,
       "charts": 31,
+      "tables": 30,
+      "tables_that_scroll": 1,
       "widest_chart_px": 744,
       "scroll_width": 768,
       "faults": []
     },
     "KO 1280 dark": {
-      "texts_checked": 3367,
+      "texts_checked": 3396,
       "charts": 31,
+      "tables": 30,
+      "tables_that_scroll": 0,
       "widest_chart_px": 1222,
       "scroll_width": 1280,
       "faults": []
     },
     "KO 1280 light": {
-      "texts_checked": 3367,
+      "texts_checked": 3396,
       "charts": 31,
+      "tables": 30,
+      "tables_that_scroll": 0,
       "widest_chart_px": 1222,
       "scroll_width": 1280,
       "faults": []
     },
     "JPM 375 dark": {
-      "texts_checked": 2064,
+      "texts_checked": 2095,
       "charts": 20,
+      "tables": 14,
+      "tables_that_scroll": 13,
       "widest_chart_px": 351,
       "scroll_width": 375,
       "faults": []
     },
     "JPM 375 light": {
-      "texts_checked": 2064,
+      "texts_checked": 2095,
       "charts": 20,
+      "tables": 14,
+      "tables_that_scroll": 13,
       "widest_chart_px": 351,
       "scroll_width": 375,
       "faults": []
     },
     "JPM 768 dark": {
-      "texts_checked": 2113,
+      "texts_checked": 2144,
       "charts": 20,
+      "tables": 14,
+      "tables_that_scroll": 1,
       "widest_chart_px": 744,
       "scroll_width": 768,
       "faults": []
     },
     "JPM 768 light": {
-      "texts_checked": 2113,
+      "texts_checked": 2144,
       "charts": 20,
+      "tables": 14,
+      "tables_that_scroll": 1,
       "widest_chart_px": 744,
       "scroll_width": 768,
       "faults": []
     },
     "JPM 1280 dark": {
-      "texts_checked": 2106,
+      "texts_checked": 2137,
       "charts": 20,
+      "tables": 14,
+      "tables_that_scroll": 0,
       "widest_chart_px": 1222,
       "scroll_width": 1280,
       "faults": []
     },
     "JPM 1280 light": {
-      "texts_checked": 2106,
+      "texts_checked": 2137,
       "charts": 20,
+      "tables": 14,
+      "tables_that_scroll": 0,
       "widest_chart_px": 1222,
       "scroll_width": 1280,
       "faults": []
     },
     "BRK-B 375 dark": {
-      "texts_checked": 1895,
+      "texts_checked": 1928,
       "charts": 19,
+      "tables": 12,
+      "tables_that_scroll": 11,
       "widest_chart_px": 351,
       "scroll_width": 375,
       "faults": []
     },
     "BRK-B 375 light": {
-      "texts_checked": 1895,
+      "texts_checked": 1928,
       "charts": 19,
+      "tables": 12,
+      "tables_that_scroll": 11,
       "widest_chart_px": 351,
       "scroll_width": 375,
       "faults": []
     },
     "BRK-B 768 dark": {
-      "texts_checked": 1930,
+      "texts_checked": 1963,
       "charts": 19,
+      "tables": 12,
+      "tables_that_scroll": 1,
       "widest_chart_px": 744,
       "scroll_width": 768,
       "faults": []
     },
     "BRK-B 768 light": {
-      "texts_checked": 1930,
+      "texts_checked": 1963,
       "charts": 19,
+      "tables": 12,
+      "tables_that_scroll": 1,
       "widest_chart_px": 744,
       "scroll_width": 768,
       "faults": []
     },
     "BRK-B 1280 dark": {
-      "texts_checked": 1930,
+      "texts_checked": 1963,
       "charts": 19,
+      "tables": 12,
+      "tables_that_scroll": 0,
       "widest_chart_px": 1222,
       "scroll_width": 1280,
       "faults": []
     },
     "BRK-B 1280 light": {
-      "texts_checked": 1930,
+      "texts_checked": 1963,
       "charts": 19,
+      "tables": 12,
+      "tables_that_scroll": 0,
       "widest_chart_px": 1222,
       "scroll_width": 1280,
       "faults": []
@@ -150,9 +190,17 @@
     "KO 375": {
       "steps": [
         {
+          "link": "Overview",
+          "target": "overview",
+          "top": 50,
+          "menu_bottom": 38,
+          "focused": true,
+          "current": "true"
+        },
+        {
           "link": "Statements",
           "target": "statements-section",
-          "top": 50,
+          "top": 52,
           "menu_bottom": 38,
           "focused": true,
           "current": "true"
@@ -192,7 +240,7 @@
         {
           "link": "Quality",
           "target": "quality-card",
-          "top": 50,
+          "top": 51,
           "menu_bottom": 38,
           "focused": true,
           "current": "true"
@@ -200,7 +248,7 @@
         {
           "link": "Working capital",
           "target": "wc-card",
-          "top": 75,
+          "top": 50,
           "menu_bottom": 38,
           "focused": true,
           "current": "true"
@@ -208,7 +256,7 @@
         {
           "link": "Capital allocation",
           "target": "ca-card",
-          "top": 56,
+          "top": 55,
           "menu_bottom": 38,
           "focused": true,
           "current": "true"
@@ -232,7 +280,7 @@
         {
           "link": "Valuation history",
           "target": "history-card",
-          "top": 50,
+          "top": 76,
           "menu_bottom": 38,
           "focused": true,
           "current": "true"
@@ -240,7 +288,7 @@
         {
           "link": "Peers",
           "target": "peers",
-          "top": 50,
+          "top": 73,
           "menu_bottom": 38,
           "focused": true,
           "current": "true"
@@ -248,7 +296,7 @@
         {
           "link": "DCF",
           "target": "dcf-card",
-          "top": 50,
+          "top": 66,
           "menu_bottom": 38,
           "focused": true,
           "current": "true"
@@ -266,6 +314,14 @@
     },
     "KO 768": {
       "steps": [
+        {
+          "link": "Overview",
+          "target": "overview",
+          "top": 50,
+          "menu_bottom": 38,
+          "focused": true,
+          "current": "true"
+        },
         {
           "link": "Statements",
           "target": "statements-section",
@@ -301,7 +357,7 @@
         {
           "link": "DuPont",
           "target": "dupont-card",
-          "top": 57,
+          "top": 66,
           "menu_bottom": 38,
           "focused": true,
           "current": "true"
@@ -317,7 +373,7 @@
         {
           "link": "Working capital",
           "target": "wc-card",
-          "top": 50,
+          "top": 56,
           "menu_bottom": 38,
           "focused": true,
           "current": "true"
@@ -341,7 +397,7 @@
         {
           "link": "Trends",
           "target": "trends-card",
-          "top": 69,
+          "top": 76,
           "menu_bottom": 38,
           "focused": true,
           "current": "true"
@@ -357,7 +413,7 @@
         {
           "link": "Peers",
           "target": "peers",
-          "top": 53,
+          "top": 51,
           "menu_bottom": 38,
           "focused": true,
           "current": "true"
@@ -383,6 +439,14 @@
     },
     "KO 1280": {
       "steps": [
+        {
+          "link": "Overview",
+          "target": "overview",
+          "top": 50,
+          "menu_bottom": 38,
+          "focused": true,
+          "current": "true"
+        },
         {
           "link": "Statements",
           "target": "statements-section",
@@ -434,7 +498,7 @@
         {
           "link": "Working capital",
           "target": "wc-card",
-          "top": 52,
+          "top": 77,
           "menu_bottom": 38,
           "focused": true,
           "current": "true"
@@ -501,9 +565,17 @@
     "JPM 375": {
       "steps": [
         {
+          "link": "Overview",
+          "target": "overview",
+          "top": 50,
+          "menu_bottom": 38,
+          "focused": true,
+          "current": "true"
+        },
+        {
           "link": "Statements",
           "target": "statements-section",
-          "top": 50,
+          "top": 53,
           "menu_bottom": 38,
           "focused": true,
           "current": "true"
@@ -535,7 +607,7 @@
         {
           "link": "DuPont",
           "target": "dupont-card",
-          "top": 71,
+          "top": 50,
           "menu_bottom": 38,
           "focused": true,
           "current": "true"
@@ -543,7 +615,7 @@
         {
           "link": "Quality",
           "target": "quality-card",
-          "top": 50,
+          "top": 52,
           "menu_bottom": 38,
           "focused": true,
           "current": "true"
@@ -583,7 +655,7 @@
         {
           "link": "Valuation history",
           "target": "history-card",
-          "top": 76,
+          "top": 70,
           "menu_bottom": 38,
           "focused": true,
           "current": "true"
@@ -591,7 +663,7 @@
         {
           "link": "Peers",
           "target": "peers",
-          "top": 63,
+          "top": 68,
           "menu_bottom": 38,
           "focused": true,
           "current": "true"
@@ -599,7 +671,7 @@
         {
           "link": "Residual income",
           "target": "ri-card",
-          "top": 50,
+          "top": 67,
           "menu_bottom": 38,
           "focused": true,
           "current": "true"
@@ -609,6 +681,14 @@
     },
     "JPM 768": {
       "steps": [
+        {
+          "link": "Overview",
+          "target": "overview",
+          "top": 50,
+          "menu_bottom": 38,
+          "focused": true,
+          "current": "true"
+        },
         {
           "link": "Statements",
           "target": "statements-section",
@@ -644,7 +724,7 @@
         {
           "link": "DuPont",
           "target": "dupont-card",
-          "top": 51,
+          "top": 68,
           "menu_bottom": 38,
           "focused": true,
           "current": "true"
@@ -719,6 +799,14 @@
     "JPM 1280": {
       "steps": [
         {
+          "link": "Overview",
+          "target": "overview",
+          "top": 50,
+          "menu_bottom": 38,
+          "focused": true,
+          "current": "true"
+        },
+        {
           "link": "Statements",
           "target": "statements-section",
           "top": 50,
@@ -769,7 +857,7 @@
         {
           "link": "Working capital",
           "target": "wc-card",
-          "top": 50,
+          "top": 54,
           "menu_bottom": 38,
           "focused": true,
           "current": "true"
@@ -828,9 +916,17 @@
     "BRK-B 375": {
       "steps": [
         {
+          "link": "Overview",
+          "target": "overview",
+          "top": 50,
+          "menu_bottom": 38,
+          "focused": true,
+          "current": "true"
+        },
+        {
           "link": "Statements",
           "target": "statements-section",
-          "top": 50,
+          "top": 54,
           "menu_bottom": 38,
           "focused": true,
           "current": "true"
@@ -870,7 +966,7 @@
         {
           "link": "Quality",
           "target": "quality-card",
-          "top": 50,
+          "top": 52,
           "menu_bottom": 38,
           "focused": true,
           "current": "true"
@@ -926,7 +1022,7 @@
         {
           "link": "Residual income",
           "target": "ri-card",
-          "top": 50,
+          "top": 71,
           "menu_bottom": 38,
           "focused": true,
           "current": "true"
@@ -936,6 +1032,14 @@
     },
     "BRK-B 768": {
       "steps": [
+        {
+          "link": "Overview",
+          "target": "overview",
+          "top": 50,
+          "menu_bottom": 38,
+          "focused": true,
+          "current": "true"
+        },
         {
           "link": "Statements",
           "target": "statements-section",
@@ -971,7 +1075,7 @@
         {
           "link": "DuPont",
           "target": "dupont-card",
-          "top": 51,
+          "top": 50,
           "menu_bottom": 38,
           "focused": true,
           "current": "true"
@@ -1046,6 +1150,14 @@
     "BRK-B 1280": {
       "steps": [
         {
+          "link": "Overview",
+          "target": "overview",
+          "top": 50,
+          "menu_bottom": 38,
+          "focused": true,
+          "current": "true"
+        },
+        {
           "link": "Statements",
           "target": "statements-section",
           "top": 50,
@@ -1096,7 +1208,7 @@
         {
           "link": "Working capital",
           "target": "wc-card",
-          "top": 50,
+          "top": 56,
           "menu_bottom": 38,
           "focused": true,
           "current": "true"
@@ -1144,7 +1256,7 @@
         {
           "link": "Residual income",
           "target": "ri-card",
-          "top": 52,
+          "top": 54,
           "menu_bottom": 38,
           "focused": true,
           "current": "true"
@@ -1171,90 +1283,358 @@
     "KO 375": {
       "no-preference": {
         "target": "projection-card",
-        "scroll_after_50ms": 112,
-        "scroll_settled": 43882,
-        "view_animation": "ed-fade-in"
+        "scroll_after_50ms": 134,
+        "scroll_settled": 52374,
+        "view_animation": "ed-fade-in",
+        "skeleton_animation": "ed-wait"
       },
       "reduce": {
         "target": "projection-card",
-        "scroll_after_50ms": 43882,
-        "scroll_settled": 43882,
-        "view_animation": "none"
+        "scroll_after_50ms": 52374,
+        "scroll_settled": 52374,
+        "view_animation": "none",
+        "skeleton_animation": "none"
       },
       "faults": []
     },
     "JPM 375": {
       "no-preference": {
         "target": "ri-card",
-        "scroll_after_50ms": 106,
-        "scroll_settled": 22521,
-        "view_animation": "ed-fade-in"
+        "scroll_after_50ms": 35,
+        "scroll_settled": 28028,
+        "view_animation": "ed-fade-in",
+        "skeleton_animation": "ed-wait"
       },
       "reduce": {
         "target": "ri-card",
-        "scroll_after_50ms": 22521,
-        "scroll_settled": 22521,
-        "view_animation": "none"
+        "scroll_after_50ms": 28028,
+        "scroll_settled": 28028,
+        "view_animation": "none",
+        "skeleton_animation": "none"
       },
       "faults": []
     },
     "BRK-B 375": {
       "no-preference": {
         "target": "ri-card",
-        "scroll_after_50ms": 25,
-        "scroll_settled": 22835,
-        "view_animation": "ed-fade-in"
+        "scroll_after_50ms": 77,
+        "scroll_settled": 28535,
+        "view_animation": "ed-fade-in",
+        "skeleton_animation": "ed-wait"
       },
       "reduce": {
         "target": "ri-card",
-        "scroll_after_50ms": 22835,
-        "scroll_settled": 22835,
-        "view_animation": "none"
+        "scroll_after_50ms": 28535,
+        "scroll_settled": 28535,
+        "view_animation": "none",
+        "skeleton_animation": "none"
       },
       "faults": []
     }
   },
   "resize": {
     "KO 1280 -> 375": {
-      "texts_checked": 3294,
+      "texts_checked": 3323,
       "charts": 31,
+      "tables": 30,
+      "tables_that_scroll": 26,
       "widest_chart_px": 351,
       "scroll_width": 375,
       "faults": []
     },
     "KO 375 -> 1280": {
-      "texts_checked": 3295,
+      "texts_checked": 3324,
       "charts": 31,
+      "tables": 30,
+      "tables_that_scroll": 0,
       "widest_chart_px": 1222,
       "scroll_width": 1280,
       "faults": []
     },
     "JPM 1280 -> 375": {
-      "texts_checked": 2064,
+      "texts_checked": 2095,
       "charts": 20,
+      "tables": 14,
+      "tables_that_scroll": 13,
       "widest_chart_px": 351,
       "scroll_width": 375,
       "faults": []
     },
     "JPM 375 -> 1280": {
-      "texts_checked": 2063,
+      "texts_checked": 2094,
       "charts": 20,
+      "tables": 14,
+      "tables_that_scroll": 0,
       "widest_chart_px": 1222,
       "scroll_width": 1280,
       "faults": []
     },
     "BRK-B 1280 -> 375": {
-      "texts_checked": 1895,
+      "texts_checked": 1928,
       "charts": 19,
+      "tables": 12,
+      "tables_that_scroll": 11,
       "widest_chart_px": 351,
       "scroll_width": 375,
       "faults": []
     },
     "BRK-B 375 -> 1280": {
-      "texts_checked": 1895,
+      "texts_checked": 1928,
       "charts": 19,
+      "tables": 12,
+      "tables_that_scroll": 0,
       "widest_chart_px": 1222,
       "scroll_width": 1280,
+      "faults": []
+    }
+  },
+  "loading": {
+    "KO 375": {
+      "sections": 15,
+      "moved_px": {
+        "overview": 0,
+        "statements-section": 0,
+        "price-section": 0,
+        "rule-test": 0,
+        "seg-card": 0,
+        "dupont-card": 0,
+        "quality-card": 0,
+        "wc-card": 0,
+        "ca-card": 0,
+        "ep-card": 0,
+        "trends-card": 0,
+        "history-card": 0,
+        "peers": 0,
+        "dcf-card": 0,
+        "projection-card": 0
+      },
+      "faults": []
+    },
+    "KO 768": {
+      "sections": 15,
+      "moved_px": {
+        "overview": 0,
+        "statements-section": 0,
+        "price-section": 0,
+        "rule-test": 0,
+        "seg-card": 0,
+        "dupont-card": 0,
+        "quality-card": 0,
+        "wc-card": 0,
+        "ca-card": 0,
+        "ep-card": 0,
+        "trends-card": 0,
+        "history-card": 0,
+        "peers": 0,
+        "dcf-card": 0,
+        "projection-card": 0
+      },
+      "faults": []
+    },
+    "KO 1280": {
+      "sections": 15,
+      "moved_px": {
+        "overview": 0,
+        "statements-section": 0,
+        "price-section": 0,
+        "rule-test": 0,
+        "seg-card": 0,
+        "dupont-card": 0,
+        "quality-card": 0,
+        "wc-card": 0,
+        "ca-card": 0,
+        "ep-card": 0,
+        "trends-card": 0,
+        "history-card": 0,
+        "peers": 0,
+        "dcf-card": 0,
+        "projection-card": 0
+      },
+      "faults": []
+    },
+    "JPM 375": {
+      "sections": 14,
+      "moved_px": {
+        "overview": 0,
+        "statements-section": 0,
+        "price-section": 0,
+        "rule-test": 0,
+        "seg-card": 0,
+        "dupont-card": 0,
+        "quality-card": 0,
+        "wc-card": 0,
+        "ca-card": 0,
+        "ep-card": 0,
+        "trends-card": 0,
+        "history-card": 0,
+        "peers": 0,
+        "ri-card": 0
+      },
+      "faults": []
+    },
+    "JPM 768": {
+      "sections": 14,
+      "moved_px": {
+        "overview": 0,
+        "statements-section": 0,
+        "price-section": 0,
+        "rule-test": 0,
+        "seg-card": 0,
+        "dupont-card": 0,
+        "quality-card": 0,
+        "wc-card": 0,
+        "ca-card": 0,
+        "ep-card": 0,
+        "trends-card": 0,
+        "history-card": 0,
+        "peers": 0,
+        "ri-card": 0
+      },
+      "faults": []
+    },
+    "JPM 1280": {
+      "sections": 14,
+      "moved_px": {
+        "overview": 0,
+        "statements-section": 0,
+        "price-section": 0,
+        "rule-test": 0,
+        "seg-card": 0,
+        "dupont-card": 0,
+        "quality-card": 0,
+        "wc-card": 0,
+        "ca-card": 0,
+        "ep-card": 0,
+        "trends-card": 0,
+        "history-card": 0,
+        "peers": 0,
+        "ri-card": 0
+      },
+      "faults": []
+    },
+    "BRK-B 375": {
+      "sections": 14,
+      "moved_px": {
+        "overview": 0,
+        "statements-section": 0,
+        "price-section": 0,
+        "rule-test": 0,
+        "seg-card": 0,
+        "dupont-card": 0,
+        "quality-card": 0,
+        "wc-card": 0,
+        "ca-card": 0,
+        "ep-card": 0,
+        "trends-card": 0,
+        "history-card": 0,
+        "peers": 0,
+        "ri-card": 0
+      },
+      "faults": []
+    },
+    "BRK-B 768": {
+      "sections": 14,
+      "moved_px": {
+        "overview": 0,
+        "statements-section": 0,
+        "price-section": 0,
+        "rule-test": 0,
+        "seg-card": 0,
+        "dupont-card": 0,
+        "quality-card": 0,
+        "wc-card": 0,
+        "ca-card": 0,
+        "ep-card": 0,
+        "trends-card": 0,
+        "history-card": 0,
+        "peers": 0,
+        "ri-card": 0
+      },
+      "faults": []
+    },
+    "BRK-B 1280": {
+      "sections": 14,
+      "moved_px": {
+        "overview": 0,
+        "statements-section": 0,
+        "price-section": 0,
+        "rule-test": 0,
+        "seg-card": 0,
+        "dupont-card": 0,
+        "quality-card": 0,
+        "wc-card": 0,
+        "ca-card": 0,
+        "ep-card": 0,
+        "trends-card": 0,
+        "history-card": 0,
+        "peers": 0,
+        "ri-card": 0
+      },
+      "faults": []
+    }
+  },
+  "value_tile": {
+    "KO": {
+      "before": {
+        "tile": "$58.35",
+        "note": "-37.1% from the $92.78 close",
+        "mark": "",
+        "card": "$58.35"
+      },
+      "moved": {
+        "tile": "$59.29",
+        "note": "-36.1% from the $92.78 close; default $58.35",
+        "mark": "Changed",
+        "card": "$59.29"
+      },
+      "back": {
+        "tile": "$58.35",
+        "note": "-37.1% from the $92.78 close",
+        "mark": "",
+        "card": "$58.35"
+      },
+      "faults": []
+    },
+    "JPM": {
+      "before": {
+        "tile": "$179.34",
+        "note": "-42.0% from the $308.99 close",
+        "mark": "",
+        "card": "$179.34"
+      },
+      "moved": {
+        "tile": "$181.62",
+        "note": "-41.2% from the $308.99 close; default $179.34",
+        "mark": "Changed",
+        "card": "$181.62"
+      },
+      "back": {
+        "tile": "$179.34",
+        "note": "-42.0% from the $308.99 close",
+        "mark": "",
+        "card": "$179.34"
+      },
+      "faults": []
+    },
+    "BRK-B": {
+      "before": {
+        "tile": "not available",
+        "note": "no default for payout ratio; set it on the slider",
+        "mark": "",
+        "card": null
+      },
+      "moved": {
+        "tile": "not available",
+        "note": "no default for payout ratio; set it on the slider; default not available",
+        "mark": "Changed",
+        "card": null
+      },
+      "back": {
+        "tile": "not available",
+        "note": "no default for payout ratio; set it on the slider",
+        "mark": "",
+        "card": null
+      },
       "faults": []
     }
   },
