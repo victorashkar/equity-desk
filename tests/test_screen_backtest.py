@@ -15,6 +15,8 @@ from datetime import date
 import duckdb
 import pytest
 
+from equity_desk import config
+from equity_desk import evaluation as E
 from equity_desk import screen_backtest as sb
 from equity_desk import transform as tf
 from equity_desk import view_trace as vt
@@ -268,6 +270,32 @@ def test_later_prices_and_filings_do_not_change_earlier_members(tmp_path, extrac
     con.close()
 
 
+def test_separate_python_from_the_raw_files_agrees_and_catches_a_wrong_mart(wh):
+    histories = E.raw_histories()
+    fam = E.screen_checks(wh, histories)
+    assert (fam.checked, fam.passed) == (73_731, 73_731), fam.failures[:3]
+    assert {k: v[0] for k, v in fam.groups.items()} == {
+        "member": 36_000, "holding return": 33_483, "monthly value": 4_068, "difference": 18,
+        "drawdown": 36, "turnover": 36, "year": 90}
+    # One company moved to another third and one return off by a basis point.
+    wh.execute("BEGIN")
+    try:
+        wh.execute("UPDATE mart.screen_ranks SET third = 2 WHERE multiple = 'pe' AND rank = 1 "
+                   "AND rank_date = '2020-01-31'")
+        wh.execute("UPDATE mart.screen_holdings SET holding_return = holding_return + 0.0001 WHERE "
+                   "multiple = 'pe' AND rank = 1 AND frequency = 'yearly' AND rank_date = '2020-03-31'")
+        bad = E.screen_checks(wh, histories)
+    finally:
+        wh.execute("ROLLBACK")
+    assert sorted(f["item"] for f in bad.failures) == ["holding return", "member"]
+
+
+def test_remainders_go_to_the_cheaper_thirds():
+    for n, sizes in ((6, [2, 2, 2]), (7, [3, 2, 2]), (8, [3, 3, 2])):
+        got = E.raw_thirds({f"T{i}": float(i) for i in range(n)})
+        assert [sum(t == k for _, t in got.values()) for k in (1, 2, 3)] == sizes
+
+
 # ---------------------------------------------------------------- the section
 
 def test_the_section_prints_the_result(wh):
@@ -322,6 +350,8 @@ def test_the_notice_stands_above_the_chart_and_nothing_is_recommended(wh):
     for phrase in ("best", "you should", "recommend", "outperform", "beats", "buy now", "currently",
                    "hit rate", "win rate", "winner"):
         assert phrase not in text, phrase
+    roadmap = (config.ROOT / "docs" / "ROADMAP.md").read_text(encoding="utf-8")
+    assert "screen_backtest.py" in roadmap[roadmap.index("## Design changes"):]
 
 
 def test_the_callbacks_answer_and_keep_the_date_when_it_is_still_a_rebalance(wh):
@@ -347,3 +377,24 @@ def test_the_callbacks_answer_and_keep_the_date_when_it_is_still_a_rebalance(wh)
     empty = ask("2020-03-31", **{"sb-cost": None})
     assert empty["sb-live"]["children"].startswith("Cost per side must be")
     assert empty["sb-date"]["value"] is None
+
+
+def test_readme_and_guide_quote_the_figures_of_this_data(wh):
+    readme = (config.ROOT / "README.md").read_text(encoding="utf-8")
+    how = " ".join((config.ROOT / "docs" / "HOW_IT_WORKS.md").read_text(encoding="utf-8").split())
+    r = sb.run(wh)
+    for g in ("1", "3", "all"):
+        assert f"{r.value(g):.1f}" in readme and f"{r.value(g):.1f}" in how, g
+    ts = [sb.run(wh, m, f).gap.t for m in sb.LABELS for f, _ in sb.FREQUENCIES]
+    assert max(abs(t) for t in ts) < sb.T_CLEAR
+    for text in (readme, how):
+        assert f"from {min(ts):.2f} to {max(ts):.2f}" in text and f"t-statistic of {r.gap.t:.2f}" in text
+    # The guide's worked month: P/E known on 30 April 2025, held through May.
+    i = next(i for i, m in enumerate(r.months) if m.rebalance == date(2025, 4, 30))
+    before, m = r.months[i - 1], r.months[i]
+    for g, name in (("1", "Cheapest"), ("3", "Most expensive")):
+        gross = (1 + m.returns[g]) / (1 - 0.001 * m.traded[g]) - 1
+        assert (f"| {name} | {before.values[g]:.2f} | {m.traded[g] * 100:.2f}% | "
+                f"{before.values[g] * 0.001 * m.traded[g]:.2f} | {gross * 100:+.2f}% | "
+                f"{m.values[g]:.2f} |") in how
+    assert f"{m.gap * 100:.2f} points" in how

@@ -397,7 +397,7 @@ def test_check_command_prints_the_totals_and_exits_1_when_a_score_drops(tmp_path
         E.main(["--check", "--scores", str(raised)])
     assert e.value.code == 1
     out, err = capsys.readouterr()
-    assert "Financial checks: 3,409,212 of 3,409,256 pass (100.00%)" in out
+    assert "Financial checks: 3,482,943 of 3,482,987 pass (100.00%)" in out
     # 248,999 daily rows + 102 sources + 102 end dates + 41 splits
     assert "  price: 249,244 of 249,244 (100.00%)" in out
     # 2,297 calendar quarters + 31,177 quarterly values + 13 fallback 10-Qs
