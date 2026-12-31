@@ -269,6 +269,24 @@ h6 { font-size: var(--ed-text-md); font-weight: 600; }
    width changes. */
 .dash-graph, .js-plotly-plot { max-width: 100%; }
 
+/* Table text is never cut off at a card's edge: names, notes and sentences
+   wrap, figures stay whole. Where the columns still do not fit (a phone),
+   the table scrolls and the edge with more behind it fades. */
+#company-view .fin-table th, #company-view .fin-table td { white-space: normal; }
+#company-view .fin-table td.text-end, #company-view .fin-table .text-nowrap { white-space: nowrap; }
+#company-view .fin-table td.na-value, #company-view #mult-bridge td.text-end,
+#company-view .quality-table td.text-end { white-space: normal; }
+#company-view .rb-ledger td { white-space: nowrap; }
+#company-view .fin-table td.small, #company-view .seg-table td.small, #company-view .seg-why {
+  min-width: calc(3 * var(--ed-space-6)); overflow-wrap: anywhere; }
+#company-view .fin-table th.ttm-col { min-width: calc(3 * var(--ed-space-6)); }
+@media (min-width: 1200px) {
+  #company-view .fin-table td.quality-source { min-width: calc(5 * var(--ed-space-6)); }
+}
+#company-view .table-responsive[data-ed-more] {
+  -webkit-mask-image: linear-gradient(to left, transparent, black var(--ed-space-6));
+  mask-image: linear-gradient(to left, transparent, black var(--ed-space-6)); }
+
 /* ------------------------------------------------ phone and tablet */
 @media (max-width: 767.98px) {
   .container-fluid { padding-left: var(--ed-space-3); padding-right: var(--ed-space-3); }

@@ -423,7 +423,7 @@ def company_view(companies: list[dict], symbol_options: list[dict]) -> html.Div:
                 html.Div(id="ratios"),
                 html.Div(explain_result(None, EXPLAIN_HINT), id="explain-result",
                          className="mt-2"),
-            ], lg=5, id="statements-section", className="ed-section"),
+            ], lg=5, xl=6, id="statements-section", className="ed-section"),
             dbc.Col([
                 field_label("Symbol on the price chart", "symbol"),
                 dcc.Dropdown(id="symbol", options=symbol_options, clearable=False,
@@ -437,7 +437,7 @@ def company_view(companies: list[dict], symbol_options: list[dict]) -> html.Div:
                     dbc.Col([html.H6("Recent filings"),
                              html.Ul(id="filings", className="small")], md=6),
                 ], className="mt-2"),
-            ], lg=7, id="price-section", className="ed-section"),
+            ], lg=7, xl=6, id="price-section", className="ed-section"),
         ]),
         # Under the price chart and across the page: its ledger needs the width.
         rule_test_section(),
