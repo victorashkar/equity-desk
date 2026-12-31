@@ -343,7 +343,6 @@ h6 { font-size: var(--ed-text-md); font-weight: 600; }
 #company-view .rb-ledger td { white-space: nowrap; }
 #company-view .fin-table td.small, #company-view .seg-table td.small, #company-view .seg-why {
   min-width: calc(3 * var(--ed-space-6)); overflow-wrap: anywhere; }
-#company-view .fin-table th.ttm-col { min-width: calc(3 * var(--ed-space-6)); }
 @media (min-width: 1200px) {
   #company-view .fin-table td.quality-source { min-width: calc(5 * var(--ed-space-6)); }
 }

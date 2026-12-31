@@ -68,7 +68,7 @@ def _ttm_cell(value: str | None, source: str | None) -> html.Td:
 def _ttm_th(header: str) -> html.Th:
     """'TTM to 2026-10-02' as 'TTM' over 'to 2026-10-02', so the column stays narrow."""
     head, _, date = header.rpartition(" ")
-    return html.Th([head, html.Br(), date] if head else header, className="text-end ttm-col")
+    return html.Th([head, html.Br(), html.Span(date, className="text-nowrap")] if head else header, className="text-end ttm-col")
 
 
 def statement_table(lines: list[queries.Line], years: list[int],
