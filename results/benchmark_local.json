@@ -1,7 +1,7 @@
 {
   "run": {
     "command": "python -m equity_desk.bench --local",
-    "started_at": "2026-12-30T19:19:10-08:00",
+    "started_at": "2026-12-31T09:29:07-08:00",
     "machine": {
       "os": "macOS 26.5.1",
       "arch": "arm64",
@@ -17,7 +17,7 @@
       "scikit-learn": "1.9.1",
       "networkx": "3.6.1"
     },
-    "commit": "25369ff7aa7e",
+    "commit": "d39de176e071",
     "uncommitted_code_or_data": false
   },
   "warehouse": "data/equity_desk.duckdb",
@@ -27,8 +27,8 @@
     "documents": 200,
     "passages": 100206,
     "vocabulary": 1556151,
-    "load_s": 0.25,
-    "index_build_s": 9.79,
+    "load_s": 0.228,
+    "index_build_s": 8.789,
     "retrieval": {
       "queries": 22,
       "k": 5,
@@ -93,9 +93,9 @@
     },
     "latency": {
       "searches": 440,
-      "median_ms": 21.78,
-      "p95_ms": 26.27,
-      "max_ms": 29.07
+      "median_ms": 18.14,
+      "p95_ms": 22.46,
+      "max_ms": 25.81
     }
   },
   "assistant": {
@@ -129,11 +129,11 @@
       "p-msft-copilot"
     ],
     "latency_ms": {
-      "median": 1.27,
-      "p95": 3.11,
-      "max": 8.22
+      "median": 0.94,
+      "p95": 2.71,
+      "max": 7.21
     },
-    "setup_s": 9.982
+    "setup_s": 8.813
   },
   "explanations": {
     "companies": 100,
@@ -143,33 +143,33 @@
     "citing_the_figure": 4739,
     "citing_the_printed_passage": 2328,
     "failures": [],
-    "median_ms": 3.32,
-    "seconds": 18.5
+    "median_ms": 2.38,
+    "seconds": 13.2
   },
   "freshness": {
-    "as_of": "2026-12-30",
+    "as_of": "2026-12-31",
     "tables": [
       {
         "table": "raw.companies",
         "rows": 100,
         "retrieved_at": "2026-12-22T10:12:13Z",
-        "age_days": 8,
+        "age_days": 9,
         "max_age_days": 8,
-        "stale": false
+        "stale": true
       },
       {
         "table": "raw.filing_passages",
         "rows": 100206,
         "retrieved_at": "2026-12-22T18:23:22Z",
-        "age_days": 8,
+        "age_days": 9,
         "max_age_days": 8,
-        "stale": false
+        "stale": true
       },
       {
         "table": "raw.prices",
         "rows": 250997,
         "retrieved_at": "2026-12-22T10:12:20Z",
-        "age_days": 8,
+        "age_days": 9,
         "max_age_days": 4,
         "stale": true
       },
@@ -177,7 +177,7 @@
         "table": "raw.treasury_yields",
         "rows": 30959,
         "retrieved_at": "2026-12-22T10:12:15Z",
-        "age_days": 8,
+        "age_days": 9,
         "max_age_days": 4,
         "stale": true
       },
@@ -185,9 +185,9 @@
         "table": "raw.xbrl_facts",
         "rows": 84720,
         "retrieved_at": "2026-12-22T10:12:13Z",
-        "age_days": 8,
+        "age_days": 9,
         "max_age_days": 8,
-        "stale": false
+        "stale": true
       }
     ],
     "latest_close": {
@@ -297,8 +297,11 @@
       "WMT": "2026-12-21"
     },
     "stale": [
+      "raw.companies",
+      "raw.filing_passages",
       "raw.prices",
-      "raw.treasury_yields"
+      "raw.treasury_yields",
+      "raw.xbrl_facts"
     ]
   }
 }

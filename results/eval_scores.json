@@ -1,7 +1,7 @@
 {
   "run": {
     "command": "python -m equity_desk.evaluation --freeze",
-    "started_at": "2026-12-30T18:55:10-08:00",
+    "started_at": "2026-12-31T09:17:33-08:00",
     "machine": {
       "os": "macOS 26.5.1",
       "arch": "arm64",
@@ -17,7 +17,7 @@
       "scikit-learn": "1.9.1",
       "networkx": "3.6.1"
     },
-    "commit": "25369ff7aa7e",
+    "commit": "d39de176e071",
     "uncommitted_code_or_data": false
   },
   "extract_retrieved": "2026-12-22",
@@ -55,9 +55,9 @@
   },
   "counts": {
     "questions": 540,
-    "checks": 3409256,
-    "checks_passed": 3409212,
-    "company_view_figures": 1826725,
+    "checks": 3414608,
+    "checks_passed": 3414564,
+    "company_view_figures": 1832077,
     "screener_view_figures": 615890
   },
   "checks": {
@@ -2299,8 +2299,8 @@
       "failures": []
     },
     "company_view": {
-      "checked": 1826725,
-      "passed": 1826725,
+      "checked": 1832077,
+      "passed": 1832077,
       "pass_rate": 1.0,
       "by_card": {
         "beta": {
@@ -2346,6 +2346,10 @@
         "growth check": {
           "checked": 1111,
           "passed": 1111
+        },
+        "header": {
+          "checked": 5352,
+          "passed": 5352
         },
         "income flow": {
           "checked": 7520,

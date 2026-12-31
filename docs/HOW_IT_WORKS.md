@@ -2765,7 +2765,7 @@ number can look absurd while the arithmetic is right:
   want profitable companies only.
 
 **Speed.** One screener refresh (read the 100 companies, apply the filters,
-sort, format the table) takes a median 4.1 ms on the machine used for the
+sort, format the table) takes a median 5.3 ms on the machine used for the
 benchmark (section 18), measured over 200 refreshes of five different screens.
 
 ### The scatter: quality against price
@@ -3810,7 +3810,7 @@ recomputed by hand (0.028425 / 0.119418 = 0.238). The grid centre is checked
 against the base case for every company with a full default DCF (55 of 55),
 and Apple's defaults are checked against the figures above. One slider move
 (DCF, grid, scenarios, tornado, the four peer multiples and the 52-week
-range) takes a median 23.0 ms (16.7 ms when five years of closes were
+range) takes a median 13.6 ms (16.7 ms when five years of closes were
 stored); reading the five peers' figures and closes, with their bridge
 lines, is most of it. Every
 tornado of the 55 companies with a full default DCF is centred on its base
@@ -5179,7 +5179,7 @@ How this is checked: `python scripts/layout_check.py` opens Coca-Cola,
 JPMorgan and Berkshire Hathaway at 375, 768 and 1280 px in both themes and
 fails if anything runs past the side of the page, if a chart is wider than its
 card, if any text is smaller than 12 px, or if a menu link does not move the
-focus to its card. In the committed run that was 18 pages and 19,744 pieces of
+focus to its card. In the committed run that was 18 pages and 44,570 pieces of
 text with no fault.
 
 ### Finding a company from the top bar
@@ -5415,9 +5415,9 @@ words: "how many employees" finds the table "number of employees was
 approximately" before the sentence that says "138,200 employees". The tool is
 a fast way to the right page, not an answer.
 
-A search over the five companies takes a median 0.89 ms; over all 100,206
+A search over the five companies takes a median 0.88 ms; over all 100,206
 passages of the 100 companies (the four Exhibit 13 documents included) a
-median 22 ms, after a one-off index build of about 10 seconds when the app
+median 18 ms, after a one-off index build of about 9 seconds when the app
 starts.
 
 ## 12. The Ask tab: an assistant that has to show its sources
@@ -6472,9 +6472,9 @@ be checked.
 | `results/passage_benchmark.json` | `python -m equity_desk.passage_benchmark --held-back` | the 16 passage rankings on the development half, and the old and the chosen one on the held-back half (section 12) |
 
 Each file starts with a `run` block. For the run behind the current README
-it says: command `python -m equity_desk.bench`, started 30 December 2026 at
-19:16, an Apple M3 Ultra with 28 cores and 96 GB of memory, macOS 26.5.1,
-Python 3.11.16, and commit `25369ff` with no uncommitted changes. That last
+it says: command `python -m equity_desk.bench`, started 31 December 2026 at
+09:27, an Apple M3 Ultra with 28 cores and 96 GB of memory, macOS 26.5.1,
+Python 3.11.16, and commit `d39de17` with no uncommitted changes. That last
 part matters: if someone edits the code and measures before saving the edit
 in git, the record says so and a test fails.
 
@@ -6486,10 +6486,10 @@ trust:
   peers in the same industry) depend only on the data and the code. Anyone
   who runs the command on the same commit gets the same number, and the
   automated tests on GitHub recompute most of them on every change.
-- **Timings** (4.1 ms for a screener refresh, 23.0 ms for a DCF slider
+- **Timings** (5.3 ms for a screener refresh, 13.6 ms for a DCF slider
   move) depend on the computer. On a slower laptop they will be larger.
-  Re-running on the same machine moved them by a few percent: the screener
-  refresh was 3.9 ms in an earlier run, then 3.5 ms, 3.6 ms, 3.6 ms, 3.5 ms, 3.6 ms, 3.7 ms, 3.7 ms, 3.9 ms, 3.7 ms, 3.8 ms, 3.7 ms and 4.1 ms.
+  Re-running on the same machine moves them too: the screener
+  refresh was 3.9 ms in an earlier run, then 3.5 ms, 3.6 ms, 3.6 ms, 3.5 ms, 3.6 ms, 3.7 ms, 3.7 ms, 3.9 ms, 3.7 ms, 3.8 ms, 3.7 ms, 4.1 ms, 6.5 ms and 5.3 ms.
 
 Re-running everything on 23 December 2026, after the bank lines were added,
 changed the counts the new tags touch (coverage, facts, the question set,
@@ -6507,7 +6507,7 @@ revisions and the price and valuation checks, sections 7 to 9 and 14) and
 nothing else.
 
 The data age is measured the same way: on the run date every source table
-was 2 days old, inside its limit of 4 days (prices, yields) or 8 days (SEC
+was 9 days old, past its limit of 4 days (prices, yields) or 8 days (SEC
 filings), as section 17 explains.
 
 ## 19. What this is not
