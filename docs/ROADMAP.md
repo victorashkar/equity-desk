@@ -1164,6 +1164,14 @@ step adds trading, broker connections or investment advice.
   left out. The ten original passage questions go from 5 to 6, and all 88
   advice and forecast questions are refused (76 before). Still open: 11 of the
   30 held-back questions, and new questions for the next change.
+- After 1.0.0 (issue #197): those 11 misses are sorted by cause in
+  docs/HOW_IT_WORKS.md (five wrong passage first, four words the filing does not
+  use, two in table rows). The Ask tab now counts 24 written synonyms and orders
+  the best 50 passages by their best sentence: 51 of the 60 old questions right
+  against 40, and 18 against 13 of 44 on a new set about 22 other companies,
+  written before the misses were read and scored once (sign test p = 0.0625).
+  Still open: 26 of those 44, answers inside table rows (never quoted), and new
+  questions for the next change.
 
 ## Design changes
 

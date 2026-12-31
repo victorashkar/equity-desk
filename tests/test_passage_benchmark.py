@@ -174,7 +174,7 @@ def test_sentence_pass_by_hand():
                                        "At the year end we operated 2,359 stores in Canada.",
                                        "Stores | 12 | 14"])]
     index = PassageIndex(passages)
-    q = "How many stores does Toy Co operate?"
+    q = "How many stores does Toy Co have?"
     run = lambda second: A.sentence_pass(index, q, ["stor"], [(0, 2.0), (1, second), (2, 0.5)])  # noqa: E731
     assert [i for i, _ in run(1.0)] == [0, 1]       # a tie keeps the passage order; no table row
     assert [i for i, _ in run(1.2)] == [1, 0]       # 1.2/2 + 0.5 x 2 = 1.6 against 1.5
