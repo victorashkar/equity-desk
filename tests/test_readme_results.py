@@ -160,3 +160,46 @@ def test_the_screener_trace_in_the_readme_matches_both_results_files():
     assert f"{f['passed']:,} of {f['checked']:,} figures trace" in RESULTS
     assert f"The {t['not_available']:,} \"not available\" cells" in RESULTS
     assert f"the {f['checked']:,} figures of the Screener" in README
+
+
+def test_passage_ranking_numbers_match_results_passage_benchmark_json():
+    r = load("passage_benchmark.json")
+    assert r["run"]["uncommitted_code_or_data"] is False
+    assert r["run"]["command"] in RESULTS
+    rows = {x["ranking"]: x for x in r["development"]["rankings"]}
+    assert len(rows) == 16
+    named = {"TF-IDF cosine (the old ranking)": "TF-IDF",
+             "TF-IDF + section boost": "TF-IDF + section boost",
+             "TF-IDF + neighbouring passages merged": "TF-IDF + neighbours merged",
+             "BM25": "BM25", "BM25 + neighbouring passages merged": "BM25 + neighbours merged",
+             "BM25 + section boost": "BM25 + section boost",
+             "BM25 + section boost + figure rule (chosen)": "BM25 + section boost + figure rule",
+             "All of these together": "BM25 + section boost + neighbours merged + figure rule"}
+    for shown, name in named.items():
+        x = rows[name]
+        assert (f"| {shown} | {x['correct']} of {x['passage_questions']} | {x['quoted']} | "
+                f"{x['unanswerable_correct']} of {x['unanswerable']} |") in RESULTS, shown
+    # the app's ranking is the best of the development half
+    assert r["development"]["best"] == r["development"]["app_uses"] == \
+        "BM25 + section boost + figure rule"
+    h, o = r["held_back"], r["original"]
+    assert (f"| {h['old']['correct']} of 30 | {h['chosen']['correct']} of 30 | {len(h['gained'])}, "
+            f"{len(h['lost'])} (sign test p = {h['sign_test_p']:.3f}) |") in RESULTS
+    assert (f"| {o['old']['correct']} of 10 | {o['chosen']['correct']} of 10 | {len(o['gained'])}, "
+            f"{len(o['lost'])} (p = {o['sign_test_p']:.1f}") in RESULTS
+    assert (f"| {h['old']['faithful']} of {h['old']['answered']} | {h['chosen']['faithful']} of "
+            f"{h['chosen']['answered']} |") in RESULTS
+    t = r["search_time"]
+    assert f"| {t['old']['median_ms']:.1f} ms | {t['chosen']['median_ms']:.1f} ms |" in RESULTS
+
+
+def test_the_new_ranking_meets_the_conditions_it_was_adopted_on():
+    r = load("passage_benchmark.json")
+    for part in ("held_back", "original"):
+        old, new = r[part]["old"], r[part]["chosen"]
+        assert new["correct"] > old["correct"], part
+        assert new["faithful"] == new["answered"]
+        assert new["unanswerable_correct"] >= old["unanswerable_correct"]
+        assert r[part]["newly_unanswered"] == []
+    assert load("eval_scores.json")["questions"]["answerable_refused"] == 0
+    assert r["companies"] == 100 and r["search_time"]["chosen"]["median_ms"] < 100

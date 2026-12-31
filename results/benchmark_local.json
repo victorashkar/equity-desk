@@ -1,7 +1,7 @@
 {
   "run": {
     "command": "python -m equity_desk.bench --local",
-    "started_at": "2026-12-30T15:44:37-08:00",
+    "started_at": "2026-12-30T19:19:10-08:00",
     "machine": {
       "os": "macOS 26.5.1",
       "arch": "arm64",
@@ -17,7 +17,7 @@
       "scikit-learn": "1.9.1",
       "networkx": "3.6.1"
     },
-    "commit": "fc047bb2afd2",
+    "commit": "25369ff7aa7e",
     "uncommitted_code_or_data": false
   },
   "warehouse": "data/equity_desk.duckdb",
@@ -27,8 +27,8 @@
     "documents": 200,
     "passages": 100206,
     "vocabulary": 1556151,
-    "load_s": 0.227,
-    "index_build_s": 9.291,
+    "load_s": 0.25,
+    "index_build_s": 9.79,
     "retrieval": {
       "queries": 22,
       "k": 5,
@@ -93,9 +93,9 @@
     },
     "latency": {
       "searches": 440,
-      "median_ms": 20.77,
-      "p95_ms": 25.76,
-      "max_ms": 27.45
+      "median_ms": 21.78,
+      "p95_ms": 26.27,
+      "max_ms": 29.07
     }
   },
   "assistant": {
@@ -112,29 +112,28 @@
       },
       "passage": {
         "n": 10,
-        "correct": 5
+        "correct": 6
       },
       "refuse": {
         "n": 10,
         "correct": 10
       }
     },
-    "answered": 20,
-    "answers_passing_source_check": 20,
-    "false_refusals": 2,
+    "answered": 22,
+    "answers_passing_source_check": 22,
+    "false_refusals": 0,
     "wrong": [
-      "p-msft-employees",
-      "p-ko-employees",
+      "p-msft-activision",
+      "p-aapl-tariffs",
       "p-jnj-intra-cellular",
-      "p-ko-refranchise",
       "p-msft-copilot"
     ],
     "latency_ms": {
-      "median": 1.44,
-      "p95": 25.19,
-      "max": 26.42
+      "median": 1.27,
+      "p95": 3.11,
+      "max": 8.22
     },
-    "setup_s": 9.669
+    "setup_s": 9.982
   },
   "explanations": {
     "companies": 100,
@@ -144,8 +143,8 @@
     "citing_the_figure": 4739,
     "citing_the_printed_passage": 2328,
     "failures": [],
-    "median_ms": 3.25,
-    "seconds": 18.2
+    "median_ms": 3.32,
+    "seconds": 18.5
   },
   "freshness": {
     "as_of": "2026-12-30",
