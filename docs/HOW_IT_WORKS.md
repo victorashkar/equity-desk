@@ -5362,9 +5362,9 @@ words: "how many employees" finds the table "number of employees was
 approximately" before the sentence that says "138,200 employees". The tool is
 a fast way to the right page, not an answer.
 
-A search over the five companies takes a median 0.89 ms; over all 100,206
+A search over the five companies takes a median 0.88 ms; over all 100,206
 passages of the 100 companies (the four Exhibit 13 documents included) a
-median 22 ms, after a one-off index build of about 10 seconds when the app
+median 21 ms, after a one-off index build of about 10 seconds when the app
 starts.
 
 ## 12. The Ask tab: an assistant that has to show its sources
@@ -5396,7 +5396,8 @@ cannot point to in a filing.
    filing passages of section 11 are ranked, in a way of their own described
    below. A passage is kept only if it contains at least half of the
    question's own words (leaving out small words and the company's name; a
-   rare word counts for more than a common one) and any year the question
+   rare word counts for more than a common one, and a written synonym counts as
+   the word) and any year the question
    names. When no company is named the bar is three quarters. Each item gets a label: F1, F2 ... for figures, P1, P2 ...
    for passages.
 4. *Write the answer.* Without a model, each figure becomes one sentence from
@@ -5458,9 +5459,11 @@ the committed five-company extract, without a model:
 | Not answerable (says "Not in the stored data") | 8 of 8 |
 
 All 22 answers given pass the source check. Of the four passage misses, two
-are new with the ranking described next: Microsoft's price for Activision
+came with the change to BM25 described next: Microsoft's price for Activision
 Blizzard and Apple on the Section 232 tariffs were found before. The other two
 quote a real sentence of the right company that does not answer the question.
+Searched among all 100 companies, where a word's rarity is measured on more
+text, 7 of the 10 are found.
 
 **How passages are ranked for a question (BM25).** The Library search of
 section 11 compares whole passages with a query. A question is different: a
@@ -5503,6 +5506,28 @@ people work for Amazon?" shares no word with "we employed approximately
 1,576,000 full-time and part-time employees". The **figure rule** is the one in
 step 4.
 
+Two steps were added in the last change:
+
+- **Synonyms.** A short written list (`SYNONYMS` in `search.py`, 24 words) says
+  which filing words count as a question's word: "employees" is also found as
+  associates, headcount, workforce or personnel, "pay" as price or
+  consideration, "main" as primary or principal. A word and its synonyms are
+  counted as one word, with one rarity. A word that filings use as often as
+  readers do is left out: with "litigation" listed for "lawsuits", a question on
+  Johnson & Johnson's talc lawsuits was answered from the auditor's report.
+- **Sentence pass.** The best 50 passages are ordered again. Each gets its score
+  as a share of the best passage's score, plus half the score of its best
+  sentence. A sentence scores the share of the question's words it holds (0 to
+  1), plus 1 if it has the form asked for: a number just before the thing a
+  "how many" question counts ("34,000 employees"), or a price for "what did X
+  pay for Y" ("for $62.00 per share").
+
+A worked example, checked in `tests/test_passage_benchmark.py`: "How many
+stores does Toy Co have?" Passage 1 scores 2.0 and says "Our stores are open
+on 7 days", passage 2 scores 1.2 and says "we operated 2,359 stores". Passage 1
+gets 2.0/2.0 + 0.5 x 1 = 1.5. Passage 2 gets 1.2/2.0 + 0.5 x (1 + 1) = 1.6 and
+moves to the top.
+
 **How the ranking was chosen without fooling ourselves.** Ten questions are too
 few: getting 6 instead of 5 right can be luck. So 60 new questions were written
 about 30 other companies, each labelled by reading the 10-K: which filing, which
@@ -5511,41 +5536,74 @@ two halves of 30. One half, the *development* half, was used to try things. The
 other was *held back*, like an exam paper kept in an envelope. If you practise
 on the exam itself, a good mark proves nothing.
 
-| Ranking, development half | Right | Quoted | Unanswerable left unanswered |
+*First round (TF-IDF to BM25).* Sixteen rankings were compared on the
+development half and BM25 with the section boost and the figure rule was best.
+Then the envelope was opened: 19 of the 30 held-back questions right against 10
+with TF-IDF, ten gained and one lost. If the two were equally good, a split of
+eleven questions as uneven as that would turn up about 1.2% of the time (the
+sign test: 2 x (11 + 1) / 2^11 = 0.0117), so luck is an unlikely explanation.
+
+*Why the other 11 were missed.* An envelope can be opened only once, so before
+anyone looked at these misses a third set was written and put away: 44 questions
+and 17 unanswerable ones on 22 more companies, drawn at random from the 65 left.
+Then the 11 were read one by one:
+
+| Held-back question missed in round one | Cause | Now |
+|---|---|---|
+| How many stores does Home Depot operate? | Wrong passage first: the count was quoted from Item 7, the store description in Item 1 was ninth | right |
+| How much can Home Depot borrow under its commercial paper program? | Wrong passage first: what it had borrowed, not the limit; the right one was third | missed |
+| Which payment networks does Mastercard compete with? | Wrong passage first; the one naming Visa and UnionPay was fourth | right |
+| How many people does Meta employ? | Wrong passage first: pages on benefits and full-time work; the count was 26th, past the ten looked at | right |
+| How many employees does Uber have? | Wrong passage first, the same way; the count was 12th | right |
+| Which airline is American Express's largest partner? | Words the filing does not use: it says "Delta is our largest strategic partner", never "airline" beside it | missed |
+| What risk does Booking Holdings run by relying on Google for traffic? | Words the filing does not use ("run", "relying"): right passage first, dropped for holding under half of the question's words | right |
+| What experience must the people who run Mastercard's cybersecurity have? | Words the filing does not use: it says "expertise"; right passage second, dropped the same way | right |
+| What are the lawsuits about teenagers and social media addiction accusing Meta of? | Words the filing does not use: it says "under 18 years old" and "alleging"; right passage first, dropped the same way | missed |
+| How many coffeehouses does Starbucks run itself? | Inside a table row; the sentence that repeats it says "company-operated" and was 84th | missed |
+| Where are Tesla's main factories? | Inside a table row, which is never quoted | missed |
+
+So five were the wrong passage first, four were words the filing does not use,
+and two were in tables. None was the right passage with the wrong sentence, or an
+answer split over two passages. The synonyms are for the second group and the
+sentence pass for the first. Tables were left alone.
+
+*Second round.* Both old halves are development data from now on, 60 questions
+together. Every synonym starts from a word of one of those 60, never from the
+new set (a test checks it), and three rankings were added to the sixteen:
+
+| Ranking, 60 development questions | Right | Quoted | Unanswerable left unanswered |
 |---|---|---|---|
-| TF-IDF cosine (the old ranking) | 7 of 30 | 4 | 10 of 10 |
-| TF-IDF + section boost | 13 of 30 | 11 | 10 of 10 |
-| TF-IDF + neighbouring passages merged | 8 of 30 | 7 | 10 of 10 |
-| BM25 | 17 of 30 | 14 | 10 of 10 |
-| BM25 + neighbouring passages merged | 14 of 30 | 12 | 9 of 10 |
-| BM25 + section boost | 19 of 30 | 17 | 10 of 10 |
-| BM25 + section boost + figure rule (chosen) | 21 of 30 | 18 | 10 of 10 |
-| All of these together | 15 of 30 | 14 | 9 of 10 |
+| TF-IDF cosine (the first ranking) | 17 of 60 | 8 | 20 of 20 |
+| TF-IDF + section boost | 29 of 60 | 24 | 20 of 20 |
+| BM25 | 36 of 60 | 29 | 20 of 20 |
+| BM25 + neighbouring passages merged | 33 of 60 | 28 | 19 of 20 |
+| BM25 + section boost | 37 of 60 | 32 | 20 of 20 |
+| BM25 + section boost + figure rule (used until now) | 40 of 60 | 36 | 20 of 20 |
+| The same + sentence pass | 43 of 60 | 39 | 20 of 20 |
+| The same + synonyms | 47 of 60 | 42 | 20 of 20 |
+| The same + synonyms + sentence pass (chosen) | 51 of 60 | 47 | 20 of 20 |
 
 "Right" means the answer cites a passage of the labelled filing and section
-with the expected words; "quoted" that the quoted sentence itself has them.
-`python -m equity_desk.passage_benchmark` prints all 16.
+with the expected words; "quoted" that the quoted sentence itself has them. An
+answer quotes up to two passages, and one of them is enough: for Home Depot's
+stores the count is now the second quote, after one on its stores abroad.
+`python -m equity_desk.passage_benchmark` prints all 19. The weight of the
+sentence (a half) and the bonus for its form (1) were also set on these 60, after
+trying a few values of each, so 51 is a practice mark.
 
-On the development half 16 rankings were compared. The old one got 7 of 30,
-plain BM25 17, BM25 with the section boost 19, and with the figure rule as well
-21. Scoring a passage together with its neighbours, which sounded sensible,
-lowered BM25 to 14 and was dropped. The choice was committed, and then the
-envelope was opened: the old ranking got 10 of 30 and the new one 19. It gained
-ten questions and lost one. If the two were equally good, a split of eleven
-questions as uneven as that would turn up about 1.2% of the time (the sign
-test: 2 x (11 + 1) / 2^11 = 0.0117), so luck is an unlikely explanation. On the
-ten original questions it gained three and lost two, which on its own would
-prove nothing.
+The choice was committed and the second envelope opened. The ranking used until
+now got 13 of 44 and the new one 18: five gained, none lost. Five to nothing
+would turn up by luck 6.25% of the time (2 / 2^5), so this is weaker evidence
+than round one, just short of the usual 5% line. The new ranking was better and
+lost nothing, so it is used. Under both, 16 of the 17 unanswerable questions got
+"Not in the stored data."; the seventeenth, whether TJX sells car insurance, was
+answered with a passage on something else both times.
 
-A ranking could also look good by answering everything, so each half has ten
-more questions the filings cannot answer ("How many golf courses does Waste
-Management run?"). All 20 still get "Not in the stored data." One development
-question that used to get a wrong passage, on Alphabet's leases that have not
-started, now gets that reply too.
-
-Eleven of the 30 held-back questions are still answered wrongly, for example how
-many stores Home Depot runs. And the envelope can be opened only once: the next
-change to the ranking needs new questions.
+Note the gap between 51 of 60 and 18 of 44. Part of it is practice: the synonyms
+were written from the 60. Part is that the new set is harder, since the old
+ranking also fell, from 40 of 60 to 13 of 44. On filings and wording nobody
+tuned for, expect two in five, not five in six. The third set has now been seen
+too; the next change needs a fourth.
 
 **What it cannot do.** The model mode was not measured: no model was
 installed on the machine these numbers come from, and the tests use a
@@ -5607,8 +5665,9 @@ segment's sales, goes to the passage search.
   something not retrieved, an invented or wrongly rounded number, or a
   misquoted sentence are each shown to be rejected; the refusal list is
   tested on 20 out-of-scope and 10 ordinary questions; BM25 is worked by hand
-  on three passages; every one of the 60 passage labels is looked up in its
-  filing, and the 20 unanswerable questions each name something no stored
+  on three passages, and so are the synonyms and the sentence pass; every one of
+  the 104 passage labels is looked up in its
+  filing, and the 37 unanswerable questions each name something no stored
   passage of that company mentions; and the model path is
   tested with a stand-in model and a stand-in Ollama server, so all of it
   runs on GitHub without Ollama.
@@ -6415,12 +6474,12 @@ be checked.
 | `results/benchmark.json` | `python -m equity_desk.bench` | ratio reconciliation, concept coverage, DCF and backtest, search, assistant, peers, data freshness, timings |
 | `results/benchmark_local.json` | `python -m equity_desk.bench --local` | the same search and assistant measures on the filing text of all 100 companies, and the 6,100 explanations |
 | `results/eval_scores.json` | `python -m equity_desk.evaluation --freeze` | the evaluation suite's frozen scores (section 14) |
-| `results/passage_benchmark.json` | `python -m equity_desk.passage_benchmark --held-back` | the 16 passage rankings on the development half, and the old and the chosen one on the held-back half (section 12) |
+| `results/passage_benchmark.json` | `python -m equity_desk.passage_benchmark --held-back` | the 19 passage rankings on the 60 development questions, and the previous and the chosen one on the new held-back set (section 12) |
 
 Each file starts with a `run` block. For the run behind the current README
-it says: command `python -m equity_desk.bench`, started 30 December 2026 at
-19:16, an Apple M3 Ultra with 28 cores and 96 GB of memory, macOS 26.5.1,
-Python 3.11.16, and commit `25369ff` with no uncommitted changes. That last
+it says: command `python -m equity_desk.bench`, started 31 December 2026 at
+04:23, an Apple M3 Ultra with 28 cores and 96 GB of memory, macOS 26.5.1,
+Python 3.11.16, and commit `59d7af5` with no uncommitted changes. That last
 part matters: if someone edits the code and measures before saving the edit
 in git, the record says so and a test fails.
 
