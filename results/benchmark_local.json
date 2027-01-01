@@ -1,7 +1,7 @@
 {
   "run": {
     "command": "python -m equity_desk.bench --local",
-    "started_at": "2026-12-31T13:12:34-08:00",
+    "started_at": "2027-01-01T04:26:02-08:00",
     "machine": {
       "os": "macOS 26.5.1",
       "arch": "arm64",
@@ -17,18 +17,18 @@
       "scikit-learn": "1.9.1",
       "networkx": "3.6.1"
     },
-    "commit": "5ff119315d71",
+    "commit": "3bd806a1f382",
     "uncommitted_code_or_data": false
   },
-  "warehouse": "data/equity_desk.duckdb",
+  "warehouse": ".scratch/macro/data/equity_desk.duckdb",
   "passages": 100206,
   "library": {
     "companies": 100,
     "documents": 200,
     "passages": 100206,
     "vocabulary": 1556151,
-    "load_s": 0.234,
-    "index_build_s": 8.502,
+    "load_s": 0.23,
+    "index_build_s": 8.047,
     "retrieval": {
       "queries": 22,
       "k": 5,
@@ -93,9 +93,9 @@
     },
     "latency": {
       "searches": 440,
-      "median_ms": 18.87,
-      "p95_ms": 23.63,
-      "max_ms": 26.73
+      "median_ms": 16.57,
+      "p95_ms": 21.09,
+      "max_ms": 25.63
     }
   },
   "assistant": {
@@ -129,11 +129,11 @@
       "p-msft-copilot"
     ],
     "latency_ms": {
-      "median": 0.89,
-      "p95": 2.61,
-      "max": 7.1
+      "median": 0.87,
+      "p95": 2.39,
+      "max": 6.81
     },
-    "setup_s": 8.608
+    "setup_s": 7.703
   },
   "explanations": {
     "companies": 100,
@@ -143,17 +143,17 @@
     "citing_the_figure": 4739,
     "citing_the_printed_passage": 2328,
     "failures": [],
-    "median_ms": 2.43,
-    "seconds": 13.4
+    "median_ms": 2.11,
+    "seconds": 11.9
   },
   "freshness": {
-    "as_of": "2026-12-31",
+    "as_of": "2027-01-01",
     "tables": [
       {
         "table": "raw.companies",
         "rows": 100,
         "retrieved_at": "2026-12-22T10:12:13Z",
-        "age_days": 9,
+        "age_days": 10,
         "max_age_days": 8,
         "stale": true
       },
@@ -161,7 +161,7 @@
         "table": "raw.filing_passages",
         "rows": 100206,
         "retrieved_at": "2026-12-22T18:23:22Z",
-        "age_days": 9,
+        "age_days": 10,
         "max_age_days": 8,
         "stale": true
       },
@@ -169,7 +169,7 @@
         "table": "raw.prices",
         "rows": 250997,
         "retrieved_at": "2026-12-22T10:12:20Z",
-        "age_days": 9,
+        "age_days": 10,
         "max_age_days": 4,
         "stale": true
       },
@@ -177,7 +177,7 @@
         "table": "raw.treasury_yields",
         "rows": 30959,
         "retrieved_at": "2026-12-22T10:12:15Z",
-        "age_days": 9,
+        "age_days": 10,
         "max_age_days": 4,
         "stale": true
       },
@@ -185,7 +185,7 @@
         "table": "raw.xbrl_facts",
         "rows": 84720,
         "retrieved_at": "2026-12-22T10:12:13Z",
-        "age_days": 9,
+        "age_days": 10,
         "max_age_days": 8,
         "stale": true
       }
