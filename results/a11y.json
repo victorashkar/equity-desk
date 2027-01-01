@@ -1,6 +1,6 @@
 {
   "run": {
-    "commit": "79aa2647af4a252a2f521eaad277b7de6bcca7db",
+    "commit": "80bd9b7e737882b3ea6c879a7390fcde3ebc9915",
     "uncommitted_changes": false,
     "browser": "Chrome/159.0.8154.113",
     "ticker": "KO",
@@ -41,7 +41,7 @@
     "Currencies dark": {
       "violations": 0,
       "serious_or_critical": 0,
-      "data_tables_open": 3,
+      "data_tables_open": 8,
       "by_rule": {}
     },
     "Revisions dark": {
@@ -108,7 +108,7 @@
     "Currencies light": {
       "violations": 0,
       "serious_or_critical": 0,
-      "data_tables_open": 3,
+      "data_tables_open": 8,
       "by_rule": {}
     },
     "Revisions light": {
@@ -165,7 +165,7 @@
       "faults": []
     },
     "Currencies 375": {
-      "stops": 44,
+      "stops": 94,
       "faults": []
     },
     "Revisions 375": {
@@ -201,7 +201,7 @@
       "faults": []
     },
     "Currencies 768": {
-      "stops": 44,
+      "stops": 94,
       "faults": []
     },
     "Revisions 768": {
@@ -237,7 +237,7 @@
       "faults": []
     },
     "Currencies 1280": {
-      "stops": 42,
+      "stops": 92,
       "faults": []
     },
     "Revisions 1280": {
@@ -751,8 +751,8 @@
         "theme": "dark",
         "source": "system",
         "body_background": "rgb(15, 20, 25)",
-        "at": 18.09999990463257,
-        "first_paint": 28,
+        "at": 43.5,
+        "first_paint": 60,
         "switch_light": false,
         "theme_after_load": "dark"
       },
@@ -760,8 +760,8 @@
         "theme": "light",
         "source": "system",
         "body_background": "rgb(255, 255, 255)",
-        "at": 48.200000047683716,
-        "first_paint": 68,
+        "at": 69.20000004768372,
+        "first_paint": 80,
         "switch_light": true,
         "theme_after_load": "light"
       },
@@ -769,8 +769,8 @@
         "theme": "dark",
         "source": "saved",
         "body_background": "rgb(15, 20, 25)",
-        "at": 64.79999995231628,
-        "first_paint": 88,
+        "at": 24.100000143051147,
+        "first_paint": 36,
         "switch_light": false,
         "theme_after_load": "dark",
         "saved": "dark"
@@ -779,8 +779,8 @@
         "theme": "light",
         "source": "saved",
         "body_background": "rgb(255, 255, 255)",
-        "at": 19,
-        "first_paint": 40,
+        "at": 80.70000004768372,
+        "first_paint": 96,
         "switch_light": true,
         "theme_after_load": "light"
       }

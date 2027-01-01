@@ -160,8 +160,10 @@ def test_the_committed_browser_run_passed():
     for theme in ("dark", "light"):
         assert r["axe"][f"Company {theme}"]["data_tables_open"] == 39
         assert r["axe"][f"Compare {theme}"]["data_tables_open"] == 6
-        # The Currencies tab's heat map, ranking and history.
-        assert r["axe"][f"Currencies {theme}"]["data_tables_open"] == 3
+        # The Currencies tab's heat map, ranking and history, and the score
+        # test's equity, drawdown (two: the curve and the brake's days), gain by
+        # year and random rankings.
+        assert r["axe"][f"Currencies {theme}"]["data_tables_open"] == 8
         # The Watchlist tab opens on a seeded list, so its Risk card's two
         # charts (correlation heatmap, drawdown) have their tables open.
         assert r["axe"][f"Watchlist {theme}"]["data_tables_open"] == 2
