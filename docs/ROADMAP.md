@@ -1173,6 +1173,16 @@ step adds trading, broker connections or investment advice.
   the 100 companies are today's large ones; a list of the large companies of
   each past year, with those since delisted, would remove the bias the notice
   warns of, but no free source used here has their prices.
+- After 1.0.0 (issue #200): the currency risk ahead, under the exchange rate
+  block. Three dbt marts (24 schema tests, 524 in all) give the latest year's
+  revenue by currency with a slider for a move, the weekly futures positions of
+  leveraged funds and asset managers in eight currencies with a z-score on three
+  years of reports, and the dollar's change over one and three years. The issue
+  took Tuesday's positions published on Friday as the rule; the CFTC changed to
+  two reports a week in December 2026, so the release date is read from its
+  database and one report a week counts. Still open: two-year yields of other
+  countries, growth and inflation need FRED and wait for a FRED_API_KEY; the
+  positioning z-score is the one part of a currency factor model here.
 
 ## Design changes
 

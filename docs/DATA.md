@@ -6,7 +6,7 @@ under `data/extract/` so tests and CI run offline. `data/extract/manifest.json`
 lists every extract file with its exact source URL and retrieval timestamp.
 
 The committed extract was retrieved on **2026-12-22**; the exchange rates were
-added on 2026-12-30.
+added on 2026-12-30 and the CFTC's futures positions on 2026-12-31.
 
 | Source | URL pattern | Licence / terms | What is kept in the extract |
 |---|---|---|---|
@@ -15,6 +15,7 @@ added on 2026-12-30.
 | SEC ticker map | `https://www.sec.gov/files/company_tickers.json` | US government public data, free reuse | Rows for the universe tickers. The full map is used to choose the universe. |
 | US Treasury daily par yield curve | `https://home.treasury.gov/resource-center/data-chart-center/interest-rates/daily-treasury-rates.csv/{year}/all?type=daily_treasury_yield_curve&field_tdr_date_value={year}&page&_format=csv` | US government public data, free reuse | The full CSV for each year from 2017 to the year of the run date (the committed extract, fetched in December 2026, ends with 2026), every maturity as published; a new year whose file has no rows yet is skipped and listed. The years before 2025 give the 10-year yield on the filing date of each 10-K in the valuation backtest; `python -m equity_desk.fetch --treasury-only` fetches just these files. |
 | US Treasury Reporting Rates of Exchange (Fiscal Data API) | `https://api.fiscaldata.treasury.gov/services/api/fiscal_service/v1/accounting/od/rates_of_exchange?fields=...&filter=record_date:gte:2015-06-30&sort=...&page[number]=1&page[size]=10000` | US government public data, free reuse, no key | One rate per country and currency at each calendar quarter end, in units of foreign currency per US dollar, as published: every country from 2015-06-30 to 2026-09-30 in `data/extract/fx/rates_of_exchange.csv` (8,509 rows, 202 of them amendments with a later effective date, 409 KB), retrieved 2026-12-30 by `python -m equity_desk.fetch --exchange-rates` in one request. The number of rows is checked against the count the API gives. See "Exchange rates" below. |
+| CFTC Commitments of Traders, Traders in Financial Futures, futures only (Public Reporting Environment, dataset `gpe5-46if`) | `https://publicreporting.cftc.gov/resource/gpe5-46if.json?$select=...&$where=cftc_contract_market_code in (...) and report_date_as_yyyy_mm_dd >= '2020-12-01'&...` | US government public data, free reuse, no key | Eight CME currency futures: open interest and the long and short positions of asset managers and leveraged funds, as published, with the times the CFTC's database created and last changed each row: 2,552 rows from 2020-12-01 to 2026-12-28 in `data/extract/cftc/tff_currency_futures.csv` (480 KB), retrieved 2026-12-31 by `python -m equity_desk.fetch --positioning` in one request with a generic User-Agent. See "Futures positions" below. |
 | Yahoo Finance chart endpoint | `https://query1.finance.yahoo.com/v8/finance/chart/{symbol}?range=10y&interval=1d&events=div|split` | Unofficial endpoint for personal, non-commercial use. Not a licensed feed. | Ten years of daily open, high, low, close, split-adjusted close and volume for all 100 companies in `data/universe.csv`, SPY and QQQ, and split events (41 in 25 companies, among them AAPL 4-for-1 on 2020-08-31, WMT 3-for-1 on 2024-02-26 and BKNG 25-for-1 on 2026-04-06; Yahoo also records spin-offs, GE's reverse split and SCCO's stock dividends as fractional splits). All retrieved 2026-12-24, each series ending on the date in its manifest entry's "until"; `python -m equity_desk.fetch --prices` fetches just these files. The same responses carry the cash dividends, written to `prices/{symbol}_dividends.json` (ex-date and amount per share on the closes' split basis; 3,149 dividends of 85 symbols); the request asked for `events=div|split` from 2026-12-28, when all 102 series were fetched again with `--hold-end`, every close unchanged (the dividend-adjusted `adj_close` of 85 series and the volume of the last rows of 22 moved slightly, as Yahoo restates them). |
 | SEC EDGAR 10-Q XBRL instances | `https://www.sec.gov/Archives/edgar/data/{cik}/{accession without dashes}/{primary document}_htm.xml` | US government public data, free reuse; same fair-access policy | Only where a company's company facts stop at an earlier 10-Q: the 10-Qs of its submissions list filed after the latest filing in the company facts (`src/equity_desk/xbrl_instance.py`). From each filing's extracted XBRL instance, the US dollar facts of the quarterly concepts' tags that describe the registrant as a whole (no segment, so no subsidiary or business-segment figures), with the filing's accession number and filing date. 13 filings of 7 companies (Citigroup 3, Duke Energy, NextEra, Prologis and Southern 2 each, Constellation and Williams 1 each), retrieved 2026-12-24 by `python -m equity_desk.fetch --instances` in 26 requests (the filing folder's index.json and the instance each), written to `data/extract/sec/xbrl10q_<ticker>_<accession>.json` (89 KB in all) with a manifest entry naming the instance URL. |
 | SEC EDGAR 10-K and 10-Q XBRL instances, cover page per share class | `https://www.sec.gov/Archives/edgar/data/{cik}/{accession without dashes}/{instance}.xml`, the filings found through `https://data.sec.gov/submissions/CIK##########.json` and its older pages | US government public data, free reuse; same fair-access policy | Only for the 15 companies whose cover page gives one share count per class, which the company facts drop (`python -m equity_desk.fetch --cover-classes`, retrieved 2026-12-26): for every 10-K, 10-KT and 10-Q filed since 2016 (579 filings), each `dei:EntityCommonStockSharesOutstanding` fact with its class member, context and date, and Visa's tagged `CommonStockConversionRate` facts, kept with the accession, form, filing date and instance URL in `data/extract/sec/coverclasses_{ticker}.json`. One Airbnb 10-K (0001559720-21-000010) has no XBRL instance and gives no count. `share_classes.py` sums the classes on the basis each company's rule states. |
@@ -144,6 +145,40 @@ section 2).
   report, whose limits are days. The validate step prints the latest quarter
   end instead.
 
+## Futures positions
+
+Used for one thing: how leveraged funds and asset managers are positioned in
+the currencies a company sells in (`mart.futures_positioning`; the rules are at
+the top of `src/equity_desk/positioning.py`, a worked example in
+docs/HOW_IT_WORKS.md, section 2).
+
+- **Names and codes.** Checked on 2026-12-31 against the CFTC's list of variable
+  names for this report (`HistoricalViewable/cotvariablestfm.html` on cftc.gov)
+  and the dataset's own columns. The list says `Lev_Money_Positions_Long_All`;
+  the API drops the `_All` for asset managers and leveraged money. The contract codes
+  are in `data/reference/cftc_contracts.csv`, and `validate` checks that every
+  row's contract size and currency are the ones listed there.
+- **When a report was known.** The release schedule on cftc.gov says Wednesday and
+  Friday since December 2026 (Monday's and Wednesday's positions); before that it
+  was Friday for Tuesday's, later around holidays, and weeks later after the 2025
+  shutdown. The extract keeps `:created_at` and `:updated_at` of each row, and
+  the later of the two is the known date. They match the schedule for every date
+  compared in `tests/test_positioning.py`. In the CFTC's own special
+  announcement the report of 2025-12-23 is down for 2025-12-29; the database has
+  2025-12-31, and the later day is used.
+- **The first rows.** The database was filled on 2022-09-13, so the 93 reports
+  before it carry that day: later than their real release, never earlier. No z-score
+  is dated on it, since the first with 104 reports behind it is of 2022-12-02.
+- **One correction.** The report of 2022-10-04 was changed on 2022-10-14, so it
+  counts from then.
+- **Two a week.** The first report of each calendar week is used (318 weeks); the
+  second is stored.
+- **A reload would be refused.** If the CFTC rebuilt its database, every old row
+  would carry one new date. `validate` stops when more than two reports of a
+  contract share a day other than 2022-09-13.
+- **Age.** Fetched with the weekly fundamentals run. The card prints the report's
+  day and its publication date.
+
 ## Refreshing
 
 ```bash
@@ -157,6 +192,7 @@ python -m equity_desk.fetch --prices   # ten years of Yahoo prices for every com
 python -m equity_desk.fetch --prices --hold-end  # the same, each series ending where the stored one does
 python -m equity_desk.fetch --prices --offline  # rebuild them from data/raw only, no network
 python -m equity_desk.fetch --exchange-rates  # only the Treasury exchange rates, one request
+python -m equity_desk.fetch --positioning  # only the CFTC futures positions, one request
 python -m equity_desk.library          # latest 10-K and 10-Q text, passages for all companies
 python -m equity_desk.average_balances # banks' average interest-earning assets from that text
 python -m equity_desk.refresh --scope market --force        # what the daily Airflow DAG does
