@@ -210,6 +210,17 @@ tables, and compares them with what the warehouse holds.
              by the base value known the same day), its period, age, known
              date, how that is dated and its series, or a reason where there
              is none; and the H.10 rate against Treasury's at every quarter end.
+  currency_scores
+             The five factors and the score of every G10 currency at every
+             month end again from the FRED and OECD files (currency_trace.py):
+             each published input with its period, known date and series,
+             each factor's value, mean, standard deviation, z-score, points
+             and part, and each score, rank and list of missing factors, or
+             the reason there is none.
+  currencies_view
+             Every figure of the Currencies tab, on every month end and
+             currency, read back from the rendered page and its chart traces
+             and matched to those recomputed values at the printed rounding.
   revision   Every row of mart.revisions (each reported figure's first and
              latest value) is rebuilt from the raw facts of its tag and fiscal
              year (10-K rows, full-year flows, balance-sheet dates that end a
@@ -3323,35 +3334,108 @@ def currency_checks(con, raw: dict[str, RawFacts], extract_dir: Path) -> Family:
 
 
 # ============================================================ macro
+def _month_last(y: int, m: int) -> date:
+    from calendar import monthrange
+    y, m = y + (m - 1) // 12, (m - 1) % 12 + 1
+    return date(y, m, monthrange(y, m)[1])
+
+
+def _csv_rows(p: Path) -> list[dict]:
+    with p.open(newline="", encoding="utf-8") as fh:
+        return list(csv.DictReader(fh))
+
+
+class RawMacro:
+    """The macro files of the extract and the written tables, read without the
+    SQL: every published value, and the days on which each was the known one."""
+
+    def __init__(self, extract_dir: Path) -> None:
+        reference = config.ROOT / "data" / "reference"
+        self.listed = {f["file"]: f for f in
+                       json.loads((extract_dir / "manifest.json").read_text())["files"]}
+        self.series = _csv_rows(reference / "macro_series.csv")
+        self.concepts = {c["concept"]: c for c in _csv_rows(reference / "macro_concepts.csv")}
+        self.published: dict[str, list[tuple]] = {}
+        self.present = "macro/oecd.csv" in self.listed
+        if not self.present:
+            return
+        self.about = json.loads((extract_dir / "macro" / "fred_series.json").read_text())
+        for sid in {x["series_id"] for x in self.series if x["provider"] == "FRED"}:
+            self.published[sid] = [(r["date"], r["value"], r["realtime_start"], r["realtime_end"])
+                                   for r in _csv_rows(extract_dir / "macro" / "fred" / f"{sid}.csv")]
+        for r in _csv_rows(extract_dir / "macro" / "oecd.csv"):
+            self.published.setdefault(r["series_id"], []).append((r["date"], r["value"], None, None))
+        oldest = min(date.fromisoformat(f["retrieved_at"][:10]) for n, f in self.listed.items()
+                     if n.startswith("macro/"))
+        # the month ends of the marts
+        self.month_ends = [e for e in (_month_last(2015, m) for m in range(1, 12 * 200)) if e <= oldest]
+
+    def stretches(self, x: dict) -> dict[date, list[tuple]]:
+        """{first day of the period: [(known from, known to, value, basis)]}"""
+        c, out = self.concepts[x["concept"]], {}
+        fetched = date.fromisoformat((self.listed["macro/oecd.csv"] if x["provider"] == "OECD" else
+                                      self.listed[f"macro/fred/{x['series_id']}.csv"])["retrieved_at"][:10])
+        for day, value, start, end in sorted(self.published[x["series_id"]], key=lambda r: (r[0], r[2] or "")):
+            first = date.fromisoformat(day)
+            ended = _period_end(first, x["frequency"])
+            to = date.fromisoformat(end) if end else date.max
+            earlier = out.setdefault(first, [])
+            since = date.fromisoformat(start) if start else None
+            lagged = ended + timedelta(days=int(c["lag_days"]))
+            guess = since is None
+            if since is not None and not earlier:
+                guess = (date.fromisoformat(self.about[x["series_id"]]["first_vintage"]) > ended
+                         or (c["late_copy_days"] != "" and (since - ended).days > int(c["late_copy_days"])))
+            known = max(ended, min(lagged, since or fetched) if guess else since)
+            earlier.append((known, to, float(value), "publication lag" if guess else "vintage date"))
+        return out
+
+
+def _period_end(day: date, frequency: str) -> date:
+    return day if frequency == "D" else _month_last(day.year, day.month + (2 if frequency == "Q" else 0))
+
+
+def _on(rows: list[tuple], day: date) -> tuple | None:
+    """The stretch of `rows` that holds `day`: what a reader had that day."""
+    return next((r for r in rows if r[0] <= day <= r[1]), None)
+
+
+def _month_first(day: date, months: int) -> date:
+    """The first day of the month `months` before."""
+    y, m = divmod(day.year * 12 + day.month - 1 - months, 12)
+    return date(y, m + 1, 1)
+
+
+def macro_reading(x: dict, periods: dict[date, list[tuple]], first: date, day: date) -> tuple | None:
+    """(value on the marts' basis, value as published, known on, basis) of one
+    period of one series on `day`; None when nobody had it."""
+    now = _on(periods.get(first, []), day)
+    if now is None:
+        return None
+    known, _, published, basis = now
+    value = published
+    if x["transform"] == "invert":
+        value = 1 / value
+    elif x["transform"].startswith("growth"):
+        base = _on(periods.get(_month_first(first, 12 if x["transform"] == "growth_12m" else 3), []), day)
+        if base is None:
+            return None
+        value = 100 * (value - base[2]) / base[2]
+        known, basis = max((known, 0, basis), (base[0], -1, base[3]))[::2]
+    return value, published, known, basis
+
+
 def macro_checks(con, extract_dir: Path) -> Family:
     """Every stored macro value again from the files in the extract: each
     month end is replayed as a day on which a reader looks up what the files
     say was known, without the SQL (see the module notes, macro)."""
-    from calendar import monthrange
     fam = Family("macro", "item")
-    reference = config.ROOT / "data" / "reference"
-
-    def table(p: Path) -> list[dict]:
-        with p.open(newline="", encoding="utf-8") as fh:
-            return list(csv.DictReader(fh))
-
-    def month_last(y: int, m: int) -> date:
-        y, m = y + (m - 1) // 12, (m - 1) % 12 + 1
-        return date(y, m, monthrange(y, m)[1])
-
-    listed = {f["file"]: f for f in json.loads((extract_dir / "manifest.json").read_text())["files"]}
-    if "macro/oecd.csv" not in listed:
+    reference, table = config.ROOT / "data" / "reference", _csv_rows
+    files = RawMacro(extract_dir)
+    if not files.present:
         fam.add(False, item="file", problem="no macro files in the extract")
         return fam
-    series = table(reference / "macro_series.csv")
-    concepts = {c["concept"]: c for c in table(reference / "macro_concepts.csv")}
-    about = json.loads((extract_dir / "macro" / "fred_series.json").read_text())
-    published: dict[str, list[tuple]] = {}
-    for sid in {x["series_id"] for x in series if x["provider"] == "FRED"}:
-        published[sid] = [(r["date"], r["value"], r["realtime_start"], r["realtime_end"])
-                          for r in table(extract_dir / "macro" / "fred" / f"{sid}.csv")]
-    for r in table(extract_dir / "macro" / "oecd.csv"):
-        published.setdefault(r["series_id"], []).append((r["date"], r["value"], None, None))
+    series, concepts, published = files.series, files.concepts, files.published
 
     # 1. every published value against raw.macro_observations
     stored = {(a, b, c): (v, d) for a, b, v, c, d in con.execute(
@@ -3366,37 +3450,7 @@ def macro_checks(con, extract_dir: Path) -> Family:
         fam.add(False, item="published value", series=key[0], period=key[1],
                 problem="row not in the files")
 
-    # 2. the stretches of days on which each value was the known one
-    def period_end(day: date, frequency: str) -> date:
-        return day if frequency == "D" else month_last(day.year, day.month + (2 if frequency == "Q" else 0))
-
-    def stretches(x: dict) -> dict[date, list[tuple]]:
-        """{first day of the period: [(known from, known to, value, basis)]}"""
-        c, out = concepts[x["concept"]], {}
-        fetched = date.fromisoformat((listed["macro/oecd.csv"] if x["provider"] == "OECD" else
-                                      listed[f"macro/fred/{x['series_id']}.csv"])["retrieved_at"][:10])
-        for day, value, start, end in sorted(published[x["series_id"]], key=lambda r: (r[0], r[2] or "")):
-            first = date.fromisoformat(day)
-            ended = period_end(first, x["frequency"])
-            to = date.fromisoformat(end) if end else date.max
-            earlier = out.setdefault(first, [])
-            since = date.fromisoformat(start) if start else None
-            lagged = ended + timedelta(days=int(c["lag_days"]))
-            guess = since is None
-            if since is not None and not earlier:
-                guess = (date.fromisoformat(about[x["series_id"]]["first_vintage"]) > ended
-                         or (c["late_copy_days"] != "" and (since - ended).days > int(c["late_copy_days"])))
-            known = max(ended, min(lagged, since or fetched) if guess else since)
-            earlier.append((known, to, float(value), "publication lag" if guess else "vintage date"))
-        return out
-
-    def on(rows: list[tuple], day: date) -> tuple | None:
-        return next((r for r in rows if r[0] <= day <= r[1]), None)
-
-    def back(day: date, months: int) -> date:
-        y, m = divmod(day.year * 12 + day.month - 1 - months, 12)
-        return date(y, m + 1, 1)
-
+    # 2. what the newest period known on a day was
     def reading(rows: list[tuple[dict, dict]], day: date) -> tuple | None:
         """(series, period start, period end, value, known on, basis) of the
         newest period known on `day`."""
@@ -3408,20 +3462,10 @@ def macro_checks(con, extract_dir: Path) -> Family:
                     break
                 if first > day or not lo <= first.isoformat() <= hi:
                     continue
-                now = on(periods[first], day)
-                if now is None:
-                    continue
-                known, value, basis = now[0], now[2], now[3]
-                if x["transform"] == "invert":
-                    value = 1 / value
-                elif x["transform"].startswith("growth"):
-                    base = on(periods.get(back(first, 12 if x["transform"] == "growth_12m" else 3), []), day)
-                    if base is None:
-                        continue
-                    value = 100 * (value - base[2]) / base[2]
-                    known, basis = max((known, 0, basis), (base[0], -1, base[3]))[::2]
-                best = (x, first, period_end(first, x["frequency"]), value, known, basis)
-                break
+                got = macro_reading(x, periods, first, day)
+                if got is not None:
+                    best = (x, first, _period_end(first, x["frequency"]), got[0], *got[2:])
+                    break
         return best
 
     # 3. every row of mart.macro_monthly
@@ -3429,12 +3473,10 @@ def macro_checks(con, extract_dir: Path) -> Family:
         "SELECT currency, concept, CAST(month_end AS VARCHAR), value, CAST(period_start AS VARCHAR), "
         "CAST(period_end AS VARCHAR), age_months, CAST(known_on AS VARCHAR), known_basis, series_id, "
         "reason FROM mart.macro_monthly").fetchall()}
-    oldest_file = min(date.fromisoformat(f["retrieved_at"][:10]) for n, f in listed.items()
-                      if n.startswith("macro/"))
-    ends = [e for e in (month_last(2015, m) for m in range(1, 12 * 200)) if e <= oldest_file]
+    ends = files.month_ends
     for currency in dict.fromkeys(x["currency"] for x in series):
         for concept, c in concepts.items():
-            rows = [(x, stretches(x)) for x in series
+            rows = [(x, files.stretches(x)) for x in series
                     if (x["currency"], x["concept"]) == (currency, concept)]
             for day in ends:
                 got = mart.pop((currency, concept, day.isoformat()), None)
@@ -3501,8 +3543,9 @@ def run_checks(con, extract_dir: Path = config.EXTRACT_DIR) -> dict[str, Family]
     valuation = valuation_checks(con, values, raw, extract_dir, facts)
     ttm_valuation_checks(con, valuation, q_values, extract_dir, raw, values)
     histories = raw_histories(extract_dir)
-    from . import view_trace
+    from . import currency_trace, view_trace
     ctx = view_trace.context(con, extract_dir, raw, facts)
+    scored = currency_trace.recompute(extract_dir)
     return {"fact": fact_checks(facts, raw),
             "provision": provision_checks(facts, raw, extract_dir),
             "table": table,
@@ -3525,6 +3568,8 @@ def run_checks(con, extract_dir: Path = config.EXTRACT_DIR) -> dict[str, Family]
             "segments": segment_checks(con, values, extract_dir),
             "currency": currency_checks(con, raw, extract_dir),
             "macro": macro_checks(con, extract_dir),
+            "currency_scores": currency_trace.score_checks(con, scored),
+            "currencies_view": currency_trace.view_checks(con, scored),
             "multiples_history": multiples_history_checks(con, histories),
             "screen": screen_checks(con, histories, extract_dir),
             "warranted": warranted_checks(con, values, q_values, facts, raw, extract_dir),
@@ -3861,8 +3906,10 @@ GATED = ("faithfulness", "answer_accuracy", "refusal_accuracy", "unanswerable_ac
          "check_pass_rate_price", "check_pass_rate_total_return",
          "check_pass_rate_multiples_history", "check_pass_rate_screen",
          "check_pass_rate_segments", "check_pass_rate_currency", "check_pass_rate_macro",
+         "check_pass_rate_currency_scores", "check_pass_rate_currencies_view",
          "check_pass_rate_company_view", "check_pass_rate_screener_view")
-GATED_COUNTS = ("questions", "checks", "company_view_figures", "screener_view_figures")
+GATED_COUNTS = ("questions", "checks", "company_view_figures", "screener_view_figures",
+                "currencies_view_figures")
 
 
 def run(con, extract_dir: Path = config.EXTRACT_DIR, questions_file: Path = QUESTIONS_FILE) -> dict:
@@ -3884,6 +3931,7 @@ def run(con, extract_dir: Path = config.EXTRACT_DIR, questions_file: Path = QUES
         "extract_retrieved": EVAL_TODAY.isoformat(),
         "scores": {k: round(v, 6) for k, v in scores.items()},
         "counts": {"questions": qr["questions"], "checks": checked, "checks_passed": passed,
+                   "currencies_view_figures": fams["currencies_view"].checked,
                    "company_view_figures": fams["company_view"].checked,
                    "screener_view_figures": fams["screener_view"].checked},
         "checks": {k: f.summary() for k, f in fams.items()},
