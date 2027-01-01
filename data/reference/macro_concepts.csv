@@ -1,0 +1,6 @@
+concept,label,unit,lag_days,late_copy_days,max_age_months,max_age_months_quarterly
+fx,Exchange rate,US dollars per unit,7,,0,
+rate_3m,3-month interbank rate,% a year,15,92,2,
+yield_10y,10-year government yield,% a year,15,92,2,
+gdp_growth,Real GDP growth,% on the quarter before,110,,,6
+inflation,Consumer price inflation,% on a year earlier,48,,3,5

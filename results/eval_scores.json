@@ -1,7 +1,7 @@
 {
   "run": {
     "command": "python -m equity_desk.evaluation --freeze",
-    "started_at": "2026-12-31T13:13:26-08:00",
+    "started_at": "2027-01-01T04:26:48-08:00",
     "machine": {
       "os": "macOS 26.5.1",
       "arch": "arm64",
@@ -17,7 +17,7 @@
       "scikit-learn": "1.9.1",
       "networkx": "3.6.1"
     },
-    "commit": "5ff119315d71",
+    "commit": "3bd806a1f382",
     "uncommitted_code_or_data": false
   },
   "extract_retrieved": "2026-12-22",
@@ -26,7 +26,7 @@
     "answer_accuracy": 0.967213,
     "refusal_accuracy": 1.0,
     "unanswerable_accuracy": 1.0,
-    "check_pass_rate": 0.999987,
+    "check_pass_rate": 0.999988,
     "check_pass_rate_fact": 1.0,
     "check_pass_rate_provision": 1.0,
     "check_pass_rate_table": 1.0,
@@ -48,6 +48,7 @@
     "check_pass_rate_cover_classes": 1.0,
     "check_pass_rate_segments": 1.0,
     "check_pass_rate_currency": 1.0,
+    "check_pass_rate_macro": 1.0,
     "check_pass_rate_multiples_history": 1.0,
     "check_pass_rate_screen": 1.0,
     "check_pass_rate_warranted": 1.0,
@@ -56,8 +57,8 @@
   },
   "counts": {
     "questions": 540,
-    "checks": 3482987,
-    "checks_passed": 3482943,
+    "checks": 3544090,
+    "checks_passed": 3544046,
     "company_view_figures": 1826725,
     "screener_view_figures": 615890
   },
@@ -2183,6 +2184,62 @@
         "revenue": {
           "checked": 2642,
           "passed": 2642
+        }
+      },
+      "failures": []
+    },
+    "macro": {
+      "checked": 61103,
+      "passed": 61103,
+      "pass_rate": 1.0,
+      "by_item": {
+        "Treasury comparison": {
+          "checked": 414,
+          "passed": 414
+        },
+        "fx": {
+          "checked": 1296,
+          "passed": 1296
+        },
+        "fx not available": {
+          "checked": 144,
+          "passed": 144
+        },
+        "gdp_growth": {
+          "checked": 1423,
+          "passed": 1423
+        },
+        "gdp_growth not available": {
+          "checked": 17,
+          "passed": 17
+        },
+        "inflation": {
+          "checked": 1421,
+          "passed": 1421
+        },
+        "inflation not available": {
+          "checked": 19,
+          "passed": 19
+        },
+        "published value": {
+          "checked": 53489,
+          "passed": 53489
+        },
+        "rate_3m": {
+          "checked": 1395,
+          "passed": 1395
+        },
+        "rate_3m not available": {
+          "checked": 45,
+          "passed": 45
+        },
+        "yield_10y": {
+          "checked": 1412,
+          "passed": 1412
+        },
+        "yield_10y not available": {
+          "checked": 28,
+          "passed": 28
         }
       },
       "failures": []

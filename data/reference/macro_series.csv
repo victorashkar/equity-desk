@@ -1,0 +1,60 @@
+currency,concept,provider,series_id,frequency,unit,quote,transform,used_from,used_to,source_title,last_observation,checked,note
+EUR,fx,FRED,DEXUSEU,D,US dollars per unit,USD per EUR,none,,,U.S. Dollars to Euro Spot Exchange Rate,2026-12-24,2027-01-01,
+JPY,fx,FRED,DEXJPUS,D,units per US dollar,JPY per USD,invert,,,Japanese Yen to U.S. Dollar Spot Exchange Rate,2026-12-24,2027-01-01,
+GBP,fx,FRED,DEXUSUK,D,US dollars per unit,USD per GBP,none,,,U.S. Dollars to U.K. Pound Sterling Spot Exchange Rate,2026-12-24,2027-01-01,
+CAD,fx,FRED,DEXCAUS,D,units per US dollar,CAD per USD,invert,,,Canadian Dollars to U.S. Dollar Spot Exchange Rate,2026-12-24,2027-01-01,
+AUD,fx,FRED,DEXUSAL,D,US dollars per unit,USD per AUD,none,,,U.S. Dollars to Australian Dollar Spot Exchange Rate,2026-12-24,2027-01-01,
+NZD,fx,FRED,DEXUSNZ,D,US dollars per unit,USD per NZD,none,,,U.S. Dollars to New Zealand Dollar Spot Exchange Rate,2026-12-24,2027-01-01,
+CHF,fx,FRED,DEXSZUS,D,units per US dollar,CHF per USD,invert,,,Swiss Francs to U.S. Dollar Spot Exchange Rate,2026-12-24,2027-01-01,
+SEK,fx,FRED,DEXSDUS,D,units per US dollar,SEK per USD,invert,,,Swedish Kronor to U.S. Dollar Spot Exchange Rate,2026-12-24,2027-01-01,
+NOK,fx,FRED,DEXNOUS,D,units per US dollar,NOK per USD,invert,,,Norwegian Kroner to U.S. Dollar Spot Exchange Rate,2026-12-24,2027-01-01,
+USD,rate_3m,FRED,IR3TIB01USM156N,M,% a year,,none,,,Interest Rates: 3-Month or 90-Day Rates and Yields: Interbank Rates: Total for United States,2026-11-01,2027-01-01,
+EUR,rate_3m,FRED,IR3TIB01DEM156N,M,% a year,,none,,,Interest Rates: 3-Month or 90-Day Rates and Yields: Interbank Rates: Total for Germany,2026-11-01,2027-01-01,"Germany's series stands for the euro area: both are the 3-month Euribor, and FRED's euro area copy ends in January 2026"
+JPY,rate_3m,FRED,IR3TIB01JPM156N,M,% a year,,none,,,Interest Rates: 3-Month or 90-Day Rates and Yields: Interbank Rates: Total for Japan,2026-11-01,2027-01-01,
+GBP,rate_3m,FRED,IR3TIB01GBM156N,M,% a year,,none,,2026-01-01,Interest Rates: 3-Month or 90-Day Rates and Yields: Interbank Rates: Total for United Kingdom,2026-01-01,2027-01-01,
+GBP,rate_3m,OECD,DF_FINMARK/GBR.M.IR3TIB,M,% a year,,none,2026-02-01,,"Financial market: 3-month interbank rate, United Kingdom",2026-02-01,2027-01-01,"the OECD's own series, which ends one month after FRED's copy; no replacement is used after it"
+CAD,rate_3m,FRED,IR3TIB01CAM156N,M,% a year,,none,,,Interest Rates: 3-Month or 90-Day Rates and Yields: Interbank Rates: Total for Canada,2026-11-01,2027-01-01,
+AUD,rate_3m,FRED,IR3TIB01AUM156N,M,% a year,,none,,,Interest Rates: 3-Month or 90-Day Rates and Yields: Interbank Rates: Total for Australia,2026-11-01,2027-01-01,
+NZD,rate_3m,FRED,IR3TIB01NZM156N,M,% a year,,none,,,Interest Rates: 3-Month or 90-Day Rates and Yields: Interbank Rates: Total for New Zealand,2026-11-01,2027-01-01,
+CHF,rate_3m,FRED,IR3TIB01CHM156N,M,% a year,,none,,,Interest Rates: 3-Month or 90-Day Rates and Yields: Interbank Rates: Total for Switzerland,2026-11-01,2027-01-01,
+SEK,rate_3m,FRED,IR3TIB01SEM156N,M,% a year,,none,,,Interest Rates: 3-Month or 90-Day Rates and Yields: Interbank Rates: Total for Sweden,2026-11-01,2027-01-01,
+NOK,rate_3m,FRED,IR3TIB01NOM156N,M,% a year,,none,,,Interest Rates: 3-Month or 90-Day Rates and Yields: Interbank Rates: Total for Norway,2026-11-01,2027-01-01,
+USD,yield_10y,FRED,IRLTLT01USM156N,M,% a year,,none,,,Interest Rates: Long-Term Government Bond Yields: 10-Year: Main (Including Benchmark) for United States,2026-11-01,2027-01-01,
+EUR,yield_10y,FRED,IRLTLT01EZM156N,M,% a year,,none,,2026-01-01,Interest Rates: Long-Term Government Bond Yields: 10-Year: Main (Including Benchmark) for Euro Area (19 Countries),2026-01-01,2027-01-01,
+EUR,yield_10y,OECD,DF_FINMARK/EA20.M.IRLT,M,% a year,,none,2026-02-01,,"Financial market: long-term interest rate, euro area (20 countries)",2026-11-01,2027-01-01,"the OECD's own euro area average (20 countries) continues FRED's copy (19 countries), which ends in January 2026"
+JPY,yield_10y,FRED,IRLTLT01JPM156N,M,% a year,,none,,,Interest Rates: Long-Term Government Bond Yields: 10-Year: Main (Including Benchmark) for Japan,2026-11-01,2027-01-01,
+GBP,yield_10y,FRED,IRLTLT01GBM156N,M,% a year,,none,,,Interest Rates: Long-Term Government Bond Yields: 10-Year: Main (Including Benchmark) for United Kingdom,2026-11-01,2027-01-01,
+CAD,yield_10y,FRED,IRLTLT01CAM156N,M,% a year,,none,,,Interest Rates: Long-Term Government Bond Yields: 10-Year: Main (Including Benchmark) for Canada,2026-11-01,2027-01-01,
+AUD,yield_10y,FRED,IRLTLT01AUM156N,M,% a year,,none,,,Interest Rates: Long-Term Government Bond Yields: 10-Year: Main (Including Benchmark) for Australia,2026-11-01,2027-01-01,
+NZD,yield_10y,FRED,IRLTLT01NZM156N,M,% a year,,none,,,Interest Rates: Long-Term Government Bond Yields: 10-Year: Main (Including Benchmark) for New Zealand,2026-11-01,2027-01-01,
+CHF,yield_10y,FRED,IRLTLT01CHM156N,M,% a year,,none,,,Interest Rates: Long-Term Government Bond Yields: 10-Year: Main (Including Benchmark) for Switzerland,2026-11-01,2027-01-01,
+SEK,yield_10y,FRED,IRLTLT01SEM156N,M,% a year,,none,,,Interest Rates: Long-Term Government Bond Yields: 10-Year: Main (Including Benchmark) for Sweden,2026-11-01,2027-01-01,
+NOK,yield_10y,FRED,IRLTLT01NOM156N,M,% a year,,none,,,Interest Rates: Long-Term Government Bond Yields: 10-Year: Main (Including Benchmark) for Norway,2026-11-01,2027-01-01,
+USD,gdp_growth,FRED,NAEXKP01USQ657S,Q,% on the quarter before,,none,,,National Accounts: GDP by Expenditure: Constant Prices: Gross Domestic Product: Total for United States,2026-07-01,2027-01-01,
+EUR,gdp_growth,FRED,CLVMNACSCAB1GQEA19,Q,millions of chained 2010 euros,,growth_1q,,,Real Gross Domestic Product for Euro Area (19 Countries),2026-07-01,2027-01-01,growth worked out from Eurostat's real GDP level (19 countries): NAEXKP01EZQ657S ends in the first quarter of 2023
+JPY,gdp_growth,FRED,NAEXKP01JPQ657S,Q,% on the quarter before,,none,,,National Accounts: GDP by Expenditure: Constant Prices: Gross Domestic Product: Total for Japan,2026-07-01,2027-01-01,
+GBP,gdp_growth,FRED,NAEXKP01GBQ657S,Q,% on the quarter before,,none,,,National Accounts: GDP by Expenditure: Constant Prices: Gross Domestic Product: Total for United Kingdom,2026-07-01,2027-01-01,
+CAD,gdp_growth,FRED,NAEXKP01CAQ657S,Q,% on the quarter before,,none,,,National Accounts: GDP by Expenditure: Constant Prices: Gross Domestic Product: Total for Canada,2026-07-01,2027-01-01,
+AUD,gdp_growth,FRED,NAEXKP01AUQ657S,Q,% on the quarter before,,none,,,National Accounts: GDP by Expenditure: Constant Prices: Gross Domestic Product: Total for Australia,2026-07-01,2027-01-01,
+NZD,gdp_growth,FRED,NAEXKP01NZQ657S,Q,% on the quarter before,,none,,,National Accounts: GDP by Expenditure: Constant Prices: Gross Domestic Product: Total for New Zealand,2026-04-01,2027-01-01,
+CHF,gdp_growth,FRED,NAEXKP01CHQ657S,Q,% on the quarter before,,none,,,National Accounts: GDP by Expenditure: Constant Prices: Gross Domestic Product: Total for Switzerland,2026-07-01,2027-01-01,
+SEK,gdp_growth,FRED,NAEXKP01SEQ657S,Q,% on the quarter before,,none,,,National Accounts: GDP by Expenditure: Constant Prices: Gross Domestic Product: Total for Sweden,2026-07-01,2027-01-01,
+NOK,gdp_growth,FRED,NAEXKP01NOQ657S,Q,% on the quarter before,,none,,,National Accounts: GDP by Expenditure: Constant Prices: Gross Domestic Product: Total for Norway,2026-04-01,2027-01-01,
+USD,inflation,FRED,CPIAUCNS,M,index 1982-84 = 100,,growth_12m,,,Consumer Price Index for All Urban Consumers: All Items in U.S. City Average,2026-11-01,2027-01-01,"inflation worked out from the BLS index, not seasonally adjusted"
+EUR,inflation,FRED,CP0000EZ19M086NEST,M,index 2025 = 100,,growth_12m,,,Harmonized Index of Consumer Prices: Total for Euro Area (19 Countries),2026-11-01,2027-01-01,inflation worked out from Eurostat's harmonised index (19 countries); FRED has no OECD inflation series for the euro area
+JPY,inflation,FRED,CPALTT01JPM659N,M,% on a year earlier,,none,,2021-06-01,"Consumer Price Indices (CPIs, HICPs), COICOP 1999: Consumer Price Index: Total for Japan",2021-06-01,2027-01-01,
+JPY,inflation,OECD,DF_PRICES_C2018_ALL/JPN.M.N.CPI.PA._T.N.GY,M,% on a year earlier,,none,2021-07-01,,"Consumer price index, all items, growth on a year earlier, Japan",2026-11-01,2027-01-01,the OECD's own series continues FRED's copy of it
+GBP,inflation,FRED,CPALTT01GBM659N,M,% on a year earlier,,none,,2025-03-01,"Consumer Price Indices (CPIs, HICPs), COICOP 1999: Consumer Price Index: Total for United Kingdom",2025-03-01,2027-01-01,
+GBP,inflation,OECD,DF_PRICES_ALL/GBR.M.N.CPI.PA._T.N.GY,M,% on a year earlier,,none,2025-04-01,,"Consumer price index, all items, growth on a year earlier, United Kingdom",2026-11-01,2027-01-01,the OECD's own series continues FRED's copy of it
+CAD,inflation,FRED,CPALTT01CAM659N,M,% on a year earlier,,none,,2025-03-01,"Consumer Price Indices (CPIs, HICPs), COICOP 1999: Consumer Price Index: Total for Canada",2025-03-01,2027-01-01,
+CAD,inflation,OECD,DF_PRICES_ALL/CAN.M.N.CPI.PA._T.N.GY,M,% on a year earlier,,none,2025-04-01,,"Consumer price index, all items, growth on a year earlier, Canada",2026-11-01,2027-01-01,the OECD's own series continues FRED's copy of it
+AUD,inflation,FRED,CPALTT01AUQ659N,Q,% on a year earlier,,none,,2025-01-01,"Consumer Price Indices (CPIs, HICPs), COICOP 1999: Consumer Price Index: Total for Australia",2025-01-01,2027-01-01,
+AUD,inflation,OECD,DF_PRICES_ALL/AUS.Q.N.CPI.PA._T.N.GY,Q,% on a year earlier,,none,2025-04-01,,"Consumer price index, all items, growth on a year earlier, Australia",2026-07-01,2027-01-01,the OECD's own series continues FRED's copy of it
+NZD,inflation,FRED,CPALTT01NZQ659N,Q,% on a year earlier,,none,,2023-07-01,"Consumer Price Indices (CPIs, HICPs), COICOP 1999: Consumer Price Index: Total for New Zealand",2023-07-01,2027-01-01,
+NZD,inflation,OECD,DF_PRICES_ALL/NZL.Q.N.CPI.PA._T.N.GY,Q,% on a year earlier,,none,2023-10-01,,"Consumer price index, all items, growth on a year earlier, New Zealand",2026-07-01,2027-01-01,the OECD's own series continues FRED's copy of it
+CHF,inflation,FRED,CPALTT01CHM659N,M,% on a year earlier,,none,,2025-04-01,"Consumer Price Indices (CPIs, HICPs), COICOP 1999: Consumer Price Index: Total for Switzerland",2025-04-01,2027-01-01,
+CHF,inflation,OECD,DF_PRICES_C2018_ALL/CHE.M.N.CPI.PA._T.N.GY,M,% on a year earlier,,none,2025-05-01,,"Consumer price index, all items, growth on a year earlier, Switzerland",2026-11-01,2027-01-01,the OECD's own series continues FRED's copy of it
+SEK,inflation,FRED,CPALTT01SEM659N,M,% on a year earlier,,none,,2025-03-01,"Consumer Price Indices (CPIs, HICPs), COICOP 1999: Consumer Price Index: Total for Sweden",2025-03-01,2027-01-01,
+SEK,inflation,OECD,DF_PRICES_C2018_ALL/SWE.M.N.CPI.PA._T.N.GY,M,% on a year earlier,,none,2025-04-01,,"Consumer price index, all items, growth on a year earlier, Sweden",2026-11-01,2027-01-01,the OECD's own series continues FRED's copy of it
+NOK,inflation,FRED,CPALTT01NOM659N,M,% on a year earlier,,none,,2025-04-01,"Consumer Price Indices (CPIs, HICPs), COICOP 1999: Consumer Price Index: Total for Norway",2025-04-01,2027-01-01,
+NOK,inflation,OECD,DF_PRICES_C2018_ALL/NOR.M.N.CPI.PA._T.N.GY,M,% on a year earlier,,none,2025-05-01,,"Consumer price index, all items, growth on a year earlier, Norway",2026-11-01,2027-01-01,the OECD's own series continues FRED's copy of it

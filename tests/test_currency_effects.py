@@ -251,14 +251,14 @@ def test_a_company_row_wins_over_the_general_one():
 # ------------------------------------------------------- the map and the mart
 def test_the_map_covers_every_country_in_the_stored_10ks(wh):
     """Every country: member has an entry, no currency is without a Treasury
-    name, and a China line whose own label says more than mainland China has
+    name (the New Zealand dollar is named for mart.macro_fx_check only), and a China line whose own label says more than mainland China has
     no single currency."""
     assert wh.execute("SELECT DISTINCT member FROM raw.segment_facts WHERE axis = 'geography' "
                       "AND kind = 'segment' AND member LIKE 'country:%' AND member NOT IN "
                       "(SELECT member FROM raw.country_currencies)").fetchall() == []
     named = {r["currency"] for r in er.read(er.NAMES_FILE)}
     used = {r["currency"] for r in er.read(er.COUNTRY_FILE)} - {"", "USD"}
-    assert used == named
+    assert used | {"NZD"} == named
     broad = wh.execute(
         "SELECT ticker, fiscal_year, label, reason FROM mart.currency_effects WHERE country = 'China' "
         "AND (label ILIKE '%hong kong%' OR label ILIKE '%region%' OR label ILIKE '%greater%' "

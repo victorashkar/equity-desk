@@ -264,6 +264,8 @@ def figures(wh) -> dict:
     # earlier curve five years back (2021, before the 1.5-month and 4-month
     # columns, so the curves have different maturities).
     from equity_desk.views.rates import rates_block
+    from equity_desk.views.countries import block as countries_block
+    _, out["countries-chart"] = countries_block(wh)
     _, out["rates-curve KO"], out["rates-history KO"] = rates_block(wh, inputs, {}, 1, dark=True)
     _, out["rates-curve AAPL"], out["rates-history AAPL"] = rates_block(
         wh, val.company_inputs(wh, "AAPL"), {}, 5, dark=False)
@@ -362,7 +364,7 @@ def test_every_chart_with_a_toggle_is_checked(figures):
                                  "dcf-football", "dcf-tornado", "dcf-sim-hist", "dcf-sim-contrib",
                                  "dcf-attribution", "ri-attribution",
                                  "dcf-surface rate_growth", "dcf-surface growth_margin",
-                                 "dcf-exit-grid", "dcf-beta", "rates-curve KO", "rates-curve AAPL", "credit-chart KO", "credit-chart NVDA",
+                                 "dcf-exit-grid", "dcf-beta", "rates-curve KO", "rates-curve AAPL", "countries-chart", "credit-chart KO", "credit-chart NVDA",
                                  "ep-chart KO", "ep-chart CRM",
                                  "rates-history KO", "rates-history AAPL", "history-chart KO", "history-chart INTC",
                                  "dupont-chart KO", "dupont-chart JPM", "dupont-chart MCD",

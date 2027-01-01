@@ -560,6 +560,78 @@ effects adding up to the change within $1. The evaluation suite works every
 value out again from the raw files, and the Company view trace reads each bar,
 hover and table cell back.
 
+### Known on: which figure did a reader have that month?
+
+A country's growth figure has two dates: the quarter it is about, and the day
+it came out. A test that asks "what would I have decided in May 2024?" may
+only use what was out in May 2024. Using a figure that came out later is
+called **looking ahead**, and it makes any past test look better than it was.
+
+GDP has a second trap: it is **revised**. Statistical offices publish a first
+estimate and change it as more data come in. FRED, the database of the Federal
+Reserve Bank of St. Louis, keeps every version with the days on which it was
+the current one. These versions are called **vintages**.
+
+**One example.** Sweden's growth in the first quarter of 2024
+(`NAEXKP01SEQ657S`), from the stored file:
+
+| Known from | Until | Growth on the quarter before |
+|---|---|---|
+| 15 May 2024 | 16 June 2024 | -0.09% |
+| 17 June 2024 | 14 August 2024 | +0.71% |
+| (17 more versions) | | |
+| 15 December 2026 | today | +3.07% |
+
+So in the table `macro_monthly`:
+
+- the row of **April 2024** shows the fourth quarter of 2023: the first quarter
+  had ended, but nobody had its figure;
+- the row of **May 2024** shows -0.09%, known on 15 May;
+- the row of **June 2024** shows +0.71%, known on 17 June.
+
+No row of 2024 shows +3.07%, although that is what FRED prints today for the
+same quarter. A shrinking economy and a fast-growing one are different
+inputs to a decision. This is not rare: of the 1,423 GDP figures in the table,
+1,035 differ from today's figure for the same quarter by more than 0.1 points.
+
+**Where there is no vintage.** The OECD's own data service gives today's
+figures only. There the known date is the end of the period plus a stated
+number of days: 15 for rates, 48 for inflation, 110 for GDP, 7 for exchange
+rates. Japan's inflation for October 2026 is so dated 31 October + 48 days = 18
+December 2026. The column `known_basis` says which of the two a date is. One
+more case uses the lag: FRED stopped copying some countries' rates for a
+time and added the missing months years later. A monthly average of market
+rates was public all along, so it takes the lag; GDP and inflation do not get
+this, because a late copy may already hold a revised figure.
+
+**Too old is not available.** A figure is shown only up to an age: 2 months
+for rates, 3 for monthly inflation, 5 for quarterly inflation, 6 for GDP. The
+UK 3-month rate ends in February 2026. The rows of March and April still show
+it, as the newest known; from May the row says "not available" and why. It is
+never carried on as if nothing had changed.
+
+**One basis for exchange rates.** The Federal Reserve prints some rates as
+foreign currency per dollar and others the other way round. The table holds US
+dollars per unit for all. On 24 December 2026 a dollar was 161.83 yen, so a
+yen is 1 / 161.83 = 0.0061793 dollars. The euro is printed as 1.0711 dollars and
+stays as it is. As a check, the rates at 46 quarter ends are set against the
+Treasury's own (`macro_fx_check`): 407 of 414 agree within 1%, and docs/DATA.md
+lists the other seven.
+
+**On screen.** The Countries block in the DCF card's Rates section takes the
+newest month and draws each country's 3-month and 10-year rate less the US rate
+of the same month. Japan's 10-year yield of 2.64% less 4.97% is -2.33 points. A
+difference is drawn only when both rates are about the same month. There is no
+2-year bar, because FRED has a current 2-year government yield for the United
+States only.
+
+Two series stand in for another, and the block says so. For the euro area's
+3-month rate Germany's series is used: both are Euribor, the rate euro banks
+lend to each other at, and equal to the last digit in all 155 months compared.
+For its 10-year yield Germany's would be wrong (a German bond pays less than
+the average euro country's, up to 1.5 points less), so the OECD's own euro
+area average continues the series.
+
 ### Segment profit: which business earns the money
 
 A company's margin is an average. Microsoft's operating margin for fiscal
@@ -2765,7 +2837,7 @@ number can look absurd while the arithmetic is right:
   want profitable companies only.
 
 **Speed.** One screener refresh (read the 100 companies, apply the filters,
-sort, format the table) takes a median 5.1 ms on the machine used for the
+sort, format the table) takes a median 5.0 ms on the machine used for the
 benchmark (section 18), measured over 200 refreshes of five different screens.
 
 ### The scatter: quality against price
@@ -5448,8 +5520,8 @@ words: "how many employees" finds the table "number of employees was
 approximately" before the sentence that says "138,200 employees". The tool is
 a fast way to the right page, not an answer.
 
-A search over the five companies takes a median 0.80 ms; over all 100,206
-passages of the 100 companies (the four Exhibit 13 documents included) a median 19 ms, after a one-off index build of about 9 seconds when the app
+A search over the five companies takes a median 0.72 ms; over all 100,206
+passages of the 100 companies (the four Exhibit 13 documents included) a median 17 ms, after a one-off index build of about 8 seconds when the app
 starts.
 
 ## 12. The Ask tab: an assistant that has to show its sources
@@ -5738,7 +5810,7 @@ segment's sales, goes to the passage search.
   2025, while its revenue was read from a tag that covers commissions and
   fees only; reading its net revenue instead (section 2) cleared them.
 
-## 14. The evaluation suite: 3,482,987 checks and 540 questions
+## 14. The evaluation suite: 3,544,090 checks and 540 questions
 
 Section 13 lists tests written for one case at a time. The evaluation suite
 (`python -m equity_desk.evaluation`) checks everything at once, and its
@@ -5750,7 +5822,7 @@ with `--freeze`.
 
 To see this for yourself, run `python -m equity_desk.evaluation --check`. It
 takes about four minutes and prints, among other lines, "Financial checks:
-3,482,943 of 3,482,987 pass" and "Questions: 540", then "No score below
+3,544,046 of 3,544,090 pass" and "Questions: 540", then "No score below
 results/eval_scores.json." Those totals are the `counts` at the top of that
 file. The automatic build runs the same command in the step called
 "Evaluation suite" in `.github/workflows/ci.yml`. If any score, or the number
@@ -5983,6 +6055,13 @@ database, and compare.
   fractions, with code that shares nothing with the dbt models. For the 617
   parts that are split both effects must match and add up to the change; for
   the other 2,025 the reason must match and no number may be stored.
+- **Rates, growth, inflation and exchange rates (61,103 checks, all pass).** Each
+  of the 53,489 published values and vintages in the warehouse against its line
+  of the FRED and OECD files. Then each of the 7,200 rows of `macro_monthly`:
+  separate Python code takes each month end as a day and looks up what the files
+  say was known on it, and the value, period, age, known date, its basis and the
+  series must match, or there must be a reason and no value. Last, the 414
+  comparisons with the Treasury's quarter-end rates.
 - **Warranted multiples (4,108 checks, all pass).** For every company, both
   bases and both multiples, the multiple, its explanatory figures, the
   reason for leaving it out, the fitted multiple, the residual and the value
@@ -6511,9 +6590,9 @@ be checked.
 | `results/passage_benchmark.json` | `python -m equity_desk.passage_benchmark --held-back` | the 16 passage rankings on the development half, and the old and the chosen one on the held-back half (section 12) |
 
 Each file starts with a `run` block. For the run behind the current README
-it says: command `python -m equity_desk.bench`, started 31 December 2026 at
-13:10, an Apple M3 Ultra with 28 cores and 96 GB of memory, macOS 26.5.1,
-Python 3.11.16, and commit `5ff1193` with no uncommitted changes. That last
+it says: command `python -m equity_desk.bench`, started 1 January 2027 at
+04:24, an Apple M3 Ultra with 28 cores and 96 GB of memory, macOS 26.5.1,
+Python 3.11.16, and commit `3bd806a` with no uncommitted changes. That last
 part matters: if someone edits the code and measures before saving the edit
 in git, the record says so and a test fails.
 

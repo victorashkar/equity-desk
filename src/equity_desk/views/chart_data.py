@@ -160,6 +160,14 @@ CHARTS: dict[str, ChartSpec] = {
         "sliders (valuation.value_at_rates).", "Month end", "%",
         units_by_name={"Spread": "percentage points", "DCF value": "US$ per share"},
         extras=((0, "Note"),)),
+    "countries-chart": ChartSpec(
+        "3-month and 10-year rates of nine countries against the United States",
+        "mart.macro_monthly at its newest month end: monthly averages of 3-month interbank rates "
+        "and 10-year government yields, OECD data via FRED and, where FRED's copy has stopped, "
+        "from the OECD data API; the series of each rate (data/reference/macro_series.csv), the "
+        "day it became known and its age are in the Source columns.", "Country",
+        "percentage points", extras=((0, "Rate"), (1, "US rate"), (2, "Month"),
+                                     (3, "Source and age"))),
     "dcf-surface": ChartSpec(
         "3D view: value per share", "The DCF (valuation.dcf) at every pair of the two inputs "
         "with the other sliders held; the price plane is the latest stored close.",

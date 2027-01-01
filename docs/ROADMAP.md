@@ -1174,6 +1174,15 @@ step adds trading, broker connections or investment advice.
   each past year, with those since delisted, would remove the bias the notice
   warns of, but no free source used here has their prices.
 
+- After 1.0.0 (issue #209): the macro layer. Exchange rates, 3-month and 10-year
+  rates, real GDP growth and inflation of the ten G10 currencies at every month
+  end since January 2015, each as it was known that day (FRED vintage dates,
+  else a stated lag), in two dbt staging views and two marts under 35 schema
+  tests (535 in all), and a Countries block in the Rates section. Inflation comes
+  from the OECD's own API where FRED's copies stopped. Still open: a current UK
+  3-month rate and 2-year yields outside the United States have no free source
+  here; the currency score that will read this table is not built.
+
 ## Design changes
 
 If a part of docs/DESIGN.md proves impossible or off the point it is changed there, with the reason, in the pull request that finds it.

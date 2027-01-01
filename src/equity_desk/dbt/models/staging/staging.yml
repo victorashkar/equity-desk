@@ -379,3 +379,48 @@ models:
     columns:
       - name: rate
         data_tests: [not_null]
+
+  - name: stg_macro_observations
+    description: >
+      Every macro value as published with the days on which it was the one a
+      reader would have had (known_from to known_to) and how that is dated
+      (macro.py, rule 3).
+    data_tests:
+      - expression_is_true:
+          name: macro_observation_not_known_before_its_period_ended
+          arguments:
+            expression: known_from >= period_end and known_to >= known_from
+    columns:
+      - name: period_end
+        data_tests: [not_null]
+      - name: known_from
+        data_tests: [not_null]
+      - name: known_basis
+        data_tests:
+          - accepted_values:
+              name: macro_observation_basis_vocabulary
+              arguments:
+                values: [vintage date, publication lag]
+  - name: stg_macro_values
+    description: >
+      The same on the mart's basis: US dollars per unit, percent a year,
+      percent on the quarter or the year before (macro.py, rule 2).
+    data_tests:
+      - unique_combination:
+          name: macro_value_one_row_per_period_and_known_date
+          arguments:
+            columns: [currency, concept, period_start, known_from]
+      - expression_is_true:
+          name: macro_value_replaced_before_the_next_is_known
+          arguments:
+            expression: >
+              not exists (select 1 from {{ ref('stg_macro_observations') }} o
+                          where o.currency = stg_macro_values.currency
+                          and o.concept = stg_macro_values.concept
+                          and o.series_id = stg_macro_values.series_id
+                          and o.period_start = stg_macro_values.period_start
+                          and o.known_from > stg_macro_values.known_from
+                          and o.known_from <= stg_macro_values.known_to)
+    columns:
+      - name: value
+        data_tests: [not_null]

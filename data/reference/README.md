@@ -33,3 +33,17 @@ euro from 2023-01-01. A member that is not listed is never given a currency.
 Reporting Rates of Exchange are read as which currency. The Treasury has
 changed names over the years (United Kingdom "Pound" and "Pound Sterling"), so
 a currency can have several rows. Every euro country reads "Euro Zone Euro".
+
+`macro_series.csv`: which FRED or OECD series is which G10 currency's exchange
+rate, 3-month rate, 10-year yield, GDP growth or inflation (macro.py), written by
+hand. One row per series: its frequency, unit and quote as published, `transform`
+(`invert` turns units per dollar into dollars per unit, `growth_12m` and
+`growth_1q` work growth out from a level), the first day of the first and last
+period it serves (`used_from`, `used_to`, empty = always), the source's own title,
+its last observation on the day it was `checked`, and a note where it stands in
+for another series. Titles and dates are tested against the files.
+
+`macro_concepts.csv`: the five concepts with their unit, the publication lag in
+days used where there is no vintage date, how late a market rate may reach FRED
+before the lag is used instead (`late_copy_days`), and the oldest age in months
+still shown (for a quarterly series in its own column).
