@@ -6,7 +6,7 @@ under `data/extract/` so tests and CI run offline. `data/extract/manifest.json`
 lists every extract file with its exact source URL and retrieval timestamp.
 
 The committed extract was retrieved on **2026-12-22**; the exchange rates were
-added on 2026-12-30.
+added on 2026-12-30 and the G10 macro series on 2027-01-01.
 
 | Source | URL pattern | Licence / terms | What is kept in the extract |
 |---|---|---|---|
@@ -144,6 +144,151 @@ section 2).
   report, whose limits are days. The validate step prints the latest quarter
   end instead.
 
+## Rates, growth, inflation and exchange rates of the G10 currencies
+
+`python -m equity_desk.fetch --macro` fetches the United States and the nine other
+G10 currencies (`src/equity_desk/macro.py`; `mart.macro_monthly`; worked example in
+docs/HOW_IT_WORKS.md, "Known on"). Retrieved 2027-01-01. Two sources:
+
+- **FRED API**, Federal Reserve Bank of St. Louis (`https://api.stlouisfed.org/fred/`),
+  49 series with every vintage since 2013. It needs a free key, read from the
+  environment variable `FRED_API_KEY` only. FRED takes the key in the address; the
+  client adds it as the request is sent, and the cache, the manifest, the logs and
+  error messages hold the address without it. Without the key FRED is skipped with
+  a message and the committed files stay. At most 1.8 requests a second (FRED
+  allows 120 a minute).
+- **OECD data API** (`https://sdmx.oecd.org/public/rest/data/`), no key, 3 requests
+  for 10 series whose FRED copies have stopped. The OECD limits downloads per hour.
+
+**Terms.** FRED's API terms ask for this notice: "This product uses the FRED® API but
+is not endorsed or certified by the Federal Reserve Bank of St. Louis." It is on the
+Countries card. FRED's general terms of use allow personal, non-commercial use with
+the source cited, leave the rights to each series with its owner, and among their
+prohibitions list storing, caching or archiving FRED content and giving stored
+content to others. The extract below is a small, trimmed copy kept so that the tests
+run without a key; **whoever publishes or reuses this repository should read
+https://fred.stlouisfed.org/legal/ first** and, if in doubt, ask FRED or delete
+`data/extract/macro/fred` and fetch it with their own key. The OECD's terms page
+refuses automated reading, so its wording was not checked word for word here; summaries of it say
+OECD data may be reused, commercially too, with credit to the OECD, unless a dataset
+says otherwise (https://www.oecd.org/en/about/terms-conditions.html).
+
+**Files.** `macro/fred/<series>.csv` (period, value, and the first and last day it was
+FRED's current value), `macro/fred_series.json` (title, unit, first vintage) and
+`macro/oecd.csv`. Daily rates are kept from December 2014, the rest from October 2013.
+
+**Every series.** The same table, with units, quote and the periods each serves, is
+`data/reference/macro_series.csv`.
+
+| Currency | Concept | Source | Series | Owner and licence note | Last observation |
+|---|---|---|---|---|---|
+| EUR | Exchange rate | FRED | `DEXUSEU` | Federal Reserve H.10, public domain | 2026-12-24 |
+| JPY | Exchange rate | FRED | `DEXJPUS` | Federal Reserve H.10, public domain | 2026-12-24 |
+| GBP | Exchange rate | FRED | `DEXUSUK` | Federal Reserve H.10, public domain | 2026-12-24 |
+| CAD | Exchange rate | FRED | `DEXCAUS` | Federal Reserve H.10, public domain | 2026-12-24 |
+| AUD | Exchange rate | FRED | `DEXUSAL` | Federal Reserve H.10, public domain | 2026-12-24 |
+| NZD | Exchange rate | FRED | `DEXUSNZ` | Federal Reserve H.10, public domain | 2026-12-24 |
+| CHF | Exchange rate | FRED | `DEXSZUS` | Federal Reserve H.10, public domain | 2026-12-24 |
+| SEK | Exchange rate | FRED | `DEXSDUS` | Federal Reserve H.10, public domain | 2026-12-24 |
+| NOK | Exchange rate | FRED | `DEXNOUS` | Federal Reserve H.10, public domain | 2026-12-24 |
+| USD | 3-month interbank rate | FRED | `IR3TIB01USM156N` | OECD, credit required | 2026-11-01 |
+| EUR | 3-month interbank rate | FRED | `IR3TIB01DEM156N` | OECD, credit required | 2026-11-01 |
+| JPY | 3-month interbank rate | FRED | `IR3TIB01JPM156N` | OECD, credit required | 2026-11-01 |
+| GBP | 3-month interbank rate | FRED | `IR3TIB01GBM156N` | OECD, credit required | 2026-01-01 |
+| GBP | 3-month interbank rate | OECD | `DF_FINMARK/GBR.M.IR3TIB` | OECD, credit required | 2026-02-01 |
+| CAD | 3-month interbank rate | FRED | `IR3TIB01CAM156N` | OECD, credit required | 2026-11-01 |
+| AUD | 3-month interbank rate | FRED | `IR3TIB01AUM156N` | OECD, credit required | 2026-11-01 |
+| NZD | 3-month interbank rate | FRED | `IR3TIB01NZM156N` | OECD, credit required | 2026-11-01 |
+| CHF | 3-month interbank rate | FRED | `IR3TIB01CHM156N` | OECD, credit required | 2026-11-01 |
+| SEK | 3-month interbank rate | FRED | `IR3TIB01SEM156N` | OECD, credit required | 2026-11-01 |
+| NOK | 3-month interbank rate | FRED | `IR3TIB01NOM156N` | OECD, credit required | 2026-11-01 |
+| USD | 10-year government yield | FRED | `IRLTLT01USM156N` | OECD, credit required | 2026-11-01 |
+| EUR | 10-year government yield | FRED | `IRLTLT01EZM156N` | OECD, credit required | 2026-01-01 |
+| EUR | 10-year government yield | OECD | `DF_FINMARK/EA20.M.IRLT` | OECD, credit required | 2026-11-01 |
+| JPY | 10-year government yield | FRED | `IRLTLT01JPM156N` | OECD, credit required | 2026-11-01 |
+| GBP | 10-year government yield | FRED | `IRLTLT01GBM156N` | OECD, credit required | 2026-11-01 |
+| CAD | 10-year government yield | FRED | `IRLTLT01CAM156N` | OECD, credit required | 2026-11-01 |
+| AUD | 10-year government yield | FRED | `IRLTLT01AUM156N` | OECD, credit required | 2026-11-01 |
+| NZD | 10-year government yield | FRED | `IRLTLT01NZM156N` | OECD, credit required | 2026-11-01 |
+| CHF | 10-year government yield | FRED | `IRLTLT01CHM156N` | OECD, credit required | 2026-11-01 |
+| SEK | 10-year government yield | FRED | `IRLTLT01SEM156N` | OECD, credit required | 2026-11-01 |
+| NOK | 10-year government yield | FRED | `IRLTLT01NOM156N` | OECD, credit required | 2026-11-01 |
+| USD | Real GDP growth | FRED | `NAEXKP01USQ657S` | OECD, credit required | 2026-07-01 |
+| EUR | Real GDP growth | FRED | `CLVMNACSCAB1GQEA19` | Eurostat, credit required | 2026-07-01 |
+| JPY | Real GDP growth | FRED | `NAEXKP01JPQ657S` | OECD, credit required | 2026-07-01 |
+| GBP | Real GDP growth | FRED | `NAEXKP01GBQ657S` | OECD, credit required | 2026-07-01 |
+| CAD | Real GDP growth | FRED | `NAEXKP01CAQ657S` | OECD, credit required | 2026-07-01 |
+| AUD | Real GDP growth | FRED | `NAEXKP01AUQ657S` | OECD, credit required | 2026-07-01 |
+| NZD | Real GDP growth | FRED | `NAEXKP01NZQ657S` | OECD, credit required | 2026-04-01 |
+| CHF | Real GDP growth | FRED | `NAEXKP01CHQ657S` | OECD, credit required | 2026-07-01 |
+| SEK | Real GDP growth | FRED | `NAEXKP01SEQ657S` | OECD, credit required | 2026-07-01 |
+| NOK | Real GDP growth | FRED | `NAEXKP01NOQ657S` | OECD, credit required | 2026-04-01 |
+| USD | Consumer price inflation | FRED | `CPIAUCNS` | US Bureau of Labor Statistics, public domain | 2026-11-01 |
+| EUR | Consumer price inflation | FRED | `CP0000EZ19M086NEST` | Eurostat, credit required | 2026-11-01 |
+| JPY | Consumer price inflation | FRED | `CPALTT01JPM659N` | OECD, credit required | 2021-06-01 |
+| JPY | Consumer price inflation | OECD | `DF_PRICES_C2018_ALL/JPN.M.N.CPI.PA._T.N.GY` | OECD, credit required | 2026-11-01 |
+| GBP | Consumer price inflation | FRED | `CPALTT01GBM659N` | OECD, credit required | 2025-03-01 |
+| GBP | Consumer price inflation | OECD | `DF_PRICES_ALL/GBR.M.N.CPI.PA._T.N.GY` | OECD, credit required | 2026-11-01 |
+| CAD | Consumer price inflation | FRED | `CPALTT01CAM659N` | OECD, credit required | 2025-03-01 |
+| CAD | Consumer price inflation | OECD | `DF_PRICES_ALL/CAN.M.N.CPI.PA._T.N.GY` | OECD, credit required | 2026-11-01 |
+| AUD | Consumer price inflation | FRED | `CPALTT01AUQ659N` | OECD, credit required | 2025-01-01 |
+| AUD | Consumer price inflation | OECD | `DF_PRICES_ALL/AUS.Q.N.CPI.PA._T.N.GY` | OECD, credit required | 2026-07-01 |
+| NZD | Consumer price inflation | FRED | `CPALTT01NZQ659N` | OECD, credit required | 2023-07-01 |
+| NZD | Consumer price inflation | OECD | `DF_PRICES_ALL/NZL.Q.N.CPI.PA._T.N.GY` | OECD, credit required | 2026-07-01 |
+| CHF | Consumer price inflation | FRED | `CPALTT01CHM659N` | OECD, credit required | 2025-04-01 |
+| CHF | Consumer price inflation | OECD | `DF_PRICES_C2018_ALL/CHE.M.N.CPI.PA._T.N.GY` | OECD, credit required | 2026-11-01 |
+| SEK | Consumer price inflation | FRED | `CPALTT01SEM659N` | OECD, credit required | 2025-03-01 |
+| SEK | Consumer price inflation | OECD | `DF_PRICES_C2018_ALL/SWE.M.N.CPI.PA._T.N.GY` | OECD, credit required | 2026-11-01 |
+| NOK | Consumer price inflation | FRED | `CPALTT01NOM659N` | OECD, credit required | 2025-04-01 |
+| NOK | Consumer price inflation | OECD | `DF_PRICES_C2018_ALL/NOR.M.N.CPI.PA._T.N.GY` | OECD, credit required | 2026-11-01 |
+
+An observation date is the first day of its month or quarter.
+
+**Stand-ins and ends, written down.**
+
+- Euro area, 3 months: FRED's euro area copy ends in January 2026, and it paused for
+  two and a half years before that. Germany's series is used for the whole history: both are the
+  3-month Euribor, and the OECD's German and euro area series are equal in every one of
+  155 months.
+- Euro area, 10 years: FRED's copy ends in January 2026 and the OECD's own euro area
+  average (20 countries) follows. Germany's yield is not used: it was up to 1.5 points
+  lower than the average.
+- United Kingdom, 3 months: FRED's copy ends in January 2026 and the OECD's in
+  February 2026. Nothing replaces it, so it reads not available from May 2026.
+- Euro area growth: FRED's OECD copy (NAEXKP01EZQ657S) ends in the first quarter of
+  2023, so growth is worked out from Eurostat's real GDP level.
+- Inflation: FRED's OECD copies stopped between June 2021 (Japan) and April 2025. The
+  OECD's own series continue them: within 0.001 points over the shared years for five of the
+  eight, 0.011 for Sweden, 0.06 for Australia and 0.19 for Norway, whose new OECD table is
+  worked out from rounded figures. The United States and the euro area are worked out
+  from the price index itself. Australia and New Zealand are quarterly.
+- 2-year yields: FRED has a current one for the United States only (DGS2), so there is
+  no 2-year comparison.
+
+**Publication lags**, used only where there is no vintage date
+(`data/reference/macro_concepts.csv`), in days after the period ends: exchange rates 7,
+3-month and 10-year rates 15, inflation 48, GDP 110. They are near what FRED's own
+vintages show since mid-2015: a median of 11 to 15 days for most rate series, 48 days
+for nine in ten of most countries' inflation figures, and 110 days for nine in ten of
+New Zealand's GDP figures, the slowest.
+
+**Against the Treasury.** H.10 rates are compared with the stored Treasury Reporting
+Rates of Exchange at 46 quarter ends for nine currencies (`mart.macro_fx_check`).
+407 of 414 are within 1%. The others:
+
+| Currency | Quarter end | H.10 | Treasury | Difference |
+|---|---|---|---|---|
+| GBP | 2016-06-30 | 0.7552 per dollar | 0.7450 | +1.37% |
+| NOK | 2019-12-31 | 8.7823 per dollar | 10.2430 | -14.26% |
+| NZD | 2019-12-31 | 1.4826 per dollar | 1.6500 | -10.15% |
+| AUD | 2020-03-31 | 1.6289 per dollar | 1.4640 | +11.27% |
+| JPY | 2020-03-31 | 107.5300 per dollar | 108.6600 | -1.04% |
+| SEK | 2020-03-31 | 9.9145 per dollar | 10.1180 | -2.01% |
+| NOK | 2020-09-30 | 9.3666 per dollar | 9.4780 | -1.18% |
+
+The three above 10% are single quarters in which the Treasury's printed rate is far
+from the market's; the app keeps both as published and uses H.10 here.
+
 ## Refreshing
 
 ```bash
@@ -157,6 +302,7 @@ python -m equity_desk.fetch --prices   # ten years of Yahoo prices for every com
 python -m equity_desk.fetch --prices --hold-end  # the same, each series ending where the stored one does
 python -m equity_desk.fetch --prices --offline  # rebuild them from data/raw only, no network
 python -m equity_desk.fetch --exchange-rates  # only the Treasury exchange rates, one request
+python -m equity_desk.fetch --macro           # only the G10 series (FRED_API_KEY for FRED; the OECD needs none)
 python -m equity_desk.library          # latest 10-K and 10-Q text, passages for all companies
 python -m equity_desk.average_balances # banks' average interest-earning assets from that text
 python -m equity_desk.refresh --scope market --force        # what the daily Airflow DAG does
