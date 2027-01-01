@@ -673,8 +673,8 @@ both had published. A test replaces every later value with random ones and
 finds no earlier score changed.
 
 **What it does not say.** The score describes published data. It is not a
-forecast, no return was looked at when the weights were set, and the tab does
-not say whether following it would have paid. It also compares the nine with
+forecast, and no return was looked at when the weights were set. Whether
+following it would have paid is the next heading. It also compares the nine with
 each other, not with the dollar: the same US figure is taken off all of them,
 so most of it cancels. And look at the parts first: a score near zero can be
 an average country or two strong facts that pull apart.
@@ -682,6 +682,106 @@ an average country or two strong facts that pull apart.
 How it is checked: `tests/test_currencies.py` works the yen, the krone and the
 pound by hand. The evaluation suite works every factor and score out again in separate
 Python and reads the page back.
+
+### Testing the score: would it have paid?
+
+A score built from five sensible facts looks convincing even if it never had
+anything to do with what currencies did next. "Test this score", at the end of
+the Currencies tab, checks. It is a simulation on past rates: no broker, no
+orders, and it does not say what the score would hold today.
+
+**The rules.** At each month end the currencies are ranked on the score as it
+was known that day. The top three are held and the bottom three are owed, from
+the next daily rate to the last one of the following month. Then everything is
+closed and the next ranking starts. Holding one currency and owing another
+means the dollar's own moves mostly cancel.
+
+**How much of each.** A jumpy currency should not decide the result just
+because it jumps. So each position is sized to move by the same amount on an
+average day, 0.10% of equity:
+
+    value = equity x 0.10% / average absolute daily change over 14 days
+
+The usual tool is the average true range (ATR), which needs each day's high and
+low. The Federal Reserve's H.10 table has one rate a day, so this is simply the
+average size of the daily changes, and the page calls it that.
+
+**What a position earns.** Three parts, each to the cent:
+
+1. *Exchange rate*: units x the change in the dollar rate; the other way round
+   for a currency that is owed.
+2. *Interest*: value x (its 3-month rate - the US one) x days / 360. Holding a
+   high-rate currency earns the gap, owing it pays the gap.
+3. *Cost*: 2 basis points (0.02%) of the value at every opening and closing. You
+   can change it.
+
+**One position from ranking to ledger.** On 31 December 2016 the New Zealand
+dollar has the highest score, +1.17, and equity is $10,175.34.
+
+- Its rate moved 0.5676% on an average day. 10,175.34 x 0.10% = $10.18, and
+  10.18 / 0.5676% gives a value of $1,792.58.
+- 3 January 2017, the next rate: 0.6927 dollars. 1,792.58 / 0.6927 = 2,587.82
+  units.
+- 31 January: 0.7329. Exchange rate 2,587.82 x 0.0402 = +$104.03.
+- Interest: the gap was 1.36 points. 1,792.58 x 1.36% x 28 / 360 = +$1.90.
+- Cost: $0.36 to open and $0.38 to close, $0.74.
+- Gain: 104.03 + 1.90 - 0.74 = **$105.19**.
+
+The Swiss franc was among the bottom three that month. It rose too, so owing it
+lost $79.78; its rate was below the US one, so owing it earned $2.37; after
+$0.85 of cost the month lost $78.26.
+
+**The brake.** At every daily rate, equity is compared with its highest value so
+far. At 10% below, half of everything is closed at the next rate, and new months
+open at half size until a month end finds the drawdown smaller. At 20% below,
+everything is closed and the run stays in cash. This happens inside the loop
+that sets the sizes, so a run cannot go past a limit and only report it. Here the
+first limit was reached three times, 69 of the 102 months held were opened at half
+size, and the second limit was never reached.
+
+**What came out.** The result cannot be told apart from luck. Over 105 months
+(the month ends of February 2015 to October 2023), $10,000 became $9,203.21:
+exchange rates took $669.52, interest added $281.60 and costs took $408.87. That is a
+t-statistic of -0.84: the average month lies less than one standard error below zero,
+and it takes about 2 either way to be taken seriously. At twice
+the cost it ends at $8,854.52.
+
+**Against random rankings.** 1,000 random rankings put the same currencies in
+a random order each month and then follow the same rules, sizes, costs and brake.
+546 of 1,000 random rankings had a Sharpe ratio (average return over its
+bumpiness) at least as good as the score's. The score would have needed 49 or
+fewer. At twice the cost it is 536 of 1,000. The deflated Sharpe ratio, explained in
+"Could it be luck?" in section 6, is 19.7% where 95% is asked for.
+
+**Does the test itself work?** A test that never finds anything is as useless as
+one that always does. So it was run on 400 made-up histories in which nothing can be
+earned: each rate drifts by exactly enough to take back its interest. By luck 5%
+should pass, about 20. 18 of 400 did; up to 28 would be within two standard errors.
+Then a link between score and next month was planted in 100 others, and
+all 100 passed.
+
+**What stays sealed.** The last 36 of the 142 stored months are kept back. The button locks
+your settings, writes the opening into the log and only then reads them. They
+have not been opened for this text or the README.
+
+**What it leaves out.**
+
+- Interbank rates stand in for forward points, the price a bank really
+  quotes for holding a currency.
+- One rate a day: a fall and recovery between two noons is not seen.
+- Nine currencies over 105 months are little evidence. A weak link would be
+  missed, so this is not proof that the score knows nothing.
+- In 32 of the 105 months at least one factor was missing. In three of them (May
+  2015, January 2016, March 2019) fewer than six currencies could be ranked, and the
+  month was spent in cash. The page lists every one.
+- Every position is closed and reopened each month, so an unchanged one pays
+  its cost again, and no position is held between the two rates.
+
+How it is checked: `tests/test_currency_backtest.py` works two months with two
+currencies to the cent, and a falling rate that halves and then stops on known
+days. It works all 612 positions out again from the FRED files, changes every
+later value and finds the earlier decisions the same, and ruins the sealed months
+and finds the page the same.
 
 ### Segment profit: which business earns the money
 

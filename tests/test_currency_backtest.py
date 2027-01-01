@@ -25,6 +25,8 @@ from equity_desk.app import create_app
 from equity_desk.views import currency_backtest as view
 from test_currencies import TRADE_WORDS, compute, small  # noqa: F401  (small is a fixture)
 
+SAVED = config.ROOT / "results" / "currency_test.json"
+
 
 def month(decided: date, days: list[date], top: str, bottom: str, rates: dict, change: dict, gap: dict) -> cb.Month:
     return cb.Month(decided, days[-1], (top, bottom), {top: 1.0, bottom: -1.0}, change, gap, {}, {},
@@ -498,3 +500,32 @@ def test_without_macro_files_the_section_still_opens(small):  # noqa: F811
     assert cb.load(small) == [] and "six currencies" in cb.run(small).problem
     view.score_test_section(small)
     assert view.seal_sentence(small, None) == "No stored month, so nothing is sealed."
+
+
+# ------------------------------------------------------------------ the committed result
+
+def test_the_committed_result_is_this_code_on_the_committed_extract(wh):
+    saved = json.loads(SAVED.read_text())
+    assert saved["run"]["command"] == "python -m equity_desk.currency_chance --out results/currency_test.json"
+    assert saved["run"]["uncommitted_code_or_data"] is False
+    assert saved["test"] == json.loads(json.dumps(cc.summary(wh)))
+    assert saved["test"]["sealed_opened"] is False and saved["test"]["settings_tried"] == 1
+    null, planted = saved["no_pattern"], saved["planted"]
+    assert null["histories"] == 400 and null["passed"] <= null["most_allowed"] == cc.most_by_luck(400) == 28
+    assert planted["passed"] == planted["histories"]
+
+
+def test_the_readme_and_the_guide_report_it_whatever_it_is():
+    saved = json.loads(SAVED.read_text())
+    t, b, d = saved["test"], saved["test"]["base"], saved["test"]["stress"]
+    readme = " ".join((config.ROOT / "README.md").read_text(encoding="utf-8").split())
+    guide = " ".join((config.ROOT / "docs" / "HOW_IT_WORKS.md").read_text(encoding="utf-8").split())
+    told = "can" if t["told_apart"] else "cannot"
+    assert f"{told} be told apart from luck" in readme and f"{told} be told apart from luck" in guide
+    for text in (readme, guide):
+        for words in (f"{t['months']} months", f"t-statistic of {b['t']:.2f}",
+                      f"{b['random_as_good']} of 1,000 random rankings", f"${b['final']:,.2f}", f"${d['final']:,.2f}",
+                      f"{d['random_as_good']} of 1,000", f"{saved['no_pattern']['passed']} of 400"):
+            assert words in text, words
+    for limit in ("forward points", "one rate a day", "nine currencies", "a factor was missing"):
+        assert limit in readme[readme.index("## Limitations"):].lower(), limit
