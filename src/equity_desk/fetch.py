@@ -4,6 +4,9 @@ Sources (see docs/DATA.md for licences):
   * SEC EDGAR XBRL company facts and submissions, and the ticker-to-CIK map
   * US Treasury daily par yield curve (risk-free rate)
   * US Treasury Reporting Rates of Exchange (Fiscal Data API, quarterly)
+  * FRED, Federal Reserve Bank of St. Louis (G10 rates, growth, inflation and
+    daily exchange rates; needs a key in FRED_API_KEY) and the OECD data API
+    (the series FRED's copies of which have stopped; no key)
   * Yahoo Finance public chart endpoint (daily stock and ETF prices)
   * Binance public market data (daily crypto candles)
 
@@ -38,6 +41,9 @@ Run:  python -m equity_desk.fetch
                                              geography of every 10-K since 2019 (cache first)
       python -m equity_desk.fetch --exchange-rates  only the Treasury Reporting Rates of
                                              Exchange (cache first)
+      python -m equity_desk.fetch --macro      only the G10 rates, growth, inflation and
+                                             exchange rates from FRED and the OECD (cache
+                                             first; without FRED_API_KEY only the OECD's)
 """
 
 from __future__ import annotations
@@ -53,7 +59,7 @@ from pathlib import Path
 from . import config
 from .concepts import ALL_TAGS, EXTENSION_TAGS, PROVISION_PART_TAGS, QUARTERLY_TAGS, TOTAL_PROVISION
 from .ingest import Fetched, FetchError, PoliteClient
-from . import exchange_rates, segments, share_classes, xbrl_instance
+from . import exchange_rates, macro, segments, share_classes, xbrl_instance
 
 SEC_FACTS = "https://data.sec.gov/api/xbrl/companyfacts/CIK{cik:010d}.json"
 SEC_SUBMISSIONS = "https://data.sec.gov/submissions/CIK{cik:010d}.json"
@@ -98,6 +104,11 @@ EARLIEST_QUARTER_END = "2021-01-01"
 LICENCES = {
     "sec": "US government public data, free reuse (SEC fair-access policy: at most 10 requests per second)",
     "treasury": "US government public data, free reuse",
+    "fred_h10": "Board of Governors of the Federal Reserve System, H.10 (public domain, citation requested), "
+                "via FRED under the FRED terms of use (personal, non-commercial use)",
+    "fred": "The statistical office or OECD named in data/reference/macro_series.csv (citation required), "
+            "via FRED under the FRED terms of use (personal, non-commercial use)",
+    "oecd": "OECD data under the OECD terms and conditions (reuse with credit to the OECD)",
     "yahoo": "Unofficial Yahoo Finance endpoint for personal, non-commercial use; cached with retrieval date",
     "binance": "Binance public market data under Binance terms of use, personal non-commercial use",
 }
@@ -350,6 +361,59 @@ def fetch_exchange_rates(extract_dir: Path = config.EXTRACT_DIR, raw_dir: Path =
     entry, stats = _fetch_exchange_rates(client or _other_client(raw_dir), extract_dir, not refresh)
     _update_stats(extract_dir, "exchange_rates", stats)
     return merge_manifest(extract_dir, ("fx/",), [entry])
+
+
+def fetch_macro(extract_dir: Path = config.EXTRACT_DIR, raw_dir: Path = config.RAW_DIR,
+                refresh: bool = False, fred: PoliteClient | None = None,
+                oecd: PoliteClient | None = None) -> dict:
+    """The macro series of data/reference/macro_series.csv: one file per FRED
+    series with every vintage, what FRED says about each, and the OECD's
+    series in one file. Without a key FRED is skipped with a message and its
+    files and manifest entries stay as they are. Returns the download figures
+    written to fetch_stats.json."""
+    table = macro.series_table()
+    fred = fred or macro.fred_client(raw_dir)
+    oecd = oecd or macro.oecd_client(raw_dir)
+    entries: list[dict] = []
+    started = time.perf_counter()
+    stats: dict = {"fred_skipped": fred is None, "fred_series": 0, "fred_rows": 0}
+    if fred is None:
+        print(macro.SKIPPED)
+    else:
+        meta = {}
+        for s in table:
+            if s["provider"] != "FRED":
+                continue
+            sid = s["series_id"]
+            rows, meta[sid], retrieved_at = macro.download_fred(fred, sid, s["frequency"], not refresh)
+            p = extract_dir / macro.fred_file(sid)
+            macro.write_rows(p, macro.FRED_COLUMNS, rows)
+            entries.append(_entry(extract_dir, p, macro.observations_url(sid, s["frequency"]),
+                                  retrieved_at, "fred_h10" if s["concept"] == "fx" else "fred"))
+            stats["fred_rows"] += len(rows)
+        p = extract_dir / macro.META_FILE
+        _write_json(p, meta)
+        entries.append(_entry(extract_dir, p, macro.FRED + "series",
+                              min(m["retrieved_at"] for m in meta.values()), "fred"))
+        stats.update(fred_series=len(meta), fred_requests=fred.network_calls,
+                     fred_max_requests_in_any_second=fred.max_requests_in_any_second())
+    wanted = {s["series_id"] for s in table if s["provider"] == "OECD"}
+    rows, retrieved = [], []
+    for flow, url in macro.oecd_urls(table).items():
+        got = oecd.get(url, not refresh)
+        rows += macro.oecd_rows(flow, got.text(), wanted)
+        retrieved.append(got.retrieved_at)
+    missing = wanted - {r["series_id"] for r in rows}
+    if missing:
+        raise FetchError(f"the OECD sent no rows for {', '.join(sorted(missing))}")
+    p = extract_dir / macro.OECD_FILE
+    macro.write_rows(p, macro.OECD_COLUMNS, sorted(rows, key=lambda r: (r["series_id"], r["date"])))
+    entries.append(_entry(extract_dir, p, macro.OECD, min(retrieved), "oecd"))
+    stats.update(oecd_series=len(wanted), oecd_rows=len(rows), oecd_requests=oecd.network_calls,
+                 seconds=round(time.perf_counter() - started, 1))
+    _update_stats(extract_dir, "macro", stats)
+    merge_manifest(extract_dir, (), entries)
+    return stats
 
 
 # The two scheduled parts. Fundamentals (SEC company facts and submissions)
@@ -862,6 +926,13 @@ def fetch_prices(extract_dir: Path = config.EXTRACT_DIR, raw_dir: Path = config.
     return merge_manifest(extract_dir, ("prices/peers/",), entries)
 
 
+def _macro_entries(extract_dir: Path) -> list[dict]:
+    """The manifest entries of the macro files, which fetch_macro alone replaces."""
+    path = extract_dir / "manifest.json"
+    old = json.loads(path.read_text())["files"] if path.exists() else []
+    return [f for f in old if f["file"].startswith(macro.PREFIX)]
+
+
 def _write_manifest(extract_dir: Path, entries: list[dict]) -> dict:
     out = {"generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
            "files": sorted(entries, key=lambda m: m["file"])}
@@ -949,7 +1020,8 @@ def fetch_all(extract_dir: Path = config.EXTRACT_DIR, raw_dir: Path = config.RAW
               years: tuple[int, ...] | None = None, refresh: bool = False,
               sec: PoliteClient | None = None, other: PoliteClient | None = None,
               yahoo: PoliteClient | None = None) -> dict:
-    """Both parts; writes a new manifest with exactly the files fetched.
+    """Both parts; writes a new manifest with exactly the files fetched, and
+    the macro files already there (fetch_macro replaces those).
     `years` are the Treasury curve years, by default 2017 to this year."""
     years = treasury_years() if years is None else years
     sec = sec or sec_client(raw_dir)
@@ -963,12 +1035,23 @@ def fetch_all(extract_dir: Path = config.EXTRACT_DIR, raw_dir: Path = config.RAW
     market, yahoo, treasury, rates = _fetch_market(
         other or _other_client(raw_dir), extract_dir, years, use_cache,
         yahoo or _yahoo_client(raw_dir))
-    _write_json(extract_dir / "fetch_stats.json", {"sec": stats, "sec_instances": inst,
+    path = extract_dir / "fetch_stats.json"
+    kept = json.loads(path.read_text()).get("macro") if path.exists() else None
+    _write_json(path, {**({"macro": kept} if kept else {}), "sec": stats, "sec_instances": inst,
                                                    "sec_extensions": ext_stats,
                                                    "sec_cover_classes": cov_stats,
                                                    "sec_segments": seg_stats, "yahoo": yahoo,
                                                    "treasury": treasury, "exchange_rates": rates})
-    return _write_manifest(extract_dir, entries + market)
+    return _write_manifest(extract_dir, entries + market + _macro_entries(extract_dir))
+
+
+def format_macro(s: dict) -> str:
+    fred = ("FRED: skipped" if s["fred_skipped"] else
+            f"FRED: {s['fred_series']} series, {s['fred_rows']:,} values with their vintage dates, "
+            f"{s['fred_requests']} network requests, at most "
+            f"{s['fred_max_requests_in_any_second']} in any one second")
+    return (f"{fred}; OECD: {s['oecd_series']} series, {s['oecd_rows']:,} values, "
+            f"{s['oecd_requests']} network requests")
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -994,6 +1077,9 @@ def main(argv: list[str] | None = None) -> None:
                          "10-K since 2019 (cache first); optionally only these tickers")
     ap.add_argument("--exchange-rates", action="store_true",
                     help="fetch only the Treasury Reporting Rates of Exchange (cache first)")
+    ap.add_argument("--macro", action="store_true",
+                    help="fetch only the G10 rates, growth, inflation and exchange rates from FRED "
+                         "(key in FRED_API_KEY; skipped without one) and the OECD (cache first)")
     ap.add_argument("--hold-end", action="store_true",
                     help="with --prices: end each series on the last date of the series it replaces")
     ap.add_argument("--offline", action="store_true",
@@ -1040,6 +1126,9 @@ def main(argv: list[str] | None = None) -> None:
         print(f"Treasury Reporting Rates of Exchange: {s['rows']:,} rows, quarter ends "
               f"{s['first_record_date']} to {s['last_record_date']}, {s['amended']} of them amendments")
         return
+    if args.macro:
+        print(format_macro(fetch_macro(refresh=args.refresh)))
+        return
     if args.extensions:
         fetch_extensions(refresh=args.refresh, offline=args.offline)
         s = json.loads((config.EXTRACT_DIR / "fetch_stats.json").read_text())["sec_extensions"]
@@ -1058,6 +1147,7 @@ def main(argv: list[str] | None = None) -> None:
               + (f"; no rows yet for {', '.join(map(str, t['empty']))}" if t["empty"] else ""))
         return
     m = fetch_all(refresh=args.refresh)
+    print(format_macro(fetch_macro(refresh=args.refresh)))
     print(f"wrote {len(m['files'])} extract files to {config.EXTRACT_DIR}")
     stats = json.loads((config.EXTRACT_DIR / "fetch_stats.json").read_text())["sec"]
     print(f"SEC: {stats['documents']} documents for {stats['companies']} companies, "
