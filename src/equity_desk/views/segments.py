@@ -45,6 +45,7 @@ from .. import segments as sg
 from ..queries import NOT_AVAILABLE, fmt
 from . import theme
 from .chart_data import graph_with_data
+from .currencies import currency_link
 from .theme import theme_name
 
 GROUND = "raised"
@@ -380,6 +381,12 @@ def fx_summary(rows: list[dict], year: int | None) -> str:
     return text
 
 
+def _currency_cell(code: str | None) -> list:
+    """The link to a G10 currency's row on the Currencies tab."""
+    link = currency_link(code)
+    return [" ", link] if link else []
+
+
 def fx_table(rows: list[dict]) -> dbc.Table | html.P:
     """Every geography part of the year: its change split in two, or 'not
     available' and why. A part is named by the map's country where it has
@@ -398,7 +405,8 @@ def fx_table(rows: list[dict]) -> dbc.Table | html.P:
                     className=right + ("" if r["change"] is not None else " na-value")),
             html.Td(fmt(r["currency_effect"], "usd"), className=right + na),
             html.Td(fmt(r["local_effect"], "usd"), className=right + na),
-            html.Td(average_text(r) if split else reason_text(r), className="small text-muted")]))
+            html.Td([average_text(r) if split else reason_text(r), *_currency_cell(r["currency"])],
+                    className="small text-muted")]))
     heads = [(f"FY{y}", None), ("Revenue", right), (f"Change on FY{y - 1}", right),
              (CURRENCY_TRACE, right), (LOCAL_TRACE, right), ("Rates used, or why not available", None)]
     # The last column holds a sentence: kept wide so that a phone scrolls to it.
