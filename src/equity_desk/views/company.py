@@ -433,7 +433,8 @@ def company_view(companies: list[dict], symbol_options: list[dict]) -> html.Div:
                               value=DEFAULT_INDICATORS, inline=True, className="small mt-2"),
                 graph_with_data("chart", {"displaylogo": False}),
                 dbc.Row([
-                    dbc.Col(html.Div(id="snapshot"), md=6),
+                    # The snapshot, then the company's weight in SPY and QQQ (views/funds.py).
+                    dbc.Col([html.Div(id="snapshot"), html.Div(id="fund-weights")], md=6),
                     dbc.Col([html.H6("Recent filings"),
                              html.Ul(id="filings", className="small")], md=6),
                 ], className="mt-2"),

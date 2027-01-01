@@ -162,9 +162,10 @@ def watchlist_controls(symbol_options: list[dict]) -> html.Div:
 
 def watchlist_view(symbol_options: list[dict]) -> html.Div:
     """The tab: the list controls on the left; on the right the table of
-    changes and, under it, the Risk card (views/risk.py)."""
+    changes, the stocks also held through a listed fund (views/funds.py) and
+    the Risk card (views/risk.py)."""
     from .risk import risk_card
     return html.Div(id="watchlist-view", className="ed-view", children=dbc.Row([
         dbc.Col(watchlist_controls(symbol_options), lg=3),
-        dbc.Col([html.Div(id="wl-table"), risk_card()], lg=9, className="ed-section"),
+        dbc.Col([html.Div(id="wl-table"), html.Div(id="wl-through"), risk_card()], lg=9, className="ed-section"),
     ]))

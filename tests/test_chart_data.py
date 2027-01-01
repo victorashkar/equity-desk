@@ -31,6 +31,7 @@ from equity_desk.views.history import history_panel
 from equity_desk.views.scatter import scatter_panel
 from equity_desk.views.football import football
 from equity_desk.views.scenarios import dcf_scenarios
+from equity_desk.views.funds import FUND_FIGURES
 from equity_desk.views.trends import QUARTER_FIGURES, TREND_FIGURES, quarter_panel, trends_panel
 
 
@@ -350,6 +351,11 @@ def figures(wh) -> dict:
     from equity_desk.views.screen_backtest import screen_panel
     out["sb-values pe"], out["sb-gap pe"] = screen_panel(wh)[2:4]
     out["sb-values yearly"], out["sb-gap yearly"] = screen_panel(wh, "ev_ebit", "yearly", 25, dark=False)[2:4]
+    # SPY's newest month, and QQQ's first one.
+    from equity_desk.views.funds import fund_panel
+    for fund, month, dark in (("SPY", "2026-12-23", True), ("QQQ", "2019-11-29", False)):
+        for name, fig in zip(FUND_FIGURES, fund_panel(wh, fund, month, dark)[5:]):
+            out[f"{name} {fund}"] = fig
     return {k: as_browser(f) for k, f in out.items()}
 
 
@@ -369,6 +375,7 @@ def test_every_chart_with_a_toggle_is_checked(figures):
                                  "rates-history KO", "rates-history AAPL", "history-chart KO", "history-chart INTC",
                                  "dupont-chart KO", "dupont-chart JPM", "dupont-chart MCD",
                                  *COMPARE_FIGURES,
+                                 *(f"{g} {f}" for g in FUND_FIGURES for f in ("SPY", "QQQ")),
                                  "rb-chance KO", "scr-scatter", "sb-values pe", "sb-gap pe",
                                  "sb-values yearly", "sb-gap yearly", "wl-corr", "wl-drawdown JPM", "wl-drawdown KO"])
 def test_data_table_equals_the_traces_value_for_value(figures, key):

@@ -237,6 +237,18 @@ h6 { font-size: var(--ed-text-md); font-weight: 600; }
 #sb-table th:first-child, #sb-gap-table th:first-child { min-width: 0; white-space: normal; }
 .sb-date { max-width: 16rem; }
 
+/* Funds tab (views/funds.py): the cards share the Company view's grid; a share
+   class is indented under its company, and the coverage line under an average
+   wraps inside its cell so the two funds fit beside each other on a phone. */
+.fund-stack { display: grid; gap: var(--ed-space-4); min-width: 0; align-content: start; }
+.fund-stack > *, #funds-view .ed-card { min-width: 0; }
+.fin-table th.fund-class { padding-left: var(--ed-space-5); font-weight: 400; color: var(--ed-muted); }
+/* Three equal columns: the lines under a figure wrap instead of widening it. */
+.fund-averages { table-layout: fixed; }
+.fin-table.fund-averages th, .fin-table.fund-averages td { white-space: normal; }
+.fin-table .fund-covers { font-size: var(--ed-text-xs); }
+.fin-table td.fund-reason { white-space: normal; min-width: 16rem; }
+
 /* ------------------------------------------------ Company view: section menu and cards
    views/company.section_menu and assets/sections.js. The menu sticks to the
    top of the screen; its links scroll sideways inside their own box when

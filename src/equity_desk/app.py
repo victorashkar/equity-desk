@@ -11,6 +11,8 @@
   splits apart; each revised figure in the Company view opens its history.
 - Watchlist: stocks, ETFs and crypto with their changes and a sparkline, and a risk card
   (volatility, drawdown, beta to SPY and a correlation heatmap).
+- Funds: what is inside SPY and QQQ at each quarter end, from their N-PORT filings: top holdings,
+  SIC divisions, overlap, and a P/E and operating margin beside the share of the fund they cover.
 - Library: 10-K and 10-Q filings and a TF-IDF search over their passages.
 - Ask: the cited assistant (assistant.py).
 - Learn: six lessons worked on the stored data and checked against the app
@@ -39,7 +41,7 @@ from . import company_search as finder_mod
 from .views import company_search as search_view, risk as risk_view, simulation as sim_view, theme as theme_view
 from .views import income_flow as flow_view
 from .views import address as address_view
-from .views import attribution as attribution_view, beta as beta_view, chart_data, countries as countries_view, download, dupont as dupont_view, history as history_view, projection as projection_view, quality as quality_view, rates as rates_view, scatter as scatter_view, summary as summary_view, terminal as terminal_view, working_capital as wc_view, capital_allocation as ca_view, credit as credit_view, economic_profit as ep_view, segments as seg_view, rules_backtest as rules_view, screen_backtest as screen_view
+from .views import attribution as attribution_view, beta as beta_view, chart_data, countries as countries_view, download, dupont as dupont_view, history as history_view, projection as projection_view, quality as quality_view, rates as rates_view, scatter as scatter_view, summary as summary_view, terminal as terminal_view, working_capital as wc_view, capital_allocation as ca_view, credit as credit_view, economic_profit as ep_view, segments as seg_view, rules_backtest as rules_view, screen_backtest as screen_view, funds as funds_view
 from .views.ask import ask_controls, ask_result
 from .views.common import controls_and_result, page, tab_bar
 from .views.compare import COMPARE_FIGURES, COMPARE_OUTPUTS, compare_panel, compare_view
@@ -77,6 +79,7 @@ VIEWPORT = {"name": "viewport", "content": "width=device-width, initial-scale=1"
 # Tab id and label, in the order of the tab bar.
 TABS = [("screener", "Screener"), ("company", "Company"), ("compare", "Compare"),
         ("revisions", "Revisions"), ("watchlist", "Watchlist"),
+        ("funds", "Funds"),
         ("library", "Library"), ("ask", "Ask"), ("learn", "Learn")]
 
 
@@ -109,6 +112,7 @@ def layout(con, companies: list[dict], cov: queries.Coverage, symbol_options: li
         screener_view(cov, queries.calendar_year(con)),
         revisions_view(),
         watchlist_view(symbol_options),
+        funds_view.funds_view(),
         controls_and_result("library-view", library_controls(companies), "lib-results", 4),
         controls_and_result("ask-view", ask_controls(companies, ask_mode), "ask-result", 4),
         controls_and_result("learn-view", learn_controls(companies), "learn-content", 3),
@@ -159,6 +163,7 @@ def create_app(db: duckdb.DuckDBPyConnection, watchlists: wl.WatchlistStore | No
     _compare_callbacks(app, db, {c["ticker"]: c["name"] for c in companies})
     _watchlist_callbacks(app, db, store, {c["ticker"]: c["name"] for c in companies})
     risk_view.register(app, db, store)
+    funds_view.register(app, db, store, {c["ticker"]: c["name"] for c in companies})
     _library_and_ask_callbacks(app, db, passage_index, assistant)
     _screener_callbacks(app, db)
     _revisions_callbacks(app, db)

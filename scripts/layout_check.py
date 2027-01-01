@@ -30,6 +30,8 @@ fails (exit code 1) on:
    later) and the view's fade-in animation must be off; without it the same
    link scrolls smoothly (recorded, not a fault).
 
+The Funds tab is checked for rules 1 to 3 at the same widths in both themes.
+
 The Watchlist tab, opened on a list of stocks, ETFs and crypto written
 before the app starts, is checked for rules 1 to 3 at the same widths in
 both themes, with its Risk card's charts inside the card; and its two
@@ -61,6 +63,7 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from a11y_check import FUNDS_READY_JS, open_tab, settled, watch_callbacks  # noqa: E402
 from capture_screenshots import (CHROME_CANDIDATES, WATCHLIST_READY_JS, Page, first_page,  # noqa: E402
                                  open_watchlist_tab, seed_watchlist, start_app,
                                  start_chrome)
@@ -458,7 +461,7 @@ def main() -> int:
         app.terminate()
         raise
     report: dict = {"run": None, "pages": {}, "links": {}, "sliders": {}, "motion": {}, "resize": {},
-                    "watchlist": {}, "watchlist_motion": None}
+                    "watchlist": {}, "watchlist_motion": None, "funds": {}}
     failed = False
 
     def fail(faults: list[str]) -> None:
@@ -532,6 +535,26 @@ def main() -> int:
         print(f"Watchlist motion: {motion['no-preference']['transitions']} -> reduced "
               f"{motion['reduce']['transitions']}, {len(faults)} faults")
         fail(faults)
+        # The Funds tab, opened as the accessibility check opens it.
+        watch_callbacks(page)
+        for width in WIDTHS:
+            set_width(page, width)
+            page.call("Page.navigate", url=f"{base}/")
+            page.wait("document.getElementById('main-tab') !== null", "the app", 120)
+            open_tab(page, "Funds", FUNDS_READY_JS)
+            for theme in THEMES:
+                if page.js("document.documentElement.dataset.bsTheme") != theme:
+                    page.click("#theme-light")
+                    page.wait(f"document.documentElement.dataset.bsTheme === {json.dumps(theme)}",
+                              f"the {theme} theme", 30)
+                    settled(page)
+                settle(page, 2.0)
+                key = f"Funds {width} {theme}"
+                faults = check_page(page, key, width, report["funds"], "funds-view")
+                r = report["funds"][key]
+                print(f"{key:22}: {r['texts_checked']} texts, {r['charts']} charts "
+                      f"(widest {r['widest_chart_px']} px), {len(faults)} faults")
+                fail(faults)
         if args.shots:
             screenshots(page, base)
     finally:
