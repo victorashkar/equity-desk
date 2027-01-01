@@ -204,7 +204,8 @@ flowchart LR
         CHN[chance<br/>1,000 random rules, shuffled days,<br/>deflated Sharpe ratio]
         HLD[holdout<br/>last 25% sealed until the rule<br/>is locked, openings recorded]
         RTX[rule_text<br/>a rule in plain English: written<br/>grammar, refusals by word]
-        RLDB[(rule_tests.sqlite<br/>settings tried, openings)]
+        RLP[rule_loop<br/>five checks, one change at a time,<br/>at most three rewrites]
+        RLDB[(rule_tests.sqlite<br/>settings tried, ideas, openings)]
         VAL[valuation<br/>DCF at the WACC, sensitivity grid,<br/>scenarios, tornado;<br/>residual income for banks]
         PROJ[projection<br/>three statements behind<br/>the DCF, balance check]
         XLS[workbook<br/>the model as an .xlsx<br/>of live formulas]
@@ -286,6 +287,7 @@ flowchart LR
     DB & IND --> RBT --> APP
     DB --> SBT --> APP & EVAL
     IND --> RTX --> RBT --> CHN --> HLD --> APP
+    CHN & HLD --> RLP --> APP
     HLD <--> RLDB
     BC --> PR & VAL & EVAL
     VAL & MULT & PCT --> SUMM

@@ -112,7 +112,7 @@ def layout(con, companies: list[dict], cov: queries.Coverage, symbol_options: li
         controls_and_result("library-view", library_controls(companies), "lib-results", 4),
         controls_and_result("ask-view", ask_controls(companies, ask_mode), "ask-result", 4),
         controls_and_result("learn-view", learn_controls(companies), "learn-content", 3),
-        company_view(companies, symbol_options),
+        company_view(companies, symbol_options, ask_mode != "extractive"),
         compare_view(companies, compare_default),
         footer(con),
     ], [key for key, _ in TABS])
@@ -153,7 +153,8 @@ def create_app(db: duckdb.DuckDBPyConnection, watchlists: wl.WatchlistStore | No
         view.register(app, db)
     for view in (download, summary_view, terminal_view):      # these also need each company's peers
         view.register(app, db, lambda t: [p.ticker for p in peer_model.peers.get(t, [])])
-    rules_view.register(app, db, rule_log or holdout.RuleLog(config.RULE_LOG_DB))
+    rules_view.register(app, db, rule_log or holdout.RuleLog(config.RULE_LOG_DB),
+                        assistant.llm)
     search_view.register(app, finder_mod.CompanyFinder(companies, queries.latest_closes(con)))
     _navigation_callbacks(app, {c["ticker"] for c in companies})
     _compare_callbacks(app, db, {c["ticker"]: c["name"] for c in companies})

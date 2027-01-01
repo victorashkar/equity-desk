@@ -161,7 +161,7 @@ def test_the_code_shows_the_comparisons_made():
 
 def test_no_text_is_ever_executed():
     """No module a sentence passes through can turn text into code or a command."""
-    for name in ("rule_text.py",):
+    for name in ("rule_text.py", "rule_loop.py", "views/written_rule.py"):
         tree = ast.parse((SRC / name).read_text(encoding="utf-8"))
         for node in ast.walk(tree):
             if isinstance(node, ast.Call):

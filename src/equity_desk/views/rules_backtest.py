@@ -4,7 +4,8 @@ The reader picks a rule built from the chart's indicators, a period, the cost
 and the risk limits. The section shows the equity of the rule beside buy and
 hold on total return, both drawdowns, a table of the two, and the ledger of
 every simulated trade, all before the sealed holdout. views/chance.py adds the
-chance test and the holdout under them.
+chance test and the holdout under them, and views/written_rule.py the rule the
+reader writes as a sentence.
 
 What it leaves out on purpose: no share of winning trades, no statement of
 what the rule reads at the last close, no suggestion to do anything
@@ -20,6 +21,7 @@ from dash import html
 from .. import rules_backtest as rb
 from . import chance as chance_view
 from . import theme
+from . import written_rule as written_view
 from .chart_data import graph_with_data
 from .common import FIN_TABLE, field_label, live_region, none_figure
 from .compare import transition
@@ -192,11 +194,10 @@ def ledger_table(r: rb.Result) -> html.Div | html.P:
     if not r.trades:
         return html.P("The rule made no trade in this period.", className="small mb-0",
                       id="rb-no-trade")
-    a, b = r.rule.names
     body = []
     for t in r.trades:
-        signal = (f"{a} {t.reading[0]:,.2f}, {b} {t.reading[1]:,.2f}; ATR {t.atr:,.4f}; equity "
-                  f"{usd(t.signal_equity)}")
+        read = ", ".join(f"{name} {x:,.2f}" for name, x in zip(r.rule.names, t.reading))
+        signal = f"{read}; ATR {t.atr:,.4f}; equity {usd(t.signal_equity)}"
         size = ("Held to the cash available: below the risk size" if t.capped else
                 "Risk per trade x equity / (stop multiple x ATR)")
         decided = (f"Decided at the close of {t.exit_decided}" if t.exit_decided else
@@ -224,13 +225,13 @@ def ledger_table(r: rb.Result) -> html.Div | html.P:
     return html.Div(table, className="table-responsive rb-ledger")
 
 
-def rule_test_panel(con, symbol: str | None, rule: str = rb.DEFAULT_RULE,
+def rule_test_panel(con, symbol: str | None, rule: str | rb.Rule | None = rb.DEFAULT_RULE,
                     settings: rb.Settings = rb.Settings(), period: str = rb.DEFAULT_PERIOD,
                     dark: bool = True, reduced: bool = False) -> tuple:
     """(the sentence a screen reader reads out, the limits and the table, the
     equity chart, the drawdown chart, the ledger); the reason and empty charts
     when there is no result."""
-    r = rb.run(con, symbol or "", rule, settings, period)
+    r = chance_view.result_of(con, symbol, rule, settings, period)
     if r.problem:
         return (r.problem, None, equity_figure(r, dark, reduced), drawdown_figure(r, dark, reduced),
                 None)
@@ -253,13 +254,16 @@ def _setting(key: str, label: str) -> dbc.Col:
                    xs=6, sm=4, id=f"{box}-col")
 
 
-def rule_test_section() -> html.Section:
+def rule_test_section(model: bool = False) -> html.Section:
     """The section's fixed layout, the choices and figures beside the charts
-    from 992 px and the ledger across; the callback in register() fills it."""
+    from 992 px and the ledger across; the callback in register() fills it.
+    `model`: a local model can propose a sentence."""
     choices = [
         field_label("Rule", "rb-rule"),
         dbc.RadioItems(id="rb-rule", value=rb.DEFAULT_RULE, className="small",
-                       options=[{"label": r.label, "value": k} for k, r in rb.RULES.items()]),
+                       options=[*({"label": r.label, "value": k} for k, r in rb.RULES.items()),
+                                {"label": written_view.WRITTEN_LABEL, "value": written_view.WRITTEN}]),
+        written_view.write_block(model),
         field_label("Period of the rule test", "rb-period"),
         dbc.RadioItems(id="rb-period", value=rb.DEFAULT_PERIOD, inline=True, className="small mt-2",
                        options=[{"label": label, "value": k} for k, label, _ in rb.PERIODS]),
@@ -275,6 +279,7 @@ def rule_test_section() -> html.Section:
         html.P(NOTICE, className="small text-muted mb-2"),
         dbc.Row([dbc.Col(choices, lg=5, className="ed-section"),
                  dbc.Col(charts, lg=7, className="ed-section")]),
+        written_view.result_block(),
         html.Div(id="rb-ledger", className="small"),
         chance_view.chance_block(),
     ], id="rule-test", className="card ed-card mt-3 p-3", **{"aria-labelledby": "rule-test-title"})
@@ -286,8 +291,9 @@ def settings_from_inputs(values) -> rb.Settings:
     return rb.Settings(**{key: v for (key, _), v in zip(INPUTS, values)})
 
 
-def register(app, db, log) -> None:
-    """`log`: the holdout.RuleLog of settings tried and holdouts opened."""
+def register(app, db, log, llm=None) -> None:
+    """`log`: the holdout.RuleLog of settings tried and holdouts opened. `llm`:
+    a local model that may propose a sentence, or None."""
     from dash import Input, Output
 
     from .theme import theme_name
@@ -298,12 +304,14 @@ def register(app, db, log) -> None:
                   Output("rb-rsi-low-col", "style"), Output("rb-rsi-high-col", "style"),
                   Input("symbol", "value"), Input("rb-rule", "value"), Input("rb-period", "value"),
                   *[Input(i, "value") for i in INPUT_IDS],
-                  Input("theme-light", "value"), Input("reduced-motion", "data"))
+                  Input("theme-light", "value"), Input("reduced-motion", "data"),
+                  Input("wr-last", "data"))
     def _rule_test(symbol, rule, period, *rest):
-        *values, light, reduced = rest
+        *values, light, reduced, last = rest
         shown = None if rule == "rsi" else {"display": "none"}
-        return (*rule_test_panel(db.cursor(), symbol, rule or rb.DEFAULT_RULE,
+        return (*rule_test_panel(db.cursor(), symbol, written_view.chosen(rule, last, symbol),
                                  settings_from_inputs(values), period or rb.DEFAULT_PERIOD,
                                  theme_name(light) == "dark", bool(reduced)), shown, shown)
 
     chance_view.register(app, db, INPUT_IDS, settings_from_inputs, log)
+    written_view.register(app, db, INPUT_IDS, settings_from_inputs, log, llm)

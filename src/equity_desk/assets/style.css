@@ -237,6 +237,22 @@ h6 { font-size: var(--ed-text-md); font-weight: 600; }
 #sb-table th:first-child, #sb-gap-table th:first-child { min-width: 0; white-space: normal; }
 .sb-date { max-width: 16rem; }
 
+/* The reader's own rule (views/written_rule.py): the code wraps instead of
+   widening the page, the versions sit side by side where they fit, and so do
+   the old and the new condition of a change. */
+.wr-code { white-space: pre-wrap; overflow-wrap: anywhere; padding: var(--ed-space-2);
+  border: 1px solid var(--ed-border); border-radius: var(--ed-radius-sm); background: var(--ed-surface);
+  color: var(--ed-text); font-size: var(--ed-text-xs); }
+.wr-versions { display: grid; gap: var(--ed-space-3);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 32rem), 1fr)); }
+.wr-version { min-width: 0; padding: var(--ed-space-3); border: 1px solid var(--ed-border);
+  border-radius: var(--ed-radius-sm); background: var(--ed-surface); overflow-wrap: anywhere; }
+.wr-change { display: grid; grid-template-columns: 1fr 1fr; gap: var(--ed-space-2); }
+.wr-change > div { min-width: 0; padding: var(--ed-space-2); border-left: 3px solid var(--ed-border-strong);
+  background: var(--ed-raised); }
+.wr-change > div:last-child { border-left-color: var(--ed-accent); }
+.fin-table td.wr-words { white-space: normal; min-width: 16rem; text-align: left; }
+
 /* ------------------------------------------------ Company view: section menu and cards
    views/company.section_menu and assets/sections.js. The menu sticks to the
    top of the screen; its links scroll sideways inside their own box when
