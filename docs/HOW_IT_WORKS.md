@@ -632,6 +632,57 @@ For its 10-year yield Germany's would be wrong (a German bond pays less than
 the average euro country's, up to 1.5 points less), so the OECD's own euro
 area average continues the series.
 
+### Currency scores: how nine countries compare
+
+Lilly's example above splits off the part of its revenue growth in Japan that
+came from the yen. What stood behind the yen itself?
+The Currencies tab puts five published facts about each country beside those
+of the others. Everything is less the United States, because an exchange rate
+always has two sides.
+
+| Factor | What it is | Japan, 31 December 2026 | A higher figure counts |
+|---|---|---|---|
+| Rates | change over 3 months in the 10-year yield gap | (2.64 - 4.97) - (2.94 - 4.68) = -0.59 points | for |
+| Carry | 3-month rate gap | 1.85 - 4.19 = -2.34 points | for |
+| Growth | real GDP growth over four quarters, gap | 1.11 - 2.29 = -1.18 points | for |
+| Inflation | 12-month inflation gap | 2.10 - 3.74 = -1.64 points | against |
+| Trend | change in the dollar rate from 12 months ago to 1 month ago | 156.80 / 159.74 - 1 = -1.84% | for |
+
+**Making them comparable.** Percent and points cannot be averaged as they are.
+So each figure becomes a z-score: how many standard deviations it lies from
+the average of the nine. The average yield gap change was -0.254 and the
+standard deviation 0.185, so Japan's z-score is (-0.590 + 0.254) / 0.185 =
+-1.82, the lowest of the nine. It is like a grade curved against the class.
+No z-score counts for more than 2 either way.
+
+**Adding them up.** Inflation's sign is turned: lower inflation than the others
+counts for a currency, because money that loses value faster at home tends to
+buy less abroad over time. Japan's points are -1.82, -0.58, -1.30, +0.66 and
++0.60. Their average is the score: -2.44 / 5 = -0.49, number 9 of 9. Each fifth is a
+piece of the bar on the page, and the pieces add up to the score.
+
+**When something is missing.** The pound has no carry: the UK 3-month rate ends
+in February 2026, ten months earlier, and the limit is two. Its score is the
+average of the other four, +0.11, and the page says so. With fewer than four
+factors there is no score at all. A missing factor is never a zero, since zero
+would claim "exactly average".
+
+**Nothing from later.** Each figure is the one known on the month end (the
+section above), and both countries are read for the same period, the newest
+both had published. A test replaces every later value with random ones and
+finds no earlier score changed.
+
+**What it does not say.** The score describes published data. It is not a
+forecast, no return was looked at when the weights were set, and the tab does
+not say whether following it would have paid. It also compares the nine with
+each other, not with the dollar: the same US figure is taken off all of them,
+so most of it cancels. And look at the parts first: a score near zero can be
+an average country or two strong facts that pull apart.
+
+How it is checked: `tests/test_currencies.py` works the yen, the krone and the
+pound by hand. The evaluation suite works every factor and score out again in separate
+Python and reads the page back.
+
 ### Segment profit: which business earns the money
 
 A company's margin is an average. Microsoft's operating margin for fiscal
@@ -5358,7 +5409,7 @@ slider, the line above the result ("DCF value $58.35 per share at a WACC of
 
 How this is checked: `python scripts/a11y_check.py` opens the app in the same
 headless Chrome the screenshots use and runs **axe-core**, a widely used
-open-source accessibility checker, on all eight tabs in both themes, with
+open-source accessibility checker, on all nine tabs in both themes, with
 every data table open; it fails on any problem axe rates "serious" or
 "critical". It also lists the Tab stops at 375, 768 and 1280 px and checks
 they follow the layout, and it presses Tab and the arrow keys the way a
@@ -5810,7 +5861,7 @@ segment's sales, goes to the passage search.
   2025, while its revenue was read from a tag that covers commissions and
   fees only; reading its net revenue instead (section 2) cleared them.
 
-## 14. The evaluation suite: 3,544,090 checks and 540 questions
+## 14. The evaluation suite: 3,910,718 checks and 540 questions
 
 Section 13 lists tests written for one case at a time. The evaluation suite
 (`python -m equity_desk.evaluation`) checks everything at once, and its
@@ -5822,7 +5873,7 @@ with `--freeze`.
 
 To see this for yourself, run `python -m equity_desk.evaluation --check`. It
 takes about four minutes and prints, among other lines, "Financial checks:
-3,544,046 of 3,544,090 pass" and "Questions: 540", then "No score below
+3,910,674 of 3,910,718 pass" and "Questions: 540", then "No score below
 results/eval_scores.json." Those totals are the `counts` at the top of that
 file. The automatic build runs the same command in the step called
 "Evaluation suite" in `.github/workflows/ci.yml`. If any score, or the number
@@ -6062,6 +6113,13 @@ database, and compare.
   say was known on it, and the value, period, age, known date, its basis and the
   series must match, or there must be a reason and no value. Last, the 414
   comparisons with the Treasury's quarter-end rates.
+- **Currency scores (31,104 checks, all pass).** Every row of the three currency
+  tables: 23,328 inputs, 6,480 factors (nine currencies, five factors, 144
+  month ends) and 1,296 scores, worked out again from the FRED and OECD files by
+  Python code that reads none of the app's tables.
+- **Every figure on the Currencies tab (335,524 checks, all pass).** The tab is
+  drawn for every month end and every currency, and each number in its charts,
+  sentences and tables is matched to that second working.
 - **Warranted multiples (4,108 checks, all pass).** For every company, both
   bases and both multiples, the multiple, its explanatory figures, the
   reason for leaving it out, the fitted multiple, the residual and the value
