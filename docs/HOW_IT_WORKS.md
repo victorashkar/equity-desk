@@ -2864,7 +2864,7 @@ number can look absurd while the arithmetic is right:
   want profitable companies only.
 
 **Speed.** One screener refresh (read the 100 companies, apply the filters,
-sort, format the table) takes a median 5.1 ms on the machine used for the
+sort, format the table) takes a median 5.8 ms on the machine used for the
 benchmark (section 18), measured over 200 refreshes of five different screens.
 
 ### The scatter: quality against price
@@ -5547,7 +5547,7 @@ words: "how many employees" finds the table "number of employees was
 approximately" before the sentence that says "138,200 employees". The tool is
 a fast way to the right page, not an answer.
 
-A search over the five companies takes a median 0.80 ms; over all 100,206
+A search over the five companies takes a median 0.77 ms; over all 100,206
 passages of the 100 companies (the four Exhibit 13 documents included) a median 19 ms, after a one-off index build of about 9 seconds when the app
 starts.
 
@@ -6135,7 +6135,7 @@ database, and compare.
   sentence "Analysts expect 12.34% growth." to the DCF card or moving one
   point of the P/E history by 0.01 is each reported with the company, the
   card and the printed value. To run it alone:
-  `python -m equity_desk.view_trace` (about 30 seconds; `--tickers KO` for
+  `python -m equity_desk.view_trace` (about three and a half minutes; `--tickers KO` for
   one company). It does not cover the price chart, the Trends card, the
   peers table, the filings list or the DCF card's Rates section (whose
   yields `tests/test_rates.py` finds in the raw Treasury files), and the
@@ -6610,9 +6610,9 @@ be checked.
 | `results/passage_benchmark.json` | `python -m equity_desk.passage_benchmark --held-back` | the 16 passage rankings on the development half, and the old and the chosen one on the held-back half (section 12) |
 
 Each file starts with a `run` block. For the run behind the current README
-it says: command `python -m equity_desk.bench`, started 31 December 2026 at
-13:10, an Apple M3 Ultra with 28 cores and 96 GB of memory, macOS 26.5.1,
-Python 3.11.16, and commit `5ff1193` with no uncommitted changes. That last
+it says: command `python -m equity_desk.bench`, started 1 January 2027 at
+00:10, an Apple M3 Ultra with 28 cores and 96 GB of memory, macOS 26.5.1,
+Python 3.11.16, and commit `218f9c5` with no uncommitted changes. That last
 part matters: if someone edits the code and measures before saving the edit
 in git, the record says so and a test fails.
 
