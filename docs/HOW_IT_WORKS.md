@@ -2920,7 +2920,7 @@ number can look absurd while the arithmetic is right:
   want profitable companies only.
 
 **Speed.** One screener refresh (read the 100 companies, apply the filters,
-sort, format the table) takes a median 5.0 ms on the machine used for the
+sort, format the table) takes a median 4.9 ms on the machine used for the
 benchmark (section 18), measured over 200 refreshes of five different screens.
 
 ### The scatter: quality against price
@@ -5603,7 +5603,7 @@ words: "how many employees" finds the table "number of employees was
 approximately" before the sentence that says "138,200 employees". The tool is
 a fast way to the right page, not an answer.
 
-A search over the five companies takes a median 0.72 ms; over all 100,206
+A search over the five companies takes a median 0.81 ms; over all 100,206
 passages of the 100 companies (the four Exhibit 13 documents included) a median 17 ms, after a one-off index build of about 8 seconds when the app
 starts.
 
@@ -6687,8 +6687,8 @@ be checked.
 
 Each file starts with a `run` block. For the run behind the current README
 it says: command `python -m equity_desk.bench`, started 1 January 2027 at
-04:24, an Apple M3 Ultra with 28 cores and 96 GB of memory, macOS 26.5.1,
-Python 3.11.16, and commit `3bd806a` with no uncommitted changes. That last
+15:06, an Apple M3 Ultra with 28 cores and 96 GB of memory, macOS 26.5.1,
+Python 3.11.16, and commit `e9fb656` with no uncommitted changes. That last
 part matters: if someone edits the code and measures before saving the edit
 in git, the record says so and a test fails.
 

@@ -274,6 +274,8 @@ def test_the_committed_browser_run_passed():
                                             for t in ("dark", "light"))
     assert all(p["faults"] == [] and p["charts"] >= 2 for p in r["watchlist"].values())
     assert all(p["widest_chart_px"] <= 375 for k, p in r["watchlist"].items() if " 375 " in k)
+    assert sorted(r["funds"]) == sorted(f"Funds {w} {t}" for w in (375, 768, 1280) for t in ("dark", "light"))
+    assert all(p["faults"] == [] and p["charts"] == 3 for p in r["funds"].values())
     motion = r["watchlist_motion"]
     assert motion["faults"] == []
     assert all(t["duration"] == 0 for t in motion["reduce"]["transitions"])
