@@ -560,6 +560,95 @@ effects adding up to the change within $1. The evaluation suite works every
 value out again from the raw files, and the Company view trace reads each bar,
 hover and table cell back.
 
+### Currency risk ahead: what is still exposed, and how traders lean
+
+The block above explains last year. An analyst also asks: how much is still
+exposed, and is everybody already betting one way? The same block goes on with
+two tables and a chart (`positioning.py`).
+
+**Revenue by currency.** The latest fiscal year is added up by currency with
+the same written country list. Eli Lilly, fiscal 2025, $m:
+
+| Line | Revenue | Share | If it falls 10% |
+|---|---|---|---|
+| Yen (Japan) | 2,132 | 3.3% | -213 |
+| Renminbi (China) | 1,951 | 3.0% | -195 |
+| US dollars (United States) | 43,481 | 66.7% | no move |
+| No single currency | 17,615 | 27.0% | not available |
+| Consolidated revenue | 65,179 | 100.0% | -408 |
+
+The last line but one is what is left: 65,179 - 2,132 - 1,951 - 43,481 =
+17,615. For Lilly it is Europe and the rest of the world. Europe's sales are
+partly in euros, pounds and francs, and the 10-K does not say how much of each, so
+the app does not guess. 48 of the 76 companies with a split by place have no
+single foreign-currency country at all, Apple among them.
+
+**The slider.** If a yen is worth 10% fewer dollars, the same yen sales are
+worth 10% fewer dollars: 2,132 x 0.10 = 213. A rise adds the same. That is all
+it does. It ignores hedges. It ignores costs: a factory in Japan also gets
+cheaper in dollars. And it ignores sales priced in dollars. Newmont's 10-K
+places $13,068m of its $22,669m in the United Kingdom, but gold is priced in
+dollars, so a weaker pound would not take a tenth off it.
+
+**The dollar's change.** From the same Treasury rates: 157.09 yen a dollar on
+30 September 2026 against 148.0 a year before is 157.09 / 148.0 - 1 = +6.1%. A
+plus means a dollar buys more yen, which hurts sales in yen.
+
+**What a futures position is.** A currency future is a contract to buy or sell
+a currency later at a price fixed now. A trader who has agreed to buy is *long*
+and gains if it rises; one who has agreed to sell is *short*. Each contract has
+one of each, and the number of contracts open is the *open interest*. The CFTC,
+the US futures regulator, publishes who holds them in its Commitments of
+Traders. Two groups matter here: *leveraged funds* (mostly hedge funds) and
+*asset managers* (pension funds, insurers, mutual funds).
+
+**Net share.** In the report of 28 December 2026 leveraged funds held 76,495
+yen contracts long and 117,094 short, of 372,280 open:
+
+> (76,495 - 117,094) / 372,280 = -40,599 / 372,280 = **-10.9%**
+
+They are net short the yen. Dividing by the open interest makes a small and a large
+market, or an old and a new year, comparable.
+
+**Is that a lot? The z-score.** It compares the figure with the same group's
+own past: the 156 weekly reports of the three years before average -13.0%,
+with a standard deviation (a typical distance from the average) of 11.0%.
+
+> z = (-10.9% - (-13.0%)) / 11.0% = **+0.19**
+
+So funds are short, but a little less than usual for them. Beyond +2 or -2 the card says
+"unusually"; asset managers in the Mexican peso stand at -2.23 that week. With
+fewer than 104 reports (two years) there is no z-score and the reason is shown.
+
+**When was it known?** This is where such a calculation usually goes wrong. A
+report describes one day and comes out later, so a chart that puts Tuesday's
+positions on Tuesday shows what nobody could know yet. For years it was
+Tuesday's positions on Friday. But not always: after a Friday holiday it is Monday;
+after the government shutdown of 2025 the report of 30 September came out on
+19 November; and since 14 December 2026 there are two a week, Monday's positions
+on Wednesday and Wednesday's on Friday. So the app assumes no delay. It uses
+the day on which the CFTC's own database says the row was written, and these
+days match the CFTC's release calendar. Each z-score uses only reports that
+were public by its own date, and the chart draws it on that date.
+
+With two reports in a week, only the first one counts, so that recent weeks do not weigh
+double in the average. The price is that the position shown can be one report old.
+
+**No contract, no figure.** Eight currencies have a contract in the extract:
+the euro, yen, pound, Canadian, Australian and New Zealand dollar, Swiss franc
+and Mexican peso. The renminbi, the Taiwan dollar and the rest read "no futures
+data". They never borrow another currency's.
+
+**What it does not say.** A position is a bet, and as many bets are lost as
+won. A crowded market may turn or may go on for a year. The card forecasts nothing
+and is not advice.
+
+**How it is checked.** `tests/test_positioning.py` works a z-score, the yen's
+report and Lilly's table by hand, and a test fails if a report counts on the day
+it describes. The evaluation suite works every week and every company out again
+from the raw files, and the Company view trace reads both tables and every
+point of the chart back.
+
 ### Segment profit: which business earns the money
 
 A company's margin is an average. Microsoft's operating margin for fiscal
@@ -5738,7 +5827,7 @@ segment's sales, goes to the passage search.
   2025, while its revenue was read from a tag that covers commissions and
   fees only; reading its net revenue instead (section 2) cleared them.
 
-## 14. The evaluation suite: 3,482,987 checks and 540 questions
+## 14. The evaluation suite: 3,638,081 checks and 540 questions
 
 Section 13 lists tests written for one case at a time. The evaluation suite
 (`python -m equity_desk.evaluation`) checks everything at once, and its
@@ -5750,7 +5839,7 @@ with `--freeze`.
 
 To see this for yourself, run `python -m equity_desk.evaluation --check`. It
 takes about four minutes and prints, among other lines, "Financial checks:
-3,482,943 of 3,482,987 pass" and "Questions: 540", then "No score below
+3,638,037 of 3,638,081 pass" and "Questions: 540", then "No score below
 results/eval_scores.json." Those totals are the `counts` at the top of that
 file. The automatic build runs the same command in the step called
 "Evaluation suite" in `.github/workflows/ci.yml`. If any score, or the number
@@ -5983,6 +6072,12 @@ database, and compare.
   fractions, with code that shares nothing with the dbt models. For the 617
   parts that are split both effects must match and add up to the change; for
   the other 2,025 the reason must match and no number may be stored.
+- **Currency risk ahead (15,516 checks, all pass, in the same family).** Each
+  of the 2,552 CFTC rows against the file. For each currency and week (2,544),
+  the day it was public, the number of earlier reports, both net positions and
+  both z-scores, or the reason there is none. The dollar's change for 32
+  currencies, and revenue by currency (136 lines) and the remainder (76) from
+  the segment files and the raw 10-K revenue.
 - **Warranted multiples (4,108 checks, all pass).** For every company, both
   bases and both multiples, the multiple, its explanatory figures, the
   reason for leaving it out, the fitted multiple, the residual and the value
@@ -5998,7 +6093,7 @@ database, and compare.
   then, the split factor from the price data's split file, the enterprise
   value and the three multiples. Four checks a month end: the inputs, P/E,
   EV/EBIT and EV/revenue, "not available" ones included.
-- **Every figure on the Company view (1,826,725 checks, all pass).** The
+- **Every figure on the Company view (1,966,303 checks, all pass).** The
   checks above test the database. This one tests the page a reader sees.
   For each of the 100 companies it draws the Company view exactly as the app
   does: the four statements with every stored year and the TTM column, the

@@ -123,7 +123,14 @@ read back and matched to the record it came from:
                rate rows of raw.exchange_rates in force on each quarter end,
                every bar, hover, average and quarter-end rate, the sentence
                and the table by position; 'not available' with its reason
-               exactly where the map gives no single currency
+               exactly where the map gives no single currency. Under it, the
+               currency risk ahead: revenue by currency added up again from
+               the parts, the raw 10-K revenue, the slider's effect at two
+               moves, the dollar's change from raw.exchange_rates, and the
+               futures positions of each currency from raw.cftc_positions
+               with the z-score worked again (_positions): both tables by
+               position, both sentences, and every point and hover of the
+               chart for each currency the company can choose
   rule test    the 'Test this rule' section at its defaults: the rule played
                again here from the raw price file and the stored dividends by
                a second simulation (replay_rule: the 50-day mean and Wilder's
@@ -704,6 +711,7 @@ class Sources:
     accessions: set[str]
     risk_free: tuple[float, str]                 # raw Treasury 10-year yield and date
     latest_close: str | None                     # latest close date across the raw price files
+    positions: dict = field(default_factory=dict)  # futures positions worked again, shared (_positions)
 
     def base_pool(self) -> Pool:
         p = filing_pool(self.years)
@@ -3307,6 +3315,214 @@ def check_currency(card: Card, src: Sources, style, options, year, control, fig,
             card.prose(last, h, f"{at} rates")
 
 
+def _years_back(day: str, years: int) -> str:
+    """The same day `years` earlier, as text; 28 February for a 29th."""
+    y, rest = int(day[:4]) - years, day[4:]
+    leap = y % 4 == 0 and (y % 100 != 0 or y % 400 == 0)
+    return f"{y}{'-02-28' if rest == '-02-29' and not leap else rest}"
+
+
+def _positions(src: Sources) -> dict[str, list[dict]]:
+    """{currency: its weekly positions, oldest first}, from raw.cftc_positions:
+    the first report of each week with both net shares, the day it was public
+    and the z-scores on the reports public by then. Worked once per run."""
+    if src.positions:
+        return src.positions
+    for cur, *row in src.con.execute(
+            "SELECT c.currency, CAST(p.report_date AS VARCHAR), CAST(greatest(p.created_on, p.updated_on) "
+            "AS VARCHAR), p.open_interest, p.lev_long - p.lev_short, p.asset_mgr_long - p.asset_mgr_short "
+            "FROM raw.cftc_positions p JOIN raw.cftc_contracts c USING (contract_code) "
+            "ORDER BY 1, 2").fetchall():
+        rows = src.positions.setdefault(cur, [])
+        week = tuple(date.fromisoformat(row[0]).isocalendar())[:2]
+        if rows and rows[-1]["week"] == week:
+            continue                                     # the week's second report
+        rows.append({"week": week, "day": row[0], "known": row[1], "open": row[2],
+                     "net": {"lev": row[3], "asset_mgr": row[4]},
+                     "share": {"lev": row[3] / row[2], "asset_mgr": row[4] / row[2]}})
+    for rows in src.positions.values():
+        for q in rows:
+            start = _years_back(q["day"], 3)
+            base = [b for b in rows if start <= b["day"] < q["day"] and b["known"] <= q["known"]]
+            q["reports"], q["mean"], q["sd"], q["z"] = len(base), {}, {}, {}
+            for g in ("lev", "asset_mgr"):
+                x = [b["share"][g] for b in base]
+                if len(x) < 104:
+                    q["z"][g] = None
+                    continue
+                q["mean"][g] = sum(x) / len(x)
+                q["sd"][g] = (sum((v - q["mean"][g]) ** 2 for v in x) / (len(x) - 1)) ** 0.5
+                q["z"][g] = (q["share"][g] - q["mean"][g]) / q["sd"][g]
+    return src.positions
+
+
+def _exposure_rows(src: Sources, parts: list[dict]) -> dict:
+    """The latest year's revenue by currency from _currency_rows' parts and the
+    raw 10-K revenue, with each currency's rate now, one and three years ago."""
+    if not parts:
+        return {}
+    fy = max(q["fiscal_year"] for q in parts)
+    now = [q for q in parts if q["fiscal_year"] == fy]
+    by: dict[str, dict] = {}
+    for q in now:
+        if q["currency"]:
+            e = by.setdefault(q["currency"], {"currency": q["currency"], "revenue": 0.0, "places": []})
+            e["revenue"] += q["value"]
+            e["places"].append((-q["value"], q["country"]))
+    for cur, e in by.items():
+        e["places"] = ", ".join(c for _, c in sorted(e["places"]))
+        rates = src.con.execute(
+            "SELECT CAST(r.effective_date AS VARCHAR), CAST(r.record_date AS VARCHAR), r.exchange_rate, "
+            "n.plural FROM raw.exchange_rates r JOIN raw.treasury_rate_names n "
+            "ON n.treasury_country = r.country AND n.treasury_currency = r.currency "
+            "WHERE n.currency = ? ORDER BY 1, 2", [cur]).fetchall()
+        if rates:
+            e["plural"], (e["rate_date"], _, e["rate"]) = rates[-1][3], rates[-1][:3]
+            e["change"] = [e["rate"] / [r for r in rates if r[0] <= _years_back(e["rate_date"], y)][-1][2] - 1
+                           for y in (1, 3)]
+    total = src.years[fy]["revenue"]
+    regional = sum(q["value"] for q in now if not q["currency"])
+    usd = by.pop("USD", None)
+    return {"fy": fy, "total": total, "usd": usd, "regional": regional,
+            "foreign": sorted(by.values(), key=lambda e: (-e["revenue"], e["currency"])),
+            "rest": total - sum(q["value"] for q in now if q["currency"]),
+            "untagged": total - sum(q["value"] for q in now),
+            "newest": max(y for y, v in src.years.items() if v.get("revenue") is not None)}
+
+
+def check_exposure(card: Card, src: Sources, parts: list[dict], move: float, summary: str,
+                   table) -> None:
+    """Revenue by currency and what the slider's move takes off it."""
+    from .views import positioning as pov
+    t, e = src.ticker, _exposure_rows(src, parts)
+    if not e:
+        card.ledger.add(summary == "" and not rows_of(table)[1], t, card.card, "exposure", "empty", "count",
+                        "nothing where no geography part is stored")
+        return
+    where, foreign = f"exposure FY{e['fy']} at {move:g}%", e["foreign"]
+    placed = sum(q["revenue"] for q in foreign)
+    p = Pool()
+    _fy_pool(p, [e["fy"]] + ([e["newest"]] if e["newest"] > e["fy"] else []))
+    p.add("pct", move / 100, "the slider")
+    p.add("usd", e["rest"], "raw revenue less every part with a currency")
+    p.add("pct", e["rest"] / e["total"], "the same over raw revenue")
+    if foreign:
+        for v, what in ((placed, "foreign currency revenue"), (placed * move / 100, "the move's effect")):
+            p.add("usd", v, what)
+            p.add("pct", v / e["total"], f"{what} over raw revenue")
+    card.prose(summary, p, f"{where} sentence")
+    card.ledger.add(("no split by place" in summary) == (e["newest"] > e["fy"]), t, card.card,
+                    f"{where} sentence", "later 10-K", "fy", "said exactly when a later year has no split")
+    head, body = rows_of(table)
+    card.ledger.add(text_of(head[0]) == f"FY{e['fy']}" and f" {move:g}%" in text_of(head[3]), t, card.card,
+                    f"{where} header", text_of(head[3]), "pct", "the year and the slider's move")
+    want = [(f"{q['plural'][0].upper()}{q['plural'][1:]} ({q['places']})", q["revenue"],
+             (-q["revenue"] * move / 100, *q["change"]), q) for q in foreign]
+    if e["usd"]:
+        want.append((f"US dollars ({e['usd']['places']})", e["usd"]["revenue"], None, None))
+    want.append((pov.REMAINDER, e["rest"], None, None))
+    card.ledger.add(len(body) == len(want) + 1, t, card.card, f"{where} rows", str(len(body)), "count",
+                    "a line per currency, US dollars, the remainder and the total")
+    for (name, revenue, moved, q), cells in zip(want, body):
+        at = f"{where} {name}"
+        card.ledger.add(text_of(cells[0]) == name, t, card.card, f"{at} name", text_of(cells[0]), "count",
+                        f"the line is {name}")
+        card.cell(text_of(cells[1]), revenue, "revenue", f"{at} revenue", "usd_m")
+        card.cell(text_of(cells[2]), revenue / e["total"], "share of raw revenue", f"{at} share", "pct")
+        for cell, v, what in zip(cells[3:6], moved or (None,) * 3, ("effect", "1 year", "3 years")):
+            if moved:
+                card.cell(text_of(cell), v, what, f"{at} {what}", "usd_m" if what == "effect" else "pct")
+            else:
+                card.ledger.add(text_of(cell) in ("no move", NA), t, card.card, f"{at} {what}", text_of(cell),
+                                "not available", "no figure without one foreign currency")
+        h = Pool()
+        if q:
+            h.add("number", q["rate"], "raw.exchange_rates, newest in force")
+            h.add("date", q["rate_date"], "the day it took effect")
+        elif name == pov.REMAINDER:
+            h.add("usd", e["regional"], "parts without one currency")
+            h.add("usd", abs(e["untagged"]), "raw revenue less every part")
+        card.prose(text_of(cells[6]), h, f"{at} basis")
+    last, at = body[-1], f"{where} total"
+    card.cell(text_of(last[1]), e["total"], "raw 10-K revenue", at, "usd_m")
+    card.cell(text_of(last[2]), 1.0, "the whole", at, "pct")
+    card.cell(text_of(last[3]), -placed * move / 100 if foreign else None, "every currency's effect", at)
+    h = Pool()
+    for a in src.accessions:
+        h.add("accession", a, "an accession of the company's filings")
+    card.prose(text_of(last[6]), h, f"{at} source")
+
+
+def check_positions(card: Card, src: Sources, parts: list[dict], options, currency, control, fig, box,
+                    summary: str, table, whole: bool = True) -> None:
+    """The futures positions of the company's currencies; `whole` also reads
+    the table, which is the same whichever currency is chosen."""
+    from . import positioning as po
+    t, hide, e = src.ticker, {"display": "none"}, _exposure_rows(src, parts)
+    every, foreign = _positions(src), e.get("foreign", [])
+    held = [q["currency"] for q in foreign if q["currency"] in every]
+    card.ledger.add([o["value"] for o in options] == held and currency == (currency if currency in held
+                    else None) and (box == hide) == (control == hide) == (not held), t, card.card,
+                    "futures currencies", str([o["value"] for o in options]), "count",
+                    "the company's currencies with a contract")
+    p = Pool()
+    if currency:
+        q = every[currency][-1]
+        p.add("date", q["day"], "raw.cftc_positions, latest first report of a week")
+        p.add("date", q["known"], "the day it was published")
+        for g, group in po.GROUPS:
+            p.add("number", abs(q["net"][g]), f"{group} net contracts")
+            p.add("pct", abs(q["share"][g]), f"{group} net share")
+            p.add("number", q["z"][g], f"{group} z-score worked again")
+            side = "net long" if q["net"][g] > 0 else "net short"
+            said = summary.split("; ")[0 if g == "lev" else 1]
+            card.ledger.add(f"are {side} " in said and ("unusually" in said) == (abs(q["z"][g]) >= 2), t,
+                            card.card, f"futures {currency} {group}", said[:80], "count",
+                            f"{side}, z-score {q['z'][g]:.3f}")
+    card.prose(summary, p, f"futures {currency} sentence")
+    if whole:
+        _, body = rows_of(table)
+        card.ledger.add(len(body) == len(foreign), t, card.card, "futures table rows", str(len(body)), "count",
+                        "one row per foreign currency")
+        for q, cells in zip(foreign, body):
+            at = f"futures table {q['currency']}"
+            card.ledger.add(text_of(cells[0]).lower() == q["plural"].lower(), t, card.card, f"{at} name",
+                            text_of(cells[0]), "count", "the currency of this row")
+            if q["currency"] not in every:
+                card.ledger.add(len(cells) == 2 and text_of(cells[1]) == po.NO_FUTURES, t, card.card, at,
+                                text_of(cells[1]), "not available", "no contract in raw.cftc_contracts")
+                continue
+            w = every[q["currency"]][-1]
+            for i, (g, group) in enumerate(po.GROUPS):
+                card.cell(text_of(cells[1 + 2 * i]), w["share"][g], f"{group} net share", at, "pct")
+                card.cell(text_of(cells[2 + 2 * i]), w["z"][g], f"{group} z-score", at, "number")
+            h = Pool()
+            h.add("date", w["day"], "the day described")
+            h.add("date", w["known"], "the day published")
+            card.prose(text_of(cells[5]), h, at)
+    if not currency:
+        return
+    drawn = [w for w in every[currency] if w["z"]["lev"] is not None]
+    groups = {name: g for g, name in po.GROUPS}
+    card.ledger.add([tr.name for tr in fig.data] == list(groups), t, card.card, f"futures {currency} traces",
+                    str([tr.name for tr in fig.data]), "trace", "both trader groups")
+    for tr in fig.data:
+        g = groups[tr.name]
+        at = f"futures {currency} {tr.name}"
+        card.ledger.add(list(tr.x) == [w["known"] for w in drawn], t, card.card, f"{at} dates",
+                        f"{len(tr.x)} points", "trace", "the publication date of every scored week")
+        for w, y, cd in zip(drawn, tr.y, tr.customdata):
+            card.value(y, w["z"][g], 1e-9, "z-score worked again", f"{at} {w['known']}")
+            h = Pool()
+            h.add("date", w["day"], "the day described")
+            for v, what in ((w["share"][g], "net share"), (w["mean"][g], "mean"), (w["sd"][g], "deviation")):
+                h.add("pct", v, what)
+            for v, what in ((w["net"][g], "net contracts"), (w["open"], "open interest"),
+                            (w["reports"], "reports")):
+                h.add("number", v, what)
+            card.prose(" ; ".join(cd), h, f"{at} {w['known']} hover")
+
+
 # ------------------------------------------------------------------ income flow
 def check_income_flow(card: Card, src: Sources, period: str | None, fig, note: str) -> None:
     """The Trends card's income flow for `period` against the raw 10-K values:
@@ -3754,10 +3970,12 @@ class Context:
     risk_free: tuple[float, str]
     latest_close: str | None
     peer_model: pr.PeerModel
+    positions: dict = field(default_factory=dict)
 
     def sources(self, ticker: str) -> Sources:
         return Sources(ticker, self.con, self.extract_dir, self.values.get(ticker, {}),
-                       self.accessions.get(ticker, set()), self.risk_free, self.latest_close)
+                       self.accessions.get(ticker, set()), self.risk_free, self.latest_close,
+                       self.positions)
 
 
 def context(con, extract_dir: Path = config.EXTRACT_DIR, raw=None, facts=None) -> Context:
@@ -3876,6 +4094,15 @@ def check_company(ledger: Ledger, ctx: Context, ticker: str) -> None:
     for o in first[1][1:]:
         check_currency(Card(ledger, ticker, "exchange rate"), src,
                        *sgv.fx_panel(con, ticker, "geography", o["value"], True), fx_rows)
+    from .views import positioning as pov
+    for move in (None, 25):                  # the slider's default and one other
+        check_exposure(Card(ledger, ticker, "currency risk"), src, fx_rows[0], move or 10,
+                       *pov.exposure_panel(con, ticker, "geography", move))
+    first = pov.positions_panel(con, ticker, "geography", None, True)
+    check_positions(Card(ledger, ticker, "currency risk"), src, fx_rows[0], *first)
+    for o in first[0][1:]:
+        check_positions(Card(ledger, ticker, "currency risk"), src, fx_rows[0],
+                        *pov.positions_panel(con, ticker, "geography", o["value"], True), whole=False)
     check_segment_profit(Card(ledger, ticker, "segments"), src, *sgv.profit_panel(con, ticker, True))
     *qfigs, qnote = trv.quarter_panel(con, ticker, True)
     check_quarters(Card(ledger, ticker, "quarterly trends"), con, qfigs, qnote)

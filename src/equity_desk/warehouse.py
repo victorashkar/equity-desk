@@ -1,8 +1,8 @@
 """Build the DuckDB warehouse from the committed extract.
 
 Schemas:
-  raw      what the sources published, one row per fact, price, yield or
-           exchange rate,
+  raw      what the sources published, one row per fact, price, yield,
+           exchange rate or futures position report,
            the filing passages (library.py) and the revenue facts on the
            segment, product and geography axes and the segment profit of each
            10-K (segments.py)
@@ -38,6 +38,7 @@ from . import config
 from . import average_balances
 from . import exchange_rates
 from . import point_in_time
+from . import positioning
 from . import segments
 from . import share_classes
 from .concepts import CONCEPTS
@@ -356,6 +357,34 @@ def _load_exchange_rates(con, extract_dir: Path, manifest: dict) -> None:
     con.execute("CREATE OR REPLACE TABLE raw.treasury_rate_names AS SELECT * FROM rate_names_df")
 
 
+def _load_positions(con, extract_dir: Path, manifest: dict) -> None:
+    """The CFTC's currency futures positions as published (raw.cftc_positions;
+    no rows when the extract has no file) and the written list of contracts
+    (positioning.py)."""
+    info = manifest.get(positioning.FILE)
+    rows = [{**r, "source_url": info["url"], "retrieved_at": info["retrieved_at"]}
+            for r in positioning.read(extract_dir / positioning.FILE)] if info else []
+    con.register("cftc_df", pd.DataFrame(rows, columns=[*positioning.FIELDS, "source_url",
+                                                        "retrieved_at"], dtype=str))
+    con.execute("CREATE OR REPLACE TABLE raw.cftc_positions AS SELECT "
+                "CAST(cftc_contract_market_code AS VARCHAR) AS contract_code, "
+                "CAST(market_and_exchange_names AS VARCHAR) AS market, "
+                "CAST(contract_units AS VARCHAR) AS contract_units, "
+                "CAST(substr(report_date_as_yyyy_mm_dd, 1, 10) AS DATE) AS report_date, "
+                "CAST(open_interest_all AS INTEGER) AS open_interest, "
+                "CAST(asset_mgr_positions_long AS INTEGER) AS asset_mgr_long, "
+                "CAST(asset_mgr_positions_short AS INTEGER) AS asset_mgr_short, "
+                "CAST(lev_money_positions_long AS INTEGER) AS lev_long, "
+                "CAST(lev_money_positions_short AS INTEGER) AS lev_short, "
+                "CAST(substr(\":created_at\", 1, 10) AS DATE) AS created_on, "
+                "CAST(substr(\":updated_at\", 1, 10) AS DATE) AS updated_on, "
+                "CAST(source_url AS VARCHAR) AS source_url, "
+                "CAST(retrieved_at AS VARCHAR) AS retrieved_at FROM cftc_df")
+    con.register("contracts_df", pd.DataFrame(positioning.contracts(), dtype=str))
+    con.execute("CREATE OR REPLACE TABLE raw.cftc_contracts AS SELECT currency, contract_code, "
+                "contract, CAST(contract_size AS INTEGER) AS contract_size FROM contracts_df")
+
+
 def _load_ratings(con, path: Path = config.RATINGS_FILE) -> None:
     """The published coverage-to-rating table (data/reference), one row per
     rating band as printed, with its position from the lowest coverage up."""
@@ -383,6 +412,7 @@ def load(con: duckdb.DuckDBPyConnection, extract_dir: Path = config.EXTRACT_DIR,
     _load_average_balances(con, extract_dir)
     _load_segments(con, extract_dir)
     _load_exchange_rates(con, extract_dir, manifest)
+    _load_positions(con, extract_dir, manifest)
     _load_ratings(con)
     _load_filing_text(con, [extract_dir / "filings"] + ([library_dir] if library_dir else []))
 

@@ -27,6 +27,7 @@ MARTS = ["fundamentals_wide", "ratios", "valuation_snapshot", "freshness", "revi
          "credit_metrics", "economic_profit", "total_return_index", "screen_ranks",
          "screen_holdings", "screen_months", "segment_revenue",
          "segment_profit", "fiscal_year_rates", "currency_effects",
+         "currency_exposure", "futures_positioning", "dollar_rate_changes",
          "warranted_sample", "warranted_fits", "warranted_multiples"]
 
 HAS_DBT = bool(shutil.which("dbt") or Path(sys.executable).with_name("dbt").exists())
@@ -56,7 +57,7 @@ def test_build_order_puts_dependencies_first_and_finds_cycles():
                           "stg_shares_outstanding", "stg_quarterly_fundamentals",
                           "stg_average_balances", "stg_printed_loans", "stg_figure_vintages",
                           "stg_cover_shares", "stg_dividends", "stg_segment_revenue",
-                          "stg_exchange_rates", *MARTS}
+                          "stg_exchange_rates", "stg_futures_positions", *MARTS}
     for name in order:
         for dep in models[name].refs:
             assert order.index(dep) < order.index(name), (dep, name)

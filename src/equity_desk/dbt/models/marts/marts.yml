@@ -2069,6 +2069,105 @@ models:
                 values: [US dollars, not one country, more than one currency,
                          country not in the currency map, elimination or corporate item,
                          currency changed, no prior year, no exchange rate]
+  - name: futures_positioning
+    description: >
+      One row per currency and calendar week: net positions as a share of open
+      interest and their z-scores against the weekly reports of the three
+      years before, all public by this report's known date (positioning.py,
+      rules 3 to 6).
+    data_tests:
+      - unique_combination:
+          name: futures_positioning_one_row_per_currency_and_week
+          arguments:
+            columns: [currency, week]
+      - expression_is_true:
+          name: net_position_lies_within_open_interest
+          arguments:
+            expression: abs(lev_net) <= open_interest and abs(asset_mgr_net) <= open_interest
+      - expression_is_true:
+          name: z_score_missing_exactly_when_it_has_a_reason
+          arguments:
+            expression: >
+              (lev_z is null) = (reason is not null)
+              and (asset_mgr_z is null) = (reason is not null)
+              and (reports >= 104 or reason is not null)
+      - expression_is_true:
+          name: z_score_counts_only_reports_public_by_its_known_date
+          arguments:
+            expression: >
+              reports = (select count(*) from {{ ref('stg_futures_positions') }} b
+                         where b.first_of_week and b.currency = futures_positioning.currency
+                         and b.week < futures_positioning.week
+                         and b.report_date >= futures_positioning.report_date - interval 3 year
+                         and b.known_date <= futures_positioning.known_date)
+    columns:
+      - name: known_date
+        data_tests: [not_null]
+      - name: lev_share
+        data_tests:
+          - accepted_range:
+              name: leveraged_net_share_within_open_interest
+              arguments: {min_value: -1, max_value: 1}
+      - name: asset_mgr_share
+        data_tests:
+          - accepted_range:
+              name: asset_manager_net_share_within_open_interest
+              arguments: {min_value: -1, max_value: 1}
+      - name: reason
+        data_tests:
+          - accepted_values:
+              name: futures_positioning_reason_vocabulary
+              arguments:
+                values: [fewer than 104 weekly reports, no variation]
+  - name: dollar_rate_changes
+    description: >
+      The newest Treasury rate of each currency (foreign currency per US
+      dollar) and its change against the rates in force one and three years
+      earlier; positive when the dollar has risen.
+    data_tests:
+      - expression_is_true:
+          name: dollar_rate_change_reads_rates_in_force_a_year_and_three_back
+          arguments:
+            expression: >
+              rate_1y_date <= rate_date - interval 1 year
+              and rate_3y_date <= rate_date - interval 3 year
+    columns:
+      - name: currency
+        data_tests: [unique, not_null]
+  - name: currency_exposure
+    description: >
+      The latest fiscal year split by place, added up by currency: one line
+      per single-country currency, US dollars, and the remainder (regions,
+      lines with several currencies, eliminations and untagged revenue), which
+      is never given a currency.
+    data_tests:
+      - unique_combination:
+          name: currency_exposure_one_row_per_company_and_currency
+          arguments:
+            columns: [ticker, line, currency]
+      - expression_is_true:
+          name: currency_lines_add_up_to_consolidated_revenue
+          arguments:
+            expression: >
+              abs(total - (select sum(o.revenue) from {{ ref('currency_exposure') }} o
+                           where o.ticker = currency_exposure.ticker)) < 1
+      - expression_is_true:
+          name: remainder_has_no_currency_and_every_other_line_has_one
+          arguments:
+            expression: (line = 'remainder') = (currency is null)
+      - expression_is_true:
+          name: remainder_is_regional_plus_untagged_revenue
+          arguments:
+            expression: line <> 'remainder' or abs(revenue - regional - untagged) < 1
+    columns:
+      - name: line
+        data_tests:
+          - accepted_values:
+              name: currency_exposure_line_vocabulary
+              arguments:
+                values: [currency, US dollars, remainder]
+      - name: total
+        data_tests: [not_null]
   - name: segment_profit
     description: >
       Each company's profit by business segment per fiscal year (operating

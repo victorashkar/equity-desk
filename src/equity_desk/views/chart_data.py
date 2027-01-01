@@ -215,6 +215,14 @@ CHARTS: dict[str, ChartSpec] = {
         "Country", "US$ millions", 1, base_label="From", length_label="Part of the change",
         extras=((2, "Change in revenue"), (3, "Average rates"), (4, "Rates, year before"),
                 (5, "Rates, this year"), (6, "Source"))),
+    "seg-positions": ChartSpec(
+        "Futures positioning: z-scores of leveraged funds and asset managers",
+        "mart.futures_positioning: longs less shorts over open interest in the CME currency future, "
+        "from the CFTC's Traders in Financial Futures report (futures only, Public Reporting "
+        "Environment dataset gpe5-46if), against the weekly reports of the three years before; the "
+        "first report of each week, dated by the day it was published. It describes positions and "
+        "forecasts nothing.", "Published", "z-score", 2,
+        extras=((0, "Positions of"), (1, "Net"), (3, "Three years before"))),
     "seg-margin": ChartSpec(
         "Segment margin by fiscal year", "mart.segment_profit: each business segment's profit "
         "(operating income, else income before tax, else net income) over its revenue, both as "

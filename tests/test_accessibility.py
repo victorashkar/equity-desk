@@ -87,10 +87,11 @@ def test_every_control_has_a_label(app):
     # percentile pair, and the dropdowns of every tab (two for the Screener's
     # scatter axes, one for the symbol the Watchlist's drawdown chart draws,
     # one for the fiscal year of the Segments card's exchange rate block, one
-    # for the ranking date of the Screener's screen test).
+    # for the currency of its positioning chart, one for the ranking date of
+    # the Screener's screen test). The Segments card has one slider of its own.
     kinds = [type(c).__name__ for c, _ in controls]
-    assert kinds.count("Slider") == len(val.SPECS) + len(val.RI_SPECS) == 15
-    assert kinds.count("Dropdown") == 17
+    assert kinds.count("Slider") == len(val.SPECS) + len(val.RI_SPECS) + 1 == 16
+    assert kinds.count("Dropdown") == 18
 
 
 def test_slider_labels_point_at_the_slider_and_say_the_unit(app):
@@ -106,9 +107,13 @@ def test_slider_labels_point_at_the_slider_and_say_the_unit(app):
     # the step when focus left it, so a keyboard user tabbing past changed
     # the value (found by the keyboard walk of scripts/a11y_check.py).
     sliders = [c for c in nodes if isinstance(c, dcc.Slider)]
-    assert len(sliders) == 15 and all(c.allow_direct_input is False for c in sliders)
+    assert len(sliders) == 16 and all(c.allow_direct_input is False for c in sliders)
     # The id Dash writes into the page for a dict id: keys sorted, compact JSON.
     assert dom_id({"type": "dcf", "key": "beta"}) == '{"key":"beta","type":"dcf"}'
+    # A plain id is written as it is: quotes around it left the currency
+    # slider without a name (found by axe-core in scripts/capture_positioning.py).
+    assert dom_id("segment-move") == "segment-move"
+    assert labels["segment-move"].children[0] == "Fall of each currency against the dollar"
 
 
 def test_valuation_cards_have_live_regions(app):

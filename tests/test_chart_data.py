@@ -312,6 +312,9 @@ def figures(wh) -> dict:
     from equity_desk.views.segments import fx_panel
     for ticker in ("AMZN", "SCCO"):
         out[f"seg-fx {ticker}"] = fx_panel(wh, ticker, "geography", None, ticker == "AMZN")[4]
+    # The positioning chart: Amazon's euro, both groups' z-scores as steps.
+    from equity_desk.views.positioning import positions_panel
+    out["seg-positions AMZN"] = positions_panel(wh, "AMZN", "geography", None, True)[3]
     # Credit: Coca-Cola (every coverage inside the axis) and Nvidia (coverage
     # above 12x drawn at the edge, its own value in the Coverage column).
     from equity_desk.views.credit import credit_block
@@ -363,7 +366,7 @@ def test_every_chart_with_a_toggle_is_checked(figures):
                                  "dcf-attribution", "ri-attribution",
                                  "dcf-surface rate_growth", "dcf-surface growth_margin",
                                  "dcf-exit-grid", "dcf-beta", "rates-curve KO", "rates-curve AAPL", "credit-chart KO", "credit-chart NVDA",
-                                 "ep-chart KO", "ep-chart CRM",
+                                 "ep-chart KO", "ep-chart CRM", "seg-positions AMZN",
                                  "rates-history KO", "rates-history AAPL", "history-chart KO", "history-chart INTC",
                                  "dupont-chart KO", "dupont-chart JPM", "dupont-chart MCD",
                                  *COMPARE_FIGURES,

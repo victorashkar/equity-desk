@@ -28,7 +28,9 @@ country's change in revenue between two fiscal years into the exchange rate
 and the sales in local currency (mart.currency_effects, exchange_rates.py):
 two bars per country, the ten quarter-end rates in the hover, and a table of
 every part of that year with its effects or the reason it has none. It opens
-on the latest year with a country to split.
+on the latest year with a country to split. The revenue still exposed to each
+currency and the futures positions in it follow in the same block
+(views/positioning.py).
 """
 
 from __future__ import annotations
@@ -43,7 +45,7 @@ from dash import Input, Output, ctx, dcc, html
 from .. import exchange_rates as er
 from .. import segments as sg
 from ..queries import NOT_AVAILABLE, fmt
-from . import theme
+from . import positioning, theme
 from .chart_data import graph_with_data
 from .theme import theme_name
 
@@ -448,7 +450,8 @@ def fx_section() -> html.Div:
                 "year that ends a few days before the calendar quarter reads the quarter before; the "
                 "hover gives every rate with the date it took effect."],
                className="small text-muted mb-2 mt-1"),
-        html.Div(id="segment-fx-table")])
+        html.Div(id="segment-fx-table"),
+        positioning.exposure_section()])
 
 
 # ------------------------------------------------------------ segment profit
@@ -780,6 +783,8 @@ def register(app, db) -> None:
         if ctx.triggered_id == "ticker":
             year = None
         return fx_panel(db.cursor(), ticker, axis, year, theme_name(light) == "dark")
+
+    positioning.register(app, db)
 
     @app.callback(Output(MARGIN_ID, "figure"), Output("segment-margin-box", "style"),
                   Output(MIX_ID, "figure"), Output("segment-mix-box", "style"),

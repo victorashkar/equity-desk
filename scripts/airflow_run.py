@@ -265,11 +265,18 @@ def replay_weekly(raw_dir: Path) -> dict:
                 content = body.read_bytes() if body.exists() else b""
             return R()
 
-    client = Stored(raw_dir / "sec", "replay", max_per_second=1e9, session=object())
-    client.session = type("S", (), {"get": staticmethod(client.get_stored)})()
+    def stored(part: str) -> Stored:
+        c = Stored(raw_dir / part, "replay", max_per_second=1e9, session=object())
+        c.session = type("S", (), {"get": staticmethod(c.get_stored)})()
+        return c
+
+    # The CFTC's positions are read from their stored response too, but are
+    # not among the requests counted, which are the SEC's.
+    client = stored("sec")
     with tempfile.TemporaryDirectory() as tmp:
         extract, t = Path(tmp) / "extract", time.perf_counter()
-        fetch.fetch_fundamentals(extract, raw_dir, refresh=True, sec=client)
+        fetch.fetch_fundamentals(extract, raw_dir, refresh=True, sec=client,
+                                 other=stored("other"))
         library.build_library(extract_dir=extract, library_dir=Path(tmp) / "library",
                               raw_dir=raw_dir, client=client)
         seconds = round(time.perf_counter() - t, 1)

@@ -4,6 +4,7 @@ Sources (see docs/DATA.md for licences):
   * SEC EDGAR XBRL company facts and submissions, and the ticker-to-CIK map
   * US Treasury daily par yield curve (risk-free rate)
   * US Treasury Reporting Rates of Exchange (Fiscal Data API, quarterly)
+  * CFTC Commitments of Traders, Traders in Financial Futures (currency futures, weekly)
   * Yahoo Finance public chart endpoint (daily stock and ETF prices)
   * Binance public market data (daily crypto candles)
 
@@ -38,6 +39,8 @@ Run:  python -m equity_desk.fetch
                                              geography of every 10-K since 2019 (cache first)
       python -m equity_desk.fetch --exchange-rates  only the Treasury Reporting Rates of
                                              Exchange (cache first)
+      python -m equity_desk.fetch --positioning  only the CFTC's positions in currency
+                                             futures (cache first)
 """
 
 from __future__ import annotations
@@ -53,7 +56,7 @@ from pathlib import Path
 from . import config
 from .concepts import ALL_TAGS, EXTENSION_TAGS, PROVISION_PART_TAGS, QUARTERLY_TAGS, TOTAL_PROVISION
 from .ingest import Fetched, FetchError, PoliteClient
-from . import exchange_rates, segments, share_classes, xbrl_instance
+from . import exchange_rates, positioning, segments, share_classes, xbrl_instance
 
 SEC_FACTS = "https://data.sec.gov/api/xbrl/companyfacts/CIK{cik:010d}.json"
 SEC_SUBMISSIONS = "https://data.sec.gov/submissions/CIK{cik:010d}.json"
@@ -98,6 +101,7 @@ EARLIEST_QUARTER_END = "2021-01-01"
 LICENCES = {
     "sec": "US government public data, free reuse (SEC fair-access policy: at most 10 requests per second)",
     "treasury": "US government public data, free reuse",
+    "cftc": "US government public data, free reuse",
     "yahoo": "Unofficial Yahoo Finance endpoint for personal, non-commercial use; cached with retrieval date",
     "binance": "Binance public market data under Binance terms of use, personal non-commercial use",
 }
@@ -352,12 +356,34 @@ def fetch_exchange_rates(extract_dir: Path = config.EXTRACT_DIR, raw_dir: Path =
     return merge_manifest(extract_dir, ("fx/",), [entry])
 
 
+def _fetch_positioning(client: PoliteClient, extract_dir: Path, use_cache: bool) -> tuple[dict, dict]:
+    """The CFTC's positions in the currency futures of positioning.py, one
+    request: the manifest entry and the download figures."""
+    rows, url, retrieved_at = positioning.download(client, use_cache)
+    p = extract_dir / positioning.FILE
+    positioning.write(p, rows)
+    days = [r["report_date_as_yyyy_mm_dd"][:10] for r in rows]
+    stats = {"rows": len(rows), "contracts": len({r["cftc_contract_market_code"] for r in rows}),
+             "first_report_date": min(days), "last_report_date": max(days),
+             "last_published": max(r[":created_at"][:10] for r in rows)}
+    return _entry(extract_dir, p, url, retrieved_at, "cftc"), stats
+
+
+def fetch_positioning(extract_dir: Path = config.EXTRACT_DIR, raw_dir: Path = config.RAW_DIR,
+                      refresh: bool = False, client: PoliteClient | None = None) -> dict:
+    """Only the CFTC positions; their manifest entry is replaced."""
+    entry, stats = _fetch_positioning(client or _other_client(raw_dir), extract_dir, not refresh)
+    _update_stats(extract_dir, "positioning", stats)
+    return merge_manifest(extract_dir, ("cftc/",), [entry])
+
+
 # The two scheduled parts. Fundamentals (SEC company facts and submissions)
-# change when a company files, so they are fetched weekly; prices and the
+# change when a company files and the CFTC's positions come out weekly, so they
+# are fetched weekly; prices and the
 # Treasury curve change every trading day, and the quarterly exchange rates
 # (one request) can be amended on any day. Each part writes the files it owns
 # under extract_dir and returns their manifest entries.
-FUNDAMENTALS_PREFIXES = ("sec/",)
+FUNDAMENTALS_PREFIXES = ("sec/", "cftc/")
 MARKET_PREFIXES = ("prices/", "treasury/", "fx/")
 
 
@@ -881,20 +907,25 @@ def merge_manifest(extract_dir: Path, prefixes: tuple[str, ...], entries: list[d
 
 
 def fetch_fundamentals(extract_dir: Path = config.EXTRACT_DIR, raw_dir: Path = config.RAW_DIR,
-                       refresh: bool = False, sec: PoliteClient | None = None) -> dict:
-    """The weekly part: SEC ticker map, company facts and submissions."""
+                       refresh: bool = False, sec: PoliteClient | None = None,
+                       other: PoliteClient | None = None) -> dict:
+    """The weekly part: SEC ticker map, company facts and submissions, and the
+    CFTC's futures positions. `other` is a client of its own because the SEC
+    one names a contact in its User-Agent, which only the SEC asks for."""
     sec = sec or sec_client(raw_dir)
     entries, stats = _fetch_fundamentals(sec, extract_dir, not refresh)
     more, inst = _fetch_instances(sec, extract_dir)
     ext, ext_stats = _fetch_extensions(sec, extract_dir, not refresh)
     cov, cov_stats = _fetch_cover_classes(sec, extract_dir, not refresh)
     seg, seg_stats = _fetch_segments(sec, extract_dir, not refresh)
+    pos, pos_stats = _fetch_positioning(other or _other_client(raw_dir), extract_dir, not refresh)
+    _update_stats(extract_dir, "positioning", pos_stats)
     _update_stats(extract_dir, "sec", stats)
     _update_stats(extract_dir, "sec_instances", inst)
     _update_stats(extract_dir, "sec_extensions", ext_stats)
     _update_stats(extract_dir, "sec_cover_classes", cov_stats)
     _update_stats(extract_dir, "sec_segments", seg_stats)
-    return merge_manifest(extract_dir, FUNDAMENTALS_PREFIXES, entries + more + ext + cov + seg)
+    return merge_manifest(extract_dir, FUNDAMENTALS_PREFIXES, entries + more + ext + cov + seg + [pos])
 
 
 class _NoNetwork:
@@ -953,20 +984,23 @@ def fetch_all(extract_dir: Path = config.EXTRACT_DIR, raw_dir: Path = config.RAW
     `years` are the Treasury curve years, by default 2017 to this year."""
     years = treasury_years() if years is None else years
     sec = sec or sec_client(raw_dir)
+    other = other or _other_client(raw_dir)
     use_cache = not refresh
     entries, stats = _fetch_fundamentals(sec, extract_dir, use_cache)
     more, inst = _fetch_instances(sec, extract_dir)
     ext, ext_stats = _fetch_extensions(sec, extract_dir, use_cache)
     cov, cov_stats = _fetch_cover_classes(sec, extract_dir, use_cache)
     seg, seg_stats = _fetch_segments(sec, extract_dir, use_cache)
-    entries += more + ext + cov + seg
+    pos, pos_stats = _fetch_positioning(other, extract_dir, use_cache)
+    entries += more + ext + cov + seg + [pos]
     market, yahoo, treasury, rates = _fetch_market(
-        other or _other_client(raw_dir), extract_dir, years, use_cache,
+        other, extract_dir, years, use_cache,
         yahoo or _yahoo_client(raw_dir))
     _write_json(extract_dir / "fetch_stats.json", {"sec": stats, "sec_instances": inst,
                                                    "sec_extensions": ext_stats,
                                                    "sec_cover_classes": cov_stats,
-                                                   "sec_segments": seg_stats, "yahoo": yahoo,
+                                                   "sec_segments": seg_stats,
+                                                   "positioning": pos_stats, "yahoo": yahoo,
                                                    "treasury": treasury, "exchange_rates": rates})
     return _write_manifest(extract_dir, entries + market)
 
@@ -994,6 +1028,8 @@ def main(argv: list[str] | None = None) -> None:
                          "10-K since 2019 (cache first); optionally only these tickers")
     ap.add_argument("--exchange-rates", action="store_true",
                     help="fetch only the Treasury Reporting Rates of Exchange (cache first)")
+    ap.add_argument("--positioning", action="store_true",
+                    help="fetch only the CFTC's positions in currency futures (cache first)")
     ap.add_argument("--hold-end", action="store_true",
                     help="with --prices: end each series on the last date of the series it replaces")
     ap.add_argument("--offline", action="store_true",
@@ -1039,6 +1075,13 @@ def main(argv: list[str] | None = None) -> None:
         s = json.loads((config.EXTRACT_DIR / "fetch_stats.json").read_text())["exchange_rates"]
         print(f"Treasury Reporting Rates of Exchange: {s['rows']:,} rows, quarter ends "
               f"{s['first_record_date']} to {s['last_record_date']}, {s['amended']} of them amendments")
+        return
+    if args.positioning:
+        fetch_positioning(refresh=args.refresh)
+        s = json.loads((config.EXTRACT_DIR / "fetch_stats.json").read_text())["positioning"]
+        print(f"CFTC Traders in Financial Futures: {s['rows']:,} rows, {s['contracts']} contracts, "
+              f"reports of {s['first_report_date']} to {s['last_report_date']}, the last published "
+              f"on {s['last_published']}")
         return
     if args.extensions:
         fetch_extensions(refresh=args.refresh, offline=args.offline)

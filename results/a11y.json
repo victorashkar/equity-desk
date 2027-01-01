@@ -1,6 +1,6 @@
 {
   "run": {
-    "commit": "dec0a937cc6eeb8517a7cd21ea1efb48b1ce9594",
+    "commit": "9b371d5f1c77f3d8f03a3f7773cbb486fdd43881",
     "uncommitted_changes": false,
     "browser": "Chrome/159.0.8154.113",
     "ticker": "KO",
@@ -727,7 +727,7 @@
         "theme": "dark",
         "source": "system",
         "body_background": "rgb(15, 20, 25)",
-        "at": 13.899999856948853,
+        "at": 29.899999856948853,
         "first_paint": 32,
         "switch_light": false,
         "theme_after_load": "dark"
@@ -736,8 +736,8 @@
         "theme": "light",
         "source": "system",
         "body_background": "rgb(255, 255, 255)",
-        "at": 25.5,
-        "first_paint": 44,
+        "at": 39.700000047683716,
+        "first_paint": 52,
         "switch_light": true,
         "theme_after_load": "light"
       },
@@ -745,8 +745,8 @@
         "theme": "dark",
         "source": "saved",
         "body_background": "rgb(15, 20, 25)",
-        "at": 17.200000047683716,
-        "first_paint": 28,
+        "at": 27.700000047683716,
+        "first_paint": 48,
         "switch_light": false,
         "theme_after_load": "dark",
         "saved": "dark"
@@ -755,8 +755,8 @@
         "theme": "light",
         "source": "saved",
         "body_background": "rgb(255, 255, 255)",
-        "at": 27.200000047683716,
-        "first_paint": 44,
+        "at": 27.299999952316284,
+        "first_paint": 40,
         "switch_light": true,
         "theme_after_load": "light"
       }
