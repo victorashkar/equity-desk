@@ -1182,6 +1182,12 @@ step adds trading, broker connections or investment advice.
   from the OECD's own API where FRED's copies stopped. Still open: a current UK
   3-month rate and 2-year yields outside the United States have no free source
   here; the currency score that will read this table is not built.
+- After 1.0.0 (issue #212): look-through of SPY and QQQ. Every holding of their
+  58 Form N-PORT reports since September 2019, matched to the 100 companies by a
+  hand-written ISIN table, in a staging view and five marts under 36 schema tests
+  (571 in all); a Funds tab, a card on the Company view and a table on the
+  Watchlist. Still open: weights are not moved with prices between reports, and
+  only these two funds are stored.
 
 ## Design changes
 

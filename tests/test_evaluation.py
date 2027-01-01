@@ -344,7 +344,7 @@ def test_question_set_shape():
 def test_gate_flags_a_drop_and_a_smaller_suite():
     frozen = {"scores": {k: 0.9 for k in E.GATED},
               "counts": {"questions": 500, "checks": 100, "company_view_figures": 50,
-                         "screener_view_figures": 40}}
+                         "screener_view_figures": 40, "funds_view_figures": 30}}
     same = json.loads(json.dumps(frozen))
     assert E.gate(same, frozen) == []
     same["scores"]["refusal_accuracy"] = 0.95       # a rise is fine
@@ -382,14 +382,15 @@ def test_frozen_scores_are_produced_by_this_code(wh):
 def test_check_command_prints_the_totals_and_exits_1_when_a_score_drops(tmp_path, capsys):
     # The command CI runs, against a copy of the frozen file in which one score
     # (answer accuracy 0.964481, i.e. 353 of 366) has been raised to 1.0, the
-    # number of checks to 3,544,091, one more than the suite has, and the number
+    # number of checks to 3,662,016, one more than the suite has, and the number
     # of Company view figures to 1,826,726. All three must be reported as drops
     # and the command must exit 1, which fails the CI step.
     frozen = json.loads(E.SCORES_FILE.read_text())
-    assert frozen["counts"] == {"questions": 540, "checks": 3544090, "checks_passed": 3544046,
-                                "company_view_figures": 1826725, "screener_view_figures": 615890}
+    assert frozen["counts"] == {"questions": 540, "checks": 3662015, "checks_passed": 3661971,
+                                "company_view_figures": 1826725, "screener_view_figures": 615890,
+                                "funds_view_figures": 72052}
     frozen["scores"]["answer_accuracy"] = 1.0
-    frozen["counts"]["checks"] = 3544091
+    frozen["counts"]["checks"] = 3662016
     frozen["counts"]["company_view_figures"] = 1826726
     raised = tmp_path / "raised.json"
     raised.write_text(json.dumps(frozen))
@@ -397,7 +398,7 @@ def test_check_command_prints_the_totals_and_exits_1_when_a_score_drops(tmp_path
         E.main(["--check", "--scores", str(raised)])
     assert e.value.code == 1
     out, err = capsys.readouterr()
-    assert "Financial checks: 3,544,046 of 3,544,090 pass (100.00%)" in out
+    assert "Financial checks: 3,661,971 of 3,662,015 pass (100.00%)" in out
     # 248,999 daily rows + 102 sources + 102 end dates + 41 splits
     assert "  price: 249,244 of 249,244 (100.00%)" in out
     # 2,297 calendar quarters + 31,177 quarterly values + 13 fallback 10-Qs
@@ -450,9 +451,14 @@ def test_check_command_prints_the_totals_and_exits_1_when_a_score_drops(tmp_path
     # 52,156 FRED rows + 1,333 OECD rows + macro_monthly's 10 currencies x
     # 5 concepts x 144 month ends (7,200) + 414 quarter ends against the Treasury
     assert "  macro: 61,103 of 61,103 (100.00%)" in out
+    # 17,579 holdings + 58 reports + 17,425 company weights + 86 month ends of
+    # two funds x (ten largest, P/E, margin) + 10,209 company figures + 86 overlaps
+    assert "  funds: 45,873 of 45,873 (100.00%)" in out
+    # the Funds tab for two funds at 86 month ends, 100 fund cards, the Watchlist's table
+    assert "  funds_view: 72,052 of 72,052 (100.00%)" in out
     assert "Questions: 540 (366 answerable)" in out
     assert "answer_accuracy fell from 100.0000% to 96.7213%" in err
-    assert "number of checks fell from 3544091 to 3544090" in err
+    assert "number of checks fell from 3662016 to 3662015" in err
     assert "number of company_view_figures fell from 1826726 to 1826725" in err
     assert "No score below" not in out
 

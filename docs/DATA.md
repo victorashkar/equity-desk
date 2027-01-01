@@ -6,7 +6,7 @@ under `data/extract/` so tests and CI run offline. `data/extract/manifest.json`
 lists every extract file with its exact source URL and retrieval timestamp.
 
 The committed extract was retrieved on **2026-12-22**; the exchange rates were
-added on 2026-12-30 and the G10 macro series on 2027-01-01.
+added on 2026-12-30, the G10 macro series and the funds' N-PORT holdings on 2027-01-01.
 
 | Source | URL pattern | Licence / terms | What is kept in the extract |
 |---|---|---|---|
@@ -23,6 +23,7 @@ added on 2026-12-30 and the G10 macro series on 2027-01-01.
 | SEC EDGAR filing documents | `https://www.sec.gov/Archives/edgar/data/{cik}/{accession without dashes}/{primary document}` | US government public data, free reuse; same fair-access policy | `python -m equity_desk.library` downloads the primary HTML document of the latest original 10-K and latest original 10-Q in each company's submissions list (amendments are skipped). The text, split into sections and passages, is written as one gzipped JSON-lines file per filing whose first line holds the URL, accession number, dates and retrieval time. For each latest 10-K the filing index page (`{accession}-index.html` in the same folder) is read too, and a document of type EX-13 or EX-13.n (the annual report, where Wells Fargo, BNY, Progressive and IBM print their MD&A and statements) is stored as its own file `<ticker>_10-K_<accession>_EX-13.jsonl.gz` with the exhibit named. All 100 companies go to `data/library/` (committed, 200 filings and 4 Exhibit 13 documents, 100,206 passages, 25 MB); the files of the five hand-checked companies are also copied to `data/extract/filings/` (10 filings, 3,708 passages, 1.1 MB) for the fast benchmark and the tests that need only those five. `data/extract/filings/library_summary.json` lists all 200 fetched filings with the sections found and passage counts, but not their text. |
 | Banks' average balance tables (derived from the filing documents above) | the 10-K's URL, kept per figure | as the filing documents | `python -m equity_desk.average_balances` reads the latest 10-K text (and, where the 10-K's own document has no table, its Exhibit 13) of each finance, insurance and real-estate filer in `data/library/` and writes `data/extract/average_balances.json`: each average interest-earning assets figure read from the 'Total interest-earning assets' (or 'Total earning assets'; Goldman Sachs's 'Interest-earning assets'; Morgan Stanley's 'Total' under an 'Interest earning assets' heading) row of its average balance table, and the loans line of each Exhibit 13 balance sheet, with the accession, section, passage id, the line and year header as printed, the column and unit; and each 10-K where no row fits, with the reason. Nothing is downloaded: the fundamentals refresh writes it again after the library. 26 figures from 10 of 24 finance filers' 10-Ks (Wells Fargo's and BNY's from Exhibit 13) and 4 loans figures (Wells Fargo and BNY, 2024 and 2025). |
 | Binance public market data | `https://data-api.binance.vision/api/v3/klines?symbol={pair}&interval=1d&limit=1000` | Binance terms of use, personal non-commercial use | 1000 closed daily candles for BTCUSDT and ETHUSDT. The still-open candle of the current day is dropped. |
+| SEC EDGAR Form N-PORT of SPY and QQQ | `https://www.sec.gov/Archives/edgar/data/{cik}/{accession without dashes}/primary_doc.xml`, and the schedule of investments in the same folder where there is one | US government public data, free reuse; the 10 requests per second limit applies | `sec/nport_reports.csv`, `sec/nport_SPY.csv`, `sec/nport_QQQ.csv`: see "Fund holdings" below |
 
 ## Universe
 
@@ -143,6 +144,46 @@ section 2).
   (2026-12-22), and change once a quarter, so they are not in the freshness
   report, whose limits are days. The validate step prints the latest quarter
   end instead.
+
+## Fund holdings (Form N-PORT)
+
+`python -m equity_desk.fetch --fund-holdings` reads the N-PORT reports of SPY
+(CIK 884394) and QQQ (CIK 1067839) through the rate-limited SEC client
+(`src/equity_desk/nport.py`). Retrieved 2027-01-01: 146 requests, at most 8 in
+any one second. 29 reports each, one per quarter from 2019-09-30 to
+2026-09-30, 17,579 holdings. A later run asks again for the two filing lists
+and downloads only new reports.
+
+- `sec/nport_reports.csv`: one row per report: accession, form, report date,
+  filing date, total assets, liabilities, net assets, the total its schedule of
+  investments states, how the schedule's share counts compare, the addresses.
+- `sec/nport_SPY.csv`, `sec/nport_QQQ.csv`: one row per holding as filed:
+  accession, name, title, CUSIP, ISIN, LEI, balance and unit, value, percentage
+  of net assets, payoff profile, asset category.
+- `data/reference/fund_holdings_map.csv`: which ISIN is which stored company.
+
+**What is not there.** The quarter to 2019-06-30 was filed as an HTML exhibit
+only (SPY 0001752724-19-114932, QQQ 0001752724-19-112872) and is not read.
+N-PORT states total assets, liabilities and net assets, but no total of the
+investments; that total is in the schedule of investments, which only the
+December and June filings carry (28 of 58).
+
+**Tolerances and exceptions.** Weights: value over net assets equals the
+printed percentage within 1e-9. Totals: the holdings without futures equal the
+stated total within 0.01%. `mart.fund_report_checks` gives every report that
+does not meet this a reason, and a dbt test fails on one without:
+
+| Reason | Reports | What it means |
+|---|---|---|
+| within 0.01% | 8 | QQQ, December 2019 to June 2023 |
+| no total | 30 | The filing has no schedule (every March and September, both funds) |
+| fund size | 20 | SPY's 14 schedules and QQQ's 6 since December 2023. At least 95% of the lines are found in the schedule, and each has the XML's share count times one common factor, which is also the ratio of the totals |
+
+**Lines that are no company.** QQQ's reports also list index futures and the
+money market funds that hold the cash collateral of lent shares; with them its
+weights add up to slightly more than 100%. They have no ISIN and are shown as
+"Money market funds and futures". N-PORT gives foreign issuers a CUSIP of
+zeros, which is why the map is keyed by ISIN.
 
 ## Rates, growth, inflation and exchange rates of the G10 currencies
 
