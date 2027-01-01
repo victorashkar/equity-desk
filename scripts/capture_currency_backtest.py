@@ -39,7 +39,8 @@ SEALED = "(document.getElementById('ct-holdout')?.innerText || '')"
 GRAPHS = ("ct-equity", "ct-drawdown", "ct-split", "ct-chance")
 DRAWN = (f"{json.dumps(GRAPHS)}.every(id => document.querySelector('#' + id + ' .main-svg')) && "
          "document.querySelectorAll('#ct-chance .point').length > 10 && "
-         "!!document.getElementById('ct-ledger-table')")
+         "!!document.getElementById('ct-ledger-table') && "
+         "document.getElementById('ct-year')?.offsetHeight > 0")
 READY = f"{VERDICT}.startsWith('This result can') && {DRAWN}"
 
 
@@ -91,6 +92,9 @@ def capture(chrome: str, tmp: Path, width: int) -> tuple[bool, list[str]]:
         page.call("Emulation.setDeviceMetricsOverride", width=width, height=900,
                   deviceScaleFactor=1, mobile=width < 768)
         page.call("Page.navigate", url=f"{base}/?currency=JPY")
+        # The ledger's year picker is drawn once it has been on screen.
+        page.wait("!!document.getElementById('ct-ledger')", "the tab", 90)
+        page.js("document.getElementById('ct-ledger').scrollIntoView()")
         page.wait(READY, "the score test", 90)
         for theme in ("dark", "light"):
             page.js("(() => { const s = document.getElementById('theme-light');"
