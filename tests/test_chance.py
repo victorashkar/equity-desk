@@ -22,6 +22,7 @@ from equity_desk import rules_backtest as rb
 from equity_desk import view_trace as vt
 from equity_desk.app import create_app
 from equity_desk.views import chance as view
+from equity_desk.views import outcomes as years
 from equity_desk.views import rules_backtest as rbv
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -191,7 +192,8 @@ def _shown(con, log) -> str:
     """Everything the section prints or draws before the lock."""
     parts = []
     for rule in rb.RULES:
-        parts += [*rbv.rule_test_panel(con, "KO", rule), *view.chance_panel(con, "KO", rule, log=log)]
+        parts += [*rbv.rule_test_panel(con, "KO", rule), *view.chance_panel(con, "KO", rule, log=log),
+                  *years.outcomes_panel(con, "KO", rule)]
     parts.append(view.seal_sentence(con, log, "KO"))
     return json.dumps([p.to_plotly_json() if hasattr(p, "to_plotly_json") else p for p in parts],
                       default=lambda o: o.to_plotly_json() if hasattr(o, "to_plotly_json") else str(o))
@@ -348,7 +350,7 @@ def test_the_app_opens_the_holdout_only_on_a_click(wh, tmp_path):
 
 
 def test_the_block_ends_in_the_verdict_and_gives_no_advice(wh, tmp_path):
-    ids = [c.id for c in vt.walk(rbv.rule_test_section()) if isinstance(getattr(c, "id", None), str)]
+    ids = [c.id for c in vt.walk(view.chance_block()) if isinstance(getattr(c, "id", None), str)]
     assert ids[-1] == "rb-verdict"
     look = ho.open_holdout(wh, ho.RuleLog(tmp_path / "l.sqlite"), "KO", "sma", rb.Settings())
     parts = [view.chance_block(), *view.look_panel(look, 252)]

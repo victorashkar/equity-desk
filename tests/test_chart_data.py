@@ -345,6 +345,8 @@ def figures(wh) -> dict:
         wh, "BTCUSDT", "macd", Settings(drawdown_pct=5), dark=False)[2:4]
     from equity_desk.views.chance import chance_panel
     out["rb-chance KO"] = chance_panel(wh, "KO")[2]
+    from equity_desk.views.outcomes import outcomes_panel
+    out["rb-years KO"] = outcomes_panel(wh, "KO")[2]
     from equity_desk.views.screen_backtest import screen_panel
     out["sb-values pe"], out["sb-gap pe"] = screen_panel(wh)[2:4]
     out["sb-values yearly"], out["sb-gap yearly"] = screen_panel(wh, "ev_ebit", "yearly", 25, dark=False)[2:4]
@@ -367,7 +369,7 @@ def test_every_chart_with_a_toggle_is_checked(figures):
                                  "rates-history KO", "rates-history AAPL", "history-chart KO", "history-chart INTC",
                                  "dupont-chart KO", "dupont-chart JPM", "dupont-chart MCD",
                                  *COMPARE_FIGURES,
-                                 "rb-chance KO", "scr-scatter", "sb-values pe", "sb-gap pe",
+                                 "rb-chance KO", "rb-years KO", "scr-scatter", "sb-values pe", "sb-gap pe",
                                  "sb-values yearly", "sb-gap yearly", "wl-corr", "wl-drawdown JPM", "wl-drawdown KO"])
 def test_data_table_equals_the_traces_value_for_value(figures, key):
     fig = figures[key]

@@ -294,6 +294,12 @@ CHARTS: dict[str, ChartSpec] = {
         "simulation on the same stored prices before the holdout, at the cost set. One bin starts "
         "exactly at the rule's own Sharpe ratio.", "Bin centre (Sharpe ratio a year)",
         "random rules", 0, extras=((0, "Bin"), (1, "Against the rule"))),
+    "rb-years": ChartSpec(
+        "Rule test: distribution of 10,000 one-year results", "outcomes.py: one-year paths drawn "
+        "(seed 202) in blocks of consecutive days from the daily changes of the rule's equity and of "
+        "buy and hold's, on the stored prices before the holdout, after costs; the drawdown limit "
+        "stops the rule inside each path. The first and last bins hold every path beyond them.",
+        "Bin centre (the year's result, %)", "% of paths", extras=((0, "Range"),)),
     "sb-values": ChartSpec(
         "Screen test: value of each third and of all ranked companies", "mart.screen_months (dbt: the "
         "ranking of mart.multiples_history and the total returns of mart.total_return_index, so SEC "

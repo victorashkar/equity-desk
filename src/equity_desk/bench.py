@@ -1837,6 +1837,43 @@ def simulation_summary(con, rounds: int = 5) -> dict:
             "priced": len(above), "values": rows}
 
 
+def yearly_outcomes_summary(con, symbol: str = "KO", rounds: int = 20) -> dict:
+    """The range of one-year outcomes (outcomes.py, 10,000 paths) at the
+    default settings: the time for one symbol, prices read and rule run
+    included, and over every stored symbol how many get a range, the middle
+    share of years that lose money and on how many the limit stops a path."""
+    from . import outcomes as oc
+    times = []
+    for _ in range(rounds):
+        t0 = time.perf_counter()
+        o = oc.run(con, symbol)
+        times.append(time.perf_counter() - t0)
+    every = [oc.run(con, s) for s, _ in queries.symbols(con)]
+    got = [x for x in every if x.problem is None]
+    return {"symbol": symbol, "rule": o.rule.key, "paths": len(o.ruled.final), "block_days": o.block,
+            "year_days": o.year, "seed": oc.SEED, "past_days": o.days,
+            "one_symbol_ms": {**_ms_stats(times), "max_ms": round(max(times) * 1000, 2)},
+            "rule_percentiles": [round(x, 2) for x in o.ruled.dollars()],
+            "hold_percentiles": [round(x, 2) for x in o.held.dollars()],
+            "symbols": len(every), "symbols_with_a_range": len(got),
+            "median_share_losing": {"rule": round(statistics.median(x.ruled.losing for x in got), 4),
+                                    "hold": round(statistics.median(x.held.losing for x in got), 4)},
+            "median_share_at_the_limit": {
+                "rule": round(statistics.median(x.ruled.reached for x in got), 4),
+                "hold": round(statistics.median(x.held.reached for x in got), 4)},
+            "symbols_where_the_limit_stops_a_path": sum(x.ruled.reached > 0 for x in got)}
+
+
+def yearly_outcomes_report(y: dict) -> str:
+    lose, at = y["median_share_losing"], y["median_share_at_the_limit"]
+    return (f"One-year outcomes: {y['paths']:,} paths for {y['symbol']} in a median "
+            f"{y['one_symbol_ms']['p50_ms']:.1f} ms (slowest {y['one_symbol_ms']['max_ms']:.1f} ms); "
+            f"a range for {y['symbols_with_a_range']} of {y['symbols']} symbols on the default rule; "
+            f"middle symbol: {lose['rule']:.1%} of the rule's years lose money against {lose['hold']:.1%} "
+            f"held, {at['rule']:.1%} against {at['hold']:.1%} reach the drawdown limit, which stops a "
+            f"path of the rule on {y['symbols_where_the_limit_stops_a_path']} symbols")
+
+
 def simulation_report(s: dict) -> str:
     a = s["all_companies_s"]
     return (f"Monte Carlo: {s['companies']} companies x {s['runs_each']:,} runs in {a['best']:.2f} s "
@@ -2300,6 +2337,7 @@ def run(extract_dir: Path = config.EXTRACT_DIR, as_of: date | None = None) -> di
         "bridge": bridge_effect(con),
         "stock_based_compensation": sbc_effect(con),
         "market": market_coverage(con),
+        "yearly_outcomes": yearly_outcomes_summary(con),
         "multiples_history": multiples_history_summary(con),
         "warranted_multiples": warranted_summary(con),
         "valuation_backtest": backtest.run(con, extract_dir),
@@ -2491,6 +2529,7 @@ def report(r: dict) -> str:
                      + (f" against close ${v['close']:,.2f} (P/B {v['market_pb']:.2f}x)"
                         if "close" in v else ""))
     lines.append(market_report(r["market"]))
+    lines.append(yearly_outcomes_report(r["yearly_outcomes"]))
     if "multiples_history" in r:
         lines.append(multiples_history_report(r["multiples_history"]))
     if "warranted_multiples" in r:

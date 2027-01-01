@@ -209,6 +209,9 @@ def test_every_colour_in_the_figures_comes_from_the_tokens(wh, name):
     # The random rules' Sharpe ratios, the bars on both sides of the rule.
     from equity_desk.views.chance import chance_panel
     figs["chance"] = chance_panel(wh, "KO", dark=dark)[2]
+    # The two histograms of one-year results with their percentile lines.
+    from equity_desk.views.outcomes import outcomes_panel
+    figs["one-year results"] = outcomes_panel(wh, "KO", dark=dark)[2]
     # The screen test's four curves and its yearly gap, bars on both sides of zero.
     from equity_desk.views.screen_backtest import screen_panel
     figs["screen values"], figs["screen gap"] = screen_panel(wh, dark=dark)[2:4]

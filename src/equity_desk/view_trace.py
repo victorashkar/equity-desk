@@ -3,7 +3,7 @@
 For each company the Company view is rendered with the same view functions
 the app's callbacks call (views/company.py, dcf.py, scenarios.py,
 football.py, projection.py, history.py, residual.py, attribution.py, dupont.py,
-quality.py, beta.py, simulation.py, rules_backtest.py), at the default
+quality.py, beta.py, simulation.py, rules_backtest.py, outcomes.py), at the default
 sliders, with every stored fiscal year shown, the percentile strips on both
 bases and the valuation history on all three multiples. Every number in the
 rendered text (visible text and hover titles) and in the chart traces is
@@ -139,6 +139,11 @@ read back and matched to the record it came from:
                every bar, table cell and sentence. The shuffled orders are
                recounted from their Sharpe ratios, not played again (the tests
                hold them equal to rules_backtest.simulate)
+  outcomes     the range of one-year results under it: the rule played again
+               by replay_rule without its drawdown limit, the 10,000 years
+               drawn again from the seed and followed a day at a time, and
+               from those every bar of both histograms, the percentile lines,
+               both tables by position and the sentences
   waterfall    on either card, each bar's start and end to
                valuation.attribution or ri_attribution (the default value
                and the value at the sliders) and its labels and sentence to
@@ -3421,13 +3426,15 @@ def open_bars(extract_dir: Path, ticker: str) -> list[tuple[str, float, float, f
     return bars[:len(bars) * 3 // 4]
 
 
-def replay_rule(bars, dividends: dict[str, float], bps: float = 10, says=None) -> dict | None:
+def replay_rule(bars, dividends: dict[str, float], bps: float = 10, says=None,
+                floor: float = 0.8) -> dict | None:
     """The default rule test played again, apart from rules_backtest.py: the
     close against the mean of the last 50 closes, 10 basis points a side, a stop
     2 x ATR(14) under the fill, 1% of equity at risk, a 2% daily loss limit and a
     20% drawdown limit on $10,000, in whole cents. None with under 302 closes.
     `says` (1 in, -1 out, from the 50th close on) replaces the comparison with
-    the mean for a random rule."""
+    the mean for a random rule. `floor` is the share of the highest equity at
+    which the drawdown limit ends the test; 0 leaves the limit out."""
     if len(bars) < 302:
         return None
     day, opens, highs, lows, closes = map(list, zip(*bars))
@@ -3512,7 +3519,7 @@ def replay_rule(bars, dividends: dict[str, float], bps: float = 10, says=None) -
         wants, said = None, ""
         enter = closes[i] > mean[i] if says is None else says[i - 49] == 1
         if i < end and out["stopped"] is None:
-            if equity <= 0.8 * top:
+            if equity <= floor * top:
                 out["stopped"], said = day[i], "test stopped: drawdown limit"
                 wants = "Drawdown limit" if open_trade else None
             elif open_trade and not enter:
@@ -3742,6 +3749,129 @@ def check_chance(card: Card, src: Sources, chance, live: str, box, fig) -> None:
                     live[-60:], "not available", "the warning under 30 trades")
 
 
+def check_outcomes(card: Card, src: Sources, live: str, box, fig) -> None:
+    """The range of one-year results at its defaults: blocks of 21 days, seed
+    202, a 20% limit. The years are followed day by day, apart from
+    outcomes.replay, which multiplies whole paths at once."""
+    import numpy as np
+    t_, runs, block, year = src.ticker, 10_000, 21, 252
+    bars = open_bars(src.extract_dir, t_)
+    paid = dict(src.con.execute("SELECT CAST(ex_date AS VARCHAR), sum(amount) FROM raw.dividends "
+                                "WHERE symbol = ? GROUP BY ex_date", [t_]).fetchall())
+    w = replay_rule(bars, paid, floor=0)
+    want = w is not None and len(w["trades"]) >= 10
+    card.ledger.add(want == (box is not None), t_, card.card, "range", live[:60], "not available",
+                    "a range exactly where the rule test has 10 trades")
+    if not want or box is None:
+        return
+    days, n = w["days"], len(w["days"]) - 1
+    starts = np.random.default_rng(202).integers(0, n - block + 1, (runs, year // block))
+    got = []
+    for key, stops in (("equity", True), ("hold", False)):
+        e = np.array([d[key] for d in days])
+        value, top = np.full(runs, 10_000.0), np.full(runs, 10_000.0)
+        worst, reached = np.zeros(runs), np.zeros(runs, dtype=bool)
+        for k in range(year):
+            i = starts[:, k // block] + k % block
+            moved = value * (e[i + 1] / e[i])
+            value = np.where(reached, value, moved) if stops else moved
+            top = np.maximum(top, value)
+            worst = np.minimum(worst, value / top - 1)
+            reached |= value / top - 1 <= -0.2
+        end = np.round(value, 2)
+
+        def at(xs, p: int) -> float:             # between two sorted results, in proportion
+            xs, place = np.sort(xs), (runs - 1) * p / 100
+            low = int(place)
+            return float(xs[low] + (xs[low + 1] - xs[low]) * (place - low))
+        got.append({"end": end, "pct": {p: at(end, p) for p in (5, 25, 50, 75, 95)},
+                    "worst": {p: at(worst, p) for p in (5, 25, 50, 75, 95)},
+                    "losing": float((end < 10_000).mean()), "reached": float(reached.mean())})
+    # Both histograms: the same bins, one edge on 0, every path in one bar.
+    card.ledger.add([b.name for b in fig.data] == ["The rule", "Buy and hold"], t_, card.card,
+                    "traces", str(len(fig.data)), "trace", "the rule and buy and hold")
+    for bar, g in zip(fig.data, got):
+        width = round(bar.width / 0.92, 6)
+        first = round((bar.x[0] - width / 2) / width)
+        edge = [(first + i) * width for i in range(len(bar.x))]
+        result = (g["end"] - 10_000) / 100       # percent, exact to the cent
+        card.value(sum(bar.y), 100, 1e-9, "every path", f"{bar.name} bars together")
+        for i, (x, y, label) in enumerate(zip(bar.x, bar.y, bar.hovertext)):
+            where = f"{bar.name} bin {i}"
+            card.value(x, edge[i] + width / 2, 1e-6, "the bin's centre", f"{where} centre")
+            inside = np.ones(runs, dtype=bool)
+            if i:
+                inside &= result >= edge[i] - 1e-7
+            if i < len(edge) - 1:
+                inside &= result < edge[i] + width - 1e-7
+            card.value(y, float(inside.sum()) / 100, 1e-9, "years between its edges", f"{where} share")
+            bp = Pool()
+            bp.add("pct", edge[i] / 100, "the bin's lower edge")
+            bp.add("pct", (edge[i] + width) / 100, "the bin's upper edge")
+            card.prose(label, bp, f"{where} range")
+            if bar.customdata is not None:
+                card.ledger.add(bar.customdata[i][0] == label, t_, card.card, f"{where} table range",
+                                bar.customdata[i][0], "trace", label)
+    lines = [s.x0 for s in fig.layout.shapes]
+    drawn = [g["pct"][p] / 100 - 100 for g in got for p in (5, 50, 95)]
+    card.ledger.add(len(lines) == len(drawn), t_, card.card, "percentile lines", str(len(lines)),
+                    "count", "three for each histogram")
+    for k, (x, v) in enumerate(zip(lines, drawn)):
+        card.value(x, v, 1e-6, "the percentile", f"percentile line {k}")
+    for note_, g in zip(fig.layout.annotations, got):
+        ts = tokens(note_.text)
+        card.ledger.add(len(ts) == 3, t_, card.card, "chart label", note_.text, "count", "three percentiles")
+        for t, v in zip(ts, [g["pct"][p] / 1e4 - 1 for p in (5, 50, 95)]):
+            card.ledger.add(close_to(t.value, v, t.tol), t_, card.card, "chart label", t.text, t.kind,
+                            f"recomputed {v}")
+    # The two tables by position.
+    table, falls, note = box
+    hp = Pool()
+    for v in (5, 25, 50, 75, 95, 100):
+        hp.add("count", v, "a percentile")
+        hp.add("ordinal", v, "a percentile")
+    hp.add("usd", 10_000, "starting cash")
+    hp.add("pct", 0.2, "the drawdown limit")
+    for part, rows, name in ((table, [[[("usd", g["pct"][p]), ("pct", g["pct"][p] / 1e4 - 1)] for g in got]
+                                      for p in (5, 25, 50, 75, 95)]
+                              + [[[("pct", g[k])] for g in got] for k in ("losing", "reached")], "result"),
+                             (falls, [[[("pct", g["worst"][p])] for g in got]
+                                      for p in (5, 25, 50, 75, 95)], "drawdown")):
+        _, body = rows_of(part)
+        card.ledger.add(len(body) == len(rows), t_, card.card, f"{name} rows", str(len(body)), "count",
+                        f"{len(rows)} rows")
+        for i, (row, cells) in enumerate(zip(body, rows)):
+            head = text_of(row[0])
+            card.prose(head, hp, f"{name} row {i}")
+            card.prose(getattr(row[0], "title", None) or "", hp, f"{name} row {i} hover")
+            if i < 5:
+                card.value(tokens(head)[0].value, (5, 25, 50, 75, 95)[i], 0, "the row's percentile",
+                           f"{name} row {i} order")
+            for who, cell, sources in zip(("rule", "hold"), row[1:], cells):
+                ts = tokens(text_of(cell))
+                card.ledger.add([t.kind for t in ts] == [k for k, _ in sources], t_, card.card,
+                                f"{name} {who} row {i}", text_of(cell), "count", "one number per figure")
+                for t, (_, v) in zip(ts, sources):
+                    card.ledger.add(close_to(t.value, v, t.tol), t_, card.card, f"{name} {who} row {i}",
+                                    t.text, t.kind, f"recomputed {v}")
+    # The sentences.
+    sp = Pool().extend(hp)
+    for v, label in ((runs, "years"), (year, "days in a year"), (block, "days in a block"), (n, "changes"),
+                     (len(w["trades"]), "trades"), (30, "the warning's limit"), (50, "the SMA's days")):
+        sp.add("count", v, label)
+    sp.add("date", days[1]["date"], "the first change")
+    sp.add("date", days[-1]["date"], "the last change")
+    for g in got:
+        for p in (5, 95):
+            sp.add("usd", g["pct"][p], f"the {p}th percentile")
+    for k in ("losing", "reached"):
+        sp.add("pct", got[0][k], f"years {k}")
+    card.prose(live, sp, "sentence")
+    card.prose(text_of(note), sp, "note")
+    card.ledger.add(("are few" in text_of(note)) == (len(w["trades"]) < 30), t_, card.card, "few trades",
+                    text_of(note)[-60:], "not available", "the warning under 30 trades")
+
+
 @dataclass
 class Context:
     """What the checks of every company share: the raw 10-K values traced
@@ -3901,6 +4031,8 @@ def check_company(ledger: Ledger, ctx: Context, ticker: str) -> None:
     if kept[1] is not None:
         check_chance(Card(ledger, ticker, "chance test"), src, kept[1],
                      *chv.chance_panel(con, ticker, of=lambda *_: kept))
+    from .views import outcomes as ocv
+    check_outcomes(Card(ledger, ticker, "outcomes"), src, *ocv.outcomes_panel(con, ticker))
 
 
 def run(con, extract_dir: Path = config.EXTRACT_DIR, tickers: list[str] | None = None,

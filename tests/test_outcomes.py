@@ -1,8 +1,13 @@
-"""The range of one-year outcomes (outcomes.py)."""
+"""The range of one-year outcomes (outcomes.py) and its block under the rule
+test (views/outcomes.py)."""
 
 from __future__ import annotations
 
+import json
 import math
+import re
+import time
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -10,6 +15,12 @@ import pytest
 from equity_desk import chance as ch
 from equity_desk import outcomes as oc
 from equity_desk import rules_backtest as rb
+from equity_desk import view_trace as vt
+from equity_desk.app import create_app
+from equity_desk.views import outcomes as view
+from equity_desk.views import rules_backtest as rbv
+
+ROOT = Path(__file__).resolve().parents[1]
 
 
 # ------------------------------------------------------------------ two paths by hand
@@ -146,12 +157,22 @@ def test_the_limit_is_enforced_inside_the_path_and_only_once(wh):
     assert shares == sorted(shares, reverse=True)
 
 
+def test_ten_thousand_paths_take_under_two_seconds(wh):
+    t = time.perf_counter()
+    oc.run(wh, "KO")
+    assert time.perf_counter() - t < 2
+    saved = json.loads((ROOT / "results" / "benchmark.json").read_text())["yearly_outcomes"]
+    assert saved["paths"] == 10_000 and saved["one_symbol_ms"]["max_ms"] < 2_000
+
+
 # ------------------------------------------------------------------ when there is no range
 
 def test_too_little_history_or_too_few_trades_gives_the_reason(wh):
-    why = oc.run(wh, "KO", "rsi", period="3y").problem
-    assert why.startswith("Too few trades for a range of years: 'RSI(14)") and "made 9 trades on KO" in why
-    assert oc.run(wh, "BTCUSDT", period="5y").problem.startswith("Not enough history")
+    live, box, fig = view.outcomes_panel(wh, "KO", "rsi", period="3y")
+    assert live.startswith("Too few trades for a range of years: 'RSI(14)") and "made 9 trades on KO" in live
+    assert box is None and len(fig.data) == 0
+    assert view.outcomes_panel(wh, "BTCUSDT", period="5y")[0].startswith("Not enough history")
+    assert view.outcomes_panel(wh, None)[0].startswith("No stored price")
     # 330 closes are enough for a rule test, and for a year of 252 days, but
     # not for crypto's 365.
     bars = ch.simulated_bars(3, 330)
@@ -162,3 +183,80 @@ def test_too_little_history_or_too_few_trades_gives_the_reason(wh):
     for bad in (None, 0, 127, 2.5, float("nan"), True):
         assert oc.run(wh, "KO", block=bad).problem == "Block length must be a whole number from 1 to 126 days."
     assert "Cost per side" in oc.run(wh, "KO", settings=rb.Settings(cost_bps=None)).problem
+
+
+# ------------------------------------------------------------------ the block
+
+def test_the_bins_hold_every_path_and_split_at_zero():
+    a, b = np.array([-3.0, -0.01, 0.0, 0.0, 2.0]), np.array([-40.0, 10.0, 55.0, 70.0, 1.0])
+    edges, width = view.bins(a, b)
+    assert 0 in edges and len(edges) <= view.MOST_BINS and width in view.WIDTHS
+    zero = edges.index(0)
+    assert sum(view.counts(a, edges)[:zero]) == 2 and sum(view.counts(a, edges)) == 5
+    assert sum(view.counts(np.array([-1e6, 1e6]), edges)) == 2
+
+
+def test_the_block_says_what_the_range_is_and_gives_no_advice(wh):
+    live, box, fig = view.outcomes_panel(wh, "KO")
+    text = " ".join([vt.text_of(view.outcomes_block()), live, *map(vt.text_of, box)])
+    for phrase in ("past days of this one symbol", "assumes the future looks like them",
+                   "not a forecast and not advice"):
+        assert phrase in text, phrase
+    for phrase in ("hit rate", "win rate", "you should", "recommend", "outperform", "beats", "buy now",
+                   "currently", "guarantee", "will lose", "probability"):
+        assert phrase not in text.lower(), phrase
+    assert "trades are few" not in text
+    assert "24 trades are few (below 30)" in vt.text_of(view.outcomes_panel(wh, "BTCUSDT")[1][2])
+    assert [round(sum(b.y), 9) for b in fig.data] == [100, 100]
+    assert view.outcomes_panel(wh, "KO", reduced=True)[2].layout.transition.duration == 0
+
+
+def test_the_app_redraws_on_another_block_length_or_limit(wh, tmp_path):
+    from equity_desk import holdout as ho
+    app = create_app(wh, llm=None, rule_log=ho.RuleLog(tmp_path / "app.sqlite"))
+    client = app.server.test_client()
+    client.get("/")
+    key = next(k for k in app.callback_map if "rb-years-live.children" in k)
+    outputs = [{"id": i, "property": p} for i, p in re.findall(r"([\w-]+)\.(\w+)", key)]
+
+    def ask(block, limit=20) -> dict:
+        now = [("symbol", "KO"), ("rb-rule", "sma"), ("rb-period", "all"),
+               *zip(rbv.INPUT_IDS, (10, 2, 1, 2, limit, 30, 70)), ("rb-block", block), ("theme-light", False)]
+        got = client.post("/_dash-update-component", json={
+            "output": key, "outputs": outputs, "changedPropIds": ["rb-block.value"],
+            "inputs": [*[{"id": i, "property": "value", "value": v} for i, v in now],
+                       {"id": "reduced-motion", "property": "data", "value": False}]})
+        assert got.status_code == 200
+        return got.get_json()["response"]
+    first, longer, tight = ask(21), ask(63), ask(21, 5)
+    says = [r["rb-years-live"]["children"] for r in (first, longer, tight)]
+    assert len(set(says)) == 3 and "the 5% drawdown limit stopped" in says[2]
+    assert "in blocks of 63" in json.dumps(longer["rb-years-box"])
+    assert ask(None)["rb-years-live"]["children"].startswith("Block length must be")
+
+
+# ------------------------------------------------------------------ the view trace
+
+@pytest.mark.parametrize("symbol", ["KO", "CVNA"])
+def test_the_view_trace_works_the_range_out_again(wh, symbol):
+    src = vt.context(wh).sources(symbol)
+
+    def failures(panel) -> list[str]:
+        ledger = vt.Ledger()
+        vt.check_outcomes(vt.Card(ledger, symbol, "outcomes"), src, *panel)
+        assert ledger.checked > 300
+        json.dumps(vars(ledger), default=lambda o: pytest.fail(f"{type(o)} in the ledger")
+                   if isinstance(o, np.generic) else str(o))
+        return [f["where"] for f in ledger.failures]
+    assert failures(view.outcomes_panel(wh, symbol)) == []
+    panel = view.outcomes_panel(wh, symbol)
+    panel[1][0].children[1].children[5].children[1].children = "99.9%"
+    assert failures(panel) == ["result rule row 5"]
+    panel = view.outcomes_panel(wh, symbol)
+    ys = list(panel[2].data[1].y)
+    ys[10] += 0.01
+    panel[2].data[1].y = ys
+    assert failures(panel) == ["Buy and hold bars together", "Buy and hold bin 10 share"]
+    # Another seed's years do not pass for these.
+    other = oc.run_bars(*rb.load(wh, symbol), symbol, 252, seed=1)
+    assert len(failures(view.outcomes_panel(wh, symbol, o=other))) > 50
