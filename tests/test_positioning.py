@@ -36,10 +36,11 @@ import duckdb
 import pytest
 
 from equity_desk import config, pipeline
+from equity_desk import evaluation as E
 from equity_desk import positioning as po
+from equity_desk import view_trace as vt
 from equity_desk.transform import load_models, render
-
-MONDAY_REPORT = date(2026, 12, 28)
+from equity_desk.views import positioning as pov
 
 
 # ------------------------------------------------------------- hand-made weeks
@@ -323,3 +324,151 @@ def test_validate_names_what_is_wrong_with_a_positions_file(extract_copy):
     assert "EUR 099741 has 1 rows" in errors(known_on_its_tuesday)
     assert "not the futures-only contract of 62,500 GBP" in errors(another_contract)
     assert "the publication dates are lost" in errors(reloaded)
+
+
+# ------------------------------------------------------------------- the card
+def text(node) -> str:
+    return " ".join(vt.text_of(node).split())
+
+
+def table_rows(table) -> dict[str, list[str]]:
+    return {text(r[0]): [text(c) for c in r[1:]] for r in vt.rows_of(table)[1]}
+
+
+def test_the_table_shows_lilly_s_ten_percent_move(wh):
+    summary, table = pov.exposure_panel(wh, "LLY", "geography", None)
+    rows = table_rows(table)
+    assert rows["Yen (Japan)"] == ["$2,132m", "3.3%", "-$213m", "+6.1%", "+5.3%",
+                                   "157.09 yen per US$ since 2026-09-30"]
+    assert rows["US dollars (United States)"][2] == "no move"
+    assert rows[pov.REMAINDER][:3] == ["$17,615m", "27.0%", "not available"]
+    # 2,132 + 1,951 = 4,083; a tenth is 408.3, 0.6% of 65,179.
+    assert rows["Consolidated revenue"][:3] == ["$65,179m", "100.0%", "-$408m"]
+    assert "fell 10% against the dollar, revenue would be $408m lower, 0.6% of the total" in summary
+    assert "$17,615m, 27.0% of the total, has no single currency" in summary
+    # The slider: 25% of 2,132 is 533.
+    assert table_rows(pov.exposure_panel(wh, "LLY", "geography", 25)[1])["Yen (Japan)"][2] == "-$533m"
+
+
+def test_a_company_without_a_single_currency_country_has_nothing_to_move(wh):
+    summary, table = pov.exposure_panel(wh, "AAPL", "geography", 10)
+    assert "no revenue is tagged to a country with a single foreign currency" in summary
+    assert table_rows(table)["Consolidated revenue"][2] == "not available"
+    options, currency, control, _, box, said, rows = pov.positions_panel(wh, "AAPL", "geography", None, True)
+    assert (options, currency, said, control, box) == ([], None, "", {"display": "none"}, {"display": "none"})
+
+
+def test_an_old_split_says_which_year_it_is(wh):
+    summary, _ = pov.exposure_panel(wh, "AMT", "geography", 10)
+    assert summary.startswith("FY2019: ")
+    assert summary.endswith("for FY2025, gives no split by place: FY2019 is the last year with one.")
+
+
+def test_currencies_without_a_contract_read_no_futures_data(wh):
+    options, currency, _, fig, _, summary, table = pov.positions_panel(wh, "LLY", "geography", None, True)
+    rows = table_rows(table)
+    assert rows["Renminbi"] == ["no futures data"]
+    assert rows["Yen"] == ["-10.9%", "+0.19", "-7.9%", "-0.64", "2026-12-28, published 2026-12-30"]
+    assert [o["value"] for o in options] == ["JPY"] and currency == "JPY"
+    assert "net short 40,599 contracts, 10.9% of open interest" in summary
+    assert summary.endswith("No futures data for: renminbi.")
+    # Asked for a currency it has no contract for, the chart stays on the yen.
+    assert pov.positions_panel(wh, "LLY", "geography", "CNY", True)[1] == "JPY"
+    # NVIDIA's only currency is the Taiwan dollar: no chart at all.
+    options, currency, _, _, box, summary, _ = pov.positions_panel(wh, "NVDA", "geography", None, True)
+    assert (options, currency, box) == ([], None, {"display": "none"})
+    assert summary == "There is no futures data for: Taiwan dollars."
+
+
+def test_the_chart_draws_each_score_on_its_publication_date(wh):
+    fig = pov.positions_panel(wh, "LLY", "geography", "JPY", False)[3]
+    assert [t.name for t in fig.data] == ["Leveraged funds", "Asset managers"]
+    last = fig.data[0].customdata[-1]
+    assert (fig.data[0].x[-1], last[0]) == ("2026-12-30", "2026-12-28")
+    assert last[2] == "-40,599 of 372,280 contracts"
+    assert len(fig.data[0].x) == 214 and None not in fig.data[0].y
+
+
+def test_a_short_history_prints_its_reason(wh):
+    early = po.latest(wh, "JPY", "2022-11-28")
+    assert pov._lean(early, "lev", "Leveraged funds").endswith(
+        "(z-score not available: fewer than 104 weekly reports in the three years before)")
+
+
+def test_the_block_shows_only_with_the_geography_split(wh):
+    for ticker, axis in (("LLY", "product"), (None, "geography")):
+        assert pov.exposure_panel(wh, ticker, axis, 10)[0] == ""
+        assert pov.positions_panel(wh, ticker, axis, None, True)[0] == []
+
+
+def test_the_card_says_what_positions_and_the_slider_are_not():
+    note = text(pov.exposure_section())
+    for words in ("Positioning describes traders' bets and forecasts nothing",
+                  "It ignores hedges, costs in the same currency and sales priced in US dollars",
+                  "A region is never given a currency", "This is not investment advice"):
+        assert words in note
+    slider = next(c for c in vt.walk(pov.exposure_section()) if getattr(c, "id", None) == pov.MOVE_ID)
+    assert slider.value == po.DEFAULT_MOVE == 10
+
+
+# ------------------------------------------------ the checks catch a wrong value
+def test_the_view_trace_catches_a_moved_point_and_a_changed_cell(wh):
+    src = vt.context(wh, config.EXTRACT_DIR, E.load_raw(), None).sources("LLY")
+    parts = vt._currency_rows(wh, "LLY")[0]
+
+    def failures(check, *args):
+        ledger = vt.Ledger()
+        check(vt.Card(ledger, "LLY", "currency risk"), src, parts, *args)
+        assert ledger.checked > 20
+        return [f["where"] for f in ledger.failures]
+    panel = pov.exposure_panel(wh, "LLY", "geography", 10)
+    assert failures(vt.check_exposure, 10, *panel) == []
+    yen = next(r for r in panel[1].children[1].children if text(r.children[0]) == "Yen (Japan)")
+    yen.children[3].children = "-$214m"
+    assert failures(vt.check_exposure, 10, *panel) == ["exposure FY2025 at 10% Yen (Japan) effect"]
+
+    panel = list(pov.positions_panel(wh, "LLY", "geography", None, True))
+    assert failures(vt.check_positions, *panel) == []
+    line = panel[3].data[1]
+    line.y = [*line.y[:-1], line.y[-1] + 0.01]
+    assert failures(vt.check_positions, *panel) == ["futures JPY Asset managers 2026-12-30"]
+    # The day a report describes, drawn as if it were known then.
+    panel = list(pov.positions_panel(wh, "LLY", "geography", None, True))
+    line = panel[3].data[0]
+    line.x = [*line.x[:-1], "2026-12-28"]
+    assert failures(vt.check_positions, *panel) == ["futures JPY Leveraged funds dates"]
+    # Another currency's position in the row of one without a contract.
+    panel = list(pov.positions_panel(wh, "LLY", "geography", None, True))
+    body = panel[6].children[1].children
+    row = next(r for r in body if text(r.children[0]) == "Renminbi")
+    row.children = [row.children[0], *body[0].children[1:]]
+    assert failures(vt.check_positions, *panel) == ["futures table CNY"]
+
+
+def test_the_evaluation_catches_an_altered_score_date_and_revenue(wh):
+    raw = E.load_raw()
+    values = E.traced_values(E._facts(wh), raw)
+    con = wh.cursor()
+
+    def run():
+        return E.risk_ahead_checks(E.Family("currency", "item"), con, values, config.EXTRACT_DIR)
+    before = run()
+    assert before.checked == before.passed == 15_516
+    for change, item in (
+            ("UPDATE mart.futures_positioning SET lev_z = lev_z + 0.001 WHERE currency = 'JPY' "
+             "AND report_date = '2026-12-28'", "leveraged funds z-score"),
+            ("UPDATE mart.futures_positioning SET known_date = report_date WHERE currency = 'EUR' "
+             "AND report_date = '2026-12-08'", "reports known that day"),
+            ("UPDATE mart.currency_exposure SET revenue = revenue + 1e6 WHERE ticker = 'LLY' "
+             "AND currency = 'JPY'", "revenue by currency"),
+            ("UPDATE raw.cftc_positions SET lev_long = lev_long + 1 WHERE contract_code = '097741' "
+             "AND report_date = '2026-12-28'", "CFTC row"),
+            ("UPDATE mart.dollar_rate_changes SET change_1y = -change_1y WHERE currency = 'JPY'",
+             "dollar rate change")):
+        con.execute("BEGIN")
+        try:
+            con.execute(change)
+            after = run()
+        finally:
+            con.execute("ROLLBACK")
+        assert [f["item"] for f in after.failures] == [item], change

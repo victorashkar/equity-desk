@@ -200,7 +200,15 @@ tables, and compares them with what the warehouse holds.
              segments file, both effects with exact fractions, or the reason
              there is none, against mart.currency_effects and
              mart.fiscal_year_rates, and the two effects summing to the
-             change within $1.
+             change within $1. Then the currency risk ahead (positioning.py):
+             every row of raw.cftc_positions against the CFTC file; for every
+             currency and week the first report, its publication date, both
+             net positions, the reports of the three years before that were
+             public by that date, their mean, sample deviation and z-score, or
+             the reason there is none; the dollar's change over one and three
+             years from the Treasury file; and every company's latest revenue
+             by currency with the remainder, from the segments file and the
+             raw 10-K revenue.
   revision   Every row of mart.revisions (each reported figure's first and
              latest value) is rebuilt from the raw facts of its tag and fiscal
              year (10-K rows, full-year flows, balance-sheet dates that end a
@@ -277,6 +285,7 @@ import sys
 import time
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
+from functools import partial
 from pathlib import Path
 
 from . import assistant as asst
@@ -3157,6 +3166,15 @@ def raw_quarter_ends(raw: RawFacts, start: str, end: str) -> list[date]:
     return [s - timedelta(days=1), *middle, e]
 
 
+def _mapped(entries: list[dict], t: str, member: str, start: str,
+            end: str) -> tuple[str | None, str | None, bool]:
+    """(country, currency, whether the written map lists the member at all)."""
+    mine = [m for m in entries if m["member"] == member and m["ticker"] in ("", t)]
+    own = [m for m in mine if m["ticker"] == t] or mine
+    hit = [m for m in own if (m["valid_from"] or "0") <= start and end <= (m["valid_to"] or "9")]
+    return (hit[0]["country"], hit[0]["currency"], True) if hit else (None, None, bool(mine))
+
+
 def currency_checks(con, raw: dict[str, RawFacts], extract_dir: Path) -> Family:
     """The exchange-rate split of each country's change in revenue, worked
     again from the raw files (see the module notes, currency)."""
@@ -3193,14 +3211,7 @@ def currency_checks(con, raw: dict[str, RawFacts], extract_dir: Path) -> Family:
             if (r["country"], r["currency"]) == (n["treasury_country"], n["treasury_currency"]))
     for s in series.values():
         s.sort()
-    entries = table(reference / "country_currencies.csv")
-
-    def mapped(t: str, member: str, start: str, end: str) -> tuple[str | None, str | None, bool]:
-        """(country, currency, whether the map lists the member at all)."""
-        mine = [m for m in entries if m["member"] == member and m["ticker"] in ("", t)]
-        own = [m for m in mine if m["ticker"] == t] or mine
-        hit = [m for m in own if (m["valid_from"] or "0") <= start and end <= (m["valid_to"] or "9")]
-        return (hit[0]["country"], hit[0]["currency"], True) if hit else (None, None, bool(mine))
+    mapped = partial(_mapped, table(reference / "country_currencies.csv"))
 
     effects = {(r[0], r[1], r[2]): r[3:] for r in con.execute(
         "SELECT ticker, fiscal_year, member, revenue, prior_revenue, average_rate, "
@@ -3313,6 +3324,160 @@ def currency_checks(con, raw: dict[str, RawFacts], extract_dir: Path) -> Family:
     return fam
 
 
+def _years_before(day: date, years: int) -> date:
+    """The same day `years` earlier; 28 February for a 29th."""
+    try:
+        return day.replace(year=day.year - years)
+    except ValueError:
+        return day.replace(year=day.year - years, day=28)
+
+
+def risk_ahead_checks(fam: Family, con, values, extract_dir: Path) -> Family:
+    """The currency risk ahead, worked again from the raw files and added to
+    the currency family: the CFTC rows, every weekly position and z-score,
+    the dollar rate's changes and every company's revenue by currency."""
+    import math
+    reference = config.ROOT / "data" / "reference"
+
+    def table(p: Path) -> list[dict]:
+        with p.open(newline="") as fh:
+            return list(csv.DictReader(fh))
+    path = extract_dir / "cftc" / "tff_currency_futures.csv"
+    if not path.exists():
+        fam.add(False, item="file", problem="no CFTC positions file in the extract")
+        return fam
+    rows = table(path)
+    entry = next(f for f in json.loads((extract_dir / "manifest.json").read_text())["files"]
+                 if f["file"] == "cftc/tff_currency_futures.csv")
+    counts = ("open_interest_all", "lev_money_positions_long", "lev_money_positions_short",
+              "asset_mgr_positions_long", "asset_mgr_positions_short")
+    stored = {(r[0], r[1]): r[2:] for r in con.execute(
+        "SELECT contract_code, CAST(report_date AS VARCHAR), open_interest, lev_long, lev_short, "
+        "asset_mgr_long, asset_mgr_short, CAST(created_on AS VARCHAR), CAST(updated_on AS VARCHAR), "
+        "source_url, retrieved_at FROM raw.cftc_positions").fetchall()}
+    for r in rows:
+        key = (r["cftc_contract_market_code"], r["report_date_as_yyyy_mm_dd"][:10])
+        want = (*(int(r[c]) for c in counts), r[":created_at"][:10], r[":updated_at"][:10],
+                entry["url"], entry["retrieved_at"])
+        got = stored.pop(key, None)
+        fam.add(got == want, item="CFTC row", contract=key[0], report_date=key[1], app=got, raw=want)
+    for key in stored:
+        fam.add(False, item="CFTC row", contract=key[0], report_date=key[1], problem="row not in the file")
+
+    # Every week again: the first report of each ISO week, by contract.
+    marts = {(r[0], r[1]): r[2:] for r in con.execute(
+        "SELECT currency, CAST(report_date AS VARCHAR), CAST(known_date AS VARCHAR), lev_net, lev_share, "
+        "lev_mean, lev_sd, lev_z, asset_mgr_net, asset_mgr_share, asset_mgr_mean, asset_mgr_sd, "
+        "asset_mgr_z, reports, reason FROM mart.futures_positioning").fetchall()}
+    for c in table(reference / "cftc_contracts.csv"):
+        first: dict[tuple, dict] = {}
+        for r in rows:
+            if r["cftc_contract_market_code"] == c["contract_code"]:
+                day = date.fromisoformat(r["report_date_as_yyyy_mm_dd"][:10])
+                week = tuple(day.isocalendar())[:2]
+                if week not in first or day < first[week]["day"]:
+                    n = [int(r[k]) for k in counts]
+                    first[week] = {"day": day, "known": max(r[":created_at"], r[":updated_at"])[:10],
+                                   "net": (n[1] - n[2], n[3] - n[4]), "open": n[0]}
+        weekly = sorted(first.values(), key=lambda w: w["day"])
+        for w in weekly:
+            where = {"currency": c["currency"], "report_date": w["day"].isoformat()}
+            got = marts.pop((c["currency"], where["report_date"]), None)
+            if got is None:
+                fam.add(False, item="week", problem="week missing from mart.futures_positioning", **where)
+                continue
+            start = _years_before(w["day"], 3)
+            base = [b for b in weekly if start <= b["day"] < w["day"] and b["known"] <= w["known"]]
+            reason = "fewer than 104 weekly reports" if len(base) < 104 else None
+            fam.add((got[0], got[11], got[12]) == (w["known"], len(base), reason),
+                    item="reports known that day", app=(got[0], *got[11:]),
+                    raw=(w["known"], len(base), reason), **where)
+            for g, at, name in ((0, 1, "leveraged funds"), (1, 6, "asset managers")):
+                share = w["net"][g] / w["open"]
+                fam.add(got[at] == w["net"][g] and _close_enough(got[at + 1], share, 1e-12),
+                        item=f"{name} net position", app=got[at:at + 2], raw=(w["net"][g], share), **where)
+                if reason:
+                    fam.add(got[at + 4] is None, item=f"{name} z-score", app=got[at + 4], raw=None, **where)
+                    continue
+                x = [b["net"][g] / b["open"] for b in base]
+                mean = math.fsum(x) / len(x)
+                sd = math.sqrt(math.fsum((v - mean) ** 2 for v in x) / (len(x) - 1))
+                want = (mean, sd, (share - mean) / sd)
+                fam.add(all(_close_enough(a, b, 1e-9) for a, b in zip(got[at + 2:at + 5], want)),
+                        item=f"{name} z-score", app=got[at + 2:at + 5], raw=want, **where)
+    for key in marts:
+        fam.add(False, item="week", currency=key[0], report_date=key[1], problem="week not in the file")
+
+    # The dollar's change over one and three years, from the Treasury file.
+    names = table(reference / "treasury_rate_names.csv")
+    treasury = table(extract_dir / "fx" / "rates_of_exchange.csv")
+    newest = max(r["record_date"] for r in treasury)
+    rates: dict[str, list[tuple[str, str, float]]] = {}
+    for n in names:
+        rates.setdefault(n["currency"], []).extend(
+            (r["effective_date"], r["record_date"], float(r["exchange_rate"])) for r in treasury
+            if (r["country"], r["currency"]) == (n["treasury_country"], n["treasury_currency"]))
+    changes = {r[0]: r[1:] for r in con.execute(
+        "SELECT currency, rate, CAST(rate_date AS VARCHAR), change_1y, change_3y "
+        "FROM mart.dollar_rate_changes").fetchall()}
+    for cur, got_rates in rates.items():
+        got = changes.pop(cur, None)
+        if max(r[1] for r in got_rates) < newest:
+            fam.add(got is None, item="dollar rate change", currency=cur, app=got,
+                    raw="no rate at the newest quarter end")
+            continue
+        now = max(got_rates)
+        before = [max(r for r in got_rates
+                      if r[0] <= _years_before(date.fromisoformat(now[0]), y).isoformat()) for y in (1, 3)]
+        want = (now[2], now[0], now[2] / before[0][2] - 1, now[2] / before[1][2] - 1)
+        fam.add(got is not None and got[:2] == want[:2] and _close_enough(got[2], want[2], 1e-12)
+                and _close_enough(got[3], want[3], 1e-12), item="dollar rate change", currency=cur,
+                app=got, raw=want)
+    for cur in changes:
+        fam.add(False, item="dollar rate change", currency=cur, problem="currency not in the file")
+
+    # Revenue by currency in each company's latest year with a split by place.
+    entries = table(reference / "country_currencies.csv")
+    lines = {(r[0], r[1], r[2]): r[3:] for r in con.execute(
+        "SELECT ticker, line, currency, fiscal_year, revenue, share, regional, untagged "
+        "FROM mart.currency_exposure").fetchall()}
+    for t in config.COMPANIES:
+        p = extract_dir / "sec" / f"segments_{t}.json"
+        facts = [r for r in raw_segment_rows(t, json.loads(p.read_text()))
+                 if r["counted"] and r["axis"] == "geography"] if p.exists() else []
+        if not facts:
+            continue
+        fy = max(r["fiscal_year"] for r in facts)
+        last = max((r["filed"], r["accession"]) for r in facts if r["fiscal_year"] == fy)
+        by: dict[tuple, float] = {}
+        regional = 0.0
+        for r in facts:
+            if r["fiscal_year"] != fy or (r["filed"], r["accession"]) != last:
+                continue
+            cur = _mapped(entries, t, r["member"], r["start"], r["end"])[1] if r["kind"] == "segment" else None
+            if cur:
+                key = ("US dollars" if cur == "USD" else "currency", cur)
+                by[key] = by.get(key, 0.0) + r["value"]
+            else:
+                regional += r["value"]
+        total = values[t][fy]["revenue"]
+        placed = sum(by.values())
+        for (line, cur), v in by.items():
+            got = lines.pop((t, line, cur), None)
+            fam.add(got is not None and got[0] == fy and _close_enough(got[1], v, 0.5)
+                    and _close_enough(got[2], v / total, 1e-12), item="revenue by currency", ticker=t,
+                    fiscal_year=fy, currency=cur, app=got, raw=(fy, v, v / total))
+        got, want = lines.pop((t, "remainder", None), None), (total - placed, regional,
+                                                              total - placed - regional)
+        fam.add(got is not None and got[0] == fy and _close_enough(got[1], want[0], 0.5)
+                and _close_enough(got[3], want[1], 0.5) and _close_enough(got[4], want[2], 0.5),
+                item="revenue without one currency", ticker=t, fiscal_year=fy, app=got, raw=want)
+    for key in lines:
+        fam.add(False, item="revenue by currency", ticker=key[0], line=key[1], currency=key[2],
+                problem="line with no fact behind it")
+    return fam
+
+
 def run_checks(con, extract_dir: Path = config.EXTRACT_DIR) -> dict[str, Family]:
     raw = load_raw(extract_dir)
     facts = _facts(con)
@@ -3344,7 +3509,8 @@ def run_checks(con, extract_dir: Path = config.EXTRACT_DIR) -> dict[str, Family]
             "total_return": total_return_checks(con, extract_dir),
             "cover_classes": cover_class_checks(con, extract_dir),
             "segments": segment_checks(con, values, extract_dir),
-            "currency": currency_checks(con, raw, extract_dir),
+            "currency": risk_ahead_checks(currency_checks(con, raw, extract_dir), con, values,
+                                          extract_dir),
             "multiples_history": multiples_history_checks(con, histories),
             "screen": screen_checks(con, histories, extract_dir),
             "warranted": warranted_checks(con, values, q_values, facts, raw, extract_dir),
