@@ -1,6 +1,6 @@
 {
   "run": {
-    "commit": "dec0a937cc6eeb8517a7cd21ea1efb48b1ce9594",
+    "commit": "3bd806a1f3828f9b0db634f269fe2f2a3e0093c3",
     "uncommitted_changes": false,
     "browser": "Chrome/159.0.8154.113",
     "tickers": [
@@ -20,43 +20,43 @@
   },
   "pages": {
     "KO 375 dark": {
-      "texts_checked": 3294,
-      "charts": 31,
+      "texts_checked": 3319,
+      "charts": 32,
       "widest_chart_px": 351,
       "scroll_width": 375,
       "faults": []
     },
     "KO 375 light": {
-      "texts_checked": 3294,
-      "charts": 31,
+      "texts_checked": 3319,
+      "charts": 32,
       "widest_chart_px": 351,
       "scroll_width": 375,
       "faults": []
     },
     "KO 768 dark": {
-      "texts_checked": 3370,
-      "charts": 31,
+      "texts_checked": 3398,
+      "charts": 32,
       "widest_chart_px": 744,
       "scroll_width": 768,
       "faults": []
     },
     "KO 768 light": {
-      "texts_checked": 3370,
-      "charts": 31,
+      "texts_checked": 3398,
+      "charts": 32,
       "widest_chart_px": 744,
       "scroll_width": 768,
       "faults": []
     },
     "KO 1280 dark": {
-      "texts_checked": 3367,
-      "charts": 31,
+      "texts_checked": 3395,
+      "charts": 32,
       "widest_chart_px": 1222,
       "scroll_width": 1280,
       "faults": []
     },
     "KO 1280 light": {
-      "texts_checked": 3367,
-      "charts": 31,
+      "texts_checked": 3395,
+      "charts": 32,
       "widest_chart_px": 1222,
       "scroll_width": 1280,
       "faults": []
@@ -208,7 +208,7 @@
         {
           "link": "Capital allocation",
           "target": "ca-card",
-          "top": 53,
+          "top": 56,
           "menu_bottom": 38,
           "focused": true,
           "current": "true"
@@ -232,7 +232,7 @@
         {
           "link": "Valuation history",
           "target": "history-card",
-          "top": 50,
+          "top": 76,
           "menu_bottom": 38,
           "focused": true,
           "current": "true"
@@ -240,7 +240,7 @@
         {
           "link": "Peers",
           "target": "peers",
-          "top": 65,
+          "top": 67,
           "menu_bottom": 38,
           "focused": true,
           "current": "true"
@@ -341,7 +341,7 @@
         {
           "link": "Trends",
           "target": "trends-card",
-          "top": 50,
+          "top": 76,
           "menu_bottom": 38,
           "focused": true,
           "current": "true"
@@ -349,7 +349,7 @@
         {
           "link": "Valuation history",
           "target": "history-card",
-          "top": 62,
+          "top": 59,
           "menu_bottom": 38,
           "focused": true,
           "current": "true"
@@ -482,7 +482,7 @@
         {
           "link": "DCF",
           "target": "dcf-card",
-          "top": 52,
+          "top": 54,
           "menu_bottom": 38,
           "focused": true,
           "current": "true"
@@ -535,7 +535,7 @@
         {
           "link": "DuPont",
           "target": "dupont-card",
-          "top": 66,
+          "top": 71,
           "menu_bottom": 38,
           "focused": true,
           "current": "true"
@@ -559,7 +559,7 @@
         {
           "link": "Capital allocation",
           "target": "ca-card",
-          "top": 52,
+          "top": 54,
           "menu_bottom": 38,
           "focused": true,
           "current": "true"
@@ -644,7 +644,7 @@
         {
           "link": "DuPont",
           "target": "dupont-card",
-          "top": 52,
+          "top": 51,
           "menu_bottom": 38,
           "focused": true,
           "current": "true"
@@ -700,7 +700,7 @@
         {
           "link": "Peers",
           "target": "peers",
-          "top": 51,
+          "top": 52,
           "menu_bottom": 38,
           "focused": true,
           "current": "true"
@@ -886,7 +886,7 @@
         {
           "link": "Capital allocation",
           "target": "ca-card",
-          "top": 54,
+          "top": 52,
           "menu_bottom": 38,
           "focused": true,
           "current": "true"
@@ -918,7 +918,7 @@
         {
           "link": "Peers",
           "target": "peers",
-          "top": 71,
+          "top": 65,
           "menu_bottom": 38,
           "focused": true,
           "current": "true"
@@ -971,7 +971,7 @@
         {
           "link": "DuPont",
           "target": "dupont-card",
-          "top": 52,
+          "top": 51,
           "menu_bottom": 38,
           "focused": true,
           "current": "true"
@@ -1144,7 +1144,7 @@
         {
           "link": "Residual income",
           "target": "ri-card",
-          "top": 52,
+          "top": 54,
           "menu_bottom": 38,
           "focused": true,
           "current": "true"
@@ -1171,14 +1171,14 @@
     "KO 375": {
       "no-preference": {
         "target": "projection-card",
-        "scroll_after_50ms": 206,
-        "scroll_settled": 43882,
+        "scroll_after_50ms": 115,
+        "scroll_settled": 44918,
         "view_animation": "ed-fade-in"
       },
       "reduce": {
         "target": "projection-card",
-        "scroll_after_50ms": 43882,
-        "scroll_settled": 43882,
+        "scroll_after_50ms": 44918,
+        "scroll_settled": 44918,
         "view_animation": "none"
       },
       "faults": []
@@ -1201,7 +1201,7 @@
     "BRK-B 375": {
       "no-preference": {
         "target": "ri-card",
-        "scroll_after_50ms": 58,
+        "scroll_after_50ms": 25,
         "scroll_settled": 22835,
         "view_animation": "ed-fade-in"
       },
@@ -1216,15 +1216,15 @@
   },
   "resize": {
     "KO 1280 -> 375": {
-      "texts_checked": 3294,
-      "charts": 31,
+      "texts_checked": 3319,
+      "charts": 32,
       "widest_chart_px": 351,
       "scroll_width": 375,
       "faults": []
     },
     "KO 375 -> 1280": {
-      "texts_checked": 3295,
-      "charts": 31,
+      "texts_checked": 3320,
+      "charts": 32,
       "widest_chart_px": 1222,
       "scroll_width": 1280,
       "faults": []
