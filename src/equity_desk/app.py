@@ -40,7 +40,8 @@ from . import company_search as finder_mod
 from .views import company_search as search_view, risk as risk_view, simulation as sim_view, theme as theme_view
 from .views import income_flow as flow_view
 from .views import address as address_view
-from .views import attribution as attribution_view, beta as beta_view, chart_data, countries as countries_view, currencies as currencies_view, download, dupont as dupont_view, history as history_view, projection as projection_view, quality as quality_view, rates as rates_view, scatter as scatter_view, summary as summary_view, terminal as terminal_view, working_capital as wc_view, capital_allocation as ca_view, credit as credit_view, economic_profit as ep_view, segments as seg_view, rules_backtest as rules_view, screen_backtest as screen_view
+from .currency_chance import CurrencyLog
+from .views import attribution as attribution_view, beta as beta_view, chart_data, countries as countries_view, currencies as currencies_view, download, dupont as dupont_view, history as history_view, projection as projection_view, quality as quality_view, rates as rates_view, scatter as scatter_view, summary as summary_view, terminal as terminal_view, working_capital as wc_view, capital_allocation as ca_view, credit as credit_view, economic_profit as ep_view, segments as seg_view, rules_backtest as rules_view, currency_backtest as score_test_view, screen_backtest as screen_view
 from .views.ask import ask_controls, ask_result
 from .views.common import controls_and_result, page, tab_bar
 from .views.compare import COMPARE_FIGURES, COMPARE_OUTPUTS, compare_panel, compare_view
@@ -156,7 +157,9 @@ def create_app(db: duckdb.DuckDBPyConnection, watchlists: wl.WatchlistStore | No
         view.register(app, db)
     for view in (download, summary_view, terminal_view):      # these also need each company's peers
         view.register(app, db, lambda t: [p.ticker for p in peer_model.peers.get(t, [])])
-    rules_view.register(app, db, rule_log or holdout.RuleLog(config.RULE_LOG_DB))
+    log = rule_log or holdout.RuleLog(config.RULE_LOG_DB)
+    rules_view.register(app, db, log)
+    score_test_view.register(app, db, CurrencyLog(log.path))
     search_view.register(app, finder_mod.CompanyFinder(companies, queries.latest_closes(con)))
     _navigation_callbacks(app, {c["ticker"] for c in companies})
     _compare_callbacks(app, db, {c["ticker"]: c["name"] for c in companies})

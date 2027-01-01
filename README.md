@@ -214,6 +214,8 @@ flowchart LR
         IND[indicators<br/>SMA, EMA, RSI, MACD, Bollinger, ATR]
         RBT[rules_backtest<br/>an indicator rule on past prices:<br/>costs, stops, limits, ledger]
         SBT[screen_backtest<br/>thirds by a past multiple:<br/>costs, gap, t-statistic]
+        CBT[currency_backtest<br/>the currency score on past rates:<br/>size, brake, ledger]
+        CCH[currency_chance<br/>1,000 random rankings,<br/>sealed months]
         CHN[chance<br/>1,000 random rules, shuffled days,<br/>deflated Sharpe ratio]
         HLD[holdout<br/>last 25% sealed until the rule<br/>is locked, openings recorded]
         RLDB[(rule_tests.sqlite<br/>settings tried, openings)]
@@ -291,6 +293,8 @@ flowchart LR
     DB --> MH & EP --> APP & EVAL
     SCR --> SCAT --> APP
     DB --> CUR --> APP
+    CUR --> CBT --> CCH --> APP
+    CHN & HLD --> CCH
     EXT & APP --> CTR --> EVAL
     VAL --> SURF & BT & EP
     DB & VAL --> PROJ --> APP

@@ -6,7 +6,8 @@ carry, growth, inflation and trend, and how the five add up to its score.
 - the chosen currency month by month, in the same parts;
 - its working: value, average, standard deviation, z-score, points and part of
   the score per factor, then every published figure behind them with its
-  series and the day it became known, and CFTC positioning as context.
+  series and the day it became known, and CFTC positioning as context;
+- 'Test this score' (views/currency_backtest.py): the ranking on past rates.
 
 /?currency=JPY opens the tab on the yen; the Company view's table of revenue by
 country links here (currency_link).
@@ -28,6 +29,7 @@ from . import theme
 from .chart_data import graph_with_data
 from .common import FIN_TABLE, field_label, none_figure
 from .compare import GRAPH_CONFIG, transition
+from .currency_backtest import score_test_section
 from .terminal import cell_ink
 
 GROUND = "raised"
@@ -399,7 +401,8 @@ def currencies_view(con) -> html.Div:
         html.Div(className="mt-3", children=_card("The working", [
             html.Div(id="cur-detail", className="small")], "cur-detail-card")),
         html.Div(className="mt-3", children=_card("How the score is made", [
-            html.Div(method(con), id="cur-method", className="small")], "cur-method-card"))])
+            html.Div(method(con), id="cur-method", className="small")], "cur-method-card")),
+        score_test_section(con)])
 
 
 def register(app, db) -> None:

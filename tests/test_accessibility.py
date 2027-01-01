@@ -88,10 +88,10 @@ def test_every_control_has_a_label(app):
     # scatter axes, one for the symbol the Watchlist's drawdown chart draws,
     # one for the fiscal year of the Segments card's exchange rate block, one
     # for the ranking date of the Screener's screen test, two for the month
-    # and the currency of the Currencies tab).
+    # and the currency of the Currencies tab and one for the year of its ledger).
     kinds = [type(c).__name__ for c, _ in controls]
     assert kinds.count("Slider") == len(val.SPECS) + len(val.RI_SPECS) == 15
-    assert kinds.count("Dropdown") == 19
+    assert kinds.count("Dropdown") == 20
 
 
 def test_slider_labels_point_at_the_slider_and_say_the_unit(app):

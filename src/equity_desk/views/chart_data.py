@@ -183,6 +183,22 @@ CHARTS: dict[str, ChartSpec] = {
         "Score and its parts by month end", "mart.currency_factors and mart.currency_scores (dbt): every "
         "month end since January 2015, each on the figures known that day.", "Month end",
         "part of the score", 3),
+    "ct-equity": ChartSpec(
+        "Score test: equity at the cost set and at twice the cost", "currency_backtest.py on "
+        "mart.currency_scores and the H.10 rates of staging.stg_macro_values: $10,000 plus exchange rate gains "
+        "and interest less cost at each daily rate, before the sealed months.", "Date", "US$"),
+    "ct-drawdown": ChartSpec(
+        "Score test: drawdown and the days the brake was reached", "The equity of the chart above over its "
+        "highest earlier value, minus 1 (currency_backtest.py).", "Date", "%",
+        extras=((0, "Brake"),)),
+    "ct-split": ChartSpec(
+        "Score test: gain by year, split into exchange rate, interest and cost", "The ledger's three parts "
+        "added up by the year a position was closed (currency_backtest.py).", "Year", "US$"),
+    "ct-chance": ChartSpec(
+        "Score test: Sharpe ratios of 1,000 random rankings", "currency_chance.py: each month's currencies in a "
+        "random order (seed 211), run through the same simulation at the cost set. One bin starts exactly at the "
+        "score's own Sharpe ratio.", "Bin centre (Sharpe ratio a year)", "random rankings", 0,
+        extras=((0, "Bin"), (1, "Against the score"))),
     "dcf-surface": ChartSpec(
         "3D view: value per share", "The DCF (valuation.dcf) at every pair of the two inputs "
         "with the other sliders held; the price plane is the latest stored close.",

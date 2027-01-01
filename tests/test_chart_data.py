@@ -278,6 +278,9 @@ def figures(wh) -> dict:
     from equity_desk.views import currencies as cur_view
     out["cur-heat"], out["cur-rank"], _ = cur_view.month_panel(wh, "2026-12-31", "JPY", dark=True)
     out["cur-history"] = cur_view.currency_panel(wh, "2026-12-31", "JPY", dark=False)[0]
+    # The score test before its sealed months.
+    from equity_desk.views import currency_backtest as ct_view
+    (out["ct-equity"], out["ct-drawdown"], out["ct-split"], out["ct-chance"]) = ct_view.test_panel(wh)[2:]
     _, out["rates-curve KO"], out["rates-history KO"] = rates_block(wh, inputs, {}, 1, dark=True)
     _, out["rates-curve AAPL"], out["rates-history AAPL"] = rates_block(
         wh, val.company_inputs(wh, "AAPL"), {}, 5, dark=False)
@@ -377,7 +380,7 @@ def test_every_chart_with_a_toggle_is_checked(figures):
                                  "dcf-attribution", "ri-attribution",
                                  "dcf-surface rate_growth", "dcf-surface growth_margin",
                                  "dcf-exit-grid", "dcf-beta", "rates-curve KO", "rates-curve AAPL", "countries-chart",
-                                 "cur-heat", "cur-rank", "cur-history", "credit-chart KO", "credit-chart NVDA",
+                                 "cur-heat", "cur-rank", "cur-history", "ct-chance", "ct-drawdown", "ct-equity", "ct-split", "credit-chart KO", "credit-chart NVDA",
                                  "ep-chart KO", "ep-chart CRM",
                                  "rates-history KO", "rates-history AAPL", "history-chart KO", "history-chart INTC",
                                  "dupont-chart KO", "dupont-chart JPM", "dupont-chart MCD",
