@@ -7,8 +7,10 @@ from __future__ import annotations
 import json
 import re
 import sqlite3
+from concurrent.futures import ProcessPoolExecutor
 from dataclasses import replace
 from datetime import date, timedelta
+from multiprocessing import get_context
 from pathlib import Path
 
 import duckdb
@@ -26,6 +28,7 @@ from equity_desk.views import rules_backtest as rbv
 from equity_desk.views import written_rule as view
 
 ROOT = Path(__file__).resolve().parents[1]
+SAVED = ROOT / "results" / "rule_loop.json"
 
 
 def cond(text: str) -> rt.Cond:
@@ -352,6 +355,31 @@ def test_the_holdout_opens_once_as_unseen_for_a_written_rule(wh, citi, tmp_path)
     assert f"with '{rule.label}'" in chance_view.seal_sentence(wh, log, "C")
 
 
+# ------------------------------------------------------------------ prices without a pattern
+
+def test_at_most_5_percent_of_ideas_pass_on_prices_without_a_pattern():
+    saved = json.loads(SAVED.read_text())
+    assert saved["run"]["command"] == "python -m equity_desk.rule_loop --workers 24 --out results/rule_loop.json"
+    assert saved["run"]["uncommitted_code_or_data"] is False
+    assert saved["ideas"] == list(loop.IDEAS) and saved["max_rewrites"] == 3
+    for name in ("no_pattern", "planted_trend"):
+        part = saved[name]
+        again = json.loads(json.dumps(loop.count(part["rows"])))
+        assert again == {k: part[k] for k in again}
+        assert all(1 <= r["versions"] == len(r["failed"]) <= 4 for r in part["rows"])
+    null, trend = saved["no_pattern"], saved["planted_trend"]
+    assert null["ideas"] == 1_000 and null["rate"] <= 0.05
+    # The loop can pass something: a real trend is found far more often.
+    assert trend["rate"] > 10 * null["rate"] and trend["passed"] > 0
+    # One series of every idea drawn again, the false passes, and a pass on the trend.
+    rows = null["rows"][:len(loop.IDEAS)] + [r for r in null["rows"] if r["status"] == loop.SURVIVING][:2]
+    jobs = [(r["seed"], r["idea"], saved["closes"], 0.0) for r in rows]
+    found = next(r for r in trend["rows"] if r["status"] == loop.SURVIVING)
+    jobs.append((found["seed"], found["idea"], saved["closes"], trend["trend_a_day"]))
+    with ProcessPoolExecutor(4, mp_context=get_context("spawn")) as pool:
+        assert list(pool.map(loop.simulated_idea, jobs)) == [*rows, found]
+
+
 # ------------------------------------------------------------------ the section
 
 @pytest.fixture
@@ -477,3 +505,23 @@ def test_the_model_button_needs_a_model_and_its_sentence_is_only_proposed(wh):
     assert text.startswith("buy when RSI") and "Proposed by the local model fake" in source
     assert view.proposal(Model(None), "x") == (None, view.NO_MODEL_ANSWER)
     assert view.proposal(Model(""), "x") == (None, view.NO_MODEL_ANSWER)
+
+
+def test_the_readme_and_the_guide_quote_this_run_and_this_benchmark(wh, citi):
+    readme, guide = (" ".join((ROOT / p).read_text(encoding="utf-8").split())
+                     for p in ("README.md", "docs/HOW_IT_WORKS.md"))
+    saved = json.loads(SAVED.read_text())
+    null, trend = saved["no_pattern"], saved["planted_trend"]
+    assert f"{null['passed']} of 1,000 ideas ({null['rate']:.1%}) survives" in readme
+    assert f"{null['passed']} of 1,000 survives ({null['rate']:.1%})" in guide
+    assert f"{trend['passed']} of {trend['ideas']} survive" in readme
+    assert f"{trend['passed']} of {trend['ideas']} survive" in guide
+    assert f"At some point {null['passed_the_chance_check_in_some_version']} of them passed the chance" in guide
+    for v in citi[1].versions:
+        row = re.search(rf"\| {v.number} \|[^|]*\| {v.trades} \| \$([\d,.]+) \| \$([\d,.]+) \|", guide)
+        assert row and row.groups() == (f"{v.final:,.2f}", f"{v.hold_final:,.2f}")
+    last = citi[1].versions[-1]
+    assert f"ended at ${last.final:,.2f} against ${last.hold_final:,.2f} for buy and hold" in readme
+    assert "326 of 1,000 random rules" in last.checks[2].text
+    from test_rule_text import READ, REFUSED
+    assert f"{len(READ) + len(REFUSED)} sentences in `tests/test_rule_text.py`, {len(REFUSED)} of them" in guide
