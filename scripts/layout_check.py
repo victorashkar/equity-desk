@@ -431,8 +431,9 @@ def watchlist_motion(page: Page, base: str) -> tuple[dict, list[str]]:
 
 
 CURRENCIES_READY_JS = ("document.getElementById('currencies-view').checkVisibility() && "
-                       "document.querySelectorAll('#currencies-view .dash-graph .main-svg').length >= 3 && "
+                       "document.querySelectorAll('#currencies-view .dash-graph .main-svg').length >= 7 && "
                        "document.querySelector('#cur-inputs-table') !== null && "
+                       "document.querySelector('#ct-ledger-table') !== null && "
                        "!document.querySelector('[data-dash-is-loading=\"true\"]')")
 
 

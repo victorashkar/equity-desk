@@ -163,7 +163,7 @@ def tried_sentence(c: cc.Chance, v: ch.Verdict) -> str:
 
 def _layout(fig: go.Figure, name: str, t: dict, height: int, reduced: bool) -> None:
     fig.update_layout(template=theme.plotly_template(name, GROUND), height=height, hovermode="x unified",
-                      margin=dict(l=72, r=8, t=8, b=44), transition=transition(reduced),
+                      margin=dict(l=88, r=8, t=8, b=44), transition=transition(reduced),
                       hoverlabel=dict(font_size=theme.px(t["text-xs"])),
                       legend=dict(orientation="h", y=1.02, yanchor="bottom", x=0))
 
@@ -243,7 +243,7 @@ def split_figure(c: cc.Chance | None, dark: bool = True, reduced: bool = False) 
                              marker=dict(symbol="diamond", size=9, color=t["text"], line=dict(color=t[GROUND], width=2))))
     _layout(fig, name, t, 300, reduced)
     fig.update_layout(barmode="relative", bargap=0.35)
-    fig.update_xaxes(type="category", title_text="Year", title_standoff=8)
+    fig.update_xaxes(type="category", title_text="Year", title_standoff=8, automargin=True)
     fig.update_yaxes(title_text="Gain (US$)", tickprefix="$", tickformat=",.0f", zeroline=True,
                      zerolinecolor=t["border-strong"])
     return fig
@@ -428,7 +428,8 @@ def score_test_section(con) -> html.Section:
         html.Div(id="ct-ledger", className="small"),
         html.H3("The sealed months", className="h6 mt-3"),
         html.P(id="ct-seal", className="small mb-2"),
-        dbc.Button("Lock these settings and open the sealed months", id="ct-lock", color="primary", size="sm", n_clicks=0),
+        dbc.Button("Lock these settings and open the sealed months", id="ct-lock", color="primary", size="sm", n_clicks=0,
+                   className="align-self-start"),
         html.Div(id="ct-holdout", className="small mt-2", **{"aria-live": "polite"}),
         html.H3("Limits", className="h6 mt-3"),
         html.Div([html.Ul([html.Li(x) for x in LIMITS], className="ps-3 mb-2"), *missing_panel(months)],

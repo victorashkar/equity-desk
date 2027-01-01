@@ -234,7 +234,7 @@ h6 { font-size: var(--ed-text-md); font-weight: 600; }
 .rb-ledger .fin-table th:first-child { min-width: 0; }     /* a trade's number, not a name */
 .ed-scroll-table .fin-table th:first-child { min-width: 0; }  /* a ticker, not a name */
 .ed-scroll-table .fin-table thead th { white-space: normal; vertical-align: bottom; }
-#sb-table th:first-child, #sb-gap-table th:first-child { min-width: 0; white-space: normal; }
+#sb-table th:first-child, #ct-table th:first-child, #sb-gap-table th:first-child { min-width: 0; white-space: normal; }
 .sb-date { max-width: 16rem; }
 
 /* ------------------------------------------------ Company view: section menu and cards
