@@ -5572,7 +5572,7 @@ approximately" before the sentence that says "138,200 employees". The tool is
 a fast way to the right page, not an answer.
 
 A search over the five companies takes a median 0.72 ms; over all 100,206
-passages of the 100 companies (the four Exhibit 13 documents included) a median 17 ms, after a one-off index build of about 8 seconds when the app
+passages of the 100 companies (the four Exhibit 13 documents included) a median 21 ms, after a one-off index build of about 10 seconds when the app
 starts.
 
 ## 12. The Ask tab: an assistant that has to show its sources
@@ -6649,7 +6649,7 @@ be checked.
 
 Each file starts with a `run` block. For the run behind the current README
 it says: command `python -m equity_desk.bench`, started 1 January 2027 at
-04:24, an Apple M3 Ultra with 28 cores and 96 GB of memory, macOS 26.5.1,
+08:05, an Apple M3 Ultra with 28 cores and 96 GB of memory, macOS 26.5.1,
 Python 3.11.16, and commit `79aa264` with no uncommitted changes. That last
 part matters: if someone edits the code and measures before saving the edit
 in git, the record says so and a test fails.
