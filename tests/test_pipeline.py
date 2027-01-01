@@ -390,16 +390,17 @@ def test_schema_tests_pass_on_the_extract(tmp_path):
     fiscal_year_rates and of currency_effects, positive rates in force on
     their date, weights adding up to one, the reason vocabulary, an effect
     exactly where there is no reason, and the two effects summing to the
-    reported change within $1. 35 on the macro tables (issue #209) make 535."""
+    reported change within $1. 35 on the macro tables (issue #209) make 535, and 23 on the currency scores and
+    their written tables (issue #210) make 558."""
     db = _computed_warehouse(tmp_path)
     out = pipeline.schema_tests(db, "2026-12-22", tmp_path / "dbt")
     assert out["ran"] is True
-    assert (out["tests"], out["pass"], out["warn"], out["fail"], out["error"]) == (535, 533, 2, 0, 0)
+    assert (out["tests"], out["pass"], out["warn"], out["fail"], out["error"]) == (558, 556, 2, 0, 0)
     assert out["failed"] == []
     assert out["warned"] == ["buybacks_negative_for_review (1 rows)",
                             "net_margin_above_1_for_review (1 rows)"]
     assert pipeline.format_schema_tests(out).startswith(
-        "dbt schema tests: 535 run, 533 pass, 2 warn, 0 fail, 0 error")
+        "dbt schema tests: 558 run, 556 pass, 2 warn, 0 fail, 0 error")
 
 
 @needs_dbt

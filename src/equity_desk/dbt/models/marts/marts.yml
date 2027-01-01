@@ -2442,3 +2442,87 @@ models:
           - accepted_range:
               name: macro_fx_check_difference_is_no_quote_mistake
               arguments: {min_value: -0.2, max_value: 0.2}
+  - name: currency_factor_inputs
+    description: >
+      Every published figure behind every factor of the currency scores, one
+      row per currency, factor, month end and input, as known that day, with
+      its period, known date and series, or the reason it is missing
+      (currencies.py, rule 1).
+    data_tests:
+      - unique_combination:
+          name: currency_inputs_one_row_per_currency_factor_month_and_leg
+          arguments:
+            columns: [month_end, currency, factor, leg]
+      - expression_is_true:
+          name: currency_inputs_known_by_the_month_end
+          arguments:
+            expression: value is null or (known_on <= month_end and known_on >= period_end)
+      - expression_is_true:
+          name: currency_inputs_value_or_reason_never_both
+          arguments:
+            expression: (value is null) = (reason is not null)
+    columns:
+      - name: series_id
+        data_tests:
+          - relationships:
+              name: currency_inputs_series_is_in_the_written_table
+              arguments:
+                to: source('raw', 'macro_sources')
+                field: series_id
+  - name: currency_factors
+    description: >
+      The five factors per currency and month end: value, the mean and sample
+      standard deviation across the currencies, z-score, points (signed and
+      capped) and the part of the score (currencies.py, rules 2 and 3).
+    data_tests:
+      - unique_combination:
+          name: currency_factors_one_row_per_currency_factor_and_month
+          arguments:
+            columns: [month_end, currency, factor]
+      - expression_is_true:
+          name: currency_factors_points_or_reason_never_both
+          arguments:
+            expression: (points is null) = (reason is not null)
+      - expression_is_true:
+          name: currency_factors_contribution_only_from_points
+          arguments:
+            expression: contribution is null or points is not null
+      - expression_is_true:
+          name: currency_factors_z_scores_average_zero
+          arguments:
+            expression: >
+              not exists (select 1 from {{ ref('currency_factors') }} where z is not null
+              group by month_end, factor having abs(avg(z)) > 1e-9)
+    columns:
+      - name: points
+        data_tests:
+          - accepted_range:
+              name: currency_factors_points_within_the_cap
+              arguments: {min_value: -2, max_value: 2}
+  - name: currency_scores
+    description: >
+      One score per currency and month end, the average of its factors' points,
+      with its rank, or the reason there is none (currencies.py, rule 4).
+    data_tests:
+      - unique_combination:
+          name: currency_scores_one_row_per_currency_and_month
+          arguments:
+            columns: [month_end, currency]
+      - expression_is_true:
+          name: currency_scores_score_or_reason_never_both
+          arguments:
+            expression: (score is null) = (reason is not null)
+      - expression_is_true:
+          name: currency_scores_need_four_factors
+          arguments:
+            expression: (score is not null) = (factors >= 4)
+      - expression_is_true:
+          name: currency_scores_missing_factors_are_named
+          arguments:
+            expression: (missing is null) = (factors = 5)
+    columns:
+      - name: score
+        data_tests:
+          - accepted_range:
+              name: currency_scores_within_the_cap
+              arguments: {min_value: -2, max_value: 2}
