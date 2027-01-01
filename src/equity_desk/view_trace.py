@@ -3936,6 +3936,8 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--tickers", nargs="*", help="only these companies (default: all)")
     ap.add_argument("--screener", action="store_true",
                     help="trace the Screener, its scatter and the Compare tab instead (screener_trace.py)")
+    ap.add_argument("--currencies", action="store_true",
+                    help="trace the Currencies tab on every month end and currency instead (currency_trace.py)")
     ap.add_argument("--out", type=Path, help="write the full result as JSON here")
     ap.add_argument("--max-failures", type=int, default=60)
     args = ap.parse_args(argv)
@@ -3943,7 +3945,11 @@ def main(argv: list[str] | None = None) -> None:
     from .warehouse import build
     con = build(":memory:", config.EXTRACT_DIR, today=EVAL_TODAY)
     t0 = time.perf_counter()
-    if args.screener:
+    if args.currencies:
+        from . import currency_trace
+        result = currency_trace.run(con, currency_trace.recompute())
+        text = currency_trace.report(result.summary(args.max_failures))
+    elif args.screener:
         from . import screener_trace
         result = screener_trace.run(context(con))
         text = screener_trace.report(result.summary(args.max_failures))

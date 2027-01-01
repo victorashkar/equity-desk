@@ -382,14 +382,15 @@ def test_frozen_scores_are_produced_by_this_code(wh):
 def test_check_command_prints_the_totals_and_exits_1_when_a_score_drops(tmp_path, capsys):
     # The command CI runs, against a copy of the frozen file in which one score
     # (answer accuracy 0.964481, i.e. 353 of 366) has been raised to 1.0, the
-    # number of checks to 3,544,091, one more than the suite has, and the number
+    # number of checks to 3,910,719, one more than the suite has, and the number
     # of Company view figures to 1,826,726. All three must be reported as drops
     # and the command must exit 1, which fails the CI step.
     frozen = json.loads(E.SCORES_FILE.read_text())
-    assert frozen["counts"] == {"questions": 540, "checks": 3544090, "checks_passed": 3544046,
+    assert frozen["counts"] == {"questions": 540, "checks": 3910718, "checks_passed": 3910674,
+                                "currencies_view_figures": 335524,
                                 "company_view_figures": 1826725, "screener_view_figures": 615890}
     frozen["scores"]["answer_accuracy"] = 1.0
-    frozen["counts"]["checks"] = 3544091
+    frozen["counts"]["checks"] = 3910719
     frozen["counts"]["company_view_figures"] = 1826726
     raised = tmp_path / "raised.json"
     raised.write_text(json.dumps(frozen))
@@ -397,7 +398,7 @@ def test_check_command_prints_the_totals_and_exits_1_when_a_score_drops(tmp_path
         E.main(["--check", "--scores", str(raised)])
     assert e.value.code == 1
     out, err = capsys.readouterr()
-    assert "Financial checks: 3,544,046 of 3,544,090 pass (100.00%)" in out
+    assert "Financial checks: 3,910,674 of 3,910,718 pass (100.00%)" in out
     # 248,999 daily rows + 102 sources + 102 end dates + 41 splits
     assert "  price: 249,244 of 249,244 (100.00%)" in out
     # 2,297 calendar quarters + 31,177 quarterly values + 13 fallback 10-Qs
@@ -450,9 +451,13 @@ def test_check_command_prints_the_totals_and_exits_1_when_a_score_drops(tmp_path
     # 52,156 FRED rows + 1,333 OECD rows + macro_monthly's 10 currencies x
     # 5 concepts x 144 month ends (7,200) + 414 quarter ends against the Treasury
     assert "  macro: 61,103 of 61,103 (100.00%)" in out
+    # 9 currencies x 144 month ends x (18 inputs + 5 factors + 1 score)
+    assert "  currency_scores: 31,104 of 31,104 (100.00%)" in out
+    # every printed figure of the Currencies tab, each month end and currency
+    assert "  currencies_view: 335,524 of 335,524 (100.00%)" in out
     assert "Questions: 540 (366 answerable)" in out
     assert "answer_accuracy fell from 100.0000% to 96.7213%" in err
-    assert "number of checks fell from 3544091 to 3544090" in err
+    assert "number of checks fell from 3910719 to 3910718" in err
     assert "number of company_view_figures fell from 1826726 to 1826725" in err
     assert "No score below" not in out
 

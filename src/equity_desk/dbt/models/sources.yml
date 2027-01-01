@@ -187,6 +187,38 @@ sources:
         columns:
           - name: concept
             data_tests: [not_null, unique]
+      - name: currency_factors
+        description: >
+          The five factors of the currency scores: what each measures, its
+          sign and the reason for it (data/reference/currency_factors.csv).
+        columns:
+          - name: factor
+            data_tests:
+              - not_null
+              - unique
+              - accepted_values:
+                  name: currency_factor_list
+                  arguments:
+                    values: [rates, carry, growth, inflation, trend]
+          - name: sign
+            data_tests:
+              - not_null
+              - accepted_values:
+                  name: currency_factor_sign_is_plus_or_minus_one
+                  arguments:
+                    values: [1, -1]
+                    quote: false
+          - name: sign_reason
+            data_tests: [not_null]
+      - name: currency_score_rules
+        description: >
+          The cap on a z-score and the fewest currencies and factors, each with
+          its reason (data/reference/currency_score_rules.csv).
+        columns:
+          - name: rule
+            data_tests: [not_null, unique]
+          - name: value
+            data_tests: [not_null]
       - name: macro_sources
         description: What each macro file says about its series, with its address and retrieval date.
         columns:

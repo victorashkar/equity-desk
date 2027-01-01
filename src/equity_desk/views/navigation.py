@@ -1,5 +1,5 @@
 """Where the address takes the app, and what the app writes back into it:
-the Compare selection (?compare=KO,PM), the company (?ticker=KO) and the
+the Compare selection (?compare=KO,PM), a currency (?currency=JPY), the company (?ticker=KO) and the
 Trends card's mode (?ticker=KO&trends=q); the moved valuation sliders
 (?ticker=KO&g=0.04) are views/address.py's and are kept here. app.py wires it to the one
 callback that owns the address. A company picked in the navbar search
@@ -14,6 +14,7 @@ from dash import no_update
 
 from .. import compare as cmp
 from .address import valuation_part
+from .currencies import currency_from_search
 from .trends import mode_from_search, search_for
 
 
@@ -36,6 +37,7 @@ def open_from_link(trigger, search, chosen, mode, ticker, known: set[str],
     the company. A new Compare selection goes into the address
     (?compare=KO,PM), so the page can be shared and reopened; at most four
     companies are kept. /?compare=KO,PM opens the Compare tab with them,
+    /?currency=JPY the Currencies tab on that currency (views/currencies.py),
     /?ticker=XYZ (screener and peer links) that company in the Company tab and
     /?ticker=XYZ&trends=q with the Trends card by quarter. Switching the mode,
     or the company while the address names one, rewrites the address. The moved
@@ -73,6 +75,8 @@ def open_from_link(trigger, search, chosen, mode, ticker, known: set[str],
     if picked:
         return no_update, "compare", picked, no_update, no_update
     named = parse_qs((search or "").lstrip("?")).get("ticker", [None])[0]
+    if named is None and currency_from_search(search):
+        return no_update, "currencies", no_update, no_update, no_update
     if trigger == "url" and named is None:
         return no_update, "screener", no_update, no_update, no_update
     if named not in known:

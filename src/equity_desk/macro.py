@@ -63,6 +63,9 @@ SKIPPED = (f"FRED skipped: {KEY_VARIABLE} is not set, so the FRED files already 
 
 SERIES_FILE = config.ROOT / "data" / "reference" / "macro_series.csv"
 CONCEPTS_FILE = config.ROOT / "data" / "reference" / "macro_concepts.csv"
+# The factors and rules of the currency scores (currencies.py).
+FACTORS_FILE = config.ROOT / "data" / "reference" / "currency_factors.csv"
+RULES_FILE = config.ROOT / "data" / "reference" / "currency_score_rules.csv"
 PREFIX = "macro/"
 META_FILE = "macro/fred_series.json"     # title, units, first vintage of each FRED series
 OECD_FILE = "macro/oecd.csv"
@@ -197,7 +200,8 @@ def write_rows(path: Path, columns: tuple[str, ...], rows: list[dict]) -> None:
 
 # ------------------------------------------------------------ the warehouse
 def load(con, extract_dir: Path, manifest: dict) -> None:
-    """raw.macro_series and raw.macro_concepts (the written tables),
+    """raw.macro_series, raw.macro_concepts, raw.currency_factors and
+    raw.currency_score_rules (the written tables),
     raw.macro_observations (every value as published) and raw.macro_sources
     (what FRED says about each series). A series without a file has no rows."""
     import pandas as pd
@@ -216,6 +220,13 @@ def load(con, extract_dir: Path, manifest: dict) -> None:
                 "CAST(nullif(max_age_months, '') AS INTEGER) AS max_age_months, "
                 "CAST(nullif(max_age_months_quarterly, '') AS INTEGER) AS max_age_months_quarterly "
                 "FROM macro_concepts_df")
+    con.register("currency_factors_df", pd.DataFrame(read_table(FACTORS_FILE), dtype=str))
+    con.execute("CREATE OR REPLACE TABLE raw.currency_factors AS SELECT factor, "
+                "CAST(position AS INTEGER) AS position, label, measure, unit, "
+                "CAST(sign AS INTEGER) AS sign, sign_reason FROM currency_factors_df")
+    con.register("currency_rules_df", pd.DataFrame(read_table(RULES_FILE), dtype=str))
+    con.execute("CREATE OR REPLACE TABLE raw.currency_score_rules AS SELECT rule, "
+                "CAST(value AS DOUBLE) AS value, reason FROM currency_rules_df")
     rows, sources = [], []
     meta = json.loads((extract_dir / META_FILE).read_text()) if META_FILE in manifest else {}
     for sid in dict.fromkeys(s["series_id"] for s in table if s["provider"] == "FRED"):

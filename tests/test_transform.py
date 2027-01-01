@@ -28,7 +28,8 @@ MARTS = ["fundamentals_wide", "ratios", "valuation_snapshot", "freshness", "revi
          "screen_holdings", "screen_months", "segment_revenue",
          "segment_profit", "fiscal_year_rates", "currency_effects",
          "warranted_sample", "warranted_fits", "warranted_multiples",
-         "macro_monthly", "macro_fx_check"]
+         "macro_monthly", "macro_fx_check", "currency_factor_inputs", "currency_factors",
+         "currency_scores"]
 
 HAS_DBT = bool(shutil.which("dbt") or Path(sys.executable).with_name("dbt").exists())
 needs_dbt = pytest.mark.skipif(not HAS_DBT, reason="dbt-duckdb not installed")

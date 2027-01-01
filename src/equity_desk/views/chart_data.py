@@ -63,6 +63,8 @@ class ChartSpec:
     # by the axis titles, the label column from customdata[label_index].
     points: bool = False
     label_index: int = 0
+    # Horizontal bars stacked into a total: one row per bar, one column per part.
+    stacked: bool = False
 
 
 SEC_SOURCE = ("SEC EDGAR XBRL company facts of each 10-K (and 10-Qs for the TTM), as stored "
@@ -168,6 +170,19 @@ CHARTS: dict[str, ChartSpec] = {
         "day it became known and its age are in the Source columns.", "Country",
         "percentage points", extras=((0, "Rate"), (1, "US rate"), (2, "Month"),
                                      (3, "Source and age"))),
+    "cur-heat": ChartSpec(
+        "Points of each currency by factor", "mart.currency_factors (dbt) over the macro layer: each "
+        "factor's z-score across the currencies that have it, times its sign, held at the limit. The "
+        "values, averages and published figures are in the tables of 'The working'.", "Currency",
+        "points"),
+    "cur-rank": ChartSpec(
+        "Scores ranked, with each factor's part", "mart.currency_factors and mart.currency_scores (dbt): "
+        "points divided by the number of factors the currency has; the parts add up to the score.",
+        "Currency", "part of the score", 3, stacked=True),
+    "cur-history": ChartSpec(
+        "Score and its parts by month end", "mart.currency_factors and mart.currency_scores (dbt): every "
+        "month end since January 2015, each on the figures known that day.", "Month end",
+        "part of the score", 3),
     "dcf-surface": ChartSpec(
         "3D view: value per share", "The DCF (valuation.dcf) at every pair of the two inputs "
         "with the other sliders held; the price plane is the latest stored close.",
@@ -439,6 +454,15 @@ def _bars(spec: ChartSpec, traces: list[tuple[int, dict]]) -> str:
     return _table(spec.title, heads, rows)
 
 
+def _stacked(spec: ChartSpec, traces: list[tuple[int, dict]]) -> str:
+    """Stacked horizontal bars: each part and the total side by side, a
+    missing part "not available". Every trace lists the same bars in order."""
+    heads = [spec.category] + [f"{_name(t, i)} ({spec.unit})" for i, t in traces]
+    rows = ["<tr>" + _row_head(y) + "".join(_num(t["x"][r], spec.decimals) for _, t in traces) + "</tr>"
+            for r, y in enumerate(traces[0][1]["y"])]
+    return _table(spec.title, heads, rows)
+
+
 def _surface(spec: ChartSpec, scene: dict, i: int, t: dict) -> str:
     xt, yt = _axis_title(scene, "xaxis"), _axis_title(scene, "yaxis")
     heads = [f"{yt} (rows) by {xt} (columns)"] + [f"{x:,.2f}" for x in t["x"]]
@@ -534,7 +558,7 @@ def figure_tables(figure: dict | None, spec: ChartSpec) -> list[str]:
             else:
                 group.append((i, t))
     if bars:
-        out.insert(0, _bars(spec, bars))
+        out.insert(0, (_stacked if spec.stacked else _bars)(spec, bars))
     out[:0] = [_wide(spec, g) for g in wide_groups]
     return out
 

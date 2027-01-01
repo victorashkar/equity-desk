@@ -1,0 +1,4 @@
+rule,value,reason
+cap,2,"One extreme reading must not decide the score. With nine currencies no z-score can pass 2.67 (8 divided by the square root of 9), so a cap of 3 would never bind."
+min_currencies,5,"A mean and a standard deviation of fewer than 5 values say little about where a currency stands."
+min_factors,4,"A currency with fewer than 4 of the 5 factors has no score."
