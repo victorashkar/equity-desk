@@ -6650,7 +6650,7 @@ be checked.
 Each file starts with a `run` block. For the run behind the current README
 it says: command `python -m equity_desk.bench`, started 1 January 2027 at
 04:24, an Apple M3 Ultra with 28 cores and 96 GB of memory, macOS 26.5.1,
-Python 3.11.16, and commit `3bd806a` with no uncommitted changes. That last
+Python 3.11.16, and commit `79aa264` with no uncommitted changes. That last
 part matters: if someone edits the code and measures before saving the edit
 in git, the record says so and a test fails.
 
