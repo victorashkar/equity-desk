@@ -2350,3 +2350,95 @@ models:
                   - ROIC not available
                   - revenue growth not available
                   - payout not available
+
+  - name: macro_monthly
+    description: >
+      One row per currency, concept and month since January 2015: the newest
+      figure known on the month's last day, as it stood that day, with its
+      period, the date it became known, its age, or the reason there is none
+      (macro.py, rule 4).
+    data_tests:
+      - unique_combination:
+          name: macro_one_row_per_currency_concept_and_month
+          arguments:
+            columns: [currency, concept, month_end]
+      - expression_is_true:
+          name: macro_every_currency_concept_and_month_has_a_row
+          arguments:
+            expression: >
+              (select count(*) from {{ ref('macro_monthly') }})
+              = (select count(distinct currency) * count(distinct concept) * count(distinct month_end)
+                 from {{ ref('macro_monthly') }})
+      - expression_is_true:
+          name: macro_known_after_the_period_and_by_the_month_end
+          arguments:
+            expression: value is null or (known_on >= period_end and known_on <= month_end)
+      - expression_is_true:
+          name: macro_value_or_reason_never_both
+          arguments:
+            expression: (value is null) = (reason is not null)
+      - expression_is_true:
+          name: macro_value_has_its_period_and_source
+          arguments:
+            expression: >
+              value is null or (period_start is not null and known_on is not null
+              and age_months is not null and series_id is not null)
+      # Plausible ranges by concept; a percent taken for a fraction, or a rate
+      # quoted the wrong way round, falls outside.
+      - expression_is_true:
+          name: macro_values_in_their_accepted_ranges
+          arguments:
+            expression: >
+              value is null or case concept
+                when 'fx' then case when currency = 'JPY' then value between 0.004 and 0.02
+                                    when currency in ('SEK', 'NOK') then value between 0.05 and 0.25
+                                    else value between 0.4 and 2 end
+                when 'rate_3m' then value between -2 and 15
+                when 'yield_10y' then value between -2 and 15
+                when 'gdp_growth' then value between -25 and 25
+                when 'inflation' then value between -5 and 20
+              end
+    columns:
+      - name: currency
+        data_tests:
+          - not_null
+          - accepted_values:
+              name: macro_currency_list
+              arguments:
+                values: [USD, EUR, JPY, GBP, CAD, AUD, NZD, CHF, SEK, NOK]
+      - name: concept
+        data_tests:
+          - not_null
+          - accepted_values:
+              name: macro_concept_list
+              arguments:
+                values: [fx, rate_3m, yield_10y, gdp_growth, inflation]
+      - name: month_end
+        data_tests: [not_null]
+      - name: age_months
+        data_tests:
+          - accepted_range:
+              name: macro_age_within_the_limit
+              arguments: {min_value: 0, max_value: 6}
+  - name: macro_fx_check
+    description: >
+      The H.10 rate against the Treasury Reporting Rate of Exchange at every
+      quarter end, in units per US dollar, and whether the two are within 1%.
+    data_tests:
+      - unique_combination:
+          name: macro_fx_check_one_row_per_currency_and_quarter_end
+          arguments:
+            columns: [currency, quarter_end]
+      - expression_is_true:
+          name: macro_fx_check_rate_is_from_the_week_before_the_quarter_end
+          arguments:
+            expression: h10_date <= quarter_end and quarter_end - h10_date <= 7
+    columns:
+      - name: difference
+        data_tests:
+          - not_null
+          # Treasury's own rate can be far off in a quarter it set early; a
+          # rate quoted the wrong way round would be off by much more.
+          - accepted_range:
+              name: macro_fx_check_difference_is_no_quote_mistake
+              arguments: {min_value: -0.2, max_value: 0.2}

@@ -144,6 +144,66 @@ sources:
         columns:
           - name: currency
             data_tests: [not_null]
+      - name: macro_series
+        description: >
+          The written table of macro series (data/reference/macro_series.csv):
+          which series is which currency's which concept, its unit, quote and
+          transform, and the observation periods it serves (macro.py, rule 1).
+        data_tests:
+          - unique_combination:
+              name: macro_series_one_row_per_currency_concept_and_start
+              arguments:
+                columns: [currency, concept, used_from]
+          - expression_is_true:
+              name: macro_series_periods_do_not_overlap
+              arguments:
+                expression: >
+                  used_from <= used_to and not exists (
+                    select 1 from {{ source('raw', 'macro_series') }} o
+                    where o.currency = macro_series.currency and o.concept = macro_series.concept
+                    and o.series_id <> macro_series.series_id
+                    and o.used_from <= macro_series.used_to and macro_series.used_from <= o.used_to)
+        columns:
+          - name: currency
+            data_tests:
+              - not_null
+              - accepted_values:
+                  arguments:
+                    values: [USD, EUR, JPY, GBP, CAD, AUD, NZD, CHF, SEK, NOK]
+          - name: provider
+            data_tests:
+              - accepted_values:
+                  arguments:
+                    values: [FRED, OECD]
+          - name: transform
+            data_tests:
+              - accepted_values:
+                  arguments:
+                    values: [none, invert, growth_12m, growth_1q]
+      - name: macro_concepts
+        description: >
+          The five macro concepts with unit, publication lag and the oldest
+          age shown (data/reference/macro_concepts.csv).
+        columns:
+          - name: concept
+            data_tests: [not_null, unique]
+      - name: macro_sources
+        description: What each macro file says about its series, with its address and retrieval date.
+        columns:
+          - name: series_id
+            data_tests: [not_null, unique]
+      - name: macro_observations
+        description: >
+          Every value of every macro series as published, one row per series,
+          period and vintage (no vintage dates for the OECD's).
+        data_tests:
+          - unique_combination:
+              name: macro_observation_one_row_per_series_period_and_vintage
+              arguments:
+                columns: [series_id, period_start, realtime_start]
+        columns:
+          - name: value
+            data_tests: [not_null]
   - name: normalised
     schema: staging
     tables:

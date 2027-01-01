@@ -29,8 +29,9 @@ def test_validate_passes_on_the_committed_extract():
     # files (one per stock with a split event in its ten years) + 85 dividend
     # files (one per stock or ETF with a cash dividend in its ten years) + 100
     # files of revenue by segment (one per company) + 1 file of Treasury
-    # exchange rates = 559.
-    assert out["manifest_files"] == 1 + 200 + 13 + 5 + 15 + 10 + 104 + 25 + 85 + 100 + 1
+    # exchange rates + 51 macro files (49 FRED series, what FRED says about
+    # them, the OECD's series) = 610.
+    assert out["manifest_files"] == 1 + 200 + 13 + 5 + 15 + 10 + 104 + 25 + 85 + 100 + 1 + 51
     assert out["companies"] == 100
     assert out["treasury_files"] == 10
     assert out["exchange_rates_to"] == "2026-09-30"
@@ -129,12 +130,14 @@ def test_merge_manifest_replaces_only_its_own_part(extract_copy):
     """A market run must keep the 334 SEC entries (201, the 13 10-Q XBRL
     instance files, Citigroup's five 10-K extension files, the 15 per-class
     cover-page files and the 100 segment files) and drop the old price,
-    Treasury and exchange rate entries it replaces."""
+    Treasury and exchange rate entries it replaces. The 51 macro files (49
+    FRED series, what FRED says about them, and the OECD's) are fetched weekly."""
     new = [{"file": "prices/SPY.csv", "url": "u", "retrieved_at": "2026-12-23T23:00:00Z", "licence": "l"}]
     m = merge_manifest(extract_copy, MARKET_PREFIXES, new)
     names = [f["file"] for f in m["files"]]
     assert sum(n.startswith("sec/") for n in names) == 334
-    assert [n for n in names if not n.startswith("sec/")] == ["prices/SPY.csv"]
+    assert sum(n.startswith("macro/") for n in names) == 51
+    assert [n for n in names if not n.startswith(("sec/", "macro/"))] == ["prices/SPY.csv"]
     assert json.loads((extract_copy / "manifest.json").read_text())["files"] == m["files"]
 
 
@@ -387,16 +390,16 @@ def test_schema_tests_pass_on_the_extract(tmp_path):
     fiscal_year_rates and of currency_effects, positive rates in force on
     their date, weights adding up to one, the reason vocabulary, an effect
     exactly where there is no reason, and the two effects summing to the
-    reported change within $1."""
+    reported change within $1. 35 on the macro tables (issue #209) make 535."""
     db = _computed_warehouse(tmp_path)
     out = pipeline.schema_tests(db, "2026-12-22", tmp_path / "dbt")
     assert out["ran"] is True
-    assert (out["tests"], out["pass"], out["warn"], out["fail"], out["error"]) == (500, 498, 2, 0, 0)
+    assert (out["tests"], out["pass"], out["warn"], out["fail"], out["error"]) == (535, 533, 2, 0, 0)
     assert out["failed"] == []
     assert out["warned"] == ["buybacks_negative_for_review (1 rows)",
                             "net_margin_above_1_for_review (1 rows)"]
     assert pipeline.format_schema_tests(out).startswith(
-        "dbt schema tests: 500 run, 498 pass, 2 warn, 0 fail, 0 error")
+        "dbt schema tests: 535 run, 533 pass, 2 warn, 0 fail, 0 error")
 
 
 @needs_dbt

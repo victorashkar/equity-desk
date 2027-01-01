@@ -34,7 +34,7 @@ from pathlib import Path
 import duckdb
 import pandas as pd
 
-from . import config
+from . import config, macro
 
 SCOPES = ("fundamentals", "market", "all")
 
@@ -147,6 +147,11 @@ def fetch(scope: str, extract_dir: Path = config.EXTRACT_DIR, raw_dir: Path = co
     out: dict = {"scope": scope}
     sec, other, yahoo = f.sec_client(raw_dir), f._other_client(raw_dir), f._yahoo_client(raw_dir)
     clients = (sec, other, yahoo)
+    if scope != "market":
+        # Weekly is enough: the H.10 rates come out once a week, the other
+        # macro series once a month or quarter.
+        fred, oecd = macro.fred_client(raw_dir), macro.oecd_client(raw_dir)
+        clients += (oecd,) if fred is None else (fred, oecd)
     with _locked(_extract_lock(extract_dir)), _printed_requests(clients):
         years = f.treasury_years(as_of)
         if scope == "all":
@@ -158,6 +163,8 @@ def fetch(scope: str, extract_dir: Path = config.EXTRACT_DIR, raw_dir: Path = co
             m = f.fetch_market(extract_dir, raw_dir, years=years, refresh=refresh,
                                other=other, yahoo=yahoo)
         out["manifest_files"] = len(m["files"])
+        if scope in ("fundamentals", "all"):
+            out["macro"] = f.fetch_macro(extract_dir, raw_dir, refresh=refresh, fred=fred, oecd=oecd)
         if scope != "fundamentals":
             out["treasury_years"] = [years[0], years[-1]]
         if scope in ("fundamentals", "all"):
@@ -279,6 +286,46 @@ def _check_exchange_rates(listed, extract_dir: Path, errors: list[str]) -> str |
     return max(r["record_date"] or "" for r in rows)
 
 
+def _check_macro(listed, extract_dir: Path, errors: list[str]) -> str:
+    """Every macro file the manifest lists has rows with real dates and
+    numbers. A series without a file is no error (FRED is skipped without a
+    key): its figures read not available. Returns how many series have one."""
+    table = macro.series_table()
+    oecd: list[dict] = []
+    if macro.OECD_FILE in listed and (extract_dir / macro.OECD_FILE).exists():
+        oecd = macro.read_table(extract_dir / macro.OECD_FILE)
+    if any(s["provider"] == "FRED" and macro.fred_file(s["series_id"]) in listed for s in table) \
+            and macro.META_FILE not in listed:
+        errors.append(f"{macro.META_FILE} is not in the manifest")
+    have = 0
+    for s in table:
+        sid, name = s["series_id"], macro.fred_file(s["series_id"])
+        if s["provider"] == "OECD":
+            if macro.OECD_FILE not in listed:
+                continue
+            name, rows = f"{macro.OECD_FILE} {sid}", [r for r in oecd if r.get("series_id") == sid]
+        elif name not in listed or not (extract_dir / name).exists():
+            continue                 # a listed file that is missing is already reported
+        else:
+            rows = macro.read_table(extract_dir / name)
+        bad = 0
+        for r in rows:
+            try:
+                date.fromisoformat(r["date"])
+                if s["provider"] == "FRED":
+                    date.fromisoformat(r["realtime_start"]), date.fromisoformat(r["realtime_end"])
+                bad += not abs(float(r["value"])) < float("inf")
+            except (KeyError, TypeError, ValueError):
+                bad += 1
+        if not rows:
+            errors.append(f"{name} has no rows")
+        elif bad:
+            errors.append(f"{name} has {bad} rows with an unreadable date or value")
+        else:
+            have += 1
+    return f"{have} of {len(table)}"
+
+
 def missing_treasury_years(listed, as_of: str | None = None) -> list[int]:
     """The years from 2017 to the year of `as_of` whose curve file is not listed."""
     from .fetch import treasury_years
@@ -344,13 +391,14 @@ def _validate(extract_dir: Path, as_of: str | None = None) -> dict:
         if not header or not header[0].startswith("Date") or "10 Yr" not in header[0]:
             errors.append(f"{name} has no Date and 10 Yr columns")
     rates_to = _check_exchange_rates(listed, extract_dir, errors)
+    macro_series = _check_macro(listed, extract_dir, errors)
 
     if errors:
         raise ValidationError(errors)
     return {"manifest_files": len(listed), "companies": len(config.COMPANIES),
             "price_symbols": len(symbols), "price_rows": rows, "latest_close": latest,
             "treasury_files": len(treasury), "price_warnings": warnings,
-            "exchange_rates_to": rates_to,
+            "exchange_rates_to": rates_to, "macro_series": macro_series,
             "treasury_missing_years": missing_treasury_years(listed, as_of)}
 
 
@@ -359,7 +407,7 @@ def format_validation(summary: dict) -> str:
     text = (f"validate: {summary['manifest_files']} files, {summary['companies']} companies, "
             f"{summary['price_rows']:,} price rows; price warnings "
             f"{summary['price_warnings'] or 'none'}; exchange rates to quarter end "
-            f"{summary['exchange_rates_to']}")
+            f"{summary['exchange_rates_to']}; macro series {summary['macro_series']}")
     missing = summary.get("treasury_missing_years")
     if missing:
         text += ("; no Treasury curve file for " + ", ".join(map(str, missing))
