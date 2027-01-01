@@ -71,7 +71,7 @@ def test_what_i_learned_quotes_the_counts_from_the_extract():
     share = s["concept_years_revised"] / s["concept_years_checked"]
     assert f"{s['concept_years_revised']:,} of {s['concept_years_checked']:,} ({share:.1%})" in LEARNED
     assert f"{s['companies_with_revisions']} of the {s['companies']} companies" in LEARNED
-    assert f"{s['revised_by_under_5pct']:,} of these move by\nless than 5%" in LEARNED
+    assert f"{s['revised_by_under_5pct']:,} of these move by less than 5%" in " ".join(LEARNED.split())
     how = (ROOT / "docs" / "HOW_IT_WORKS.md").read_text(encoding="utf-8")
     assert f"{s['concept_years_revised']:,} of {s['concept_years_checked']:,}" in how
     assert f"{s['revised_by_under_5pct']:,} of them move by\nless than 5%" in how
