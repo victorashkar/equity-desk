@@ -83,6 +83,12 @@ TABS = [
                 " && document.querySelector('#seg-margin .main-svg') !== null"
                 " && document.querySelector('#seg-mix .main-svg') !== null"),
     ("Compare", "document.querySelectorAll('#cmp-index .point').length > 0"),
+    ("Currencies", "document.querySelectorAll('#cur-rank .point').length > 0"
+                   " && document.querySelector('#cur-heat .main-svg') !== null"
+                   " && document.querySelector('#cur-history .main-svg') !== null"
+                   " && document.querySelector('#cur-inputs-table') !== null"
+                   " && document.querySelector('#ct-chance .main-svg') !== null"
+                   " && document.querySelector('#ct-ledger-table') !== null"),
     ("Revisions", "document.querySelectorAll('#rev-table tbody tr').length > 1"),
     # A list of stocks, ETFs and crypto is written before the app starts, so
     # the table, the Risk card and its two charts are checked.

@@ -47,3 +47,14 @@ for another series. Titles and dates are tested against the files.
 days used where there is no vintage date, how late a market rate may reach FRED
 before the lag is used instead (`late_copy_days`), and the oldest age in months
 still shown (for a quarterly series in its own column).
+
+## currency_factors.csv and currency_score_rules.csv
+
+Written by hand for the Currencies tab (issue #210), not downloaded.
+`currency_factors.csv` has one row per factor: its order, label, what it
+measures, unit, sign (1 or -1) and the reason for the sign.
+`currency_score_rules.csv` has the three limits with their reasons: the cap on a
+z-score (2), the fewest currencies a mean and standard deviation are taken over
+(5) and the fewest factors a score needs (4). The dbt marts read both, so a
+changed sign or limit changes the scores; docs/DESIGN.md repeats them and
+`tests/test_currencies.py` fails if the two differ.

@@ -289,6 +289,19 @@ Rates of Exchange at 46 quarter ends for nine currencies (`mart.macro_fx_check`)
 The three above 10% are single quarters in which the Treasury's printed rate is far
 from the market's; the app keeps both as published and uses H.10 here.
 
+### What the currency scores read
+
+The Currencies tab downloads nothing of its own: its marts read the values
+above, each at the month end it was known. Of the 1,296 currency-months (nine
+currencies, 144 month ends) 1,258 have a score. Carry is missing in 64 (the UK
+3-month rate ends in February 2026, and other copies were late for a time),
+growth in 33, inflation in 21, rates in 27 and trend in 99: the trend needs
+the rate of a year before, and the stored rates start in December 2014, so the
+first 11 month ends have none. Three more inflation figures, of April 2024, get no
+z-score because only three currencies had one. The CFTC futures positions the
+tab can print beside a score come from pull request #206, which is not merged,
+so no CFTC figure is stored here.
+
 ## Refreshing
 
 ```bash

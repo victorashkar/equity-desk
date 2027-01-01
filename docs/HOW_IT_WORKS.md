@@ -632,6 +632,157 @@ For its 10-year yield Germany's would be wrong (a German bond pays less than
 the average euro country's, up to 1.5 points less), so the OECD's own euro
 area average continues the series.
 
+### Currency scores: how nine countries compare
+
+Lilly's example above splits off the part of its revenue growth in Japan that
+came from the yen. What stood behind the yen itself?
+The Currencies tab puts five published facts about each country beside those
+of the others. Everything is less the United States, because an exchange rate
+always has two sides.
+
+| Factor | What it is | Japan, 31 December 2026 | A higher figure counts |
+|---|---|---|---|
+| Rates | change over 3 months in the 10-year yield gap | (2.64 - 4.97) - (2.94 - 4.68) = -0.59 points | for |
+| Carry | 3-month rate gap | 1.85 - 4.19 = -2.34 points | for |
+| Growth | real GDP growth over four quarters, gap | 1.11 - 2.29 = -1.18 points | for |
+| Inflation | 12-month inflation gap | 2.10 - 3.74 = -1.64 points | against |
+| Trend | change in the dollar rate from 12 months ago to 1 month ago | 156.80 / 159.74 - 1 = -1.84% | for |
+
+**Making them comparable.** Percent and points cannot be averaged as they are.
+So each figure becomes a z-score: how many standard deviations it lies from
+the average of the nine. The average yield gap change was -0.254 and the
+standard deviation 0.185, so Japan's z-score is (-0.590 + 0.254) / 0.185 =
+-1.82, the lowest of the nine. It is like a grade curved against the class.
+No z-score counts for more than 2 either way.
+
+**Adding them up.** Inflation's sign is turned: lower inflation than the others
+counts for a currency, because money that loses value faster at home tends to
+buy less abroad over time. Japan's points are -1.82, -0.58, -1.30, +0.66 and
++0.60. Their average is the score: -2.44 / 5 = -0.49, number 9 of 9. Each fifth is a
+piece of the bar on the page, and the pieces add up to the score.
+
+**When something is missing.** The pound has no carry: the UK 3-month rate ends
+in February 2026, ten months earlier, and the limit is two. Its score is the
+average of the other four, +0.11, and the page says so. With fewer than four
+factors there is no score at all. A missing factor is never a zero, since zero
+would claim "exactly average".
+
+**Nothing from later.** Each figure is the one known on the month end (the
+section above), and both countries are read for the same period, the newest
+both had published. A test replaces every later value with random ones and
+finds no earlier score changed.
+
+**What it does not say.** The score describes published data. It is not a
+forecast, and no return was looked at when the weights were set. Whether
+following it would have paid is the next heading. It also compares the nine with
+each other, not with the dollar: the same US figure is taken off all of them,
+so most of it cancels. And look at the parts first: a score near zero can be
+an average country or two strong facts that pull apart.
+
+How it is checked: `tests/test_currencies.py` works the yen, the krone and the
+pound by hand. The evaluation suite works every factor and score out again in separate
+Python and reads the page back.
+
+### Testing the score: would it have paid?
+
+A score built from five sensible facts looks convincing even if it never had
+anything to do with what currencies did next. "Test this score", at the end of
+the Currencies tab, checks. It is a simulation on past rates: no broker, no
+orders, and it does not say what the score would hold today.
+
+**The rules.** At each month end the currencies are ranked on the score as it
+was known that day. The top three are held and the bottom three are owed, from
+the next daily rate to the last one of the following month. Then everything is
+closed and the next ranking starts. Holding one currency and owing another
+means the dollar's own moves mostly cancel.
+
+**How much of each.** A jumpy currency should not decide the result just
+because it jumps. So each position is sized to move by the same amount on an
+average day, 0.10% of equity:
+
+    value = equity x 0.10% / average absolute daily change over 14 days
+
+The usual tool is the average true range (ATR), which needs each day's high and
+low. The Federal Reserve's H.10 table has one rate a day, so this is simply the
+average size of the daily changes, and the page calls it that.
+
+**What a position earns.** Three parts, each to the cent:
+
+1. *Exchange rate*: units x the change in the dollar rate; the other way round
+   for a currency that is owed.
+2. *Interest*: value x (its 3-month rate - the US one) x days / 360. Holding a
+   high-rate currency earns the gap, owing it pays the gap.
+3. *Cost*: 2 basis points (0.02%) of the value at every opening and closing. You
+   can change it.
+
+**One position from ranking to ledger.** On 31 December 2016 the New Zealand
+dollar has the highest score, +1.17, and equity is $10,175.34.
+
+- Its rate moved 0.5676% on an average day. 10,175.34 x 0.10% = $10.18, and
+  10.18 / 0.5676% gives a value of $1,792.58.
+- 3 January 2017, the next rate: 0.6927 dollars. 1,792.58 / 0.6927 = 2,587.82
+  units.
+- 31 January: 0.7329. Exchange rate 2,587.82 x 0.0402 = +$104.03.
+- Interest: the gap was 1.36 points. 1,792.58 x 1.36% x 28 / 360 = +$1.90.
+- Cost: $0.36 to open and $0.38 to close, $0.74.
+- Gain: 104.03 + 1.90 - 0.74 = **$105.19**.
+
+The Swiss franc was among the bottom three that month. It rose too, so owing it
+lost $79.78; its rate was below the US one, so owing it earned $2.37; after
+$0.85 of cost the month lost $78.26.
+
+**The brake.** At every daily rate, equity is compared with its highest value so
+far. At 10% below, half of everything is closed at the next rate, and new months
+open at half size until a month end finds the drawdown smaller. At 20% below,
+everything is closed and the run stays in cash. This happens inside the loop
+that sets the sizes, so a run cannot go past a limit and only report it. Here the
+first limit was reached three times, 69 of the 102 months held were opened at half
+size, and the second limit was never reached.
+
+**What came out.** The result cannot be told apart from luck. Over 105 months
+(the month ends of February 2015 to October 2023), $10,000 became $9,203.21:
+exchange rates took $669.52, interest added $281.60 and costs took $408.87. That is a
+t-statistic of -0.84: the average month lies less than one standard error below zero,
+and it takes about 2 either way to be taken seriously. At twice
+the cost it ends at $8,854.52.
+
+**Against random rankings.** 1,000 random rankings put the same currencies in
+a random order each month and then follow the same rules, sizes, costs and brake.
+546 of 1,000 random rankings had a Sharpe ratio (average return over its
+bumpiness) at least as good as the score's. The score would have needed 49 or
+fewer. At twice the cost it is 536 of 1,000. The deflated Sharpe ratio, explained in
+"Could it be luck?" in section 6, is 19.7% where 95% is asked for.
+
+**Does the test itself work?** A test that never finds anything is as useless as
+one that always does. So it was run on 400 made-up histories in which nothing can be
+earned: each rate drifts by exactly enough to take back its interest. By luck 5%
+should pass, about 20. 18 of 400 did; up to 28 would be within two standard errors.
+Then a link between score and next month was planted in 100 others, and
+all 100 passed.
+
+**What stays sealed.** The last 36 of the 142 stored months are kept back. The button locks
+your settings, writes the opening into the log and only then reads them. They
+have not been opened for this text or the README.
+
+**What it leaves out.**
+
+- Interbank rates stand in for forward points, the price a bank really
+  quotes for holding a currency.
+- One rate a day: a fall and recovery between two noons is not seen.
+- Nine currencies over 105 months are little evidence. A weak link would be
+  missed, so this is not proof that the score knows nothing.
+- In 32 of the 105 months at least one factor was missing. In three of them (May
+  2015, January 2016, March 2019) fewer than six currencies could be ranked, and the
+  month was spent in cash. The page lists every one.
+- Every position is closed and reopened each month, so an unchanged one pays
+  its cost again, and no position is held between the two rates.
+
+How it is checked: `tests/test_currency_backtest.py` works two months with two
+currencies to the cent, and a falling rate that halves and then stops on known
+days. It works all 612 positions out again from the FRED files, changes every
+later value and finds the earlier decisions the same, and ruins the sealed months
+and finds the page the same.
+
 ### Segment profit: which business earns the money
 
 A company's margin is an average. Microsoft's operating margin for fiscal
@@ -5358,7 +5509,7 @@ slider, the line above the result ("DCF value $58.35 per share at a WACC of
 
 How this is checked: `python scripts/a11y_check.py` opens the app in the same
 headless Chrome the screenshots use and runs **axe-core**, a widely used
-open-source accessibility checker, on all eight tabs in both themes, with
+open-source accessibility checker, on all nine tabs in both themes, with
 every data table open; it fails on any problem axe rates "serious" or
 "critical". It also lists the Tab stops at 375, 768 and 1280 px and checks
 they follow the layout, and it presses Tab and the arrow keys the way a
@@ -5521,7 +5672,7 @@ approximately" before the sentence that says "138,200 employees". The tool is
 a fast way to the right page, not an answer.
 
 A search over the five companies takes a median 0.72 ms; over all 100,206
-passages of the 100 companies (the four Exhibit 13 documents included) a median 17 ms, after a one-off index build of about 8 seconds when the app
+passages of the 100 companies (the four Exhibit 13 documents included) a median 21 ms, after a one-off index build of about 10 seconds when the app
 starts.
 
 ## 12. The Ask tab: an assistant that has to show its sources
@@ -5810,7 +5961,7 @@ segment's sales, goes to the passage search.
   2025, while its revenue was read from a tag that covers commissions and
   fees only; reading its net revenue instead (section 2) cleared them.
 
-## 14. The evaluation suite: 3,544,090 checks and 540 questions
+## 14. The evaluation suite: 3,910,718 checks and 540 questions
 
 Section 13 lists tests written for one case at a time. The evaluation suite
 (`python -m equity_desk.evaluation`) checks everything at once, and its
@@ -5822,7 +5973,7 @@ with `--freeze`.
 
 To see this for yourself, run `python -m equity_desk.evaluation --check`. It
 takes about four minutes and prints, among other lines, "Financial checks:
-3,544,046 of 3,544,090 pass" and "Questions: 540", then "No score below
+3,910,674 of 3,910,718 pass" and "Questions: 540", then "No score below
 results/eval_scores.json." Those totals are the `counts` at the top of that
 file. The automatic build runs the same command in the step called
 "Evaluation suite" in `.github/workflows/ci.yml`. If any score, or the number
@@ -6062,6 +6213,13 @@ database, and compare.
   say was known on it, and the value, period, age, known date, its basis and the
   series must match, or there must be a reason and no value. Last, the 414
   comparisons with the Treasury's quarter-end rates.
+- **Currency scores (31,104 checks, all pass).** Every row of the three currency
+  tables: 23,328 inputs, 6,480 factors (nine currencies, five factors, 144
+  month ends) and 1,296 scores, worked out again from the FRED and OECD files by
+  Python code that reads none of the app's tables.
+- **Every figure on the Currencies tab (335,524 checks, all pass).** The tab is
+  drawn for every month end and every currency, and each number in its charts,
+  sentences and tables is matched to that second working.
 - **Warranted multiples (4,108 checks, all pass).** For every company, both
   bases and both multiples, the multiple, its explanatory figures, the
   reason for leaving it out, the fitted multiple, the residual and the value
@@ -6591,8 +6749,8 @@ be checked.
 
 Each file starts with a `run` block. For the run behind the current README
 it says: command `python -m equity_desk.bench`, started 1 January 2027 at
-04:24, an Apple M3 Ultra with 28 cores and 96 GB of memory, macOS 26.5.1,
-Python 3.11.16, and commit `3bd806a` with no uncommitted changes. That last
+08:05, an Apple M3 Ultra with 28 cores and 96 GB of memory, macOS 26.5.1,
+Python 3.11.16, and commit `79aa264` with no uncommitted changes. That last
 part matters: if someone edits the code and measures before saving the edit
 in git, the record says so and a test fails.
 

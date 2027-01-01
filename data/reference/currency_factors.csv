@@ -1,0 +1,6 @@
+factor,position,label,measure,unit,sign,sign_reason
+rates,1,Rates,change over 3 months in the 10-year yield less the US one,points,1,"Bonds that pay more than they did against US ones tend to draw money into the currency, so a widening spread counts for it."
+carry,2,Carry,3-month interest rate less the US one,points,1,"A deposit in the currency earns its 3-month rate and gives up the US one, so a higher rate counts for it."
+growth,3,Growth,real GDP growth over four quarters less the US figure,points,1,"A faster-growing economy tends to draw investment and to have higher interest rates later, so faster growth counts for the currency."
+inflation,4,Inflation,12-month inflation less the US rate,points,-1,"Money that loses value faster at home tends to be worth less abroad over time (purchasing power parity), so higher inflation counts against the currency. The other reading, that inflation makes a central bank raise rates, is already in the rates and carry factors."
+trend,5,Trend,change in the dollar rate from 12 months ago to 1 month ago,%,1,"Exchange rates have often kept their direction for some months, so a past rise counts for the currency. The latest month is left out because one-month moves often reverse."

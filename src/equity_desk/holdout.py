@@ -59,7 +59,7 @@ CREATE TABLE IF NOT EXISTS holdout_openings (
 class Opening:
     symbol: str
     rule: str
-    settings: rb.Settings
+    settings: rb.Settings                 # or the settings of the test that keeps the log
     opened_on: date
 
 
@@ -74,6 +74,8 @@ class RuleLog:
     """The settings tried and the holdouts opened. Each call opens its own
     connection, so the app's callback threads can share a log."""
 
+    settings_type = rb.Settings           # what an opening's settings are read back as
+
     def __init__(self, path: Path | str):
         self.path = Path(path)
         self.path.parent.mkdir(parents=True, exist_ok=True)
@@ -87,21 +89,24 @@ class RuleLog:
         """Record a result before the holdout; the daily Sharpe ratio of every
         distinct setting tried on its symbol so far, this one included. A
         result without a trade has no Sharpe ratio and is not counted."""
-        sharpe = chance.sharpe_of(r)
+        return self.note(r.symbol, setting_key(r.rule.key, r.settings, r.period), chance.sharpe_of(r))
+
+    def note(self, symbol: str, key: str, sharpe: float | None) -> list[float]:
+        """The same for any test: `key` is one text per distinct setting."""
         with closing(self._connect()) as con, con:
             if sharpe is not None:
                 con.execute(
                     "INSERT INTO settings_tried VALUES (?, ?, ?, ?) "
                     "ON CONFLICT (symbol, setting) DO UPDATE SET sharpe = excluded.sharpe",
-                    [r.symbol, setting_key(r.rule.key, r.settings, r.period), sharpe,
+                    [symbol, key, sharpe,
                      datetime.now().isoformat(timespec="seconds")])
             return [v for v, in con.execute(
-                "SELECT sharpe FROM settings_tried WHERE symbol = ? ORDER BY rowid", [r.symbol])]
+                "SELECT sharpe FROM settings_tried WHERE symbol = ? ORDER BY rowid", [symbol])]
 
     def openings(self, symbol: str) -> list[Opening]:
         """Oldest first."""
         with closing(self._connect()) as con:
-            return [Opening(s, rule, rb.Settings(**json.loads(text)), date.fromisoformat(day))
+            return [Opening(s, rule, self.settings_type(**json.loads(text)), date.fromisoformat(day))
                     for s, rule, text, day in con.execute(
                         "SELECT symbol, rule, settings, opened_on FROM holdout_openings "
                         "WHERE symbol = ? ORDER BY id", [symbol])]

@@ -136,6 +136,13 @@ def check(figure: dict, spec: cd.ChartSpec) -> int:
             assert [[value(c) for c in r] for r in tab["rows"]] == \
                 [[plotted(v) for v in p] for p in zip(t["x"], t["y"], t["z"])]
             checked += 3 * len(t["x"])
+        elif spec.stacked:
+            # One row per bar, a column per part; a missing part reads "not available".
+            assert [r[0][0] for r in tables[0]["rows"]] == list(t["y"])
+            cells = column(tables[0], f"{name} ({spec.unit})")
+            assert [value(c) for c in cells] == [plotted(v) for v in t["x"]]
+            assert all((c[0] == "not available") == (v is None) for c, v in zip(cells, t["x"]))
+            checked += len(cells)
         elif t.get("orientation") == "h" or (kind == "scatter" and isinstance(t["y"][0], str)
                                              and not isinstance(t["x"][0], str)):
             tab = next(x for x in tables if x["heads"][:2] == ["Series", spec.category])
@@ -266,6 +273,14 @@ def figures(wh) -> dict:
     from equity_desk.views.rates import rates_block
     from equity_desk.views.countries import block as countries_block
     _, out["countries-chart"] = countries_block(wh)
+    # Currencies: December 2026 (the pound has no carry) and the yen's history
+    # (months without a score are gaps).
+    from equity_desk.views import currencies as cur_view
+    out["cur-heat"], out["cur-rank"], _ = cur_view.month_panel(wh, "2026-12-31", "JPY", dark=True)
+    out["cur-history"] = cur_view.currency_panel(wh, "2026-12-31", "JPY", dark=False)[0]
+    # The score test before its sealed months.
+    from equity_desk.views import currency_backtest as ct_view
+    (out["ct-equity"], out["ct-drawdown"], out["ct-split"], out["ct-chance"]) = ct_view.test_panel(wh)[2:]
     _, out["rates-curve KO"], out["rates-history KO"] = rates_block(wh, inputs, {}, 1, dark=True)
     _, out["rates-curve AAPL"], out["rates-history AAPL"] = rates_block(
         wh, val.company_inputs(wh, "AAPL"), {}, 5, dark=False)
@@ -364,7 +379,8 @@ def test_every_chart_with_a_toggle_is_checked(figures):
                                  "dcf-football", "dcf-tornado", "dcf-sim-hist", "dcf-sim-contrib",
                                  "dcf-attribution", "ri-attribution",
                                  "dcf-surface rate_growth", "dcf-surface growth_margin",
-                                 "dcf-exit-grid", "dcf-beta", "rates-curve KO", "rates-curve AAPL", "countries-chart", "credit-chart KO", "credit-chart NVDA",
+                                 "dcf-exit-grid", "dcf-beta", "rates-curve KO", "rates-curve AAPL", "countries-chart",
+                                 "cur-heat", "cur-rank", "cur-history", "ct-chance", "ct-drawdown", "ct-equity", "ct-split", "credit-chart KO", "credit-chart NVDA",
                                  "ep-chart KO", "ep-chart CRM",
                                  "rates-history KO", "rates-history AAPL", "history-chart KO", "history-chart INTC",
                                  "dupont-chart KO", "dupont-chart JPM", "dupont-chart MCD",

@@ -36,6 +36,9 @@ both themes, with its Risk card's charts inside the card; and its two
 charts must carry the design system's transition, none with
 prefers-reduced-motion emulated.
 
+The Currencies tab, opened by its address on the yen, is checked for rules 1
+to 3 at the same widths in both themes.
+
 Then, without reloading, each company's page is narrowed from 1280 to 375 px
 and widened again, and the charts must still fit their cards (they redraw
 at their card's width, assets/charts.js) and lay out compactly at 375 px.
@@ -427,6 +430,29 @@ def watchlist_motion(page: Page, base: str) -> tuple[dict, list[str]]:
     return out, faults
 
 
+CURRENCIES_READY_JS = ("document.getElementById('currencies-view').checkVisibility() && "
+                       "document.querySelectorAll('#currencies-view .dash-graph .main-svg').length >= 7 && "
+                       "document.querySelector('#cur-inputs-table') !== null && "
+                       "document.querySelector('#ct-ledger-table') !== null && "
+                       "!document.querySelector('[data-dash-is-loading=\"true\"]')")
+
+
+def open_currencies(page: Page, base: str) -> None:
+    page.call("Page.navigate", url=f"{base}/?currency=JPY")
+    page.wait("document.getElementById('currencies-view') !== null", "the app", 120)
+    page.wait(CURRENCIES_READY_JS, "the Currencies tab", 120)
+    settle(page, 2.0)
+
+
+def set_currencies_theme(page: Page, theme: str) -> None:
+    if page.js("document.documentElement.dataset.bsTheme") != theme:
+        page.click("#theme-light")
+        page.wait(f"document.documentElement.dataset.bsTheme === {json.dumps(theme)}", f"the {theme} theme", 30)
+        time.sleep(0.5)
+        page.wait(CURRENCIES_READY_JS, "the currency charts in the new theme", 120)
+    settle(page, 2.0)
+
+
 def check_page(page: Page, key: str, width: int, report: dict,
                view: str = "company-view") -> list[str]:
     m = page.js(f"{MEASURE_JS}({json.dumps(view)})")
@@ -458,7 +484,7 @@ def main() -> int:
         app.terminate()
         raise
     report: dict = {"run": None, "pages": {}, "links": {}, "sliders": {}, "motion": {}, "resize": {},
-                    "watchlist": {}, "watchlist_motion": None}
+                    "watchlist": {}, "watchlist_motion": None, "currencies": {}}
     failed = False
 
     def fail(faults: list[str]) -> None:
@@ -523,6 +549,17 @@ def main() -> int:
                 key = f"Watchlist {width} {theme}"
                 faults = check_page(page, key, width, report["watchlist"], "watchlist-view")
                 r = report["watchlist"][key]
+                print(f"{key:22}: {r['texts_checked']} texts, {r['charts']} charts "
+                      f"(widest {r['widest_chart_px']} px), {len(faults)} faults")
+                fail(faults)
+        for width in WIDTHS:
+            set_width(page, width)
+            open_currencies(page, base)
+            for theme in THEMES:
+                set_currencies_theme(page, theme)
+                key = f"Currencies {width} {theme}"
+                faults = check_page(page, key, width, report["currencies"], "currencies-view")
+                r = report["currencies"][key]
                 print(f"{key:22}: {r['texts_checked']} texts, {r['charts']} charts "
                       f"(widest {r['widest_chart_px']} px), {len(faults)} faults")
                 fail(faults)

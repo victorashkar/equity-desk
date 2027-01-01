@@ -1178,10 +1178,25 @@ step adds trading, broker connections or investment advice.
   rates, real GDP growth and inflation of the ten G10 currencies at every month
   end since January 2015, each as it was known that day (FRED vintage dates,
   else a stated lag), in two dbt staging views and two marts under 35 schema
-  tests (535 in all), and a Countries block in the Rates section. Inflation comes
+  tests (535 in all at the time), and a Countries block in the Rates section. Inflation comes
   from the OECD's own API where FRED's copies stopped. Still open: a current UK
   3-month rate and 2-year yields outside the United States have no free source
-  here; the currency score that will read this table is not built.
+  here.
+- After 1.0.0 (issue #210): the Currencies tab. Five factors (rates, carry,
+  growth, inflation, trend) for nine G10 currencies at 144 month ends, z-scored
+  across the currencies known that day and averaged with equal weights, in three
+  dbt marts under 23 schema tests (558 in all), with the working of every score
+  on the page. Still open: the CFTC futures positions of pull request #206 are
+  not merged, so the line beside the score reads "not available" until
+  `mart.futures_positioning` is in the warehouse; its revenue-by-currency table
+  can use the same link (`views/currencies.py`, `currency_link`).
+- After 1.0.0 (issue #211): "Test this score" on the Currencies tab. The top
+  three currencies are held against the bottom three for 105 months, sized by
+  equal average absolute daily change, with a brake at 10% and 20% drawdown, a
+  ledger of 612 positions, 1,000 random rankings, the deflated Sharpe ratio,
+  twice the cost and 36 sealed months. The result cannot be told apart from
+  luck (results/currency_test.json). Still open: the sealed months have not been
+  opened, and forward points have no free source here.
 
 ## Design changes
 
@@ -1192,3 +1207,5 @@ If a part of docs/DESIGN.md proves impossible or off the point it is changed the
 - After 1.0.0: the Memory tab (similar past cases with their 3, 6 and 12-month returns, average, win rate and base rate, and the notes, saved answers and saved analyses linked in one graph, step 12) is removed with `cases.py`, `memory.py`, the "Save answer to memory" button and the `data/memory.sqlite` file. A win rate shown next to a ticker reads as a trading signal whatever the warning says; the company-year rates rested on 8 to 10 cases of five companies in one rising market, and the walk-forward check over 371 monthly searches found the similar cases' sign right less often than the base rate (215 against 225), so the feature had no measured value and invited misuse. The README was cut to the pipeline, the figures' sources and the measured results at the same time. `.gitignore` still lists `data/memory.sqlite` so an old copy of someone's notes is never committed.
 - After 1.0.0 (issue #187): the "Test this rule" section (`rules_backtest.py`) is within scope although the Memory tab was removed. The chart already draws the indicators, and a reader who sees a line crossed is left to guess whether acting on it would have paid; a test with costs, next to buy and hold on total return, answers that with a figure that can be checked trade by trade, and the answer is mostly that it did not (the default rule ended above buy and hold on 5 of 104 symbols). It differs from what was removed in what it claims: the Memory tab averaged what followed 8 to 10 "similar" moments and headed it with a win rate, while this replays one stated rule on one price series and shows every trade, every cost and the sum. To keep it that way, the section shows no hit rate (neither as a headline nor in the table), does not say what the rule reads at the last stored close, ranks no rules or symbols, connects to no broker and places no order; `tests/test_rules_backtest.py` checks the wording and that nothing is decided at the last close. The notice above the controls says it is a simulation for study and not advice.
 - After 1.0.0 (issue #199): "Test this screen" (`screen_backtest.py`) is within scope although the app shows no signals. A screener that sorts on P/E implies that the order matters, and whether it has is the first question an analyst asks; the month-end multiples as they were known are already stored, so the answer can be checked company by company. It differs from the removed Memory tab: it holds every ranked company in one of three groups instead of picking similar moments, shows the difference with its t-statistic, and says when that cannot be told apart from zero, which is the case on all nine combinations. Its main weakness, that the 100 companies were chosen in 2026, stands above the chart and not in a footnote. To keep it from reading as advice, no multiple is ranked as the best one, and a holding that is still running is left out, so there is no current buy list; `tests/test_screen_backtest.py` checks the wording and the dates.
+- After 1.0.0 (issue #210): Why the Currencies tab is in scope although the app researches companies and shows no signals. The Segments card already splits a country's revenue change into the exchange rate and local sales, and the next question is what the yen or the krone has behind it: interest rates, growth, inflation and its own past course. The tab answers that with published figures as they were known on the day, each one open to the reader. A score is a summary of those figures, not a signal: the tab says it is not a forecast or advice, shows no return earned by following it, uses equal weights fixed in advance, and never says what to do with a currency; `tests/test_currencies.py` checks the wording.
+- After 1.0.0 (issue #211): "Test this score" (`currency_backtest.py`, `currency_chance.py`) changes one thing the entry above says: the tab now does show what following the score would have returned. A score made of five sensible factors looks convincing whether or not it was ever related to returns, so leaving the question unanswered favoured the score. The section opens with the answer, which is that the result cannot be told apart from luck, and sets it beside 1,000 random rankings. To keep it from reading as advice, it shows no share of months with a gain, no month that may still be running and no list of what the score would hold now; `tests/test_currency_backtest.py` checks the wording and the dates.

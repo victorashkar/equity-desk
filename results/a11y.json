@@ -1,6 +1,6 @@
 {
   "run": {
-    "commit": "3bd806a1f3828f9b0db634f269fe2f2a3e0093c3",
+    "commit": "80bd9b7e737882b3ea6c879a7390fcde3ebc9915",
     "uncommitted_changes": false,
     "browser": "Chrome/159.0.8154.113",
     "ticker": "KO",
@@ -36,6 +36,12 @@
       "violations": 0,
       "serious_or_critical": 0,
       "data_tables_open": 6,
+      "by_rule": {}
+    },
+    "Currencies dark": {
+      "violations": 0,
+      "serious_or_critical": 0,
+      "data_tables_open": 8,
       "by_rule": {}
     },
     "Revisions dark": {
@@ -99,6 +105,12 @@
       "data_tables_open": 6,
       "by_rule": {}
     },
+    "Currencies light": {
+      "violations": 0,
+      "serious_or_critical": 0,
+      "data_tables_open": 8,
+      "by_rule": {}
+    },
     "Revisions light": {
       "violations": 0,
       "serious_or_critical": 0,
@@ -152,6 +164,10 @@
       "stops": 63,
       "faults": []
     },
+    "Currencies 375": {
+      "stops": 94,
+      "faults": []
+    },
     "Revisions 375": {
       "stops": 34,
       "faults": []
@@ -184,6 +200,10 @@
       "stops": 64,
       "faults": []
     },
+    "Currencies 768": {
+      "stops": 94,
+      "faults": []
+    },
     "Revisions 768": {
       "stops": 34,
       "faults": []
@@ -214,6 +234,10 @@
     },
     "Compare 1280": {
       "stops": 63,
+      "faults": []
+    },
+    "Currencies 1280": {
+      "stops": 92,
       "faults": []
     },
     "Revisions 1280": {
@@ -727,8 +751,8 @@
         "theme": "dark",
         "source": "system",
         "body_background": "rgb(15, 20, 25)",
-        "at": 20,
-        "first_paint": 44,
+        "at": 43.5,
+        "first_paint": 60,
         "switch_light": false,
         "theme_after_load": "dark"
       },
@@ -736,8 +760,8 @@
         "theme": "light",
         "source": "system",
         "body_background": "rgb(255, 255, 255)",
-        "at": 15.400000095367432,
-        "first_paint": 56,
+        "at": 69.20000004768372,
+        "first_paint": 80,
         "switch_light": true,
         "theme_after_load": "light"
       },
@@ -745,8 +769,8 @@
         "theme": "dark",
         "source": "saved",
         "body_background": "rgb(15, 20, 25)",
-        "at": 88.5,
-        "first_paint": 92,
+        "at": 24.100000143051147,
+        "first_paint": 36,
         "switch_light": false,
         "theme_after_load": "dark",
         "saved": "dark"
@@ -755,8 +779,8 @@
         "theme": "light",
         "source": "saved",
         "body_background": "rgb(255, 255, 255)",
-        "at": 20.399999856948853,
-        "first_paint": 44,
+        "at": 80.70000004768372,
+        "first_paint": 96,
         "switch_light": true,
         "theme_after_load": "light"
       }

@@ -1,0 +1,129 @@
+{
+ "run": {
+  "command": "python -m equity_desk.currency_chance --out results/currency_test.json",
+  "started_at": "2027-01-01T11:08:08-08:00",
+  "machine": {
+   "os": "macOS 26.5.1",
+   "arch": "arm64",
+   "cpu": "Apple M3 Ultra",
+   "cores": 28,
+   "memory_gb": 96.0
+  },
+  "versions": {
+   "python": "3.11.16",
+   "duckdb": "2.0.1",
+   "numpy": "2.4.6",
+   "pandas": "3.1.2",
+   "scikit-learn": "1.9.1",
+   "networkx": "3.6.1"
+  },
+  "commit": "80bd9b7e7378",
+  "uncommitted_code_or_data": false
+ },
+ "test": {
+  "settings": {
+   "cost_bps": 2.0,
+   "risk_pct": 0.1,
+   "half_pct": 10.0,
+   "stop_pct": 20.0
+  },
+  "settings_tried": 1,
+  "random_rankings": 1000,
+  "seed": 211,
+  "first_month_end": "2015-02-28",
+  "last_rate": "2023-11-30",
+  "months": 105,
+  "months_held": 102,
+  "months_opened_at_half": 69,
+  "months_in_cash": [
+   "2015-05-31",
+   "2016-01-31",
+   "2019-03-31"
+  ],
+  "positions": 612,
+  "sealed_months": 36,
+  "sealed_opened": false,
+  "traded_a_month": 1.588307,
+  "random_traded_a_month": 1.596675,
+  "base": {
+   "cost_bps": 2.0,
+   "final": 9203.21,
+   "total_return": -0.079679,
+   "fx": -669.52,
+   "interest": 281.6,
+   "cost": 408.87,
+   "worst_drawdown": -0.141542,
+   "worst_on": "2021-08-20",
+   "brakes": [
+    {
+     "kind": "half size",
+     "seen": "2017-09-21",
+     "acted": "2017-09-22"
+    },
+    {
+     "kind": "half size",
+     "seen": "2019-06-07",
+     "acted": "2019-06-10"
+    },
+    {
+     "kind": "half size",
+     "seen": "2019-10-11",
+     "acted": "2019-10-15"
+    }
+   ],
+   "sharpe_a_year": -0.284881,
+   "t": -0.842691,
+   "random_as_good": 546,
+   "p": 0.546454,
+   "dsr": 0.197201,
+   "middle_random_sharpe_a_year": -0.24815
+  },
+  "stress": {
+   "cost_bps": 4.0,
+   "final": 8854.52,
+   "total_return": -0.114548,
+   "fx": -643.22,
+   "interest": 271.89,
+   "cost": 774.15,
+   "worst_drawdown": -0.163599,
+   "worst_on": "2023-03-24",
+   "brakes": [
+    {
+     "kind": "half size",
+     "seen": "2017-09-19",
+     "acted": "2017-09-20"
+    },
+    {
+     "kind": "half size",
+     "seen": "2019-09-04",
+     "acted": "2019-09-05"
+    }
+   ],
+   "sharpe_a_year": -0.448792,
+   "t": -1.327545,
+   "random_as_good": 536,
+   "p": 0.536464,
+   "dsr": 0.085205,
+   "middle_random_sharpe_a_year": -0.423408
+  },
+  "told_apart": false
+ },
+ "no_pattern": {
+  "histories": 400,
+  "months": 105,
+  "edge": 0.0,
+  "random_rankings": 1000,
+  "passed": 18,
+  "told_apart": 2,
+  "most_allowed": 28
+ },
+ "planted": {
+  "histories": 100,
+  "months": 105,
+  "edge": 0.1,
+  "random_rankings": 1000,
+  "passed": 100,
+  "told_apart": 100,
+  "most_allowed": 9
+ }
+}
