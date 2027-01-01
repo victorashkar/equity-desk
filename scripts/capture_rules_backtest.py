@@ -1,9 +1,11 @@
 """Drive the running app in headless Chrome and save the 'Test this rule'
 section of the Company view for Coca-Cola, in the dark and the light theme,
-at 1280 px and 375 px (docs/rule-test-{dark,light}-{1280,375}.png).
+at 1280 px and 375 px (docs/rule-test-{dark,light}-{1280,375}.png), and its
+last block, the range of one-year outcomes, on its own (docs/outcomes-*.png).
 
 On the way it uses the controls and checks what they do: the RSI rule shows its
-two level boxes, an emptied box names the setting, the 'Show data' tables open
+two level boxes, an emptied box names the setting, another block length and a 5%
+drawdown limit redraw the range of outcomes, the 'Show data' tables open
 and close, and the holdout opens on the button only, is cleared by another rule
 and is labelled as no longer unseen the second time. In both themes it runs axe-core on the section (scripts/a11y_check.py runs it with
 the tables open) and it checks that the page does not scroll sideways. The two
@@ -38,6 +40,8 @@ LIVE = "(document.getElementById('rb-live')?.innerText || '')"
 DRAWN = "!!document.querySelector('#rb-equity .scatterlayer .trace')"
 VERDICT = "(document.getElementById('rb-verdict')?.innerText || '')"
 HOLDOUT = "(document.getElementById('rb-holdout')?.innerText || '')"
+YEARS = "(document.getElementById('rb-years-live')?.innerText || '')"
+YEARS_BOX = "(document.getElementById('rb-years-box')?.innerText || '')"
 SEAL = "(document.getElementById('rb-seal')?.innerText || '')"
 PICK = """((box, value) => {
     const i = [...document.querySelectorAll(`#${box} input`)].find((e) => e.value === value);
@@ -69,8 +73,8 @@ def axe_faults(page: Page) -> list[str]:
     return [f"{v['id']} ({v['count']})" for v in got if v["impact"] in FAILING]
 
 
-def clip(page: Page) -> dict:
-    r = page.js("(() => { const a = document.getElementById('rule-test').getBoundingClientRect();"
+def clip(page: Page, part: str) -> dict:
+    r = page.js(f"(() => {{ const a = document.getElementById('{part}').getBoundingClientRect();"
                 " return {x: Math.max(a.x - 8, 0), y: a.y + window.scrollY - 8,"
                 " width: Math.min(a.width + 16, window.innerWidth), height: a.height + 16}; })()")
     r["scale"] = 1
@@ -100,6 +104,25 @@ def walk_the_controls(page: Page) -> None:
     page.wait("document.querySelectorAll('#rb-chance-details tbody tr').length >= 40",
               "the 'Show data' table of rb-chance", 20)
     page.js("document.getElementById('rb-chance-summary').click()")
+    page.wait(f"{YEARS}.includes('the 20% drawdown limit') && "
+              "document.querySelectorAll('#rb-years .barlayer .trace').length === 2",
+              "the range of one-year outcomes", 30)
+    first = page.js(YEARS)
+    type_into(page, "rb-block", "63")
+    page.wait(f"{YEARS_BOX}.includes('in blocks of 63') && {YEARS} !== {json.dumps(first)}",
+              "another block length", 20)
+    type_into(page, "rb-block", "")
+    page.wait(f"{YEARS}.startsWith('Block length must be')", "the emptied block length named", 20)
+    type_into(page, "rb-block", "21")
+    page.wait(f"{YEARS} === {json.dumps(first)}", "the same figures from the same seed", 20)
+    type_into(page, "rb-drawdown-pct", "5")
+    page.wait(f"{YEARS}.includes('the 5% drawdown limit')", "another drawdown limit", 20)
+    type_into(page, "rb-drawdown-pct", "20")
+    page.wait(f"{YEARS} === {json.dumps(first)}", "the 20% limit again", 20)
+    page.js("document.getElementById('rb-years-summary').click()")
+    page.wait("document.querySelectorAll('#rb-years-details tbody tr').length > 20",
+              "the 'Show data' table of rb-years", 20)
+    page.js("document.getElementById('rb-years-summary').click()")
     page.wait(f"{SEAL}.includes('They have not been opened')", "the seal", 20)
     # Open it, change the rule (the result goes), come back and open it again.
     page.js("document.getElementById('rb-lock').click()")
@@ -141,14 +164,15 @@ def capture(chrome: str, tmp: Path, width: int) -> tuple[bool, list[str]]:
             out.append(f"axe-core, {theme}, {width} px: "
                        f"{', '.join(faults) or 'no serious or critical fault'}")
             failed |= bool(faults)
-            data = page.call("Page.captureScreenshot", format="png", clip=clip(page),
-                             captureBeyondViewport=True)["data"]
-            path = DOCS / f"rule-test-{theme}-{width}.png"
-            path.write_bytes(base64.b64decode(data))
-            out.append(f"wrote {path.relative_to(ROOT)}")
+            for part, name in (("rule-test", "rule-test"), ("rb-outcomes", "outcomes")):
+                data = page.call("Page.captureScreenshot", format="png", clip=clip(page, part),
+                                 captureBeyondViewport=True)["data"]
+                path = DOCS / f"{name}-{theme}-{width}.png"
+                path.write_bytes(base64.b64decode(data))
+                out.append(f"wrote {path.relative_to(ROOT)}")
         wide = page.js("document.documentElement.scrollWidth > window.innerWidth")
         out += [f"{width} px: page scrolls sideways {wide}", f"result: {page.js(LIVE)}",
-                f"chance: {page.js(VERDICT)}", f"holdout: {page.js(HOLDOUT)[:120]}"]
+                f"chance: {page.js(VERDICT)}", f"outcomes: {page.js(YEARS)}", f"holdout: {page.js(HOLDOUT)[:120]}"]
         return failed or bool(wide), out
     finally:
         browser.terminate()

@@ -2678,6 +2678,105 @@ changed; another checks that the opening is on record before the first
 sealed price is read. A planted trend passes. The view trace plays the rule and
 two of its random rules again for all 100 companies.
 
+### How bad could a year have been? 10,000 years from the same days
+
+The rule test shows one history. Coca-Cola's rule never fell more than 7.0% from
+a high in it, and it would be easy to conclude that it never will. But the same
+days could have come in another order, with two bad stretches close together.
+"The range of one-year outcomes", the last block of the section, builds 10,000
+such years and shows how they end.
+
+The range comes from the past days of one symbol and assumes the future looks
+like them. It is not a forecast and not advice.
+
+**Blocks.** Imagine the history as a long strip of paper with one day's result
+on each square. To make a new year, put a finger on the strip at random, cut out
+the next 21 squares (about a month) and lay them down; do it again and lay
+the next piece behind it, until the year has its 252 days (365 for crypto). A
+piece may be cut from the same place twice, as if the strip grew back. Why not
+single squares? Because rough days come in bunches: March 2020 was not one bad
+day but weeks of them. Single squares would scatter those weeks over the
+year; a block keeps them together. For Coca-Cola held throughout, the worst
+drawdown of a bad year (the 5th percentile) is -30.2% with blocks of one day and -36.1% with
+blocks of 21. You can set the length from 1 to 126 days. The method is
+called a moving block bootstrap (Kuensch, 1989).
+
+**What is on the squares.** The rule's own daily results from the rule test:
+after costs, with dividends, stops and the daily loss limit. Buy and hold has
+a strip of its own, and each year cuts both strips at the same places, so the
+two are compared on the same days.
+
+**One path by hand.** Take five past days, +2%, -4%, -5%, +3% and +1%, blocks of
+three days, a year of five days and a drawdown limit of 8%. The finger lands on
+day 2, then on day 1; the second block is cut short where the year is full.
+
+| Day of the year | Past day | Result | The rule | Under its highest close |
+|---|---|---|---|---|
+| start | | | $10,000.00 | |
+| 1 | 2 | -4% | $9,600.00 | -4.0% |
+| 2 | 3 | -5% | $9,120.00 | -8.8%: limit reached |
+| 3 | 4 | +3% | $9,120.00 | in cash |
+| 4 | 1 | +2% | $9,120.00 | in cash |
+| 5 | 2 | -4% | $9,120.00 | in cash |
+
+The limit was 8% and the loss is 8.8%: a limit is checked at the close, so it
+stops the next loss, not the one that crosses it. Held on without a limit, the
+same days end at $9,120.00 x 1.03 x 1.02 x 0.96 = $9,198.21. Here stopping cost
+$78.21; on another path it saves money.
+
+**Percentiles.** Line up the 10,000 results from worst to best. The 5th
+percentile has 5 in 100 of them below it: a bad year, but not the worst one. The
+50th, the median, has as many below as above. Between the 25th and the 75th lies the
+middle half. In the table of drawdowns the 5th is the deepest side too. The
+two tables are lined up separately, so the year at the 5th percentile of one
+is usually not the year at the 5th percentile of the other.
+
+**Coca-Cola on the default rule**, drawn from 1,832 daily changes, 10 March 2017 to
+20 June 2024:
+
+| Percentile | The rule | Buy and hold | Worst drawdown, rule | Worst drawdown, held |
+|---|---|---|---|---|
+| 5th | $9,363.00 | $7,964.20 | -8.8% | -36.1% |
+| 25th | $9,790.60 | $9,855.34 | -5.6% | -19.4% |
+| 50th | $10,072.53 | $11,055.97 | -3.9% | -13.4% |
+| 75th | $10,368.97 | $12,272.75 | -2.8% | -10.2% |
+| 95th | $10,792.60 | $14,169.06 | -1.9% | -6.7% |
+
+43.0% of the rule's years lose money, against 27.5% held. The rule's range is
+narrow because most of its money sits in cash, not because its timing is good:
+the block above found nothing in the timing.
+
+**Choosing a limit.** This is what the block is for. The share of the
+rule's years stopped by the drawdown limit, by the risk taken on each trade:
+
+| Risk per trade | 5% limit | 10% limit | 15% limit | 20% limit |
+|---|---|---|---|---|
+| 1% | 31.8% | 2.3% | 0.1% | 0.0% |
+| 2% | 80.4% | 28.8% | 7.9% | 1.2% |
+| 3% | 92.3% | 46.0% | 17.7% | 5.5% |
+
+A 5% limit at 1% risk would have ended almost a third of the years, and it
+does not make fewer years lose: 45.7% instead of 43.0%, because a stopped year
+cannot recover. What it does is cap how deep they go.
+
+**What it leaves out.** No day worse than the worst past day can be drawn, and
+seven years of one company hold few crises. The first and last days of the history are
+drawn a little less often than the others. Where two blocks meet, the rule may
+jump from holding shares to cash without a trade. The rule test sells at the
+open after the limit is reached; a path stops at the close itself. Buy and hold
+has no limit, so the table only counts how often it fell that far (23.7% of
+its years reached 20%). With fewer daily changes than a year has days, or fewer than
+10 trades, the block gives the reason and draws nothing; below 30 trades it warns.
+
+How it is checked: the path above and a second one are worked by hand in
+`tests/test_outcomes.py`. With blocks of one day, the mean and the
+standard deviation of the years match the formula for a product of independent days,
+((1 + m)^T for the mean), within 4 standard errors and 4%. All 10,000 paths of
+Coca-Cola, rule and held, equal a plain Python loop to the cent. The draws come from a fixed
+seed, so the figures are the same on every run, and the test that ruins every
+sealed price finds nothing here changed. The view trace follows the years day by
+day for all 100 companies.
+
 ## 7. The screener
 
 The Screener tab lists all 100 companies with eleven figures from each
@@ -5738,7 +5837,7 @@ segment's sales, goes to the passage search.
   2025, while its revenue was read from a tag that covers commissions and
   fees only; reading its net revenue instead (section 2) cleared them.
 
-## 14. The evaluation suite: 3,482,987 checks and 540 questions
+## 14. The evaluation suite: 3,565,362 checks and 540 questions
 
 Section 13 lists tests written for one case at a time. The evaluation suite
 (`python -m equity_desk.evaluation`) checks everything at once, and its
@@ -5750,7 +5849,7 @@ with `--freeze`.
 
 To see this for yourself, run `python -m equity_desk.evaluation --check`. It
 takes about four minutes and prints, among other lines, "Financial checks:
-3,482,943 of 3,482,987 pass" and "Questions: 540", then "No score below
+3,565,318 of 3,565,362 pass" and "Questions: 540", then "No score below
 results/eval_scores.json." Those totals are the `counts` at the top of that
 file. The automatic build runs the same command in the step called
 "Evaluation suite" in `.github/workflows/ci.yml`. If any score, or the number
@@ -5998,7 +6097,7 @@ database, and compare.
   then, the split factor from the price data's split file, the enterprise
   value and the three multiples. Four checks a month end: the inputs, P/E,
   EV/EBIT and EV/revenue, "not available" ones included.
-- **Every figure on the Company view (1,826,725 checks, all pass).** The
+- **Every figure on the Company view (1,909,100 checks, all pass).** The
   checks above test the database. This one tests the page a reader sees.
   For each of the 100 companies it draws the Company view exactly as the app
   does: the four statements with every stored year and the TTM column, the
@@ -6006,7 +6105,7 @@ database, and compare.
   TTM), the valuation snapshot, the DCF card at its default sliders with the
   waterfall, beta panel (with the Blume switch off and on), scenarios, tornado, Monte Carlo panel, football field,
   terminal value check, credit section, 3D view and projection
-  (for a bank, the residual income card and its waterfall instead), the rule test at its default settings (played again from the raw price file by separate code: every day of both curves and drawdowns, every decision and every ledger cell), the chance test under it (the rule and two of its random rules played again at both costs, the deflated Sharpe ratio worked again, every bar and sentence), the DuPont card, the quality card, the capital allocation card, the Trends card by quarter, its income flow for the latest fiscal year (every box and band against the raw 10-K lines and the derived boxes worked again from them), the Segments card on every axis the company has (every bar, revenue marker, gap point, hover and table cell against the staged parts and the raw 10-K revenue; every segment margin, share and reconciling line against the stored profit facts; the exchange rate block for every year it offers, both effects worked again from the parts and the rate rows), and the valuation history on P/E,
+  (for a bank, the residual income card and its waterfall instead), the rule test at its default settings (played again from the raw price file by separate code: every day of both curves and drawdowns, every decision and every ledger cell), the chance test under it (the rule and two of its random rules played again at both costs, the deflated Sharpe ratio worked again, every bar and sentence), the range of one-year outcomes (the 10,000 years followed again day by day, every bar, percentile line, table cell and sentence), the DuPont card, the quality card, the capital allocation card, the Trends card by quarter, its income flow for the latest fiscal year (every box and band against the raw 10-K lines and the derived boxes worked again from them), the Segments card on every axis the company has (every bar, revenue marker, gap point, hover and table cell against the staged parts and the raw 10-K revenue; every segment margin, share and reconciling line against the stored profit facts; the exchange rate block for every year it offers, both effects worked again from the parts and the rate rows), and the valuation history on P/E,
   EV/EBIT and EV/revenue. Then it reads every number off the page, in the
   text, in the hover notes and in the charts, and asks where each one came
   from.
@@ -6562,7 +6661,8 @@ check on its own data found no edge, and a win rate next to a ticker reads
 like a signal whatever the warning says, so it was removed. The rule test under
 the price chart (section 6) is a simulation of a stated rule with its costs,
 shown beside buy and hold and 1,000 random rules; it gives no such rate and no
-current signal. The screen test (section 7) compares thirds of the companies on
+current signal. The range of one-year outcomes under it re-orders past days of one
+symbol; it is not a forecast. The screen test (section 7) compares thirds of the companies on
 past dates, says when the difference is no more than chance, and does not show
 what the screen would hold now.
 

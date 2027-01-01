@@ -260,3 +260,46 @@ def test_the_view_trace_works_the_range_out_again(wh, symbol):
     # Another seed's years do not pass for these.
     other = oc.run_bars(*rb.load(wh, symbol), symbol, 252, seed=1)
     assert len(failures(view.outcomes_panel(wh, symbol, o=other))) > 50
+
+
+# ------------------------------------------------------------------ the guide and the README
+
+def _flat(path: str) -> str:
+    return " ".join((ROOT / path).read_text(encoding="utf-8").split())
+
+
+def test_the_guide_gives_the_figures_of_this_data(wh):
+    how = _flat("docs/HOW_IT_WORKS.md")
+    part = how[how.index("### How bad could a year have been?"):how.index("## 7. The screener")]
+    o = oc.run(wh, "KO")
+    for p, a, b, c, d in zip(("5th", "25th", "50th", "75th", "95th"), o.ruled.dollars(), o.held.dollars(),
+                             o.ruled.drawdowns(), o.held.drawdowns()):
+        assert f"| {p} | ${a:,.2f} | ${b:,.2f} | {c:.1%} | {d:.1%} |" in part
+    assert f"{o.ruled.losing:.1%} of the rule's years lose money, against {o.held.losing:.1%} held" in part
+    assert f"({o.held.reached:.1%} of its years reached 20%)" in part
+    assert f"{o.days:,} daily changes, 10 March 2017 to 20 June 2024" in part
+    single = oc.run(wh, "KO", block=1).held.drawdowns()[0]
+    assert (f"is {single:.1%} with blocks of one day and {o.held.drawdowns()[0]:.1%} with blocks of 21") in part
+    for risk in (1, 2, 3):
+        runs = [oc.run(wh, "KO", settings=rb.Settings(risk_pct=risk, drawdown_pct=d)) for d in (5, 10, 15, 20)]
+        assert f"| {risk}% | " + " | ".join(f"{x.ruled.reached:.1%}" for x in runs) + " |" in part
+        if risk == 1:
+            assert f"{runs[0].ruled.losing:.1%} instead of {o.ruled.losing:.1%}" in part
+    assert f"never fell more than {-rb.run(wh, 'KO').worst.drawdown:.1%}" in part
+    for phrase in ("past days of one symbol", "assumes the future looks like them", "not a forecast and not advice",
+                   "| 2 | 3 | -5% | $9,120.00 | -8.8%: limit reached |", "= $9,198.21"):
+        assert phrase in part.replace("It is not a forecast", "not a forecast"), phrase
+
+
+def test_the_readme_gives_the_benchmark():
+    y = json.loads((ROOT / "results" / "benchmark.json").read_text())["yearly_outcomes"]
+    readme = _flat("README.md")
+    lose, at = y["median_share_losing"], y["median_share_at_the_limit"]
+    low, _, mid, _, high = (f"${x:,.2f}" for x in y["rule_percentiles"])
+    assert (f"10,000 paths for Coca-Cola in a median {y['one_symbol_ms']['p50_ms']:.1f} ms, the slowest of 20 "
+            f"runs {y['one_symbol_ms']['max_ms']:.1f} ms") in readme
+    assert f"under the rule {low} at the 5th percentile, {mid} at the median and {high} at the 95th" in readme
+    assert (f"the middle one of {y['symbols_with_a_range']} symbols loses money in {lose['rule']:.1%} of the "
+            f"rule's years and {lose['hold']:.1%} of buy and hold's") in readme
+    assert f"{at['hold']:.1%} of buy and hold's years fall 20%" in readme
+    assert f"stops a path of the rule on {y['symbols_where_the_limit_stops_a_path']} symbols" in readme
