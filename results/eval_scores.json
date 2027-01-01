@@ -1,7 +1,7 @@
 {
   "run": {
     "command": "python -m equity_desk.evaluation --freeze",
-    "started_at": "2026-12-31T13:13:26-08:00",
+    "started_at": "2027-01-01T00:13:40-08:00",
     "machine": {
       "os": "macOS 26.5.1",
       "arch": "arm64",
@@ -17,7 +17,7 @@
       "scikit-learn": "1.9.1",
       "networkx": "3.6.1"
     },
-    "commit": "5ff119315d71",
+    "commit": "218f9c5a9904",
     "uncommitted_code_or_data": false
   },
   "extract_retrieved": "2026-12-22",
@@ -26,7 +26,7 @@
     "answer_accuracy": 0.967213,
     "refusal_accuracy": 1.0,
     "unanswerable_accuracy": 1.0,
-    "check_pass_rate": 0.999987,
+    "check_pass_rate": 0.999988,
     "check_pass_rate_fact": 1.0,
     "check_pass_rate_provision": 1.0,
     "check_pass_rate_table": 1.0,
@@ -56,9 +56,9 @@
   },
   "counts": {
     "questions": 540,
-    "checks": 3482987,
-    "checks_passed": 3482943,
-    "company_view_figures": 1826725,
+    "checks": 3565362,
+    "checks_passed": 3565318,
+    "company_view_figures": 1909100,
     "screener_view_figures": 615890
   },
   "checks": {
@@ -2336,8 +2336,8 @@
       "failures": []
     },
     "company_view": {
-      "checked": 1826725,
-      "passed": 1826725,
+      "checked": 1909100,
+      "passed": 1909100,
       "pass_rate": 1.0,
       "by_card": {
         "beta": {
@@ -2387,6 +2387,10 @@
         "income flow": {
           "checked": 7520,
           "passed": 7520
+        },
+        "outcomes": {
+          "checked": 82375,
+          "passed": 82375
         },
         "percentiles": {
           "checked": 22902,

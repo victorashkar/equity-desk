@@ -1173,6 +1173,15 @@ step adds trading, broker connections or investment advice.
   the 100 companies are today's large ones; a list of the large companies of
   each past year, with those since delisted, would remove the bias the notice
   warns of, but no free source used here has their prices.
+- After 1.0.0 (issue #202): the range of one-year outcomes under the rule test,
+  which completes its risk part (rule, limits, chance test, range).
+  `outcomes.py` draws 10,000 years from blocks of consecutive days before the
+  holdout and replays the rule's daily results on each, the drawdown limit
+  enforced inside the path, beside buy and hold on the same draws. Two paths are
+  worked by hand in `tests/test_outcomes.py`, all 10,000 of Coca-Cola equal a
+  plain Python loop, and the view trace follows them again for the 100
+  companies. Left out: days worse than any in the history, and a limit on buy
+  and hold.
 
 ## Design changes
 

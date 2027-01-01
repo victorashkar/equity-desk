@@ -4,7 +4,8 @@ The reader picks a rule built from the chart's indicators, a period, the cost
 and the risk limits. The section shows the equity of the rule beside buy and
 hold on total return, both drawdowns, a table of the two, and the ledger of
 every simulated trade, all before the sealed holdout. views/chance.py adds the
-chance test and the holdout under them.
+chance test and the holdout under them, views/outcomes.py the range of one-year
+results the rule could have had.
 
 What it leaves out on purpose: no share of winning trades, no statement of
 what the rule reads at the last close, no suggestion to do anything
@@ -19,6 +20,7 @@ from dash import html
 
 from .. import rules_backtest as rb
 from . import chance as chance_view
+from . import outcomes as outcomes_view
 from . import theme
 from .chart_data import graph_with_data
 from .common import FIN_TABLE, field_label, live_region, none_figure
@@ -277,6 +279,7 @@ def rule_test_section() -> html.Section:
                  dbc.Col(charts, lg=7, className="ed-section")]),
         html.Div(id="rb-ledger", className="small"),
         chance_view.chance_block(),
+        outcomes_view.outcomes_block(),
     ], id="rule-test", className="card ed-card mt-3 p-3", **{"aria-labelledby": "rule-test-title"})
 
 
@@ -307,3 +310,4 @@ def register(app, db, log) -> None:
                                  theme_name(light) == "dark", bool(reduced)), shown, shown)
 
     chance_view.register(app, db, INPUT_IDS, settings_from_inputs, log)
+    outcomes_view.register(app, db, INPUT_IDS, settings_from_inputs)
