@@ -228,6 +228,15 @@ tables, and compares them with what the warehouse holds.
              the four groups played in dollars month by month, with the gap,
              its t-statistic at the cost and at twice the cost, turnover,
              drawdown and the yearly gap.
+  funds      What SPY and QQQ hold (fund_trace.mart_checks), from the N-PORT
+             rows, the map, the price files and the company facts: every line
+             of every report (its figures as filed, its weight as value over
+             net assets and as the filing's own percentage), every report's
+             total against the one its schedule states with the reason for a
+             difference, every company's weight, and at every month end the
+             report known by then, the ten largest, each company's earnings
+             and operating yield, the P/E and operating margin with the share
+             of net assets they cover, and the overlap.
   company_view
              Every figure the Company view prints for each of the 100
              companies, read back from the rendered page and its chart
@@ -245,6 +254,10 @@ tables, and compares them with what the warehouse holds.
              order, medians, axis cuts and best and worst marks worked out
              again, and every 'not available' under its missing input. Its
              count is frozen as screener_view_figures.
+  funds_view Every figure of the Funds tab for both funds at every month end,
+             of every company's fund card and of the Watchlist's table of
+             stocks also held through a fund (fund_trace.py), against the
+             same filings. Its count is frozen as funds_view_figures.
 
 Part 2, questions. data/eval_questions.json holds questions generated from
 templates over the committed extract (python -m equity_desk.evaluation
@@ -3501,8 +3514,9 @@ def run_checks(con, extract_dir: Path = config.EXTRACT_DIR) -> dict[str, Family]
     valuation = valuation_checks(con, values, raw, extract_dir, facts)
     ttm_valuation_checks(con, valuation, q_values, extract_dir, raw, values)
     histories = raw_histories(extract_dir)
-    from . import view_trace
+    from . import fund_trace, view_trace
     ctx = view_trace.context(con, extract_dir, raw, facts)
+    funds = fund_trace.Source(extract_dir, histories)
     return {"fact": fact_checks(facts, raw),
             "provision": provision_checks(facts, raw, extract_dir),
             "table": table,
@@ -3528,8 +3542,27 @@ def run_checks(con, extract_dir: Path = config.EXTRACT_DIR) -> dict[str, Family]
             "multiples_history": multiples_history_checks(con, histories),
             "screen": screen_checks(con, histories, extract_dir),
             "warranted": warranted_checks(con, values, q_values, facts, raw, extract_dir),
+            "funds": fund_checks(con, funds),
             "company_view": company_view_checks(ctx),
-            "screener_view": screener_view_checks(ctx)}
+            "screener_view": screener_view_checks(ctx),
+            "funds_view": funds_view_checks(con, funds)}
+
+
+def fund_checks(con, source) -> Family:
+    """The six fund tables against the stored filings (fund_trace.py)."""
+    from . import fund_trace
+    fam = Family("funds", "item")
+    fund_trace.mart_checks(con, source, fam.add)
+    return fam
+
+
+def funds_view_checks(con, source) -> Family:
+    """Every figure the app prints about the funds traced to the filings
+    (fund_trace.py), counted by card."""
+    from . import fund_trace
+    ledger = fund_trace.run(con, source)
+    return Family("funds_view", "card", ledger.checked, ledger.passed,
+                  {k: list(v) for k, v in ledger.by_card.items()}, ledger.failures)
 
 
 def company_view_checks(ctx) -> Family:
@@ -3861,8 +3894,9 @@ GATED = ("faithfulness", "answer_accuracy", "refusal_accuracy", "unanswerable_ac
          "check_pass_rate_price", "check_pass_rate_total_return",
          "check_pass_rate_multiples_history", "check_pass_rate_screen",
          "check_pass_rate_segments", "check_pass_rate_currency", "check_pass_rate_macro",
-         "check_pass_rate_company_view", "check_pass_rate_screener_view")
-GATED_COUNTS = ("questions", "checks", "company_view_figures", "screener_view_figures")
+         "check_pass_rate_funds", "check_pass_rate_company_view", "check_pass_rate_screener_view",
+         "check_pass_rate_funds_view")
+GATED_COUNTS = ("questions", "checks", "company_view_figures", "screener_view_figures", "funds_view_figures")
 
 
 def run(con, extract_dir: Path = config.EXTRACT_DIR, questions_file: Path = QUESTIONS_FILE) -> dict:
@@ -3885,7 +3919,8 @@ def run(con, extract_dir: Path = config.EXTRACT_DIR, questions_file: Path = QUES
         "scores": {k: round(v, 6) for k, v in scores.items()},
         "counts": {"questions": qr["questions"], "checks": checked, "checks_passed": passed,
                    "company_view_figures": fams["company_view"].checked,
-                   "screener_view_figures": fams["screener_view"].checked},
+                   "screener_view_figures": fams["screener_view"].checked,
+                   "funds_view_figures": fams["funds_view"].checked},
         "checks": {k: f.summary() for k, f in fams.items()},
         "questions": {k: v for k, v in qr.items() if k != "median_ms"},
         "timing": {"checks_s": round(checks_s, 2), "median_ms_per_question": qr["median_ms"]},
@@ -3930,7 +3965,9 @@ def report(r: dict) -> str:
     lines.append(f"Screener, scatter and Compare figures traced to their source: {sv['passed']:,} of "
                  f"{sv['checked']:,}, {sv['not_available']['cells']:,} of them 'not available' with "
                  "the missing input found")
-    for f in cv["failures"][:20] + sv["failures"][:20]:
+    fv = r["checks"]["funds_view"]
+    lines.append(f"Fund figures traced to the N-PORT filings: {fv['passed']:,} of {fv['checked']:,}")
+    for f in cv["failures"][:20] + sv["failures"][:20] + fv["failures"][:20]:
         lines.append(f"    failed: {f['ticker']} | {f['card']} | {f['where']} | {f['printed']} | "
                      f"{f['reason']}")
     lines += [f"Questions: {q['questions']} ({q['answerable']} answerable)",

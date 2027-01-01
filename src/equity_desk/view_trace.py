@@ -163,6 +163,8 @@ Run:  python -m equity_desk.view_trace            (all 100 companies)
       python -m equity_desk.view_trace --tickers KO JPM
       python -m equity_desk.view_trace --screener   (the Screener, its scatter and Compare:
                                                      screener_trace.py)
+      python -m equity_desk.view_trace --funds      (the Funds tab, the fund cards and the
+                                                     Watchlist's table: fund_trace.py)
 """
 
 from __future__ import annotations
@@ -3936,6 +3938,9 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--tickers", nargs="*", help="only these companies (default: all)")
     ap.add_argument("--screener", action="store_true",
                     help="trace the Screener, its scatter and the Compare tab instead (screener_trace.py)")
+    ap.add_argument("--funds", action="store_true",
+                    help="trace the Funds tab, every company's fund card and the Watchlist's "
+                         "fund table instead (fund_trace.py)")
     ap.add_argument("--out", type=Path, help="write the full result as JSON here")
     ap.add_argument("--max-failures", type=int, default=60)
     args = ap.parse_args(argv)
@@ -3947,6 +3952,10 @@ def main(argv: list[str] | None = None) -> None:
         from . import screener_trace
         result = screener_trace.run(context(con))
         text = screener_trace.report(result.summary(args.max_failures))
+    elif args.funds:
+        from . import fund_trace
+        result = fund_trace.run(con, fund_trace.Source())
+        text = fund_trace.report(result.summary(args.max_failures))
     else:
         result = run(con, tickers=args.tickers)
         text = report(result.summary(args.max_failures))
