@@ -47,3 +47,10 @@ for another series. Titles and dates are tested against the files.
 days used where there is no vintage date, how late a market rate may reach FRED
 before the lag is used instead (`late_copy_days`), and the oldest age in months
 still shown (for a quarterly series in its own column).
+
+`fund_holdings_map.csv`: which ISIN in the N-PORT filings of SPY and QQQ is which
+of the 100 companies (nport.py), written by hand and tested. One row per share
+class (`share_class`, Alphabet's A and C) and per ISIN a company has had since
+2019 (GE, RTX, Arista, BlackRock), with the CUSIP where the filing gives one, the
+name as the filing prints it and a note. A holding without a row is counted as not
+covered. Snowflake, Southern Copper and Cloudflare are in neither fund.

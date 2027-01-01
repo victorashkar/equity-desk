@@ -8,13 +8,16 @@ one 10-K in range, so the counts can be made by hand.
 import json
 from types import SimpleNamespace
 
-from equity_desk import config, fetch, share_classes
+from equity_desk import config, fetch, nport, share_classes
 from equity_desk.ingest import PoliteClient
+from test_nport import Edgar as _Funds
 from test_segments import CIK, _Edgar
 
 FOLDER = f"https://www.sec.gov/Archives/edgar/data/{CIK}/000000099926000001/"
 LISTS = [fetch.SEC_TICKERS, fetch.SEC_FACTS.format(cik=CIK), fetch.SEC_SUBMISSIONS.format(cik=CIK),
-         fetch.SEC_SUBMISSIONS_PAGE.format(name="older.json")]
+         fetch.SEC_SUBMISSIONS_PAGE.format(name="older.json"),
+         # The filing lists of the two funds (test_nport.py's, a report each).
+         *(fetch.SEC_SUBMISSIONS.format(cik=c) for c in _Funds.FUNDS.values())]
 
 
 class _Sec(_Edgar):
@@ -22,6 +25,9 @@ class _Sec(_Edgar):
     filing list (empty)."""
 
     def get(self, url, headers=None, timeout=None):
+        if any(f"/data/{c}/" in url or f"CIK{c:010d}" in url for c in _Funds.FUNDS.values()):
+            self.urls.append(url)
+            return _Funds().get(url)
         r = super().get(url, headers, timeout)
         if url == fetch.SEC_TICKERS:
             r.content = json.dumps({"0": {"ticker": "TOY", "cik_str": CIK, "title": "Toy"}}).encode()
@@ -51,6 +57,7 @@ def _run(tmp_path):
 
 def test_a_second_refresh_reads_filed_documents_from_the_cache(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "COMPANIES", {"TOY": CIK})
+    monkeypatch.setattr(nport, "FUNDS", _Funds.FUNDS)
     # With a share-class rule the filing list is read by three parts of the
     # run: the submissions file, the cover-page counts and the segments.
     monkeypatch.setattr(share_classes, "RULES", {"TOY": SimpleNamespace(basis="test")})
@@ -63,7 +70,7 @@ def test_a_second_refresh_reads_filed_documents_from_the_cache(tmp_path, monkeyp
     second, client = _run(tmp_path)
     assert second == LISTS                       # what can change, once each, and nothing filed
     assert client.by_host["www.sec.gov"]["network"] == 1      # the ticker map
-    assert client.by_host["data.sec.gov"]["network"] == 3     # facts, filing list, older page
+    assert client.by_host["data.sec.gov"]["network"] == 5     # facts, filing list, older page, the two funds' lists
 
 
 def test_a_new_run_does_not_trust_an_older_run_s_copy(tmp_path):
