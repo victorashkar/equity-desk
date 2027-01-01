@@ -67,7 +67,10 @@ def axe_faults(page: Page) -> list[str]:
 def card_clip(page: Page) -> dict:
     r = page.js("(() => { const a = document.getElementById('segment-fx').getBoundingClientRect();"
                 " return {x: Math.max(a.x - 8, 0), y: a.y + window.scrollY - 8,"
-                " width: Math.min(a.width + 16, window.innerWidth), height: a.height + 16}; })()")
+                " width: Math.min(a.width + 16, window.innerWidth),"
+                # The currency risk ahead, in the same block, has its own pictures.
+                " height: document.getElementById('segment-exposure').getBoundingClientRect().y - a.y + 8};"
+                " })()")
     r["scale"] = 1
     return r
 

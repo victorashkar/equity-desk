@@ -53,13 +53,15 @@ def field_label(text: str, for_id: str, visible: bool = False) -> html.Label:
                       className="form-label small mb-1" if visible else "visually-hidden")
 
 
-def dom_id(component_id: dict) -> str:
-    """The id attribute Dash gives a component with a dict id (its keys
-    sorted, as compact JSON), so a <label for=...> can point at it."""
+def dom_id(component_id: dict | str) -> str:
+    """The id attribute Dash gives a component: a plain id as it is, a dict id
+    as compact JSON with its keys sorted, so a <label for=...> can point at it."""
+    if isinstance(component_id, str):
+        return component_id
     return json.dumps(component_id, sort_keys=True, separators=(",", ":"))
 
 
-def slider_label(text: str, explain: str, component_id: dict, unit: str) -> html.Label:
+def slider_label(text: str, explain: str, component_id: dict | str, unit: str) -> html.Label:
     """The name above a DCF or residual income slider, tied to the slider
     (assets/a11y.js labels its thumb and number box with it); the unit is
     read out but not shown, the marks already show it."""
