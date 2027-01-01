@@ -152,7 +152,7 @@ def averages_table(p: fd.Page) -> dbc.Table:
               for m in p.others]
     dates = [html.Td([html.Div(_day(m["report_date"])), html.Div(f"filed {_day(m['filed'])}")], className="text-end")
              for m in p.others]
-    return _table(_head(["", *[m["fund"] for m in p.others]]),
+    return _table(_head(["Figure", *[m["fund"] for m in p.others]]),
                   [html.Tr([html.Th("P/E", scope="row"), *pe]),
                    html.Tr([html.Th("Operating margin", scope="row"), *margin]),
                    html.Tr([html.Th("Report", scope="row"), *dates])], id="fund-averages",
@@ -172,7 +172,7 @@ def not_covered(p: fd.Page) -> html.Div:
         for reason, rs in by.items():
             items.append(html.Li(f"{label}: {pct(sum(r['weight'] for r in rs))}, {reason}: "
                                  + ", ".join(r["ticker"] for r in rs) + "."))
-    return html.Div([html.H4(f"Not covered in {p.fund}", className="h6"), html.Ul(items, className="mb-2")],
+    return html.Div([html.H3(f"Not covered in {p.fund}", className="h6"), html.Ul(items, className="mb-2")],
                     id="fund-not-covered")
 
 
