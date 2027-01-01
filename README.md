@@ -46,13 +46,7 @@ One rule for each of the three problems, then a check that goes back to the SEC 
 - Tag changes: a dictionary maps 45 concepts to 102 us-gaap tags in priority order (revenue alone has 6). For each fiscal year the first tag with a value wins and is shown as the figure's source, so revenue continues when a company switches tags.
 - Revised figures: only full-year 10-K facts are used, and when a later 10-K reports a different value for a year, the latest filing wins. The earlier value is kept in the history table and the `revisions` mart.
 - Recent quarters: 10-Q figures for 16 concepts since 2021 follow the same two rules; Q4 is the year minus three 10-Qs (derived); a TTM figure needs four contiguous quarters and TTM growth eight, otherwise "not available", never three quarters or the fiscal year.
-- Missing lines: 6 concepts (total liabilities, SG&A, short-term debt, the provision for
-  credit losses, operating lease liabilities, net debt issued) may be derived by a stated
-  accounting rule and are marked as derived. A bank's provision is its tagged total or else
-  the sum of its tagged parts (loans, lending commitments, securities, other assets),
-  checked against twelve filers' FY2025 10-Ks.
-  Anything else untagged stays empty: a ratio with an empty input is empty, and the
-  screener shows it as "not available" and sorts it last instead of treating it as zero.
+- Missing lines: 6 concepts (total liabilities, SG&A, short-term debt, the provision for credit losses, operating lease liabilities, net debt issued) may be derived by a stated accounting rule and are marked as derived. A bank's provision is its tagged total or else the sum of its tagged parts (loans, lending commitments, securities, other assets), checked against twelve filers' FY2025 10-Ks. Anything else untagged stays empty: a ratio with an empty input is empty, and the screener shows it as "not available" and sorts it last instead of treating it as zero.
 - Formulas in the open: ratios and multiples are SQL (dbt models) that store their formula text next to each value, so the app can show how a figure was built.
 - Independent checks: the evaluation suite rereads the raw 10-K rows and traces all 33,262
   stored facts, rebuilds every provision for credit losses from its raw parts, traces each average interest-earning assets figure to its 10-K passage, recomputes all 15,984 ratios and 4,909 DCF and market-multiple inputs (every bridge line among them) from them in
@@ -209,6 +203,7 @@ flowchart LR
         SBT[screen_backtest<br/>thirds by a past multiple:<br/>costs, gap, t-statistic]
         CHN[chance<br/>1,000 random rules, shuffled days,<br/>deflated Sharpe ratio]
         HLD[holdout<br/>last 25% sealed until the rule<br/>is locked, openings recorded]
+        RTX[rule_text<br/>a rule in plain English: written<br/>grammar, refusals by word]
         RLDB[(rule_tests.sqlite<br/>settings tried, openings)]
         VAL[valuation<br/>DCF at the WACC, sensitivity grid,<br/>scenarios, tornado;<br/>residual income for banks]
         PROJ[projection<br/>three statements behind<br/>the DCF, balance check]
@@ -290,12 +285,12 @@ flowchart LR
     DB --> DIV --> BT & WL & VAL & RISK
     DB & IND --> RBT --> APP
     DB --> SBT --> APP & EVAL
-    RBT --> CHN --> HLD --> APP
+    IND --> RTX --> RBT --> CHN --> HLD --> APP
     HLD <--> RLDB
     BC --> PR & VAL & EVAL
     VAL & MULT & PCT --> SUMM
     SRCH --> ASK
-    OLL -.-> ASK
+    OLL -.-> ASK & RTX
     ASK --> LEARN & APP
     PEER --> APP & MULT
     SRCH & LEARN & VIEWS & WL & RISK & CSR & TRD & TRQ & DUP & INF & IND & SCR & VAL & SURF & MULT & SUMM --> APP
