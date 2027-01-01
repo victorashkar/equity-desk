@@ -483,7 +483,9 @@ def attribution_block(prefix: str) -> list:
 def rates_section() -> list:
     """The Rates card under the WACC lines (views/rates.py): the stored
     Treasury curve on three dates, and the 10-year, 2-year, spread and the
-    value per share at every month end."""
+    value per share at every month end, then the other G10 countries' rates
+    against the US (views/countries.py)."""
+    from . import countries
     from .rates import EARLIER
     return [
         html.H6("Rates: the Treasury curve behind the discount rate", className="mt-3"),
@@ -499,6 +501,7 @@ def rates_section() -> list:
                "and the DCF value per share recomputed at each month end's 10-year yield with "
                "every other assumption at the sliders.", className="small text-muted mb-1 mt-2"),
         graph_with_data("rates-history", {"displaylogo": False}),
+        *countries.section(),
     ]
 
 
