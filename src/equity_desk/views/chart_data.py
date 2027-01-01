@@ -313,6 +313,19 @@ CHARTS: dict[str, ChartSpec] = {
         "the chart above, compounded over the months that start in each year; the gap is one less "
         "the other.", "Year", "percentage points", 1,
         extras=((0, "Cheapest third"), (1, "Most expensive third"), (2, "Months"))),
+    "fund-divisions": ChartSpec(
+        "Weight by SIC division", "mart.fund_weights: each holding's value over net assets in the fund's "
+        "Form N-PORT (SEC EDGAR), added up by the SIC division of the stored companies; holdings that are "
+        "not one of the 100 companies, and lines that are no company, are their own bars.",
+        "Division", "% of net assets", 2, base_label="From", length_label="Weight", extras=((0, "Companies"),)),
+    "fund-top-ten": ChartSpec(
+        "Share of the ten largest companies by report", "mart.fund_months: the ten heaviest companies of each "
+        "Form N-PORT report (SEC EDGAR), share classes added up, over net assets on the report date.",
+        "Report date", "% of net assets", 2, extras=((0, "Filed"),)),
+    "fund-overlap": ChartSpec(
+        "Overlap of SPY and QQQ by report", "mart.fund_overlap: the sum, over the companies both funds hold, of "
+        "the smaller of the two weights in their Form N-PORT reports (SEC EDGAR).", "Report date", "%", 2,
+        extras=((0, "Companies in both"), (1, "Both filed by"))),
     "cmp-index": ChartSpec("Revenue, indexed to the first common year", RATIO_SOURCE,
                            "Fiscal year", "index, first common year = 100", 1,
                            extras=((0, "Revenue"),)),

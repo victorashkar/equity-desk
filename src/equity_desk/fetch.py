@@ -2,6 +2,7 @@
 
 Sources (see docs/DATA.md for licences):
   * SEC EDGAR XBRL company facts and submissions, and the ticker-to-CIK map
+  * SEC EDGAR Form N-PORT of SPY and QQQ (every holding at each quarter end)
   * US Treasury daily par yield curve (risk-free rate)
   * US Treasury Reporting Rates of Exchange (Fiscal Data API, quarterly)
   * FRED, Federal Reserve Bank of St. Louis (G10 rates, growth, inflation and
@@ -44,6 +45,8 @@ Run:  python -m equity_desk.fetch
       python -m equity_desk.fetch --macro      only the G10 rates, growth, inflation and
                                              exchange rates from FRED and the OECD (cache
                                              first; without FRED_API_KEY only the OECD's)
+      python -m equity_desk.fetch --fund-holdings  only the N-PORT reports of SPY and QQQ
+                                             since 2019 (cache first)
 """
 
 from __future__ import annotations
@@ -59,7 +62,7 @@ from pathlib import Path
 from . import config
 from .concepts import ALL_TAGS, EXTENSION_TAGS, PROVISION_PART_TAGS, QUARTERLY_TAGS, TOTAL_PROVISION
 from .ingest import Fetched, FetchError, PoliteClient
-from . import exchange_rates, macro, segments, share_classes, xbrl_instance
+from . import exchange_rates, macro, nport, segments, share_classes, xbrl_instance
 
 SEC_FACTS = "https://data.sec.gov/api/xbrl/companyfacts/CIK{cik:010d}.json"
 SEC_SUBMISSIONS = "https://data.sec.gov/submissions/CIK{cik:010d}.json"
@@ -747,6 +750,65 @@ def fetch_segments(extract_dir: Path = config.EXTRACT_DIR, raw_dir: Path = confi
     return merge_manifest(extract_dir, ("sec/" + segments.FILE_PREFIX,), entries)
 
 
+def _fetch_fund_holdings(sec: PoliteClient, extract_dir: Path, use_cache: bool) -> tuple[list[dict], dict]:
+    """Every N-PORT report of SPY and QQQ with its XML (nport.py): one row per
+    report in sec/nport_reports.csv, with the total its HTML exhibit states and
+    the exhibit's share counts against the XML's, and one row per holding in
+    sec/nport_<fund>.csv. The filing list is read again on a refresh; a filed
+    document never changes and comes from the cache."""
+    entries: list[dict] = []
+    reports: list[dict] = []
+    stats: dict = {"reports": {}, "holdings": 0, "with_exhibit": 0, "not_xml": []}
+    for fund, cik in nport.FUNDS.items():
+        pages = submission_pages(sec, cik, use_cache)
+        stats["not_xml"] += [f"{fund} {a} ({d})" for page in pages for form, a, d in zip(
+            page["form"], page["accessionNumber"], page["reportDate"]) if form == "NPORT-EX"]
+        rows: list[dict] = []
+        filings = nport.report_filings(pages)
+        for f in filings:
+            acc = f["accession"]
+            got = _filed(sec, cik, acc, nport.DOCUMENT)
+            report, holdings = nport.parse_report(got.body, cik)
+            if report["report_date"] != f["report_date"]:
+                raise FetchError(f"{fund} {acc}: the XML is for {report['report_date']}, "
+                                 f"the filing list says {f['report_date']}")
+            exhibit = nport.exhibit_name(_filed(sec, cik, acc, "index.json").json())
+            extra = {"stated_total": "", "exhibit_url": "", "scale_lines": ""}
+            if exhibit:
+                doc = _filed(sec, cik, acc, exhibit)
+                total = nport.stated_total(doc.body)
+                extra = {"stated_total": "" if total is None else f"{total:.0f}",
+                         "exhibit_url": doc.url, **nport.exhibit_scale(doc.body, holdings)}
+                stats["with_exhibit"] += 1
+            reports.append({"fund": fund, "cik": cik, **f, **report, **extra,
+                            "source_url": got.url, "retrieved_at": got.retrieved_at})
+            rows += [{"accession": acc, **h} for h in holdings]
+        p = extract_dir / nport.holdings_file(fund)
+        nport.write_rows(p, nport.HOLDING_COLUMNS, rows)
+        entries.append(_entry(extract_dir, p, xbrl_instance.ARCHIVE_DIR.format(cik=cik, acc_nodash="")
+                              .rstrip("/") + "/", max(r["retrieved_at"] for r in reports
+                                                      if r["fund"] == fund), "sec"))
+        stats["reports"][fund] = len(filings)
+        stats["holdings"] += len(rows)
+    p = extract_dir / nport.REPORTS_FILE
+    nport.write_rows(p, nport.REPORT_COLUMNS, reports)
+    entries.append(_entry(extract_dir, p, SEC_SUBMISSIONS.format(cik=nport.FUNDS["SPY"]),
+                          max(r["retrieved_at"] for r in reports), "sec"))
+    return entries, stats
+
+
+def fetch_fund_holdings(extract_dir: Path = config.EXTRACT_DIR, raw_dir: Path = config.RAW_DIR,
+                        refresh: bool = False, offline: bool = False) -> dict:
+    """Only the funds' N-PORT files; their manifest entries are replaced."""
+    sec = PoliteClient(raw_dir / "sec", config.SEC_USER_AGENT, max_per_second=8,
+                       retries=0 if offline else 3, session=_NoNetwork() if offline else None)
+    entries, stats = _fetch_fund_holdings(sec, extract_dir, not refresh)
+    _update_stats(extract_dir, "sec_fund_holdings", {**stats, "network_requests": sec.network_calls,
+                                                     "max_requests_in_any_second":
+                                                         sec.max_requests_in_any_second()})
+    return merge_manifest(extract_dir, (nport.PREFIX,), entries)
+
+
 def fetch_extensions(extract_dir: Path = config.EXTRACT_DIR, raw_dir: Path = config.RAW_DIR,
                      refresh: bool = False, offline: bool = False) -> dict:
     """Only the 10-K extension tags; their manifest entries are replaced."""
@@ -960,12 +1022,14 @@ def fetch_fundamentals(extract_dir: Path = config.EXTRACT_DIR, raw_dir: Path = c
     ext, ext_stats = _fetch_extensions(sec, extract_dir, not refresh)
     cov, cov_stats = _fetch_cover_classes(sec, extract_dir, not refresh)
     seg, seg_stats = _fetch_segments(sec, extract_dir, not refresh)
+    fund, fund_stats = _fetch_fund_holdings(sec, extract_dir, not refresh)
     _update_stats(extract_dir, "sec", stats)
     _update_stats(extract_dir, "sec_instances", inst)
     _update_stats(extract_dir, "sec_extensions", ext_stats)
     _update_stats(extract_dir, "sec_cover_classes", cov_stats)
     _update_stats(extract_dir, "sec_segments", seg_stats)
-    return merge_manifest(extract_dir, FUNDAMENTALS_PREFIXES, entries + more + ext + cov + seg)
+    _update_stats(extract_dir, "sec_fund_holdings", fund_stats)
+    return merge_manifest(extract_dir, FUNDAMENTALS_PREFIXES, entries + more + ext + cov + seg + fund)
 
 
 class _NoNetwork:
@@ -1031,7 +1095,8 @@ def fetch_all(extract_dir: Path = config.EXTRACT_DIR, raw_dir: Path = config.RAW
     ext, ext_stats = _fetch_extensions(sec, extract_dir, use_cache)
     cov, cov_stats = _fetch_cover_classes(sec, extract_dir, use_cache)
     seg, seg_stats = _fetch_segments(sec, extract_dir, use_cache)
-    entries += more + ext + cov + seg
+    fund, fund_stats = _fetch_fund_holdings(sec, extract_dir, use_cache)
+    entries += more + ext + cov + seg + fund
     market, yahoo, treasury, rates = _fetch_market(
         other or _other_client(raw_dir), extract_dir, years, use_cache,
         yahoo or _yahoo_client(raw_dir))
@@ -1040,7 +1105,8 @@ def fetch_all(extract_dir: Path = config.EXTRACT_DIR, raw_dir: Path = config.RAW
     _write_json(path, {**({"macro": kept} if kept else {}), "sec": stats, "sec_instances": inst,
                                                    "sec_extensions": ext_stats,
                                                    "sec_cover_classes": cov_stats,
-                                                   "sec_segments": seg_stats, "yahoo": yahoo,
+                                                   "sec_segments": seg_stats,
+                                                   "sec_fund_holdings": fund_stats, "yahoo": yahoo,
                                                    "treasury": treasury, "exchange_rates": rates})
     return _write_manifest(extract_dir, entries + market + _macro_entries(extract_dir))
 
@@ -1080,10 +1146,13 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--macro", action="store_true",
                     help="fetch only the G10 rates, growth, inflation and exchange rates from FRED "
                          "(key in FRED_API_KEY; skipped without one) and the OECD (cache first)")
+    ap.add_argument("--fund-holdings", action="store_true",
+                    help="fetch only the N-PORT reports of SPY and QQQ since 2019 (cache first)")
     ap.add_argument("--hold-end", action="store_true",
                     help="with --prices: end each series on the last date of the series it replaces")
     ap.add_argument("--offline", action="store_true",
-                    help="with --prices, --instances, --extensions, --cover-classes or --segments: "
+                    help="with --prices, --instances, --extensions, --cover-classes, --segments or "
+                         "--fund-holdings: "
                          "read every response from "
                          "the data/raw cache, no network")
     args = ap.parse_args(argv)
@@ -1119,6 +1188,14 @@ def main(argv: list[str] | None = None) -> None:
               f"{s['with_parts']} with revenue on a segment, product or geography axis; "
               f"none for {', '.join(s['none']) or 'no company'}; {s['network_requests']} network "
               f"requests, at most {s['max_requests_in_any_second']} in any one second (SEC limit: 10)")
+        return
+    if args.fund_holdings:
+        fetch_fund_holdings(refresh=args.refresh, offline=args.offline)
+        s = json.loads((config.EXTRACT_DIR / "fetch_stats.json").read_text())["sec_fund_holdings"]
+        print("N-PORT: " + ", ".join(f"{n} reports of {f}" for f, n in s["reports"].items())
+              + f", {s['holdings']:,} holdings, {s['with_exhibit']} reports with an exhibit that states a "
+              f"total; not read, no XML: {'; '.join(s['not_xml']) or 'none'}; {s['network_requests']} "
+              f"network requests, at most {s['max_requests_in_any_second']} in any one second (SEC limit: 10)")
         return
     if args.exchange_rates:
         fetch_exchange_rates(refresh=args.refresh)

@@ -34,7 +34,7 @@ from pathlib import Path
 import duckdb
 import pandas as pd
 
-from . import config, macro
+from . import config, macro, nport
 
 SCOPES = ("fundamentals", "market", "all")
 
@@ -326,6 +326,44 @@ def _check_macro(listed, extract_dir: Path, errors: list[str]) -> str:
     return f"{have} of {len(table)}"
 
 
+def _check_fund_holdings(listed, extract_dir: Path, errors: list[str]) -> int:
+    """The N-PORT files of SPY and QQQ: listed, each report with its dates and
+    net assets, each with holdings, and every holding with a value and a
+    percentage. Returns the number of reports."""
+    files = [nport.REPORTS_FILE, *(nport.holdings_file(f) for f in nport.FUNDS)]
+    missing = [n for n in files if n not in listed]
+    errors += [f"{n} is not in the manifest" for n in missing]
+    if missing or not all((extract_dir / n).exists() for n in files):
+        return 0                     # a listed file that is missing is already reported
+    reports = nport.read_rows(extract_dir / nport.REPORTS_FILE)
+    lines: dict[tuple[str, str], int] = {}
+    for fund in nport.FUNDS:
+        bad = 0
+        for r in nport.read_rows(extract_dir / nport.holdings_file(fund)):
+            key = (fund, r.get("accession") or "")
+            lines[key] = lines.get(key, 0) + 1
+            try:
+                bad += not all(abs(float(r[c])) < float("inf") for c in ("value_usd", "pct_of_net_assets"))
+            except (KeyError, TypeError, ValueError):
+                bad += 1
+        if bad:
+            errors.append(f"{nport.holdings_file(fund)} has {bad} holdings without a value or a percentage")
+        if not any(r.get("fund") == fund for r in reports):
+            errors.append(f"{nport.REPORTS_FILE} has no report of {fund}")
+    for r in reports:
+        what = f"{nport.REPORTS_FILE}: {r.get('fund')} {r.get('accession')}"
+        try:
+            good = date.fromisoformat(r["report_date"]) < date.fromisoformat(r["filed"]) \
+                and 0 < float(r["net_assets"]) < float("inf")
+        except (KeyError, TypeError, ValueError):
+            good = False
+        if not good:
+            errors.append(f"{what} has an unreadable date or net assets that are not positive")
+        if not lines.get((r.get("fund"), r.get("accession"))):
+            errors.append(f"{what} has no holdings")
+    return len(reports)
+
+
 def missing_treasury_years(listed, as_of: str | None = None) -> list[int]:
     """The years from 2017 to the year of `as_of` whose curve file is not listed."""
     from .fetch import treasury_years
@@ -392,13 +430,14 @@ def _validate(extract_dir: Path, as_of: str | None = None) -> dict:
             errors.append(f"{name} has no Date and 10 Yr columns")
     rates_to = _check_exchange_rates(listed, extract_dir, errors)
     macro_series = _check_macro(listed, extract_dir, errors)
+    fund_reports = _check_fund_holdings(listed, extract_dir, errors)
 
     if errors:
         raise ValidationError(errors)
     return {"manifest_files": len(listed), "companies": len(config.COMPANIES),
             "price_symbols": len(symbols), "price_rows": rows, "latest_close": latest,
             "treasury_files": len(treasury), "price_warnings": warnings,
-            "exchange_rates_to": rates_to, "macro_series": macro_series,
+            "exchange_rates_to": rates_to, "macro_series": macro_series, "fund_reports": fund_reports,
             "treasury_missing_years": missing_treasury_years(listed, as_of)}
 
 
@@ -407,7 +446,8 @@ def format_validation(summary: dict) -> str:
     text = (f"validate: {summary['manifest_files']} files, {summary['companies']} companies, "
             f"{summary['price_rows']:,} price rows; price warnings "
             f"{summary['price_warnings'] or 'none'}; exchange rates to quarter end "
-            f"{summary['exchange_rates_to']}; macro series {summary['macro_series']}")
+            f"{summary['exchange_rates_to']}; macro series {summary['macro_series']}; "
+            f"N-PORT reports {summary['fund_reports']}")
     missing = summary.get("treasury_missing_years")
     if missing:
         text += ("; no Treasury curve file for " + ", ".join(map(str, missing))

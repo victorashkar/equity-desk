@@ -1,7 +1,7 @@
 {
   "run": {
     "command": "python -m equity_desk.evaluation --freeze",
-    "started_at": "2027-01-01T04:26:48-08:00",
+    "started_at": "2027-01-01T15:08:46-08:00",
     "machine": {
       "os": "macOS 26.5.1",
       "arch": "arm64",
@@ -17,7 +17,7 @@
       "scikit-learn": "1.9.1",
       "networkx": "3.6.1"
     },
-    "commit": "3bd806a1f382",
+    "commit": "e9fb65635d6e",
     "uncommitted_code_or_data": false
   },
   "extract_retrieved": "2026-12-22",
@@ -52,15 +52,18 @@
     "check_pass_rate_multiples_history": 1.0,
     "check_pass_rate_screen": 1.0,
     "check_pass_rate_warranted": 1.0,
+    "check_pass_rate_funds": 1.0,
     "check_pass_rate_company_view": 1.0,
-    "check_pass_rate_screener_view": 1.0
+    "check_pass_rate_screener_view": 1.0,
+    "check_pass_rate_funds_view": 1.0
   },
   "counts": {
     "questions": 540,
-    "checks": 3544090,
-    "checks_passed": 3544046,
+    "checks": 3662015,
+    "checks_passed": 3661971,
     "company_view_figures": 1826725,
-    "screener_view_figures": 615890
+    "screener_view_figures": 615890,
+    "funds_view_figures": 72052
   },
   "checks": {
     "fact": {
@@ -2392,6 +2395,46 @@
       },
       "failures": []
     },
+    "funds": {
+      "checked": 45873,
+      "passed": 45873,
+      "pass_rate": 1.0,
+      "by_item": {
+        "company figures": {
+          "checked": 10209,
+          "passed": 10209
+        },
+        "holding": {
+          "checked": 17579,
+          "passed": 17579
+        },
+        "margin": {
+          "checked": 172,
+          "passed": 172
+        },
+        "overlap": {
+          "checked": 86,
+          "passed": 86
+        },
+        "pe": {
+          "checked": 172,
+          "passed": 172
+        },
+        "report": {
+          "checked": 58,
+          "passed": 58
+        },
+        "ten largest": {
+          "checked": 172,
+          "passed": 172
+        },
+        "weight": {
+          "checked": 17425,
+          "passed": 17425
+        }
+      },
+      "failures": []
+    },
     "company_view": {
       "checked": 1826725,
       "passed": 1826725,
@@ -2923,6 +2966,50 @@
           "ttm z_score": {
             "fiscal-year measure, no version on this period": 4763
           }
+        }
+      },
+      "failures": []
+    },
+    "funds_view": {
+      "checked": 72052,
+      "passed": 72052,
+      "pass_rate": 1.0,
+      "by_card": {
+        "averages": {
+          "checked": 5094,
+          "passed": 5094
+        },
+        "company card": {
+          "checked": 1358,
+          "passed": 1358
+        },
+        "divisions": {
+          "checked": 5192,
+          "passed": 5192
+        },
+        "months": {
+          "checked": 2,
+          "passed": 2
+        },
+        "overlap": {
+          "checked": 18456,
+          "passed": 18456
+        },
+        "report checks": {
+          "checked": 14150,
+          "passed": 14150
+        },
+        "ten largest": {
+          "checked": 16504,
+          "passed": 16504
+        },
+        "top holdings": {
+          "checked": 10320,
+          "passed": 10320
+        },
+        "watchlist": {
+          "checked": 976,
+          "passed": 976
         }
       },
       "failures": []

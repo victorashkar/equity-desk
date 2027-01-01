@@ -2404,6 +2404,89 @@ shares, over TTM net income.
 (intercept 3, slopes 50 and 60, R-squared 1 - 6/74) and checks who is left
 out and why.
 
+### Looking through a fund: what is inside SPY and QQQ
+
+An ETF's price says what the whole basket is worth, not what is in it. Every
+fund of this kind files **Form N-PORT** with the SEC: a list of every holding
+at the end of a fiscal quarter, with its value and its share of the fund. The
+Funds tab reads those lists (`nport.py`) and looks through the fund to the
+companies.
+
+**Weight.** A holding's weight is its value divided by the fund's net assets
+(what the fund owns less what it owes). Apple on 30 September 2026:
+
+| Fund | Value of the Apple shares | Net assets | Weight |
+|---|---|---|---|
+| SPY | $59,633,225,360 | $809,216,143,062 | 7.37% |
+| QQQ | $36,772,207,602 | $498,945,995,904 | 7.37% |
+
+Alphabet has two listed share classes, so it is two lines in the filing. They
+are kept as two lines and added up to one company: in QQQ 3.06% + 2.86% = 5.92%.
+
+**When it was known.** The list for 30 September came out on 25 November (SPY)
+and 30 November (QQQ). Someone looking at the end of October could only have
+read the list for 30 June, so that is what the tab shows for October. Every
+weight stands beside both dates, and it is not moved with prices since.
+
+**Which companies are covered.** A table written by hand
+(`data/reference/fund_holdings_map.csv`) says which security number (ISIN) is
+which of the 100 stored companies. What is not in it still counts in the
+weights and the overlap, but the app has no earnings for it, so it is "not
+covered". In SPY the stored companies are about 70% of the fund.
+
+**Overlap.** How much of two funds is the same bet? For each company take the
+smaller of its two weights and add them up. Two made-up funds:
+
+| Company | Fund X | Fund Y | Smaller |
+|---|---|---|---|
+| A | 50% | 40% | 40% |
+| B | 30% | 10% | 10% |
+| C | 20% | - | 0% |
+| D | - | 50% | 0% |
+| | | **Overlap** | **50%** |
+
+Half of the money is in the same place in both. SPY and QQQ overlapped by
+55.8% on their reports for 30 September 2026, against 32.3% on those for 30
+September 2019: someone who buys both to spread the risk gets less of it than
+the two names suggest.
+
+**Why the average P/E goes through earnings yields.** A P/E is price over
+earnings, so averaging P/Es averages the wrong way up. Put $50 in a company at
+a P/E of 10 and $50 in one at 50. The first earns you 50 / 10 = $5 a year, the
+second 50 / 50 = $1. You paid $100 for $6 of earnings: a P/E of 16.7, not the
+30 that averaging 10 and 50 gives. Turning each P/E over gives the **earnings
+yield** (earnings / price), and yields can be averaged by weight:
+50% x 10% + 50% x 2% = 6%, and 1 / 6% = 16.7.
+
+It also keeps the losses. A company with a loss has no P/E, and leaving it out
+makes the fund look cheaper than it is. As a yield a loss is simply negative.
+Fund X above holds 50% of A, which earns 5% of its market value, and 30% of B,
+which loses 4%; C is not covered:
+
+- earnings per dollar of the fund: 50% x 5% + 30% x -4% = 2.5% - 1.2% = 1.3%
+- covered weight: 50% + 30% = 80%
+- P/E: 80% / 1.3% = **61.5**. Dropping B would have said 50% / 2.5% = 20.
+
+The operating margin works the same way: the operating income a dollar of the
+fund buys over the revenue it buys.
+
+**Coverage.** An average of part of a fund says something only if the part is
+large, so the share of net assets it covers is printed in the same cell, and
+under 50% the figure reads "not available". SPY on 23 December 2026: 22.0x,
+covering 70.1%; operating margin 25.2%, covering 59.1%, because banks and some
+others do not file an operating income. In November 2019 that margin covered
+41.9% and is not shown. The covered companies were chosen in 2026 for being
+large today, so in the early years they lean towards those that went on to grow.
+
+**Does a report add up?** Each weight is compared with the percentage the
+filing prints itself (they agree to 0.0000001 points) and the holdings with the
+total the filing's printed schedule states, within 0.01%. 8 of the 58 reports
+agree, 30 have no schedule to compare with (only December and June filings
+carry one), and 20 differ by up to about 1.5% for one reason: the schedule
+counts a different number of fund shares, so that *every* line in it is larger
+or smaller by the same factor. The basket is the same, and so are the weights.
+The tab lists all of them with the reason.
+
 ## 5. Price data checks
 
 The app does not change prices, but it checks them and records what it finds:
@@ -2837,7 +2920,7 @@ number can look absurd while the arithmetic is right:
   want profitable companies only.
 
 **Speed.** One screener refresh (read the 100 companies, apply the filters,
-sort, format the table) takes a median 5.0 ms on the machine used for the
+sort, format the table) takes a median 4.9 ms on the machine used for the
 benchmark (section 18), measured over 200 refreshes of five different screens.
 
 ### The scatter: quality against price
@@ -5520,7 +5603,7 @@ words: "how many employees" finds the table "number of employees was
 approximately" before the sentence that says "138,200 employees". The tool is
 a fast way to the right page, not an answer.
 
-A search over the five companies takes a median 0.72 ms; over all 100,206
+A search over the five companies takes a median 0.81 ms; over all 100,206
 passages of the 100 companies (the four Exhibit 13 documents included) a median 17 ms, after a one-off index build of about 8 seconds when the app
 starts.
 
@@ -5810,7 +5893,7 @@ segment's sales, goes to the passage search.
   2025, while its revenue was read from a tag that covers commissions and
   fees only; reading its net revenue instead (section 2) cleared them.
 
-## 14. The evaluation suite: 3,544,090 checks and 540 questions
+## 14. The evaluation suite: 3,662,015 checks and 540 questions
 
 Section 13 lists tests written for one case at a time. The evaluation suite
 (`python -m equity_desk.evaluation`) checks everything at once, and its
@@ -5822,7 +5905,7 @@ with `--freeze`.
 
 To see this for yourself, run `python -m equity_desk.evaluation --check`. It
 takes about four minutes and prints, among other lines, "Financial checks:
-3,544,046 of 3,544,090 pass" and "Questions: 540", then "No score below
+3,661,971 of 3,662,015 pass" and "Questions: 540", then "No score below
 results/eval_scores.json." Those totals are the `counts` at the top of that
 file. The automatic build runs the same command in the step called
 "Evaluation suite" in `.github/workflows/ci.yml`. If any score, or the number
@@ -6120,6 +6203,19 @@ database, and compare.
   peers table, the filings list or the DCF card's Rates section (whose
   yields `tests/test_rates.py` finds in the raw Treasury files), and the
   DCF card is read at the default sliders only.
+- **What SPY and QQQ hold (45,873 checks, all pass).** `fund_trace.py` reads the
+  stored N-PORT rows, the hand-written map, the price files and the company
+  facts again and works out, apart from the SQL: every line's weight (as value
+  over net assets, and against the percentage the filing prints), every
+  report's total against the stated one with the reason for a difference, every
+  company's weight, and for each of 86 month ends the report known by then, the
+  ten largest, each company's yields, the P/E and margin with their coverage,
+  and the overlap.
+- **Every figure printed about the funds (72,052 checks, all pass).** The Funds
+  tab for both funds at every month end, the fund card of all 100 companies and
+  the Watchlist's table are rendered with the app's own functions and read back
+  by position against the same source (`python -m equity_desk.view_trace
+  --funds`). A test changes one figure at a time and expects the trace to fail.
 - **Every figure on the Screener and the Compare tab (615,890 checks, all
   pass).** These are the tabs a reader compares companies on, so they get
   the same treatment. The program sets the Screener's controls the way a
@@ -6591,8 +6687,8 @@ be checked.
 
 Each file starts with a `run` block. For the run behind the current README
 it says: command `python -m equity_desk.bench`, started 1 January 2027 at
-04:24, an Apple M3 Ultra with 28 cores and 96 GB of memory, macOS 26.5.1,
-Python 3.11.16, and commit `3bd806a` with no uncommitted changes. That last
+15:06, an Apple M3 Ultra with 28 cores and 96 GB of memory, macOS 26.5.1,
+Python 3.11.16, and commit `e9fb656` with no uncommitted changes. That last
 part matters: if someone edits the code and measures before saving the edit
 in git, the record says so and a test fails.
 

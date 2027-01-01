@@ -3,6 +3,7 @@
 Schemas:
   raw      what the sources published, one row per fact, price, yield,
            exchange rate or macro value and vintage (macro.py),
+           every holding of SPY's and QQQ's N-PORT reports (nport.py),
            the filing passages (library.py) and the revenue facts on the
            segment, product and geography axes and the segment profit of each
            10-K (segments.py)
@@ -38,6 +39,7 @@ from . import config
 from . import average_balances
 from . import exchange_rates
 from . import macro
+from . import nport
 from . import point_in_time
 from . import segments
 from . import share_classes
@@ -385,6 +387,7 @@ def load(con: duckdb.DuckDBPyConnection, extract_dir: Path = config.EXTRACT_DIR,
     _load_segments(con, extract_dir)
     _load_exchange_rates(con, extract_dir, manifest)
     macro.load(con, extract_dir, manifest)
+    nport.load(con, extract_dir, manifest)
     _load_ratings(con)
     _load_filing_text(con, [extract_dir / "filings"] + ([library_dir] if library_dir else []))
 

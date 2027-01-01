@@ -72,6 +72,11 @@ WIDTHS = (375, 768, 1280)
 FAILING = ("serious", "critical")
 TICKER = "KO"     # a company with a price chart, trends, a DCF and peers
 
+# SPY's table and the three charts of the Funds tab.
+FUNDS_READY_JS = ("document.querySelectorAll('#fund-top-table tbody tr').length > 15 && " + " && ".join(
+    f"document.querySelector('#{c} .main-svg .point') !== null"
+    for c in ("fund-divisions", "fund-top-ten", "fund-overlap")))
+
 # Tab label, and a JS condition that is true once that tab has drawn.
 TABS = [
     ("Screener", "document.querySelectorAll('#scr-table tbody tr').length > 1"),
@@ -87,6 +92,7 @@ TABS = [
     # A list of stocks, ETFs and crypto is written before the app starts, so
     # the table, the Risk card and its two charts are checked.
     ("Watchlist", WATCHLIST_READY_JS),
+    ("Funds", FUNDS_READY_JS),
     ("Library", "document.getElementById('lib-filings').innerText.length > 0"),
     ("Ask", "document.getElementById('ask-view') !== null"),
     ("Learn", "document.getElementById('learn-content').innerText.length > 0"),
