@@ -204,6 +204,54 @@ sources:
         columns:
           - name: value
             data_tests: [not_null]
+      - name: fund_reports
+        description: >
+          One row per Form N-PORT report of SPY and QQQ: its dates, accession,
+          total assets, liabilities and net assets, the total its schedule of
+          investments states, where it has one, and how the schedule's share
+          counts compare with the XML's (nport.py).
+        data_tests:
+          - expression_is_true:
+              name: fund_report_assets_less_liabilities_are_net_assets
+              arguments:
+                expression: abs(total_assets - total_liabilities - net_assets) <= 1
+          - expression_is_true:
+              name: fund_report_filed_after_its_date
+              arguments:
+                expression: filed > report_date
+        columns:
+          - name: accession
+            data_tests: [not_null, unique]
+      - name: fund_holdings
+        description: Every holding of every report as filed, one row per line, each with its accession.
+        data_tests:
+          - unique_combination:
+              name: fund_holding_one_row_per_report_and_line
+              arguments:
+                columns: [fund, accession, line]
+          - keys_exist_in:
+              name: fund_holding_has_its_report
+              arguments:
+                columns: [fund, accession]
+                to: source('raw', 'fund_reports')
+        columns:
+          - name: value_usd
+            data_tests: [not_null]
+      - name: fund_holdings_map
+        description: >
+          Which ISIN is which of the 100 companies, written by hand
+          (data/reference/fund_holdings_map.csv), a row per share class.
+        columns:
+          - name: isin
+            data_tests: [not_null, unique]
+          - name: ticker
+            data_tests:
+              - not_null
+              - relationships:
+                  name: fund_map_ticker_is_a_stored_company
+                  arguments:
+                    to: source('raw', 'companies')
+                    field: ticker
   - name: normalised
     schema: staging
     tables:

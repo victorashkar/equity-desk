@@ -424,3 +424,29 @@ models:
     columns:
       - name: value
         data_tests: [not_null]
+  - name: stg_fund_holdings
+    description: >
+      Every holding with its report's dates, its weight (value over net
+      assets) and the stored company it belongs to (nport.py, rule 5).
+    data_tests:
+      # The filing prints each percentage itself; 1e-9 of net assets allows
+      # for its rounding and nothing else.
+      - expression_is_true:
+          name: fund_weight_is_the_percentage_the_filing_prints
+          arguments:
+            expression: abs(weight - printed_weight) <= 1e-9
+      # An unmatched line with the LEI of a matched company is most likely a
+      # new ISIN or a new share class that the map lacks. A warning, since two
+      # listed companies can share a parent's LEI.
+      - expression_is_true:
+          name: fund_holding_of_a_matched_company_missing_from_the_map
+          config:
+            severity: warn
+          arguments:
+            expression: >
+              ticker is not null or lei is null or lei not in
+              (select m.lei from {{ ref('stg_fund_holdings') }} m
+               where m.ticker is not null and m.lei is not null)
+    columns:
+      - name: weight
+        data_tests: [not_null]

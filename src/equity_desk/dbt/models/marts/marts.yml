@@ -2442,3 +2442,119 @@ models:
           - accepted_range:
               name: macro_fx_check_difference_is_no_quote_mistake
               arguments: {min_value: -0.2, max_value: 0.2}
+  - name: fund_report_checks
+    description: >
+      Whether each N-PORT report adds up: its holdings against the total its
+      schedule of investments states, and why where they differ or none is stated.
+    data_tests:
+      - expression_is_true:
+          name: fund_holdings_add_up_to_the_stated_total_or_say_why
+          arguments:
+            expression: >
+              (within_tolerance and abs(difference) <= 0.0001 and exception_reason is null)
+              or (not within_tolerance and exception_reason is not null)
+      # A fund holds very little that is no security. Lent shares' collateral
+      # and cash take the sum a little off 100%.
+      - expression_is_true:
+          name: fund_weights_add_up_to_about_the_net_assets
+          arguments:
+            expression: weight_total between 0.99 and 1.01
+      - expression_is_true:
+          name: fund_matched_weight_is_part_of_the_total
+          arguments:
+            expression: matched_weight > 0 and matched_weight <= weight_total
+    columns:
+      - name: accession
+        data_tests: [not_null, unique]
+  - name: fund_weights
+    description: Each company's weight in each report, its share classes added up.
+    data_tests:
+      - unique_combination:
+          name: fund_weights_one_row_per_report_and_company
+          arguments:
+            columns: [fund, accession, company_key]
+      - unique_combination:
+          name: fund_weights_one_company_per_rank
+          arguments:
+            columns: [fund, accession, rank]
+      - expression_is_true:
+          name: fund_weight_known_from_its_filing_date
+          arguments:
+            expression: filed > report_date and known_to >= filed
+      - expression_is_true:
+          name: fund_weight_of_a_stored_company_has_its_division
+          arguments:
+            expression: (ticker is null) = (division is null)
+    columns:
+      - name: weight
+        data_tests:
+          - not_null
+          - accepted_range:
+              name: fund_weight_range
+              arguments: {min_value: 0, max_value: 0.25}
+  - name: fund_month_companies
+    description: The stored companies a fund held, with what each earned for its price at a month end.
+    data_tests:
+      - unique_combination:
+          name: fund_month_companies_one_row_per_company
+          arguments:
+            columns: [fund, month_end, ticker]
+      - expression_is_true:
+          name: fund_month_company_figures_filed_by_then
+          arguments:
+            expression: >
+              filed <= month_end and (price_date is null or price_date <= month_end)
+              and (figures_known_from is null or figures_known_from <= month_end)
+              and (shares_filed is null or shares_filed <= month_end)
+      - expression_is_true:
+          name: fund_month_company_yield_or_reason
+          arguments:
+            expression: >
+              (earnings_yield is null) = (earnings_reason is not null)
+              and (operating_yield is null) = (margin_reason is not null)
+              and (operating_yield is null) = (sales_yield is null)
+  - name: fund_months
+    description: >
+      A fund at a month end: its ten largest companies, its P/E and operating
+      margin, and the share of net assets each of the two covers.
+    data_tests:
+      - unique_combination:
+          name: fund_months_one_row_per_fund_and_month
+          arguments:
+            columns: [fund, month_end]
+      - expression_is_true:
+          name: fund_average_only_with_half_the_fund_covered_else_a_reason
+          arguments:
+            expression: >
+              (pe is null) = (pe_reason is not null)
+              and (operating_margin is null) = (margin_reason is not null)
+              and (pe is null or pe_coverage >= 0.5)
+              and (operating_margin is null or margin_coverage >= 0.5)
+      - expression_is_true:
+          name: fund_coverage_is_part_of_the_matched_weight
+          arguments:
+            expression: >
+              pe_coverage between 0 and matched_weight + 1e-12
+              and margin_coverage between 0 and matched_weight + 1e-12
+      - expression_is_true:
+          name: fund_month_uses_a_report_filed_by_then
+          arguments:
+            expression: filed <= month_end
+  - name: fund_overlap
+    description: The sum of the smaller of two funds' weights, at every month end.
+    data_tests:
+      - unique_combination:
+          name: fund_overlap_one_row_per_pair_and_month
+          arguments:
+            columns: [fund_a, fund_b, month_end]
+      - expression_is_true:
+          name: fund_overlap_uses_reports_filed_by_then
+          arguments:
+            expression: fund_a < fund_b and filed_a <= month_end and filed_b <= month_end
+    columns:
+      - name: overlap
+        data_tests:
+          - not_null
+          - accepted_range:
+              name: fund_overlap_range
+              arguments: {min_value: 0, max_value: 1}

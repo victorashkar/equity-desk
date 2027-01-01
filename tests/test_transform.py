@@ -28,7 +28,8 @@ MARTS = ["fundamentals_wide", "ratios", "valuation_snapshot", "freshness", "revi
          "screen_holdings", "screen_months", "segment_revenue",
          "segment_profit", "fiscal_year_rates", "currency_effects",
          "warranted_sample", "warranted_fits", "warranted_multiples",
-         "macro_monthly", "macro_fx_check"]
+         "macro_monthly", "macro_fx_check",
+         "fund_report_checks", "fund_weights", "fund_month_companies", "fund_months", "fund_overlap"]
 
 HAS_DBT = bool(shutil.which("dbt") or Path(sys.executable).with_name("dbt").exists())
 needs_dbt = pytest.mark.skipif(not HAS_DBT, reason="dbt-duckdb not installed")
@@ -57,7 +58,8 @@ def test_build_order_puts_dependencies_first_and_finds_cycles():
                           "stg_shares_outstanding", "stg_quarterly_fundamentals",
                           "stg_average_balances", "stg_printed_loans", "stg_figure_vintages",
                           "stg_cover_shares", "stg_dividends", "stg_segment_revenue",
-                          "stg_exchange_rates", "stg_macro_observations", "stg_macro_values", *MARTS}
+                          "stg_exchange_rates", "stg_macro_observations", "stg_macro_values",
+                          "stg_fund_holdings", *MARTS}
     for name in order:
         for dep in models[name].refs:
             assert order.index(dep) < order.index(name), (dep, name)
