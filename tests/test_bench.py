@@ -1,5 +1,5 @@
 from equity_desk import config
-from equity_desk.bench import coverage, python_ratios, reconcile, reconcile_ttm, ttm_summary
+from equity_desk.bench import coverage, facts_retrieved, python_ratios, reconcile, reconcile_ttm, ttm_summary
 
 
 def test_every_sql_ratio_matches_independent_python(wh):
@@ -127,6 +127,15 @@ def test_freshness_ages_every_table_against_the_refresh_limits(wh):
     assert f["latest_close"]["NVDA"] == "2026-12-23"
     # On the retrieval day itself nothing is stale.
     assert freshness(wh, date(2026, 12, 22))["stale"] == []
+
+
+def test_the_coverage_is_dated_by_the_sec_files_not_by_the_first_entry(tmp_path):
+    (tmp_path / "manifest.json").write_text("""{"files": [
+        {"file": "cftc/tff_currency_futures.csv", "retrieved_at": "2027-01-01T00:22:37Z"},
+        {"file": "sec/companyfacts_AAPL.json", "retrieved_at": "2026-12-21T09:00:00Z"},
+        {"file": "sec/companyfacts_KO.json", "retrieved_at": "2026-12-22T09:00:00Z"}]}""")
+    assert facts_retrieved(tmp_path) == "2026-12-22"
+    assert facts_retrieved(config.EXTRACT_DIR) == "2026-12-22"
 
 
 def test_committed_benchmark_records_its_command_and_machine():

@@ -6,7 +6,8 @@ under `data/extract/` so tests and CI run offline. `data/extract/manifest.json`
 lists every extract file with its exact source URL and retrieval timestamp.
 
 The committed extract was retrieved on **2026-12-22**; the exchange rates were
-added on 2026-12-30 and the CFTC's futures positions on 2026-12-31.
+added on 2026-12-30 and the CFTC's futures positions on 2026-12-31
+(the manifest's timestamps are in UTC, so that file reads 2027-01-01).
 
 | Source | URL pattern | Licence / terms | What is kept in the extract |
 |---|---|---|---|
