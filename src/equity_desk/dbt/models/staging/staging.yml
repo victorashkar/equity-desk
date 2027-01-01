@@ -379,3 +379,23 @@ models:
     columns:
       - name: rate
         data_tests: [not_null]
+  - name: stg_futures_positions
+    description: >
+      Leveraged funds' and asset managers' positions per currency and report,
+      with the net position as a share of open interest and the day the report
+      was public (known_date), which is never the day it describes.
+    data_tests:
+      - unique_combination:
+          name: futures_position_one_row_per_currency_and_report
+          arguments:
+            columns: [currency, report_date]
+      - expression_is_true:
+          name: futures_position_known_only_after_the_report_date
+          arguments:
+            expression: known_date > report_date
+      - expression_is_true:
+          name: every_listed_contract_has_positions
+          arguments:
+            expression: >
+              (select count(distinct currency) from {{ ref('stg_futures_positions') }})
+              = (select count(*) from {{ source('raw', 'cftc_contracts') }})

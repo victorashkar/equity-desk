@@ -33,3 +33,13 @@ euro from 2023-01-01. A member that is not listed is never given a currency.
 Reporting Rates of Exchange are read as which currency. The Treasury has
 changed names over the years (United Kingdom "Pound" and "Pound Sterling"), so
 a currency can have several rows. Every euro country reads "Euro Zone Euro".
+
+`cftc_contracts.csv`: which CME contract stands for which currency
+(positioning.py, mart.futures_positioning), with its size in units of the
+currency. Codes, names and sizes were read on 2026-12-31 from the CFTC's own
+records (dataset gpe5-46if of publicreporting.cftc.gov, fields
+`cftc_contract_market_code`, `market_and_exchange_names` and `contract_units`);
+`validate` checks each row of the extract against the size and currency here.
+The pound's contract is 096742. The CFTC renamed two of them in February 2022
+(BRITISH POUND STERLING, NEW ZEALAND DOLLAR), so contracts are matched by code.
+A currency that is not listed has no futures data and is never given another's.

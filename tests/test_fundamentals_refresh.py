@@ -10,6 +10,7 @@ from types import SimpleNamespace
 
 from equity_desk import config, fetch, share_classes
 from equity_desk.ingest import PoliteClient
+from test_positioning import cftc_client
 from test_segments import CIK, _Edgar
 
 FOLDER = f"https://www.sec.gov/Archives/edgar/data/{CIK}/000000099926000001/"
@@ -45,7 +46,8 @@ class _Sec(_Edgar):
 def _run(tmp_path):
     edgar = _Sec()
     client = PoliteClient(tmp_path / "raw" / "sec", "test", max_per_second=1000, session=edgar)
-    fetch.fetch_fundamentals(tmp_path / "extract", tmp_path / "raw", refresh=True, sec=client)
+    fetch.fetch_fundamentals(tmp_path / "extract", tmp_path / "raw", refresh=True, sec=client,
+                             other=cftc_client(tmp_path / "raw" / "other"))
     return edgar.urls, client
 
 

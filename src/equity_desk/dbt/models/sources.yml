@@ -144,6 +144,32 @@ sources:
         columns:
           - name: currency
             data_tests: [not_null]
+      - name: cftc_positions
+        description: >
+          The CFTC's Traders in Financial Futures report, futures only, for the
+          contracts of raw.cftc_contracts since December 2020, as published:
+          open interest and the longs and shorts of asset managers and
+          leveraged funds, in contracts, with the days the row was entered
+          (created_on) and last changed (updated_on) in the CFTC's database.
+        columns:
+          - name: open_interest
+            data_tests: [not_null]
+        data_tests:
+          - unique_combination:
+              name: cftc_position_one_row_per_contract_and_report
+              arguments:
+                columns: [contract_code, report_date]
+          - expression_is_true:
+              name: cftc_report_is_published_after_the_day_it_describes
+              arguments:
+                expression: created_on > report_date and updated_on >= created_on
+      - name: cftc_contracts
+        description: >
+          Which CME contract is read for which currency
+          (data/reference/cftc_contracts.csv).
+        columns:
+          - name: currency
+            data_tests: [not_null]
   - name: normalised
     schema: staging
     tables:

@@ -180,6 +180,7 @@ def test_the_replay_counts_what_a_weekly_fetch_asks_for(tmp_path, monkeypatch):
     stored: the ticker map, facts, filing list and its older page are asked
     for, and nothing else; the stored files keep their retrieval dates."""
     from test_fundamentals_refresh import _Sec
+    from test_positioning import cftc_client
     from test_segments import CIK
 
     from equity_desk import fetch, library
@@ -187,7 +188,8 @@ def test_the_replay_counts_what_a_weekly_fetch_asks_for(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "COMPANIES", {"TOY": CIK})
     raw, extract = tmp_path / "raw", tmp_path / "extract"
     client = PoliteClient(raw / "sec", "test", max_per_second=1000, session=_Sec())
-    fetch.fetch_fundamentals(extract, raw, refresh=True, sec=client)
+    fetch.fetch_fundamentals(extract, raw, refresh=True, sec=client,
+                             other=cftc_client(raw / "other"))
     library.build_library(extract_dir=extract, library_dir=tmp_path / "library", client=client)
     stored = {p.name: p.read_bytes() for p in (raw / "sec").iterdir()}
 

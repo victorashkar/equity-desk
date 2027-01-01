@@ -4,7 +4,7 @@ Two DAGs, built by the same function, run the steps in equity_desk/pipeline.py,
 the functions `python -m equity_desk.refresh` also calls:
 
   equity_desk_fundamentals  weekly, Sunday 06:00 UTC
-      fetch (SEC company facts, submissions, latest 10-K and 10-Q text)
+      fetch (SEC company facts, submissions, latest 10-K and 10-Q text, CFTC futures positions)
       >> validate >> load >> compute >> schema_tests >> index >> freshness_report
   equity_desk_market        daily, 23:00 UTC (after the US close)
       fetch (Treasury yield curves and exchange rates, stock, ETF and crypto prices)
@@ -156,7 +156,7 @@ def make_dag(dag_id: str, scope: str, schedule: str, with_index: bool, descripti
 
 fundamentals = make_dag(
     "equity_desk_fundamentals", "fundamentals", "0 6 * * 0", with_index=True,
-    description="Weekly: SEC facts, submissions and filing text, then rebuild and re-index")
+    description="Weekly: SEC facts, submissions, filing text and CFTC positions, then rebuild and re-index")
 market = make_dag(
     "equity_desk_market", "market", "0 23 * * *", with_index=False,
     description="Daily: Treasury yields and exchange rates, stock, ETF and crypto prices, then rebuild")

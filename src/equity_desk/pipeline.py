@@ -2,8 +2,8 @@
 Airflow DAGs in dags/equity_desk_dag.py.
 
   fetch      download one part of the public data into the extract
-             ("fundamentals": SEC facts, submissions and the latest 10-K and
-             10-Q text; "market": Treasury curves and exchange rates, stock,
+             ("fundamentals": SEC facts, submissions, the latest 10-K and
+             10-Q text and the CFTC's futures positions; "market": Treasury curves and exchange rates, stock,
              ETF and crypto prices)
   validate   check the extract before anything is loaded; a broken file stops
              the run here and the warehouse keeps its last good tables
@@ -153,7 +153,7 @@ def fetch(scope: str, extract_dir: Path = config.EXTRACT_DIR, raw_dir: Path = co
             m = f.fetch_all(extract_dir, raw_dir, years=years, refresh=refresh,
                             sec=sec, other=other, yahoo=yahoo)
         elif scope == "fundamentals":
-            m = f.fetch_fundamentals(extract_dir, raw_dir, refresh=refresh, sec=sec)
+            m = f.fetch_fundamentals(extract_dir, raw_dir, refresh=refresh, sec=sec, other=other)
         else:
             m = f.fetch_market(extract_dir, raw_dir, years=years, refresh=refresh,
                                other=other, yahoo=yahoo)
@@ -279,6 +279,21 @@ def _check_exchange_rates(listed, extract_dir: Path, errors: list[str]) -> str |
     return max(r["record_date"] or "" for r in rows)
 
 
+def _check_positions(listed, extract_dir: Path, errors: list[str]) -> str | None:
+    """The CFTC positions file: listed, and nothing positioning.problems finds.
+    Returns the latest report date."""
+    from . import positioning as po
+    if po.FILE not in listed:
+        errors.append(f"{po.FILE} is not in the manifest")
+        return None
+    if not (extract_dir / po.FILE).exists():
+        return None                  # already reported as in the manifest but missing
+    rows = po.read(extract_dir / po.FILE)
+    found = po.problems(rows)
+    errors += found
+    return None if found else max(r["report_date_as_yyyy_mm_dd"] for r in rows)[:10]
+
+
 def missing_treasury_years(listed, as_of: str | None = None) -> list[int]:
     """The years from 2017 to the year of `as_of` whose curve file is not listed."""
     from .fetch import treasury_years
@@ -344,6 +359,7 @@ def _validate(extract_dir: Path, as_of: str | None = None) -> dict:
         if not header or not header[0].startswith("Date") or "10 Yr" not in header[0]:
             errors.append(f"{name} has no Date and 10 Yr columns")
     rates_to = _check_exchange_rates(listed, extract_dir, errors)
+    positions_to = _check_positions(listed, extract_dir, errors)
 
     if errors:
         raise ValidationError(errors)
@@ -351,6 +367,7 @@ def _validate(extract_dir: Path, as_of: str | None = None) -> dict:
             "price_symbols": len(symbols), "price_rows": rows, "latest_close": latest,
             "treasury_files": len(treasury), "price_warnings": warnings,
             "exchange_rates_to": rates_to,
+            "positions_to": positions_to,
             "treasury_missing_years": missing_treasury_years(listed, as_of)}
 
 
@@ -359,7 +376,7 @@ def format_validation(summary: dict) -> str:
     text = (f"validate: {summary['manifest_files']} files, {summary['companies']} companies, "
             f"{summary['price_rows']:,} price rows; price warnings "
             f"{summary['price_warnings'] or 'none'}; exchange rates to quarter end "
-            f"{summary['exchange_rates_to']}")
+            f"{summary['exchange_rates_to']}; futures positions to {summary['positions_to']}")
     missing = summary.get("treasury_missing_years")
     if missing:
         text += ("; no Treasury curve file for " + ", ".join(map(str, missing))
