@@ -1,7 +1,7 @@
 {
   "run": {
     "command": "python -m equity_desk.bench",
-    "started_at": "2026-12-31T13:10:33-08:00",
+    "started_at": "2027-01-01T00:10:44-08:00",
     "machine": {
       "os": "macOS 26.5.1",
       "arch": "arm64",
@@ -17,7 +17,7 @@
       "scikit-learn": "1.9.1",
       "networkx": "3.6.1"
     },
-    "commit": "5ff119315d71",
+    "commit": "218f9c5a9904",
     "uncommitted_code_or_data": false
   },
   "extract_retrieved": "2026-12-30",
@@ -6331,8 +6331,8 @@
     "companies": 100,
     "complete_defaults": 55,
     "attribution_all_moved": {
-      "p50_ms": 75.3,
-      "p95_ms": 76.11,
+      "p50_ms": 72.78,
+      "p95_ms": 74.71,
       "n": 55,
       "available": 55,
       "max_sum_error": 9.094947017729282e-13
@@ -6969,8 +6969,8 @@
       "sbc_rate": 2
     },
     "slider_recompute": {
-      "p50_ms": 16.21,
-      "p95_ms": 19.54,
+      "p50_ms": 12.96,
+      "p95_ms": 15.21,
       "n": 200
     },
     "reverse_dcf": {
@@ -8565,6 +8565,46 @@
         "eps_split_factor": 1.057
       }
     ]
+  },
+  "yearly_outcomes": {
+    "symbol": "KO",
+    "rule": "sma",
+    "paths": 10000,
+    "block_days": 21,
+    "year_days": 252,
+    "seed": 202,
+    "past_days": 1832,
+    "one_symbol_ms": {
+      "p50_ms": 37.76,
+      "p95_ms": 66.9,
+      "n": 20,
+      "max_ms": 66.9
+    },
+    "rule_percentiles": [
+      9363.0,
+      9790.6,
+      10072.53,
+      10368.97,
+      10792.6
+    ],
+    "hold_percentiles": [
+      7964.2,
+      9855.34,
+      11055.97,
+      12272.75,
+      14169.06
+    ],
+    "symbols": 104,
+    "symbols_with_a_range": 104,
+    "median_share_losing": {
+      "rule": 0.3859,
+      "hold": 0.2791
+    },
+    "median_share_at_the_limit": {
+      "rule": 0.0,
+      "hold": 0.5788
+    },
+    "symbols_where_the_limit_stops_a_path": 8
   },
   "multiples_history": {
     "rows": 11753,
@@ -33153,7 +33193,7 @@
     }
   },
   "screener_trace": {
-    "seconds": 17.2,
+    "seconds": 16.2,
     "figures": 615890,
     "traced": 615890,
     "not_available": 173262,
@@ -33170,8 +33210,8 @@
       "documents": 10,
       "passages": 3708,
       "vocabulary": 109785,
-      "load_s": 0.008,
-      "index_build_s": 0.28,
+      "load_s": 0.009,
+      "index_build_s": 0.284,
       "retrieval": {
         "queries": 22,
         "k": 5,
@@ -33236,9 +33276,9 @@
       },
       "latency": {
         "searches": 440,
-        "median_ms": 0.8,
-        "p95_ms": 0.87,
-        "max_ms": 0.96
+        "median_ms": 0.77,
+        "p95_ms": 0.93,
+        "max_ms": 1.2
       }
     },
     "universe": {
@@ -33322,11 +33362,11 @@
       "p-msft-copilot"
     ],
     "latency_ms": {
-      "median": 0.88,
-      "p95": 2.41,
-      "max": 7.43
+      "median": 0.87,
+      "p95": 2.44,
+      "max": 7.41
     },
-    "setup_s": 0.284
+    "setup_s": 0.277
   },
   "peers": {
     "companies": 100,
@@ -33486,17 +33526,17 @@
         "in_group": 59
       }
     },
-    "fit_ms": 23.4,
-    "graph_build_ms": 3.7
+    "fit_ms": 64.4,
+    "graph_build_ms": 3.5
   },
   "freshness": {
-    "as_of": "2026-12-31",
+    "as_of": "2027-01-01",
     "tables": [
       {
         "table": "raw.companies",
         "rows": 100,
         "retrieved_at": "2026-12-22T10:12:13Z",
-        "age_days": 9,
+        "age_days": 10,
         "max_age_days": 8,
         "stale": true
       },
@@ -33504,7 +33544,7 @@
         "table": "raw.filing_passages",
         "rows": 3708,
         "retrieved_at": "2026-12-22T18:23:22Z",
-        "age_days": 9,
+        "age_days": 10,
         "max_age_days": 8,
         "stale": true
       },
@@ -33512,7 +33552,7 @@
         "table": "raw.prices",
         "rows": 250997,
         "retrieved_at": "2026-12-22T10:12:20Z",
-        "age_days": 9,
+        "age_days": 10,
         "max_age_days": 4,
         "stale": true
       },
@@ -33520,7 +33560,7 @@
         "table": "raw.treasury_yields",
         "rows": 30959,
         "retrieved_at": "2026-12-22T10:12:15Z",
-        "age_days": 9,
+        "age_days": 10,
         "max_age_days": 4,
         "stale": true
       },
@@ -33528,7 +33568,7 @@
         "table": "raw.xbrl_facts",
         "rows": 84720,
         "retrieved_at": "2026-12-22T10:12:13Z",
-        "age_days": 9,
+        "age_days": 10,
         "max_age_days": 8,
         "stale": true
       }
@@ -33717,18 +33757,18 @@
   },
   "speed": {
     "warehouse_build": {
-      "p50_ms": 11206.34,
-      "p95_ms": 11466.65,
+      "p50_ms": 11227.87,
+      "p95_ms": 11505.52,
       "n": 5
     },
     "company_view_queries": {
-      "p50_ms": 6.26,
-      "p95_ms": 7.17,
+      "p50_ms": 7.18,
+      "p95_ms": 7.87,
       "n": 100
     },
     "screener_refresh": {
-      "p50_ms": 5.14,
-      "p95_ms": 5.75,
+      "p50_ms": 5.82,
+      "p95_ms": 6.33,
       "n": 200,
       "universe": 100,
       "result_sizes": {
