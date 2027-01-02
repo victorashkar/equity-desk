@@ -81,6 +81,15 @@ CHARTS: dict[str, ChartSpec] = {
         "(stocks and ETFs) or Binance (crypto pairs, in USDT), as stored with their retrieval "
         "date; SMA, Bollinger bands, RSI and MACD computed from the closes by indicators.py.",
         "Date", "US$", units_by_name={"RSI": "0 to 100"}),
+    "crypto-chart": ChartSpec(
+        "Crypto price chart", "Daily open, high, low and close of the pair on Binance, as stored "
+        "with their retrieval date; SMA, Bollinger bands, RSI and MACD computed from the closes by "
+        "indicators.py.", "Date", "USDT", units_by_name={"RSI": "0 to 100"}),
+    "crypto-gap": ChartSpec(
+        "Binance close against CoinGecko's price by day", "mart.crypto_price_check: the stored "
+        "Binance close over CoinGecko's price at the end of the same UTC day, minus 1. Powered by "
+        "CoinGecko; for use on this computer only.", "Date", "%",
+        extras=((0, "Binance close (USDT)"), (1, "CoinGecko price (US$)"))),
     "trend-revenue": ChartSpec("Revenue by fiscal year", SEC_SOURCE, "Period", "US$ millions",
                                0, extras=((2, "Source"),)),
     "trend-operating_income": ChartSpec("Operating income by fiscal year", SEC_SOURCE, "Period",

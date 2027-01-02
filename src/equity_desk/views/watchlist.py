@@ -7,7 +7,7 @@ import dash_bootstrap_components as dbc
 import plotly.graph_objects as go
 from dash import dcc, html
 
-from .. import queries
+from .. import coingecko, queries
 from .. import watchlist as wl
 from . import theme as th
 from .common import FIN_TABLE, field_label
@@ -60,6 +60,19 @@ def _total_cell(tc: wl.TotalChange | None) -> html.Td:
                    title=f"Total return since {tc.base_date}: {paid}")
 
 
+def symbol_cell(symbol: str, names: dict) -> html.Td:
+    """The symbol; a crypto pair's is a button that opens it in the Crypto tab
+    (views/company_search.pick). A button, not a link: after a look at
+    another tab the address can already name the pair, and following a link to
+    the address one is on does nothing."""
+    coin = coingecko.COINS.get(symbol)
+    if coin is None:
+        return html.Td(html.Span(symbol, title=names.get(symbol, symbol), className="fw-semibold"))
+    return html.Td(html.Button(symbol, id={"type": "wl-open", "symbol": symbol}, n_clicks=0,
+                               className="wl-open fw-semibold", title=f"Open {coin.name} in the Crypto tab",
+                               type="button"))
+
+
 WATCHLIST_HEADERS = ["Symbol", "Class", "Last close", "1 day", "1 month", "1 month total",
                      "1 year", "1 year total", "Last 12 months", ""]
 # Columns right-aligned: the close and the changes.
@@ -85,9 +98,8 @@ def watchlist_table(con, store: wl.WatchlistStore, name: str | None,
             rows.append(html.Tr([html.Td(s), html.Td("not stored", colSpan=8,
                                                      className="na-value"), remove]))
             continue
-        label = html.Span(s, title=names.get(s, s), className="fw-semibold")
         rows.append(html.Tr([
-            html.Td(label), html.Td(q.asset_class.upper() if q.asset_class == "etf"
+            symbol_cell(s, names), html.Td(q.asset_class.upper() if q.asset_class == "etf"
                                     else q.asset_class.capitalize()),
             html.Td([_close_text(q.last_close, q.asset_class),
                      html.Div(str(q.last_date), className="small text-muted")],

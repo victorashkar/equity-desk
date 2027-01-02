@@ -330,6 +330,14 @@ def figures(wh) -> dict:
     n = len(scr.METRICS)
     out["scr-scatter"] = scatter_panel(wh, None, None, [], True, False, [None] * n, [None] * n,
                                        [])[0]
+    # The Crypto tab: the price chart, and the gap between two sources on
+    # made-up days (CoinGecko's figures are in no committed file).
+    from equity_desk.coingecko import DayCheck
+    from equity_desk.views import crypto
+    from equity_desk.views.company import price_figure as crypto_chart
+    out["crypto-chart"] = crypto_chart(queries.price_history(wh, "ETHUSDT"), "ETHUSDT")
+    out["crypto-gap"] = crypto.gap_figure([
+        DayCheck(f"2026-12-{d}", 100.0 + d, 100.0, d / 100, "", "") for d in (19, 20, 21)])
     # The Watchlist's Risk card: the correlation heatmap of a list mixing
     # stocks, ETFs and crypto, and JPMorgan's drawdown over a year (not
     # recovered) and Coca-Cola's over every stored close (recovered).

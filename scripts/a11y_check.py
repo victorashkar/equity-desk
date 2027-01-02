@@ -578,7 +578,7 @@ def search_walk(page: Page) -> dict:
     slash(page)
     st = type_query(page, "qqqq")
     expect(st["options"] == [] and st["expanded"] == "false" and st["open"]
-           and st["empty"].startswith("No company matches") and st["status"] == st["empty"],
+           and st["empty"].startswith("No company or crypto pair matches") and st["status"] == st["empty"],
            "'qqqq' shows the no-match message", st)
     escape(page)
     return {"steps": steps, "faults": faults}

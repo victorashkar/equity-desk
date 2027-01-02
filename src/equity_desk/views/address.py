@@ -65,7 +65,7 @@ SWITCHES = (
     Switch("other", val.OTHER_INCOME, "projection-other-income",
            "Other non-operating income projected", True),
 )
-OTHER_KEYS = ("ticker", "trends", "compare", "theme")     # the address's keys that are no assumption
+OTHER_KEYS = ("ticker", "trends", "compare", "crypto", "theme")     # the address's keys that are no assumption
 NUMBER = re.compile(r"-?[0-9]+(\.[0-9]+)?")
 DECIMALS = 4              # a slider's value, in its own unit (percent, or beta), as slider_state rounds it
 
@@ -255,10 +255,10 @@ def at(inputs: val.Inputs, search: str | None) -> Position:
 
 
 def keeps_sliders(search: str | None, triggered: set[str], values: list | None) -> bool:
-    """A Compare address says nothing about the sliders, so opening one leaves
-    a loaded card as it is; a new company always resets it."""
+    """A Compare or Crypto address says nothing about the sliders, so opening one
+    leaves a loaded card as it is; a new company always resets it."""
     return (triggered == {"valuation-address"} and any(v is not None for v in values or [])
-            and any(k == "compare" for k, _ in _pairs(search)) and not
+            and any(k in ("compare", "crypto") for k, _ in _pairs(search)) and not
             any(k == "ticker" for k, _ in _pairs(search)))
 
 

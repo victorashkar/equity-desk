@@ -98,7 +98,7 @@ def test_bank_lists_the_banks(toy):
 def test_no_match_gives_a_message_not_an_empty_list(toy):
     r = toy.search("pepsi")
     assert r.matches == [] and r.total == 0
-    assert r.message == ("No company matches “pepsi”. Try a ticker (KO), part of a "
+    assert r.message == ("No company or crypto pair matches “pepsi”. Try a ticker (KO), part of a "
                          "name (coca) or a business line (bank).")
     # An empty box is not a search: no list and nothing to announce.
     assert toy.search("").message == "" and toy.search(None).matches == []

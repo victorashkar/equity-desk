@@ -1,5 +1,6 @@
 """Find a company by ticker, name or SEC business line as the user types (the
-navbar search). Everything is in memory: 100 companies, no network.
+navbar search). Everything is in memory: 100 companies and the stored crypto
+pairs (by pair or coin name, or "crypto"), no network.
 
 The query and each company's fields are first reduced to lower-case words
 (punctuation becomes a space, so "coca-cola" reads as "coca cola" and "at&t"
@@ -30,9 +31,11 @@ import argparse
 import re
 from dataclasses import dataclass
 
+from . import coingecko
 from .universe import DIVISION_NAMES, sic_division
 
 LIMIT = 8
+CRYPTO = "crypto"
 EXACT_TICKER, TICKER_PREFIX, NAME_PREFIX, NAME_WORDS, BUSINESS_LINE = 1000, 900, 700, 600, 300
 NO_MATCH_HINT = "Try a ticker (KO), part of a name (coca) or a business line (bank)."
 
@@ -95,6 +98,7 @@ class Match:
     close_date: str | None
     score: int
     reason: str                   # what matched: "ticker", "name" or "business line"
+    kind: str = "company"         # or CRYPTO
 
 
 @dataclass(frozen=True)
@@ -105,23 +109,36 @@ class Result:
     message: str                  # the count (or why there is none), read out by the live region
 
 
-def count_message(query: str, shown: int, total: int) -> str:
+def count_message(query: str, shown: int, total: int, pairs: int = 0) -> str:
+    """`pairs` of the `total` matches are crypto pairs."""
     q = query.strip()
     if not q:
         return ""
     if total == 0:
-        return f"No company matches “{q}”. {NO_MATCH_HINT}"
+        return f"No company or crypto pair matches “{q}”. {NO_MATCH_HINT}"
+    one, many = (("company", "companies") if pairs == 0 else
+                 ("crypto pair", "crypto pairs") if pairs == total else
+                 ("", "companies and crypto pairs"))
     if total > shown:
-        return (f"{total} companies match “{q}”; the first {shown} are shown. "
+        return (f"{total} {many} match “{q}”; the first {shown} are shown. "
                 "Type more to narrow the list.")
-    return f"{total} {'company matches' if total == 1 else 'companies match'} “{q}”."
+    return f"{total} {f'{one} matches' if total == 1 else f'{many} match'} “{q}”."
+
+
+def crypto_pairs() -> list[dict]:
+    """The stored pairs as the finder's `pairs`: found by pair (BTCUSDT), by
+    either name of the coin (Ether, Ethereum) and by "crypto"."""
+    return [{"ticker": s, "name": c.name if c.name.lower() == c.coin_id else
+             f"{c.name} ({c.coin_id.capitalize()})"} for s, c in coingecko.COINS.items()]
 
 
 class CompanyFinder:
     """The companies, ready to search. `companies` are queries.companies rows
-    (ticker, name, sic, sic_description); `closes` is queries.latest_closes."""
+    (ticker, name, sic, sic_description); `closes` is queries.latest_closes;
+    `pairs` is crypto_pairs(), or nothing to search companies only."""
 
-    def __init__(self, companies: list[dict], closes: dict[str, tuple] | None = None) -> None:
+    def __init__(self, companies: list[dict], closes: dict[str, tuple] | None = None,
+                 pairs: list[dict] | None = None) -> None:
         closes = closes or {}
         self.rows = []
         for c in companies:
@@ -131,6 +148,10 @@ class CompanyFinder:
                               "business_line": c.get("sic_description"),
                               "division": DIVISION_NAMES.get(letter) if letter else None,
                               "close": close, "close_date": str(when) if when else None})
+        for p in pairs or []:
+            when, close = closes.get(p["ticker"], (None, None))
+            self.rows.append({**p, "business_line": "Crypto pair", "division": "Crypto pair on Binance",
+                              "close": close, "close_date": str(when) if when else None, "kind": CRYPTO})
 
     def search(self, query: str | None, limit: int = LIMIT) -> Result:
         query = query or ""
@@ -141,7 +162,8 @@ class CompanyFinder:
                 found.append(Match(**r, score=s[0], reason=s[1]))
         found.sort(key=lambda m: (-m.score, m.ticker))
         shown = found[:limit]
-        return Result(query, shown, len(found), count_message(query, len(shown), len(found)))
+        return Result(query, shown, len(found), count_message(
+            query, len(shown), len(found), sum(m.kind == CRYPTO for m in found)))
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -153,10 +175,12 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("query")
     args = ap.parse_args(argv)
     con = duckdb.connect(str(config.DB_PATH), read_only=True)
-    result = CompanyFinder(queries.companies(con), queries.latest_closes(con)).search(args.query)
+    result = CompanyFinder(queries.companies(con), queries.latest_closes(con), crypto_pairs()).search(args.query)
     print(result.message)
     for m in result.matches:
-        close = f"${m.close:,.2f} on {m.close_date}" if m.close is not None else "no stored price"
+        unit = ("", " USDT") if m.kind == CRYPTO else ("$", "")
+        close = (f"{unit[0]}{m.close:,.2f}{unit[1]} on {m.close_date}" if m.close is not None
+                 else "no stored price")
         print(f"{m.score:5}  {m.ticker:6} {m.name}  |  {m.business_line}  |  {m.division}  |  {close}")
 
 

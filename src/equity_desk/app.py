@@ -6,6 +6,8 @@
   bridge, each multiple against its own month-end history, peers with reasons, and a DCF with
   sliders, the return on new capital they imply, the Treasury yield curve behind its rate, its beta regression, a waterfall of what moved the value, grid, football field, exit-multiple check, scenarios,
   tornado, a Monte Carlo of the value, 3D view, the credit rating behind its cost of debt, the statements projected behind it (finance filers: residual income); print: /summary/<T>.
+- Crypto: a Binance pair's price chart, and the coin's supply, dilution and market value
+  from CoinGecko once the user has fetched them with their own key (views/crypto.py).
 - Compare: two to four companies side by side, the selection in the URL.
 - Revisions: the largest changes between a figure's first and latest 10-K,
   splits apart; each revised figure in the Company view opens its history.
@@ -39,7 +41,7 @@ from . import peers as pr, search as srch, valuation as val, watchlist as wl
 from . import company_search as finder_mod
 from .views import company_search as search_view, risk as risk_view, simulation as sim_view, theme as theme_view
 from .views import income_flow as flow_view
-from .views import address as address_view
+from .views import address as address_view, crypto as crypto_view
 from .views import attribution as attribution_view, beta as beta_view, chart_data, countries as countries_view, download, dupont as dupont_view, history as history_view, projection as projection_view, quality as quality_view, rates as rates_view, scatter as scatter_view, summary as summary_view, terminal as terminal_view, working_capital as wc_view, capital_allocation as ca_view, credit as credit_view, economic_profit as ep_view, segments as seg_view, rules_backtest as rules_view, screen_backtest as screen_view, weekly as weekly_view
 from .views.ask import ask_controls, ask_result
 from .views.common import controls_and_result, page, tab_bar
@@ -76,8 +78,8 @@ def footer(con) -> html.Footer:
 VIEWPORT = {"name": "viewport", "content": "width=device-width, initial-scale=1"}
 
 # Tab id and label, in the order of the tab bar.
-TABS = [("screener", "Screener"), ("company", "Company"), ("compare", "Compare"),
-        ("revisions", "Revisions"), ("watchlist", "Watchlist"),
+TABS = [("screener", "Screener"), ("company", "Company"), ("crypto", "Crypto"),
+        ("compare", "Compare"), ("revisions", "Revisions"), ("watchlist", "Watchlist"),
         ("library", "Library"), ("ask", "Ask"), ("learn", "Learn")]
 
 
@@ -114,6 +116,7 @@ def layout(con, companies: list[dict], cov: queries.Coverage, symbol_options: li
         controls_and_result("ask-view", ask_controls(companies, ask_mode), "ask-result", 4),
         controls_and_result("learn-view", learn_controls(companies), "learn-content", 3),
         company_view(companies, symbol_options, ask_mode != "extractive"),
+        crypto_view.crypto_view(),
         compare_view(companies, compare_default),
         footer(con),
     ], [key for key, _ in TABS])
@@ -150,14 +153,14 @@ def create_app(db: duckdb.DuckDBPyConnection, watchlists: wl.WatchlistStore | No
     app.layout = layout(con, companies, cov, symbol_options, assistant.mode, default)
     chart_data.register(app)
     address_view.register(app, db)
-    for view in (projection_view, history_view, scatter_view, attribution_view, sim_view, dupont_view, quality_view, wc_view, ca_view, beta_view, rates_view, countries_view, credit_view, ep_view, flow_view, seg_view, screen_view):
+    for view in (projection_view, history_view, scatter_view, attribution_view, sim_view, dupont_view, quality_view, wc_view, ca_view, beta_view, rates_view, countries_view, credit_view, ep_view, flow_view, seg_view, screen_view, crypto_view):
         view.register(app, db)
     for view in (download, summary_view, terminal_view):      # these also need each company's peers
         view.register(app, db, lambda t: [p.ticker for p in peer_model.peers.get(t, [])])
     weekly_view.register(app)
     rules_view.register(app, db, rule_log or holdout.RuleLog(config.RULE_LOG_DB),
                         assistant.llm)
-    search_view.register(app, finder_mod.CompanyFinder(companies, queries.latest_closes(con)))
+    search_view.register(app, finder_mod.CompanyFinder(companies, queries.latest_closes(con), finder_mod.crypto_pairs()))
     _navigation_callbacks(app, {c["ticker"] for c in companies})
     _compare_callbacks(app, db, {c["ticker"]: c["name"] for c in companies})
     _watchlist_callbacks(app, db, store, {c["ticker"]: c["name"] for c in companies})
@@ -433,7 +436,7 @@ def main(argv: list[str] | None = None) -> None:
     args = ap.parse_args(argv)
     if args.rebuild or not config.DB_PATH.exists():
         from .warehouse import build
-        build(library_dir=config.LIBRARY_DIR).close()
+        build(library_dir=config.LIBRARY_DIR, local_dir=config.LOCAL_DIR).close()
     con = duckdb.connect(str(config.DB_PATH), read_only=True)
     create_app(con).run(port=args.port, debug=False)
 

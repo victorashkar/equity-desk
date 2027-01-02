@@ -47,7 +47,7 @@ def test_no_match_shows_the_message_and_hides_the_listbox(toy):
     (count, listbox, empty), live = view.search_update(toy, "pepsi")
     assert count.to_plotly_json()["props"]["data-state"] == "none"
     assert listbox.hidden and listbox.children == []
-    assert not empty.hidden and empty.children == live and live.startswith("No company matches")
+    assert not empty.hidden and empty.children == live and live.startswith("No company or crypto pair matches")
     (count, listbox, empty), live = view.search_update(toy, "")
     assert count.to_plotly_json()["props"]["data-state"] == "idle" and live == ""
 
@@ -167,7 +167,7 @@ def _clients(wh):
             "outputs": [{"id": view.PICK_ID, "property": "data"}, {"id": view.BOX_ID, "property": "value"}],
             "changedPropIds": [prop],
             "inputs": [[{"id": i, "property": "n_clicks", "value": 1 if i["ticker"] == which else 0}
-                        for i in ids]],
+                        for i in ids], []],       # and no crypto pair in a watchlist
             "state": [{"id": view.PICK_ID, "property": "data", "value": last}]})
         return r.get_json()["response"] if r.status_code == 200 else r.status_code
     return typed, clicked, address
@@ -183,7 +183,7 @@ def test_typing_selecting_the_address_and_back_through_the_app(wh):
     shown = [o["props"]["id"]["ticker"] for o in out[view.PANEL_ID]["children"][1]["props"]["children"]]
     assert shown == ["BAC", "BNY", "C", "COF", "JPM", "WFC"]
     assert out[view.STATUS_ID]["children"] == "6 companies match “bank”."
-    assert typed("qqqq")[view.STATUS_ID]["children"].startswith("No company matches “qqqq”.")
+    assert typed("qqqq")[view.STATUS_ID]["children"].startswith("No company or crypto pair matches “qqqq”.")
 
     # Picking JPM (the fifth bank) stores the pick and clears the box ...
     out = clicked(shown, "JPM")
