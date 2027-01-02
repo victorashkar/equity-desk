@@ -1,6 +1,6 @@
 {
   "run": {
-    "commit": "37becab050e7e4ea3fe7296f83ca5622e2fae947",
+    "commit": "704898dae3e4c74ee971e1a902d6b42ca2d53009",
     "uncommitted_changes": false,
     "browser": "Chrome/159.0.8154.113",
     "ticker": "KO",
@@ -31,6 +31,12 @@
       "by_rule": {
         "heading-order": "moderate"
       }
+    },
+    "Crypto dark": {
+      "violations": 0,
+      "serious_or_critical": 0,
+      "data_tables_open": 1,
+      "by_rule": {}
     },
     "Compare dark": {
       "violations": 0,
@@ -93,6 +99,12 @@
         "heading-order": "moderate"
       }
     },
+    "Crypto light": {
+      "violations": 0,
+      "serious_or_critical": 0,
+      "data_tables_open": 1,
+      "by_rule": {}
+    },
     "Compare light": {
       "violations": 0,
       "serious_or_critical": 0,
@@ -148,6 +160,10 @@
       "stops": 456,
       "faults": []
     },
+    "Crypto 375": {
+      "stops": 22,
+      "faults": []
+    },
     "Compare 375": {
       "stops": 63,
       "faults": []
@@ -157,7 +173,7 @@
       "faults": []
     },
     "Watchlist 375": {
-      "stops": 35,
+      "stops": 37,
       "faults": []
     },
     "Library 375": {
@@ -180,6 +196,10 @@
       "stops": 438,
       "faults": []
     },
+    "Crypto 768": {
+      "stops": 22,
+      "faults": []
+    },
     "Compare 768": {
       "stops": 64,
       "faults": []
@@ -189,7 +209,7 @@
       "faults": []
     },
     "Watchlist 768": {
-      "stops": 34,
+      "stops": 36,
       "faults": []
     },
     "Library 768": {
@@ -212,6 +232,10 @@
       "stops": 441,
       "faults": []
     },
+    "Crypto 1280": {
+      "stops": 22,
+      "faults": []
+    },
     "Compare 1280": {
       "stops": 63,
       "faults": []
@@ -221,7 +245,7 @@
       "faults": []
     },
     "Watchlist 1280": {
-      "stops": 32,
+      "stops": 34,
       "faults": []
     },
     "Library 1280": {
@@ -713,7 +737,7 @@
           "expanded": "false",
           "active_ticker": null,
           "options": [],
-          "status": "No company matches \u201c/qqqq\u201d. Try a ticker (KO), part of a name (coca) or a business line (bank).",
+          "status": "No company or crypto pair matches \u201c/qqqq\u201d. Try a ticker (KO), part of a name (coca) or a business line (bank).",
           "address": "?ticker=KO",
           "tab": "Company"
         }
@@ -727,8 +751,8 @@
         "theme": "dark",
         "source": "system",
         "body_background": "rgb(15, 20, 25)",
-        "at": 17.90000009536743,
-        "first_paint": 44,
+        "at": 18.09999990463257,
+        "first_paint": 24,
         "switch_light": false,
         "theme_after_load": "dark"
       },
@@ -736,8 +760,8 @@
         "theme": "light",
         "source": "system",
         "body_background": "rgb(255, 255, 255)",
-        "at": 85.59999990463257,
-        "first_paint": 100,
+        "at": 16.299999952316284,
+        "first_paint": 28,
         "switch_light": true,
         "theme_after_load": "light"
       },
@@ -745,8 +769,8 @@
         "theme": "dark",
         "source": "saved",
         "body_background": "rgb(15, 20, 25)",
-        "at": 21.200000047683716,
-        "first_paint": 24,
+        "at": 44,
+        "first_paint": 64,
         "switch_light": false,
         "theme_after_load": "dark",
         "saved": "dark"
@@ -755,10 +779,42 @@
         "theme": "light",
         "source": "saved",
         "body_background": "rgb(255, 255, 255)",
-        "at": 44.60000014305115,
-        "first_paint": 60,
+        "at": 22.799999952316284,
+        "first_paint": 36,
         "switch_light": true,
         "theme_after_load": "light"
+      }
+    },
+    "faults": []
+  },
+  "crypto_made_up": {
+    "pair": "ETHUSDT",
+    "axe": {
+      "dark": {
+        "violations": 0,
+        "serious_or_critical": 0,
+        "data_tables_open": 2,
+        "by_rule": {}
+      },
+      "light": {
+        "violations": 0,
+        "serious_or_critical": 0,
+        "data_tables_open": 2,
+        "by_rule": {}
+      }
+    },
+    "tab_order": {
+      "375": {
+        "stops": 32,
+        "faults": []
+      },
+      "768": {
+        "stops": 31,
+        "faults": []
+      },
+      "1280": {
+        "stops": 31,
+        "faults": []
       }
     },
     "faults": []
