@@ -5358,7 +5358,7 @@ slider, the line above the result ("DCF value $58.35 per share at a WACC of
 
 How this is checked: `python scripts/a11y_check.py` opens the app in the same
 headless Chrome the screenshots use and runs **axe-core**, a widely used
-open-source accessibility checker, on all eight tabs in both themes, with
+open-source accessibility checker, on all nine tabs in both themes, with
 every data table open; it fails on any problem axe rates "serious" or
 "critical". It also lists the Tab stops at 375, 768 and 1280 px and checks
 they follow the layout, and it presses Tab and the arrow keys the way a
@@ -5380,6 +5380,74 @@ are answered and none has started for 0.6 seconds, like waiting for a
 calculator to finish before pressing the next key. What this does not prove: no person
 has used the app with a real screen reader, and an automatic checker catches
 only part of what makes a page hard to use.
+
+### Bitcoin and ether: what can be said about a coin
+
+A company files statements. A coin does not: it has no revenue, no profit and no
+cash flow, so there is nothing to put in a ratio and nothing to discount in a
+DCF. The Crypto tab says so in one line and shows what data does support.
+
+**Supply is to a coin what the share count is to a company.** A company's market
+value is price x shares; a coin's is price x coins in circulation. When a
+company issues shares, each old share owns a smaller part; when a network issues
+coins, each old coin is a smaller part of all coins. That is **dilution**, and it
+is why the page leads with supply and not with the price.
+
+CoinGecko, a public data service, gives the figures. Its terms do not let this
+project pass them on, so **the numbers in this example are made up**; the app
+shows the real ones once you fetch them with your own free key.
+
+| Made-up bitcoin day | |
+|---|---|
+| Price | $45,000 |
+| Market value | $900,450,000,000 |
+| Traded in 24 hours | $18,009,000,000 |
+| Supply 52 weeks earlier | 19,846,200 coins |
+| Maximum supply (this one is real, fixed in Bitcoin's code) | 21,000,000 coins |
+
+- **Derived supply** = market value / price = 900,450,000,000 / 45,000 =
+  20,010,000 coins. The free key gives no history of the supply, but it gives
+  both of these for every day, and dividing undoes the multiplication CoinGecko
+  did. The page marks it as derived.
+- **Supply growth** = 20,010,000 / 19,846,200 - 1 = 0.83% in 52 weeks. Why 52
+  weeks and not a year? The key gives 365 days, and from the first to the last of
+  365 days is 364 days, which is 52 weeks exactly.
+- **Share of the maximum issued** = 20,010,000 / 21,000,000 = 95.3%. Ether has no
+  fixed maximum, so the page reads "no maximum". That is a fact about ether, not
+  missing data, and the two are worded differently.
+- **Fully diluted value** = price x maximum supply = 45,000 x 21,000,000 =
+  $945,000,000,000: the market value if every coin that can ever exist existed
+  today at today's price. For ether the total supply stands in for the maximum.
+- **Volume over market value** = 18,009,000,000 / 900,450,000,000 = 2.0%: how
+  much of the coin's value changed hands in a day.
+
+**Does the division hold?** On the day both are stored, the derived supply is set
+against the supply CoinGecko reports, and must be within 0.1%. They are not equal
+to the last coin, because the day's row is from midnight and the reading from
+later in the day, and a few hundred bitcoin are mined in between.
+
+**Two sources for one price.** The app already stores Binance's closing prices. A
+second source that does not copy the first is a real check: if both are right,
+they agree. Two things must be settled before comparing:
+
+1. *The moment.* CoinGecko's price dated the 22nd is taken at 00:00 UTC, the first
+   moment of the 22nd. Binance's close dated the 21st is taken when the 21st
+   ends, which is the same moment. So the 21st on one side belongs to the 22nd on
+   the other. Matching equal dates would compare prices a day apart, and the gap
+   would be the day's price move, not a difference between sources. The app tests
+   this: it measures the typical gap at its match and one day either way, and its
+   match must give the smallest.
+2. *The currency.* CoinGecko quotes dollars. Binance quotes USDT, a token meant to
+   be worth one dollar, which it usually is to within a few hundredths of a
+   percent.
+
+In the made-up day Binance closed at 45,047.52, so the gap is 45,000 / 45,047.52 -
+1 = -0.11%. Gaps above 0.5% are listed. The data does not say which source is
+wrong on such a day, and the page does not guess.
+
+**When the past changes.** CoinGecko may correct its last days. If a stored day
+comes back different, the app takes the new value and writes the old one, the new
+one and both dates into a change list. History is never rewritten silently.
 
 ## 11. The filing library: reading and searching the filings themselves
 
@@ -5810,7 +5878,7 @@ segment's sales, goes to the passage search.
   2025, while its revenue was read from a tag that covers commissions and
   fees only; reading its net revenue instead (section 2) cleared them.
 
-## 14. The evaluation suite: 3,544,090 checks and 540 questions
+## 14. The evaluation suite: 3,546,826 checks and 540 questions
 
 Section 13 lists tests written for one case at a time. The evaluation suite
 (`python -m equity_desk.evaluation`) checks everything at once, and its
@@ -5822,7 +5890,7 @@ with `--freeze`.
 
 To see this for yourself, run `python -m equity_desk.evaluation --check`. It
 takes about four minutes and prints, among other lines, "Financial checks:
-3,544,046 of 3,544,090 pass" and "Questions: 540", then "No score below
+3,546,782 of 3,546,826 pass" and "Questions: 540", then "No score below
 results/eval_scores.json." Those totals are the `counts` at the top of that
 file. The automatic build runs the same command in the step called
 "Evaluation suite" in `.github/workflows/ci.yml`. If any score, or the number
@@ -6062,6 +6130,14 @@ database, and compare.
   say was known on it, and the value, period, age, known date, its basis and the
   series must match, or there must be a reason and no value. Last, the 414
   comparisons with the Treasury's quarter-end rates.
+- **Bitcoin and ether (2,004 checks, all pass) and the Crypto tab (732, all
+  pass).** Each stored Binance close of the two pairs against its file, and the
+  page without CoinGecko's figures: it must say they are not stored and draw
+  the last 365 closes, nothing else. The repository holds no CoinGecko data, so
+  that is all the frozen count can cover. On a machine with a store,
+  `python -m equity_desk.evaluation --crypto` works every derived supply,
+  growth, turnover, gap and alignment out again from the stored answers in
+  separate Python code and finds each printed figure and plotted point there.
 - **Warranted multiples (4,108 checks, all pass).** For every company, both
   bases and both multiples, the multiple, its explanatory figures, the
   reason for leaving it out, the fitted multiple, the residual and the value
