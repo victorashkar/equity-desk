@@ -525,3 +525,24 @@ def test_the_stylesheet_uses_defined_tokens_and_prints_light():
     assert set(re.findall(r"var\(--ed-([\w-]+)\)", css)) <= set(names)
     printed = view.stylesheet().rsplit("@media print", 1)[1]
     assert f"--ed-surface: {theme.tokens()['light']['surface']}" in printed
+
+
+def test_the_readme_and_the_guide_quote_the_stored_weeks():
+    root = config.ROOT
+    guide = " ".join((root / "docs" / "HOW_IT_WORKS.md").read_text(encoding="utf-8").split())
+    readme = " ".join((root / "README.md").read_text(encoding="utf-8").split())
+    w18, w53 = (wr.read(config.WEEKLY_EXAMPLES / f"{k}.json") for k in ("2024-W18", "2026-W53"))
+    assert len(statements(w18, wi.FILINGS)) == 41 and "41 filings came in" in guide
+    assert len(w18["objections"]) == 7 and "seven objections" in readme and "other six objections" in guide
+    apple = next(t for t in statements(w18, wi.FILINGS) if "(AAPL)" in t)
+    assert "net income $23,636m, down 2.2%" in apple and "net income of $23,636m, down 2.2%" in guide
+    assert any(o["text"].startswith("AAPL rose 8.3% over the week, while its filing") for o in w18["objections"])
+    assert "AAPL rose 8.3% over the week" in guide and "Apple, up 8.3% in the week" in readme
+    operating = next(o["text"] for o in w18["objections"] if "No operating income" in o["text"])
+    assert len(wr.cited(operating)) == 18 and "18 of them operating income" in guide
+    assert w18["ideas"]["cards"] == []
+    assert w53["ideas"]["summary"].startswith("3 ideas in 10 versions: 0 surviving, 3 dropped")
+    assert "in 10 versions. All three were dropped" in guide and "all three dropped" in readme
+    spy = dict(w53["ideas"]["cards"][1]["lines"])["Last version"][0]
+    for shown in ("$12,143.07", "$23,915.26"):
+        assert shown in spy and shown in guide

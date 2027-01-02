@@ -210,12 +210,13 @@ earlier AS (          -- each figure as last known by the week's end
                                ORDER BY known_from DESC, filed DESC) = 1
 )
 SELECT l.ticker, c.name, l.accession, l.form, l.filed, l.period_end, l.concept, l.value,
-       e.value, e.accession, e.period_end, f.url
+       e.value, e.accession, e.period_end, f.url, e.form, g.url
 FROM latest l
 JOIN companies c ON c.ticker = l.ticker
 LEFT JOIN earlier e ON e.ticker = l.ticker AND e.basis = l.basis AND e.concept = l.concept
      AND e.fiscal_year = l.fiscal_year - 1 AND e.fiscal_quarter IS NOT DISTINCT FROM l.fiscal_quarter
 LEFT JOIN filings f ON f.ticker = l.ticker AND f.accession = l.accession
+LEFT JOIN filings g ON g.ticker = e.ticker AND g.accession = e.accession
 WHERE l.period_end = l.newest
 QUALIFY row_number() OVER (PARTITION BY l.ticker, l.accession, l.concept ORDER BY l.known_from DESC) = 1
 ORDER BY l.filed, l.ticker, l.accession, l.concept
@@ -257,9 +258,9 @@ def filings_reader(own, week: Week, symbols: Sequence[str], first: int) -> tuple
         old: dict[str, list] = {}
         for k, label in LINES:
             if then[k] is not None and by[k][9] != accession:
-                old.setdefault((by[k][9], by[k][10]), []).append(f"{label} {fmt(then[k], 'usd')}")
-        ids += [cites.add("accession", f"accession {acc}", f"{company}, {span} ended {end}: {'; '.join(v)}")
-                for (acc, end), v in old.items()]
+                old.setdefault((by[k][9], by[k][10], by[k][12], by[k][13]), []).append(f"{label} {fmt(then[k], 'usd')}")
+        ids += [cites.add("accession", f"{kind} {acc}", f"{company}, {span} ended {end}: {'; '.join(v)}", url)
+                for (acc, end, kind, url), v in old.items()]
         ups = [None if now[k] is None or then[k] is None else now[k] - then[k]
                for k in ("revenue", "net_income")]
         points = 0 if None in ups else 1 if min(ups) > 0 else -1 if max(ups) < 0 else 0

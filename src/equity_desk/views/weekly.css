@@ -33,7 +33,8 @@
   break-inside: avoid; }
 .wk-list > li:first-child { border-top: 0; }
 .wk-list > li.wk-lacking { color: var(--ed-muted); }
-.wk-cite { font-size: var(--ed-text-xs); white-space: nowrap; }
+.wk-cite { font-size: var(--ed-text-xs); }
+.wk-cite a { white-space: nowrap; }
 .wk-tag { display: inline-block; font-size: var(--ed-text-xs); font-weight: 600; color: var(--ed-text);
   border: 1px solid var(--ed-border-strong); border-radius: var(--ed-radius-sm);
   padding: 0 var(--ed-space-2); margin-right: var(--ed-space-2); }
