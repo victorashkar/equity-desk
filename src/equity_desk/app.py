@@ -10,7 +10,8 @@
 - Revisions: the largest changes between a figure's first and latest 10-K,
   splits apart; each revised figure in the Company view opens its history.
 - Watchlist: stocks, ETFs and crypto with their changes and a sparkline, and a risk card
-  (volatility, drawdown, beta to SPY and a correlation heatmap).
+  (volatility, drawdown, beta to SPY and a correlation heatmap); from there to the
+  weekly research reports, printable pages at /weekly/<week> (views/weekly.py).
 - Library: 10-K and 10-Q filings and a TF-IDF search over their passages.
 - Ask: the cited assistant (assistant.py).
 - Learn: six lessons worked on the stored data and checked against the app
@@ -39,7 +40,7 @@ from . import company_search as finder_mod
 from .views import company_search as search_view, risk as risk_view, simulation as sim_view, theme as theme_view
 from .views import income_flow as flow_view
 from .views import address as address_view
-from .views import attribution as attribution_view, beta as beta_view, chart_data, countries as countries_view, download, dupont as dupont_view, history as history_view, projection as projection_view, quality as quality_view, rates as rates_view, scatter as scatter_view, summary as summary_view, terminal as terminal_view, working_capital as wc_view, capital_allocation as ca_view, credit as credit_view, economic_profit as ep_view, segments as seg_view, rules_backtest as rules_view, screen_backtest as screen_view
+from .views import attribution as attribution_view, beta as beta_view, chart_data, countries as countries_view, download, dupont as dupont_view, history as history_view, projection as projection_view, quality as quality_view, rates as rates_view, scatter as scatter_view, summary as summary_view, terminal as terminal_view, working_capital as wc_view, capital_allocation as ca_view, credit as credit_view, economic_profit as ep_view, segments as seg_view, rules_backtest as rules_view, screen_backtest as screen_view, weekly as weekly_view
 from .views.ask import ask_controls, ask_result
 from .views.common import controls_and_result, page, tab_bar
 from .views.compare import COMPARE_FIGURES, COMPARE_OUTPUTS, compare_panel, compare_view
@@ -153,6 +154,7 @@ def create_app(db: duckdb.DuckDBPyConnection, watchlists: wl.WatchlistStore | No
         view.register(app, db)
     for view in (download, summary_view, terminal_view):      # these also need each company's peers
         view.register(app, db, lambda t: [p.ticker for p in peer_model.peers.get(t, [])])
+    weekly_view.register(app)
     rules_view.register(app, db, rule_log or holdout.RuleLog(config.RULE_LOG_DB),
                         assistant.llm)
     search_view.register(app, finder_mod.CompanyFinder(companies, queries.latest_closes(con)))

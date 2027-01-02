@@ -1,0 +1,1003 @@
+{
+ "week": "2024-W18",
+ "start": "2024-04-29",
+ "end": "2024-05-05",
+ "symbols": [
+  "AAPL",
+  "MSFT",
+  "KO",
+  "JNJ",
+  "WMT",
+  "SPY",
+  "QQQ",
+  "BTCUSDT",
+  "ETHUSDT"
+ ],
+ "notice": "This is a study on past prices and published figures. It is not financial advice, and it says nothing about what comes next.",
+ "readers": [
+  {
+   "key": "price",
+   "nothing": "",
+   "statements": [
+    {
+     "text": "AAPL rose 8.3% over the week with dividends reinvested, from the close of 2024-04-26 to the close of 2024-05-03; over the year to then its volatility was 20.6% a year and its deepest drawdown 16.6% [F1].",
+     "state": "said"
+    },
+    {
+     "text": "MSFT rose 0.1% over the week with dividends reinvested, from the close of 2024-04-26 to the close of 2024-05-03; over the year to then its volatility was 21.1% a year and its deepest drawdown 13.0% [F2].",
+     "state": "said"
+    },
+    {
+     "text": "KO rose 0.7% over the week with dividends reinvested, from the close of 2024-04-26 to the close of 2024-05-03; over the year to then its volatility was 13.2% a year and its deepest drawdown 17.0% [F3].",
+     "state": "said"
+    },
+    {
+     "text": "JNJ rose 2.1% over the week with dividends reinvested, from the close of 2024-04-26 to the close of 2024-05-03; over the year to then its volatility was 15.6% a year and its deepest drawdown 16.0% [F4].",
+     "state": "said"
+    },
+    {
+     "text": "WMT fell 0.6% over the week with dividends reinvested, from the close of 2024-04-26 to the close of 2024-05-03; over the year to then its volatility was 15.5% a year and its deepest drawdown 10.8% [F5].",
+     "state": "said"
+    },
+    {
+     "text": "SPY rose 0.6% over the week with dividends reinvested, from the close of 2024-04-26 to the close of 2024-05-03; over the year to then its volatility was 11.6% a year and its deepest drawdown 10.0% [F6].",
+     "state": "said"
+    },
+    {
+     "text": "QQQ rose 1.0% over the week with dividends reinvested, from the close of 2024-04-26 to the close of 2024-05-03; over the year to then its volatility was 16.3% a year and its deepest drawdown 10.8% [F7].",
+     "state": "said"
+    },
+    {
+     "text": "BTCUSDT rose 1.4% over the week, from the close of 2024-04-28 to the close of 2024-05-05; its 38 daily returns stored by then are too few for a volatility or a drawdown, which need 60 [F8].",
+     "state": "said"
+    },
+    {
+     "text": "ETHUSDT fell 3.9% over the week, from the close of 2024-04-28 to the close of 2024-05-05; its 38 daily returns stored by then are too few for a volatility or a drawdown, which need 60 [F9].",
+     "state": "said"
+    }
+   ]
+  },
+  {
+   "key": "fundamentals",
+   "nothing": "",
+   "statements": [
+    {
+     "text": "NEWMONT Corp (NEM), 10-Q filed 2024-04-29 for the quarter ended 2024-03-31, with changes from a year earlier: revenue $4,023m, up 50.2% from $2,679m; operating income not available; net income $170m, down 51.6% from $351m [F10, F11].",
+     "state": "said"
+    },
+    {
+     "text": "American Tower Corp (AMT), 10-Q filed 2024-04-30 for the quarter ended 2024-03-31, with changes from a year earlier: revenue $2,834m, up 2.4% from $2,767m; operating income $1,237m, up 59.4% from $776m; net income $922m, up 192.6% from $315m [F12, F13].",
+     "state": "said"
+    },
+    {
+     "text": "Bank Of America Corp (BAC), 10-Q filed 2024-04-30 for the quarter ended 2024-03-31, with changes from a year earlier: revenue $25,818m, down 1.7% from $26,258m; operating income not available; net income $6,674m, down 18.2% from $8,161m [F14, F15].",
+     "state": "said"
+    },
+    {
+     "text": "International Business Machines Corp (IBM), 10-Q filed 2024-04-30 for the quarter ended 2024-03-31, with changes from a year earlier: revenue $14,462m, up 1.5% from $14,252m; operating income not available; net income $1,605m, up 73.1% from $927m [F16, F17].",
+     "state": "said"
+    },
+    {
+     "text": "ELI LILLY & Co (LLY), 10-Q filed 2024-04-30 for the quarter ended 2024-03-31, with changes from a year earlier: revenue $8,768m, up 26.0% from $6,960m; operating income not available; net income $2,243m, up 66.8% from $1,345m [F18, F19].",
+     "state": "said"
+    },
+    {
+     "text": "Starbucks Corp (SBUX), 10-Q filed 2024-04-30 for the quarter ended 2024-03-31, with changes from a year earlier: revenue $8,563m, down 1.8% from $8,720m; operating income $1,099m, down 17.2% from $1,328m; net income $772m, down 15.0% from $908m [F20, F21].",
+     "state": "said"
+    },
+    {
+     "text": "Southern Copper Corp/ (SCCO), 10-Q filed 2024-04-30 for the quarter ended 2024-03-31, with changes from a year earlier: revenue $2,600m, down 6.9% from $2,794m; operating income $1,190m, down 12.1% from $1,354m; net income $739m, down 9.4% from $816m [F22, F23].",
+     "state": "said"
+    },
+    {
+     "text": "Welltower Inc. (WELL), 10-Q filed 2024-04-30 for the quarter ended 2024-03-31, with changes from a year earlier: revenue $1,860m, up 19.2% from $1,561m; operating income not available; net income $132m, up 359.7% from $29m [F24, F25].",
+     "state": "said"
+    },
+    {
+     "text": "Advanced Micro Devices Inc (AMD), 10-Q filed 2024-05-01 for the quarter ended 2024-03-30, with changes from a year earlier: revenue $5,473m, up 2.2% from $5,353m; operating income $36m against -$145m; net income $123m against -$139m [F26, F27].",
+     "state": "said"
+    },
+    {
+     "text": "Amazon Com Inc (AMZN), 10-Q filed 2024-05-01 for the quarter ended 2024-03-31, with changes from a year earlier: revenue $143,313m, up 12.5% from $127,358m; operating income $15,307m, up 220.6% from $4,774m; net income $10,431m, up 228.8% from $3,172m [F28, F29].",
+     "state": "said"
+    },
+    {
+     "text": "Caterpillar Inc (CAT), 10-Q filed 2024-05-01 for the quarter ended 2024-03-31, with changes from a year earlier: revenue $15,799m, down 0.4% from $15,862m; operating income $3,519m, up 28.9% from $2,731m; net income $2,854m, up 47.0% from $1,942m [F30, F31].",
+     "state": "said"
+    },
+    {
+     "text": "Cme Group Inc. (CME), 10-Q filed 2024-05-01 for the quarter ended 2024-03-31, with changes from a year earlier: revenue $1,488m, up 3.2% from $1,442m; operating income $960m, up 5.0% from $914m; net income $855m, down 3.2% from $884m [F32, F33].",
+     "state": "said"
+    },
+    {
+     "text": "Carvana Co. (CVNA), 10-Q filed 2024-05-01 for the quarter ended 2024-03-31, with changes from a year earlier: revenue $3,061m, up 17.5% from $2,606m; operating income $134m against -$132m; net income $28m against -$160m [F34, F35].",
+     "state": "said"
+    },
+    {
+     "text": "CVS HEALTH Corp (CVS), 10-Q filed 2024-05-01 for the quarter ended 2024-03-31, with changes from a year earlier: revenue $88,437m, up 3.7% from $85,278m; operating income $2,271m, down 34.1% from $3,446m; net income $1,113m, down 47.9% from $2,136m [F36, F37].",
+     "state": "said"
+    },
+    {
+     "text": "Johnson & Johnson (JNJ), 10-Q filed 2024-05-01 for the quarter ended 2024-03-31, with changes from a year earlier: revenue $21,383m, up 2.3% from $20,894m; operating income not available; net income $3,255m against -$68m [F38, F39].",
+     "state": "said"
+    },
+    {
+     "text": "Jpmorgan Chase & Co (JPM), 10-Q filed 2024-05-01 for the quarter ended 2024-03-31, with changes from a year earlier: revenue $41,934m, up 9.3% from $38,349m; operating income not available; net income $13,419m, up 6.3% from $12,622m [F40, F41].",
+     "state": "said"
+    },
+    {
+     "text": "Mastercard Inc (MA), 10-Q filed 2024-05-01 for the quarter ended 2024-03-31, with changes from a year earlier: revenue $6,348m, up 10.4% from $5,748m; operating income $3,604m, up 14.9% from $3,136m; net income $3,011m, up 27.5% from $2,361m [F42, F43].",
+     "state": "said"
+    },
+    {
+     "text": "Marriott International Inc (MAR), 10-Q filed 2024-05-01 for the quarter ended 2024-03-31, with changes from a year earlier: revenue $5,977m, up 6.4% from $5,615m; operating income $876m, down 7.9% from $951m; net income $564m, down 25.5% from $757m [F44, F45].",
+     "state": "said"
+    },
+    {
+     "text": "Automatic Data Processing Inc (ADP), 10-Q filed 2024-05-02 for the quarter ended 2024-03-31, with changes from a year earlier: revenue $5,254m, up 6.6% from $4,928m; operating income not available; net income $1,185m, up 13.6% from $1,043m [F46, F47].",
+     "state": "said"
+    },
+    {
+     "text": "Booking Holdings Inc. (BKNG), 10-Q filed 2024-05-02 for the quarter ended 2024-03-31, with changes from a year earlier: revenue $4,415m, up 16.9% from $3,778m; operating income $791m, up 75.8% from $450m; net income not available [F48, F49].",
+     "state": "said"
+    },
+    {
+     "text": "Capital One Financial Corp (COF), 10-Q filed 2024-05-02 for the quarter ended 2024-03-31, with changes from a year earlier: revenue $9,402m, up 5.6% from $8,903m; operating income not available; net income $1,280m, up 33.3% from $960m [F50, F51].",
+     "state": "said"
+    },
+    {
+     "text": "Chevron Corp (CVX), 10-Q filed 2024-05-02 for the quarter ended 2024-03-31, with changes from a year earlier: revenue $48,716m, down 4.1% from $50,793m; operating income not available; net income $5,501m, down 16.3% from $6,574m [F52, F53].",
+     "state": "said"
+    },
+    {
+     "text": "HCA Healthcare, Inc. (HCA), 10-Q filed 2024-05-02 for the quarter ended 2024-03-31, with changes from a year earlier: revenue $17,339m, up 11.2% from $15,591m; operating income not available; net income $1,591m, up 16.7% from $1,363m [F54, F55].",
+     "state": "said"
+    },
+    {
+     "text": "Intercontinental Exchange, Inc. (ICE), 10-Q filed 2024-05-02 for the quarter ended 2024-03-31, with changes from a year earlier: revenue $2,801m, up 13.3% from $2,472m; operating income $1,063m, up 9.7% from $969m; net income $767m, up 17.1% from $655m [F56, F57].",
+     "state": "said"
+    },
+    {
+     "text": "Coca Cola Co (KO), 10-Q filed 2024-05-02 for the quarter ended 2024-03-29, with changes from a year earlier: revenue $11,300m, up 2.9% from $10,980m; operating income $2,141m, down 36.4% from $3,367m; net income $3,177m, up 2.3% from $3,107m [F58, F59].",
+     "state": "said"
+    },
+    {
+     "text": "Cloudflare, Inc. (NET), 10-Q filed 2024-05-02 for the quarter ended 2024-03-31, with changes from a year earlier: revenue $379m, up 30.5% from $290m; operating income -$55m against -$47m; net income -$36m against -$38m [F60, F61].",
+     "state": "said"
+    },
+    {
+     "text": "Quanta Services, Inc. (PWR), 10-Q filed 2024-05-02 for the quarter ended 2024-03-31, with changes from a year earlier: revenue $5,032m, up 13.6% from $4,429m; operating income $155m, up 23.4% from $126m; net income $118m, up 24.5% from $95m [F62, F63].",
+     "state": "said"
+    },
+    {
+     "text": "Southern Co (SO), 10-Q filed 2024-05-02 for the quarter ended 2024-03-31, with changes from a year earlier: revenue $6,646m, up 2.6% from $6,480m; operating income $1,703m, up 39.8% from $1,218m; net income $1,071m, up 34.0% from $799m [F64, F65].",
+     "state": "said"
+    },
+    {
+     "text": "At&T Inc. (T), 10-Q filed 2024-05-02 for the quarter ended 2024-03-31, with changes from a year earlier: revenue $30,028m, down 0.4% from $30,139m; operating income $5,847m, down 2.6% from $6,002m; net income $3,445m, down 18.5% from $4,228m [F66, F67].",
+     "state": "said"
+    },
+    {
+     "text": "Wells Fargo & Company (WFC), 10-Q filed 2024-05-02 for the quarter ended 2024-03-31, with changes from a year earlier: revenue $20,863m, up 0.6% from $20,729m; operating income not available; net income $4,619m, down 7.5% from $4,991m [F68, F69].",
+     "state": "said"
+    },
+    {
+     "text": "Apple Inc. (AAPL), 10-Q filed 2024-05-03 for the quarter ended 2024-03-30, with changes from a year earlier: revenue $90,753m, down 4.3% from $94,836m; operating income $27,900m, down 1.5% from $28,318m; net income $23,636m, down 2.2% from $24,160m [F70, F71].",
+     "state": "said"
+    },
+    {
+     "text": "AbbVie Inc. (ABBV), 10-Q filed 2024-05-03 for the quarter ended 2024-03-31, with changes from a year earlier: revenue $12,310m, up 0.7% from $12,225m; operating income $2,798m, up 1.1% from $2,768m; net income $1,369m, up 472.8% from $239m [F72, F73].",
+     "state": "said"
+    },
+    {
+     "text": "Amgen Inc (AMGN), 10-Q filed 2024-05-03 for the quarter ended 2024-03-31, with changes from a year earlier: revenue $7,447m, up 22.0% from $6,105m; operating income $991m, down 48.4% from $1,921m; net income -$113m against $2,841m [F74, F75].",
+     "state": "said"
+    },
+    {
+     "text": "Bank of New York Mellon Corp (BNY), 10-Q filed 2024-05-03 for the quarter ended 2024-03-31, with changes from a year earlier: revenue not available; operating income not available; net income $1,025m, up 4.4% from $982m [F76].",
+     "state": "said"
+    },
+    {
+     "text": "Blackstone Inc. (BX), 10-Q filed 2024-05-03 for the quarter ended 2024-03-31, with changes from a year earlier: revenue $3,688m, up 166.9% from $1,382m; operating income not available; net income $847m, up 887.5% from $86m [F77, F78].",
+     "state": "said"
+    },
+    {
+     "text": "Citigroup Inc (C), 10-Q filed 2024-05-03 for the quarter ended 2024-03-31, with changes from a year earlier: revenue $21,104m, down 1.6% from $21,447m; operating income not available; net income $3,371m, down 26.8% from $4,606m [F79, F80].",
+     "state": "said"
+    },
+    {
+     "text": "Goldman Sachs Group Inc (GS), 10-Q filed 2024-05-03 for the quarter ended 2024-03-31, with changes from a year earlier: revenue $14,213m, up 16.3% from $12,224m; operating income not available; net income $4,132m, up 27.8% from $3,234m [F81, F82].",
+     "state": "said"
+    },
+    {
+     "text": "Merck & Co., Inc. (MRK), 10-Q filed 2024-05-03 for the quarter ended 2024-03-31, with changes from a year earlier: revenue $15,775m, up 8.9% from $14,487m; operating income not available; net income $4,762m, up 68.8% from $2,821m [F83, F84].",
+     "state": "said"
+    },
+    {
+     "text": "Morgan Stanley (MS), 10-Q filed 2024-05-03 for the quarter ended 2024-03-31, with changes from a year earlier: revenue $15,136m, up 4.3% from $14,517m; operating income not available; net income $3,412m, up 14.5% from $2,980m [F85, F86].",
+     "state": "said"
+    },
+    {
+     "text": "Thermo Fisher Scientific Inc. (TMO), 10-Q filed 2024-05-03 for the quarter ended 2024-03-30, with changes from a year earlier: revenue $10,345m, down 3.4% from $10,710m; operating income $1,663m, up 6.4% from $1,563m; net income $1,331m, up 3.0% from $1,292m [F87, F88].",
+     "state": "said"
+    },
+    {
+     "text": "United Parcel Service Inc (UPS), 10-Q filed 2024-05-03 for the quarter ended 2024-03-31, with changes from a year earlier: revenue $21,706m, down 5.3% from $22,925m; operating income $1,613m, down 36.5% from $2,541m; net income $1,113m, down 41.3% from $1,895m [F89, F90].",
+     "state": "said"
+    }
+   ]
+  },
+  {
+   "key": "macro",
+   "nothing": "",
+   "statements": [
+    {
+     "text": "On 2024-05-03 the Treasury curve stood at 5.45% for 3 months, 4.81% for 2 years and 4.50% for 10 years; the 10-year yield was 0.31 points below the 2-year one; since 2024-04-26 the 10-year yield fell 0.17 points [F91].",
+     "state": "said"
+    },
+    {
+     "text": "Euro area, real GDP growth: 0.33% on the quarter before for the quarter to March 2024, known from 2024-04-30; for the quarter to December 2023 it is -0.06% on the quarter before [F93].",
+     "state": "said"
+    },
+    {
+     "text": "Japan, 3-month interbank rate: no current value; the newest known is for February 2024 [F92].",
+     "state": "stale"
+    },
+    {
+     "text": "United Kingdom, consumer price inflation: no current value; the newest known is for November 2023 [F94].",
+     "state": "stale"
+    },
+    {
+     "text": "Canada, consumer price inflation: no current value; the newest known is for November 2023 [F95].",
+     "state": "stale"
+    },
+    {
+     "text": "Australia, consumer price inflation: no current value; the newest known is for the quarter to September 2023 [F96].",
+     "state": "stale"
+    },
+    {
+     "text": "Switzerland, consumer price inflation: no current value; the newest known is for December 2023 [F97].",
+     "state": "stale"
+    },
+    {
+     "text": "Sweden, consumer price inflation: no current value; the newest known is for November 2023 [F98].",
+     "state": "stale"
+    },
+    {
+     "text": "Norway, consumer price inflation: no current value; the newest known is for December 2023 [F99].",
+     "state": "stale"
+    }
+   ]
+  }
+ ],
+ "objections": [
+  {
+   "kind": "Small sample",
+   "text": "BTCUSDT has 38 daily returns, and 60 are needed [F8]."
+  },
+  {
+   "kind": "Small sample",
+   "text": "ETHUSDT has 38 daily returns, and 60 are needed [F9]."
+  },
+  {
+   "kind": "Stale data",
+   "text": "Too old to use, with the newest period known: Japan, 3-month interbank rate (February 2024); United Kingdom, consumer price inflation (November 2023); Canada, consumer price inflation (November 2023); Australia, consumer price inflation (the quarter to September 2023); Switzerland, consumer price inflation (December 2023); Sweden, consumer price inflation (November 2023); Norway, consumer price inflation (December 2023) [F92, F94, F95, F96, F97, F98, F99]."
+  },
+  {
+   "kind": "Missing data",
+   "text": "No operating income is stored for the filing of NEM, BAC, IBM, LLY, WELL, JNJ, JPM, ADP, COF, CVX, HCA, WFC, BNY, BX, C, GS, MRK and MS [F10, F14, F16, F18, F24, F38, F40, F46, F50, F52, F54, F68, F76, F77, F79, F81, F83, F85]."
+  },
+  {
+   "kind": "Missing data",
+   "text": "No net income is stored for the filing of BKNG [F48]."
+  },
+  {
+   "kind": "Missing data",
+   "text": "No revenue is stored for the filing of BNY [F76]."
+  },
+  {
+   "kind": "Readers disagree",
+   "text": "AAPL rose 8.3% over the week, while its filing shows revenue and net income both below a year earlier [F1, F70, F71]."
+  }
+ ],
+ "ideas": {
+  "summary": "No idea was run in this week.",
+  "cards": []
+ },
+ "sources": [
+  {
+   "id": "F1",
+   "kind": "series",
+   "cite": "series mart.total_return_index, AAPL (Yahoo Finance daily closes)",
+   "text": "AAPL, total return index 6.2140 on 2024-04-26 and 6.7308 on 2024-05-03, rose 8.3%; over the year to then its volatility was 20.6% a year and its deepest drawdown 16.6%",
+   "url": "https://query1.finance.yahoo.com/v8/finance/chart/AAPL?range=10y&interval=1d&events=div|split"
+  },
+  {
+   "id": "F2",
+   "kind": "series",
+   "cite": "series mart.total_return_index, MSFT (Yahoo Finance daily closes)",
+   "text": "MSFT, total return index 7.0462 on 2024-04-26 and 7.0521 on 2024-05-03, rose 0.1%; over the year to then its volatility was 21.1% a year and its deepest drawdown 13.0%",
+   "url": "https://query1.finance.yahoo.com/v8/finance/chart/MSFT?range=10y&interval=1d&events=div|split"
+  },
+  {
+   "id": "F3",
+   "kind": "series",
+   "cite": "series mart.total_return_index, KO (Yahoo Finance daily closes)",
+   "text": "KO, total return index 1.8694 on 2024-04-26 and 1.8825 on 2024-05-03, rose 0.7%; over the year to then its volatility was 13.2% a year and its deepest drawdown 17.0%",
+   "url": "https://query1.finance.yahoo.com/v8/finance/chart/KO?range=10y&interval=1d&events=div|split"
+  },
+  {
+   "id": "F4",
+   "kind": "series",
+   "cite": "series mart.total_return_index, JNJ (Yahoo Finance daily closes)",
+   "text": "JNJ, total return index 1.5323 on 2024-04-26 and 1.5651 on 2024-05-03, rose 2.1%; over the year to then its volatility was 15.6% a year and its deepest drawdown 16.0%",
+   "url": "https://query1.finance.yahoo.com/v8/finance/chart/JNJ?range=10y&interval=1d&events=div|split"
+  },
+  {
+   "id": "F5",
+   "kind": "series",
+   "cite": "series mart.total_return_index, WMT (Yahoo Finance daily closes)",
+   "text": "WMT, total return index 2.9651 on 2024-04-26 and 2.9483 on 2024-05-03, fell 0.6%; over the year to then its volatility was 15.5% a year and its deepest drawdown 10.8%",
+   "url": "https://query1.finance.yahoo.com/v8/finance/chart/WMT?range=10y&interval=1d&events=div|split"
+  },
+  {
+   "id": "F6",
+   "kind": "series",
+   "cite": "series mart.total_return_index, SPY (Yahoo Finance daily closes)",
+   "text": "SPY, total return index 2.5417 on 2024-04-26 and 2.5569 on 2024-05-03, rose 0.6%; over the year to then its volatility was 11.6% a year and its deepest drawdown 10.0%",
+   "url": "https://query1.finance.yahoo.com/v8/finance/chart/SPY?range=10y&interval=1d&events=div|split"
+  },
+  {
+   "id": "F7",
+   "kind": "series",
+   "cite": "series mart.total_return_index, QQQ (Yahoo Finance daily closes)",
+   "text": "QQQ, total return index 3.7568 on 2024-04-26 and 3.7958 on 2024-05-03, rose 1.0%; over the year to then its volatility was 16.3% a year and its deepest drawdown 10.8%",
+   "url": "https://query1.finance.yahoo.com/v8/finance/chart/QQQ?range=10y&interval=1d&events=div|split"
+  },
+  {
+   "id": "F8",
+   "kind": "series",
+   "cite": "series mart.total_return_index, BTCUSDT (Yahoo Finance daily closes)",
+   "text": "BTCUSDT, total return index 0.8918 on 2024-04-28 and 0.9044 on 2024-05-05, rose 1.4%; its 38 daily returns stored by then are too few for a volatility or a drawdown, which need 60",
+   "url": "https://data-api.binance.vision/api/v3/klines?symbol=BTCUSDT&interval=1d&limit=1000"
+  },
+  {
+   "id": "F9",
+   "kind": "series",
+   "cite": "series mart.total_return_index, ETHUSDT (Yahoo Finance daily closes)",
+   "text": "ETHUSDT, total return index 0.9166 on 2024-04-28 and 0.8809 on 2024-05-05, fell 3.9%; its 38 daily returns stored by then are too few for a volatility or a drawdown, which need 60",
+   "url": "https://data-api.binance.vision/api/v3/klines?symbol=ETHUSDT&interval=1d&limit=1000"
+  },
+  {
+   "id": "F10",
+   "kind": "accession",
+   "cite": "10-Q 0001164727-24-000031",
+   "text": "NEWMONT Corp (NEM), filed 2024-04-29, quarter ended 2024-03-31: revenue $4,023m, up 50.2% from $2,679m; operating income not available; net income $170m, down 51.6% from $351m",
+   "url": "https://www.sec.gov/Archives/edgar/data/1164727/000116472724000031/nem-20240331.htm"
+  },
+  {
+   "id": "F11",
+   "kind": "accession",
+   "cite": "accession 0001164727-23-000021",
+   "text": "NEWMONT Corp (NEM), quarter ended 2023-03-31: revenue $2,679m; net income $351m",
+   "url": null
+  },
+  {
+   "id": "F12",
+   "kind": "accession",
+   "cite": "10-Q 0001053507-24-000084",
+   "text": "American Tower Corp (AMT), filed 2024-04-30, quarter ended 2024-03-31: revenue $2,834m, up 2.4% from $2,767m; operating income $1,237m, up 59.4% from $776m; net income $922m, up 192.6% from $315m",
+   "url": "https://www.sec.gov/Archives/edgar/data/1053507/000105350724000084/amt-20240331.htm"
+  },
+  {
+   "id": "F13",
+   "kind": "accession",
+   "cite": "accession 0001053507-23-000114",
+   "text": "American Tower Corp (AMT), quarter ended 2023-03-31: revenue $2,767m; operating income $776m; net income $315m",
+   "url": null
+  },
+  {
+   "id": "F14",
+   "kind": "accession",
+   "cite": "10-Q 0000070858-24-000156",
+   "text": "Bank Of America Corp (BAC), filed 2024-04-30, quarter ended 2024-03-31: revenue $25,818m, down 1.7% from $26,258m; operating income not available; net income $6,674m, down 18.2% from $8,161m",
+   "url": null
+  },
+  {
+   "id": "F15",
+   "kind": "accession",
+   "cite": "accession 0000070858-23-000142",
+   "text": "Bank Of America Corp (BAC), quarter ended 2023-03-31: revenue $26,258m; net income $8,161m",
+   "url": null
+  },
+  {
+   "id": "F16",
+   "kind": "accession",
+   "cite": "10-Q 0000051143-24-000025",
+   "text": "International Business Machines Corp (IBM), filed 2024-04-30, quarter ended 2024-03-31: revenue $14,462m, up 1.5% from $14,252m; operating income not available; net income $1,605m, up 73.1% from $927m",
+   "url": "https://www.sec.gov/Archives/edgar/data/51143/000005114324000025/ibm-20240331.htm"
+  },
+  {
+   "id": "F17",
+   "kind": "accession",
+   "cite": "accession 0001558370-23-006656",
+   "text": "International Business Machines Corp (IBM), quarter ended 2023-03-31: revenue $14,252m; net income $927m",
+   "url": null
+  },
+  {
+   "id": "F18",
+   "kind": "accession",
+   "cite": "10-Q 0000059478-24-000118",
+   "text": "ELI LILLY & Co (LLY), filed 2024-04-30, quarter ended 2024-03-31: revenue $8,768m, up 26.0% from $6,960m; operating income not available; net income $2,243m, up 66.8% from $1,345m",
+   "url": "https://www.sec.gov/Archives/edgar/data/59478/000005947824000118/lly-20240331.htm"
+  },
+  {
+   "id": "F19",
+   "kind": "accession",
+   "cite": "accession 0000059478-23-000162",
+   "text": "ELI LILLY & Co (LLY), quarter ended 2023-03-31: revenue $6,960m; net income $1,345m",
+   "url": null
+  },
+  {
+   "id": "F20",
+   "kind": "accession",
+   "cite": "10-Q 0000829224-24-000024",
+   "text": "Starbucks Corp (SBUX), filed 2024-04-30, quarter ended 2024-03-31: revenue $8,563m, down 1.8% from $8,720m; operating income $1,099m, down 17.2% from $1,328m; net income $772m, down 15.0% from $908m",
+   "url": "https://www.sec.gov/Archives/edgar/data/829224/000082922424000024/sbux-20240331.htm"
+  },
+  {
+   "id": "F21",
+   "kind": "accession",
+   "cite": "accession 0000829224-23-000037",
+   "text": "Starbucks Corp (SBUX), quarter ended 2023-04-02: revenue $8,720m; operating income $1,328m; net income $908m",
+   "url": null
+  },
+  {
+   "id": "F22",
+   "kind": "accession",
+   "cite": "10-Q 0001558370-24-006251",
+   "text": "Southern Copper Corp/ (SCCO), filed 2024-04-30, quarter ended 2024-03-31: revenue $2,600m, down 6.9% from $2,794m; operating income $1,190m, down 12.1% from $1,354m; net income $739m, down 9.4% from $816m",
+   "url": "https://www.sec.gov/Archives/edgar/data/1001838/000155837024006251/scco-20240331x10q.htm"
+  },
+  {
+   "id": "F23",
+   "kind": "accession",
+   "cite": "accession 0001558370-23-007689",
+   "text": "Southern Copper Corp/ (SCCO), quarter ended 2023-03-31: revenue $2,794m; operating income $1,354m; net income $816m",
+   "url": null
+  },
+  {
+   "id": "F24",
+   "kind": "accession",
+   "cite": "10-Q 0000766704-24-000022",
+   "text": "Welltower Inc. (WELL), filed 2024-04-30, quarter ended 2024-03-31: revenue $1,860m, up 19.2% from $1,561m; operating income not available; net income $132m, up 359.7% from $29m",
+   "url": "https://www.sec.gov/Archives/edgar/data/766704/000076670424000022/well-20240331.htm"
+  },
+  {
+   "id": "F25",
+   "kind": "accession",
+   "cite": "accession 0000766704-23-000017",
+   "text": "Welltower Inc. (WELL), quarter ended 2023-03-31: revenue $1,561m; net income $29m",
+   "url": null
+  },
+  {
+   "id": "F26",
+   "kind": "accession",
+   "cite": "10-Q 0000002488-24-000056",
+   "text": "Advanced Micro Devices Inc (AMD), filed 2024-05-01, quarter ended 2024-03-30: revenue $5,473m, up 2.2% from $5,353m; operating income $36m against -$145m; net income $123m against -$139m",
+   "url": "https://www.sec.gov/Archives/edgar/data/2488/000000248824000056/amd-20240330.htm"
+  },
+  {
+   "id": "F27",
+   "kind": "accession",
+   "cite": "accession 0000002488-23-000076",
+   "text": "Advanced Micro Devices Inc (AMD), quarter ended 2023-04-01: revenue $5,353m; operating income -$145m; net income -$139m",
+   "url": null
+  },
+  {
+   "id": "F28",
+   "kind": "accession",
+   "cite": "10-Q 0001018724-24-000083",
+   "text": "Amazon Com Inc (AMZN), filed 2024-05-01, quarter ended 2024-03-31: revenue $143,313m, up 12.5% from $127,358m; operating income $15,307m, up 220.6% from $4,774m; net income $10,431m, up 228.8% from $3,172m",
+   "url": "https://www.sec.gov/Archives/edgar/data/1018724/000101872424000083/amzn-20240331.htm"
+  },
+  {
+   "id": "F29",
+   "kind": "accession",
+   "cite": "accession 0001018724-23-000008",
+   "text": "Amazon Com Inc (AMZN), quarter ended 2023-03-31: revenue $127,358m; operating income $4,774m; net income $3,172m",
+   "url": null
+  },
+  {
+   "id": "F30",
+   "kind": "accession",
+   "cite": "10-Q 0000018230-24-000020",
+   "text": "Caterpillar Inc (CAT), filed 2024-05-01, quarter ended 2024-03-31: revenue $15,799m, down 0.4% from $15,862m; operating income $3,519m, up 28.9% from $2,731m; net income $2,854m, up 47.0% from $1,942m",
+   "url": "https://www.sec.gov/Archives/edgar/data/18230/000001823024000020/cat-20240331.htm"
+  },
+  {
+   "id": "F31",
+   "kind": "accession",
+   "cite": "accession 0000018230-23-000022",
+   "text": "Caterpillar Inc (CAT), quarter ended 2023-03-31: revenue $15,862m; operating income $2,731m; net income $1,942m",
+   "url": null
+  },
+  {
+   "id": "F32",
+   "kind": "accession",
+   "cite": "10-Q 0001156375-24-000072",
+   "text": "Cme Group Inc. (CME), filed 2024-05-01, quarter ended 2024-03-31: revenue $1,488m, up 3.2% from $1,442m; operating income $960m, up 5.0% from $914m; net income $855m, down 3.2% from $884m",
+   "url": "https://www.sec.gov/Archives/edgar/data/1156375/000115637524000072/cme-20240331.htm"
+  },
+  {
+   "id": "F33",
+   "kind": "accession",
+   "cite": "accession 0001156375-23-000066",
+   "text": "Cme Group Inc. (CME), quarter ended 2023-03-31: revenue $1,442m; operating income $914m; net income $884m",
+   "url": null
+  },
+  {
+   "id": "F34",
+   "kind": "accession",
+   "cite": "10-Q 0001690820-24-000165",
+   "text": "Carvana Co. (CVNA), filed 2024-05-01, quarter ended 2024-03-31: revenue $3,061m, up 17.5% from $2,606m; operating income $134m against -$132m; net income $28m against -$160m",
+   "url": "https://www.sec.gov/Archives/edgar/data/1690820/000169082024000165/cvna-20240331.htm"
+  },
+  {
+   "id": "F35",
+   "kind": "accession",
+   "cite": "accession 0001690820-23-000163",
+   "text": "Carvana Co. (CVNA), quarter ended 2023-03-31: revenue $2,606m; net income -$160m",
+   "url": null
+  },
+  {
+   "id": "F36",
+   "kind": "accession",
+   "cite": "10-Q 0000064803-24-000016",
+   "text": "CVS HEALTH Corp (CVS), filed 2024-05-01, quarter ended 2024-03-31: revenue $88,437m, up 3.7% from $85,278m; operating income $2,271m, down 34.1% from $3,446m; net income $1,113m, down 47.9% from $2,136m",
+   "url": "https://www.sec.gov/Archives/edgar/data/64803/000006480324000016/cvs-20240331.htm"
+  },
+  {
+   "id": "F37",
+   "kind": "accession",
+   "cite": "accession 0000064803-23-000016",
+   "text": "CVS HEALTH Corp (CVS), quarter ended 2023-03-31: revenue $85,278m; operating income $3,446m; net income $2,136m",
+   "url": null
+  },
+  {
+   "id": "F38",
+   "kind": "accession",
+   "cite": "10-Q 0000200406-24-000049",
+   "text": "Johnson & Johnson (JNJ), filed 2024-05-01, quarter ended 2024-03-31: revenue $21,383m, up 2.3% from $20,894m; operating income not available; net income $3,255m against -$68m",
+   "url": "https://www.sec.gov/Archives/edgar/data/200406/000020040624000049/jnj-20240331.htm"
+  },
+  {
+   "id": "F39",
+   "kind": "accession",
+   "cite": "accession 0000200406-23-000056",
+   "text": "Johnson & Johnson (JNJ), quarter ended 2023-04-02: net income -$68m",
+   "url": null
+  },
+  {
+   "id": "F40",
+   "kind": "accession",
+   "cite": "10-Q 0000019617-24-000326",
+   "text": "Jpmorgan Chase & Co (JPM), filed 2024-05-01, quarter ended 2024-03-31: revenue $41,934m, up 9.3% from $38,349m; operating income not available; net income $13,419m, up 6.3% from $12,622m",
+   "url": null
+  },
+  {
+   "id": "F41",
+   "kind": "accession",
+   "cite": "accession 0000019617-23-000310",
+   "text": "Jpmorgan Chase & Co (JPM), quarter ended 2023-03-31: revenue $38,349m; net income $12,622m",
+   "url": null
+  },
+  {
+   "id": "F42",
+   "kind": "accession",
+   "cite": "10-Q 0001141391-24-000087",
+   "text": "Mastercard Inc (MA), filed 2024-05-01, quarter ended 2024-03-31: revenue $6,348m, up 10.4% from $5,748m; operating income $3,604m, up 14.9% from $3,136m; net income $3,011m, up 27.5% from $2,361m",
+   "url": "https://www.sec.gov/Archives/edgar/data/1141391/000114139124000087/ma-20240331.htm"
+  },
+  {
+   "id": "F43",
+   "kind": "accession",
+   "cite": "accession 0001141391-23-000059",
+   "text": "Mastercard Inc (MA), quarter ended 2023-03-31: revenue $5,748m; operating income $3,136m; net income $2,361m",
+   "url": null
+  },
+  {
+   "id": "F44",
+   "kind": "accession",
+   "cite": "10-Q 0001628280-24-019494",
+   "text": "Marriott International Inc (MAR), filed 2024-05-01, quarter ended 2024-03-31: revenue $5,977m, up 6.4% from $5,615m; operating income $876m, down 7.9% from $951m; net income $564m, down 25.5% from $757m",
+   "url": "https://www.sec.gov/Archives/edgar/data/1048286/000162828024019494/mar-20240331.htm"
+  },
+  {
+   "id": "F45",
+   "kind": "accession",
+   "cite": "accession 0001628280-23-014793",
+   "text": "Marriott International Inc (MAR), quarter ended 2023-03-31: revenue $5,615m; operating income $951m; net income $757m",
+   "url": null
+  },
+  {
+   "id": "F46",
+   "kind": "accession",
+   "cite": "10-Q 0000008670-24-000014",
+   "text": "Automatic Data Processing Inc (ADP), filed 2024-05-02, quarter ended 2024-03-31: revenue $5,254m, up 6.6% from $4,928m; operating income not available; net income $1,185m, up 13.6% from $1,043m",
+   "url": "https://www.sec.gov/Archives/edgar/data/8670/000000867024000014/adp-20240331.htm"
+  },
+  {
+   "id": "F47",
+   "kind": "accession",
+   "cite": "accession 0000008670-23-000017",
+   "text": "Automatic Data Processing Inc (ADP), quarter ended 2023-03-31: revenue $4,928m; net income $1,043m",
+   "url": null
+  },
+  {
+   "id": "F48",
+   "kind": "accession",
+   "cite": "10-Q 0001075531-24-000027",
+   "text": "Booking Holdings Inc. (BKNG), filed 2024-05-02, quarter ended 2024-03-31: revenue $4,415m, up 16.9% from $3,778m; operating income $791m, up 75.8% from $450m; net income not available",
+   "url": "https://www.sec.gov/Archives/edgar/data/1075531/000107553124000027/bkng-20240331.htm"
+  },
+  {
+   "id": "F49",
+   "kind": "accession",
+   "cite": "accession 0001075531-23-000031",
+   "text": "Booking Holdings Inc. (BKNG), quarter ended 2023-03-31: revenue $3,778m; operating income $450m",
+   "url": null
+  },
+  {
+   "id": "F50",
+   "kind": "accession",
+   "cite": "10-Q 0000927628-24-000174",
+   "text": "Capital One Financial Corp (COF), filed 2024-05-02, quarter ended 2024-03-31: revenue $9,402m, up 5.6% from $8,903m; operating income not available; net income $1,280m, up 33.3% from $960m",
+   "url": "https://www.sec.gov/Archives/edgar/data/927628/000092762824000174/cof-20240331.htm"
+  },
+  {
+   "id": "F51",
+   "kind": "accession",
+   "cite": "accession 0000927628-23-000168",
+   "text": "Capital One Financial Corp (COF), quarter ended 2023-03-31: revenue $8,903m; net income $960m",
+   "url": null
+  },
+  {
+   "id": "F52",
+   "kind": "accession",
+   "cite": "10-Q 0000093410-24-000021",
+   "text": "Chevron Corp (CVX), filed 2024-05-02, quarter ended 2024-03-31: revenue $48,716m, down 4.1% from $50,793m; operating income not available; net income $5,501m, down 16.3% from $6,574m",
+   "url": "https://www.sec.gov/Archives/edgar/data/93410/000009341024000021/cvx-20240331.htm"
+  },
+  {
+   "id": "F53",
+   "kind": "accession",
+   "cite": "accession 0000093410-23-000066",
+   "text": "Chevron Corp (CVX), quarter ended 2023-03-31: revenue $50,793m; net income $6,574m",
+   "url": null
+  },
+  {
+   "id": "F54",
+   "kind": "accession",
+   "cite": "10-Q 0000950170-24-052195",
+   "text": "HCA Healthcare, Inc. (HCA), filed 2024-05-02, quarter ended 2024-03-31: revenue $17,339m, up 11.2% from $15,591m; operating income not available; net income $1,591m, up 16.7% from $1,363m",
+   "url": "https://www.sec.gov/Archives/edgar/data/860730/000095017024052195/hca-20240331.htm"
+  },
+  {
+   "id": "F55",
+   "kind": "accession",
+   "cite": "accession 0000950170-23-015314",
+   "text": "HCA Healthcare, Inc. (HCA), quarter ended 2023-03-31: revenue $15,591m; net income $1,363m",
+   "url": null
+  },
+  {
+   "id": "F56",
+   "kind": "accession",
+   "cite": "10-Q 0001571949-24-000011",
+   "text": "Intercontinental Exchange, Inc. (ICE), filed 2024-05-02, quarter ended 2024-03-31: revenue $2,801m, up 13.3% from $2,472m; operating income $1,063m, up 9.7% from $969m; net income $767m, up 17.1% from $655m",
+   "url": "https://www.sec.gov/Archives/edgar/data/1571949/000157194924000011/ice-20240331.htm"
+  },
+  {
+   "id": "F57",
+   "kind": "accession",
+   "cite": "accession 0001571949-23-000011",
+   "text": "Intercontinental Exchange, Inc. (ICE), quarter ended 2023-03-31: revenue $2,472m; operating income $969m; net income $655m",
+   "url": null
+  },
+  {
+   "id": "F58",
+   "kind": "accession",
+   "cite": "10-Q 0000021344-24-000017",
+   "text": "Coca Cola Co (KO), filed 2024-05-02, quarter ended 2024-03-29: revenue $11,300m, up 2.9% from $10,980m; operating income $2,141m, down 36.4% from $3,367m; net income $3,177m, up 2.3% from $3,107m",
+   "url": "https://www.sec.gov/Archives/edgar/data/21344/000002134424000017/ko-20240329.htm"
+  },
+  {
+   "id": "F59",
+   "kind": "accession",
+   "cite": "accession 0000021344-23-000024",
+   "text": "Coca Cola Co (KO), quarter ended 2023-03-31: revenue $10,980m; operating income $3,367m; net income $3,107m",
+   "url": null
+  },
+  {
+   "id": "F60",
+   "kind": "accession",
+   "cite": "10-Q 0001477333-24-000050",
+   "text": "Cloudflare, Inc. (NET), filed 2024-05-02, quarter ended 2024-03-31: revenue $379m, up 30.5% from $290m; operating income -$55m against -$47m; net income -$36m against -$38m",
+   "url": "https://www.sec.gov/Archives/edgar/data/1477333/000147733324000050/cloud-20240331.htm"
+  },
+  {
+   "id": "F61",
+   "kind": "accession",
+   "cite": "accession 0001477333-23-000043",
+   "text": "Cloudflare, Inc. (NET), quarter ended 2023-03-31: revenue $290m; operating income -$47m; net income -$38m",
+   "url": null
+  },
+  {
+   "id": "F62",
+   "kind": "accession",
+   "cite": "10-Q 0001050915-24-000082",
+   "text": "Quanta Services, Inc. (PWR), filed 2024-05-02, quarter ended 2024-03-31: revenue $5,032m, up 13.6% from $4,429m; operating income $155m, up 23.4% from $126m; net income $118m, up 24.5% from $95m",
+   "url": "https://www.sec.gov/Archives/edgar/data/1050915/000105091524000082/pwr-20240331.htm"
+  },
+  {
+   "id": "F63",
+   "kind": "accession",
+   "cite": "accession 0001050915-23-000080",
+   "text": "Quanta Services, Inc. (PWR), quarter ended 2023-03-31: revenue $4,429m; operating income $126m; net income $95m",
+   "url": null
+  },
+  {
+   "id": "F64",
+   "kind": "accession",
+   "cite": "10-Q 0000092122-24-000042",
+   "text": "Southern Co (SO), filed 2024-05-02, quarter ended 2024-03-31: revenue $6,646m, up 2.6% from $6,480m; operating income $1,703m, up 39.8% from $1,218m; net income $1,071m, up 34.0% from $799m",
+   "url": "https://www.sec.gov/Archives/edgar/data/92122/000009212224000042/so-20240331.htm"
+  },
+  {
+   "id": "F65",
+   "kind": "accession",
+   "cite": "accession 0000092122-23-000028",
+   "text": "Southern Co (SO), quarter ended 2023-03-31: revenue $6,480m; operating income $1,218m; net income $799m",
+   "url": null
+  },
+  {
+   "id": "F66",
+   "kind": "accession",
+   "cite": "10-Q 0000732717-24-000022",
+   "text": "At&T Inc. (T), filed 2024-05-02, quarter ended 2024-03-31: revenue $30,028m, down 0.4% from $30,139m; operating income $5,847m, down 2.6% from $6,002m; net income $3,445m, down 18.5% from $4,228m",
+   "url": "https://www.sec.gov/Archives/edgar/data/732717/000073271724000022/t-20240331.htm"
+  },
+  {
+   "id": "F67",
+   "kind": "accession",
+   "cite": "accession 0000732717-23-000022",
+   "text": "At&T Inc. (T), quarter ended 2023-03-31: revenue $30,139m; operating income $6,002m; net income $4,228m",
+   "url": null
+  },
+  {
+   "id": "F68",
+   "kind": "accession",
+   "cite": "10-Q 0000072971-24-000129",
+   "text": "Wells Fargo & Company (WFC), filed 2024-05-02, quarter ended 2024-03-31: revenue $20,863m, up 0.6% from $20,729m; operating income not available; net income $4,619m, down 7.5% from $4,991m",
+   "url": null
+  },
+  {
+   "id": "F69",
+   "kind": "accession",
+   "cite": "accession 0000072971-23-000102",
+   "text": "Wells Fargo & Company (WFC), quarter ended 2023-03-31: revenue $20,729m; net income $4,991m",
+   "url": null
+  },
+  {
+   "id": "F70",
+   "kind": "accession",
+   "cite": "10-Q 0000320193-24-000069",
+   "text": "Apple Inc. (AAPL), filed 2024-05-03, quarter ended 2024-03-30: revenue $90,753m, down 4.3% from $94,836m; operating income $27,900m, down 1.5% from $28,318m; net income $23,636m, down 2.2% from $24,160m",
+   "url": "https://www.sec.gov/Archives/edgar/data/320193/000032019324000069/aapl-20240330.htm"
+  },
+  {
+   "id": "F71",
+   "kind": "accession",
+   "cite": "accession 0000320193-23-000064",
+   "text": "Apple Inc. (AAPL), quarter ended 2023-04-01: revenue $94,836m; operating income $28,318m; net income $24,160m",
+   "url": null
+  },
+  {
+   "id": "F72",
+   "kind": "accession",
+   "cite": "10-Q 0001551152-24-000020",
+   "text": "AbbVie Inc. (ABBV), filed 2024-05-03, quarter ended 2024-03-31: revenue $12,310m, up 0.7% from $12,225m; operating income $2,798m, up 1.1% from $2,768m; net income $1,369m, up 472.8% from $239m",
+   "url": "https://www.sec.gov/Archives/edgar/data/1551152/000155115224000020/abbv-20240331.htm"
+  },
+  {
+   "id": "F73",
+   "kind": "accession",
+   "cite": "accession 0001551152-23-000023",
+   "text": "AbbVie Inc. (ABBV), quarter ended 2023-03-31: revenue $12,225m; operating income $2,768m; net income $239m",
+   "url": null
+  },
+  {
+   "id": "F74",
+   "kind": "accession",
+   "cite": "10-Q 0000318154-24-000020",
+   "text": "Amgen Inc (AMGN), filed 2024-05-03, quarter ended 2024-03-31: revenue $7,447m, up 22.0% from $6,105m; operating income $991m, down 48.4% from $1,921m; net income -$113m against $2,841m",
+   "url": "https://www.sec.gov/Archives/edgar/data/318154/000031815424000020/amgn-20240331.htm"
+  },
+  {
+   "id": "F75",
+   "kind": "accession",
+   "cite": "accession 0000318154-23-000029",
+   "text": "Amgen Inc (AMGN), quarter ended 2023-03-31: revenue $6,105m; operating income $1,921m; net income $2,841m",
+   "url": null
+  },
+  {
+   "id": "F76",
+   "kind": "accession",
+   "cite": "10-Q 0001390777-24-000075",
+   "text": "Bank of New York Mellon Corp (BNY), filed 2024-05-03, quarter ended 2024-03-31: revenue not available; operating income not available; net income $1,025m, up 4.4% from $982m",
+   "url": "https://www.sec.gov/Archives/edgar/data/1390777/000139077724000075/bk-20240331.htm"
+  },
+  {
+   "id": "F77",
+   "kind": "accession",
+   "cite": "10-Q 0001193125-24-130670",
+   "text": "Blackstone Inc. (BX), filed 2024-05-03, quarter ended 2024-03-31: revenue $3,688m, up 166.9% from $1,382m; operating income not available; net income $847m, up 887.5% from $86m",
+   "url": "https://www.sec.gov/Archives/edgar/data/1393818/000119312524130670/d806510d10q.htm"
+  },
+  {
+   "id": "F78",
+   "kind": "accession",
+   "cite": "accession 0001193125-23-137073",
+   "text": "Blackstone Inc. (BX), quarter ended 2023-03-31: revenue $1,382m; net income $86m",
+   "url": null
+  },
+  {
+   "id": "F79",
+   "kind": "accession",
+   "cite": "10-Q 0000831001-24-000051",
+   "text": "Citigroup Inc (C), filed 2024-05-03, quarter ended 2024-03-31: revenue $21,104m, down 1.6% from $21,447m; operating income not available; net income $3,371m, down 26.8% from $4,606m",
+   "url": null
+  },
+  {
+   "id": "F80",
+   "kind": "accession",
+   "cite": "accession 0000831001-23-000055",
+   "text": "Citigroup Inc (C), quarter ended 2023-03-31: revenue $21,447m; net income $4,606m",
+   "url": null
+  },
+  {
+   "id": "F81",
+   "kind": "accession",
+   "cite": "10-Q 0000886982-24-000016",
+   "text": "Goldman Sachs Group Inc (GS), filed 2024-05-03, quarter ended 2024-03-31: revenue $14,213m, up 16.3% from $12,224m; operating income not available; net income $4,132m, up 27.8% from $3,234m",
+   "url": null
+  },
+  {
+   "id": "F82",
+   "kind": "accession",
+   "cite": "accession 0000886982-23-000005",
+   "text": "Goldman Sachs Group Inc (GS), quarter ended 2023-03-31: revenue $12,224m; net income $3,234m",
+   "url": null
+  },
+  {
+   "id": "F83",
+   "kind": "accession",
+   "cite": "10-Q 0001628280-24-020283",
+   "text": "Merck & Co., Inc. (MRK), filed 2024-05-03, quarter ended 2024-03-31: revenue $15,775m, up 8.9% from $14,487m; operating income not available; net income $4,762m, up 68.8% from $2,821m",
+   "url": "https://www.sec.gov/Archives/edgar/data/310158/000162828024020283/mrk-20240331.htm"
+  },
+  {
+   "id": "F84",
+   "kind": "accession",
+   "cite": "accession 0001628280-23-015990",
+   "text": "Merck & Co., Inc. (MRK), quarter ended 2023-03-31: revenue $14,487m; net income $2,821m",
+   "url": null
+  },
+  {
+   "id": "F85",
+   "kind": "accession",
+   "cite": "10-Q 0000895421-24-000322",
+   "text": "Morgan Stanley (MS), filed 2024-05-03, quarter ended 2024-03-31: revenue $15,136m, up 4.3% from $14,517m; operating income not available; net income $3,412m, up 14.5% from $2,980m",
+   "url": null
+  },
+  {
+   "id": "F86",
+   "kind": "accession",
+   "cite": "accession 0000895421-23-000315",
+   "text": "Morgan Stanley (MS), quarter ended 2023-03-31: revenue $14,517m; net income $2,980m",
+   "url": null
+  },
+  {
+   "id": "F87",
+   "kind": "accession",
+   "cite": "10-Q 0000097745-24-000023",
+   "text": "Thermo Fisher Scientific Inc. (TMO), filed 2024-05-03, quarter ended 2024-03-30: revenue $10,345m, down 3.4% from $10,710m; operating income $1,663m, up 6.4% from $1,563m; net income $1,331m, up 3.0% from $1,292m",
+   "url": "https://www.sec.gov/Archives/edgar/data/97745/000009774524000023/tmo-20240330.htm"
+  },
+  {
+   "id": "F88",
+   "kind": "accession",
+   "cite": "accession 0000097745-23-000033",
+   "text": "Thermo Fisher Scientific Inc. (TMO), quarter ended 2023-04-01: revenue $10,710m; operating income $1,563m; net income $1,292m",
+   "url": null
+  },
+  {
+   "id": "F89",
+   "kind": "accession",
+   "cite": "10-Q 0001090727-24-000028",
+   "text": "United Parcel Service Inc (UPS), filed 2024-05-03, quarter ended 2024-03-31: revenue $21,706m, down 5.3% from $22,925m; operating income $1,613m, down 36.5% from $2,541m; net income $1,113m, down 41.3% from $1,895m",
+   "url": "https://www.sec.gov/Archives/edgar/data/1090727/000109072724000028/ups-20240331.htm"
+  },
+  {
+   "id": "F90",
+   "kind": "accession",
+   "cite": "accession 0001090727-23-000025",
+   "text": "United Parcel Service Inc (UPS), quarter ended 2023-03-31: revenue $22,925m; operating income $2,541m; net income $1,895m",
+   "url": null
+  },
+  {
+   "id": "F91",
+   "kind": "series",
+   "cite": "series raw.treasury_yields (US Treasury daily par yield curve)",
+   "text": "2024-05-03: 5.45% for 3 months, 4.81% for 2 years and 4.50% for 10 years; the 10-year yield was 0.31 points below the 2-year one; since 2024-04-26 the 10-year yield fell 0.17 points",
+   "url": null
+  },
+  {
+   "id": "F92",
+   "kind": "series",
+   "cite": "series FRED IR3TIB01JPM156N",
+   "text": "Japan, 3-month interbank rate: newest value known is for February 2024",
+   "url": null
+  },
+  {
+   "id": "F93",
+   "kind": "series",
+   "cite": "series FRED CLVMNACSCAB1GQEA19",
+   "text": "Euro area, real GDP growth: 0.33% on the quarter before for the quarter to March 2024, known from 2024-04-30; for the quarter to December 2023 it is -0.06% on the quarter before",
+   "url": null
+  },
+  {
+   "id": "F94",
+   "kind": "series",
+   "cite": "series FRED CPALTT01GBM659N",
+   "text": "United Kingdom, consumer price inflation: newest value known is for November 2023",
+   "url": null
+  },
+  {
+   "id": "F95",
+   "kind": "series",
+   "cite": "series FRED CPALTT01CAM659N",
+   "text": "Canada, consumer price inflation: newest value known is for November 2023",
+   "url": null
+  },
+  {
+   "id": "F96",
+   "kind": "series",
+   "cite": "series FRED CPALTT01AUQ659N",
+   "text": "Australia, consumer price inflation: newest value known is for the quarter to September 2023",
+   "url": null
+  },
+  {
+   "id": "F97",
+   "kind": "series",
+   "cite": "series FRED CPALTT01CHM659N",
+   "text": "Switzerland, consumer price inflation: newest value known is for December 2023",
+   "url": null
+  },
+  {
+   "id": "F98",
+   "kind": "series",
+   "cite": "series FRED CPALTT01SEM659N",
+   "text": "Sweden, consumer price inflation: newest value known is for November 2023",
+   "url": null
+  },
+  {
+   "id": "F99",
+   "kind": "series",
+   "cite": "series FRED CPALTT01NOM659N",
+   "text": "Norway, consumer price inflation: newest value known is for December 2023",
+   "url": null
+  }
+ ],
+ "runs": []
+}

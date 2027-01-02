@@ -1,0 +1,65 @@
+/* The printable weekly report (views/weekly.py), built only from the design
+   tokens in tokens.css (no colour is written here), which are inlined before
+   it; after it comes the block that gives print the light theme's colours.
+
+   Screen: one column of cards, the three readers side by side from 1200 px.
+   Print: one column over as many A4 or Letter pages as the week needs; a
+   sentence or an idea is never split across two pages. */
+
+.weekly-page { margin: 0; background: var(--ed-surface); color: var(--ed-text);
+  font-family: var(--ed-font-sans); font-size: var(--ed-text-md); line-height: 1.5;
+  -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.weekly-page a { color: var(--ed-accent); }
+.weekly-page :focus-visible { outline: 2px solid var(--ed-focus); outline-offset: 2px; }
+.wk-wrap { max-width: 60rem; margin: 0 auto; padding: var(--ed-space-4); overflow-wrap: anywhere; }
+
+/* ------------------------------------------------ header and controls */
+.wk-controls { display: flex; flex-wrap: wrap; gap: var(--ed-space-3); align-items: center; }
+.wk-controls button { font: inherit; color: var(--ed-on-accent); background: var(--ed-accent);
+  border: 1px solid var(--ed-accent); border-radius: var(--ed-radius-md);
+  padding: var(--ed-space-1) var(--ed-space-3); cursor: pointer; }
+.wk-wrap h1 { font-size: var(--ed-text-xl); line-height: 1.25; margin: var(--ed-space-4) 0 var(--ed-space-1); }
+.wk-wrap h2 { font-size: var(--ed-text-lg); margin: 0 0 var(--ed-space-1); }
+.wk-wrap h3 { font-size: var(--ed-text-base); margin: 0 0 var(--ed-space-2); }
+.wk-muted { color: var(--ed-muted); margin: 0 0 var(--ed-space-3); font-size: var(--ed-text-sm); }
+.wk-notice { border-left: 3px solid var(--ed-accent); padding-left: var(--ed-space-3);
+  margin: var(--ed-space-3) 0 var(--ed-space-4); }
+
+/* ------------------------------------------------ cards, sentences, ideas */
+.wk-card { background: var(--ed-raised); border: 1px solid var(--ed-border);
+  border-radius: var(--ed-radius-lg); padding: var(--ed-space-4); margin-bottom: var(--ed-space-4); }
+.wk-list { list-style: none; margin: 0; padding: 0; font-variant-numeric: tabular-nums; }
+.wk-list > li { padding: var(--ed-space-2) 0; border-top: 1px solid var(--ed-border);
+  break-inside: avoid; }
+.wk-list > li:first-child { border-top: 0; }
+.wk-list > li.wk-lacking { color: var(--ed-muted); }
+.wk-cite { font-size: var(--ed-text-xs); white-space: nowrap; }
+.wk-tag { display: inline-block; font-size: var(--ed-text-xs); font-weight: 600; color: var(--ed-text);
+  border: 1px solid var(--ed-border-strong); border-radius: var(--ed-radius-sm);
+  padding: 0 var(--ed-space-2); margin-right: var(--ed-space-2); }
+.wk-idea { border-top: 1px solid var(--ed-border); padding-top: var(--ed-space-3);
+  margin-top: var(--ed-space-3); break-inside: avoid; }
+.wk-idea dl { display: grid; gap: var(--ed-space-1) var(--ed-space-4); margin: 0;
+  grid-template-columns: minmax(0, 1fr); }
+.wk-idea dt { color: var(--ed-muted); font-size: var(--ed-text-sm); }
+.wk-idea dd { margin: 0 0 var(--ed-space-2); font-variant-numeric: tabular-nums; }
+.wk-sources { margin: 0; padding: 0; list-style: none; font-size: var(--ed-text-xs); }
+.wk-sources li { padding: var(--ed-space-1) 0; break-inside: avoid; }
+.wk-sources li:target { background: var(--ed-hover); }
+
+@media (min-width: 768px) {
+  .wk-idea dl { grid-template-columns: 12rem minmax(0, 1fr); }
+  .wk-sources { columns: 2; column-gap: var(--ed-space-4); }
+}
+
+/* ------------------------------------------------ print */
+@page { margin: 10mm; }
+@media print {
+  html { font-size: 12px; }
+  .wk-wrap { max-width: none; padding: 0; }
+  .wk-controls { display: none; }
+  .wk-wrap h1 { margin-top: 0; }
+  .wk-card { padding: var(--ed-space-3); }
+  .wk-wrap h2, .wk-wrap h3 { break-after: avoid; }
+  .weekly-page a { color: inherit; text-decoration: none; }
+}
