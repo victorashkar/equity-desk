@@ -9,6 +9,9 @@ Sources (see docs/DATA.md for licences):
     (the series FRED's copies of which have stopped; no key)
   * Yahoo Finance public chart endpoint (daily stock and ETF prices)
   * Binance public market data (daily crypto candles)
+  * CoinGecko (supply, market value and daily prices of the two coins; needs a
+    key in COINGECKO_API_KEY). Its files go to data/local/coingecko, which git
+    ignores, and not to the extract (coingecko.py)
 
 Full responses go to data/raw (ignored by git). The extract keeps only what the
 app uses: annual (10-K) facts for the tags in the concept dictionary, recent
@@ -44,6 +47,9 @@ Run:  python -m equity_desk.fetch
       python -m equity_desk.fetch --macro      only the G10 rates, growth, inflation and
                                              exchange rates from FRED and the OECD (cache
                                              first; without FRED_API_KEY only the OECD's)
+      python -m equity_desk.fetch --coingecko  only the coins' supply, market value and daily
+                                             prices (always downloaded; skipped without
+                                             COINGECKO_API_KEY)
 """
 
 from __future__ import annotations
@@ -59,7 +65,7 @@ from pathlib import Path
 from . import config
 from .concepts import ALL_TAGS, EXTENSION_TAGS, PROVISION_PART_TAGS, QUARTERLY_TAGS, TOTAL_PROVISION
 from .ingest import Fetched, FetchError, PoliteClient
-from . import exchange_rates, macro, segments, share_classes, xbrl_instance
+from . import coingecko, exchange_rates, macro, segments, share_classes, xbrl_instance
 
 SEC_FACTS = "https://data.sec.gov/api/xbrl/companyfacts/CIK{cik:010d}.json"
 SEC_SUBMISSIONS = "https://data.sec.gov/submissions/CIK{cik:010d}.json"
@@ -1054,6 +1060,14 @@ def format_macro(s: dict) -> str:
             f"{s['oecd_requests']} network requests")
 
 
+def _print_coingecko() -> None:
+    """Fetch the coins' files and say what came; without a key the step has
+    already printed its one line."""
+    stats = coingecko.fetch(config.LOCAL_DIR, config.RAW_DIR)
+    if not stats["skipped"]:
+        print(f"{coingecko.format_fetch(stats)}; written to {coingecko.folder(config.LOCAL_DIR)}")
+
+
 def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--refresh", action="store_true",
@@ -1080,6 +1094,9 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--macro", action="store_true",
                     help="fetch only the G10 rates, growth, inflation and exchange rates from FRED "
                          "(key in FRED_API_KEY; skipped without one) and the OECD (cache first)")
+    ap.add_argument("--coingecko", action="store_true",
+                    help="fetch only the supply, market value and daily prices of the two coins "
+                         "(key in COINGECKO_API_KEY; skipped without one) to data/local/coingecko")
     ap.add_argument("--hold-end", action="store_true",
                     help="with --prices: end each series on the last date of the series it replaces")
     ap.add_argument("--offline", action="store_true",
@@ -1129,6 +1146,9 @@ def main(argv: list[str] | None = None) -> None:
     if args.macro:
         print(format_macro(fetch_macro(refresh=args.refresh)))
         return
+    if args.coingecko:
+        _print_coingecko()
+        return
     if args.extensions:
         fetch_extensions(refresh=args.refresh, offline=args.offline)
         s = json.loads((config.EXTRACT_DIR / "fetch_stats.json").read_text())["sec_extensions"]
@@ -1148,6 +1168,7 @@ def main(argv: list[str] | None = None) -> None:
         return
     m = fetch_all(refresh=args.refresh)
     print(format_macro(fetch_macro(refresh=args.refresh)))
+    _print_coingecko()
     print(f"wrote {len(m['files'])} extract files to {config.EXTRACT_DIR}")
     stats = json.loads((config.EXTRACT_DIR / "fetch_stats.json").read_text())["sec"]
     print(f"SEC: {stats['documents']} documents for {stats['companies']} companies, "

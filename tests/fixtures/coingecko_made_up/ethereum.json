@@ -1,0 +1,23 @@
+{
+ "note": "MADE UP for the tests. Not CoinGecko data.",
+ "id": "ethereum",
+ "market_data": {
+  "current_price": {
+   "usd": 2000
+  },
+  "market_cap": {
+   "usd": 240000000000
+  },
+  "fully_diluted_valuation": {
+   "usd": 240000000000
+  },
+  "total_volume": {
+   "usd": 4000000000
+  },
+  "circulating_supply": 120000000,
+  "total_supply": 120000000,
+  "max_supply": null,
+  "max_supply_infinite": true,
+  "last_updated": "2026-12-22T09:30:00.000Z"
+ }
+}

@@ -59,12 +59,15 @@ def extract_copy(tmp_path) -> Path:
 @pytest.fixture(autouse=True)
 def _no_api_key(monkeypatch):
     """Tests run as CI does, without a key, whatever the machine's environment holds."""
-    monkeypatch.delenv("FRED_API_KEY", raising=False)
+    for name in ("FRED_API_KEY", "COINGECKO_API_KEY"):
+        monkeypatch.delenv(name, raising=False)
 
 
 @pytest.fixture(autouse=True)
 def _watchlists_in_tmp(tmp_path, monkeypatch):
     """create_app opens the watchlist file at config.WATCHLIST_DB and the rule
-    log at config.RULE_LOG_DB; keep tests from writing into data/."""
+    log at config.RULE_LOG_DB; keep tests from writing into data/. The user's
+    own CoinGecko files (config.LOCAL_DIR) are not read either: CI has none."""
     monkeypatch.setattr(config, "WATCHLIST_DB", tmp_path / "watchlists.sqlite")
     monkeypatch.setattr(config, "RULE_LOG_DB", tmp_path / "rule_tests.sqlite")
+    monkeypatch.setattr(config, "LOCAL_DIR", tmp_path / "local")

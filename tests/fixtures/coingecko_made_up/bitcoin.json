@@ -1,0 +1,23 @@
+{
+ "note": "MADE UP for the tests. Not CoinGecko data.",
+ "id": "bitcoin",
+ "market_data": {
+  "current_price": {
+   "usd": 50000
+  },
+  "market_cap": {
+   "usd": 1000000000000
+  },
+  "fully_diluted_valuation": {
+   "usd": 1000000000000
+  },
+  "total_volume": {
+   "usd": 10000000000
+  },
+  "circulating_supply": 20000000,
+  "total_supply": 20000000,
+  "max_supply": 21000000,
+  "max_supply_infinite": false,
+  "last_updated": "2026-12-22T09:30:00.000Z"
+ }
+}

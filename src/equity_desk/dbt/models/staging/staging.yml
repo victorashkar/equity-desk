@@ -424,3 +424,36 @@ models:
     columns:
       - name: value
         data_tests: [not_null]
+
+  - name: stg_coingecko_supply
+    description: >
+      CoinGecko's current supply and market figures per stored crypto pair, as
+      sent; no rows when nothing was fetched (coingecko.py).
+    data_tests:
+      - expression_is_true:
+          name: coin_supplies_in_order
+          arguments:
+            expression: >
+              coalesce(circulating_supply <= total_supply, true)
+              and coalesce(total_supply <= max_supply, true)
+    columns:
+      - name: symbol
+        data_tests: [not_null, unique]
+      - name: retrieved_at
+        data_tests: [not_null]
+  - name: stg_coingecko_daily
+    description: >
+      CoinGecko's daily price and volume per stored crypto pair, dated by the
+      UTC day that ended at the stamp (coingecko.py, rule 5).
+    data_tests:
+      - unique_combination:
+          name: coin_daily_price_one_row_per_pair_and_day
+          arguments:
+            columns: [symbol, close_date]
+      - expression_is_true:
+          name: coin_daily_price_is_stamped_at_midnight
+          arguments:
+            expression: stamped_at = date_trunc('day', stamped_at)
+    columns:
+      - name: price_usd
+        data_tests: [not_null]

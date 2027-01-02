@@ -2442,3 +2442,61 @@ models:
           - accepted_range:
               name: macro_fx_check_difference_is_no_quote_mistake
               arguments: {min_value: -0.2, max_value: 0.2}
+
+  - name: crypto_supply
+    description: >
+      Price, circulating, total and maximum supply, market value, fully
+      diluted value, share of the maximum issued, dilution and 30-day volume
+      over market value of each stored crypto pair, one row per figure with
+      its formula and retrieval time, or the reason it is not available. No
+      rows when CoinGecko's files were not fetched.
+    data_tests:
+      - unique_combination:
+          name: crypto_supply_one_row_per_pair_and_figure
+          arguments:
+            columns: [symbol, metric]
+      - expression_is_true:
+          name: crypto_supply_value_or_reason_never_both
+          arguments:
+            expression: (value is null) = (reason is not null)
+      - expression_is_true:
+          name: crypto_supply_issued_share_is_a_share
+          arguments:
+            expression: metric <> 'issued_share' or value is null or value between 0 and 1
+      - expression_is_true:
+          name: crypto_supply_no_figure_is_negative
+          arguments:
+            expression: value is null or value >= 0
+      # CoinGecko's own market cap, sent in the same answer. A larger
+      # difference means a figure was misread.
+      - expression_is_true:
+          name: crypto_value_within_2pct_of_what_coingecko_sent
+          arguments:
+            expression: value is null or as_sent is null or abs(value / as_sent - 1) <= 0.02
+          config: {severity: warn}
+    columns:
+      - name: formula
+        data_tests: [not_null]
+      - name: retrieved_at
+        data_tests: [not_null]
+      - name: source_url
+        data_tests: [not_null]
+  - name: crypto_price_check
+    description: >
+      The stored Binance close (USDT) beside CoinGecko's price (US dollars) of
+      the same UTC day, and the gap. No rows when CoinGecko's files were not
+      fetched.
+    data_tests:
+      - unique_combination:
+          name: crypto_price_check_one_row_per_pair_and_day
+          arguments:
+            columns: [symbol, date]
+    columns:
+      - name: gap
+        data_tests:
+          - not_null
+          # A day's shift or a wrong coin shows as gaps of several percent.
+          - accepted_range:
+              name: crypto_price_gap_above_5pct_for_review
+              arguments: {min_value: -0.05, max_value: 0.05}
+              config: {severity: warn}

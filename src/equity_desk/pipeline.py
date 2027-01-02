@@ -4,7 +4,8 @@ Airflow DAGs in dags/equity_desk_dag.py.
   fetch      download one part of the public data into the extract
              ("fundamentals": SEC facts, submissions and the latest 10-K and
              10-Q text; "market": Treasury curves and exchange rates, stock,
-             ETF and crypto prices)
+             ETF and crypto prices, and the coins' supply from CoinGecko when
+             its key is set)
   validate   check the extract before anything is loaded; a broken file stops
              the run here and the warehouse keeps its last good tables
   load       (re)load the raw and staging tables from the extract
@@ -34,7 +35,7 @@ from pathlib import Path
 import duckdb
 import pandas as pd
 
-from . import config, macro
+from . import coingecko, config, macro
 
 SCOPES = ("fundamentals", "market", "all")
 
@@ -126,7 +127,8 @@ def _printed_requests(clients):
 
 def fetch(scope: str, extract_dir: Path = config.EXTRACT_DIR, raw_dir: Path = config.RAW_DIR,
           library_dir: Path = config.LIBRARY_DIR, refresh: bool = True,
-          offline: bool = False, as_of: str | None = None) -> dict:
+          offline: bool = False, as_of: str | None = None,
+          local_dir: Path | None = None) -> dict:
     """Download one part of the data. `refresh` downloads the SEC JSON, prices
     and yields again instead of reading the raw cache (a scheduled run needs
     the new data); filing documents never change once filed, so the library
@@ -134,6 +136,7 @@ def fetch(scope: str, extract_dir: Path = config.EXTRACT_DIR, raw_dir: Path = co
     The Treasury curves fetched run from 2017 to the year of `as_of` (the
     run date; today when not given).
     `offline` skips the step: the run then works on the extract as it is.
+    CoinGecko's files go to `local_dir` (config.LOCAL_DIR), not the extract.
     The result's "requests" counts, per host, the requests sent, those that
     failed and the documents read from the cache; the same line is printed
     when the download fails, so a refused run still says how far it got."""
@@ -152,6 +155,9 @@ def fetch(scope: str, extract_dir: Path = config.EXTRACT_DIR, raw_dir: Path = co
         # macro series once a month or quarter.
         fred, oecd = macro.fred_client(raw_dir), macro.oecd_client(raw_dir)
         clients += (oecd,) if fred is None else (fred, oecd)
+    coins = coingecko.client(raw_dir) if scope != "fundamentals" else None
+    if coins is not None:
+        clients += (coins,)
     with _locked(_extract_lock(extract_dir)), _printed_requests(clients):
         years = f.treasury_years(as_of)
         if scope == "all":
@@ -167,6 +173,7 @@ def fetch(scope: str, extract_dir: Path = config.EXTRACT_DIR, raw_dir: Path = co
             out["macro"] = f.fetch_macro(extract_dir, raw_dir, refresh=refresh, fred=fred, oecd=oecd)
         if scope != "fundamentals":
             out["treasury_years"] = [years[0], years[-1]]
+            out["coingecko"] = coingecko.fetch(local_dir or config.LOCAL_DIR, raw_dir, coins)
         if scope in ("fundamentals", "all"):
             lib = build_library(extract_dir=extract_dir, library_dir=library_dir, raw_dir=raw_dir,
                                 client=sec)
@@ -417,19 +424,23 @@ def format_validation(summary: dict) -> str:
 
 # -- load, compute, index ---------------------------------------------------
 def load(db_path: Path | str = config.DB_PATH, extract_dir: Path = config.EXTRACT_DIR,
-         library_dir: Path | None = None, use_library: bool = True) -> dict:
+         library_dir: Path | None = None, use_library: bool = True,
+         local_dir: Path | None = None) -> dict:
     """Reload every raw and staging table from the extract (a full reload,
     about 14 seconds in the timed Airflow run, so there is no incremental path
     to get wrong). The
     passages of the full library (config.LIBRARY_DIR unless `library_dir` is
-    given) are added when it exists and `use_library` is true."""
+    given) are added when it exists and `use_library` is true, and the files
+    fetched with the user's own key (config.LOCAL_DIR unless `local_dir` is
+    given) when there are any."""
     library_dir = Path(library_dir or config.LIBRARY_DIR) if use_library else None
     from .warehouse import load as load_tables
     Path(db_path).parent.mkdir(parents=True, exist_ok=True)
     t = time.perf_counter()
     with (_locked(_extract_lock(extract_dir)), _locked(_db_lock(db_path)),
           duckdb.connect(str(db_path)) as con):
-        load_tables(con, extract_dir, library_dir if library_dir and library_dir.exists() else None)
+        load_tables(con, extract_dir, library_dir if library_dir and library_dir.exists() else None,
+                    local_dir or config.LOCAL_DIR)
         counts = dict(con.execute(
             "SELECT schema_name || '.' || table_name, estimated_size FROM duckdb_tables() "
             "WHERE schema_name IN ('raw', 'staging') ORDER BY 1").fetchall())
