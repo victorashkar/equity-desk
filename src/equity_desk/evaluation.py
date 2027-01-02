@@ -210,6 +210,15 @@ tables, and compares them with what the warehouse holds.
              by the base value known the same day), its period, age, known
              date, how that is dated and its series, or a reason where there
              is none; and the H.10 rate against Treasury's at every quarter end.
+  crypto     Every stored Binance close of the two crypto pairs against its
+             file and, with a CoinGecko store, every row of mart.crypto_daily,
+             crypto_supply and crypto_alignment worked out again from the raw
+             answers (crypto_trace.py). CoinGecko's terms keep its figures
+             out of the repository, so the frozen counts are without a store;
+             --crypto runs the two crypto families on this machine's own.
+  crypto_view
+             Every figure the Crypto tab prints and every point it draws
+             against the same files, or its empty state without a store.
   revision   Every row of mart.revisions (each reported figure's first and
              latest value) is rebuilt from the raw facts of its tag and fiscal
              year (10-K rows, full-year flows, balance-sheet dates that end a
@@ -3492,6 +3501,47 @@ def macro_checks(con, extract_dir: Path) -> Family:
     return fam
 
 
+# ============================================================ crypto
+def crypto_checks(con, extract_dir: Path, store: Path | None = None) -> Family:
+    """The crypto tables against the Binance files and, with a CoinGecko
+    store, every figure derived from it (crypto_trace.py)."""
+    from . import crypto_trace
+    fam = Family("crypto", "item")
+    crypto_trace.check_tables(fam, con, extract_dir, store)
+    return fam
+
+
+def crypto_view_checks(con, extract_dir: Path, store: Path | None = None) -> Family:
+    """Every figure the Crypto tab prints and draws, counted by card."""
+    from . import crypto_trace
+    ledger = crypto_trace.run(con, extract_dir, store)
+    return Family("crypto_view", "card", ledger.checked, ledger.passed,
+                  {k: list(v) for k, v in ledger.by_card.items()}, ledger.failures)
+
+
+def run_crypto(store: Path | None = None) -> int:
+    """Both crypto families on this machine's own CoinGecko store, which the
+    frozen scores leave out because its figures may not be in the repository.
+    Prints counts only; returns the number of failures."""
+    from . import crypto
+    from .warehouse import build
+    store = Path(store or config.CRYPTO_DIR)
+    if not (store / crypto.DAILY).exists():
+        print(f"No CoinGecko store in {store}: nothing to check (python -m equity_desk.fetch --crypto)")
+        return 0
+    con = build(":memory:", config.EXTRACT_DIR, crypto_dir=store)
+    failed = 0
+    for fam in (crypto_checks(con, config.EXTRACT_DIR, store),
+                crypto_view_checks(con, config.EXTRACT_DIR, store)):
+        print(f"{fam.name}: {fam.passed:,} of {fam.checked:,} pass")
+        for k, (c, p) in sorted(fam.groups.items()):
+            print(f"  {k}: {p:,} of {c:,}")
+        for f in fam.failures[:20]:
+            print(f"  failed: {f}")
+        failed += fam.checked - fam.passed
+    return failed
+
+
 def run_checks(con, extract_dir: Path = config.EXTRACT_DIR) -> dict[str, Family]:
     raw = load_raw(extract_dir)
     facts = _facts(con)
@@ -3525,6 +3575,8 @@ def run_checks(con, extract_dir: Path = config.EXTRACT_DIR) -> dict[str, Family]
             "segments": segment_checks(con, values, extract_dir),
             "currency": currency_checks(con, raw, extract_dir),
             "macro": macro_checks(con, extract_dir),
+            "crypto": crypto_checks(con, extract_dir),
+            "crypto_view": crypto_view_checks(con, extract_dir),
             "multiples_history": multiples_history_checks(con, histories),
             "screen": screen_checks(con, histories, extract_dir),
             "warranted": warranted_checks(con, values, q_values, facts, raw, extract_dir),
@@ -3861,6 +3913,7 @@ GATED = ("faithfulness", "answer_accuracy", "refusal_accuracy", "unanswerable_ac
          "check_pass_rate_price", "check_pass_rate_total_return",
          "check_pass_rate_multiples_history", "check_pass_rate_screen",
          "check_pass_rate_segments", "check_pass_rate_currency", "check_pass_rate_macro",
+         "check_pass_rate_crypto", "check_pass_rate_crypto_view",
          "check_pass_rate_company_view", "check_pass_rate_screener_view")
 GATED_COUNTS = ("questions", "checks", "company_view_figures", "screener_view_figures")
 
@@ -3960,7 +4013,12 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--scores", type=Path, default=SCORES_FILE,
                     help="frozen scores to --check against or --freeze into "
                          "(default results/eval_scores.json)")
+    ap.add_argument("--crypto", action="store_true",
+                    help="only the crypto families, on this machine's own CoinGecko store "
+                         "(data/local, never committed); exits 1 if a check fails")
     args = ap.parse_args(argv)
+    if args.crypto:
+        raise SystemExit(1 if run_crypto() else 0)
     from . import runinfo
     from .warehouse import build
     raw_args = list(sys.argv[1:] if argv is None else argv)
