@@ -5444,6 +5444,72 @@ off. `python scripts/capture_views.py` opens every tab at 375, 768 and 1280
 px wide and measures the page: in the run that made the README pictures no
 tab was wider than its screen.
 
+### Bitcoin and ether: how many coins there are, and how many may still come
+
+Click BTCUSDT or ETHUSDT in a watchlist, or type "bitcoin" in the top bar, and
+the **Crypto** tab opens with the same price chart as a stock has. A coin has no
+revenue and no filings, so most of this project does not apply to it. One
+question from company analysis does: **how much of it is there, and how much more
+can be issued?** For a company that is the share count and the dilution from
+new shares.
+
+Three counts answer it:
+
+| Count | What it is | Nearest thing at a company |
+|---|---|---|
+| Circulating supply | coins issued and free to trade | shares outstanding held by the public |
+| Total supply | coins issued so far, less those destroyed | shares issued, less those retired |
+| Maximum supply | the most coins the rules ever allow | authorised shares, if the limit could not be raised |
+
+Bitcoin's rules stop at 21 million coins. New ones are paid to those who keep the
+network running, and that payment halves about every four years. Ether's rules
+set no limit, so "how much is still to come" has no answer, and the tab says
+"not available" with that reason instead of guessing.
+
+A worked example with **made-up round numbers** (the project's tests use the same
+ones; they are not market data): a coin costs $50,000, 20,000,000 are in
+circulation, all that were issued, and the maximum is 21,000,000.
+
+- **Market value** = price x circulating supply = 50,000 x 20,000,000 =
+  $1,000 billion. It is what market capitalisation is for a company.
+- **Fully diluted value** = price x maximum supply = 50,000 x 21,000,000 =
+  $1,050 billion: the market value if every coin existed and the price stayed
+  the same. The second half of that sentence is the weak part. Nobody promises
+  that the price holds while coins are added, so it is a way to compare coins,
+  not a forecast.
+- **Share of the maximum already issued** = total supply / maximum supply =
+  20 / 21 = **95.2%**.
+- **Dilution still to come** = maximum / circulating - 1 = 21 / 20 - 1 =
+  **5.0%**. If the whole market value stayed at $1,000 billion, each coin would
+  be worth 1,000 billion / 21,000,000 = $47,619, which is 4.8% less. (5% more
+  coins make each worth 1 / 1.05 of before, so the fall is a little less than 5%.)
+- **30-day volume over market value**: $10 billion traded on each of the last 30
+  days is $300 billion, and 300 / 1,000 = **30%**. A higher share means that more
+  of the coin changes hands. Reported volume counts some trades a firm makes
+  with itself, so read it as a rough guide.
+
+CoinGecko also sends a "fully diluted valuation", but works it out on the *total*
+supply even where there is a maximum, which leaves out the coins to come. The tab
+therefore computes its own from the maximum, and compares only the market value
+with the one CoinGecko sends.
+
+**Two sources for one price.** Binance is one exchange; CoinGecko averages many.
+The tab sets the two prices of the same day side by side: gap = Binance close /
+CoinGecko price - 1. With a close of 49,950 against 50,000 the gap is 49,950 /
+50,000 - 1 = **-0.1%**. Two details matter:
+
+- *The same moment.* Binance's close for 20 December is the last price before
+  midnight UTC. CoinGecko stamps its daily price 00:00 on the 21st, which is the
+  same midnight. Matching the two on the printed date would compare prices a full
+  day apart, and a normal daily move would look like a disagreement.
+- *The same money.* Binance quotes in USDT, a token meant to be worth one dollar;
+  CoinGecko quotes in dollars. If USDT trades at $0.999, a small gap is right.
+
+**Why the figures may be missing.** CoinGecko does not allow its data to be passed
+on, so this project's files have none. The tab then shows the chart and four
+steps to fetch the figures with a free key of your own. They stay on your
+computer; docs/DATA.md gives the terms.
+
 ### Reading the Company view on a phone or a half screen
 
 The Company view has grown to more than a dozen cards, and on a phone that is
@@ -5515,7 +5581,9 @@ suggests what to try instead of showing an empty list.
 
 The company you open is written into the page address (`/?ticker=JPM`), so
 the page can be bookmarked or shared, and the browser's Back button returns
-to the company you were looking at before. A screen reader hears the box
+to the company you were looking at before. The two crypto pairs can be
+found the same way (`bitcoin`, `eth`, `crypto`) and open the Crypto tab at an
+address of their own (`/?crypto=BTCUSDT`). A screen reader hears the box
 named "Find a company by ticker, name or business line", is told whether the
 list is open and which entry is highlighted, and hears the count ("6
 companies match bank") as the list changes.
@@ -5552,7 +5620,7 @@ slider, the line above the result ("DCF value $58.35 per share at a WACC of
 
 How this is checked: `python scripts/a11y_check.py` opens the app in the same
 headless Chrome the screenshots use and runs **axe-core**, a widely used
-open-source accessibility checker, on all eight tabs in both themes, with
+open-source accessibility checker, on all nine tabs in both themes, with
 every data table open; it fails on any problem axe rates "serious" or
 "critical". It also lists the Tab stops at 375, 768 and 1280 px and checks
 they follow the layout, and it presses Tab and the arrow keys the way a
@@ -6703,7 +6771,7 @@ There are two chains, because the data changes at two speeds:
 | Chain | When | What it downloads |
 |---|---|---|
 | Fundamentals | every Sunday, 06:00 UTC | the companies' XBRL figures, their filing lists, and the text of any new 10-K or 10-Q |
-| Market | every day, 23:00 UTC (after the US close) | stock, ETF and crypto prices, and the Treasury yield curve |
+| Market | every day, 23:00 UTC (after the US close) | stock, ETF and crypto prices, and the Treasury yield curve; with a CoinGecko key set, the supply of the two coins (section 10) |
 
 Each chain runs the same steps:
 
