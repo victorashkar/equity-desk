@@ -36,6 +36,11 @@ both themes, with its Risk card's charts inside the card; and its two
 charts must carry the design system's transition, none with
 prefers-reduced-motion emulated.
 
+The Crypto tab is checked for rules 1 to 3 in the same way, twice: without
+CoinGecko figures, as on a fresh clone (the chart and the message), and on a
+copy of the warehouse with the made-up answers of the tests (the supply table
+and the gap chart); scripts/crypto_warehouse.py makes both copies.
+
 Then, without reloading, each company's page is narrowed from 1280 to 375 px
 and widened again, and the charts must still fit their cards (they redraw
 at their card's width, assets/charts.js) and lay out compactly at 375 px.
@@ -54,6 +59,7 @@ import argparse
 import base64
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -64,6 +70,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from capture_screenshots import (CHROME_CANDIDATES, WATCHLIST_READY_JS, Page, first_page,  # noqa: E402
                                  open_watchlist_tab, seed_watchlist, start_app,
                                  start_chrome)
+from crypto_warehouse import made_up, without  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "results" / "layout.json"
@@ -427,6 +434,44 @@ def watchlist_motion(page: Page, base: str) -> tuple[dict, list[str]]:
     return out, faults
 
 
+CRYPTO_PAIR = "ETHUSDT"      # the pair with a figure that is not available
+# The Crypto tab drawn: without CoinGecko figures the message, with them the
+# table and the gap chart.
+CRYPTO_READY_JS = {
+    "no figures": "document.querySelector('#crypto-chart .main-svg') !== null"
+                  " && document.querySelector('#crypto-supply ol') !== null"
+                  " && !document.querySelector('[data-dash-is-loading=\"true\"]')",
+    "made-up figures": "document.querySelector('#crypto-chart .main-svg') !== null"
+                       " && document.querySelector('#crypto-gap .main-svg') !== null"
+                       " && document.querySelector('#crypto-supply-table .na-value') !== null"
+                       " && !document.querySelector('[data-dash-is-loading=\"true\"]')"}
+
+
+def crypto_pages(page: Page, base: str, state: str, report: dict) -> list[str]:
+    """The Crypto tab in one state at the three widths, in both themes."""
+    found, ready = [], CRYPTO_READY_JS[state]
+    for width in WIDTHS:
+        set_width(page, width)
+        page.call("Page.navigate", url=f"{base}/?crypto={CRYPTO_PAIR}")
+        page.wait(ready, f"the Crypto tab, {state}", 120)
+        settle(page, 2.0)
+        for theme in THEMES:
+            if page.js("document.documentElement.dataset.bsTheme") != theme:
+                page.click("#theme-light")
+                page.wait(f"document.documentElement.dataset.bsTheme === {json.dumps(theme)}",
+                          f"the {theme} theme", 30)
+                time.sleep(0.5)
+                page.wait(ready, "the crypto charts in the new theme", 60)
+            settle(page, 2.0)
+            key = f"Crypto, {state} {width} {theme}"
+            faults = check_page(page, key, width, report, "crypto-view")
+            r = report[key]
+            print(f"{key:36}: {r['texts_checked']} texts, {r['charts']} charts "
+                  f"(widest {r['widest_chart_px']} px), {len(faults)} faults")
+            found += faults
+    return found
+
+
 def check_page(page: Page, key: str, width: int, report: dict,
                view: str = "company-view") -> list[str]:
     m = page.js(f"{MEASURE_JS}({json.dumps(view)})")
@@ -450,7 +495,9 @@ def main() -> int:
     seed_watchlist(tmp / "watchlists.sqlite")
     env = {**os.environ, "EQUITY_DESK_WATCHLISTS": str(tmp / "watchlists.sqlite"),
            "EQUITY_DESK_RULE_LOG": str(tmp / "rule_tests.sqlite"),
-           "EQUITY_DESK_ASSISTANT": "extractive"}
+           "EQUITY_DESK_ASSISTANT": "extractive",
+           "EQUITY_DESK_DB": str(without(tmp / "without.duckdb"))}
+    filled_env = {**env, "EQUITY_DESK_DB": str(made_up(tmp / "made_up.duckdb"))}
     app, base = start_app(env, tmp / "app.log")
     try:
         browser, cdp = start_chrome(chrome, tmp / "chrome")
@@ -458,8 +505,9 @@ def main() -> int:
         app.terminate()
         raise
     report: dict = {"run": None, "pages": {}, "links": {}, "sliders": {}, "motion": {}, "resize": {},
-                    "watchlist": {}, "watchlist_motion": None}
+                    "watchlist": {}, "watchlist_motion": None, "crypto": {}}
     failed = False
+    filled = None
 
     def fail(faults: list[str]) -> None:
         nonlocal failed
@@ -532,13 +580,19 @@ def main() -> int:
         print(f"Watchlist motion: {motion['no-preference']['transitions']} -> reduced "
               f"{motion['reduce']['transitions']}, {len(faults)} faults")
         fail(faults)
+        fail(crypto_pages(page, base, "no figures", report["crypto"]))
+        filled, filled_base = start_app(filled_env, tmp / "filled.log")
+        fail(crypto_pages(page, filled_base, "made-up figures", report["crypto"]))
         if args.shots:
             screenshots(page, base)
     finally:
         browser.terminate()
-        app.terminate()
+        for a in (app, filled):
+            if a is not None:
+                a.terminate()
+                a.wait(10)
         browser.wait(10)
-        app.wait(10)
+        shutil.rmtree(tmp, ignore_errors=True)
     report["passed"] = not failed
     OUT.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     print(f"wrote {OUT.relative_to(ROOT)}; {'passed' if not failed else 'FAILED'}")

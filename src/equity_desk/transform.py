@@ -193,7 +193,7 @@ def main(argv: list[str] | None = None) -> int:
                     help="date to measure table age against (default: today)")
     args = ap.parse_args(argv)
     args.db.parent.mkdir(parents=True, exist_ok=True)
-    build(args.db, today=args.as_of).close()
+    build(args.db, today=args.as_of, local_dir=config.LOCAL_DIR).close()
     result = dbt_build(args.db, as_of=args.as_of)
     print(result.stdout, end="")
     print(result.stderr, end="", file=sys.stderr)

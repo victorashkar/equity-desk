@@ -142,7 +142,7 @@ def test_the_committed_browser_run_passed():
     r = json.loads((ROOT / "results" / "a11y.json").read_text())
     assert r["passed"] is True
     assert re.fullmatch(r"[0-9a-f]{40}", r["run"]["commit"]) and not r["run"]["uncommitted_changes"]
-    assert len(r["axe"]) == 2 * len(TABS) == 16
+    assert len(r["axe"]) == 2 * len(TABS) == 18
     assert all(v["serious_or_critical"] == 0 for v in r["axe"].values())
     # The data tables were open, opened by clicking their summaries: the
     # Company tab's 39 (price, the rule test's equity, drawdown and random rules, the segment bars, the segment margins and shares, the DuPont parts, three trends, margins, bridge, the income
@@ -162,6 +162,15 @@ def test_the_committed_browser_run_passed():
         # The Watchlist tab opens on a seeded list, so its Risk card's two
         # charts (correlation heatmap, drawdown) have their tables open.
         assert r["axe"][f"Watchlist {theme}"]["data_tables_open"] == 2
+        # The Crypto tab without CoinGecko figures has the price chart only.
+        assert r["axe"][f"Crypto {theme}"]["data_tables_open"] == 1
+    # Then the same tab on the made-up figures: the gap chart's table as well.
+    filled = r["crypto_made_up"]
+    assert filled["pair"] == "ETHUSDT" and filled["faults"] == []
+    assert {t: (v["serious_or_critical"], v["data_tables_open"]) for t, v in filled["axe"].items()} == {
+        "dark": (0, 2), "light": (0, 2)}
+    assert sorted(filled["tab_order"]) == ["1280", "375", "768"]
+    assert all(v["faults"] == [] and v["stops"] > 20 for v in filled["tab_order"].values())
     assert len(r["tab_order"]) == 3 * len(TABS)
     assert all(v["faults"] == [] for v in r["tab_order"].values())
     walk_ = r["keyboard_walk"]
@@ -234,10 +243,10 @@ def test_readme_quotes_the_committed_run():
     assert f"in {browser} with axe-core {r['axe_version']}" in section
     runs, moderate = len(r["axe"]), sum(v["violations"] for v in r["axe"].values())
     assert f"0 serious or critical violations in {runs} of {runs} runs; {moderate} moderate" in section
-    screener, company, compare, watch = (r["axe"][f"{t} dark"]["data_tables_open"]
-                                         for t in ("Screener", "Company", "Compare", "Watchlist"))
+    screener, company, crypto, compare, watch = (r["axe"][f"{t} dark"]["data_tables_open"]
+                                         for t in ("Screener", "Company", "Crypto", "Compare", "Watchlist"))
     assert (f"opened by a click ({screener} on Screener, {company} on Company, "
-            f"{compare} on Compare, {watch} on Watchlist)") in section
+            f"{crypto} on Crypto, {compare} on Compare, {watch} on Watchlist)") in section
     stops = sum(v["stops"] for v in r["tab_order"].values())
     assert f"({len(r['tab_order'])} pages, {stops:,} Tab stops)" in section
     walk_ = r["keyboard_walk"]

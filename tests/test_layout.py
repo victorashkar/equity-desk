@@ -274,6 +274,13 @@ def test_the_committed_browser_run_passed():
                                             for t in ("dark", "light"))
     assert all(p["faults"] == [] and p["charts"] >= 2 for p in r["watchlist"].values())
     assert all(p["widest_chart_px"] <= 375 for k, p in r["watchlist"].items() if " 375 " in k)
+    # The Crypto tab without CoinGecko figures (the price chart and the
+    # message) and on the made-up ones (the gap chart too).
+    assert sorted(r["crypto"]) == sorted(f"Crypto, {s} {w} {t}" for s in ("no figures", "made-up figures")
+                                         for w in (375, 768, 1280) for t in ("dark", "light"))
+    for key, p in r["crypto"].items():
+        assert p["faults"] == [] and p["charts"] == (1 if "no figures" in key else 2)
+        assert " 375 " not in key or p["widest_chart_px"] <= 375
     motion = r["watchlist_motion"]
     assert motion["faults"] == []
     assert all(t["duration"] == 0 for t in motion["reduce"]["transitions"])

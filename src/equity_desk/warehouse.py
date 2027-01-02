@@ -2,7 +2,9 @@
 
 Schemas:
   raw      what the sources published, one row per fact, price, yield,
-           exchange rate or macro value and vintage (macro.py),
+           exchange rate or macro value and vintage (macro.py), the supply
+           and daily prices of two coins when the user has fetched them with
+           their own key (coingecko.py; empty otherwise),
            the filing passages (library.py) and the revenue facts on the
            segment, product and geography axes and the segment profit of each
            10-K (segments.py)
@@ -36,6 +38,7 @@ import pandas as pd
 
 from . import config
 from . import average_balances
+from . import coingecko
 from . import exchange_rates
 from . import macro
 from . import point_in_time
@@ -371,10 +374,11 @@ def _load_ratings(con, path: Path = config.RATINGS_FILE) -> None:
 
 
 def load(con: duckdb.DuckDBPyConnection, extract_dir: Path = config.EXTRACT_DIR,
-         library_dir: Path | None = None) -> None:
+         library_dir: Path | None = None, local_dir: Path | None = None) -> None:
     """Create the schemas and (re)load every raw and staging table from the extract.
     Filing passages come from extract_dir/filings and, if given, `library_dir`
-    (the full library of all 100 companies)."""
+    (the full library of all 100 companies). `local_dir` (config.LOCAL_DIR) holds the
+    files that are not in the repository; without it their tables are empty."""
     for schema in ("raw", "staging", "mart"):
         con.execute(f"CREATE SCHEMA IF NOT EXISTS {schema}")
     manifest = _manifest(extract_dir)
@@ -385,6 +389,7 @@ def load(con: duckdb.DuckDBPyConnection, extract_dir: Path = config.EXTRACT_DIR,
     _load_segments(con, extract_dir)
     _load_exchange_rates(con, extract_dir, manifest)
     macro.load(con, extract_dir, manifest)
+    coingecko.load(con, local_dir)
     _load_ratings(con)
     _load_filing_text(con, [extract_dir / "filings"] + ([library_dir] if library_dir else []))
 
@@ -395,18 +400,19 @@ def compute(con: duckdb.DuckDBPyConnection, today: date | None = None) -> list[s
 
 
 def build(db_path: Path | str = config.DB_PATH, extract_dir: Path = config.EXTRACT_DIR,
-          today: date | None = None, library_dir: Path | None = None) -> duckdb.DuckDBPyConnection:
+          today: date | None = None, library_dir: Path | None = None,
+          local_dir: Path | None = None) -> duckdb.DuckDBPyConnection:
     """Create (or replace) every table: load, then compute. Pass ':memory:' for an
     in-memory warehouse."""
     con = duckdb.connect(str(db_path))
-    load(con, extract_dir, library_dir)
+    load(con, extract_dir, library_dir, local_dir)
     compute(con, today)
     return con
 
 
 def main() -> None:
     config.DB_PATH.parent.mkdir(parents=True, exist_ok=True)
-    con = build(library_dir=config.LIBRARY_DIR)
+    con = build(library_dir=config.LIBRARY_DIR, local_dir=config.LOCAL_DIR)
     for (name, rows) in con.execute(
         "SELECT schema_name || '.' || table_name, estimated_size FROM duckdb_tables() "
         "ORDER BY 1").fetchall():

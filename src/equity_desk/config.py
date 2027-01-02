@@ -12,7 +12,10 @@ EXTRACT_DIR = DATA_DIR / "extract"  # trimmed, committed extract used by tests a
 # Filing passages for every company (library.py); committed. The passages of
 # the five fixture companies are also kept in EXTRACT_DIR / "filings".
 LIBRARY_DIR = DATA_DIR / "library"
-DB_PATH = DATA_DIR / "equity_desk.duckdb"
+DB_PATH = Path(os.environ.get("EQUITY_DESK_DB", DATA_DIR / "equity_desk.duckdb"))
+# Data whose terms do not allow passing it on (CoinGecko): fetched with the
+# user's own key, kept on their machine, ignored by git (tests/test_local_data.py).
+LOCAL_DIR = DATA_DIR / "local"
 # Watchlists are user data, so they live in their own SQLite file: the warehouse
 # above is rebuilt from the extract and opened read-only by the app.
 WATCHLIST_DB = Path(os.environ.get("EQUITY_DESK_WATCHLISTS", DATA_DIR / "watchlists.sqlite"))

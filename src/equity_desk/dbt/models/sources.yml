@@ -204,6 +204,25 @@ sources:
         columns:
           - name: value
             data_tests: [not_null]
+      - name: crypto_coins
+        description: The Binance pairs stored and the coin each one prices (coingecko.COINS).
+        columns:
+          - name: symbol
+            data_tests: [not_null, unique]
+          - name: coin_id
+            data_tests: [not_null, unique]
+      - name: coingecko_supply
+        description: >
+          CoinGecko's current price, supply and market figures, one row per
+          coin, read from data/local/coingecko (fetched with the user's own
+          key, never in the repository). No rows without those files.
+        columns:
+          - name: coin_id
+            data_tests: [not_null, unique]
+      - name: coingecko_daily
+        description: >
+          CoinGecko's price, market cap and 24-hour volume at each midnight UTC
+          of the last year, from the same folder. No rows without those files.
   - name: normalised
     schema: staging
     tables:

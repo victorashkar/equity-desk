@@ -112,6 +112,18 @@ h6 { font-size: var(--ed-text-md); font-weight: 600; }
 .fin-table th:first-child, .fin-table td:first-child { position: sticky; left: 0; z-index: 1;
   background-color: var(--bs-table-bg); }
 .watchlist td { vertical-align: middle; }
+/* A crypto pair in the watchlist opens the Crypto tab. */
+.wl-open { border: 0; background: none; padding: 0; color: var(--ed-accent);
+  text-decoration: underline; text-underline-offset: 2px; }
+/* The Crypto tab's supply table: the formula, or why there is no value, wraps
+   under the figure's name instead of widening the table. */
+.crypto-table th:first-child { white-space: normal; min-width: 11rem; }
+.crypto-table tbody th { font-weight: 600; }
+.crypto-how { font-weight: 400; color: var(--ed-muted); }
+/* Bootstrap's pink for code is under 4.5:1 on the light card. */
+#crypto-supply code { color: inherit; }
+/* CoinGecko's terms ask for its credit at 10 points (13.3 px) or more. */
+.crypto-credit { font-size: var(--ed-text-md); color: var(--ed-muted); }
 /* The screener's DataTable: hold the ticker column the same way. */
 #scr-table .dash-spreadsheet-inner th:first-child,
 #scr-table .dash-spreadsheet-inner td:first-child { position: sticky; left: 0; z-index: 2;

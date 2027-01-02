@@ -1,9 +1,10 @@
 """Where the address takes the app, and what the app writes back into it:
-the Compare selection (?compare=KO,PM), the company (?ticker=KO) and the
+the Compare selection (?compare=KO,PM), the crypto pair (?crypto=BTCUSDT),
+the company (?ticker=KO) and the
 Trends card's mode (?ticker=KO&trends=q); the moved valuation sliders
 (?ticker=KO&g=0.04) are views/address.py's and are kept here. app.py wires it to the one
-callback that owns the address. A company picked in the navbar search
-(views/company_search.py) comes in here too, so it lands in the address and
+callback that owns the address. A company or crypto pair picked in the navbar
+search, or a pair in the Watchlist (views/company_search.py), comes in here too, so it lands in the address and
 the browser's Back button returns to the company before it."""
 
 from __future__ import annotations
@@ -13,6 +14,7 @@ from urllib.parse import parse_qs
 from dash import no_update
 
 from .. import compare as cmp
+from . import crypto
 from .address import valuation_part
 from .trends import mode_from_search, search_for
 
@@ -47,12 +49,16 @@ def open_from_link(trigger, search, chosen, mode, ticker, known: set[str],
     tab and always writes ?ticker=T (keeping the Trends mode), which adds a
     history entry. Going Back to an address that names neither a company nor
     a Compare selection (the bare address the app opens on) returns to the
-    Screener tab, where the app starts."""
+    Screener tab, where the app starts. A crypto pair, picked or named in the
+    address (/?crypto=BTCUSDT), opens the Crypto tab; which pair that tab
+    shows follows the address (views/crypto.py)."""
     keep = (no_update,) * 5
     if trigger == "url" and own and own == search:
         return keep
     if trigger == "nav-pick":
         new = (picked_in_search or {}).get("ticker")
+        if new in crypto.cg.COINS:
+            return no_update, "crypto", no_update, crypto.search_for(new), no_update
         if new not in known:
             return keep
         return (new if new != ticker else no_update, "company", no_update,
@@ -72,6 +78,8 @@ def open_from_link(trigger, search, chosen, mode, ticker, known: set[str],
     picked = cmp.selection_from_search(search, known)
     if picked:
         return no_update, "compare", picked, no_update, no_update
+    if crypto.pair_from_search(search):
+        return no_update, "crypto", no_update, no_update, no_update
     named = parse_qs((search or "").lstrip("?")).get("ticker", [None])[0]
     if trigger == "url" and named is None:
         return no_update, "screener", no_update, no_update, no_update

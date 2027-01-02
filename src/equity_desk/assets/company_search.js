@@ -5,7 +5,7 @@
      listbox) and aria-expanded, which dcc.Input cannot take from Python.
    - '/' pressed anywhere outside a text field focuses the box.
    - Typing opens the popup once the server has sent the matches (or the
-     'no company matches' message); the up and down arrows move the active
+     'no company or crypto pair matches' message); the up and down arrows move the active
      option (wrapping round), shown by aria-activedescendant on the box and
      aria-selected on the option; Enter opens the active option, or the
      first when none is active; Escape closes the popup (typing or the

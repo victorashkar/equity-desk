@@ -22,6 +22,7 @@ added on 2026-12-30 and the G10 macro series on 2027-01-01.
 | SEC EDGAR 10-K inline XBRL | `https://www.sec.gov/Archives/edgar/data/{cik}/{accession without dashes}/{primary document}.htm` | US government public data, free reuse; same fair-access policy | Only for finance, insurance and real-estate filers (SIC 6000 to 6799) whose latest 10-K uses a filer extension tag the concept dictionary needs (`EXTENSION_TAGS` in `src/equity_desk/concepts.py`): the registrant-level, full-year values of those tags from the 10-K's inline XBRL, with its accession number and filing date. The SEC company facts carry us-gaap tags only, so these values are missing there. Where the latest 10-K holds such a tag, the earlier 10-Ks (found in the older pages of the company's EDGAR submissions, `https://data.sec.gov/submissions/CIK##########-submissions-NNN.json`) are read the same way, newest first, until every fiscal year that tags provision parts but no total is covered. Five files today, all Citigroup's other-assets provision (`c:FinancingReceivableOtherAssetsCreditLossExpenseReversal`): its FY2025 10-K `c-20251231.htm` (0000831001-26-000011, FY2023 to FY2025) and its FY2024 to FY2021 10-Ks (0000831001-25-000067, -24-000033, -23-000037, -22-000036), which add 2022 back to 2019, each written to `data/extract/sec/xbrl10k_C_<accession>.json` by `python -m equity_desk.fetch --extensions` from the cached document, with a manifest entry naming the document URL. |
 | SEC EDGAR filing documents | `https://www.sec.gov/Archives/edgar/data/{cik}/{accession without dashes}/{primary document}` | US government public data, free reuse; same fair-access policy | `python -m equity_desk.library` downloads the primary HTML document of the latest original 10-K and latest original 10-Q in each company's submissions list (amendments are skipped). The text, split into sections and passages, is written as one gzipped JSON-lines file per filing whose first line holds the URL, accession number, dates and retrieval time. For each latest 10-K the filing index page (`{accession}-index.html` in the same folder) is read too, and a document of type EX-13 or EX-13.n (the annual report, where Wells Fargo, BNY, Progressive and IBM print their MD&A and statements) is stored as its own file `<ticker>_10-K_<accession>_EX-13.jsonl.gz` with the exhibit named. All 100 companies go to `data/library/` (committed, 200 filings and 4 Exhibit 13 documents, 100,206 passages, 25 MB); the files of the five hand-checked companies are also copied to `data/extract/filings/` (10 filings, 3,708 passages, 1.1 MB) for the fast benchmark and the tests that need only those five. `data/extract/filings/library_summary.json` lists all 200 fetched filings with the sections found and passage counts, but not their text. |
 | Banks' average balance tables (derived from the filing documents above) | the 10-K's URL, kept per figure | as the filing documents | `python -m equity_desk.average_balances` reads the latest 10-K text (and, where the 10-K's own document has no table, its Exhibit 13) of each finance, insurance and real-estate filer in `data/library/` and writes `data/extract/average_balances.json`: each average interest-earning assets figure read from the 'Total interest-earning assets' (or 'Total earning assets'; Goldman Sachs's 'Interest-earning assets'; Morgan Stanley's 'Total' under an 'Interest earning assets' heading) row of its average balance table, and the loans line of each Exhibit 13 balance sheet, with the accession, section, passage id, the line and year header as printed, the column and unit; and each 10-K where no row fits, with the reason. Nothing is downloaded: the fundamentals refresh writes it again after the library. 26 figures from 10 of 24 finance filers' 10-Ks (Wells Fargo's and BNY's from Exhibit 13) and 4 loans figures (Wells Fargo and BNY, 2024 and 2025). |
+| CoinGecko API (Demo plan, a free key of your own) | `https://api.coingecko.com/api/v3/coins/{id}` and `https://api.coingecko.com/api/v3/coins/{id}/market_chart?vs_currency=usd&days=365&interval=daily` | CoinGecko API terms: no redistribution, credit required. See "CoinGecko" below. | **Nothing.** The files go to `data/local/coingecko`, which git ignores. |
 | Binance public market data | `https://data-api.binance.vision/api/v3/klines?symbol={pair}&interval=1d&limit=1000` | Binance terms of use, personal non-commercial use | 1000 closed daily candles for BTCUSDT and ETHUSDT. The still-open candle of the current day is dropped. |
 
 ## Universe
@@ -289,6 +290,45 @@ Rates of Exchange at 46 quarter ends for nine currencies (`mart.macro_fx_check`)
 The three above 10% are single quarters in which the Treasury's printed rate is far
 from the market's; the app keeps both as published and uses H.10 here.
 
+## CoinGecko: supply and market value of bitcoin and ether
+
+`python -m equity_desk.fetch --coingecko` asks for two things per coin, four
+requests in all: the supply figures of the moment, and a year of daily prices
+and volumes (`src/equity_desk/coingecko.py`; `mart.crypto_supply` and
+`mart.crypto_price_check`; worked example in docs/HOW_IT_WORKS.md, section 10).
+`python -m equity_desk.refresh --offline` then loads them. The daily market
+refresh fetches them too when a key is set.
+
+**The key** is read from the environment variable `COINGECKO_API_KEY` only. It is
+sent in the header `x-cg-demo-api-key`, never in an address, and is removed from
+anything the client caches, records or reports; redirects are not followed, so it
+goes to CoinGecko's host alone. Without a key the step prints one line and does
+nothing. `tests/test_coingecko.py` passes a made-up key through working and
+failing requests and looks for it in every file, log line and error.
+
+**The licence.** The [API terms](https://www.coingecko.com/en/api_terms) (the
+version of 5 September 2025, read in January 2027) shape what is done here:
+
+- Clause 6.2 does not allow the data to be copied or stored except as the terms
+  permit, and 4.1.6 does not allow access to be passed on. So no CoinGecko figure
+  is in this repository: `data/local/` is in `.gitignore`, and
+  `tests/test_local_data.py` fails if a file under it is tracked. The tests use
+  round made-up answers (`tests/fixtures/coingecko_made_up`), each marked as
+  made up. No clause says that figures may be published, so the pictures in the
+  README are taken without any.
+- Clause 4.3 asks for the words "Powered by CoinGecko" in a readable size of at
+  least 10 points. They stand under the supply table with a link.
+- Clause 6.1 asks that a stored copy be refreshed at least every 24 hours and be
+  protected with strong encryption and other measures. Run the fetch again each
+  day you use the figures; every one shows when it was retrieved. **This project
+  does not encrypt the files.** They are plain CSV on your own disk, so use disk
+  encryption (FileVault, BitLocker, LUKS), and delete `data/local/coingecko`,
+  `data/raw/coingecko` and `data/equity_desk.duckdb` when you are done.
+
+This is a reading of the terms, not legal advice; read them before using the key.
+Commit 0da3564 added four CoinGecko files by mistake. They are no longer tracked,
+but anyone with the history can still read them there.
+
 ## Refreshing
 
 ```bash
@@ -303,6 +343,7 @@ python -m equity_desk.fetch --prices --hold-end  # the same, each series ending 
 python -m equity_desk.fetch --prices --offline  # rebuild them from data/raw only, no network
 python -m equity_desk.fetch --exchange-rates  # only the Treasury exchange rates, one request
 python -m equity_desk.fetch --macro           # only the G10 series (FRED_API_KEY for FRED; the OECD needs none)
+python -m equity_desk.fetch --coingecko       # only bitcoin's and ether's supply, with COINGECKO_API_KEY, into data/local
 python -m equity_desk.library          # latest 10-K and 10-Q text, passages for all companies
 python -m equity_desk.average_balances # banks' average interest-earning assets from that text
 python -m equity_desk.refresh --scope market --force        # what the daily Airflow DAG does
@@ -315,4 +356,5 @@ python -m equity_desk.refresh --scope fundamentals --force  # what the weekly on
   estimated, interpolated or replaced with zero.
 - Prices are stored as published. Days the feed leaves empty stay empty.
 - Nothing here is synthetic, except the small hand-made dictionaries inside the
-  unit tests, which are labelled as such in the test code.
+  unit tests and the made-up CoinGecko answers in
+  `tests/fixtures/coingecko_made_up`, which are labelled as such.

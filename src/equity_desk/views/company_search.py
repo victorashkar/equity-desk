@@ -1,6 +1,6 @@
 """The navbar's company search: a text box that lists the companies matching
 what is typed (company_search.py ranks them), at most eight, each with its
-ticker, name, SIC division and latest close.
+ticker, name, SIC division and latest close, and the crypto pairs with them.
 
 The markup follows the ARIA combobox pattern with a list popup: the box is
 labelled, controls the listbox (#nav-search-list) and says whether it is
@@ -12,9 +12,10 @@ down arrows move the active option (aria-activedescendant), Enter opens the
 active option (the first if none is active) and Escape closes the popup.
 
 Picking a company (Enter or a click) stores it in #nav-pick; the address
-callback (views/navigation.py) opens it in the Company view and writes
-?ticker=<T> into the address, a new browser history entry, so Back returns
-to the company before it.
+callback (views/navigation.py) opens it in the Company view (a crypto pair in
+the Crypto tab) and writes ?ticker=<T> (?crypto=<T>) into the address, a new browser history entry, so Back returns
+to the company before it. A crypto pair's button in the Watchlist is the same
+pick.
 """
 
 from __future__ import annotations
@@ -22,13 +23,13 @@ from __future__ import annotations
 from dash import ALL, Input, Output, State, ctx, dcc, html
 from dash.exceptions import PreventUpdate
 
-from ..company_search import CompanyFinder, Result
+from ..company_search import CRYPTO, CompanyFinder, Result
 from .common import per_share
 
 BOX_ID, PANEL_ID, LIST_ID, STATUS_ID, PICK_ID = (
     "nav-search", "nav-search-panel", "nav-search-list", "nav-search-status", "nav-pick")
 OPTION = "nav-option"
-LABEL = "Find a company by ticker, name or business line"
+LABEL = "Find a company by ticker, name or business line, or a crypto pair"
 
 
 def search_box() -> html.Div:
@@ -46,7 +47,9 @@ def search_box() -> html.Div:
 
 
 def option(m, i: int) -> html.Li:
-    close = (html.Span(per_share(m.close), className="ed-search-close",
+    # A pair is quoted in USDT, a company in dollars.
+    text = f"{m.close:,.2f} USDT" if m.kind == CRYPTO and m.close is not None else per_share(m.close)
+    close = (html.Span(text, className="ed-search-close",
                        title=f"Latest stored close, {m.close_date}")
              if m.close is not None else html.Span("no stored price", className="ed-search-close text-na"))
     return html.Li([
@@ -74,7 +77,7 @@ def panel_children(result: Result | None) -> list:
                  **{"data-state": state, "aria-hidden": "true"}),
         html.Ul([option(m, i) for i, m in enumerate(matches)], id=LIST_ID, role="listbox",
                 className="ed-search-list", hidden=state != "matches",
-                **{"aria-label": "Matching companies"}),
+                **{"aria-label": "Matching companies and crypto pairs"}),
         html.P(result.message if state == "none" else "", className="ed-search-empty",
                hidden=state != "none"),
     ]
@@ -87,12 +90,13 @@ def search_update(finder: CompanyFinder, query: str | None) -> tuple[list, str]:
 
 
 def pick(trigger, triggered: list[dict], last: dict | None) -> tuple[dict, str]:
-    """(#nav-pick, the box's new text) for a click on an option. A redrawn
+    """(#nav-pick, the box's new text) for a click on an option, or on a crypto
+    pair in the Watchlist. A redrawn
     list brings new options with n_clicks 0, which is not a pick. The counter
     makes picking the same company twice a change."""
     if not isinstance(trigger, dict) or not any(t["value"] for t in triggered):
         raise PreventUpdate
-    return {"ticker": trigger["ticker"], "n": (last or {}).get("n", 0) + 1}, ""
+    return {"ticker": trigger.get("ticker") or trigger["symbol"], "n": (last or {}).get("n", 0) + 1}, ""
 
 
 def register(app, finder: CompanyFinder) -> None:
@@ -102,7 +106,8 @@ def register(app, finder: CompanyFinder) -> None:
         return search_update(finder, query)
 
     @app.callback(Output(PICK_ID, "data"), Output(BOX_ID, "value"),
-                  Input({"type": OPTION, "ticker": ALL}, "n_clicks"), State(PICK_ID, "data"),
+                  Input({"type": OPTION, "ticker": ALL}, "n_clicks"),
+                  Input({"type": "wl-open", "symbol": ALL}, "n_clicks"), State(PICK_ID, "data"),
                   prevent_initial_call=True)
-    def _pick(_, last):
+    def _pick(_, __, last):
         return pick(ctx.triggered_id, ctx.triggered, last)
