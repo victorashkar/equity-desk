@@ -353,8 +353,25 @@ def figures(wh) -> dict:
     return {k: as_browser(f) for k, f in out.items()}
 
 
-def test_every_chart_with_a_toggle_is_checked(figures):
-    assert {k.split(" ")[0] for k in figures} == set(cd.CHARTS)
+@pytest.fixture(scope="module")
+def crypto_figures(wh, tmp_path_factory):
+    """The Crypto tab's charts on made-up CoinGecko answers (crypto_sample.py):
+    the session's warehouse has no store, so all but one are empty there."""
+    import crypto_sample
+    from test_crypto import small_warehouse
+
+    from equity_desk.views.crypto import crypto_panel
+    tmp = tmp_path_factory.mktemp("crypto")
+    con = small_warehouse(wh, crypto_sample.write_store(tmp / "store", tmp / "raw"))
+    out = crypto_panel(con, "ETHUSDT", dark=False)
+    con.close()
+    return {"cx-value": as_browser(out[3]), "cx-supply": as_browser(out[4]), "cx-price": as_browser(out[6])}
+
+
+def test_every_chart_with_a_toggle_is_checked(figures, crypto_figures):
+    assert {k.split(" ")[0] for k in [*figures, *crypto_figures]} == set(cd.CHARTS)
+    for key, fig in crypto_figures.items():
+        assert check(fig, cd.CHARTS[key]) >= 365, key
 
 
 @pytest.mark.parametrize("key", ["chart", "trend-revenue KO", "trend-operating_income JNJ",

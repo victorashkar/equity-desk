@@ -65,7 +65,7 @@ SWITCHES = (
     Switch("other", val.OTHER_INCOME, "projection-other-income",
            "Other non-operating income projected", True),
 )
-OTHER_KEYS = ("ticker", "trends", "compare", "theme")     # the address's keys that are no assumption
+OTHER_KEYS = ("ticker", "trends", "compare", "theme", "crypto")     # the address's keys that are no assumption
 NUMBER = re.compile(r"-?[0-9]+(\.[0-9]+)?")
 DECIMALS = 4              # a slider's value, in its own unit (percent, or beta), as slider_state rounds it
 

@@ -287,6 +287,20 @@ CHARTS: dict[str, ChartSpec] = {
         "close; the running high is MAX over every earlier close in the window and the drawdown "
         "is index / running high - 1 (risk.py).", "Date", "index, first close = 100",
         units_by_name={"Drawdown": "%"}),
+    "cx-value": ChartSpec(
+        "Market value and volume over market value by day", "mart.crypto_daily: CoinGecko's market value "
+        "and 24-hour volume in US dollars at 00:00 UTC (stored on this machine only, crypto.py), and the "
+        "volume over the market value. Data provided by CoinGecko.", "Day (00:00 UTC)", "US$ billions",
+        units_by_name={"Volume": "%"}),
+    "cx-supply": ChartSpec(
+        "Circulating supply by day", "Derived: CoinGecko's market value / its price at the same 00:00 UTC "
+        "(stg_crypto_daily). Reported: the circulating supply CoinGecko gave on the day of a fetch "
+        "(mart.crypto_supply). Data provided by CoinGecko.", "Day (00:00 UTC)", "million coins", 4),
+    "cx-price": ChartSpec(
+        "CoinGecko's price against the Binance close", "mart.crypto_daily: CoinGecko's price at 00:00 UTC and "
+        "the close of the Binance candle that ends at that moment (raw.prices, dated the day before); the "
+        "gap is the first over the second, minus 1. CoinGecko data provided by CoinGecko.",
+        "Moment (00:00 UTC)", "US$", units_by_name={"Binance": "USDT", "Gap": "%"}),
     "rb-equity": ChartSpec(
         "Rule test: equity of the rule and of buy and hold", "rules_backtest.py on the stored daily "
         "prices and cash dividends (raw.prices, raw.dividends: Yahoo Finance for stocks and ETFs, "
