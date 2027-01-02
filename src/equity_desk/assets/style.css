@@ -120,6 +120,8 @@ h6 { font-size: var(--ed-text-md); font-weight: 600; }
 .crypto-table th:first-child { white-space: normal; min-width: 11rem; }
 .crypto-table tbody th { font-weight: 600; }
 .crypto-how { font-weight: 400; color: var(--ed-muted); }
+/* Bootstrap's pink for code is under 4.5:1 on the light card. */
+#crypto-supply code { color: inherit; }
 /* CoinGecko's terms ask for its credit at 10 points (13.3 px) or more. */
 .crypto-credit { font-size: var(--ed-text-md); color: var(--ed-muted); }
 /* The screener's DataTable: hold the ticker column the same way. */

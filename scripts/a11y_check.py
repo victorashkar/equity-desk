@@ -1,13 +1,15 @@
 """Accessibility check of the running app in headless Chrome.
 
-Three parts, each of which fails the run (exit code 1) when it finds a fault:
+Seven parts, each of which fails the run (exit code 1) when it finds a fault:
 
 1. axe-core (vendored in scripts/vendor/axe-core, MPL-2.0, see README there)
    runs over every tab in the dark and the light theme, with every 'Show data'
    table under the charts opened, and any serious or critical violation fails.
    The Watchlist tab opens on a list of stocks, ETFs and crypto written
    before the app starts, so its Risk card (table, correlation heatmap and
-   drawdown chart) is checked with the rest.
+   drawdown chart) is checked with the rest. The app reads a copy of the
+   warehouse without CoinGecko figures (scripts/crypto_warehouse.py), as in
+   CI, so the Crypto tab shows its chart and how to get the rest.
 2. Tab order: at 375, 768 and 1280 px, on every tab, the elements the Tab key
    reaches are listed in the order the browser visits them. No element may
    have a positive tabindex, at 375 px (one column) each must sit at or below
@@ -42,6 +44,9 @@ Three parts, each of which fails the run (exit code 1) when it finds a fault:
    first animation frame (before anything is painted), <html> must carry
    that theme and the body the theme's surface colour; once the switch is
    used, a reload keeps the switched theme whatever the system says.
+7. The Crypto tab once more, filled: a second app on a copy of the warehouse
+   with the made-up CoinGecko answers of the tests, for ether (the pair with
+   a figure that is not available), through parts 1 and 2.
 
     pip install -e ".[shots]"
     python -m equity_desk.refresh --offline      # a warehouse with the marts
@@ -54,6 +59,7 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -63,6 +69,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from capture_screenshots import (CHROME_CANDIDATES, WATCHLIST_READY_JS, Page, first_page,  # noqa: E402
                                  seed_watchlist, start_app, start_chrome)
+from crypto_warehouse import made_up, without  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 AXE = Path(__file__).resolve().parent / "vendor" / "axe-core" / "axe.min.js"
@@ -82,6 +89,9 @@ TABS = [
                 " && document.querySelector('#seg-chart .main-svg') !== null"
                 " && document.querySelector('#seg-margin .main-svg') !== null"
                 " && document.querySelector('#seg-mix .main-svg') !== null"),
+    # Without CoinGecko figures: the price chart and the message.
+    ("Crypto", "document.querySelector('#crypto-chart .main-svg') !== null"
+               " && document.querySelector('#crypto-supply ol') !== null"),
     ("Compare", "document.querySelectorAll('#cmp-index .point').length > 0"),
     ("Revisions", "document.querySelectorAll('#rev-table tbody tr').length > 1"),
     # A list of stocks, ETFs and crypto is written before the app starts, so
@@ -91,6 +101,12 @@ TABS = [
     ("Ask", "document.getElementById('ask-view') !== null"),
     ("Learn", "document.getElementById('learn-content').innerText.length > 0"),
 ]
+
+# The Crypto tab with figures, and the pair it is checked on.
+CRYPTO_PAIR = "ETHUSDT"
+CRYPTO_FILLED_JS = ("document.querySelector('#crypto-chart .main-svg') !== null"
+                    " && document.querySelector('#crypto-gap .main-svg') !== null"
+                    " && document.querySelector('#crypto-supply-table .na-value') !== null")
 
 # Every element the Tab key can reach, in the order it reaches them (DOM
 # order, since a positive tabindex is refused), with its box.
@@ -608,6 +624,34 @@ def search_axe(page: Page, theme: str) -> dict:
     return out
 
 
+def crypto_filled(page: Page, base: str) -> dict:
+    """Part 7: axe-core in both themes and the tab order at three widths on
+    the Crypto tab with the made-up figures."""
+    out = {"pair": CRYPTO_PAIR, "axe": {}, "tab_order": {}, "faults": []}
+    set_width(page, 1280)
+    page.call("Page.navigate", url=f"{base}/?crypto={CRYPTO_PAIR}")
+    page.wait("document.getElementById('main-tab') !== null", "the app", 120)
+    page.wait(CRYPTO_FILLED_JS, "the filled Crypto tab", 120)
+    settled(page)
+    for theme in THEMES:
+        set_theme(page, theme)
+        page.wait(CRYPTO_FILLED_JS, f"the filled Crypto tab in the {theme} theme", 60)
+        found, tables = run_axe(page)
+        bad = [v for v in found if v["impact"] in FAILING]
+        out["axe"][theme] = {"violations": len(found), "serious_or_critical": len(bad),
+                             "data_tables_open": tables, "by_rule": {v["id"]: v["impact"] for v in found}}
+        out["faults"] += [f"{theme}: {v['impact']}: {v['id']} ({v['count']}): {v['help']}: {v['nodes']}"
+                          for v in bad]
+    for width in WIDTHS:
+        set_width(page, width)
+        time.sleep(1.0)
+        items = page.js(FOCUSABLE_JS)
+        faults = order_faults(items, width)
+        out["tab_order"][str(width)] = {"stops": len(items), "faults": faults}
+        out["faults"] += faults
+    return out
+
+
 # ------------------------------------------------------------------ the first paint's theme
 
 # Runs before any of the page's own scripts: records the theme, the body's
@@ -702,15 +746,19 @@ def main() -> int:
     seed_watchlist(tmp / "watchlists.sqlite")
     env = {**os.environ, "EQUITY_DESK_WATCHLISTS": str(tmp / "watchlists.sqlite"),
            "EQUITY_DESK_RULE_LOG": str(tmp / "rule_tests.sqlite"),
-           "EQUITY_DESK_ASSISTANT": "extractive"}
+           "EQUITY_DESK_ASSISTANT": "extractive",
+           "EQUITY_DESK_DB": str(without(tmp / "without.duckdb"))}
+    filled_env = {**env, "EQUITY_DESK_DB": str(made_up(tmp / "made_up.duckdb"))}
     app, base = start_app(env, tmp / "app.log")
     try:
         browser, cdp = start_chrome(chrome, tmp / "chrome")
     except BaseException:
         app.terminate()
         raise
+    filled = None
     report: dict = {"run": None, "axe_version": None, "axe": {}, "tab_order": {}, "keyboard_walk": None,
-                    "address_walk": None, "search_axe": {}, "search_walk": None, "system_theme": None}
+                    "address_walk": None, "search_axe": {}, "search_walk": None, "system_theme": None,
+                    "crypto_made_up": None}
     failed = False
     try:
         url = f"{base}/?ticker={TICKER}"
@@ -807,11 +855,26 @@ def main() -> int:
         for f in awalk["faults"]:
             failed = True
             print("  fault: " + f)
+
+        filled, filled_base = start_app(filled_env, tmp / "filled.log")
+        crypto = crypto_filled(page, filled_base)
+        report["crypto_made_up"] = crypto
+        for theme, r in crypto["axe"].items():
+            print(f"axe Crypto with made-up figures {theme:5}: {r['violations']} violations, "
+                  f"{r['serious_or_critical']} serious or critical, {r['data_tables_open']} data tables open")
+        print("tab order, Crypto with made-up figures: "
+              + ", ".join(f"{r['stops']} stops at {w} px" for w, r in crypto["tab_order"].items()))
+        for f in crypto["faults"]:
+            failed = True
+            print("  fault: " + f)
     finally:
         browser.terminate()
-        app.terminate()
+        for a in (app, filled):
+            if a is not None:
+                a.terminate()
+                a.wait(10)
         browser.wait(10)
-        app.wait(10)
+        shutil.rmtree(tmp, ignore_errors=True)
     report["passed"] = not failed
     OUT.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     print(f"wrote {OUT.relative_to(ROOT)}; {'passed' if not failed else 'FAILED'}")
