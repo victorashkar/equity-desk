@@ -5,6 +5,8 @@ __pycache__/
 .pytest_cache/
 # Full raw API responses are large; only the trimmed extract under data/extract is committed.
 data/raw/
+# CoinGecko's figures: its API terms do not allow passing them on (docs/DATA.md)
+data/local/
 data/*.duckdb
 data/*.duckdb.wal
 # Watchlists are local user data

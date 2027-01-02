@@ -7,6 +7,10 @@ import pytest
 from equity_desk import config
 from equity_desk.warehouse import build
 
+# Tests see what CI sees: no CoinGecko store, whatever this machine has fetched
+# into data/local (its terms keep that data off the repository).
+config.CRYPTO_DIR = config.DATA_DIR / "local" / "not-in-tests"
+
 FIXED_TODAY = date(2026, 12, 22)   # the retrieval date of the committed extract
 
 
@@ -60,6 +64,7 @@ def extract_copy(tmp_path) -> Path:
 def _no_api_key(monkeypatch):
     """Tests run as CI does, without a key, whatever the machine's environment holds."""
     monkeypatch.delenv("FRED_API_KEY", raising=False)
+    monkeypatch.delenv("COINGECKO_API_KEY", raising=False)
 
 
 @pytest.fixture(autouse=True)

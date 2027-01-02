@@ -2442,3 +2442,56 @@ models:
           - accepted_range:
               name: macro_fx_check_difference_is_no_quote_mistake
               arguments: {min_value: -0.2, max_value: 0.2}
+  - name: crypto_daily
+    description: >
+      One row per coin and CoinGecko day: volume over market value, the derived
+      supply and its growth over 52 weeks, and the Binance close of the same
+      moment with the gap between the two prices (crypto.py, rules 3 to 5).
+    data_tests:
+      - unique_combination:
+          name: crypto_daily_mart_one_row_per_symbol_and_moment
+          arguments:
+            columns: [symbol, stamped_at]
+      - expression_is_true:
+          name: crypto_daily_close_is_of_the_day_that_ends_at_the_moment
+          arguments:
+            expression: binance_date is null or binance_date + 1 = cast(stamped_at as date)
+    columns:
+      - name: turnover
+        data_tests:
+          - not_null
+          - accepted_range:
+              name: crypto_turnover_is_positive
+              arguments: {min_value: 0}
+  - name: crypto_supply
+    description: >
+      One row per supply reading: the crypto page's key figures, and the
+      derived supply against the reported one on the same day (rule 3).
+    data_tests:
+      - unique_combination:
+          name: crypto_supply_mart_one_row_per_symbol_and_reading
+          arguments:
+            columns: [symbol, as_of]
+      - expression_is_true:
+          name: crypto_derived_supply_is_within_a_tenth_of_a_percent_of_the_reported
+          arguments:
+            expression: within_tolerance is null or within_tolerance
+    columns:
+      - name: issued_share
+        data_tests:
+          - accepted_range:
+              name: crypto_issued_share_is_at_most_all_of_it
+              arguments: {min_value: 0, max_value: 1}
+  - name: crypto_alignment
+    description: >
+      The median gap between the two price sources with the Binance close of
+      the same moment (offset 0) and with the closes a day either way.
+    data_tests:
+      - unique_combination:
+          name: crypto_alignment_one_row_per_symbol_and_offset
+          arguments:
+            columns: [symbol, offset_days]
+      - expression_is_true:
+          name: crypto_sources_agree_best_at_the_same_moment
+          arguments:
+            expression: is_smallest = (offset_days = 0)
