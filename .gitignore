@@ -11,6 +11,8 @@ data/*.duckdb.wal
 data/watchlists.sqlite
 # Rule settings tried and holdouts opened are local user data
 data/rule_tests.sqlite
+# Weekly reports of the user's own weeks (weekly_report.py)
+data/weekly/
 # Research memory notes, answers and analyses are local user data
 data/memory.sqlite
 # Left by version 1.0.0, which had a Community tab: password hashes and

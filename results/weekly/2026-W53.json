@@ -1,0 +1,903 @@
+{
+ "week": "2026-W53",
+ "start": "2026-12-28",
+ "end": "2027-01-03",
+ "symbols": [
+  "AAPL",
+  "MSFT",
+  "KO",
+  "JNJ",
+  "WMT",
+  "SPY",
+  "QQQ",
+  "BTCUSDT",
+  "ETHUSDT"
+ ],
+ "notice": "This is a study on past prices and published figures. It is not financial advice, and it says nothing about what comes next.",
+ "readers": [
+  {
+   "key": "price",
+   "nothing": "",
+   "statements": [
+    {
+     "text": "No close of this week is stored for AAPL, MSFT, KO, JNJ, WMT, SPY, QQQ, BTCUSDT and ETHUSDT; the newest is of 2026-12-21 [F1].",
+     "state": "stale"
+    }
+   ]
+  },
+  {
+   "key": "fundamentals",
+   "nothing": "No stored 10-K or 10-Q was filed in this week.",
+   "statements": []
+  },
+  {
+   "key": "macro",
+   "nothing": "",
+   "statements": [
+    {
+     "text": "No Treasury curve of this week is stored; the newest is of 2026-12-21 [F2].",
+     "state": "stale"
+    },
+    {
+     "text": "Japan, consumer price inflation: 2.50% on a year earlier for November 2026, known from 2027-01-01; for October 2026 it is 2.30% on a year earlier [F6].",
+     "state": "said"
+    },
+    {
+     "text": "United Kingdom, consumer price inflation: 3.60% on a year earlier for November 2026, known from 2027-01-01; for October 2026 it is 3.70% on a year earlier [F7].",
+     "state": "said"
+    },
+    {
+     "text": "Canada, consumer price inflation: 2.36% on a year earlier for November 2026, known from 2027-01-01; for October 2026 it is 3.09% on a year earlier [F8].",
+     "state": "said"
+    },
+    {
+     "text": "Switzerland, consumer price inflation: 1.40% on a year earlier for November 2026, known from 2027-01-01; for October 2026 it is 1.46% on a year earlier [F9].",
+     "state": "said"
+    },
+    {
+     "text": "Sweden, consumer price inflation: 1.87% on a year earlier for November 2026, known from 2027-01-01; for October 2026 it is 0.91% on a year earlier [F10].",
+     "state": "said"
+    },
+    {
+     "text": "Norway, consumer price inflation: 3.27% on a year earlier for November 2026, known from 2027-01-01; for October 2026 it is 3.57% on a year earlier [F11].",
+     "state": "said"
+    },
+    {
+     "text": "United Kingdom, 3-month interbank rate: no current value; the newest known is for February 2026 [F3].",
+     "state": "stale"
+    },
+    {
+     "text": "New Zealand, real GDP growth: no current value; the newest known is for the quarter to June 2026 [F4].",
+     "state": "stale"
+    },
+    {
+     "text": "Norway, real GDP growth: no current value; the newest known is for the quarter to June 2026 [F5].",
+     "state": "stale"
+    }
+   ]
+  }
+ ],
+ "objections": [
+  {
+   "kind": "Small sample",
+   "text": "Idea 2 on SPY, version 4: 21 trades; at least 30 are needed [F13]."
+  },
+  {
+   "kind": "Small sample",
+   "text": "Idea 3 on AAPL, version 4: 28 trades; at least 30 are needed [F14]."
+  },
+  {
+   "kind": "Stale data",
+   "text": "The newest close of AAPL, MSFT, KO, JNJ, WMT, SPY, QQQ, BTCUSDT and ETHUSDT is of 2026-12-21, before the week began [F1]."
+  },
+  {
+   "kind": "Stale data",
+   "text": "The newest Treasury curve is of 2026-12-21, before the week began [F2]."
+  },
+  {
+   "kind": "Stale data",
+   "text": "Too old to use, with the newest period known: United Kingdom, 3-month interbank rate (February 2026); New Zealand, real GDP growth (the quarter to June 2026); Norway, real GDP growth (the quarter to June 2026) [F3, F4, F5]."
+  },
+  {
+   "kind": "Fails at twice the cost",
+   "text": "Idea 1 on KO, version 2: at 20 basis points a side the rule ended at $9,623.07, holding throughout at $17,759.89; 957 of 1,000 random rules and 846 of 1,000 shuffled orders did as well (at most 5% may), and the deflated Sharpe ratio is 31.0% for 2 settings tried (95% is needed) [F12]."
+  },
+  {
+   "kind": "Fails at twice the cost",
+   "text": "Idea 2 on SPY, version 4: at 20 basis points a side the rule ended at $11,969.20, holding throughout at $23,867.47; 240 of 1,000 random rules and 334 of 1,000 shuffled orders did as well (at most 5% may), and the deflated Sharpe ratio is 87.6% for 4 settings tried (95% is needed) [F13]."
+  },
+  {
+   "kind": "Fails at twice the cost",
+   "text": "Idea 3 on AAPL, version 4: at 20 basis points a side the rule ended at $12,923.14, holding throughout at $56,857.05; 186 of 1,000 random rules and 215 of 1,000 shuffled orders did as well (at most 5% may), and the deflated Sharpe ratio is 95.4% for 4 settings tried (95% is needed) [F14]."
+  },
+  {
+   "kind": "Not told apart from chance",
+   "text": "Idea 1 on KO, version 2: 959 of 1,000 random rules and 831 of 1,000 shuffled orders did as well (at most 5% may), and the deflated Sharpe ratio is 40.2% for 2 settings tried (95% is needed) [F12]."
+  },
+  {
+   "kind": "Not told apart from chance",
+   "text": "Idea 2 on SPY, version 4: 242 of 1,000 random rules and 332 of 1,000 shuffled orders did as well (at most 5% may), and the deflated Sharpe ratio is 89.5% for 4 settings tried (95% is needed) [F13]."
+  },
+  {
+   "kind": "Not told apart from chance",
+   "text": "Idea 3 on AAPL, version 4: 179 of 1,000 random rules and 212 of 1,000 shuffled orders did as well (at most 5% may), and the deflated Sharpe ratio is 96.3% for 4 settings tried (95% is needed) [F14]."
+  }
+ ],
+ "ideas": {
+  "summary": "3 ideas in 10 versions: 0 surviving, 3 dropped [F15].",
+  "cards": [
+   {
+    "id": 1,
+    "symbol": "KO",
+    "fate": "dropped",
+    "lines": [
+     [
+      "Written",
+      [
+       "Enter when the close is above the 100-day average and the RSI(14) is below 60; leave when the MACD line crosses below the MACD signal line [F12]."
+      ]
+     ],
+     [
+      "Versions tried",
+      [
+       "2 versions; 2 settings tried on KO by then [F12]."
+      ]
+     ],
+     [
+      "What the critic changed",
+      [
+       "For 'no better than holding after costs' the exit condition went from 'the MACD line crosses below the MACD signal line' to 'the MACD line crosses below zero' [F12]."
+      ]
+     ],
+     [
+      "Last version",
+      [
+       "40 trades; it ended at $9,919.21, holding throughout at $17,795.44, both after costs [F12]."
+      ]
+     ],
+     [
+      "The check that ended it",
+      [
+       "No better than holding after costs: The rule ended at $9,919.21, holding throughout at $17,795.44, both after costs [F12]."
+      ]
+     ]
+    ]
+   },
+   {
+    "id": 2,
+    "symbol": "SPY",
+    "fate": "dropped",
+    "lines": [
+     [
+      "Written",
+      [
+       "Enter when the close is above the 200-day average; leave when the close is below the 200-day average [F13]."
+      ]
+     ],
+     [
+      "Versions tried",
+      [
+       "4 versions; 4 settings tried on SPY by then [F13]."
+      ]
+     ],
+     [
+      "What the critic changed",
+      [
+       "For 'too few trades' the entry condition went from 'the close is above the 200-day average' to 'the close is above the 100-day average' [F13].",
+       "For 'too few trades' the entry condition went from 'the close is above the 100-day average' to 'the close is above the 50-day average' [F13].",
+       "For 'too few trades' the entry condition went from 'the close is above the 50-day average' to 'the close is above the 25-day average' [F13]."
+      ]
+     ],
+     [
+      "Last version",
+      [
+       "21 trades; it ended at $12,143.07, holding throughout at $23,915.26, both after costs [F13]."
+      ]
+     ],
+     [
+      "The check that ended it",
+      [
+       "Too few trades: 21 trades; at least 30 are needed [F13]."
+      ]
+     ]
+    ]
+   },
+   {
+    "id": 3,
+    "symbol": "AAPL",
+    "fate": "dropped",
+    "lines": [
+     [
+      "Written",
+      [
+       "Enter when the RSI(14) crosses above 50; leave when the RSI(14) crosses below 40 or the close is below the 50-day average [F14]."
+      ]
+     ],
+     [
+      "Versions tried",
+      [
+       "4 versions; 4 settings tried on AAPL by then [F14]."
+      ]
+     ],
+     [
+      "What the critic changed",
+      [
+       "For 'no better than holding after costs' the exit condition went from 'the close is below the 50-day average' to 'the close is below the 100-day average' [F14].",
+       "For 'too few trades' the entry condition went from 'the RSI(14) crosses above 50' to 'the RSI(14) is above 50' [F14].",
+       "For 'no better than holding after costs' the exit condition went from 'the close is below the 100-day average' to 'the close is below the 200-day average' [F14]."
+      ]
+     ],
+     [
+      "Last version",
+      [
+       "28 trades; it ended at $13,085.72, holding throughout at $56,970.88, both after costs [F14]."
+      ]
+     ],
+     [
+      "The check that ended it",
+      [
+       "Too few trades: 28 trades; at least 30 are needed [F14]."
+      ]
+     ]
+    ]
+   }
+  ]
+ },
+ "sources": [
+  {
+   "id": "F1",
+   "kind": "series",
+   "cite": "series raw.prices, AAPL, MSFT, KO, JNJ, WMT, SPY, QQQ, BTCUSDT, ETHUSDT (Yahoo Finance daily closes)",
+   "text": "newest stored close: 2026-12-21",
+   "url": null
+  },
+  {
+   "id": "F2",
+   "kind": "series",
+   "cite": "series raw.treasury_yields (US Treasury daily par yield curve)",
+   "text": "newest stored curve: 2026-12-21",
+   "url": null
+  },
+  {
+   "id": "F3",
+   "kind": "series",
+   "cite": "series OECD DF_FINMARK/GBR.M.IR3TIB",
+   "text": "United Kingdom, 3-month interbank rate: newest value known is for February 2026",
+   "url": null
+  },
+  {
+   "id": "F4",
+   "kind": "series",
+   "cite": "series FRED NAEXKP01NZQ657S",
+   "text": "New Zealand, real GDP growth: newest value known is for the quarter to June 2026",
+   "url": null
+  },
+  {
+   "id": "F5",
+   "kind": "series",
+   "cite": "series FRED NAEXKP01NOQ657S",
+   "text": "Norway, real GDP growth: newest value known is for the quarter to June 2026",
+   "url": null
+  },
+  {
+   "id": "F6",
+   "kind": "series",
+   "cite": "series OECD DF_PRICES_C2018_ALL/JPN.M.N.CPI.PA._T.N.GY",
+   "text": "Japan, consumer price inflation: 2.50% on a year earlier for November 2026, known from 2027-01-01; for October 2026 it is 2.30% on a year earlier",
+   "url": null
+  },
+  {
+   "id": "F7",
+   "kind": "series",
+   "cite": "series OECD DF_PRICES_ALL/GBR.M.N.CPI.PA._T.N.GY",
+   "text": "United Kingdom, consumer price inflation: 3.60% on a year earlier for November 2026, known from 2027-01-01; for October 2026 it is 3.70% on a year earlier",
+   "url": null
+  },
+  {
+   "id": "F8",
+   "kind": "series",
+   "cite": "series OECD DF_PRICES_ALL/CAN.M.N.CPI.PA._T.N.GY",
+   "text": "Canada, consumer price inflation: 2.36% on a year earlier for November 2026, known from 2027-01-01; for October 2026 it is 3.09% on a year earlier",
+   "url": null
+  },
+  {
+   "id": "F9",
+   "kind": "series",
+   "cite": "series OECD DF_PRICES_C2018_ALL/CHE.M.N.CPI.PA._T.N.GY",
+   "text": "Switzerland, consumer price inflation: 1.40% on a year earlier for November 2026, known from 2027-01-01; for October 2026 it is 1.46% on a year earlier",
+   "url": null
+  },
+  {
+   "id": "F10",
+   "kind": "series",
+   "cite": "series OECD DF_PRICES_C2018_ALL/SWE.M.N.CPI.PA._T.N.GY",
+   "text": "Sweden, consumer price inflation: 1.87% on a year earlier for November 2026, known from 2027-01-01; for October 2026 it is 0.91% on a year earlier",
+   "url": null
+  },
+  {
+   "id": "F11",
+   "kind": "series",
+   "cite": "series OECD DF_PRICES_C2018_ALL/NOR.M.N.CPI.PA._T.N.GY",
+   "text": "Norway, consumer price inflation: 3.27% on a year earlier for November 2026, known from 2027-01-01; for October 2026 it is 3.57% on a year earlier",
+   "url": null
+  },
+  {
+   "id": "F12",
+   "kind": "run",
+   "cite": "stored run: rule log, idea 1 on KO, 2027-01-01",
+   "text": "idea 1 on KO, 2 versions, dropped. version 1: Enter when the close is above the 100-day average and the RSI(14) is below 60; leave when the MACD line crosses below the MACD signal line.; 77 trades, $10,683.71 against $17,795.44, 1 setting tried. 77 trades; at least 30 are needed.. The rule ended at $10,683.71, holding throughout at $17,795.44, both after costs.. 554 of 1,000 random rules and 434 of 1,000 shuffled orders did as well (at most 5% may), and the deflated Sharpe ratio is 74.2% for 1 setting tried (95% is needed).. At 20 basis points a side the rule ended at $10,070.87, holding throughout at $17,759.89; 575 of 1,000 random rules and 529 of 1,000 shuffled orders did as well (at most 5% may), and the deflated Sharpe ratio is 54.7% for 1 setting tried (95% is needed).. The best trade, opened 2020-01-08, made $507.80 and all trades together $683.71, so it made 74.3% of the profit (at most 50% may be one trade's).. version 2: Enter when the close is above the 100-day average and the RSI(14) is below 60; leave when the MACD line crosses below zero.; 40 trades, $9,919.21 against $17,795.44, 2 settings tried. changed: the MACD line crosses below the MACD signal line to the MACD line crosses below zero. 40 trades; at least 30 are needed.. The rule ended at $9,919.21, holding throughout at $17,795.44, both after costs.. 959 of 1,000 random rules and 831 of 1,000 shuffled orders did as well (at most 5% may), and the deflated Sharpe ratio is 40.2% for 2 settings tried (95% is needed).. At 20 basis points a side the rule ended at $9,623.07, holding throughout at $17,759.89; 957 of 1,000 random rules and 846 of 1,000 shuffled orders did as well (at most 5% may), and the deflated Sharpe ratio is 31.0% for 2 settings tried (95% is needed).. There is no profit to share out: the trades made -$80.79 together.",
+   "url": null
+  },
+  {
+   "id": "F13",
+   "kind": "run",
+   "cite": "stored run: rule log, idea 2 on SPY, 2027-01-01",
+   "text": "idea 2 on SPY, 4 versions, dropped. version 1: Enter when the close is above the 200-day average; leave when the close is below the 200-day average.; 27 trades, $12,029.29 against $23,915.26, 1 setting tried. 27 trades; at least 30 are needed.. The rule ended at $12,029.29, holding throughout at $23,915.26, both after costs.. 266 of 1,000 random rules and 374 of 1,000 shuffled orders did as well (at most 5% may), and the deflated Sharpe ratio is 91.1% for 1 setting tried (95% is needed).. At 20 basis points a side the rule ended at $11,818.57, holding throughout at $23,867.47; 260 of 1,000 random rules and 380 of 1,000 shuffled orders did as well (at most 5% may), and the deflated Sharpe ratio is 89.1% for 1 setting tried (95% is needed).. The best trade, opened 2023-11-03, made $1,105.89 and all trades together $2,029.29, so it made 54.5% of the profit (at most 50% may be one trade's).. version 2: Enter when the close is above the 100-day average; leave when the close is below the 200-day average.; 18 trades, $12,404.42 against $23,915.26, 2 settings tried. changed: the close is above the 200-day average to the close is above the 100-day average. 18 trades; at least 30 are needed.. The rule ended at $12,404.42, holding throughout at $23,915.26, both after costs.. 163 of 1,000 random rules and 242 of 1,000 shuffled orders did as well (at most 5% may), and the deflated Sharpe ratio is 93.0% for 2 settings tried (95% is needed).. At 20 basis points a side the rule ended at $12,247.19, holding throughout at $23,867.47; 165 of 1,000 random rules and 239 of 1,000 shuffled orders did as well (at most 5% may), and the deflated Sharpe ratio is 91.8% for 2 settings tried (95% is needed).. The best trade, opened 2023-11-13, made $1,167.71 and all trades together $2,404.42, so it made 48.6% of the profit (at most 50% may be one trade's).. version 3: Enter when the close is above the 50-day average; leave when the close is below the 200-day average.; 21 trades, $11,766.77 against $23,915.26, 3 settings tried. changed: the close is above the 100-day average to the close is above the 50-day average. 21 trades; at least 30 are needed.. The rule ended at $11,766.77, holding throughout at $23,915.26, both after costs.. 328 of 1,000 random rules and 452 of 1,000 shuffled orders did as well (at most 5% may), and the deflated Sharpe ratio is 85.7% for 3 settings tried (95% is needed).. At 20 basis points a side the rule ended at $11,590.79, holding throughout at $23,867.47; 335 of 1,000 random rules and 451 of 1,000 shuffled orders did as well (at most 5% may), and the deflated Sharpe ratio is 83.2% for 3 settings tried (95% is needed).. The best trade, opened 2023-11-06, made $1,064.66 and all trades together $1,766.77, so it made 60.3% of the profit (at most 50% may be one trade's).. version 4: Enter when the close is above the 25-day average; leave when the close is below the 200-day average.; 21 trades, $12,143.07 against $23,915.26, 4 settings tried. changed: the close is above the 50-day average to the close is above the 25-day average. 21 trades; at least 30 are needed.. The rule ended at $12,143.07, holding throughout at $23,915.26, both after costs.. 242 of 1,000 random rules and 332 of 1,000 shuffled orders did as well (at most 5% may), and the deflated Sharpe ratio is 89.5% for 4 settings tried (95% is needed).. At 20 basis points a side the rule ended at $11,969.20, holding throughout at $23,867.47; 240 of 1,000 random rules and 334 of 1,000 shuffled orders did as well (at most 5% may), and the deflated Sharpe ratio is 87.6% for 4 settings tried (95% is needed).. The best trade, opened 2023-11-03, made $1,116.36 and all trades together $2,143.07, so it made 52.1% of the profit (at most 50% may be one trade's).",
+   "url": null
+  },
+  {
+   "id": "F14",
+   "kind": "run",
+   "cite": "stored run: rule log, idea 3 on AAPL, 2027-01-01",
+   "text": "idea 3 on AAPL, 4 versions, dropped. version 1: Enter when the RSI(14) crosses above 50; leave when the RSI(14) crosses below 40 or the close is below the 50-day average.; 35 trades, $13,464.55 against $64,489.24, 1 setting tried. 35 trades; at least 30 are needed.. The rule ended at $13,464.55, holding throughout at $64,489.24, both after costs.. 71 of 1,000 random rules and 62 of 1,000 shuffled orders did as well (at most 5% may), and the deflated Sharpe ratio is 99.6% for 1 setting tried (95% is needed).. At 20 basis points a side the rule ended at $13,255.35, holding throughout at $64,360.38; 69 of 1,000 random rules and 64 of 1,000 shuffled orders did as well (at most 5% may), and the deflated Sharpe ratio is 99.4% for 1 setting tried (95% is needed).. The best trade, opened 2019-08-27, made $907.93 and all trades together $3,464.55, so it made 26.2% of the profit (at most 50% may be one trade's).. version 2: Enter when the RSI(14) crosses above 50; leave when the RSI(14) crosses below 40 or the close is below the 100-day average.; 21 trades, $11,952.76 against $58,074.85, 2 settings tried. changed: the close is below the 50-day average to the close is below the 100-day average. 21 trades; at least 30 are needed.. The rule ended at $11,952.76, holding throughout at $58,074.85, both after costs.. 284 of 1,000 random rules and 363 of 1,000 shuffled orders did as well (at most 5% may), and the deflated Sharpe ratio is 91.0% for 2 settings tried (95% is needed).. At 20 basis points a side the rule ended at $11,842.42, holding throughout at $57,958.82; 282 of 1,000 random rules and 364 of 1,000 shuffled orders did as well (at most 5% may), and the deflated Sharpe ratio is 89.5% for 2 settings tried (95% is needed).. The best trade, opened 2019-08-09, made $1,080.84 and all trades together $1,952.76, so it made 55.3% of the profit (at most 50% may be one trade's).. version 3: Enter when the RSI(14) is above 50; leave when the RSI(14) crosses below 40 or the close is below the 100-day average.; 34 trades, $13,578.89 against $58,074.85, 3 settings tried. changed: the RSI(14) crosses above 50 to the RSI(14) is above 50. 34 trades; at least 30 are needed.. The rule ended at $13,578.89, holding throughout at $58,074.85, both after costs.. 131 of 1,000 random rules and 139 of 1,000 shuffled orders did as well (at most 5% may), and the deflated Sharpe ratio is 97.3% for 3 settings tried (95% is needed).. At 20 basis points a side the rule ended at $13,377.84, holding throughout at $57,958.82; 132 of 1,000 random rules and 140 of 1,000 shuffled orders did as well (at most 5% may), and the deflated Sharpe ratio is 96.5% for 3 settings tried (95% is needed).. The best trade, opened 2019-08-09, made $1,081.04 and all trades together $3,578.89, so it made 30.2% of the profit (at most 50% may be one trade's).. version 4: Enter when the RSI(14) is above 50; leave when the RSI(14) crosses below 40 or the close is below the 200-day average.; 28 trades, $13,085.72 against $56,970.88, 4 settings tried. changed: the close is below the 100-day average to the close is below the 200-day average. 28 trades; at least 30 are needed.. The rule ended at $13,085.72, holding throughout at $56,970.88, both after costs.. 179 of 1,000 random rules and 212 of 1,000 shuffled orders did as well (at most 5% may), and the deflated Sharpe ratio is 96.3% for 4 settings tried (95% is needed).. At 20 basis points a side the rule ended at $12,923.14, holding throughout at $56,857.05; 186 of 1,000 random rules and 215 of 1,000 shuffled orders did as well (at most 5% may), and the deflated Sharpe ratio is 95.4% for 4 settings tried (95% is needed).. The best trade, opened 2019-08-09, made $1,044.60 and all trades together $3,085.72, so it made 33.9% of the profit (at most 50% may be one trade's).",
+   "url": null
+  },
+  {
+   "id": "F15",
+   "kind": "run",
+   "cite": "stored runs: rule log, 2026-12-28 to 2027-01-03",
+   "text": "3 ideas in 10 versions: 0 surviving, 3 dropped",
+   "url": null
+  }
+ ],
+ "runs": [
+  {
+   "id": 1,
+   "symbol": "KO",
+   "period": "all",
+   "through": "2024-06-20",
+   "status": "dropped",
+   "ended_by": "hold",
+   "reason": "The table has no step left for this check that was not tried before.",
+   "started_at": "2027-01-01T23:10:12",
+   "versions": [
+    {
+     "number": 1,
+     "sentence": "Buy when the close is above the 100-day average and the RSI(14) is below 60; sell when the MACD line crosses below the MACD signal line.",
+     "code": "sell = crosses_below(macd(close), macd_signal(close))\nbuy  = close > sma(close, 100) and rsi(close, 14) < 60 and not sell",
+     "settings": {
+      "cost_bps": 10.0,
+      "stop_atr": 2.0,
+      "risk_pct": 1.0,
+      "daily_loss_pct": 2.0,
+      "drawdown_pct": 20.0,
+      "rsi_low": 30.0,
+      "rsi_high": 70.0
+     },
+     "change": null,
+     "checks": [
+      {
+       "key": "trades",
+       "passed": true,
+       "text": "77 trades; at least 30 are needed."
+      },
+      {
+       "key": "hold",
+       "passed": false,
+       "text": "The rule ended at $10,683.71, buy and hold at $17,795.44, both after costs."
+      },
+      {
+       "key": "chance",
+       "passed": false,
+       "text": "554 of 1,000 random rules and 434 of 1,000 shuffled orders did as well (at most 5% may), and the deflated Sharpe ratio is 74.2% for 1 setting tried (95% is needed)."
+      },
+      {
+       "key": "cost",
+       "passed": false,
+       "text": "At 20 basis points a side the rule ended at $10,070.87, buy and hold at $17,759.89; 575 of 1,000 random rules and 529 of 1,000 shuffled orders did as well (at most 5% may), and the deflated Sharpe ratio is 54.7% for 1 setting tried (95% is needed)."
+      },
+      {
+       "key": "one trade",
+       "passed": false,
+       "text": "The best trade, bought 2020-01-08, made $507.80 and all trades together $683.71, so it made 74.3% of the profit (at most 50% may be one trade's)."
+      }
+     ],
+     "trades": 77,
+     "final": 10683.71,
+     "hold_final": 17795.44,
+     "sharpe": 0.015414267903993695,
+     "trials": 1
+    },
+    {
+     "number": 2,
+     "sentence": "Buy when the close is above the 100-day average and the RSI(14) is below 60; sell when the MACD line crosses below zero.",
+     "code": "sell = crosses_below(macd(close), 0)\nbuy  = close > sma(close, 100) and rsi(close, 14) < 60 and not sell",
+     "settings": {
+      "cost_bps": 10.0,
+      "stop_atr": 2.0,
+      "risk_pct": 1.0,
+      "daily_loss_pct": 2.0,
+      "drawdown_pct": 20.0,
+      "rsi_low": 30.0,
+      "rsi_high": 70.0
+     },
+     "change": {
+      "check": "hold",
+      "where": "sell condition",
+      "old": "the MACD line crosses below the MACD signal line",
+      "new": "the MACD line crosses below zero",
+      "why": "The rule leaves too early to keep up with holding, so the sell condition that held at the most closes is made to hold less readily."
+     },
+     "checks": [
+      {
+       "key": "trades",
+       "passed": true,
+       "text": "40 trades; at least 30 are needed."
+      },
+      {
+       "key": "hold",
+       "passed": false,
+       "text": "The rule ended at $9,919.21, buy and hold at $17,795.44, both after costs."
+      },
+      {
+       "key": "chance",
+       "passed": false,
+       "text": "959 of 1,000 random rules and 831 of 1,000 shuffled orders did as well (at most 5% may), and the deflated Sharpe ratio is 40.2% for 2 settings tried (95% is needed)."
+      },
+      {
+       "key": "cost",
+       "passed": false,
+       "text": "At 20 basis points a side the rule ended at $9,623.07, buy and hold at $17,759.89; 957 of 1,000 random rules and 846 of 1,000 shuffled orders did as well (at most 5% may), and the deflated Sharpe ratio is 31.0% for 2 settings tried (95% is needed)."
+      },
+      {
+       "key": "one trade",
+       "passed": false,
+       "text": "There is no profit to share out: the trades made -$80.79 together."
+      }
+     ],
+     "trades": 40,
+     "final": 9919.21,
+     "hold_final": 17795.44,
+     "sharpe": -0.0001407716873596171,
+     "trials": 2
+    }
+   ]
+  },
+  {
+   "id": 2,
+   "symbol": "SPY",
+   "period": "all",
+   "through": "2024-06-20",
+   "status": "dropped",
+   "ended_by": "trades",
+   "reason": "Three rewrites are the most, and version 4 still fails a check.",
+   "started_at": "2027-01-01T23:10:28",
+   "versions": [
+    {
+     "number": 1,
+     "sentence": "Buy when the close is above the 200-day average; sell when the close is below the 200-day average.",
+     "code": "sell = close < sma(close, 200)\nbuy  = close > sma(close, 200) and not sell",
+     "settings": {
+      "cost_bps": 10.0,
+      "stop_atr": 2.0,
+      "risk_pct": 1.0,
+      "daily_loss_pct": 2.0,
+      "drawdown_pct": 20.0,
+      "rsi_low": 30.0,
+      "rsi_high": 70.0
+     },
+     "change": null,
+     "checks": [
+      {
+       "key": "trades",
+       "passed": false,
+       "text": "27 trades; at least 30 are needed."
+      },
+      {
+       "key": "hold",
+       "passed": false,
+       "text": "The rule ended at $12,029.29, buy and hold at $23,915.26, both after costs."
+      },
+      {
+       "key": "chance",
+       "passed": false,
+       "text": "266 of 1,000 random rules and 374 of 1,000 shuffled orders did as well (at most 5% may), and the deflated Sharpe ratio is 91.1% for 1 setting tried (95% is needed)."
+      },
+      {
+       "key": "cost",
+       "passed": false,
+       "text": "At 20 basis points a side the rule ended at $11,818.57, buy and hold at $23,867.47; 260 of 1,000 random rules and 380 of 1,000 shuffled orders did as well (at most 5% may), and the deflated Sharpe ratio is 89.1% for 1 setting tried (95% is needed)."
+      },
+      {
+       "key": "one trade",
+       "passed": false,
+       "text": "The best trade, bought 2023-11-03, made $1,105.89 and all trades together $2,029.29, so it made 54.5% of the profit (at most 50% may be one trade's)."
+      }
+     ],
+     "trades": 27,
+     "final": 12029.29,
+     "hold_final": 23915.26,
+     "sharpe": 0.03443580319718744,
+     "trials": 1
+    },
+    {
+     "number": 2,
+     "sentence": "Buy when the close is above the 100-day average; sell when the close is below the 200-day average.",
+     "code": "sell = close < sma(close, 200)\nbuy  = close > sma(close, 100) and not sell",
+     "settings": {
+      "cost_bps": 10.0,
+      "stop_atr": 2.0,
+      "risk_pct": 1.0,
+      "daily_loss_pct": 2.0,
+      "drawdown_pct": 20.0,
+      "rsi_low": 30.0,
+      "rsi_high": 70.0
+     },
+     "change": {
+      "check": "trades",
+      "where": "buy condition",
+      "old": "the close is above the 200-day average",
+      "new": "the close is above the 100-day average",
+      "why": "The buy condition that held at the fewest closes holds the trades down, so it is made to hold more readily."
+     },
+     "checks": [
+      {
+       "key": "trades",
+       "passed": false,
+       "text": "18 trades; at least 30 are needed."
+      },
+      {
+       "key": "hold",
+       "passed": false,
+       "text": "The rule ended at $12,404.42, buy and hold at $23,915.26, both after costs."
+      },
+      {
+       "key": "chance",
+       "passed": false,
+       "text": "163 of 1,000 random rules and 242 of 1,000 shuffled orders did as well (at most 5% may), and the deflated Sharpe ratio is 93.0% for 2 settings tried (95% is needed)."
+      },
+      {
+       "key": "cost",
+       "passed": false,
+       "text": "At 20 basis points a side the rule ended at $12,247.19, buy and hold at $23,867.47; 165 of 1,000 random rules and 239 of 1,000 shuffled orders did as well (at most 5% may), and the deflated Sharpe ratio is 91.8% for 2 settings tried (95% is needed)."
+      },
+      {
+       "key": "one trade",
+       "passed": true,
+       "text": "The best trade, bought 2023-11-13, made $1,167.71 and all trades together $2,404.42, so it made 48.6% of the profit (at most 50% may be one trade's)."
+      }
+     ],
+     "trades": 18,
+     "final": 12404.42,
+     "hold_final": 23915.26,
+     "sharpe": 0.040066229298369345,
+     "trials": 2
+    },
+    {
+     "number": 3,
+     "sentence": "Buy when the close is above the 50-day average; sell when the close is below the 200-day average.",
+     "code": "sell = close < sma(close, 200)\nbuy  = close > sma(close, 50) and not sell",
+     "settings": {
+      "cost_bps": 10.0,
+      "stop_atr": 2.0,
+      "risk_pct": 1.0,
+      "daily_loss_pct": 2.0,
+      "drawdown_pct": 20.0,
+      "rsi_low": 30.0,
+      "rsi_high": 70.0
+     },
+     "change": {
+      "check": "trades",
+      "where": "buy condition",
+      "old": "the close is above the 100-day average",
+      "new": "the close is above the 50-day average",
+      "why": "The buy condition that held at the fewest closes holds the trades down, so it is made to hold more readily."
+     },
+     "checks": [
+      {
+       "key": "trades",
+       "passed": false,
+       "text": "21 trades; at least 30 are needed."
+      },
+      {
+       "key": "hold",
+       "passed": false,
+       "text": "The rule ended at $11,766.77, buy and hold at $23,915.26, both after costs."
+      },
+      {
+       "key": "chance",
+       "passed": false,
+       "text": "328 of 1,000 random rules and 452 of 1,000 shuffled orders did as well (at most 5% may), and the deflated Sharpe ratio is 85.7% for 3 settings tried (95% is needed)."
+      },
+      {
+       "key": "cost",
+       "passed": false,
+       "text": "At 20 basis points a side the rule ended at $11,590.79, buy and hold at $23,867.47; 335 of 1,000 random rules and 451 of 1,000 shuffled orders did as well (at most 5% may), and the deflated Sharpe ratio is 83.2% for 3 settings tried (95% is needed)."
+      },
+      {
+       "key": "one trade",
+       "passed": false,
+       "text": "The best trade, bought 2023-11-06, made $1,064.66 and all trades together $1,766.77, so it made 60.3% of the profit (at most 50% may be one trade's)."
+      }
+     ],
+     "trades": 21,
+     "final": 11766.77,
+     "hold_final": 23915.26,
+     "sharpe": 0.031020572462678232,
+     "trials": 3
+    },
+    {
+     "number": 4,
+     "sentence": "Buy when the close is above the 25-day average; sell when the close is below the 200-day average.",
+     "code": "sell = close < sma(close, 200)\nbuy  = close > sma(close, 25) and not sell",
+     "settings": {
+      "cost_bps": 10.0,
+      "stop_atr": 2.0,
+      "risk_pct": 1.0,
+      "daily_loss_pct": 2.0,
+      "drawdown_pct": 20.0,
+      "rsi_low": 30.0,
+      "rsi_high": 70.0
+     },
+     "change": {
+      "check": "trades",
+      "where": "buy condition",
+      "old": "the close is above the 50-day average",
+      "new": "the close is above the 25-day average",
+      "why": "The buy condition that held at the fewest closes holds the trades down, so it is made to hold more readily."
+     },
+     "checks": [
+      {
+       "key": "trades",
+       "passed": false,
+       "text": "21 trades; at least 30 are needed."
+      },
+      {
+       "key": "hold",
+       "passed": false,
+       "text": "The rule ended at $12,143.07, buy and hold at $23,915.26, both after costs."
+      },
+      {
+       "key": "chance",
+       "passed": false,
+       "text": "242 of 1,000 random rules and 332 of 1,000 shuffled orders did as well (at most 5% may), and the deflated Sharpe ratio is 89.5% for 4 settings tried (95% is needed)."
+      },
+      {
+       "key": "cost",
+       "passed": false,
+       "text": "At 20 basis points a side the rule ended at $11,969.20, buy and hold at $23,867.47; 240 of 1,000 random rules and 334 of 1,000 shuffled orders did as well (at most 5% may), and the deflated Sharpe ratio is 87.6% for 4 settings tried (95% is needed)."
+      },
+      {
+       "key": "one trade",
+       "passed": false,
+       "text": "The best trade, bought 2023-11-03, made $1,116.36 and all trades together $2,143.07, so it made 52.1% of the profit (at most 50% may be one trade's)."
+      }
+     ],
+     "trades": 21,
+     "final": 12143.07,
+     "hold_final": 23915.26,
+     "sharpe": 0.03601335432585154,
+     "trials": 4
+    }
+   ]
+  },
+  {
+   "id": 3,
+   "symbol": "AAPL",
+   "period": "all",
+   "through": "2024-06-20",
+   "status": "dropped",
+   "ended_by": "trades",
+   "reason": "Three rewrites are the most, and version 4 still fails a check.",
+   "started_at": "2027-01-01T23:10:45",
+   "versions": [
+    {
+     "number": 1,
+     "sentence": "Buy when the RSI(14) crosses above 50; sell when the RSI(14) crosses below 40 or the close is below the 50-day average.",
+     "code": "sell = crosses_below(rsi(close, 14), 40) or close < sma(close, 50)\nbuy  = crosses_above(rsi(close, 14), 50) and not sell",
+     "settings": {
+      "cost_bps": 10.0,
+      "stop_atr": 2.0,
+      "risk_pct": 1.0,
+      "daily_loss_pct": 2.0,
+      "drawdown_pct": 20.0,
+      "rsi_low": 30.0,
+      "rsi_high": 70.0
+     },
+     "change": null,
+     "checks": [
+      {
+       "key": "trades",
+       "passed": true,
+       "text": "35 trades; at least 30 are needed."
+      },
+      {
+       "key": "hold",
+       "passed": false,
+       "text": "The rule ended at $13,464.55, buy and hold at $64,489.24, both after costs."
+      },
+      {
+       "key": "chance",
+       "passed": false,
+       "text": "71 of 1,000 random rules and 62 of 1,000 shuffled orders did as well (at most 5% may), and the deflated Sharpe ratio is 99.6% for 1 setting tried (95% is needed)."
+      },
+      {
+       "key": "cost",
+       "passed": false,
+       "text": "At 20 basis points a side the rule ended at $13,255.35, buy and hold at $64,360.38; 69 of 1,000 random rules and 64 of 1,000 shuffled orders did as well (at most 5% may), and the deflated Sharpe ratio is 99.4% for 1 setting tried (95% is needed)."
+      },
+      {
+       "key": "one trade",
+       "passed": true,
+       "text": "The best trade, bought 2019-08-27, made $907.93 and all trades together $3,464.55, so it made 26.2% of the profit (at most 50% may be one trade's)."
+      }
+     ],
+     "trades": 35,
+     "final": 13464.55,
+     "hold_final": 64489.24,
+     "sharpe": 0.06260607741640427,
+     "trials": 1
+    },
+    {
+     "number": 2,
+     "sentence": "Buy when the RSI(14) crosses above 50; sell when the RSI(14) crosses below 40 or the close is below the 100-day average.",
+     "code": "sell = crosses_below(rsi(close, 14), 40) or close < sma(close, 100)\nbuy  = crosses_above(rsi(close, 14), 50) and not sell",
+     "settings": {
+      "cost_bps": 10.0,
+      "stop_atr": 2.0,
+      "risk_pct": 1.0,
+      "daily_loss_pct": 2.0,
+      "drawdown_pct": 20.0,
+      "rsi_low": 30.0,
+      "rsi_high": 70.0
+     },
+     "change": {
+      "check": "hold",
+      "where": "sell condition",
+      "old": "the close is below the 50-day average",
+      "new": "the close is below the 100-day average",
+      "why": "The rule leaves too early to keep up with holding, so the sell condition that held at the most closes is made to hold less readily."
+     },
+     "checks": [
+      {
+       "key": "trades",
+       "passed": false,
+       "text": "21 trades; at least 30 are needed."
+      },
+      {
+       "key": "hold",
+       "passed": false,
+       "text": "The rule ended at $11,952.76, buy and hold at $58,074.85, both after costs."
+      },
+      {
+       "key": "chance",
+       "passed": false,
+       "text": "284 of 1,000 random rules and 363 of 1,000 shuffled orders did as well (at most 5% may), and the deflated Sharpe ratio is 91.0% for 2 settings tried (95% is needed)."
+      },
+      {
+       "key": "cost",
+       "passed": false,
+       "text": "At 20 basis points a side the rule ended at $11,842.42, buy and hold at $57,958.82; 282 of 1,000 random rules and 364 of 1,000 shuffled orders did as well (at most 5% may), and the deflated Sharpe ratio is 89.5% for 2 settings tried (95% is needed)."
+      },
+      {
+       "key": "one trade",
+       "passed": false,
+       "text": "The best trade, bought 2019-08-09, made $1,080.84 and all trades together $1,952.76, so it made 55.3% of the profit (at most 50% may be one trade's)."
+      }
+     ],
+     "trades": 21,
+     "final": 11952.76,
+     "hold_final": 58074.85,
+     "sharpe": 0.04031183889690738,
+     "trials": 2
+    },
+    {
+     "number": 3,
+     "sentence": "Buy when the RSI(14) is above 50; sell when the RSI(14) crosses below 40 or the close is below the 100-day average.",
+     "code": "sell = crosses_below(rsi(close, 14), 40) or close < sma(close, 100)\nbuy  = rsi(close, 14) > 50 and not sell",
+     "settings": {
+      "cost_bps": 10.0,
+      "stop_atr": 2.0,
+      "risk_pct": 1.0,
+      "daily_loss_pct": 2.0,
+      "drawdown_pct": 20.0,
+      "rsi_low": 30.0,
+      "rsi_high": 70.0
+     },
+     "change": {
+      "check": "trades",
+      "where": "buy condition",
+      "old": "the RSI(14) crosses above 50",
+      "new": "the RSI(14) is above 50",
+      "why": "The buy condition that held at the fewest closes holds the trades down, so it is made to hold more readily."
+     },
+     "checks": [
+      {
+       "key": "trades",
+       "passed": true,
+       "text": "34 trades; at least 30 are needed."
+      },
+      {
+       "key": "hold",
+       "passed": false,
+       "text": "The rule ended at $13,578.89, buy and hold at $58,074.85, both after costs."
+      },
+      {
+       "key": "chance",
+       "passed": false,
+       "text": "131 of 1,000 random rules and 139 of 1,000 shuffled orders did as well (at most 5% may), and the deflated Sharpe ratio is 97.3% for 3 settings tried (95% is needed)."
+      },
+      {
+       "key": "cost",
+       "passed": false,
+       "text": "At 20 basis points a side the rule ended at $13,377.84, buy and hold at $57,958.82; 132 of 1,000 random rules and 140 of 1,000 shuffled orders did as well (at most 5% may), and the deflated Sharpe ratio is 96.5% for 3 settings tried (95% is needed)."
+      },
+      {
+       "key": "one trade",
+       "passed": true,
+       "text": "The best trade, bought 2019-08-09, made $1,081.04 and all trades together $3,578.89, so it made 30.2% of the profit (at most 50% may be one trade's)."
+      }
+     ],
+     "trades": 34,
+     "final": 13578.89,
+     "hold_final": 58074.85,
+     "sharpe": 0.05597990275104028,
+     "trials": 3
+    },
+    {
+     "number": 4,
+     "sentence": "Buy when the RSI(14) is above 50; sell when the RSI(14) crosses below 40 or the close is below the 200-day average.",
+     "code": "sell = crosses_below(rsi(close, 14), 40) or close < sma(close, 200)\nbuy  = rsi(close, 14) > 50 and not sell",
+     "settings": {
+      "cost_bps": 10.0,
+      "stop_atr": 2.0,
+      "risk_pct": 1.0,
+      "daily_loss_pct": 2.0,
+      "drawdown_pct": 20.0,
+      "rsi_low": 30.0,
+      "rsi_high": 70.0
+     },
+     "change": {
+      "check": "hold",
+      "where": "sell condition",
+      "old": "the close is below the 100-day average",
+      "new": "the close is below the 200-day average",
+      "why": "The rule leaves too early to keep up with holding, so the sell condition that held at the most closes is made to hold less readily."
+     },
+     "checks": [
+      {
+       "key": "trades",
+       "passed": false,
+       "text": "28 trades; at least 30 are needed."
+      },
+      {
+       "key": "hold",
+       "passed": false,
+       "text": "The rule ended at $13,085.72, buy and hold at $56,970.88, both after costs."
+      },
+      {
+       "key": "chance",
+       "passed": false,
+       "text": "179 of 1,000 random rules and 212 of 1,000 shuffled orders did as well (at most 5% may), and the deflated Sharpe ratio is 96.3% for 4 settings tried (95% is needed)."
+      },
+      {
+       "key": "cost",
+       "passed": false,
+       "text": "At 20 basis points a side the rule ended at $12,923.14, buy and hold at $56,857.05; 186 of 1,000 random rules and 215 of 1,000 shuffled orders did as well (at most 5% may), and the deflated Sharpe ratio is 95.4% for 4 settings tried (95% is needed)."
+      },
+      {
+       "key": "one trade",
+       "passed": true,
+       "text": "The best trade, bought 2019-08-09, made $1,044.60 and all trades together $3,085.72, so it made 33.9% of the profit (at most 50% may be one trade's)."
+      }
+     ],
+     "trades": 28,
+     "final": 13085.72,
+     "hold_final": 56970.88,
+     "sharpe": 0.05413146375732176,
+     "trials": 4
+    }
+   ]
+  }
+ ]
+}

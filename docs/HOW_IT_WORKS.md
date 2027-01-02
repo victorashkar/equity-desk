@@ -2750,6 +2750,200 @@ changed; another checks that the opening is on record before the first
 sealed price is read. A planted trend passes. The view trace plays the rule and
 two of its random rules again for all 100 companies.
 
+### Writing a rule of your own, and a critic that may change it three times
+
+Four fixed rules cannot say what you have in mind. Beside them is a text box:
+
+> buy when the close is above the 100-day average and RSI is below 60, sell when MACD falls below its signal
+
+**Reading the sentence.** A small written grammar (`rule_text.py`) cuts it into
+words and looks each one up. It needs no AI model. It knows the close, N-day
+averages, RSI, MACD and its signal, the Bollinger bands and the ATR, and the
+words that compare them. Press "Read it back" and you see what it understood,
+once as a sentence and once as the comparisons the test will make. Nothing runs
+until you press "Run this rule".
+
+It never guesses. One word it does not know and the whole sentence is refused,
+with the word: "Not understood: 'vwap'." It also refuses
+
+- a rule without a sell condition, because the test would never know when to leave;
+- a price target such as "sell at $200": you chose 200 by looking at this chart,
+  so of course it fits this chart;
+- a question about today, such as "should I buy now?";
+- "and" mixed with "or" in one part, which can be read in two ways.
+
+One detail matters. "RSI *is* below 40" can be true for weeks. "RSI *falls*
+below 40" is true on one day: at or above 40 at the close before, below it at
+this one. Your text is never run as a program; it becomes a small table of
+conditions, and the test reads the table. If you have a local Ollama model, a button lets
+it suggest a sentence. That sentence goes into the text box and through the
+same grammar, and you still have to confirm it.
+
+**The skeptic.** After a run, five questions are asked in this order:
+
+1. Were there fewer than 30 trades?
+2. Did it end no higher than buy and hold, after costs?
+3. Can it not be told apart from chance (the test above)?
+4. Does it fail question 2 or 3 at twice the cost?
+5. Did one trade make more than half of the profit?
+
+**The critic.** It looks at the first failure only, and changes one thing by one
+step, from a table written beforehand:
+
+| First failure | What is changed | How |
+|---|---|---|
+| Too few trades | the buy condition that held on the fewest days | easier to meet |
+| No better than holding | the sell condition that held on the most days | harder to meet |
+| Not told apart from chance | the buy condition that held on the most days | harder to meet |
+| Fails at twice the cost | the stop | 1 ATR further away |
+| One trade earns most | the sell condition that held on the fewest days | easier to meet |
+
+A step is 10 points of RSI, half or twice the days of an average, 1 point of the
+ATR's percentage, the next Bollinger band, MACD against zero instead of its signal (or the
+reverse), or "crosses" turned into "is". The old and the new condition stand side
+by side. Then the questions are asked again. After three rewrites it stops,
+whatever the result.
+
+**Why only three, and why one at a time?** Give a tailor endless alterations and
+any suit will fit the customer in the shop, and nobody else. A rule altered
+until it fits one price history is the same. So the alterations are few, they
+come from a fixed table instead of from looking at what would have worked, and each
+one is paid for: every version is counted as a setting tried, and the deflated
+Sharpe ratio asks for more proof with each. An idea that was dropped cannot be
+handed in again to get three more rewrites. The sealed last quarter is not read
+at any point. Opening it is still the separate button, once per symbol.
+
+**One idea from start to end.** Citigroup, "buy when RSI rises above 50, sell when
+RSI falls below 40 or the close is below the 50-day average", with no other
+setting tried on Citigroup before:
+
+| Version | The one change | Trades | Ended at | Holding | First failure |
+|---|---|---|---|---|---|
+| 1 | | 48 | $10,302.78 | $12,494.78 | no better than holding |
+| 2 | sell below the 50-day average -> 100-day | 24 | $10,040.08 | $12,568.76 | too few trades |
+| 3 | buy when RSI rises above 50 -> is above 50 | 46 | $10,092.35 | $12,568.76 | no better than holding |
+| 4 | sell below the 100-day average -> 200-day | 32 | $10,337.80 | $10,132.41 | not told apart from chance |
+
+Look at version 4. It ended above holding, and a person adjusting the rule by hand
+would stop here and be pleased. But 326 of 1,000 random rules did as well, and
+one trade made more than twice the whole profit (the others lost money
+together). Part of the gain over holding is not the rule's at all: a 200-day average needs
+200 days before the test can start, so this version starts later, on 11
+October 2017, and holding from that day earned less. The idea is dropped, and the
+list of ideas says what ended it.
+
+**Does the loop let luck through?** `python -m equity_desk.rule_loop` runs ten
+ideas on 100 made-up price histories each, 1,000 in all, with no pattern in
+them, so every idea that survives is a false one. 1 of 1,000 survives (0.1%), against a
+limit of 5%. It was the MACD rule, in its first version. At some point 16
+of them passed the chance question; the other four questions stopped the rest. A
+test nobody can pass would also score well here, so the same ideas run on 100
+histories with a strong trend built in (up 0.5% a day for 125 days, then down):
+18 of 100 survive. So the loop can recognise a real pattern, but it also misses
+most of them, mainly for too few trades. "Dropped" does not mean "proved wrong".
+
+**What it leaves out.** The loop counts what was tried in this app, not what you read
+elsewhere. You can still write a new idea after seeing why the last one failed;
+it starts with every earlier setting counted against it. The false pass rate belongs to these ten
+ideas at the default settings, and made-up prices have no calm and rough spells.
+"Survives" means it passed five questions about the past. It says nothing about
+the next month, it is a simulation and it is not advice.
+
+How it is checked: 58 sentences in `tests/test_rule_text.py`, 42 of them refused
+with the word that stopped them; the four fixed rules written as sentences give
+the same ledger to the last cent on all 104 symbols; one idea is followed by
+hand through all five failures in `tests/test_rule_loop.py`. There the database
+itself raises an error if a sealed price is read, and the loop runs through.
+
+### The weekly report: three readers, a skeptic, and every idea of the week
+
+Test one idea at a time and you soon remember only the one that worked. The
+weekly report puts a week's work on one page, failures included. Build a week
+and open it in the app (the Watchlist tab links to the list):
+
+```
+python -m equity_desk.weekly_report --week 2024-W18      then /weekly/2024-W18
+```
+
+**Three readers who cannot see each other's papers.** If you know that a share
+price jumped, you read the company's report more kindly. So each reader gets a
+small database of its own (`weekly_inputs.py`), with only its own tables copied in:
+
+| Reader | Sees | Writes |
+|---|---|---|
+| Price | closes of the watchlist | the week's return with dividends, and the year's volatility and deepest drawdown |
+| Fundamentals | figures of 10-Ks and 10-Qs | revenue, operating income and net income of each filing of the week against a year earlier |
+| Macro | Treasury yields, G10 series | the yield curve, and the rates, growth and inflation that became known |
+
+A price reader that asked for a filing would be told that no such table exists. Two
+more limits are applied while copying. Only what was known by the week's Sunday
+goes in, so a 10-Q filed the next Monday is missing, and so is a GDP figure revised
+later. And closes from the sealed last quarter of a price history stay out.
+
+The readers are written rules, not a language model. The price reader "points" up
+or down when a symbol moved 1% or more. The fundamentals reader points up when revenue
+and net income are both above a year earlier, down when both are below. The macro
+reader points down for the market when the 10-year yield rose by 0.10 points or more:
+money that arrives later is then worth less today (section 8).
+
+**The skeptic** gets their sentences and the results of the week's ideas, and
+nothing to look anything up in. Its objections come in a fixed order:
+
+1. a small sample: fewer than 60 daily returns, or an idea with fewer than 30 trades;
+2. stale data: the newest value is older than its limit;
+3. missing data;
+4. two readers pointing in opposite directions;
+5. an idea that fails at twice the cost;
+6. an idea that cannot be told apart from chance.
+
+**One real week: 29 April to 5 May 2024.** 41 filings came in. Two readers wrote,
+without knowing of each other:
+
+- Price: AAPL rose 8.3% over the week.
+- Fundamentals: Apple's 10-Q of 3 May shows revenue of $90,753m, down 4.3% from
+  $94,836m, and net income of $23,636m, down 2.2%.
+
+Check the second one: 90,753 / 94,836 = 0.957, so 4.3% less. Both are right, and
+they point in opposite directions, so the skeptic lists it. That does not say
+which one matters more. It says that "Apple had a good week" is not the whole story. The
+skeptic's other six objections that week: bitcoin and ether had 38 daily returns each, too
+few for a volatility; Japan's 3-month rate and six countries' inflation were out of date;
+and some filings lack a line (18 of them operating income, nine of these banks or other finance companies).
+
+**The ideas of the week** come from the rule log. Each gets the same five lines, whether it
+survived or not: how it was written, how many versions were tried, what the critic
+changed, how the last version ended, and the check that ended it. No idea was run
+in 2024, and that week says so in one sentence. The stored week 2026-W53 has
+three, run on 1 January 2027: one each on Coca-Cola, SPY and Apple, in 10 versions.
+All three were dropped. The SPY idea (in while the close is above its 200-day average)
+ended at $12,143.07 after three rewrites; holding SPY throughout ended at $23,915.26.
+In that week the price reader has nothing: the newest stored close is of 21 December,
+and the report says that instead of filling the space.
+
+**Where every number comes from.** A sentence with a figure ends in a number in
+brackets, such as [F70]. It leads to an accession number, a data series or a stored run of the rule
+log. Before a report is stored, and again before the page is drawn, each sentence goes
+through the source check of the Ask tab. That check compares bare numbers, so the 04 in
+a date could vouch for "4.0%". The report therefore also asks that each figure stands
+in the source as it is written, with its unit. Change one digit in the
+file and you get a page that says what is wrong instead of the report.
+
+With `--reword`, a local Ollama model may put a reader's sentence in other words. The
+rewording is thrown away if a number, a citation or a word such as "rose" or "below"
+differs. This was tested with a stand-in model that makes such mistakes on purpose; the two
+stored weeks were written without a model.
+
+**What it does not do.** It is a study on past prices and not financial advice. It says
+nothing about next week. The rules see only what they look for: a company can show a higher
+net income because it sold a building. The watchlist is the one you have today,
+also when you build a week of the past.
+
+How it is checked: `tests/test_weekly_report.py` has a week made by hand with one surviving
+and two dropped ideas, a contradiction and a stale series, and the exact list of
+objections it must give. It changes each reader's data and sees that only that reader's sentences
+move, and it puts the sealed prices behind a database error. The stored weeks are built again
+and must be the same to the last byte (`--check` does this too, and runs in CI).
+
 ## 7. The screener
 
 The Screener tab lists all 100 companies with eleven figures from each
@@ -6641,7 +6835,7 @@ check on its own data found no edge, and a win rate next to a ticker reads
 like a signal whatever the warning says, so it was removed. The rule test under
 the price chart (section 6) is a simulation of a stated rule with its costs,
 shown beside buy and hold and 1,000 random rules; it gives no such rate and no
-current signal. The screen test (section 7) compares thirds of the companies on
+current signal. The same holds for a rule you write yourself. The screen test (section 7) compares thirds of the companies on
 past dates, says when the difference is no more than chance, and does not show
 what the screen would hold now.
 

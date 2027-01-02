@@ -20,6 +20,11 @@ WATCHLIST_DB = Path(os.environ.get("EQUITY_DESK_WATCHLISTS", DATA_DIR / "watchli
 # (holdout.py): the user's own record, kept across rebuilds like the watchlists.
 RULE_LOG_DB = Path(os.environ.get("EQUITY_DESK_RULE_LOG", DATA_DIR / "rule_tests.sqlite"))
 
+# The weekly reports (weekly_report.py). The user's own weeks hold the ideas they
+# ran, so they stay local; the committed examples are beside the other results.
+WEEKLY_DIR = Path(os.environ.get("EQUITY_DESK_WEEKLY", DATA_DIR / "weekly"))
+WEEKLY_EXAMPLES = ROOT / "results" / "weekly"
+
 # The research universe: about 100 large US filers chosen from the SEC ticker
 # map by the rule in universe.py and stored in data/universe.csv.
 UNIVERSE_FILE = DATA_DIR / "universe.csv"

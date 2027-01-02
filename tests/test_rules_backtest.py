@@ -430,7 +430,7 @@ def test_the_callback_answers_and_shows_the_rsi_levels_with_the_rsi_rule(wh):
         now = {"symbol": "KO", "rb-rule": "sma", "rb-period": "all", **values, "theme-light": True,
                "reduced-motion": True, **change}
         inputs = [{"id": i, "property": "data" if i == "reduced-motion" else "value", "value": v}
-                  for i, v in now.items()]
+                  for i, v in now.items()] + [{"id": "wr-last", "property": "data", "value": None}]
         got = client.post("/_dash-update-component", json={
             "output": key, "outputs": outputs, "changedPropIds": ["symbol.value"], "inputs": inputs})
         assert got.status_code == 200

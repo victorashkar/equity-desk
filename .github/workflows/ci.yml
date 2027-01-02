@@ -28,6 +28,8 @@ jobs:
         run: |
           dbt build --project-dir src/equity_desk/dbt --profiles-dir src/equity_desk/dbt
           dbt docs generate --project-dir src/equity_desk/dbt --profiles-dir src/equity_desk/dbt
+      - name: Weekly reports (every stored week built again, the same to the byte)
+        run: python -m equity_desk.weekly_report --check
       - name: Lessons (every worked example on every company against the app's figures)
         run: python -m equity_desk.learn --check
       - name: Benchmark
@@ -85,6 +87,8 @@ jobs:
         run: python scripts/layout_check.py
       - name: Print all 100 summaries to PDF, one page each on A4 and Letter (fails on a second page)
         run: python scripts/print_summaries.py
+      - name: Weekly reports, axe-core in both themes, width at 375, 768 and 1280 px and light colours in print (fails on a fault)
+        run: python scripts/check_weekly.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -93,6 +97,7 @@ jobs:
             results/a11y.json
             results/layout.json
             results/summary_print.json
+            results/weekly_page.json
 
   airflow:
     # Airflow pins many packages, so it gets its own job, installed with the
