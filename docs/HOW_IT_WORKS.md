@@ -2855,6 +2855,95 @@ the same ledger to the last cent on all 104 symbols; one idea is followed by
 hand through all five failures in `tests/test_rule_loop.py`. There the database
 itself raises an error if a sealed price is read, and the loop runs through.
 
+### The weekly report: three readers, a skeptic, and every idea of the week
+
+Test one idea at a time and you soon remember only the one that worked. The
+weekly report puts a week's work on one page, failures included. Build a week
+and open it in the app (the Watchlist tab links to the list):
+
+```
+python -m equity_desk.weekly_report --week 2024-W18      then /weekly/2024-W18
+```
+
+**Three readers who cannot see each other's papers.** If you know that a share
+price jumped, you read the company's report more kindly. So each reader gets a
+small database of its own (`weekly_inputs.py`), with only its own tables copied in:
+
+| Reader | Sees | Writes |
+|---|---|---|
+| Price | closes of the watchlist | the week's return with dividends, and the year's volatility and deepest drawdown |
+| Fundamentals | figures of 10-Ks and 10-Qs | revenue, operating income and net income of each filing of the week against a year earlier |
+| Macro | Treasury yields, G10 series | the yield curve, and the rates, growth and inflation that became known |
+
+A price reader that asked for a filing would be told that no such table exists. Two
+more limits are applied while copying. Only what was known by the week's Sunday
+goes in, so a 10-Q filed the next Monday is missing, and so is a GDP figure revised
+later. And closes from the sealed last quarter of a price history stay out.
+
+The readers are written rules, not a language model. The price reader "points" up
+or down when a symbol moved 1% or more. The fundamentals reader points up when revenue
+and net income are both above a year earlier, down when both are below. The macro
+reader points down for the market when the 10-year yield rose by 0.10 points or more:
+money that arrives later is then worth less today (section 8).
+
+**The skeptic** gets their sentences and the results of the week's ideas, and
+nothing to look anything up in. Its objections come in a fixed order:
+
+1. a small sample: fewer than 60 daily returns, or an idea with fewer than 30 trades;
+2. stale data: the newest value is older than its limit;
+3. missing data;
+4. two readers pointing in opposite directions;
+5. an idea that fails at twice the cost;
+6. an idea that cannot be told apart from chance.
+
+**One real week: 29 April to 5 May 2024.** 41 filings came in. Two readers wrote,
+without knowing of each other:
+
+- Price: AAPL rose 8.3% over the week.
+- Fundamentals: Apple's 10-Q of 3 May shows revenue of $90,753m, down 4.3% from
+  $94,836m, and net income of $23,636m, down 2.2%.
+
+Check the second one: 90,753 / 94,836 = 0.957, so 4.3% less. Both are right, and
+they point in opposite directions, so the skeptic lists it. That does not say
+which one matters more. It says that "Apple had a good week" is not the whole story. The
+skeptic's other six objections that week: bitcoin and ether had 38 daily returns each, too
+few for a volatility; Japan's 3-month rate and six countries' inflation were out of date;
+and some filings lack a line (18 of them operating income, nine of these banks or other finance companies).
+
+**The ideas of the week** come from the rule log. Each gets the same five lines, whether it
+survived or not: how it was written, how many versions were tried, what the critic
+changed, how the last version ended, and the check that ended it. No idea was run
+in 2024, and that week says so in one sentence. The stored week 2026-W53 has
+three, run on 1 January 2027: one each on Coca-Cola, SPY and Apple, in 10 versions.
+All three were dropped. The SPY idea (in while the close is above its 200-day average)
+ended at $12,143.07 after three rewrites; holding SPY throughout ended at $23,915.26.
+In that week the price reader has nothing: the newest stored close is of 21 December,
+and the report says that instead of filling the space.
+
+**Where every number comes from.** A sentence with a figure ends in a number in
+brackets, such as [F70]. It leads to an accession number, a data series or a stored run of the rule
+log. Before a report is stored, and again before the page is drawn, each sentence goes
+through the source check of the Ask tab. That check compares bare numbers, so the 04 in
+a date could vouch for "4.0%". The report therefore also asks that each figure stands
+in the source as it is written, with its unit. Change one digit in the
+file and you get a page that says what is wrong instead of the report.
+
+With `--reword`, a local Ollama model may put a reader's sentence in other words. The
+rewording is thrown away if a number, a citation or a word such as "rose" or "below"
+differs. This was tested with a stand-in model that makes such mistakes on purpose; the two
+stored weeks were written without a model.
+
+**What it does not do.** It is a study on past prices and not financial advice. It says
+nothing about next week. The rules see only what they look for: a company can show a higher
+net income because it sold a building. The watchlist is the one you have today,
+also when you build a week of the past.
+
+How it is checked: `tests/test_weekly_report.py` has a week made by hand with one surviving
+and two dropped ideas, a contradiction and a stale series, and the exact list of
+objections it must give. It changes each reader's data and sees that only that reader's sentences
+move, and it puts the sealed prices behind a database error. The stored weeks are built again
+and must be the same to the last byte (`--check` does this too, and runs in CI).
+
 ## 7. The screener
 
 The Screener tab lists all 100 companies with eleven figures from each

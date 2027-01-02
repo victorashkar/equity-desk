@@ -1180,8 +1180,8 @@ step adds trading, broker connections or investment advice.
   table and stops after three rewrites. Every version is a setting tried, the
   holdout stays sealed, and the rule log keeps each idea with what ended it. On
   prices without a pattern 1 of 1,000 ideas survives, with a planted trend 18 of
-  100. Still open: a weekly report of surviving and dropped ideas, and the same
-  sentence tried on several symbols with that counted too.
+  100. Still open: the same sentence tried on several symbols with that counted
+  too. (The weekly report of surviving and dropped ideas is issue #214, below.)
 
 - After 1.0.0 (issue #209): the macro layer. Exchange rates, 3-month and 10-year
   rates, real GDP growth and inflation of the ten G10 currencies at every month
@@ -1191,6 +1191,15 @@ step adds trading, broker connections or investment advice.
   from the OECD's own API where FRED's copies stopped. Still open: a current UK
   3-month rate and 2-year yields outside the United States have no free source
   here; the currency score that will read this table is not built.
+- After 1.0.0 (issue #214): the weekly research report. `weekly_inputs.py` gives
+  the price, fundamentals and macro readers a locked database each, cut at the
+  week's Sunday and at the sealed prices; `weekly_report.py` writes their
+  sentences, the skeptic's objections and the week's ideas, and refuses a report
+  whose figures are not in the cited sources; the page is at `/weekly/<week>`.
+  Two weeks are stored: 2024-W18 (41 filings, seven objections) and 2026-W53 (three
+  ideas, all dropped). Still open: the currency score and the fund holdings as
+  further readers, and a week that has both open prices and ideas, which needs
+  the holdout of a symbol to be opened first.
 
 ## Design changes
 
@@ -1202,3 +1211,4 @@ If a part of docs/DESIGN.md proves impossible or off the point it is changed the
 - After 1.0.0 (issue #187): the "Test this rule" section (`rules_backtest.py`) is within scope although the Memory tab was removed. The chart already draws the indicators, and a reader who sees a line crossed is left to guess whether acting on it would have paid; a test with costs, next to buy and hold on total return, answers that with a figure that can be checked trade by trade, and the answer is mostly that it did not (the default rule ended above buy and hold on 5 of 104 symbols). It differs from what was removed in what it claims: the Memory tab averaged what followed 8 to 10 "similar" moments and headed it with a win rate, while this replays one stated rule on one price series and shows every trade, every cost and the sum. To keep it that way, the section shows no hit rate (neither as a headline nor in the table), does not say what the rule reads at the last stored close, ranks no rules or symbols, connects to no broker and places no order; `tests/test_rules_backtest.py` checks the wording and that nothing is decided at the last close. The notice above the controls says it is a simulation for study and not advice.
 - After 1.0.0 (issue #199): "Test this screen" (`screen_backtest.py`) is within scope although the app shows no signals. A screener that sorts on P/E implies that the order matters, and whether it has is the first question an analyst asks; the month-end multiples as they were known are already stored, so the answer can be checked company by company. It differs from the removed Memory tab: it holds every ranked company in one of three groups instead of picking similar moments, shows the difference with its t-statistic, and says when that cannot be told apart from zero, which is the case on all nine combinations. Its main weakness, that the 100 companies were chosen in 2026, stands above the chart and not in a footnote. To keep it from reading as advice, no multiple is ranked as the best one, and a holding that is still running is left out, so there is no current buy list; `tests/test_screen_backtest.py` checks the wording and the dates.
 - After 1.0.0 (issue #201): a rule of the reader's own (`rule_text.py`, `rule_loop.py`) is within scope because four fixed rules cannot state the idea a reader has, and a reader with a spreadsheet would adjust it until it looked good. The loop exists to make that hard: one change at a time from a table written beforehand, three at most (the rule log's table refuses a fifth version), and each version paid for in the deflated Sharpe ratio. Price targets are refused because a dollar level is fitted to the chart it was read from. A language model may suggest a sentence and nothing else: it does not choose the change, judge a result or write code, so the same sentence always gives the same answer. As for the other rules there is no hit rate, no reading of today's prices, no broker and no order; `tests/test_rule_loop.py` checks the wording.
+- After 1.0.0 (issue #214): the weekly report (`weekly_report.py`) is within scope because testing ideas one at a time hides how many were tried, and the rule log was the only place that knew. It keeps the lines drawn above: no hit rate, no current signal, no wording that tells a reader to trade (a test reads every stored page for it), and dropped ideas take the same space as surviving ones. The rule log's own sentences start with the two trading verbs, so the report writes "enter" and "leave" instead. The readers are rules and not language models: a model asked to read a filing beside a price chart would let one colour the other, and its answer could not be built again to the byte.
