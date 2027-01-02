@@ -1,7 +1,7 @@
 {
   "run": {
     "command": "python -m equity_desk.evaluation --freeze",
-    "started_at": "2027-01-01T04:26:48-08:00",
+    "started_at": "2027-01-01T19:19:52-08:00",
     "machine": {
       "os": "macOS 26.5.1",
       "arch": "arm64",
@@ -17,7 +17,7 @@
       "scikit-learn": "1.9.1",
       "networkx": "3.6.1"
     },
-    "commit": "3bd806a1f382",
+    "commit": "8380c80200aa",
     "uncommitted_code_or_data": false
   },
   "extract_retrieved": "2026-12-22",
@@ -49,6 +49,8 @@
     "check_pass_rate_segments": 1.0,
     "check_pass_rate_currency": 1.0,
     "check_pass_rate_macro": 1.0,
+    "check_pass_rate_crypto": 1.0,
+    "check_pass_rate_crypto_view": 1.0,
     "check_pass_rate_multiples_history": 1.0,
     "check_pass_rate_screen": 1.0,
     "check_pass_rate_warranted": 1.0,
@@ -57,8 +59,8 @@
   },
   "counts": {
     "questions": 540,
-    "checks": 3544090,
-    "checks_passed": 3544046,
+    "checks": 3546826,
+    "checks_passed": 3546782,
     "company_view_figures": 1826725,
     "screener_view_figures": 615890
   },
@@ -2240,6 +2242,46 @@
         "yield_10y not available": {
           "checked": 28,
           "passed": 28
+        }
+      },
+      "failures": []
+    },
+    "crypto": {
+      "checked": 2004,
+      "passed": 2004,
+      "pass_rate": 1.0,
+      "by_item": {
+        "Binance close": {
+          "checked": 1998,
+          "passed": 1998
+        },
+        "Binance source": {
+          "checked": 2,
+          "passed": 2
+        },
+        "day, once": {
+          "checked": 2,
+          "passed": 2
+        },
+        "supply reading, once": {
+          "checked": 2,
+          "passed": 2
+        }
+      },
+      "failures": []
+    },
+    "crypto_view": {
+      "checked": 732,
+      "passed": 732,
+      "pass_rate": 1.0,
+      "by_card": {
+        "empty state": {
+          "checked": 2,
+          "passed": 2
+        },
+        "price chart": {
+          "checked": 730,
+          "passed": 730
         }
       },
       "failures": []

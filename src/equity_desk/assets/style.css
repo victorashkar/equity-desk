@@ -391,6 +391,35 @@ body, .ed-navbar, .card, .card-header, .nav-tabs .nav-link, .fin-table td, .fin-
 .fin-table tr.quality-far > th { font-weight: 600; box-shadow: inset 3px 0 0 var(--ed-accent); }
 .quality-far-note { display: block; font-size: var(--ed-text-xs); font-weight: 400; color: var(--ed-muted); }
 
+/* ------------------------------------------------ Crypto tab
+   views/crypto.py. Key figures as tiles, as many to a row as fit. A skeleton
+   (grey bars) stands where text and charts will be until the first answer;
+   Dash marks a component whose callback is running with data-dash-is-loading.
+   .ed-empty is the box that says why there is nothing to show. */
+.cx-tiles { display: grid; gap: var(--ed-space-3);
+  grid-template-columns: repeat(auto-fit, minmax(min(18rem, 100%), 1fr)); }
+@media (min-width: 992px) { .cx-tiles { grid-template-columns: repeat(3, 1fr); } }
+.cx-tile { background: var(--ed-raised); border: 1px solid var(--ed-border);
+  border-radius: var(--ed-radius-md); padding: var(--ed-space-3); min-width: 0;
+  animation: ed-fade-in var(--ed-duration) var(--ed-ease); }
+.cx-tile dt { font-size: var(--ed-text-sm); font-weight: 500; color: var(--ed-muted); }
+.cx-tile dd { margin: 0; }
+.cx-value { display: block; font-size: var(--ed-text-xl); font-weight: 600;
+  font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.cx-how { display: block; font-size: var(--ed-text-sm); color: var(--ed-muted); }
+.ed-empty { border: 1px dashed var(--ed-border-strong); border-radius: var(--ed-radius-md);
+  background: var(--ed-raised); padding: var(--ed-space-4); margin-bottom: var(--ed-space-3); }
+.ed-empty code { overflow-wrap: anywhere; }
+#crypto-view code { color: inherit; }        /* the default pink is too faint on the warning */
+.ed-skeleton { height: var(--ed-space-4); margin-bottom: var(--ed-space-2);
+  border-radius: var(--ed-radius-sm); background: var(--ed-border);
+  animation: ed-pulse calc(var(--ed-duration) * 6) var(--ed-ease) infinite alternate; }
+.ed-skeleton:last-child { width: 60%; }
+#crypto-view .dash-graph[data-dash-is-loading="true"] { min-height: 12rem;
+  border-radius: var(--ed-radius-sm); background: var(--ed-border);
+  animation: ed-pulse calc(var(--ed-duration) * 6) var(--ed-ease) infinite alternate; }
+@keyframes ed-pulse { from { opacity: 1; } to { opacity: 0.5; } }
+
 /* ------------------------------------------------ navbar company search
    views/company_search.py and assets/company_search.js. On a wide screen the
    box sits at the right end of the navbar after the theme switch; below

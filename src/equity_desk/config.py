@@ -12,13 +12,19 @@ EXTRACT_DIR = DATA_DIR / "extract"  # trimmed, committed extract used by tests a
 # Filing passages for every company (library.py); committed. The passages of
 # the five fixture companies are also kept in EXTRACT_DIR / "filings".
 LIBRARY_DIR = DATA_DIR / "library"
-DB_PATH = DATA_DIR / "equity_desk.duckdb"
+# The variable dbt's profile reads too, so both open the same file.
+DB_PATH = Path(os.environ.get("EQUITY_DESK_DB", DATA_DIR / "equity_desk.duckdb"))
 # Watchlists are user data, so they live in their own SQLite file: the warehouse
 # above is rebuilt from the extract and opened read-only by the app.
 WATCHLIST_DB = Path(os.environ.get("EQUITY_DESK_WATCHLISTS", DATA_DIR / "watchlists.sqlite"))
 # Which rule settings were tried on each symbol and when a holdout was opened
 # (holdout.py): the user's own record, kept across rebuilds like the watchlists.
 RULE_LOG_DB = Path(os.environ.get("EQUITY_DESK_RULE_LOG", DATA_DIR / "rule_tests.sqlite"))
+
+# CoinGecko's figures (crypto.py). Its API terms allow an application to keep a
+# copy but not to pass the data on, so the store is git-ignored and only on the
+# machine whose own key fetched it.
+CRYPTO_DIR = Path(os.environ.get("EQUITY_DESK_CRYPTO", DATA_DIR / "local" / "coingecko"))
 
 # The research universe: about 100 large US filers chosen from the SEC ticker
 # map by the rule in universe.py and stored in data/universe.csv.

@@ -13,7 +13,9 @@ A source that takes its key in the address (FRED) gets it through
 is sent. The address the caller, the cache, the manifest and every error
 message see is the one without it, and any text that could repeat the key (an
 exception of the HTTP library, a log line of urllib3, a response body) is
-scrubbed first.
+scrubbed first. A source that takes its key in a request header (CoinGecko)
+gets it through `secret_headers`, scrubbed the same way; such a request does
+not follow a redirect, which could carry the header to another host.
 """
 
 from __future__ import annotations
@@ -36,7 +38,7 @@ class _Response(Protocol):
 
 
 class _Session(Protocol):
-    def get(self, url: str, headers: dict, timeout: float) -> _Response: ...
+    def get(self, url: str, headers: dict, timeout: float, **options) -> _Response: ...
 
 
 RETRYABLE_STATUS = {429, 500, 502, 503, 504}
@@ -105,6 +107,7 @@ class PoliteClient:
         clock: Callable[[], float] = time.monotonic,
         sleep: Callable[[float], None] = time.sleep,
         secret_query: dict[str, str] | None = None,
+        secret_headers: dict[str, str] | None = None,
     ) -> None:
         if max_per_second <= 0:
             raise ValueError("max_per_second must be positive")
@@ -129,7 +132,9 @@ class PoliteClient:
         self._downloaded: set[str] = set()     # what this client has fetched itself
         # Query parameters sent with every request and written nowhere.
         self._secret_query = dict(secret_query or {})
-        if self._secret_query:
+        # Request headers sent with every request and written nowhere.
+        self._secret_headers = dict(secret_headers or {})
+        if self._secret_query or self._secret_headers:
             logging.getLogger("urllib3.connectionpool").addFilter(_ScrubLog(self.scrub))
 
     # -- secrets ---------------------------------------------------------
@@ -140,8 +145,11 @@ class PoliteClient:
         return text
 
     def _secret_forms(self) -> list[tuple[str, str]]:
-        return [(form, f"[{name} removed]") for name, value in self._secret_query.items()
-                for form in sorted({value, quote(value, safe=""), quote_plus(value)}) if form]
+        # repr: requests quotes a header it refuses (a line break in the key) that way.
+        return [(form, f"[{name} removed]")
+                for name, value in {**self._secret_query, **self._secret_headers}.items()
+                for form in sorted({value, quote(value, safe=""), quote_plus(value),
+                                    repr(value)[1:-1]}) if form]
 
     def _address(self, url: str) -> str:
         """The address as sent: `url` plus the secret parameters."""
@@ -216,14 +224,17 @@ class PoliteClient:
                 self._count(url, "cached")
                 return cached
 
-        headers = {"User-Agent": self.user_agent, "Accept-Encoding": "gzip, deflate"}
+        headers = {"User-Agent": self.user_agent, "Accept-Encoding": "gzip, deflate",
+                   **self._secret_headers}
+        options = {"allow_redirects": False} if self._secret_headers else {}
         last_error = ""
         for attempt in range(self.retries + 1):
             self._wait_for_slot()
             self.network_calls += 1
             self._count(url, "network")
             try:
-                resp = self.session.get(self._address(url), headers=headers, timeout=30)
+                resp = self.session.get(self._address(url), headers=headers, timeout=30,
+                                        **options)
             except Exception as exc:  # connection reset, timeout, DNS
                 last_error = self.scrub(f"{type(exc).__name__}: {exc}")
             else:

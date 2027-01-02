@@ -1,6 +1,6 @@
 {
   "run": {
-    "commit": "3bd806a1f3828f9b0db634f269fe2f2a3e0093c3",
+    "commit": "8380c80200aab1d737220bd8963d6b31713bff92",
     "uncommitted_changes": false,
     "browser": "Chrome/159.0.8154.113",
     "tickers": [
@@ -20,126 +20,126 @@
   },
   "pages": {
     "KO 375 dark": {
-      "texts_checked": 3319,
+      "texts_checked": 3320,
       "charts": 32,
       "widest_chart_px": 351,
       "scroll_width": 375,
       "faults": []
     },
     "KO 375 light": {
-      "texts_checked": 3319,
+      "texts_checked": 3320,
       "charts": 32,
       "widest_chart_px": 351,
       "scroll_width": 375,
       "faults": []
     },
     "KO 768 dark": {
-      "texts_checked": 3398,
+      "texts_checked": 3399,
       "charts": 32,
       "widest_chart_px": 744,
       "scroll_width": 768,
       "faults": []
     },
     "KO 768 light": {
-      "texts_checked": 3398,
+      "texts_checked": 3399,
       "charts": 32,
       "widest_chart_px": 744,
       "scroll_width": 768,
       "faults": []
     },
     "KO 1280 dark": {
-      "texts_checked": 3395,
+      "texts_checked": 3396,
       "charts": 32,
       "widest_chart_px": 1222,
       "scroll_width": 1280,
       "faults": []
     },
     "KO 1280 light": {
-      "texts_checked": 3395,
+      "texts_checked": 3396,
       "charts": 32,
       "widest_chart_px": 1222,
       "scroll_width": 1280,
       "faults": []
     },
     "JPM 375 dark": {
-      "texts_checked": 2064,
+      "texts_checked": 2065,
       "charts": 20,
       "widest_chart_px": 351,
       "scroll_width": 375,
       "faults": []
     },
     "JPM 375 light": {
-      "texts_checked": 2064,
+      "texts_checked": 2065,
       "charts": 20,
       "widest_chart_px": 351,
       "scroll_width": 375,
       "faults": []
     },
     "JPM 768 dark": {
-      "texts_checked": 2113,
+      "texts_checked": 2114,
       "charts": 20,
       "widest_chart_px": 744,
       "scroll_width": 768,
       "faults": []
     },
     "JPM 768 light": {
-      "texts_checked": 2113,
+      "texts_checked": 2114,
       "charts": 20,
       "widest_chart_px": 744,
       "scroll_width": 768,
       "faults": []
     },
     "JPM 1280 dark": {
-      "texts_checked": 2106,
+      "texts_checked": 2107,
       "charts": 20,
       "widest_chart_px": 1222,
       "scroll_width": 1280,
       "faults": []
     },
     "JPM 1280 light": {
-      "texts_checked": 2106,
+      "texts_checked": 2107,
       "charts": 20,
       "widest_chart_px": 1222,
       "scroll_width": 1280,
       "faults": []
     },
     "BRK-B 375 dark": {
-      "texts_checked": 1895,
+      "texts_checked": 1896,
       "charts": 19,
       "widest_chart_px": 351,
       "scroll_width": 375,
       "faults": []
     },
     "BRK-B 375 light": {
-      "texts_checked": 1895,
+      "texts_checked": 1896,
       "charts": 19,
       "widest_chart_px": 351,
       "scroll_width": 375,
       "faults": []
     },
     "BRK-B 768 dark": {
-      "texts_checked": 1930,
+      "texts_checked": 1931,
       "charts": 19,
       "widest_chart_px": 744,
       "scroll_width": 768,
       "faults": []
     },
     "BRK-B 768 light": {
-      "texts_checked": 1930,
+      "texts_checked": 1931,
       "charts": 19,
       "widest_chart_px": 744,
       "scroll_width": 768,
       "faults": []
     },
     "BRK-B 1280 dark": {
-      "texts_checked": 1930,
+      "texts_checked": 1931,
       "charts": 19,
       "widest_chart_px": 1222,
       "scroll_width": 1280,
       "faults": []
     },
     "BRK-B 1280 light": {
-      "texts_checked": 1930,
+      "texts_checked": 1931,
       "charts": 19,
       "widest_chart_px": 1222,
       "scroll_width": 1280,
@@ -208,7 +208,7 @@
         {
           "link": "Capital allocation",
           "target": "ca-card",
-          "top": 56,
+          "top": 55,
           "menu_bottom": 38,
           "focused": true,
           "current": "true"
@@ -341,7 +341,7 @@
         {
           "link": "Trends",
           "target": "trends-card",
-          "top": 76,
+          "top": 69,
           "menu_bottom": 38,
           "focused": true,
           "current": "true"
@@ -535,7 +535,7 @@
         {
           "link": "DuPont",
           "target": "dupont-card",
-          "top": 71,
+          "top": 61,
           "menu_bottom": 38,
           "focused": true,
           "current": "true"
@@ -636,7 +636,7 @@
         {
           "link": "Segments",
           "target": "seg-card",
-          "top": 67,
+          "top": 50,
           "menu_bottom": 38,
           "focused": true,
           "current": "true"
@@ -700,7 +700,7 @@
         {
           "link": "Peers",
           "target": "peers",
-          "top": 52,
+          "top": 51,
           "menu_bottom": 38,
           "focused": true,
           "current": "true"
@@ -886,7 +886,7 @@
         {
           "link": "Capital allocation",
           "target": "ca-card",
-          "top": 52,
+          "top": 54,
           "menu_bottom": 38,
           "focused": true,
           "current": "true"
@@ -918,7 +918,7 @@
         {
           "link": "Peers",
           "target": "peers",
-          "top": 65,
+          "top": 71,
           "menu_bottom": 38,
           "focused": true,
           "current": "true"
@@ -971,7 +971,7 @@
         {
           "link": "DuPont",
           "target": "dupont-card",
-          "top": 51,
+          "top": 52,
           "menu_bottom": 38,
           "focused": true,
           "current": "true"
@@ -1019,7 +1019,7 @@
         {
           "link": "Valuation history",
           "target": "history-card",
-          "top": 64,
+          "top": 70,
           "menu_bottom": 38,
           "focused": true,
           "current": "true"
@@ -1144,7 +1144,7 @@
         {
           "link": "Residual income",
           "target": "ri-card",
-          "top": 54,
+          "top": 52,
           "menu_bottom": 38,
           "focused": true,
           "current": "true"
@@ -1201,7 +1201,7 @@
     "BRK-B 375": {
       "no-preference": {
         "target": "ri-card",
-        "scroll_after_50ms": 25,
+        "scroll_after_50ms": 58,
         "scroll_settled": 22835,
         "view_animation": "ed-fade-in"
       },
@@ -1216,42 +1216,42 @@
   },
   "resize": {
     "KO 1280 -> 375": {
-      "texts_checked": 3319,
+      "texts_checked": 3320,
       "charts": 32,
       "widest_chart_px": 351,
       "scroll_width": 375,
       "faults": []
     },
     "KO 375 -> 1280": {
-      "texts_checked": 3320,
+      "texts_checked": 3321,
       "charts": 32,
       "widest_chart_px": 1222,
       "scroll_width": 1280,
       "faults": []
     },
     "JPM 1280 -> 375": {
-      "texts_checked": 2064,
+      "texts_checked": 2065,
       "charts": 20,
       "widest_chart_px": 351,
       "scroll_width": 375,
       "faults": []
     },
     "JPM 375 -> 1280": {
-      "texts_checked": 2063,
+      "texts_checked": 2064,
       "charts": 20,
       "widest_chart_px": 1222,
       "scroll_width": 1280,
       "faults": []
     },
     "BRK-B 1280 -> 375": {
-      "texts_checked": 1895,
+      "texts_checked": 1896,
       "charts": 19,
       "widest_chart_px": 351,
       "scroll_width": 375,
       "faults": []
     },
     "BRK-B 375 -> 1280": {
-      "texts_checked": 1895,
+      "texts_checked": 1896,
       "charts": 19,
       "widest_chart_px": 1222,
       "scroll_width": 1280,
@@ -1260,42 +1260,42 @@
   },
   "watchlist": {
     "Watchlist 375 dark": {
-      "texts_checked": 299,
+      "texts_checked": 300,
       "charts": 2,
       "widest_chart_px": 317,
       "scroll_width": 375,
       "faults": []
     },
     "Watchlist 375 light": {
-      "texts_checked": 299,
+      "texts_checked": 300,
       "charts": 2,
       "widest_chart_px": 317,
       "scroll_width": 375,
       "faults": []
     },
     "Watchlist 768 dark": {
-      "texts_checked": 302,
+      "texts_checked": 303,
       "charts": 2,
       "widest_chart_px": 710,
       "scroll_width": 768,
       "faults": []
     },
     "Watchlist 768 light": {
-      "texts_checked": 302,
+      "texts_checked": 303,
       "charts": 2,
       "widest_chart_px": 710,
       "scroll_width": 768,
       "faults": []
     },
     "Watchlist 1280 dark": {
-      "texts_checked": 300,
+      "texts_checked": 301,
       "charts": 2,
       "widest_chart_px": 439,
       "scroll_width": 1280,
       "faults": []
     },
     "Watchlist 1280 light": {
-      "texts_checked": 300,
+      "texts_checked": 301,
       "charts": 2,
       "widest_chart_px": 439,
       "scroll_width": 1280,
@@ -1330,6 +1330,92 @@
       "view_animation": "none"
     },
     "faults": []
+  },
+  "crypto": {
+    "BTCUSDT 375 dark": {
+      "texts_checked": 119,
+      "charts": 3,
+      "widest_chart_px": 325,
+      "scroll_width": 375,
+      "faults": []
+    },
+    "ETHUSDT 375 dark": {
+      "texts_checked": 122,
+      "charts": 3,
+      "widest_chart_px": 325,
+      "scroll_width": 375,
+      "faults": []
+    },
+    "BTCUSDT 375 light": {
+      "texts_checked": 119,
+      "charts": 3,
+      "widest_chart_px": 325,
+      "scroll_width": 375,
+      "faults": []
+    },
+    "ETHUSDT 375 light": {
+      "texts_checked": 122,
+      "charts": 3,
+      "widest_chart_px": 325,
+      "scroll_width": 375,
+      "faults": []
+    },
+    "BTCUSDT 768 dark": {
+      "texts_checked": 129,
+      "charts": 3,
+      "widest_chart_px": 710,
+      "scroll_width": 768,
+      "faults": []
+    },
+    "ETHUSDT 768 dark": {
+      "texts_checked": 139,
+      "charts": 3,
+      "widest_chart_px": 710,
+      "scroll_width": 768,
+      "faults": []
+    },
+    "BTCUSDT 768 light": {
+      "texts_checked": 129,
+      "charts": 3,
+      "widest_chart_px": 710,
+      "scroll_width": 768,
+      "faults": []
+    },
+    "ETHUSDT 768 light": {
+      "texts_checked": 139,
+      "charts": 3,
+      "widest_chart_px": 710,
+      "scroll_width": 768,
+      "faults": []
+    },
+    "BTCUSDT 1280 dark": {
+      "texts_checked": 129,
+      "charts": 3,
+      "widest_chart_px": 1222,
+      "scroll_width": 1280,
+      "faults": []
+    },
+    "ETHUSDT 1280 dark": {
+      "texts_checked": 139,
+      "charts": 3,
+      "widest_chart_px": 1222,
+      "scroll_width": 1280,
+      "faults": []
+    },
+    "BTCUSDT 1280 light": {
+      "texts_checked": 129,
+      "charts": 3,
+      "widest_chart_px": 1222,
+      "scroll_width": 1280,
+      "faults": []
+    },
+    "ETHUSDT 1280 light": {
+      "texts_checked": 139,
+      "charts": 3,
+      "widest_chart_px": 1222,
+      "scroll_width": 1280,
+      "faults": []
+    }
   },
   "passed": true
 }

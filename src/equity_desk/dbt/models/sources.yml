@@ -204,6 +204,74 @@ sources:
         columns:
           - name: value
             data_tests: [not_null]
+      - name: crypto_coins
+        description: The two coins of the crypto page and their Binance pairs (crypto.py).
+        columns:
+          - name: coin_id
+            data_tests: [not_null, unique]
+          - name: symbol
+            data_tests: [not_null, unique]
+      - name: crypto_daily
+        description: >
+          CoinGecko's price, market value and volume of each day, stamped
+          00:00 UTC. Empty unless fetched on this machine: CoinGecko's terms do
+          not allow passing its data on, so none is committed (docs/DATA.md).
+        data_tests:
+          - unique_combination:
+              name: crypto_daily_one_row_per_coin_and_moment
+              arguments:
+                columns: [coin_id, stamped_at]
+          - expression_is_true:
+              name: crypto_daily_values_are_positive
+              arguments:
+                expression: price_usd > 0 and market_cap_usd > 0 and volume_usd > 0
+          - expression_is_true:
+              name: crypto_daily_is_stamped_midnight_utc
+              arguments:
+                expression: stamped_at = date_trunc('day', stamped_at)
+        columns:
+          - name: coin_id
+            data_tests:
+              - not_null
+              - relationships:
+                  arguments:
+                    to: source('raw', 'crypto_coins')
+                    field: coin_id
+          - name: stamped_at
+            data_tests: [not_null]
+          - name: price_usd
+            data_tests: [not_null]
+          - name: market_cap_usd
+            data_tests: [not_null]
+          - name: volume_usd
+            data_tests: [not_null]
+      - name: crypto_supply
+        description: CoinGecko's current supply of each coin, one row per coin and reading.
+        data_tests:
+          - unique_combination:
+              name: crypto_supply_one_row_per_coin_and_reading
+              arguments:
+                columns: [coin_id, as_of]
+          - expression_is_true:
+              name: crypto_supply_is_positive_and_at_or_below_the_maximum
+              arguments:
+                expression: >
+                  circulating_supply > 0 and (max_supply is null or circulating_supply <= max_supply)
+        columns:
+          - name: as_of
+            data_tests: [not_null]
+          - name: circulating_supply
+            data_tests: [not_null]
+      - name: crypto_changes
+        description: Every stored CoinGecko value a later answer changed, old and new.
+        data_tests:
+          - expression_is_true:
+              name: crypto_change_is_a_change_of_a_stored_day
+              arguments:
+                expression: >
+                  old_value <> new_value and exists (
+                    select 1 from {{ source('raw', 'crypto_daily') }} d
+                    where d.coin_id = crypto_changes.coin_id and d.stamped_at = crypto_changes.stamped_at)
   - name: normalised
     schema: staging
     tables:

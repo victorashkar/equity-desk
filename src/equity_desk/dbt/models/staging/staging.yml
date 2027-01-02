@@ -424,3 +424,15 @@ models:
     columns:
       - name: value
         data_tests: [not_null]
+  - name: stg_crypto_daily
+    description: >
+      CoinGecko's daily rows with the supply they imply, market value / price
+      (derived; crypto.py, rules 1 and 3).
+    data_tests:
+      - unique_combination:
+          name: stg_crypto_daily_one_row_per_symbol_and_moment
+          arguments:
+            columns: [symbol, stamped_at]
+    columns:
+      - name: implied_supply
+        data_tests: [not_null]

@@ -23,6 +23,7 @@ added on 2026-12-30 and the G10 macro series on 2027-01-01.
 | SEC EDGAR filing documents | `https://www.sec.gov/Archives/edgar/data/{cik}/{accession without dashes}/{primary document}` | US government public data, free reuse; same fair-access policy | `python -m equity_desk.library` downloads the primary HTML document of the latest original 10-K and latest original 10-Q in each company's submissions list (amendments are skipped). The text, split into sections and passages, is written as one gzipped JSON-lines file per filing whose first line holds the URL, accession number, dates and retrieval time. For each latest 10-K the filing index page (`{accession}-index.html` in the same folder) is read too, and a document of type EX-13 or EX-13.n (the annual report, where Wells Fargo, BNY, Progressive and IBM print their MD&A and statements) is stored as its own file `<ticker>_10-K_<accession>_EX-13.jsonl.gz` with the exhibit named. All 100 companies go to `data/library/` (committed, 200 filings and 4 Exhibit 13 documents, 100,206 passages, 25 MB); the files of the five hand-checked companies are also copied to `data/extract/filings/` (10 filings, 3,708 passages, 1.1 MB) for the fast benchmark and the tests that need only those five. `data/extract/filings/library_summary.json` lists all 200 fetched filings with the sections found and passage counts, but not their text. |
 | Banks' average balance tables (derived from the filing documents above) | the 10-K's URL, kept per figure | as the filing documents | `python -m equity_desk.average_balances` reads the latest 10-K text (and, where the 10-K's own document has no table, its Exhibit 13) of each finance, insurance and real-estate filer in `data/library/` and writes `data/extract/average_balances.json`: each average interest-earning assets figure read from the 'Total interest-earning assets' (or 'Total earning assets'; Goldman Sachs's 'Interest-earning assets'; Morgan Stanley's 'Total' under an 'Interest earning assets' heading) row of its average balance table, and the loans line of each Exhibit 13 balance sheet, with the accession, section, passage id, the line and year header as printed, the column and unit; and each 10-K where no row fits, with the reason. Nothing is downloaded: the fundamentals refresh writes it again after the library. 26 figures from 10 of 24 finance filers' 10-Ks (Wells Fargo's and BNY's from Exhibit 13) and 4 loans figures (Wells Fargo and BNY, 2024 and 2025). |
 | Binance public market data | `https://data-api.binance.vision/api/v3/klines?symbol={pair}&interval=1d&limit=1000` | Binance terms of use, personal non-commercial use | 1000 closed daily candles for BTCUSDT and ETHUSDT. The still-open candle of the current day is dropped. |
+| CoinGecko API (Demo plan, free key) | `https://api.coingecko.com/api/v3/coins/{id}/market_chart?...` and `.../coins/{id}?...` | CoinGecko API terms: a copy may be kept, not passed on; attribution required | **Nothing.** Kept only on the machine whose key fetched it. See "Bitcoin and ether from CoinGecko" below. |
 
 ## Universe
 
@@ -289,6 +290,46 @@ Rates of Exchange at 46 quarter ends for nine currencies (`mart.macro_fx_check`)
 The three above 10% are single quarters in which the Treasury's printed rate is far
 from the market's; the app keeps both as published and uses H.10 here.
 
+## Bitcoin and ether from CoinGecko
+
+`python -m equity_desk.fetch --crypto` asks for two coins, four requests in all
+(`src/equity_desk/crypto.py`): the daily price, market value and 24-hour volume of the
+last 365 days, and the current circulating, total and maximum supply. It needs a free
+Demo key, read from the environment variable `COINGECKO_API_KEY` only and sent as the
+request header `x-cg-demo-api-key`. The cache, the manifest, the logs and error messages
+never hold it, and a redirect is not followed with it. Without a key the fetch is skipped
+with a message. A request for more than 365 days is refused (HTTP 401), so each refresh
+adds new days and keeps the old ones.
+
+**Terms.** Read on 2027-01-01 at https://www.coingecko.com/en/api_terms ("Latest Version:
+5 Sept 2025"). What they say on keeping and showing the data, and what is done here:
+
+| The terms | Here |
+|---|---|
+| 4.1.6: not to "sell, rent, lease, sub-license, re-distribute or syndicate access"; 6.2: no copying or storing except as the terms permit | **No CoinGecko figure is committed**: no extract, test fixture, screenshot or number in the documentation. Redistribution is part of the Enterprise plan only. |
+| 6.1: caching is not encouraged, "However, if you must cache or store Data", then 6.1.1: "You should refresh the cache at least every 24 hours" | The store is `data/local/coingecko/`, ignored by git. The daily market refresh fetches it again, and the page shows a warning when the copy is older than 24 hours. |
+| 6.1.2: "Strong encryption and other security measures should be applied to stored Data" | The files are readable by their owner only. **The app does not encrypt them**: keep the folder on an encrypted disk (FileVault, LUKS, BitLocker). |
+| 6.1.4 and 10.4.3: "promptly and permanently delete all Data" when the agreement ends | `python -m equity_desk.crypto --delete` removes the store and the cached answers; then rebuild the warehouse (`refresh --offline`), which holds a copy of the figures. |
+| 4.2.3: the message "Powered by Coingecko", no smaller than font size 10; the attribution guide: linked and close to the data | "Powered by CoinGecko", linked, above the key figures and in each chart's card. |
+
+This is a reading by someone who is not a lawyer; the terms can change, so read them
+before using a key. The issue behind this page asked for a committed extract for CI if
+the terms allowed one. They do not, so CI runs on an empty store and on made-up answers
+in the same shape (`tests/crypto_sample.py`, worked out from the Binance closes and round
+supplies, labelled as made up). The frozen evaluation counts are without a store;
+`python -m equity_desk.evaluation --crypto` runs the same checks on your own.
+
+**Files in the store.** `daily.csv` (coin, moment, price, market value, volume, when
+retrieved), `supply.csv` (one reading per fetch), `changes.csv` and `manifest.json` (the
+addresses, without the key). CoinGecko may still correct its last two days. A stored day
+that comes back different takes the new value, and `changes.csv` keeps the old and the new
+one with both retrieval times; nothing changes without such a line.
+
+**Same moment.** CoinGecko stamps a daily row 00:00 UTC of day D. Binance's candle of day
+D-1 closes at that moment, so the two are joined one calendar day apart
+(`mart.crypto_daily`). `mart.crypto_alignment` measures the median gap at that match and
+one day either way, and a schema test fails if another match fits better.
+
 ## Refreshing
 
 ```bash
@@ -303,6 +344,7 @@ python -m equity_desk.fetch --prices --hold-end  # the same, each series ending 
 python -m equity_desk.fetch --prices --offline  # rebuild them from data/raw only, no network
 python -m equity_desk.fetch --exchange-rates  # only the Treasury exchange rates, one request
 python -m equity_desk.fetch --macro           # only the G10 series (FRED_API_KEY for FRED; the OECD needs none)
+python -m equity_desk.fetch --crypto          # only bitcoin and ether (COINGECKO_API_KEY)
 python -m equity_desk.library          # latest 10-K and 10-Q text, passages for all companies
 python -m equity_desk.average_balances # banks' average interest-earning assets from that text
 python -m equity_desk.refresh --scope market --force        # what the daily Airflow DAG does
@@ -315,4 +357,5 @@ python -m equity_desk.refresh --scope fundamentals --force  # what the weekly on
   estimated, interpolated or replaced with zero.
 - Prices are stored as published. Days the feed leaves empty stay empty.
 - Nothing here is synthetic, except the small hand-made dictionaries inside the
-  unit tests, which are labelled as such in the test code.
+  unit tests and the made-up CoinGecko answers of `tests/crypto_sample.py`, which
+  are labelled as such in the test code.

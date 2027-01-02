@@ -432,6 +432,7 @@ def company_view(companies: list[dict], symbol_options: list[dict]) -> html.Div:
                 dbc.Checklist(id="indicators", options=INDICATOR_OPTIONS,
                               value=DEFAULT_INDICATORS, inline=True, className="small mt-2"),
                 graph_with_data("chart", {"displaylogo": False}),
+                html.P(id="symbol-note", className="small mb-1"),
                 dbc.Row([
                     dbc.Col(html.Div(id="snapshot"), md=6),
                     dbc.Col([html.H6("Recent filings"),

@@ -11,6 +11,7 @@ from .. import queries
 from .. import watchlist as wl
 from . import theme as th
 from .common import FIN_TABLE, field_label
+from .crypto import address as crypto_address
 from .theme import DEFAULT_THEME
 
 
@@ -85,7 +86,9 @@ def watchlist_table(con, store: wl.WatchlistStore, name: str | None,
             rows.append(html.Tr([html.Td(s), html.Td("not stored", colSpan=8,
                                                      className="na-value"), remove]))
             continue
-        label = html.Span(s, title=names.get(s, s), className="fw-semibold")
+        label = (html.A(s, href=crypto_address(s), title="Supply, market value and turnover",
+                        className="fw-semibold") if q.asset_class == "crypto" else
+                 html.Span(s, title=names.get(s, s), className="fw-semibold"))
         rows.append(html.Tr([
             html.Td(label), html.Td(q.asset_class.upper() if q.asset_class == "etf"
                                     else q.asset_class.capitalize()),

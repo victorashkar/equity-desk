@@ -14,6 +14,7 @@ from dash import no_update
 
 from .. import compare as cmp
 from .address import valuation_part
+from .crypto import symbol_from_search
 from .trends import mode_from_search, search_for
 
 
@@ -37,6 +38,7 @@ def open_from_link(trigger, search, chosen, mode, ticker, known: set[str],
     (?compare=KO,PM), so the page can be shared and reopened; at most four
     companies are kept. /?compare=KO,PM opens the Compare tab with them,
     /?ticker=XYZ (screener and peer links) that company in the Company tab and
+    /?crypto=BTCUSDT the Crypto tab (views/crypto.py picks the coin) and
     /?ticker=XYZ&trends=q with the Trends card by quarter. Switching the mode,
     or the company while the address names one, rewrites the address. The moved
     sliders' keys stay with their company: a new one starts at its defaults.
@@ -72,6 +74,8 @@ def open_from_link(trigger, search, chosen, mode, ticker, known: set[str],
     picked = cmp.selection_from_search(search, known)
     if picked:
         return no_update, "compare", picked, no_update, no_update
+    if symbol_from_search(search):
+        return no_update, "crypto", no_update, no_update, no_update
     named = parse_qs((search or "").lstrip("?")).get("ticker", [None])[0]
     if trigger == "url" and named is None:
         return no_update, "screener", no_update, no_update, no_update

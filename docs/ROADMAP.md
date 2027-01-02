@@ -1182,6 +1182,13 @@ step adds trading, broker connections or investment advice.
   from the OECD's own API where FRED's copies stopped. Still open: a current UK
   3-month rate and 2-year yields outside the United States have no free source
   here; the currency score that will read this table is not built.
+- After 1.0.0 (issue #213): the Crypto tab. Supply, market value, dilution and
+  turnover of bitcoin and ether from CoinGecko, and its price against the stored
+  Binance close, in one dbt staging view and three marts under 29 schema tests
+  (564 in all). CoinGecko's terms do not allow a committed extract, so the data
+  stays on the machine whose key fetched it and CI runs on made-up answers. Still
+  open: supply growth beyond the 365 days a free key reaches builds up only as
+  refreshes are kept.
 
 ## Design changes
 

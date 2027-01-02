@@ -71,7 +71,7 @@ def test_what_i_learned_quotes_the_counts_from_the_extract():
     share = s["concept_years_revised"] / s["concept_years_checked"]
     assert f"{s['concept_years_revised']:,} of {s['concept_years_checked']:,} ({share:.1%})" in LEARNED
     assert f"{s['companies_with_revisions']} of the {s['companies']} companies" in LEARNED
-    assert f"{s['revised_by_under_5pct']:,} of these move by\nless than 5%" in LEARNED
+    assert f"{s['revised_by_under_5pct']:,} of these move by less than 5%" in LEARNED
     how = (ROOT / "docs" / "HOW_IT_WORKS.md").read_text(encoding="utf-8")
     assert f"{s['concept_years_revised']:,} of {s['concept_years_checked']:,}" in how
     assert f"{s['revised_by_under_5pct']:,} of them move by\nless than 5%" in how
@@ -92,7 +92,7 @@ def test_what_i_learned_quotes_coverage_from_the_benchmark():
     assert f"{c['derived_values']} derived values" in LEARNED
     assert f"only {c['complete_companies']} of the {c['companies']}" in LEARNED
     div = c["per_division"]
-    assert f"{div['H']['coverage']:.1%} against\n{div['D']['coverage']:.1%}" in LEARNED
+    assert f"{div['H']['coverage']:.1%} against {div['D']['coverage']:.1%}" in LEARNED
 
 
 def test_problem_section_quotes_the_same_counts():

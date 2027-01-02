@@ -11,6 +11,8 @@
   splits apart; each revised figure in the Company view opens its history.
 - Watchlist: stocks, ETFs and crypto with their changes and a sparkline, and a risk card
   (volatility, drawdown, beta to SPY and a correlation heatmap).
+- Crypto: bitcoin and ether: market value, supply and turnover from CoinGecko, and its price
+  against the stored Binance close (crypto.py); CoinGecko's figures are on this machine only.
 - Library: 10-K and 10-Q filings and a TF-IDF search over their passages.
 - Ask: the cited assistant (assistant.py).
 - Learn: six lessons worked on the stored data and checked against the app
@@ -39,7 +41,7 @@ from . import company_search as finder_mod
 from .views import company_search as search_view, risk as risk_view, simulation as sim_view, theme as theme_view
 from .views import income_flow as flow_view
 from .views import address as address_view
-from .views import attribution as attribution_view, beta as beta_view, chart_data, countries as countries_view, download, dupont as dupont_view, history as history_view, projection as projection_view, quality as quality_view, rates as rates_view, scatter as scatter_view, summary as summary_view, terminal as terminal_view, working_capital as wc_view, capital_allocation as ca_view, credit as credit_view, economic_profit as ep_view, segments as seg_view, rules_backtest as rules_view, screen_backtest as screen_view
+from .views import attribution as attribution_view, beta as beta_view, chart_data, countries as countries_view, crypto as crypto_view, download, dupont as dupont_view, history as history_view, projection as projection_view, quality as quality_view, rates as rates_view, scatter as scatter_view, summary as summary_view, terminal as terminal_view, working_capital as wc_view, capital_allocation as ca_view, credit as credit_view, economic_profit as ep_view, segments as seg_view, rules_backtest as rules_view, screen_backtest as screen_view
 from .views.ask import ask_controls, ask_result
 from .views.common import controls_and_result, page, tab_bar
 from .views.compare import COMPARE_FIGURES, COMPARE_OUTPUTS, compare_panel, compare_view
@@ -77,7 +79,7 @@ VIEWPORT = {"name": "viewport", "content": "width=device-width, initial-scale=1"
 # Tab id and label, in the order of the tab bar.
 TABS = [("screener", "Screener"), ("company", "Company"), ("compare", "Compare"),
         ("revisions", "Revisions"), ("watchlist", "Watchlist"),
-        ("library", "Library"), ("ask", "Ask"), ("learn", "Learn")]
+        ("crypto", "Crypto"), ("library", "Library"), ("ask", "Ask"), ("learn", "Learn")]
 
 
 def layout(con, companies: list[dict], cov: queries.Coverage, symbol_options: list[dict],
@@ -109,6 +111,7 @@ def layout(con, companies: list[dict], cov: queries.Coverage, symbol_options: li
         screener_view(cov, queries.calendar_year(con)),
         revisions_view(),
         watchlist_view(symbol_options),
+        crypto_view.crypto_view(),
         controls_and_result("library-view", library_controls(companies), "lib-results", 4),
         controls_and_result("ask-view", ask_controls(companies, ask_mode), "ask-result", 4),
         controls_and_result("learn-view", learn_controls(companies), "learn-content", 3),
@@ -149,7 +152,7 @@ def create_app(db: duckdb.DuckDBPyConnection, watchlists: wl.WatchlistStore | No
     app.layout = layout(con, companies, cov, symbol_options, assistant.mode, default)
     chart_data.register(app)
     address_view.register(app, db)
-    for view in (projection_view, history_view, scatter_view, attribution_view, sim_view, dupont_view, quality_view, wc_view, ca_view, beta_view, rates_view, countries_view, credit_view, ep_view, flow_view, seg_view, screen_view):
+    for view in (projection_view, history_view, scatter_view, attribution_view, sim_view, dupont_view, quality_view, wc_view, ca_view, beta_view, rates_view, countries_view, crypto_view, credit_view, ep_view, flow_view, seg_view, screen_view):
         view.register(app, db)
     for view in (download, summary_view, terminal_view):      # these also need each company's peers
         view.register(app, db, lambda t: [p.ticker for p in peer_model.peers.get(t, [])])
@@ -430,7 +433,7 @@ def main(argv: list[str] | None = None) -> None:
     args = ap.parse_args(argv)
     if args.rebuild or not config.DB_PATH.exists():
         from .warehouse import build
-        build(library_dir=config.LIBRARY_DIR).close()
+        build(library_dir=config.LIBRARY_DIR, crypto_dir=config.CRYPTO_DIR).close()
     con = duckdb.connect(str(config.DB_PATH), read_only=True)
     create_app(con).run(port=args.port, debug=False)
 
