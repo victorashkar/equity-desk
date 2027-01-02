@@ -72,6 +72,38 @@ def seed_watchlist(path: Path, name: str = RISK_LIST, symbols=RISK_SYMBOLS) -> N
         store.add(name, s)
 
 
+# True once the Crypto tab shows its figures, its three charts and the gaps.
+CRYPTO_READY_JS = ("document.getElementById('crypto-view').checkVisibility()"
+                   " && document.getElementById('cx-tiles') !== null"
+                   " && ['cx-value', 'cx-supply', 'cx-price'].every("
+                   "id => document.querySelector('#' + id + ' .main-svg') !== null)"
+                   " && document.getElementById('cx-gaps') !== null"
+                   " && !document.querySelector('[data-dash-is-loading=\"true\"]')")
+
+
+def seed_crypto(folder: Path) -> Path:
+    """A copy of the warehouse whose crypto tables hold the made-up answers of
+    tests/crypto_sample.py, so the browser checks see the Crypto tab filled.
+    CoinGecko's own figures are not in the repository (docs/DATA.md), and a
+    check must not depend on whose machine it runs on. No picture is taken of
+    the made-up figures."""
+    import duckdb
+
+    from equity_desk import config, crypto
+    from equity_desk.transform import load_models, render
+    sys.path.insert(0, str(ROOT / "tests"))
+    import crypto_sample
+    db = folder / "equity_desk.duckdb"
+    shutil.copyfile(config.DB_PATH, db)
+    con = duckdb.connect(str(db))
+    crypto.load(con, crypto_sample.write_store(folder / "coingecko", folder / "raw"))
+    models = load_models()
+    for name in ("crypto_daily", "crypto_supply", "crypto_alignment"):
+        con.execute(f"CREATE OR REPLACE TABLE mart.{name} AS {render(models[name], models, {})}")
+    con.close()
+    return db
+
+
 def free_port() -> int:
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))

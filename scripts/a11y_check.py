@@ -7,7 +7,9 @@ Three parts, each of which fails the run (exit code 1) when it finds a fault:
    table under the charts opened, and any serious or critical violation fails.
    The Watchlist tab opens on a list of stocks, ETFs and crypto written
    before the app starts, so its Risk card (table, correlation heatmap and
-   drawdown chart) is checked with the rest.
+   drawdown chart) is checked with the rest. The Crypto tab is filled from
+   made-up answers (tests/crypto_sample.py): CoinGecko's own figures are
+   not in the repository.
 2. Tab order: at 375, 768 and 1280 px, on every tab, the elements the Tab key
    reaches are listed in the order the browser visits them. No element may
    have a positive tabindex, at 375 px (one column) each must sit at or below
@@ -61,8 +63,8 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from capture_screenshots import (CHROME_CANDIDATES, WATCHLIST_READY_JS, Page, first_page,  # noqa: E402
-                                 seed_watchlist, start_app, start_chrome)
+from capture_screenshots import (CHROME_CANDIDATES, CRYPTO_READY_JS, WATCHLIST_READY_JS, Page,  # noqa: E402
+                                 first_page, seed_crypto, seed_watchlist, start_app, start_chrome)
 
 ROOT = Path(__file__).resolve().parents[1]
 AXE = Path(__file__).resolve().parent / "vendor" / "axe-core" / "axe.min.js"
@@ -87,6 +89,8 @@ TABS = [
     # A list of stocks, ETFs and crypto is written before the app starts, so
     # the table, the Risk card and its two charts are checked.
     ("Watchlist", WATCHLIST_READY_JS),
+    # Filled from the made-up answers of tests/crypto_sample.py.
+    ("Crypto", CRYPTO_READY_JS),
     ("Library", "document.getElementById('lib-filings').innerText.length > 0"),
     ("Ask", "document.getElementById('ask-view') !== null"),
     ("Learn", "document.getElementById('learn-content').innerText.length > 0"),
@@ -702,6 +706,7 @@ def main() -> int:
     seed_watchlist(tmp / "watchlists.sqlite")
     env = {**os.environ, "EQUITY_DESK_WATCHLISTS": str(tmp / "watchlists.sqlite"),
            "EQUITY_DESK_RULE_LOG": str(tmp / "rule_tests.sqlite"),
+           "EQUITY_DESK_DB": str(seed_crypto(tmp)),
            "EQUITY_DESK_ASSISTANT": "extractive"}
     app, base = start_app(env, tmp / "app.log")
     try:

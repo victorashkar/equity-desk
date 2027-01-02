@@ -34,7 +34,9 @@ The Watchlist tab, opened on a list of stocks, ETFs and crypto written
 before the app starts, is checked for rules 1 to 3 at the same widths in
 both themes, with its Risk card's charts inside the card; and its two
 charts must carry the design system's transition, none with
-prefers-reduced-motion emulated.
+prefers-reduced-motion emulated. The Crypto tab is checked the same way,
+for both coins, filled from the made-up answers of tests/crypto_sample.py
+(CoinGecko's own figures are not in the repository).
 
 Then, without reloading, each company's page is narrowed from 1280 to 375 px
 and widened again, and the charts must still fit their cards (they redraw
@@ -61,8 +63,8 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from capture_screenshots import (CHROME_CANDIDATES, WATCHLIST_READY_JS, Page, first_page,  # noqa: E402
-                                 open_watchlist_tab, seed_watchlist, start_app,
+from capture_screenshots import (CHROME_CANDIDATES, CRYPTO_READY_JS, WATCHLIST_READY_JS, Page,  # noqa: E402
+                                 first_page, open_watchlist_tab, seed_crypto, seed_watchlist, start_app,
                                  start_chrome)
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -397,6 +399,20 @@ def set_watchlist_theme(page: Page, theme: str) -> None:
     settle(page, 2.0)
 
 
+def open_crypto(page: Page, base: str, symbol: str, theme: str) -> None:
+    """The Crypto tab as its own address opens it, in the given theme."""
+    page.call("Page.navigate", url=f"{base}/?crypto={symbol}")
+    page.wait("document.getElementById('main-tab') !== null", "the app", 120)
+    ready = f"document.querySelector('#cx-symbol input:checked')?.value === '{symbol}' && {CRYPTO_READY_JS}"
+    page.wait(ready, f"the Crypto tab on {symbol}", 120)
+    if page.js("document.documentElement.dataset.bsTheme") != theme:
+        page.click("#theme-light")
+        page.wait(f"document.documentElement.dataset.bsTheme === {json.dumps(theme)}", f"the {theme} theme", 30)
+        time.sleep(0.5)
+        page.wait(ready, "the crypto charts in the new theme", 120)
+    settle(page, 2.0)
+
+
 # The figures' transition as Plotly holds it, for the reduced-motion check.
 TRANSITIONS_JS = r"""['wl-corr', 'wl-drawdown'].map(id => {
   const gd = document.querySelector('#' + id + ' .js-plotly-plot');
@@ -450,6 +466,7 @@ def main() -> int:
     seed_watchlist(tmp / "watchlists.sqlite")
     env = {**os.environ, "EQUITY_DESK_WATCHLISTS": str(tmp / "watchlists.sqlite"),
            "EQUITY_DESK_RULE_LOG": str(tmp / "rule_tests.sqlite"),
+           "EQUITY_DESK_DB": str(seed_crypto(tmp)),
            "EQUITY_DESK_ASSISTANT": "extractive"}
     app, base = start_app(env, tmp / "app.log")
     try:
@@ -458,7 +475,7 @@ def main() -> int:
         app.terminate()
         raise
     report: dict = {"run": None, "pages": {}, "links": {}, "sliders": {}, "motion": {}, "resize": {},
-                    "watchlist": {}, "watchlist_motion": None}
+                    "watchlist": {}, "watchlist_motion": None, "crypto": {}}
     failed = False
 
     def fail(faults: list[str]) -> None:
@@ -526,6 +543,18 @@ def main() -> int:
                 print(f"{key:22}: {r['texts_checked']} texts, {r['charts']} charts "
                       f"(widest {r['widest_chart_px']} px), {len(faults)} faults")
                 fail(faults)
+        # The Crypto tab, both coins, opened by its address.
+        for width in WIDTHS:
+            set_width(page, width)
+            for theme in THEMES:
+                for symbol in ("BTCUSDT", "ETHUSDT"):
+                    open_crypto(page, base, symbol, theme)
+                    key = f"{symbol} {width} {theme}"
+                    faults = check_page(page, key, width, report["crypto"], "crypto-view")
+                    r = report["crypto"][key]
+                    print(f"{key:22}: {r['texts_checked']} texts, {r['charts']} charts "
+                          f"(widest {r['widest_chart_px']} px), {len(faults)} faults")
+                    fail(faults)
         set_width(page, 375)
         motion, faults = watchlist_motion(page, base)
         report["watchlist_motion"] = {**motion, "faults": faults}
