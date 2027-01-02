@@ -7,6 +7,9 @@ __pycache__/
 data/raw/
 data/*.duckdb
 data/*.duckdb.wal
+# Data whose terms do not allow passing it on (CoinGecko): fetched with the
+# user's own key and kept on their machine only
+data/local/
 # Watchlists are local user data
 data/watchlists.sqlite
 # Rule settings tried and holdouts opened are local user data
