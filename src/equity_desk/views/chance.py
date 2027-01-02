@@ -21,6 +21,7 @@ from .. import holdout as ho
 from .. import rules_backtest as rb
 from ..risk import periods_per_year
 from . import theme
+from . import written_rule as written_view
 from .chart_data import graph_with_data
 from .common import FIN_TABLE, live_region, none_figure
 from .compare import transition
@@ -48,10 +49,20 @@ def per_year(con, symbol: str) -> int:
     return periods_per_year(row[0])
 
 
-def chance_of(con, symbol: str | None, rule: str, settings: rb.Settings, period: str
+def result_of(con, symbol: str | None, rule: str | rb.Rule | None, settings: rb.Settings,
+              period: str) -> rb.Result:
+    """The rule before the holdout. None is the reader's own rule before one
+    was run on the symbol."""
+    if rule is None:
+        return rb.Result(symbol or "", rb.RULES[rb.DEFAULT_RULE], settings, period,
+                         problem=written_view.NO_WRITTEN)
+    return rb.run(con, symbol or "", rule, settings, period)
+
+
+def chance_of(con, symbol: str | None, rule: str | rb.Rule | None, settings: rb.Settings, period: str
               ) -> tuple[rb.Result, ch.Chance | None]:
     """The rule before the holdout and its chance test."""
-    r = rb.run(con, symbol or "", rule, settings, period)
+    r = result_of(con, symbol, rule, settings, period)
     return r, None if r.problem else ch.place(*rb.load(con, symbol), r)
 
 
@@ -189,7 +200,8 @@ def no_trade_sentence(r: rb.Result) -> str:
 # ------------------------------------------------------------------ the holdout
 
 def _opened(o: ho.Opening) -> str:
-    return f"{o.opened_on} with '{rb.RULES[o.rule].label}'"
+    rule = rb.RULES[o.rule].label if o.rule in rb.RULES else o.rule.rstrip(".")
+    return f"{o.opened_on} with '{rule}'"
 
 
 def seal_sentence(con, log: ho.RuleLog, symbol: str | None) -> str:
@@ -234,7 +246,7 @@ def look_panel(look: ho.Look | str, a_year: int) -> list:
 
 # ------------------------------------------------------------------ layout and callbacks
 
-def chance_panel(con, symbol: str | None, rule: str = rb.DEFAULT_RULE,
+def chance_panel(con, symbol: str | None, rule: str | rb.Rule | None = rb.DEFAULT_RULE,
                  settings: rb.Settings = rb.Settings(), period: str = rb.DEFAULT_PERIOD,
                  dark: bool = True, reduced: bool = False, log: ho.RuleLog | None = None,
                  of=chance_of) -> tuple:
@@ -286,10 +298,11 @@ def register(app, db, input_ids: tuple[str, ...], settings_from_inputs, log: ho.
                   Output("rb-chance", "figure"),
                   Input("symbol", "value"), Input("rb-rule", "value"), Input("rb-period", "value"),
                   *[Input(i, "value") for i in input_ids],
-                  Input("theme-light", "value"), Input("reduced-motion", "data"))
+                  Input("theme-light", "value"), Input("reduced-motion", "data"),
+                  Input("wr-last", "data"))
     def _chance(symbol, rule, period, *rest):
-        *values, light, reduced = rest
-        return chance_panel(db.cursor(), symbol, rule or rb.DEFAULT_RULE,
+        *values, light, reduced, last = rest
+        return chance_panel(db.cursor(), symbol, written_view.chosen(rule, last, symbol),
                             settings_from_inputs(values), period or rb.DEFAULT_PERIOD,
                             theme_name(light) == "dark", bool(reduced), log,
                             lambda con, *key: kept(*key))
@@ -297,14 +310,17 @@ def register(app, db, input_ids: tuple[str, ...], settings_from_inputs, log: ho.
     @app.callback(Output("rb-seal", "children"), Output("rb-holdout", "children"),
                   Input("rb-lock", "n_clicks"), Input("symbol", "value"), Input("rb-rule", "value"),
                   Input("rb-period", "value"), *[Input(i, "value") for i in input_ids],
+                  Input("wr-last", "data"),
                   running=[(Output("rb-lock", "disabled"), True, False)])
-    def _holdout(clicks, symbol, rule, period, *values):
+    def _holdout(clicks, symbol, rule, period, *rest):
+        *values, last = rest
         con = db.cursor()
         # Only a click opens it. Changing the symbol or the rule clears what
         # was shown: that result belongs to the rule that was locked.
         shown = None
         if ctx.triggered_id == "rb-lock" and clicks and symbol:
-            look = ho.open_holdout(con, log, symbol, rule or rb.DEFAULT_RULE,
-                                   settings_from_inputs(values))
+            locked = written_view.chosen(rule, last, symbol)
+            look = (written_view.NO_WRITTEN if locked is None else
+                    ho.open_holdout(con, log, symbol, locked, settings_from_inputs(values)))
             shown = look_panel(look, per_year(con, symbol))
         return seal_sentence(con, log, symbol), shown

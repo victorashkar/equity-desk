@@ -1,6 +1,9 @@
 """Drive the running app in headless Chrome and save the 'Test this rule'
 section of the Company view for Coca-Cola, in the dark and the light theme,
-at 1280 px and 375 px (docs/rule-test-{dark,light}-{1280,375}.png).
+at 1280 px and 375 px (docs/rule-test-{dark,light}-{1280,375}.png). Then it
+writes a rule in plain English for Citigroup, reads it back, runs it and saves
+the top of the section down to the list of ideas (docs/own-rule-*.png): a refused
+text names its word and cannot be run, and the run ends as version 4 of 4.
 
 On the way it uses the controls and checks what they do: the RSI rule shows its
 two level boxes, an emptied box names the setting, the 'Show data' tables open
@@ -34,6 +37,9 @@ ROOT = Path(__file__).resolve().parents[1]
 DOCS = ROOT / "docs"
 WIDTHS = (1280, 375)
 TICKER = "KO"
+OWN = ("C", "buy when RSI rises above 50, sell when RSI falls below 40 or the close is below the 50-day average")
+READING = "(document.getElementById('wr-reading')?.innerText || '')"
+IDEA = "(document.getElementById('wr-result')?.innerText || '')"
 LIVE = "(document.getElementById('rb-live')?.innerText || '')"
 DRAWN = "!!document.querySelector('#rb-equity .scatterlayer .trace')"
 VERDICT = "(document.getElementById('rb-verdict')?.innerText || '')"
@@ -69,10 +75,12 @@ def axe_faults(page: Page) -> list[str]:
     return [f"{v['id']} ({v['count']})" for v in got if v["impact"] in FAILING]
 
 
-def clip(page: Page) -> dict:
+def clip(page: Page, last: str = "rule-test") -> dict:
+    """The section from its top to the end of the element `last`."""
     r = page.js("(() => { const a = document.getElementById('rule-test').getBoundingClientRect();"
+                f" const b = document.getElementById('{last}').getBoundingClientRect();"
                 " return {x: Math.max(a.x - 8, 0), y: a.y + window.scrollY - 8,"
-                " width: Math.min(a.width + 16, window.innerWidth), height: a.height + 16}; })()")
+                " width: Math.min(a.width + 16, window.innerWidth), height: b.bottom - a.y + 16}; })()")
     r["scale"] = 1
     return r
 
@@ -114,6 +122,49 @@ def walk_the_controls(page: Page) -> None:
     page.js("document.activeElement.blur()")
 
 
+def write_a_rule(page: Page, base: str) -> None:
+    """The reader's own rule, from a refusal to the dropped idea."""
+    symbol, text = OWN
+    page.call("Page.navigate", url=f"{base}/?ticker={symbol}")
+    page.wait(f"{LIVE}.startsWith('{symbol} on') && {DRAWN}", "the rule test", 60)
+
+    def read(words: str) -> None:
+        page.js("(() => { const i = document.getElementById('wr-text'); i.focus(); i.select(); return true; })()")
+        page.call("Input.insertText", text=words)
+        page.js("document.getElementById('wr-read').click()")
+    off = "document.getElementById('wr-run').disabled"
+    read("buy when VWAP is above the close, sell when RSI is above 70")
+    page.wait(f"{READING}.includes(\"'vwap'\") && {off}", "the refusal", 20)
+    read(text)
+    page.wait(f"{READING}.startsWith('Read as:') && !{off}", "the sentence read back", 20)
+    page.js("document.getElementById('wr-run').click()")
+    page.wait(f"{IDEA}.includes('4 versions: dropped') && "
+              "document.querySelectorAll('#wr-ideas-table tbody tr').length === 1", "the idea", 60)
+    page.wait(f"{LIVE}.includes('Buy when the RSI(14)') && {VERDICT}.includes('Buy when the RSI(14)')",
+              "the last version in the charts", 30)
+    page.js("document.activeElement.blur()")
+
+
+def shoot(page: Page, theme: str, width: int, name: str, last: str) -> tuple[bool, list[str]]:
+    """One theme: axe-core on the section, then its picture."""
+    page.js("(() => { const s = document.getElementById('theme-light');"
+            f" if (s.checked !== {json.dumps(theme == 'light')}) s.click(); }})()")
+    page.wait(f"document.documentElement.getAttribute('data-bs-theme') === '{theme}'",
+              f"the {theme} theme", 30)
+    time.sleep(2)
+    faults = axe_faults(page)
+    data = page.call("Page.captureScreenshot", format="png", clip=clip(page, last),
+                     captureBeyondViewport=True)["data"]
+    path = DOCS / f"{name}-{theme}-{width}.png"
+    path.write_bytes(base64.b64decode(data))
+    return bool(faults), [f"axe-core, {name}, {theme}, {width} px: "
+                          f"{', '.join(faults) or 'no serious or critical fault'}",
+                          f"wrote {path.relative_to(ROOT)}"]
+
+
+WIDE = "document.documentElement.scrollWidth > window.innerWidth"
+
+
 def capture(chrome: str, tmp: Path, width: int) -> tuple[bool, list[str]]:
     """One width in its own browser and app, so each starts with a sealed
     holdout: (fault found, what to print)."""
@@ -132,24 +183,18 @@ def capture(chrome: str, tmp: Path, width: int) -> tuple[bool, list[str]]:
         time.sleep(1)
         walk_the_controls(page)
         for theme in ("dark", "light"):
-            page.js("(() => { const s = document.getElementById('theme-light');"
-                    f" if (s.checked !== {json.dumps(theme == 'light')}) s.click(); }})()")
-            page.wait(f"document.documentElement.getAttribute('data-bs-theme') === '{theme}'",
-                      f"the {theme} theme", 30)
-            time.sleep(2)
-            faults = axe_faults(page)
-            out.append(f"axe-core, {theme}, {width} px: "
-                       f"{', '.join(faults) or 'no serious or critical fault'}")
-            failed |= bool(faults)
-            data = page.call("Page.captureScreenshot", format="png", clip=clip(page),
-                             captureBeyondViewport=True)["data"]
-            path = DOCS / f"rule-test-{theme}-{width}.png"
-            path.write_bytes(base64.b64decode(data))
-            out.append(f"wrote {path.relative_to(ROOT)}")
-        wide = page.js("document.documentElement.scrollWidth > window.innerWidth")
+            bad, lines = shoot(page, theme, width, "rule-test", "rule-test")
+            failed, out = failed or bad, out + lines
+        wide = page.js(WIDE)
         out += [f"{width} px: page scrolls sideways {wide}", f"result: {page.js(LIVE)}",
                 f"chance: {page.js(VERDICT)}", f"holdout: {page.js(HOLDOUT)[:120]}"]
-        return failed or bool(wide), out
+        write_a_rule(page, base)
+        for theme in ("dark", "light"):
+            bad, lines = shoot(page, theme, width, "own-rule", "wr-block")
+            failed, out = failed or bad, out + lines
+        wider = page.js(WIDE)
+        out += [f"{width} px, own rule: page scrolls sideways {wider}", f"idea: {page.js(IDEA)[:200]}"]
+        return failed or bool(wide) or bool(wider), out
     finally:
         browser.terminate()
         browser.wait(10)

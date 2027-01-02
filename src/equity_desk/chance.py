@@ -74,6 +74,7 @@ from statistics import NormalDist
 import numpy as np
 
 from . import indicators as ind
+from . import rule_text as rt
 from . import rules_backtest as rb
 
 RANDOM_RULES = 1_000
@@ -343,6 +344,9 @@ def signals_many(p: Prices, rule: rb.Rule, s: rb.Settings, start: int) -> tuple[
     closes = p.close
     change = np.diff(closes, axis=0)
     ranges = (np.maximum(p.high[1:], closes[:-1]) - np.minimum(p.low[1:], closes[:-1]))
+    if rule.logic is not None:
+        atr = _wilder(ranges, ind.ATR_PERIOD)
+        return _written_many(p, change, atr, rule.logic, start), atr
     if rule.key == "sma":
         a, b = closes, ind.sma(closes, rb.SMA_SLOW)
     elif rule.key == "cross":
@@ -351,11 +355,7 @@ def signals_many(p: Prices, rule: rb.Rule, s: rb.Settings, start: int) -> tuple[
         m = ind.macd(closes)
         a, b = m.macd, m.signal
     else:
-        up = _wilder(np.maximum(change, 0.0), ind.RSI_PERIOD)
-        down = _wilder(np.maximum(-change, 0.0), ind.RSI_PERIOD)
-        with np.errstate(divide="ignore", invalid="ignore"):   # no fall: 100; no move: neither
-            a = [None if u is None else 100 - 100 / (1 + u / d) for u, d in zip(up, down)]
-        b = None
+        a, b = _rsi_many(change, ind.RSI_PERIOD), None
     says = np.zeros((len(closes) - start, closes.shape[1]), dtype=np.int8)
     for i in range(start, len(closes)):
         if b is None:
@@ -364,6 +364,44 @@ def signals_many(p: Prices, rule: rb.Rule, s: rb.Settings, start: int) -> tuple[
         else:
             says[i - start] = np.where(a[i] > b[i], rb.ENTER, rb.LEAVE)
     return says, _wilder(ranges, ind.ATR_PERIOD)
+
+
+def _rsi_many(change: np.ndarray, n: int) -> list:
+    up, down = _wilder(np.maximum(change, 0.0), n), _wilder(np.maximum(-change, 0.0), n)
+    with np.errstate(divide="ignore", invalid="ignore"):   # no fall: 100; no move: neither
+        return [None if u is None else 100 - 100 / (1 + u / d) for u, d in zip(up, down)]
+
+
+def _bands_many(closes: np.ndarray) -> list[list]:
+    """indicators.bollinger's lower, middle and upper band for many histories."""
+    n = ind.BOLLINGER_PERIOD
+    middle = ind.sma(closes, n)
+    wide = [None if m is None else ind.BOLLINGER_K * np.sqrt(
+        sum((x - m) ** 2 for x in closes[i - n + 1:i + 1]) / n) for i, m in enumerate(middle)]
+    return [[None if m is None else m + side * w for m, w in zip(middle, wide)] for side in (-1, 0, 1)]
+
+
+def _written_many(p: Prices, change: np.ndarray, atr: list, logic: rt.Logic, start: int) -> np.ndarray:
+    """What a rule written as a sentence says, as rules_backtest.signals does."""
+    closes, kept = p.close, {}
+
+    def of(t: rt.Term) -> list:
+        if t not in kept:
+            if t.name == "rsi":
+                kept[t] = _rsi_many(change, t.n)
+            elif t.name == "atr":
+                kept[t] = rt.percent_of(atr, closes)
+            elif t in rt.BANDS:
+                kept.update(zip(rt.BANDS, _bands_many(closes)))
+            else:
+                kept[t] = rt.simple_series(t, closes)
+        return kept[t]
+    says = np.zeros((len(closes) - start, closes.shape[1]), dtype=np.int8)
+    for i in range(start, len(closes)):
+        row = says[i - start]
+        row[rt.part_holds(logic.buy, of, i)] = rb.ENTER
+        row[rt.part_holds(logic.sell, of, i)] = rb.LEAVE
+    return says
 
 
 def _wilder(rows: np.ndarray, n: int) -> list:

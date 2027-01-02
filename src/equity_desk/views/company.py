@@ -380,7 +380,7 @@ def section_menu() -> html.Nav:
                     **{"aria-label": "Sections of the Company view"})
 
 
-def company_view(companies: list[dict], symbol_options: list[dict]) -> html.Div:
+def company_view(companies: list[dict], symbol_options: list[dict], model: bool = False) -> html.Div:
     """The Company tab: statements and ratios on the left, the price chart and
     valuation snapshot on the right, the rule test under them, then the DuPont parts of ROE, the earnings quality and
     distress scores, the working capital cycle, the capital allocation, the trends and bridge, the
@@ -440,7 +440,7 @@ def company_view(companies: list[dict], symbol_options: list[dict]) -> html.Div:
             ], lg=7, id="price-section", className="ed-section"),
         ]),
         # Under the price chart and across the page: its ledger needs the width.
-        rule_test_section(),
+        rule_test_section(model),
         # One column below 1200 px, two from there, the wide cards across both
         # (style.css .ed-cards).
         html.Div(className="ed-cards", children=[

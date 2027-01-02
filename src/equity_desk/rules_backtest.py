@@ -13,7 +13,9 @@ only holdout.py calls, after it has written the opening down.
 The rules (RULES) use the indicators the price chart draws (indicators.py):
 the close against its 50-day SMA, the 20-day SMA against the 50-day, the
 RSI(14) below one level and above another, the MACD line against its signal.
-Each gives, at every close, "enter", "leave" or neither.
+Each gives, at every close, "enter", "leave" or neither. A rule the reader wrote
+as a sentence (rule_text.py, `written`) gives the same three and runs through
+the same simulation.
 
 One day, in this order (simulate):
 
@@ -90,6 +92,7 @@ from pathlib import Path
 
 from . import config
 from . import indicators as ind
+from . import rule_text as rt
 from .watchlist import months_back
 
 START_CASH = 10_000.00
@@ -122,7 +125,8 @@ class Rule:
     label: str
     enter: str
     leave: str
-    names: tuple[str, str]        # the two numbers the rule compares
+    names: tuple[str, ...]        # the two numbers the rule compares (two a condition)
+    logic: rt.Logic | None = None  # the conditions of a rule written as a sentence
 
 
 RULES = {r.key: r for r in (
@@ -140,6 +144,31 @@ RULES = {r.key: r for r in (
          ("MACD", "Signal")),
 )}
 DEFAULT_RULE = "sma"
+
+# The same four as sentences, {low} and {high} being the RSI levels.
+AS_SENTENCES = {
+    "sma": f"buy when the close is above the {SMA_SLOW}-day average, "
+           f"sell when it is at or below the {SMA_SLOW}-day average",
+    "cross": f"buy when the {SMA_FAST}-day average is above the {SMA_SLOW}-day average, "
+             f"sell when it is at or below the {SMA_SLOW}-day average",
+    "rsi": "buy when RSI is below {low:g}, sell when RSI is above {high:g}",
+    "macd": "buy when MACD is above its signal, sell when it is at or below its signal",
+}
+
+
+def written(logic: rt.Logic) -> Rule:
+    """A rule read from a sentence. Its key is the sentence in its fixed form,
+    so the rule log names it in words and the grammar can read it back."""
+    def name(x) -> str:
+        return rt.term_text(x).removeprefix("the ") if isinstance(x, rt.Term) else "level"
+    text = rt.sentence(logic)
+    return Rule(text, text.rstrip("."), rt.part_text(logic.buy), rt.part_text(logic.sell),
+                tuple(name(x) for c in logic.buy.conds for x in (c.left, c.right)), logic)
+
+
+def rule_of(rule: str | Rule) -> Rule:
+    """A fixed rule's key, or a Rule as it is."""
+    return rule if isinstance(rule, Rule) else RULES[rule]
 
 
 @dataclass(frozen=True)
@@ -190,7 +219,7 @@ class Bar:
 class Signals:
     """What the rule and the ATR read at every close."""
     says: list[int | None]                     # ENTER, LEAVE, 0 (neither), None (not defined yet)
-    readings: list[tuple[float, float] | None]  # the two numbers compared
+    readings: list[tuple[float, ...] | None]   # the numbers compared, two a condition to enter
     atr: ind.Series
 
     def first_ready(self) -> int | None:
@@ -203,7 +232,7 @@ class Trade:
     """One round trip. Cash amounts are whole cents."""
     number: int
     signal_date: date
-    reading: tuple[float, float]
+    reading: tuple[float, ...]
     signal_close: float
     signal_equity: float
     atr: float
@@ -329,6 +358,8 @@ def signals(bars: Sequence[Bar], rule: Rule, s: Settings) -> Signals:
     """The rule and the ATR(14) at every close, each from that close and
     earlier prices only."""
     closes = [b.close for b in bars]
+    if rule.logic is not None:
+        return _written_signals(bars, closes, rule.logic)
     if rule.key == "sma":
         a, b = closes, ind.sma(closes, SMA_SLOW)
     elif rule.key == "cross":
@@ -353,6 +384,23 @@ def signals(bars: Sequence[Bar], rule: Rule, s: Settings) -> Signals:
         else:
             says.append(ENTER if x > y else LEAVE)
     return Signals(says, readings, ind.atr([b.high for b in bars], [b.low for b in bars], closes))
+
+
+def _written_signals(bars: Sequence[Bar], closes: list[float], logic: rt.Logic) -> Signals:
+    """LEAVE where the sell part holds, else ENTER where the buy part does."""
+    highs, lows = [b.high for b in bars], [b.low for b in bars]
+    of = rt.series(closes, highs, lows)
+    says: list[int | None] = []
+    readings: list[tuple[float, ...] | None] = []
+    for i in range(len(bars)):
+        buy, sell = rt.part_holds(logic.buy, of, i), rt.part_holds(logic.sell, of, i)
+        if buy is None or sell is None:
+            says.append(None)
+            readings.append(None)
+            continue
+        says.append(LEAVE if sell else ENTER if buy else 0)
+        readings.append(tuple(x for c in logic.buy.conds for x in rt.pair(c, of, i)))
+    return Signals(says, readings, ind.atr(highs, lows, closes))
 
 
 # ------------------------------------------------------------------ the simulation
@@ -489,10 +537,13 @@ def open_closes(n: int) -> int:
 
 def load(con, symbol: str) -> tuple[list[Bar], dict[date, float]]:
     """The daily prices before the holdout, oldest first, and the cash per
-    share going ex on each date up to the last of them. The query stops there:
-    no sealed price or dividend leaves the database."""
-    (n,) = con.execute("SELECT count(*) FROM raw.prices WHERE symbol = ?", [symbol]).fetchone()
-    return _read(con, symbol, open_closes(n))
+    share going ex on each date up to the last of them. Of the sealed rows
+    only the dates are read, to find where the holdout starts; no sealed price or
+    dividend is."""
+    days = [d for d, in con.execute("SELECT date FROM raw.prices WHERE symbol = ? ORDER BY date",
+                                    [symbol]).fetchall()]
+    n = open_closes(len(days))
+    return _read(con, symbol, days[n - 1]) if n else ([], {})
 
 
 def load_all(con, symbol: str) -> tuple[list[Bar], dict[date, float]]:
@@ -500,12 +551,12 @@ def load_all(con, symbol: str) -> tuple[list[Bar], dict[date, float]]:
     return _read(con, symbol, None)
 
 
-def _read(con, symbol: str, closes: int | None) -> tuple[list[Bar], dict[date, float]]:
-    """The first `closes` closes (every one when None) and their dividends, a
-    special and a regular dividend of one day added."""
+def _read(con, symbol: str, last: date | None) -> tuple[list[Bar], dict[date, float]]:
+    """The prices up to the close of `last` (every one when None) and their
+    dividends, a special and a regular dividend of one day added."""
     bars = [Bar(*r) for r in con.execute(
-        "SELECT date, open, high, low, close FROM raw.prices WHERE symbol = ? ORDER BY date LIMIT ?",
-        [symbol, closes]).fetchall()]
+        "SELECT date, open, high, low, close FROM raw.prices WHERE symbol = ? AND date <= ? ORDER BY date",
+        [symbol, last or date.max]).fetchall()]
     if not bars:
         return [], {}
     return bars, dict(con.execute(
@@ -539,9 +590,9 @@ def first_close(bars: Sequence[Bar], sig: Signals, symbol: str, period: str
 
 
 def run_bars(bars: Sequence[Bar], dividends: Mapping[date, float], symbol: str,
-             rule: str = DEFAULT_RULE, settings: Settings = Settings(),
+             rule: str | Rule = DEFAULT_RULE, settings: Settings = Settings(),
              period: str = DEFAULT_PERIOD) -> Result:
-    chosen = RULES[rule]
+    chosen = rule_of(rule)
     problems = settings.problems()
     if problems:
         return Result(symbol, chosen, settings, period, problem=" ".join(problems))
@@ -554,7 +605,7 @@ def run_bars(bars: Sequence[Bar], dividends: Mapping[date, float], symbol: str,
     return r
 
 
-def run(con, symbol: str, rule: str = DEFAULT_RULE, settings: Settings = Settings(),
+def run(con, symbol: str, rule: str | Rule = DEFAULT_RULE, settings: Settings = Settings(),
         period: str = DEFAULT_PERIOD) -> Result:
     """Test one rule on one stored symbol, before its holdout; `problem` says
     why there is no result."""

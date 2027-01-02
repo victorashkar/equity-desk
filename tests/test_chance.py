@@ -331,7 +331,8 @@ def test_the_app_opens_the_holdout_only_on_a_click(wh, tmp_path):
         got = client.post("/_dash-update-component", json={
             "output": key, "outputs": outputs, "changedPropIds": [changed],
             "inputs": [{"id": "rb-lock", "property": "n_clicks", "value": clicks},
-                       *[{"id": i, "property": "value", "value": v} for i, v in now.items()]]})
+                       *[{"id": i, "property": "value", "value": v} for i, v in now.items()],
+                       {"id": "wr-last", "property": "data", "value": None}]})
         assert got.status_code == 200
         return got.get_json()["response"]
     out = ask("symbol.value", 0)
